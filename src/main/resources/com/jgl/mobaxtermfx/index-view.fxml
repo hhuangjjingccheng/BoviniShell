@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.IndexController">
+    <!-- Top Toolbar -->
+    <top>
+        <ToolBar>
+            <Button text="%index.new_session_btn" onAction="#onNewSessionClick" />
+            <Button text="%index.settings_btn" onAction="#onSettingsClick" />
+        </ToolBar>
+    </top>
+
+    <!-- Main Content Area -->
+    <center>
+        <SplitPane dividerPositions="0.25">
+            <!-- Left Sidebar for Sessions -->
+            <VBox>
+                <Label text="%index.saved_sessions" styleClass="tree-header-label" />
+                <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />
+            </VBox>
+            
+            <!-- Right Main Area for Terminals -->
+            <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS">
+                <!-- Example Welcome Tab -->
+                <Tab text="%index.welcome.tab" closable="false">
+                    <VBox alignment="CENTER" spacing="10">
+                        <Label text="%index.welcome.title" styleClass="welcome-title-label" />
+                        <Label text="%index.welcome.desc" />
+                    </VBox>
+                </Tab>
+            </TabPane>
+        </SplitPane>
+    </center>
+</BorderPane>

@@ -1,0 +1,32 @@
+/* 全局样式表 */
+.sftp-browser-container {
+    -fx-background-color: #f4f4f4;
+    -fx-border-color: #cccccc;
+}
+
+.sftp-header-label {
+    -fx-font-weight: bold;
+    -fx-padding: 5px;
+}
+
+.terminal-area {
+    -fx-control-inner-background: black;
+    -fx-font-family: "Consolas", monospace;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+}
+
+.editor-area {
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 14px;
+}
+
+.tree-header-label {
+    -fx-font-weight: bold;
+    -fx-padding: 5px;
+}
+
+.welcome-title-label {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
