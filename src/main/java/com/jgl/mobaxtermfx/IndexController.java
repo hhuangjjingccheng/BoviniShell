@@ -9,10 +9,24 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
-import java.io.File;
+import javafx.scene.input.KeyCode;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import javafx.event.Event;
 
+import com.jgl.mobaxtermfx.ssh.SshService;
+import com.jgl.mobaxtermfx.ssh.SimpleTerminalWidget;
+import com.jgl.mobaxtermfx.ssh.SftpBrowserWidget;
+import com.jgl.mobaxtermfx.config.AppConfig;
+import com.jgl.mobaxtermfx.config.AppConfigManager;
+import com.jgl.mobaxtermfx.MobaxtermFXApplication;
+
+import java.io.File;
 import java.util.List;
 import java.util.Optional;
+import java.util.ResourceBundle;
+import java.util.Locale;
 
 /**
  * 主界面的控制器。
@@ -23,7 +37,7 @@ import java.util.Optional;
 public class IndexController {
 
     // 引入国际化资源包（根据系统语言加载对应文案）
-    private static final java.util.ResourceBundle BUNDLE = java.util.ResourceBundle.getBundle("messages");
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
 
     // 通过 @FXML 注解绑定界面中的组件
     @FXML
@@ -78,7 +92,7 @@ public class IndexController {
         Tab tab = new Tab(config.getName());
         
         // 初始化并尝试连接 SSH 服务
-        com.jgl.mobaxtermfx.ssh.SshService sshService = new com.jgl.mobaxtermfx.ssh.SshService();
+        SshService sshService = new SshService();
         if (!sshService.connect(config)) {
             // 如果连接失败，显示错误信息
             tab.setContent(new Label(BUNDLE.getString("index.err.connection_failed") + config.getHost() + "\n" + BUNDLE.getString("index.err.check_network")));
@@ -88,8 +102,8 @@ public class IndexController {
         }
 
         // 如果连接成功，则创建自定义的终端组件和 SFTP 浏览器组件
-        com.jgl.mobaxtermfx.ssh.SimpleTerminalWidget terminal = new com.jgl.mobaxtermfx.ssh.SimpleTerminalWidget(config, sshService);
-        com.jgl.mobaxtermfx.ssh.SftpBrowserWidget sftpBrowser = new com.jgl.mobaxtermfx.ssh.SftpBrowserWidget(sshService);
+        SimpleTerminalWidget terminal = new SimpleTerminalWidget(config, sshService);
+        SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
         
         // 拦截 SFTP 组件发出的文件编辑请求，在右侧新建一个编辑器 Tab
         sftpBrowser.setEditCallback((filename, content, saveFn) -> {
@@ -100,7 +114,7 @@ public class IndexController {
             
             // 监听 Cmd+S (Mac) 或 Ctrl+S (Windows) 快捷键
             textArea.setOnKeyPressed(event -> {
-                if (event.getCode() == javafx.scene.input.KeyCode.S && event.isShortcutDown()) {
+                if (event.getCode() == KeyCode.S && event.isShortcutDown()) {
                     saveFn.accept(textArea.getText());
                     System.out.println(BUNDLE.getString("index.msg.save_requested"));
                     event.consume();
@@ -247,7 +261,7 @@ public class IndexController {
         ComboBox<String> langComboBox = new ComboBox<>();
         langComboBox.getItems().addAll("中文 (zh_CN)", "English (en_US)");
         
-        com.jgl.mobaxtermfx.config.AppConfig config = com.jgl.mobaxtermfx.config.AppConfigManager.loadConfig();
+        AppConfig config = AppConfigManager.loadConfig();
         if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
             langComboBox.getSelectionModel().select("English (en_US)");
         } else {
@@ -271,12 +285,43 @@ public class IndexController {
             String newLang = lang.contains("English") ? "en_US" : "zh_CN";
             if (!newLang.equals(config.getLanguage())) {
                 config.setLanguage(newLang);
-                com.jgl.mobaxtermfx.config.AppConfigManager.saveConfig(config);
-                Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                AppConfigManager.saveConfig(config);
+                
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                 alert.setTitle(BUNDLE.getString("index.settings.title"));
                 alert.setHeaderText(null);
                 alert.setContentText(BUNDLE.getString("index.settings.msg.restart"));
-                alert.showAndWait();
+                
+                ButtonType restartNowBtn = new ButtonType(BUNDLE.getString("index.settings.btn.restart_now"), ButtonBar.ButtonData.OK_DONE);
+                ButtonType laterBtn = new ButtonType(BUNDLE.getString("index.settings.btn.later"), ButtonBar.ButtonData.CANCEL_CLOSE);
+                alert.getButtonTypes().setAll(restartNowBtn, laterBtn);
+                
+                Optional<ButtonType> alertResult = alert.showAndWait();
+                if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
+                    if ("en_US".equals(newLang) || "en".equals(newLang)) {
+                        Locale.setDefault(new Locale("en", "US"));
+                    } else {
+                        Locale.setDefault(new Locale("zh", "CN"));
+                    }
+                    ResourceBundle.clearCache();
+                    
+                    try {
+                        for (Tab t : terminalTabPane.getTabs()) {
+                            Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                        }
+                        terminalTabPane.getTabs().clear();
+                        
+                        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("index-view.fxml"));
+                        fxmlLoader.setResources(ResourceBundle.getBundle("messages"));
+                        Scene scene = new Scene(fxmlLoader.load(), 800, 600);
+                        scene.getStylesheets().add(MobaxtermFXApplication.class.getResource("/styles.css").toExternalForm());
+                        
+                        Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
+                        stage.setScene(scene);
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                }
             }
         });
     }

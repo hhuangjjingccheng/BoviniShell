@@ -11,6 +11,12 @@ import org.apache.sshd.sftp.client.SftpClient;
 
 import java.io.*;
 import java.util.function.Consumer;
+import java.util.ResourceBundle;
+import java.util.List;
+import java.util.ArrayList;
+import javafx.scene.input.TransferMode;
+import javafx.scene.input.Dragboard;
+import javafx.stage.DirectoryChooser;
 
 /**
  * SFTP 文件浏览器 UI 组件。
@@ -31,7 +37,7 @@ public class SftpBrowserWidget extends VBox {
     private static final String ICON_UP = "🔙 ";
     
     // 引入国际化资源包
-    private static final java.util.ResourceBundle BUNDLE = java.util.ResourceBundle.getBundle("messages");
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
     
     public interface FileEditCallback {
         void onEditRequested(String filename, String content, Consumer<String> saveFn);
@@ -65,13 +71,13 @@ public class SftpBrowserWidget extends VBox {
         // 支持拖拽上传
         fileList.setOnDragOver(event -> {
             if (event.getDragboard().hasFiles()) {
-                event.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
+                event.acceptTransferModes(TransferMode.COPY);
             }
             event.consume();
         });
 
         fileList.setOnDragDropped(event -> {
-            javafx.scene.input.Dragboard db = event.getDragboard();
+            Dragboard db = event.getDragboard();
             boolean success = false;
             if (db.hasFiles()) {
                 success = true;
@@ -90,7 +96,7 @@ public class SftpBrowserWidget extends VBox {
             String selected = fileList.getSelectionModel().getSelectedItem();
             if (selected != null && selected.startsWith(ICON_FILE)) {
                 String filename = selected.substring(ICON_FILE.length());
-                javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
+                DirectoryChooser chooser = new DirectoryChooser();
                 chooser.setTitle(BUNDLE.getString("sftp.dialog.save_dir"));
                 File dir = chooser.showDialog(this.getScene().getWindow());
                 if (dir != null) {
@@ -250,7 +256,7 @@ public class SftpBrowserWidget extends VBox {
                     fileList.getItems().add(ICON_UP + BUNDLE.getString("sftp.list.parent_dir_prefix") + currentPath + BUNDLE.getString("sftp.list.parent_dir_suffix")); 
                     
                     // 过滤掉当前目录(.)和上级目录(..)，并将元素转为 List 以便排序
-                    java.util.List<SftpClient.DirEntry> entryList = new java.util.ArrayList<>();
+                    List<SftpClient.DirEntry> entryList = new ArrayList<>();
                     for (SftpClient.DirEntry entry : entries) {
                         String name = entry.getFilename();
                         if (!name.equals(".") && !name.equals("..")) {

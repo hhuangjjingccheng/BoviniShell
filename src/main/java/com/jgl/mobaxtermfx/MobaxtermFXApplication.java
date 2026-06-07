@@ -4,8 +4,21 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.layout.GridPane;
+import javafx.geometry.Insets;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import com.jgl.mobaxtermfx.config.AppConfig;
+import com.jgl.mobaxtermfx.config.AppConfigManager;
 
+import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.ResourceBundle;
 
 /**
  * JavaFX 应用程序的实际主类，继承自 Application。
@@ -19,30 +32,30 @@ public class MobaxtermFXApplication extends Application {
      */
     @Override
     public void start(Stage stage) throws IOException {
-        java.io.File configFile = new java.io.File("app_config.json");
+        File configFile = new File("app_config.json");
         if (!configFile.exists()) {
             // 首次打开，提示用户选择语言
-            javafx.scene.control.Dialog<String> langDialog = new javafx.scene.control.Dialog<>();
+            Dialog<String> langDialog = new Dialog<>();
             langDialog.setTitle("Select Language / 选择语言");
             langDialog.setHeaderText("Welcome! Please select your language.\n欢迎！请选择您的首选界面语言。");
 
-            javafx.scene.control.ButtonType okButtonType = new javafx.scene.control.ButtonType("OK / 确定", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+            ButtonType okButtonType = new ButtonType("OK / 确定", ButtonBar.ButtonData.OK_DONE);
             langDialog.getDialogPane().getButtonTypes().add(okButtonType);
 
-            javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+            GridPane grid = new GridPane();
             grid.setHgap(10);
             grid.setVgap(10);
-            grid.setPadding(new javafx.geometry.Insets(20, 100, 10, 10));
+            grid.setPadding(new Insets(20, 100, 10, 10));
 
-            javafx.scene.control.ComboBox<String> langComboBox = new javafx.scene.control.ComboBox<>();
+            ComboBox<String> langComboBox = new ComboBox<>();
             langComboBox.getItems().addAll("中文 (zh_CN)", "English (en_US)");
-            if (java.util.Locale.getDefault().getLanguage().equals("zh")) {
+            if (Locale.getDefault().getLanguage().equals("zh")) {
                 langComboBox.getSelectionModel().select("中文 (zh_CN)");
             } else {
                 langComboBox.getSelectionModel().select("English (en_US)");
             }
 
-            grid.add(new javafx.scene.control.Label("Language / 语言: "), 0, 0);
+            grid.add(new Label("Language / 语言: "), 0, 0);
             grid.add(langComboBox, 1, 0);
             langDialog.getDialogPane().setContent(grid);
 
@@ -53,26 +66,26 @@ public class MobaxtermFXApplication extends Application {
                 return null;
             });
 
-            java.util.Optional<String> result = langDialog.showAndWait();
-            com.jgl.mobaxtermfx.config.AppConfig newConfig = new com.jgl.mobaxtermfx.config.AppConfig();
+            Optional<String> result = langDialog.showAndWait();
+            AppConfig newConfig = new AppConfig();
             result.ifPresent(lang -> {
                 String newLang = lang.contains("English") ? "en_US" : "zh_CN";
                 newConfig.setLanguage(newLang);
             });
-            com.jgl.mobaxtermfx.config.AppConfigManager.saveConfig(newConfig);
+            AppConfigManager.saveConfig(newConfig);
         }
 
         // 加载全局配置并设置默认语言
-        com.jgl.mobaxtermfx.config.AppConfig config = com.jgl.mobaxtermfx.config.AppConfigManager.loadConfig();
+        AppConfig config = AppConfigManager.loadConfig();
         if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
-            java.util.Locale.setDefault(new java.util.Locale("en", "US"));
+            Locale.setDefault(new Locale("en", "US"));
         } else {
-            java.util.Locale.setDefault(new java.util.Locale("zh", "CN"));
+            Locale.setDefault(new Locale("zh", "CN"));
         }
 
         // 通过 FXMLLoader 加载 FXML 布局文件，它包含了我们在 SceneBuilder 中设计的 UI 结构
         FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("index-view.fxml"));
-        fxmlLoader.setResources(java.util.ResourceBundle.getBundle("messages"));
+        fxmlLoader.setResources(ResourceBundle.getBundle("messages"));
         
         // 创建主场景，设置默认分辨率为 800x600
         Scene scene = new Scene(fxmlLoader.load(), 800, 600);
