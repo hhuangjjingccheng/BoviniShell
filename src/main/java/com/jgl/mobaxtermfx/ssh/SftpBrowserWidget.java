@@ -41,8 +41,9 @@ public class SftpBrowserWidget extends VBox {
     private String currentPath = ".";
     private FileEditCallback editCallback;
     
-    private final String folderSvgPathStr;
-    private final String fileSvgPathStr;
+    private final SvgIconData folderIconData;
+    private final SvgIconData fileIconData;
+    private final SvgIconData jarIconData;
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     // =========================================================================
@@ -68,9 +69,10 @@ public class SftpBrowserWidget extends VBox {
     }
 
     public SftpBrowserWidget(SshService sshService) {
-        // 预加载并解析 SVG 资源
-        this.folderSvgPathStr = extractSvgPath("/icon/folder.svg");
-        this.fileSvgPathStr = extractSvgPath("/icon/file.svg");
+        // 预加载并解析所有 SVG 资源
+        this.folderIconData = parseSvg("/icon/folder.svg");
+        this.fileIconData = parseSvg("/icon/file.svg");
+        this.jarIconData = parseSvg("/icon/jar.svg");
 
         // 加载 FXML 布局（fx:root 模式）
         try {
@@ -105,13 +107,6 @@ public class SftpBrowserWidget extends VBox {
         // 1. 初始化列渲染逻辑
         nameCol.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
         nameCol.setCellFactory(col -> new TableCell<>() {
-            private final Region iconRegion = new Region();
-            private final SVGPath svgPath = new SVGPath();
-            {
-                iconRegion.setMinSize(16, 16);
-                iconRegion.setMaxSize(16, 16);
-                iconRegion.setPrefSize(16, 16);
-            }
             @Override
             protected void updateItem(SftpClient.DirEntry item, boolean empty) {
                 super.updateItem(item, empty);
@@ -121,10 +116,22 @@ public class SftpBrowserWidget extends VBox {
                 } else {
                     setText(item.getFilename());
                     boolean isDir = item.getAttributes().isDirectory();
-                    svgPath.setContent(isDir ? folderSvgPathStr : fileSvgPathStr);
-                    iconRegion.setShape(svgPath);
-                    iconRegion.setStyle("-fx-background-color: " + (isDir ? "#EAC54F;" : "#909090;"));
-                    setGraphic(iconRegion);
+                    
+                    // 根据文件扩展名选择图标与默认颜色
+                    SvgIconData iconData;
+                    String defaultColor;
+                    if (isDir) {
+                        iconData = folderIconData;
+                        defaultColor = "#EAC54F";
+                    } else if (item.getFilename().toLowerCase().endsWith(".jar")) {
+                        iconData = jarIconData;
+                        defaultColor = "#909090"; // jar.svg 自带颜色，这里作为 fallback
+                    } else {
+                        iconData = fileIconData;
+                        defaultColor = "#909090";
+                    }
+                    
+                    setGraphic(createSvgIconNode(iconData, defaultColor));
                 }
             }
         });
@@ -349,24 +356,95 @@ public class SftpBrowserWidget extends VBox {
     // 工具辅助方法
     // =========================================================================
 
+    private static class SvgPathData {
+        String d;
+        String fill;
+        SvgPathData(String d, String fill) { this.d = d; this.fill = fill; }
+    }
+    
+    private static class SvgIconData {
+        List<SvgPathData> paths = new ArrayList<>();
+        double viewBoxWidth = 24.0;
+        double viewBoxHeight = 24.0;
+    }
+
     /**
-     * 解析基础的 SVG 矢量图，提取内部的路径字符串（d 属性）。
+     * 高级 SVG 解析器：支持多路径提取、支持解析原生填充色、支持动态 viewBox 识别。
      */
-    private String extractSvgPath(String resourcePath) {
+    private SvgIconData parseSvg(String resourcePath) {
+        SvgIconData data = new SvgIconData();
         try (InputStream in = getClass().getResourceAsStream(resourcePath)) {
-            if (in == null) return "";
+            if (in == null) return data;
             String content = new String(in.readAllBytes(), "UTF-8");
-            int start = content.indexOf("d=\"");
-            if (start != -1) {
-                int end = content.indexOf("\"", start + 3);
-                if (end != -1) {
-                    return content.substring(start + 3, end);
+            
+            String viewBox = extractAttribute(content, "viewBox=\"");
+            if (viewBox != null) {
+                String[] parts = viewBox.split(" ");
+                if (parts.length >= 4) {
+                    data.viewBoxWidth = Double.parseDouble(parts[2]);
+                    data.viewBoxHeight = Double.parseDouble(parts[3]);
                 }
+            }
+            
+            int idx = 0;
+            while ((idx = content.indexOf("<path", idx)) != -1) {
+                int endIdx = content.indexOf(">", idx);
+                if (endIdx == -1) break;
+                String pathStr = content.substring(idx, endIdx);
+                
+                String d = extractAttribute(pathStr, "d=\"");
+                String fill = extractAttribute(pathStr, "fill=\"");
+                if (d != null) {
+                    data.paths.add(new SvgPathData(d, fill));
+                }
+                idx = endIdx;
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return "";
+        return data;
+    }
+    
+    private String extractAttribute(String element, String attrPrefix) {
+        int start = element.indexOf(attrPrefix);
+        if (start != -1) {
+            int end = element.indexOf("\"", start + attrPrefix.length());
+            if (end != -1) {
+                return element.substring(start + attrPrefix.length(), end);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 将解析好的 SVG 路径数据组装成可渲染的 JavaFX 节点 (Node)。
+     * 自动处理内部多颜色映射与 viewBox 等比缩放适配。
+     */
+    private javafx.scene.Node createSvgIconNode(SvgIconData data, String defaultFillColor) {
+        javafx.scene.Group group = new javafx.scene.Group();
+        for (SvgPathData pathData : data.paths) {
+            SVGPath p = new SVGPath();
+            p.setContent(pathData.d);
+            // 优先使用 SVG 自身定义的颜色，否则使用传入的默认颜色
+            if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
+                p.setFill(javafx.scene.paint.Color.web(pathData.fill));
+            } else {
+                p.setFill(javafx.scene.paint.Color.web(defaultFillColor));
+            }
+            group.getChildren().add(p);
+        }
+        
+        // 精准缩放以贴合 16x16 的表格单元格尺寸
+        double scaleX = 16.0 / data.viewBoxWidth;
+        double scaleY = 16.0 / data.viewBoxHeight;
+        group.getTransforms().add(new javafx.scene.transform.Scale(scaleX, scaleY));
+        
+        // 外部包裹一个占位固定的 Pane，防止表格行高被撑开
+        javafx.scene.layout.Pane wrapper = new javafx.scene.layout.Pane(group);
+        wrapper.setMinSize(16, 16);
+        wrapper.setMaxSize(16, 16);
+        wrapper.setPrefSize(16, 16);
+        return wrapper;
     }
 
     private String formatSize(long size) {
