@@ -17,32 +17,43 @@
 
 
     <dependencies>
+        <!-- JavaFX 核心控件库，提供基础的 UI 界面组件 (如按钮、文本框、列表、树形菜单等) -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
             <version>21.0.6</version>
         </dependency>
+        
+        <!-- JavaFX FXML 解析库，用于加载并解析基于 XML 声明的界面布局文件 (.fxml) -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
             <version>21.0.6</version>
         </dependency>
-        <dependency>
-            <groupId>org.controlsfx</groupId>
-            <artifactId>controlsfx</artifactId>
-            <version>11.2.1</version>
-        </dependency>
-        <dependency>
-            <groupId>org.kordamp.ikonli</groupId>
-            <artifactId>ikonli-javafx</artifactId>
-            <version>12.3.1</version>
-        </dependency>
+
+        <!-- ControlsFX 库，为 JavaFX 提供了更多高级的第三方 UI 控件扩展 -->
+<!--        <dependency>-->
+<!--            <groupId>org.controlsfx</groupId>-->
+<!--            <artifactId>controlsfx</artifactId>-->
+<!--            <version>11.2.1</version>-->
+<!--        </dependency>-->
+
+        <!-- Ikonli 图标库，用于在 JavaFX 界面中方便地集成和使用各类矢量字体图标 -->
+<!--        <dependency>-->
+<!--            <groupId>org.kordamp.ikonli</groupId>-->
+<!--            <artifactId>ikonli-javafx</artifactId>-->
+<!--            <version>12.3.1</version>-->
+<!--        </dependency>-->
+
+        <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+        
+        <!-- JUnit 5 测试引擎，用于在构建或 IDE 环境中执行编写好的测试用例 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-engine</artifactId>
@@ -50,26 +61,26 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Apache MINA SSHD -->
+        <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-core</artifactId>
             <version>2.12.1</version>
         </dependency>
+        
+        <!-- Apache MINA SSHD 的 SFTP 模块，用于基于 SSH 协议实现安全的文件上传、下载和远程目录管理 -->
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-sftp</artifactId>
             <version>2.12.1</version>
         </dependency>
         
-        <!-- Jackson for JSON (Session configs) -->
+        <!-- Jackson 数据绑定库，用于将 Java 对象 (如服务器连接信息、应用全局设置) 序列化/反序列化存取为本地的 JSON 文件 -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>2.17.0</version>
         </dependency>
-
-
     </dependencies>
 
     <build>

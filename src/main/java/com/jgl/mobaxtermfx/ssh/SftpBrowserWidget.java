@@ -1,12 +1,12 @@
 package com.jgl.mobaxtermfx.ssh;
 
 import javafx.application.Platform;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
+import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.MenuItem;
 import org.apache.sshd.sftp.client.SftpClient;
 
 import java.io.*;
@@ -27,6 +27,7 @@ import javafx.stage.DirectoryChooser;
 public class SftpBrowserWidget extends VBox {
     private SftpClient sftpClient;
     private ListView<String> fileList;
+    private TextField pathField;
     private SshService sshService;
     // 当前所处的文件路径，默认为用户主目录
     private String currentPath = ".";
@@ -34,7 +35,6 @@ public class SftpBrowserWidget extends VBox {
     // UI 图标前缀
     private static final String ICON_DIR = "📁 ";
     private static final String ICON_FILE = "📄 ";
-    private static final String ICON_UP = "🔙 ";
     
     // 引入国际化资源包
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
@@ -115,7 +115,49 @@ public class SftpBrowserWidget extends VBox {
         contextMenu.getItems().addAll(downloadItem, editItem);
         fileList.setContextMenu(contextMenu);
         
-        this.getChildren().addAll(header, fileList);
+        // 全路径显示与复制框及返回按钮
+        HBox pathBox = new HBox(5);
+        
+        Button backBtn = new Button("⬆");
+        backBtn.setTooltip(new Tooltip("返回上级目录"));
+        backBtn.setOnAction(e -> {
+            try {
+                loadDirectory(currentPath + "/..");
+            } catch (Exception ignored) {}
+        });
+
+        pathField = new TextField();
+        pathField.setEditable(false);
+        HBox.setHgrow(pathField, Priority.ALWAYS);
+        pathField.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && pathField.getText() != null && !pathField.getText().isEmpty()) {
+                Clipboard clipboard = Clipboard.getSystemClipboard();
+                ClipboardContent content = new ClipboardContent();
+                content.putString(pathField.getText());
+                clipboard.setContent(content);
+                System.out.println("Copied to clipboard: " + pathField.getText());
+            }
+        });
+
+        pathBox.getChildren().addAll(backBtn, pathField);
+
+        // 监听列表选中项，动态更新路径框的内容
+        fileList.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null) {
+                String separator = currentPath.endsWith("/") ? "" : "/";
+                if (newVal.startsWith(ICON_DIR)) {
+                    pathField.setText(currentPath + separator + newVal.substring(ICON_DIR.length()));
+                } else if (newVal.startsWith(ICON_FILE)) {
+                    pathField.setText(currentPath + separator + newVal.substring(ICON_FILE.length()));
+                } else {
+                    pathField.setText(currentPath);
+                }
+            } else {
+                pathField.setText(currentPath);
+            }
+        });
+
+        this.getChildren().addAll(header, pathBox, fileList);
 
         // 如果 SSH 连接正常，则尝试初始化 SFTP 并加载当前目录
         if (sshService.getSession() != null) {
@@ -134,13 +176,7 @@ public class SftpBrowserWidget extends VBox {
             if (event.getClickCount() == 2) {
                 String selected = fileList.getSelectionModel().getSelectedItem();
                 if (selected != null) {
-                    if (selected.startsWith(ICON_UP)) {
-                        // 返回上一级
-                        try {
-                            String parent = currentPath + "/..";
-                            loadDirectory(parent);
-                        } catch (Exception ignored) {}
-                    } else if (selected.startsWith(ICON_DIR)) {
+                    if (selected.startsWith(ICON_DIR)) {
                         // 进入选中的目录
                         String dirName = selected.substring(ICON_DIR.length());
                         loadDirectory(currentPath + "/" + dirName);
@@ -252,8 +288,8 @@ public class SftpBrowserWidget extends VBox {
                 Platform.runLater(() -> {
                     // 清空之前的列表内容
                     fileList.getItems().clear();
-                    // 添加返回上一级的快捷选项，并展示当前绝对路径
-                    fileList.getItems().add(ICON_UP + BUNDLE.getString("sftp.list.parent_dir_prefix") + currentPath + BUNDLE.getString("sftp.list.parent_dir_suffix")); 
+                    // 同步更新顶部的路径框
+                    pathField.setText(currentPath);
                     
                     // 过滤掉当前目录(.)和上级目录(..)，并将元素转为 List 以便排序
                     List<SftpClient.DirEntry> entryList = new ArrayList<>();
