@@ -1,80 +1,169 @@
 package com.jgl.mobaxtermfx.ssh;
 
+import com.jgl.mobaxtermfx.config.AppConstants;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.layout.HBox;
+import javafx.scene.input.Dragboard;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.VBox;
-import javafx.scene.layout.Priority;
+import javafx.stage.DirectoryChooser;
 import org.apache.sshd.sftp.client.SftpClient;
 
 import java.io.*;
-import java.util.function.Consumer;
-import java.util.ResourceBundle;
-import java.util.List;
+import java.net.URL;
+import java.nio.file.attribute.FileTime;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import javafx.scene.input.TransferMode;
-import javafx.scene.input.Dragboard;
-import javafx.stage.DirectoryChooser;
+import java.util.Date;
+import java.util.List;
+import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 /**
- * SFTP 文件浏览器 UI 组件。
- * 
- * 继承自 VBox，内部包含一个简单的列表（ListView），用于展示远程服务器的文件和目录。
- * 双击目录可以进入下一级或返回上一级。
+ * SFTP 文件浏览器 UI 组件（FXML 版本）。
+ *
+ * 通过 fx:root 模式加载 FXML，实现视图与控制逻辑彻底分离。
+ * 外部调用方式保持不变：new SftpBrowserWidget(sshService)
  */
 public class SftpBrowserWidget extends VBox {
-    /** SFTP 客户端实例，用于底层文件读写传输 */
+
     private SftpClient sftpClient;
-    /** 用于展示文件和目录列表的 UI 控件 */
-    private final ListView<String> fileList;
-    /** 显示当前路径并支持复制的输入框控件 */
-    private final TextField pathField;
-    /** 当前所处的远程绝对或相对文件路径，默认为用户主目录 */
     private String currentPath = ".";
+    private FileEditCallback editCallback;
     
-    // UI 图标前缀
-    private static final String ICON_DIR = "📁 ";
-    private static final String ICON_FILE = "📄 ";
-    
-    // 引入国际化资源包
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
-    
+    private final Image folderImg;
+    private final Image fileImg;
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+
+    // =========================================================================
+    // FXML 注入控件
+    // =========================================================================
+
+    @FXML private TextField pathField;
+    @FXML private Button backBtn;
+    @FXML private TableView<SftpClient.DirEntry> fileTable;
+    @FXML private TableColumn<SftpClient.DirEntry, SftpClient.DirEntry> nameCol;
+    @FXML private TableColumn<SftpClient.DirEntry, String> sizeCol;
+    @FXML private TableColumn<SftpClient.DirEntry, String> timeCol;
+    @FXML private TableColumn<SftpClient.DirEntry, String> permCol;
+    @FXML private MenuItem downloadItem;
+    @FXML private MenuItem editItem;
+
     public interface FileEditCallback {
         void onEditRequested(String filename, String content, Consumer<String> saveFn);
     }
-    private FileEditCallback editCallback;
 
     public void setEditCallback(FileEditCallback callback) {
         this.editCallback = callback;
     }
-    
-    /**
-     * 构造函数，初始化 UI 并加载初始目录。
-     * 
-     * @param sshService 已经连接好的 SSH 服务实例
-     */
+
     public SftpBrowserWidget(SshService sshService) {
-        // 设置基础样式，区分区域
-        this.getStyleClass().add("sftp-browser-container");
-        
-        // 标题栏在 FXML 中已有定义，不再此处重复创建
-        
-        // 文件列表视图
-        fileList = new ListView<>();
-        // 让文件列表填满 VBox 的剩余高度
-        VBox.setVgrow(fileList, Priority.ALWAYS);
-        
-        // 支持拖拽上传
-        fileList.setOnDragOver(event -> {
+        // 预加载资源
+        this.folderImg = new Image(getClass().getResourceAsStream("/icon/folder.png"));
+        this.fileImg = new Image(getClass().getResourceAsStream("/icon/file.png"));
+
+        // 加载 FXML 布局（fx:root 模式）
+        try {
+            URL fxmlUrl = getClass().getResource("/fxml/SftpBrowserWidget.fxml");
+            FXMLLoader fxmlLoader = new FXMLLoader(fxmlUrl);
+            fxmlLoader.setRoot(this);
+            fxmlLoader.setController(this);
+            fxmlLoader.setResources(BUNDLE);
+            fxmlLoader.load();
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to load SftpBrowserWidget.fxml", e);
+        }
+
+        // 尝试建立连接并加载数据
+        if (sshService != null && sshService.getSession() != null) {
+            try {
+                sftpClient = sshService.createSftpClient();
+                loadDirectory(currentPath);
+            } catch (Exception e) {
+                fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.init_failed") + e.getMessage()));
+            }
+        } else {
+            fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.no_ssh")));
+        }
+    }
+
+    /**
+     * FXML 加载完毕后由 JavaFX 框架自动调用，用来初始化渲染逻辑与交互事件。
+     */
+    @FXML
+    private void initialize() {
+        // 1. 初始化列渲染逻辑
+        nameCol.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
+        nameCol.setCellFactory(col -> new TableCell<>() {
+            private final ImageView imageView = new ImageView();
+            {
+                imageView.setFitWidth(16);
+                imageView.setFitHeight(16);
+            }
+            @Override
+            protected void updateItem(SftpClient.DirEntry item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    setText(item.getFilename());
+                    imageView.setImage(item.getAttributes().isDirectory() ? folderImg : fileImg);
+                    setGraphic(imageView);
+                }
+            }
+        });
+
+        sizeCol.setCellValueFactory(cd -> {
+            SftpClient.DirEntry item = cd.getValue();
+            if (item.getAttributes().isDirectory()) return new SimpleStringProperty("");
+            return new SimpleStringProperty(formatSize(item.getAttributes().getSize()));
+        });
+
+        timeCol.setCellValueFactory(cd -> {
+            FileTime time = cd.getValue().getAttributes().getModifyTime();
+            if (time == null) return new SimpleStringProperty("");
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+            return new SimpleStringProperty(sdf.format(new Date(time.toMillis())));
+        });
+
+        permCol.setCellValueFactory(cd -> {
+            int perms = cd.getValue().getAttributes().getPermissions();
+            return new SimpleStringProperty(formatPermissions(perms, cd.getValue().getAttributes().isDirectory()));
+        });
+
+        // 2. 绑定按钮与输入框事件
+        backBtn.setOnAction(e -> {
+            try { loadDirectory(currentPath + "/.."); } catch (Exception ignored) {}
+        });
+
+        pathField.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && pathField.getText() != null && !pathField.getText().isEmpty()) {
+                Clipboard clipboard = Clipboard.getSystemClipboard();
+                ClipboardContent content = new ClipboardContent();
+                content.putString(pathField.getText());
+                clipboard.setContent(content);
+                System.out.println("Copied to clipboard: " + pathField.getText());
+            }
+        });
+
+        // 3. 绑定拖拽事件
+        fileTable.setOnDragOver(event -> {
             if (event.getDragboard().hasFiles()) {
                 event.acceptTransferModes(TransferMode.COPY);
             }
             event.consume();
         });
 
-        fileList.setOnDragDropped(event -> {
+        fileTable.setOnDragDropped(event -> {
             Dragboard db = event.getDragboard();
             boolean success = false;
             if (db.hasFiles()) {
@@ -86,107 +175,54 @@ public class SftpBrowserWidget extends VBox {
             event.setDropCompleted(success);
             event.consume();
         });
-        
-        // 右键菜单
-        ContextMenu contextMenu = new ContextMenu();
-        MenuItem downloadItem = new MenuItem(BUNDLE.getString("sftp.menu.download"));
+
+        // 4. 绑定右键菜单
         downloadItem.setOnAction(e -> {
-            String selected = fileList.getSelectionModel().getSelectedItem();
-            if (selected != null && selected.startsWith(ICON_FILE)) {
-                String filename = selected.substring(ICON_FILE.length());
+            SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
+            if (selected != null && !selected.getAttributes().isDirectory()) {
                 DirectoryChooser chooser = new DirectoryChooser();
                 chooser.setTitle(BUNDLE.getString("sftp.dialog.save_dir"));
                 File dir = chooser.showDialog(this.getScene().getWindow());
                 if (dir != null) {
-                    downloadFile(filename, dir);
+                    downloadFile(selected.getFilename(), dir);
                 }
             }
         });
-        MenuItem editItem = new MenuItem(BUNDLE.getString("sftp.menu.edit"));
+
         editItem.setOnAction(e -> {
-            String selected = fileList.getSelectionModel().getSelectedItem();
-            if (selected != null && selected.startsWith(ICON_FILE)) {
-                String filename = selected.substring(ICON_FILE.length());
-                requestEdit(filename);
-            }
-        });
-        contextMenu.getItems().addAll(downloadItem, editItem);
-        fileList.setContextMenu(contextMenu);
-        
-        // 全路径显示与复制框及返回按钮
-        HBox pathBox = new HBox(5);
-        
-        Button backBtn = new Button("⬆");
-        backBtn.setTooltip(new Tooltip("返回上级目录"));
-        backBtn.setOnAction(e -> {
-            try {
-                loadDirectory(currentPath + "/..");
-            } catch (Exception ignored) {}
-        });
-
-        pathField = new TextField();
-        pathField.setEditable(false);
-        HBox.setHgrow(pathField, Priority.ALWAYS);
-        pathField.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2 && pathField.getText() != null && !pathField.getText().isEmpty()) {
-                Clipboard clipboard = Clipboard.getSystemClipboard();
-                ClipboardContent content = new ClipboardContent();
-                content.putString(pathField.getText());
-                clipboard.setContent(content);
-                System.out.println("Copied to clipboard: " + pathField.getText());
+            SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
+            if (selected != null && !selected.getAttributes().isDirectory()) {
+                requestEdit(selected.getFilename());
             }
         });
 
-        pathBox.getChildren().addAll(backBtn, pathField);
-
-        // 监听列表选中项，动态更新路径框的内容
-        fileList.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
-                String separator = currentPath.endsWith("/") ? "" : "/";
-                if (newVal.startsWith(ICON_DIR)) {
-                    pathField.setText(currentPath + separator + newVal.substring(ICON_DIR.length()));
-                } else if (newVal.startsWith(ICON_FILE)) {
-                    pathField.setText(currentPath + separator + newVal.substring(ICON_FILE.length()));
-                } else {
-                    pathField.setText(currentPath);
-                }
-            } else {
-                pathField.setText(currentPath);
-            }
-        });
-
-        this.getChildren().addAll(pathBox, fileList);
-
-        // 如果 SSH 连接正常，则尝试初始化 SFTP 并加载当前目录
-        if (sshService.getSession() != null) {
-            try {
-                sftpClient = sshService.createSftpClient();
-                loadDirectory(currentPath);
-            } catch (Exception e) {
-                fileList.getItems().add(BUNDLE.getString("sftp.msg.init_failed") + e.getMessage());
-            }
-        } else {
-            fileList.getItems().add(BUNDLE.getString("sftp.msg.no_ssh"));
-        }
-        
-        // 监听鼠标双击事件，实现目录切换功能
-        fileList.setOnMouseClicked(event -> {
+        // 5. 绑定表格核心事件
+        fileTable.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {
-                String selected = fileList.getSelectionModel().getSelectedItem();
+                SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
                 if (selected != null) {
-                    if (selected.startsWith(ICON_DIR)) {
-                        // 进入选中的目录
-                        String dirName = selected.substring(ICON_DIR.length());
-                        loadDirectory(currentPath + "/" + dirName);
-                    } else if (selected.startsWith(ICON_FILE)) {
-                        // 双击普通文件默认打开在线编辑
-                        String filename = selected.substring(ICON_FILE.length());
-                        requestEdit(filename);
+                    if (selected.getAttributes().isDirectory()) {
+                        loadDirectory(currentPath + "/" + selected.getFilename());
+                    } else {
+                        requestEdit(selected.getFilename());
                     }
                 }
             }
         });
+
+        fileTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null) {
+                String separator = currentPath.endsWith("/") ? "" : "/";
+                pathField.setText(currentPath + separator + newVal.getFilename());
+            } else {
+                pathField.setText(currentPath);
+            }
+        });
     }
+
+    // =========================================================================
+    // 核心业务与网络 IO 方法
+    // =========================================================================
 
     private void uploadFile(File localFile) {
         if (sftpClient == null) return;
@@ -199,9 +235,9 @@ public class SftpBrowserWidget extends VBox {
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
                 }
-                Platform.runLater(() -> loadDirectory(currentPath)); // 刷新目录
+                Platform.runLater(() -> loadDirectory(currentPath)); 
             } catch (Exception e) {
-                Platform.runLater(() -> fileList.getItems().add(BUNDLE.getString("sftp.msg.upload_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.upload_failed") + e.getMessage()));
             }
         }).start();
     }
@@ -220,7 +256,7 @@ public class SftpBrowserWidget extends VBox {
                 }
                 Platform.runLater(() -> System.out.println(BUNDLE.getString("sftp.msg.download_success") + localFile.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> fileList.getItems().add(BUNDLE.getString("sftp.msg.download_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.download_failed") + e.getMessage()));
             }
         }).start();
     }
@@ -238,7 +274,7 @@ public class SftpBrowserWidget extends VBox {
                 }
                 buffer.flush();
                 String content = new String(buffer.toByteArray(), "UTF-8");
-                
+
                 Platform.runLater(() -> {
                     if (editCallback != null) {
                         editCallback.onEditRequested(filename, content, newContent -> {
@@ -247,7 +283,7 @@ public class SftpBrowserWidget extends VBox {
                     }
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> fileList.getItems().add(BUNDLE.getString("sftp.msg.read_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.read_failed") + e.getMessage()));
             }
         }).start();
     }
@@ -264,32 +300,18 @@ public class SftpBrowserWidget extends VBox {
         }).start();
     }
 
-    /**
-     * 加载指定路径下的文件和目录列表。
-     * 为防止网络请求阻塞界面导致卡顿，将读取操作放在了子线程中执行。
-     * 
-     * @param path 要加载的远程绝对或相对路径
-     */
     private void loadDirectory(String path) {
         if (sftpClient == null) return;
-        
-        // 在子线程中执行网络 IO 操作
+
         new Thread(() -> {
             try {
-                // 获取该路径下的所有文件/目录条目
                 Iterable<SftpClient.DirEntry> entries = sftpClient.readDir(path);
-                
-                // 将可能包含 .. 的路径转换为标准的绝对路径，方便我们跟踪当前位置
-                currentPath = sftpClient.canonicalPath(path); 
-                
-                // 数据获取完毕后，切换回 JavaFX 的主线程来更新 UI
+                currentPath = sftpClient.canonicalPath(path);
+
                 Platform.runLater(() -> {
-                    // 清空之前的列表内容
-                    fileList.getItems().clear();
-                    // 同步更新顶部的路径框
+                    fileTable.getItems().clear();
                     pathField.setText(currentPath);
-                    
-                    // 过滤掉当前目录(.)和上级目录(..)，并将元素转为 List 以便排序
+
                     List<SftpClient.DirEntry> entryList = new ArrayList<>();
                     for (SftpClient.DirEntry entry : entries) {
                         String name = entry.getFilename();
@@ -297,8 +319,7 @@ public class SftpBrowserWidget extends VBox {
                             entryList.add(entry);
                         }
                     }
-                    
-                    // 排序逻辑：先按是否为文件夹排序（文件夹在上方），然后按文件名忽略大小写字母顺序排序
+
                     entryList.sort((e1, e2) -> {
                         boolean isDir1 = e1.getAttributes().isDirectory();
                         boolean isDir2 = e2.getAttributes().isDirectory();
@@ -306,21 +327,39 @@ public class SftpBrowserWidget extends VBox {
                         if (!isDir1 && isDir2) return 1;
                         return e1.getFilename().compareToIgnoreCase(e2.getFilename());
                     });
-                    
-                    // 遍历排序好的条目并添加到 UI 列表
-                    for (SftpClient.DirEntry entry : entryList) {
-                        if (entry.getAttributes().isDirectory()) {
-                            fileList.getItems().add(ICON_DIR + entry.getFilename());
-                        } else {
-                            fileList.getItems().add(ICON_FILE + entry.getFilename());
-                        }
-                    }
+
+                    fileTable.getItems().addAll(entryList);
                 });
             } catch (IOException e) {
                 Platform.runLater(() -> {
-                    fileList.getItems().add(BUNDLE.getString("sftp.msg.load_dir_failed") + e.getMessage());
+                    fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.load_dir_failed") + e.getMessage()));
                 });
             }
         }).start();
+    }
+
+    // =========================================================================
+    // 工具辅助方法
+    // =========================================================================
+
+    private String formatSize(long size) {
+        if (size < 1024) return size + " B";
+        int z = (63 - Long.numberOfLeadingZeros(size)) / 10;
+        return String.format("%.1f %sB", (double)size / (1L << (z * 10)), " KMGTPE".charAt(z));
+    }
+
+    private String formatPermissions(int perms, boolean isDir) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(isDir ? 'd' : '-');
+        sb.append((perms & 0400) != 0 ? 'r' : '-');
+        sb.append((perms & 0200) != 0 ? 'w' : '-');
+        sb.append((perms & 0100) != 0 ? 'x' : '-');
+        sb.append((perms & 0040) != 0 ? 'r' : '-');
+        sb.append((perms & 0020) != 0 ? 'w' : '-');
+        sb.append((perms & 0010) != 0 ? 'x' : '-');
+        sb.append((perms & 0004) != 0 ? 'r' : '-');
+        sb.append((perms & 0002) != 0 ? 'w' : '-');
+        sb.append((perms & 0001) != 0 ? 'x' : '-');
+        return sb.toString();
     }
 }
