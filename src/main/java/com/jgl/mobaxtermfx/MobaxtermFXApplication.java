@@ -47,12 +47,16 @@ public class MobaxtermFXApplication extends Application {
             grid.setVgap(10);
             grid.setPadding(new Insets(20, 100, 10, 10));
 
+            ResourceBundle tempBundle = ResourceBundle.getBundle("messages", Locale.getDefault());
+            String zhLang = tempBundle.getString("index.settings.lang.zh");
+            String enLang = tempBundle.getString("index.settings.lang.en");
+
             ComboBox<String> langComboBox = new ComboBox<>();
-            langComboBox.getItems().addAll("中文", "English");
+            langComboBox.getItems().addAll(zhLang, enLang);
             if (Locale.getDefault().getLanguage().equals("zh")) {
-                langComboBox.getSelectionModel().select("中文");
+                langComboBox.getSelectionModel().select(zhLang);
             } else {
-                langComboBox.getSelectionModel().select("English");
+                langComboBox.getSelectionModel().select(enLang);
             }
 
             grid.add(new Label("Language / 语言: "), 0, 0);
@@ -69,7 +73,7 @@ public class MobaxtermFXApplication extends Application {
             Optional<String> result = langDialog.showAndWait();
             AppConfig newConfig = new AppConfig();
             result.ifPresent(lang -> {
-                String newLang = lang.contains("English") ? "en_US" : "zh_CN";
+                String newLang = lang.contains("English") || lang.equals(enLang) ? "en_US" : "zh_CN";
                 newConfig.setLanguage(newLang);
             });
             AppConfigManager.saveConfig(newConfig);

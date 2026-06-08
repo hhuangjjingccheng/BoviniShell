@@ -14,6 +14,7 @@ import javafx.stage.Window;
 import java.io.File;
 import java.util.List;
 import java.util.Optional;
+import java.util.ResourceBundle;
 
 import com.jgl.mobaxtermfx.MainController;
 import com.jgl.mobaxtermfx.config.AppConfig;
@@ -21,13 +22,14 @@ import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.KeyConfig;
 
 public class KeyManagerDialog {
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
 
     public static void show(MainController mainController) {
         Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("SSH Key Manager");
-        dialog.setHeaderText("Manage your imported SSH keys");
+        dialog.setTitle(BUNDLE.getString("keymanager.title"));
+        dialog.setHeaderText(BUNDLE.getString("keymanager.header"));
 
-        ButtonType closeButtonType = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType closeButtonType = new ButtonType(BUNDLE.getString("keymanager.btn.close"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().add(closeButtonType);
 
         VBox content = new VBox(10);
@@ -53,7 +55,7 @@ public class KeyManagerDialog {
         pubKeyArea.setEditable(false);
         pubKeyArea.setWrapText(true);
         pubKeyArea.setPrefRowCount(4);
-        pubKeyArea.setPromptText("Select a key to view its public key...");
+        pubKeyArea.setPromptText(BUNDLE.getString("keymanager.prompt.public_key"));
 
         Runnable refreshList = () -> {
             List<KeyConfig> keys = AppConfigManager.loadConfig().getImportedKeys();
@@ -70,7 +72,7 @@ public class KeyManagerDialog {
 
         refreshList.run();
 
-        Button copyPubBtn = new Button("Copy Public Key");
+        Button copyPubBtn = new Button(BUNDLE.getString("keymanager.btn.copy_pub"));
         copyPubBtn.setOnAction(e -> {
             if (!pubKeyArea.getText().isEmpty() && !pubKeyArea.getText().startsWith("Public key file not found")) {
                 Clipboard clipboard = Clipboard.getSystemClipboard();
@@ -78,23 +80,23 @@ public class KeyManagerDialog {
                 clipboardContent.putString(pubKeyArea.getText());
                 clipboard.setContent(clipboardContent);
                 
-                Alert alert = new Alert(Alert.AlertType.INFORMATION, "Public key copied to clipboard!");
+                Alert alert = new Alert(Alert.AlertType.INFORMATION, BUNDLE.getString("keymanager.msg.copied"));
                 alert.showAndWait();
             }
         });
 
-        Button importBtn = new Button("Import Key");
+        Button importBtn = new Button(BUNDLE.getString("keymanager.btn.import"));
         importBtn.setOnAction(e -> {
             FileChooser fileChooser = new FileChooser();
-            fileChooser.setTitle("Select Private Key");
+            fileChooser.setTitle(BUNDLE.getString("keymanager.dialog.import.title"));
             Window window = dialog.getDialogPane().getScene().getWindow();
             File file = fileChooser.showOpenDialog(window);
             
             if (file != null) {
                 TextInputDialog nameDialog = new TextInputDialog(file.getName());
-                nameDialog.setTitle("Key Name");
-                nameDialog.setHeaderText("Enter a name for this imported key");
-                nameDialog.setContentText("Name:");
+                nameDialog.setTitle(BUNDLE.getString("keymanager.dialog.name.title"));
+                nameDialog.setHeaderText(BUNDLE.getString("keymanager.dialog.name.header"));
+                nameDialog.setContentText(BUNDLE.getString("keymanager.dialog.name.prompt"));
                 
                 nameDialog.showAndWait().ifPresent(name -> {
                     if (!name.trim().isEmpty()) {
@@ -107,7 +109,7 @@ public class KeyManagerDialog {
             }
         });
 
-        Button removeBtn = new Button("Remove Key");
+        Button removeBtn = new Button(BUNDLE.getString("keymanager.btn.remove"));
         removeBtn.setOnAction(e -> {
             KeyConfig selected = keyListView.getSelectionModel().getSelectedItem();
             if (selected != null) {
@@ -118,13 +120,13 @@ public class KeyManagerDialog {
             }
         });
 
-        Button generateBtn = new Button("Generate New Key");
+        Button generateBtn = new Button(BUNDLE.getString("keymanager.btn.generate"));
         generateBtn.setOnAction(e -> showGenerateDialog(refreshList));
         
         HBox btnBox = new HBox(10);
         btnBox.getChildren().addAll(importBtn, generateBtn, copyPubBtn, removeBtn);
 
-        content.getChildren().addAll(new Label("Imported Keys:"), keyListView, new Label("Public Key (*.pub):"), pubKeyArea, btnBox);
+        content.getChildren().addAll(new Label(BUNDLE.getString("keymanager.list.imported")), keyListView, new Label(BUNDLE.getString("keymanager.list.public_key")), pubKeyArea, btnBox);
 
         dialog.getDialogPane().setContent(content);
         dialog.showAndWait();
@@ -132,10 +134,10 @@ public class KeyManagerDialog {
 
     private static void showGenerateDialog(Runnable onSuccess) {
         Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("Generate New SSH Key");
-        dialog.setHeaderText("Create a new SSH key pair");
+        dialog.setTitle(BUNDLE.getString("keymanager.dialog.generate.title"));
+        dialog.setHeaderText(BUNDLE.getString("keymanager.dialog.generate.header"));
 
-        ButtonType generateBtnType = new ButtonType("Generate", ButtonBar.ButtonData.OK_DONE);
+        ButtonType generateBtnType = new ButtonType(BUNDLE.getString("keymanager.dialog.generate.btn"), ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(generateBtnType, ButtonType.CANCEL);
 
         GridPane grid = new GridPane();
@@ -149,11 +151,11 @@ public class KeyManagerDialog {
         algoBox.getItems().addAll("Ed25519", "RSA");
         algoBox.getSelectionModel().select("Ed25519");
 
-        grid.add(new Label("Algorithm:"), 0, 0);
+        grid.add(new Label(BUNDLE.getString("keymanager.dialog.generate.algo")), 0, 0);
         grid.add(algoBox, 1, 0);
-        grid.add(new Label("Filename:"), 0, 1);
+        grid.add(new Label(BUNDLE.getString("keymanager.dialog.generate.filename")), 0, 1);
         grid.add(filenameField, 1, 1);
-        grid.add(new Label("Comment:"), 0, 2);
+        grid.add(new Label(BUNDLE.getString("keymanager.dialog.generate.comment")), 0, 2);
         grid.add(commentField, 1, 2);
 
         dialog.getDialogPane().setContent(grid);
@@ -181,13 +183,13 @@ public class KeyManagerDialog {
                 appConfig.getImportedKeys().add(new KeyConfig(filename, new File(sshDir, filename).getAbsolutePath()));
                 AppConfigManager.saveConfig(appConfig);
                 
-                Alert alert = new Alert(Alert.AlertType.INFORMATION, "Key generated successfully!");
+                Alert alert = new Alert(Alert.AlertType.INFORMATION, BUNDLE.getString("keymanager.msg.gen_success"));
                 alert.showAndWait();
                 onSuccess.run();
                 
             } catch (Exception ex) {
                 event.consume(); // Prevent dialog from closing
-                Alert alert = new Alert(Alert.AlertType.ERROR, "Failed to generate key: " + ex.getMessage());
+                Alert alert = new Alert(Alert.AlertType.ERROR, BUNDLE.getString("keymanager.msg.gen_failed") + ex.getMessage());
                 alert.showAndWait();
             }
         });

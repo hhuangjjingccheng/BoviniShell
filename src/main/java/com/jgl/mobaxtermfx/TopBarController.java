@@ -14,6 +14,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ListCell;
 
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
@@ -39,14 +40,15 @@ public class TopBarController {
 
     public void updateProjectDropdown(String currentFolder) {
         if (projectDropdown == null) return;
-        projectDropdown.setText("📁 " + currentFolder);
+        String displayCurrentFolder = "default".equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
+        projectDropdown.setText("📁 " + displayCurrentFolder);
         projectDropdown.getItems().clear();
 
         // 1. "New..." actions
-        MenuItem newFolderItem = new MenuItem("+ 新建文件夹...");
+        MenuItem newFolderItem = new MenuItem(BUNDLE.getString("index.menu.new_folder"));
         newFolderItem.setOnAction(e -> onNewFolderClick());
         
-        MenuItem newSessionItem = new MenuItem("+ 新建会话...");
+        MenuItem newSessionItem = new MenuItem(BUNDLE.getString("index.menu.new_session"));
         newSessionItem.setOnAction(e -> onNewSessionClick());
         
         projectDropdown.getItems().addAll(newFolderItem, newSessionItem, new SeparatorMenuItem());
@@ -54,9 +56,10 @@ public class TopBarController {
         // 2. List all folders as projects
         AppConfig config = AppConfigManager.loadConfig();
         for (String folder : config.getFolders()) {
-            MenuItem folderItem = new MenuItem("📁 " + folder);
+            String displayFolder = "default".equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+            MenuItem folderItem = new MenuItem("📁 " + displayFolder);
             folderItem.setOnAction(e -> {
-                projectDropdown.setText("📁 " + folder);
+                projectDropdown.setText("📁 " + displayFolder);
                 mainController.switchFolder(folder);
                 mainController.getExplorerPanelController().showSessionsView();
             });
@@ -72,9 +75,9 @@ public class TopBarController {
 
     protected void onNewFolderClick() {
         TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("New Folder");
-        dialog.setHeaderText("Create a new session folder");
-        dialog.setContentText("Folder Name:");
+        dialog.setTitle(BUNDLE.getString("index.dialog.new_folder.title"));
+        dialog.setHeaderText(BUNDLE.getString("index.dialog.new_folder.header"));
+        dialog.setContentText(BUNDLE.getString("index.dialog.new_folder.prompt"));
 
         Optional<String> result = dialog.showAndWait();
         result.ifPresent(name -> {
@@ -119,7 +122,7 @@ public class TopBarController {
 
         ComboBox<KeyConfig> keyDropdown = new ComboBox<>();
         keyDropdown.getItems().addAll(AppConfigManager.loadConfig().getImportedKeys());
-        keyDropdown.setPromptText("Select Imported Key...");
+        keyDropdown.setPromptText(BUNDLE.getString("topbar.prompt.select_key"));
         keyDropdown.setOnAction(e -> {
             KeyConfig selected = keyDropdown.getValue();
             if (selected != null) {
@@ -141,6 +144,28 @@ public class TopBarController {
         ComboBox<String> folderBox = new ComboBox<>();
         AppConfig appConfig = AppConfigManager.loadConfig();
         folderBox.getItems().addAll(appConfig.getFolders());
+        folderBox.setCellFactory(param -> new ListCell<String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText("default".equals(item) ? BUNDLE.getString("index.folder.default") : item);
+                }
+            }
+        });
+        folderBox.setButtonCell(new ListCell<String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText("default".equals(item) ? BUNDLE.getString("index.folder.default") : item);
+                }
+            }
+        });
         folderBox.getSelectionModel().select("default");
 
         grid.add(new Label("Folder:"), 0, 0);

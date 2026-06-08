@@ -9,6 +9,7 @@ import javafx.application.Platform;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.ResourceBundle;
 
 public class FolderTabBarController {
     @FXML private HBox tabContainer;
@@ -18,6 +19,7 @@ public class FolderTabBarController {
     private Set<String> activeFolders;
     
     private String currentFolder = "default";
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
     
     // Minimal styling to look like an IDE tab
     private static final String baseStyle = "-fx-background-radius: 6 6 0 0; -fx-border-radius: 6 6 0 0; -fx-border-color: transparent transparent #cccccc transparent; -fx-border-width: 1; -fx-padding: 4 12 4 12; -fx-cursor: hand; -fx-font-size: 13px;";
@@ -58,7 +60,7 @@ public class FolderTabBarController {
         for (javafx.scene.Node node : tabContainer.getChildren()) {
             if (node instanceof ToggleButton) {
                 ToggleButton btn = (ToggleButton) node;
-                if (btn.getText().equals(folderName)) {
+                if (folderName.equals(btn.getUserData())) {
                     btn.setSelected(true);
                 }
             }
@@ -79,11 +81,13 @@ public class FolderTabBarController {
         toggleGroup.getToggles().clear();
         
         for (String folder : activeFolders) {
-            ToggleButton btn = new ToggleButton(folder);
+            String displayFolder = "default".equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+            ToggleButton btn = new ToggleButton(displayFolder);
+            btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);
             
             btn.setStyle(baseStyle + (folder.equals(currentFolder) ? selectedStyle : unselectedStyle));
-            btn.setTooltip(new Tooltip("Project: " + folder));
+            btn.setTooltip(new Tooltip("Project: " + displayFolder));
             
             if (folder.equals(currentFolder)) {
                 btn.setSelected(true);
@@ -118,7 +122,7 @@ public class FolderTabBarController {
                     mainController.switchFolder(folder);
                     // Also sync the top bar dropdown
                     if (mainController.getTopBarController() != null) {
-                        mainController.getTopBarController().setProjectDropdownText("📁 " + folder);
+                        mainController.getTopBarController().setProjectDropdownText("📁 " + displayFolder);
                     }
                 }
             });

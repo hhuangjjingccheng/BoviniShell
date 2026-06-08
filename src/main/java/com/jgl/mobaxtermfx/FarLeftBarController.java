@@ -53,14 +53,17 @@ public class FarLeftBarController {
         grid.setVgap(10);
         grid.setPadding(new Insets(20, 150, 10, 10));
 
+        String zhLang = BUNDLE.getString("index.settings.lang.zh");
+        String enLang = BUNDLE.getString("index.settings.lang.en");
+
         ComboBox<String> langComboBox = new ComboBox<>();
-        langComboBox.getItems().addAll("中文", "English");
+        langComboBox.getItems().addAll(zhLang, enLang);
         
         AppConfig config = AppConfigManager.loadConfig();
         if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
-            langComboBox.getSelectionModel().select("English");
+            langComboBox.getSelectionModel().select(enLang);
         } else {
-            langComboBox.getSelectionModel().select("中文");
+            langComboBox.getSelectionModel().select(zhLang);
         }
 
         grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);
@@ -77,7 +80,7 @@ public class FarLeftBarController {
 
         Optional<String> result = dialog.showAndWait();
         result.ifPresent(lang -> {
-            String newLang = lang.contains("English") ? "en_US" : "zh_CN";
+            String newLang = lang.contains("English") || lang.equals(enLang) ? "en_US" : "zh_CN";
             if (!newLang.equals(config.getLanguage())) {
                 config.setLanguage(newLang);
                 AppConfigManager.saveConfig(config);

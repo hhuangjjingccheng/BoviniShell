@@ -34,10 +34,12 @@ public class ExplorerPanelController {
     }
 
     public void loadFolder(String folderName) {
-        folderLabel.setText("Folder: " + folderName);
+        String displayFolderName = "default".equals(folderName) ? 
+            java.util.ResourceBundle.getBundle("messages").getString("index.folder.default") : folderName;
+        folderLabel.setText("Folder: " + displayFolderName);
         
         SessionConfig rootConfig = new SessionConfig();
-        rootConfig.setName(folderName);
+        rootConfig.setName(displayFolderName);
         TreeItem<SessionConfig> rootItem = new TreeItem<>(rootConfig);
         rootItem.setExpanded(true);
         sessionTreeView.setRoot(rootItem);
