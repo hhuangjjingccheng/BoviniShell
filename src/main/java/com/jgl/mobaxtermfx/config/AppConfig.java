@@ -22,4 +22,14 @@ public class AppConfig {
     public void setFolders(java.util.List<String> folders) {
         this.folders = folders;
     }
+
+    private java.util.List<KeyConfig> importedKeys = new java.util.ArrayList<>();
+
+    public java.util.List<KeyConfig> getImportedKeys() {
+        return importedKeys;
+    }
+
+    public void setImportedKeys(java.util.List<KeyConfig> importedKeys) {
+        this.importedKeys = importedKeys;
+    }
 }

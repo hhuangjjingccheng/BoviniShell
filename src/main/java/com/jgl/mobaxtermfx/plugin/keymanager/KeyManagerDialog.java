@@ -8,29 +8,46 @@ import javafx.scene.layout.VBox;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.collections.FXCollections;
+import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
 import java.io.File;
 import java.util.List;
 import java.util.Optional;
 
 import com.jgl.mobaxtermfx.MainController;
+import com.jgl.mobaxtermfx.config.AppConfig;
+import com.jgl.mobaxtermfx.config.AppConfigManager;
+import com.jgl.mobaxtermfx.config.KeyConfig;
 
 public class KeyManagerDialog {
 
     public static void show(MainController mainController) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle("SSH Key Manager");
-        dialog.setHeaderText("Manage your local SSH keys (~/.ssh)");
+        dialog.setHeaderText("Manage your imported SSH keys");
 
         ButtonType closeButtonType = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().add(closeButtonType);
 
         VBox content = new VBox(10);
         content.setPadding(new Insets(10));
-        content.setPrefWidth(500);
+        content.setPrefWidth(550);
 
-        ListView<File> keyListView = new ListView<>();
+        ListView<KeyConfig> keyListView = new ListView<>();
         keyListView.setPrefHeight(200);
+        // Custom cell factory to show Name and Path clearly
+        keyListView.setCellFactory(param -> new ListCell<KeyConfig>() {
+            @Override
+            protected void updateItem(KeyConfig item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item.getName() + " (" + item.getPath() + ")");
+                }
+            }
+        });
         
         TextArea pubKeyArea = new TextArea();
         pubKeyArea.setEditable(false);
@@ -39,13 +56,13 @@ public class KeyManagerDialog {
         pubKeyArea.setPromptText("Select a key to view its public key...");
 
         Runnable refreshList = () -> {
-            List<File> keys = KeyManagerService.listPrivateKeys();
+            List<KeyConfig> keys = AppConfigManager.loadConfig().getImportedKeys();
             keyListView.setItems(FXCollections.observableArrayList(keys));
         };
         
         keyListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
-                pubKeyArea.setText(KeyManagerService.getPublicKeyContent(newVal));
+                pubKeyArea.setText(KeyManagerService.getPublicKeyContent(new File(newVal.getPath())));
             } else {
                 pubKeyArea.setText("");
             }
@@ -55,7 +72,7 @@ public class KeyManagerDialog {
 
         Button copyPubBtn = new Button("Copy Public Key");
         copyPubBtn.setOnAction(e -> {
-            if (!pubKeyArea.getText().isEmpty()) {
+            if (!pubKeyArea.getText().isEmpty() && !pubKeyArea.getText().startsWith("Public key file not found")) {
                 Clipboard clipboard = Clipboard.getSystemClipboard();
                 ClipboardContent clipboardContent = new ClipboardContent();
                 clipboardContent.putString(pubKeyArea.getText());
@@ -66,13 +83,48 @@ public class KeyManagerDialog {
             }
         });
 
-        HBox btnBox = new HBox(10);
+        Button importBtn = new Button("Import Key");
+        importBtn.setOnAction(e -> {
+            FileChooser fileChooser = new FileChooser();
+            fileChooser.setTitle("Select Private Key");
+            Window window = dialog.getDialogPane().getScene().getWindow();
+            File file = fileChooser.showOpenDialog(window);
+            
+            if (file != null) {
+                TextInputDialog nameDialog = new TextInputDialog(file.getName());
+                nameDialog.setTitle("Key Name");
+                nameDialog.setHeaderText("Enter a name for this imported key");
+                nameDialog.setContentText("Name:");
+                
+                nameDialog.showAndWait().ifPresent(name -> {
+                    if (!name.trim().isEmpty()) {
+                        AppConfig config = AppConfigManager.loadConfig();
+                        config.getImportedKeys().add(new KeyConfig(name.trim(), file.getAbsolutePath()));
+                        AppConfigManager.saveConfig(config);
+                        refreshList.run();
+                    }
+                });
+            }
+        });
+
+        Button removeBtn = new Button("Remove Key");
+        removeBtn.setOnAction(e -> {
+            KeyConfig selected = keyListView.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                AppConfig config = AppConfigManager.loadConfig();
+                config.getImportedKeys().removeIf(k -> k.getPath().equals(selected.getPath()));
+                AppConfigManager.saveConfig(config);
+                refreshList.run();
+            }
+        });
+
         Button generateBtn = new Button("Generate New Key");
         generateBtn.setOnAction(e -> showGenerateDialog(refreshList));
         
-        btnBox.getChildren().addAll(generateBtn, copyPubBtn);
+        HBox btnBox = new HBox(10);
+        btnBox.getChildren().addAll(importBtn, generateBtn, copyPubBtn, removeBtn);
 
-        content.getChildren().addAll(new Label("Local Keys:"), keyListView, new Label("Public Key:"), pubKeyArea, btnBox);
+        content.getChildren().addAll(new Label("Imported Keys:"), keyListView, new Label("Public Key (*.pub):"), pubKeyArea, btnBox);
 
         dialog.getDialogPane().setContent(content);
         dialog.showAndWait();
@@ -122,6 +174,12 @@ public class KeyManagerDialog {
                 } else {
                     KeyManagerService.generateRSAKey(comment, filename);
                 }
+                
+                // Add to imported keys
+                AppConfig appConfig = AppConfigManager.loadConfig();
+                String sshDir = System.getProperty("user.home") + File.separator + ".ssh";
+                appConfig.getImportedKeys().add(new KeyConfig(filename, new File(sshDir, filename).getAbsolutePath()));
+                AppConfigManager.saveConfig(appConfig);
                 
                 Alert alert = new Alert(Alert.AlertType.INFORMATION, "Key generated successfully!");
                 alert.showAndWait();

@@ -23,27 +23,6 @@ public class KeyManagerService {
     
     private static final String SSH_DIR = System.getProperty("user.home") + File.separator + ".ssh";
 
-    public static List<File> listPrivateKeys() {
-        File dir = new File(SSH_DIR);
-        if (!dir.exists()) {
-            dir.mkdirs();
-            return new ArrayList<>();
-        }
-
-        try (Stream<Path> stream = Files.list(dir.toPath())) {
-            return stream
-                    .map(Path::toFile)
-                    .filter(File::isFile)
-                    .filter(f -> !f.getName().endsWith(".pub"))
-                    .filter(f -> !f.getName().equals("known_hosts"))
-                    .filter(f -> !f.getName().equals("config"))
-                    .filter(f -> !f.getName().equals("authorized_keys"))
-                    .collect(Collectors.toList());
-        } catch (Exception e) {
-            e.printStackTrace();
-            return new ArrayList<>();
-        }
-    }
 
     public static void generateEd25519Key(String comment, String filename) throws Exception {
         if (Security.getProvider("BC") == null) {

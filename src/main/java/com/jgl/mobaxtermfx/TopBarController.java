@@ -19,6 +19,7 @@ import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.config.SessionManager;
+import com.jgl.mobaxtermfx.config.KeyConfig;
 
 import java.io.File;
 import java.util.List;
@@ -114,7 +115,18 @@ public class TopBarController {
 
         TextField keyField = new TextField();
         keyField.setPromptText(BUNDLE.getString("index.dialog.prompt.private_key"));
-        keyField.setEditable(false);
+        keyField.setEditable(true);
+
+        ComboBox<KeyConfig> keyDropdown = new ComboBox<>();
+        keyDropdown.getItems().addAll(AppConfigManager.loadConfig().getImportedKeys());
+        keyDropdown.setPromptText("Select Imported Key...");
+        keyDropdown.setOnAction(e -> {
+            KeyConfig selected = keyDropdown.getValue();
+            if (selected != null) {
+                keyField.setText(selected.getPath());
+            }
+        });
+
         Button browseBtn = new Button(BUNDLE.getString("index.dialog.btn.browse"));
         browseBtn.setOnAction(e -> {
             FileChooser fileChooser = new FileChooser();
@@ -124,7 +136,7 @@ public class TopBarController {
                 keyField.setText(file.getAbsolutePath());
             }
         });
-        HBox keyBox = new HBox(5, keyField, browseBtn);
+        HBox keyBox = new HBox(5, keyDropdown, keyField, browseBtn);
         
         ComboBox<String> folderBox = new ComboBox<>();
         AppConfig appConfig = AppConfigManager.loadConfig();
