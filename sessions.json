@@ -5,5 +5,15 @@
   "port" : 22,
   "username" : "root",
   "password" : "Hyzn@85572000",
-  "privateKeyPath" : null
+  "privateKeyPath" : null,
+  "folderName" : "default"
+}, {
+  "id" : "a4e22677-915a-4730-b00b-b28aeb5bc601",
+  "name" : "192.168.20.101",
+  "host" : "192.168.20.101",
+  "port" : 22,
+  "username" : "ubuntu",
+  "password" : "",
+  "privateKeyPath" : "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem",
+  "folderName" : "ubuntu22"
 } ]

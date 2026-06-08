@@ -74,6 +74,18 @@
             <artifactId>sshd-sftp</artifactId>
             <version>2.12.1</version>
         </dependency>
+
+        <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.78.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <version>1.78.1</version>
+        </dependency>
         
         <!-- Jackson 数据绑定库，用于将 Java 对象 (如服务器连接信息、应用全局设置) 序列化/反序列化存取为本地的 JSON 文件 -->
         <dependency>

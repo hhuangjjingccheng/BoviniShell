@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ToolBar?>
+
+<ToolBar xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController">
+    <Button text="新建文件夹" onAction="#onNewFolderClick" />
+    <Button text="%index.new_session_btn" onAction="#onNewSessionClick" />
+    <Button text="%index.settings_btn" onAction="#onSettingsClick" />
+</ToolBar>

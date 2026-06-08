@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.layout.Priority?>
+
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarLeftBarController"
+      prefWidth="45" spacing="5" style="-fx-background-color: #e8e8e8; -fx-border-color: #cccccc;">
+    <padding>
+        <Insets top="5" right="2" bottom="5" left="2"/>
+    </padding>
+
+    <!-- Region 3: Folders -->
+    <VBox fx:id="folderContainer" spacing="5" VBox.vgrow="ALWAYS">
+        <!-- Buttons added dynamically by controller -->
+    </VBox>
+
+    <!-- Region 6: Reserved for future modules -->
+    <VBox spacing="5" alignment="BOTTOM_CENTER">
+        <Button text="⚙" style="-fx-font-size: 14px;" />
+    </VBox>
+</VBox>

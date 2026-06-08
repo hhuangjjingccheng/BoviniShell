@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.Tab?>
+
+<StackPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TerminalAreaController">
+    <!-- Welcome Screen -->
+    <VBox fx:id="welcomeView" alignment="CENTER" spacing="10">
+        <Label text="%index.welcome.title" styleClass="welcome-title-label" />
+        <Label text="%index.welcome.desc" />
+    </VBox>
+
+    <!-- Terminal TabPane -->
+    <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" visible="false" />
+</StackPane>

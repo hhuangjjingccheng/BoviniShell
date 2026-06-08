@@ -37,27 +37,44 @@ public class SshService {
     public boolean connect(SessionConfig config) {
         try {
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
-            session = client.connect(config.getUsername(), config.getHost(), config.getPort())
-                    .verify(Duration.ofSeconds(15))
-                    .getSession();
+            try {
+                session = client.connect(config.getUsername(), config.getHost(), config.getPort())
+                        .verify(Duration.ofSeconds(15))
+                        .getSession();
+            } catch (Exception e) {
+                System.err.println("网络连接失败 (Network Connection Failed): " + config.getHost() + ":" + config.getPort());
+                e.printStackTrace();
+                return false;
+            }
             
             // 第二步：根据配置选择鉴权方式
             if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
                 // 优先使用私钥免密登录
-                org.apache.sshd.common.keyprovider.FileKeyPairProvider provider = 
-                    new org.apache.sshd.common.keyprovider.FileKeyPairProvider(java.nio.file.Paths.get(config.getPrivateKeyPath()));
-                session.setKeyIdentityProvider(provider);
+                try {
+                    org.apache.sshd.common.keyprovider.FileKeyPairProvider provider = 
+                        new org.apache.sshd.common.keyprovider.FileKeyPairProvider(java.nio.file.Paths.get(config.getPrivateKeyPath()));
+                    session.setKeyIdentityProvider(provider);
+                } catch (Exception e) {
+                    System.err.println("私钥加载失败 (Failed to load private key): " + config.getPrivateKeyPath());
+                    e.printStackTrace();
+                    return false;
+                }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
                 // 如果没有私钥且密码不为空，使用密码认证凭证
                 session.addPasswordIdentity(config.getPassword());
-            } else {
-                // 两者都没提供则大概率会认证失败
             }
             
             // 第三步：向服务器发起认证请求并等待结果（超时时间15秒）
-            session.auth().verify(Duration.ofSeconds(15));
+            try {
+                session.auth().verify(Duration.ofSeconds(15));
+            } catch (Exception e) {
+                System.err.println("认证失败 (Authentication Failed): 请检查用户名、密码或私钥是否正确。");
+                e.printStackTrace();
+                return false;
+            }
             return true;
         } catch (Exception e) {
+            System.err.println("未知的 SSH 异常 (Unknown SSH Exception): " + e.getMessage());
             e.printStackTrace();
             return false;
         }

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.SplitPane?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.MainController">
+    <!-- Region 1: Top Bar -->
+    <top>
+        <fx:include fx:id="topBar" source="top-bar.fxml" />
+    </top>
+
+    <!-- Center Content: The rest of the regions -->
+    <center>
+        <BorderPane>
+            <!-- Region 3 & 6: Far Left Bar -->
+            <left>
+                <fx:include fx:id="farLeftBar" source="far-left-bar.fxml" />
+            </left>
+            
+            <!-- Region 7: Far Right Bar -->
+            <right>
+                <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
+            </right>
+            
+            <center>
+                <!-- SplitPane for Explorer (Region 4) and Terminal Area (Region 2 & 5) -->
+                <SplitPane fx:id="mainSplitPane" dividerPositions="0.25">
+                    <!-- Region 4: Explorer Panel -->
+                    <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
+                    
+                    <!-- Region 2 & 5: Terminal Area -->
+                    <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
+                </SplitPane>
+            </center>
+        </BorderPane>
+    </center>
+</BorderPane>

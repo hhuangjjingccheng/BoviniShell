@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TreeView?>
+
+<StackPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.ExplorerPanelController">
+    <!-- View 1: Sessions Tree -->
+    <VBox fx:id="sessionsView">
+        <Label fx:id="folderLabel" text="Sessions" styleClass="tree-header-label" />
+        <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />
+    </VBox>
+
+    <!-- View 2: SFTP Browser container -->
+    <VBox fx:id="sftpView" visible="false">
+        <Label text="SFTP Files" styleClass="tree-header-label" />
+        <!-- SFTP widget injected here dynamically -->
+        <VBox fx:id="sftpContainer" VBox.vgrow="ALWAYS" />
+    </VBox>
+</StackPane>

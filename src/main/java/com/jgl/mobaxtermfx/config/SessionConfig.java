@@ -57,7 +57,11 @@ public class SessionConfig {
 
     public String getPrivateKeyPath() { return privateKeyPath; }
     public void setPrivateKeyPath(String privateKeyPath) { this.privateKeyPath = privateKeyPath; }
+    // 会话所属的文件夹名称，默认为 "default"
+    private String folderName = "default";
 
+    public String getFolderName() { return folderName; }
+    public void setFolderName(String folderName) { this.folderName = folderName; }
     /**
      * 重写 toString 方法。
      * JavaFX 的 TreeView 或 ListView 等组件默认会调用对象的 toString() 方法来显示文本。
