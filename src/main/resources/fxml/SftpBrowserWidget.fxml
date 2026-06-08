@@ -3,6 +3,7 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ContextMenu?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
@@ -29,8 +30,13 @@
         <contextMenu>
             <ContextMenu fx:id="contextMenu">
                 <items>
+                    <MenuItem fx:id="newFolderItem" text="%sftp.menu.new_folder"/>
+                    <MenuItem fx:id="newFileItem" text="%sftp.menu.new_file"/>
+                    <SeparatorMenuItem fx:id="menuSeparator"/>
                     <MenuItem fx:id="downloadItem" text="%sftp.menu.download"/>
                     <MenuItem fx:id="editItem" text="%sftp.menu.edit"/>
+                    <MenuItem fx:id="renameItem" text="%sftp.menu.rename"/>
+                    <MenuItem fx:id="permissionItem" text="%sftp.menu.permission"/>
                 </items>
             </ContextMenu>
         </contextMenu>
