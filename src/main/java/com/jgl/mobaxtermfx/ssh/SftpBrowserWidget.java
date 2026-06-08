@@ -13,7 +13,9 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.SVGPath;
 import javafx.stage.DirectoryChooser;
 import org.apache.sshd.sftp.client.SftpClient;
 
@@ -39,8 +41,8 @@ public class SftpBrowserWidget extends VBox {
     private String currentPath = ".";
     private FileEditCallback editCallback;
     
-    private final Image folderImg;
-    private final Image fileImg;
+    private final String folderSvgPathStr;
+    private final String fileSvgPathStr;
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     // =========================================================================
@@ -66,9 +68,9 @@ public class SftpBrowserWidget extends VBox {
     }
 
     public SftpBrowserWidget(SshService sshService) {
-        // 预加载资源
-        this.folderImg = new Image(getClass().getResourceAsStream("/icon/folder.png"));
-        this.fileImg = new Image(getClass().getResourceAsStream("/icon/file.png"));
+        // 预加载并解析 SVG 资源
+        this.folderSvgPathStr = extractSvgPath("/icon/folder.svg");
+        this.fileSvgPathStr = extractSvgPath("/icon/file.svg");
 
         // 加载 FXML 布局（fx:root 模式）
         try {
@@ -103,10 +105,12 @@ public class SftpBrowserWidget extends VBox {
         // 1. 初始化列渲染逻辑
         nameCol.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
         nameCol.setCellFactory(col -> new TableCell<>() {
-            private final ImageView imageView = new ImageView();
+            private final Region iconRegion = new Region();
+            private final SVGPath svgPath = new SVGPath();
             {
-                imageView.setFitWidth(16);
-                imageView.setFitHeight(16);
+                iconRegion.setMinSize(16, 16);
+                iconRegion.setMaxSize(16, 16);
+                iconRegion.setPrefSize(16, 16);
             }
             @Override
             protected void updateItem(SftpClient.DirEntry item, boolean empty) {
@@ -116,8 +120,11 @@ public class SftpBrowserWidget extends VBox {
                     setGraphic(null);
                 } else {
                     setText(item.getFilename());
-                    imageView.setImage(item.getAttributes().isDirectory() ? folderImg : fileImg);
-                    setGraphic(imageView);
+                    boolean isDir = item.getAttributes().isDirectory();
+                    svgPath.setContent(isDir ? folderSvgPathStr : fileSvgPathStr);
+                    iconRegion.setShape(svgPath);
+                    iconRegion.setStyle("-fx-background-color: " + (isDir ? "#EAC54F;" : "#909090;"));
+                    setGraphic(iconRegion);
                 }
             }
         });
@@ -341,6 +348,26 @@ public class SftpBrowserWidget extends VBox {
     // =========================================================================
     // 工具辅助方法
     // =========================================================================
+
+    /**
+     * 解析基础的 SVG 矢量图，提取内部的路径字符串（d 属性）。
+     */
+    private String extractSvgPath(String resourcePath) {
+        try (InputStream in = getClass().getResourceAsStream(resourcePath)) {
+            if (in == null) return "";
+            String content = new String(in.readAllBytes(), "UTF-8");
+            int start = content.indexOf("d=\"");
+            if (start != -1) {
+                int end = content.indexOf("\"", start + 3);
+                if (end != -1) {
+                    return content.substring(start + 3, end);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return "";
+    }
 
     private String formatSize(long size) {
         if (size < 1024) return size + " B";
