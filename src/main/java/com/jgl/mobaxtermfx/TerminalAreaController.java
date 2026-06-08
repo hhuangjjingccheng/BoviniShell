@@ -83,7 +83,20 @@ public class TerminalAreaController {
             terminalTabPane.getSelectionModel().select(editorTab);
         });
         
-        // Pass the sftpBrowser to the ExplorerPanel
+        // Use a Label as graphic to capture double click events
+        Label tabLabel = new Label(tabName);
+        tabLabel.setMaxWidth(Double.MAX_VALUE);
+        tabLabel.setMaxHeight(Double.MAX_VALUE);
+        tabLabel.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                mainController.getExplorerPanelController().mountSftp(sftpBrowser);
+                mainController.getExplorerPanelController().showSftpView();
+            }
+        });
+        tab.setGraphic(tabLabel);
+        tab.setText("");
+        
+        // Pass the sftpBrowser to the ExplorerPanel initially
         mainController.getExplorerPanelController().mountSftp(sftpBrowser);
         
         // The center area just shows the terminal

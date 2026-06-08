@@ -59,9 +59,7 @@ public class SftpBrowserWidget extends VBox {
         // 设置基础样式，区分区域
         this.getStyleClass().add("sftp-browser-container");
         
-        // 标题栏
-        Label header = new Label(BUNDLE.getString("sftp.header.title"));
-        header.getStyleClass().add("sftp-header-label");
+        // 标题栏在 FXML 中已有定义，不再此处重复创建
         
         // 文件列表视图
         fileList = new ListView<>();
@@ -157,7 +155,7 @@ public class SftpBrowserWidget extends VBox {
             }
         });
 
-        this.getChildren().addAll(header, pathBox, fileList);
+        this.getChildren().addAll(pathBox, fileList);
 
         // 如果 SSH 连接正常，则尝试初始化 SFTP 并加载当前目录
         if (sshService.getSession() != null) {

@@ -11,6 +11,9 @@ import javafx.event.Event;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
@@ -25,13 +28,41 @@ import java.util.Locale;
 
 public class TopBarController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
+    @FXML private MenuButton projectDropdown;
     private MainController mainController;
 
     public void init(MainController mainController) {
         this.mainController = mainController;
+        updateProjectDropdown("default");
     }
 
-    @FXML
+    public void updateProjectDropdown(String currentFolder) {
+        if (projectDropdown == null) return;
+        projectDropdown.setText("📁 " + currentFolder);
+        projectDropdown.getItems().clear();
+
+        // 1. "New..." actions
+        MenuItem newFolderItem = new MenuItem("+ 新建文件夹... (New Folder)");
+        newFolderItem.setOnAction(e -> onNewFolderClick());
+        
+        MenuItem newSessionItem = new MenuItem("+ 新建会话... (New Session)");
+        newSessionItem.setOnAction(e -> onNewSessionClick());
+        
+        projectDropdown.getItems().addAll(newFolderItem, newSessionItem, new SeparatorMenuItem());
+
+        // 2. List all folders as projects
+        AppConfig config = AppConfigManager.loadConfig();
+        for (String folder : config.getFolders()) {
+            MenuItem folderItem = new MenuItem("📁 " + folder);
+            folderItem.setOnAction(e -> {
+                projectDropdown.setText("📁 " + folder);
+                mainController.switchFolder(folder);
+                mainController.getExplorerPanelController().showSessionsView();
+            });
+            projectDropdown.getItems().add(folderItem);
+        }
+    }
+
     protected void onNewFolderClick() {
         TextInputDialog dialog = new TextInputDialog();
         dialog.setTitle("New Folder");
@@ -141,87 +172,5 @@ public class TopBarController {
         });
     }
 
-    @FXML
-    protected void onSettingsClick() {
-        Dialog<String> dialog = new Dialog<>();
-        dialog.setTitle(BUNDLE.getString("index.settings.title"));
-        dialog.setHeaderText(BUNDLE.getString("index.settings.header"));
-
-        ButtonType saveButtonType = new ButtonType(BUNDLE.getString("index.settings.btn.save"), ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(saveButtonType, ButtonType.CANCEL);
-
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-        grid.setPadding(new Insets(20, 150, 10, 10));
-
-        ComboBox<String> langComboBox = new ComboBox<>();
-        langComboBox.getItems().addAll("中文 (zh_CN)", "English (en_US)");
-        
-        AppConfig config = AppConfigManager.loadConfig();
-        if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
-            langComboBox.getSelectionModel().select("English (en_US)");
-        } else {
-            langComboBox.getSelectionModel().select("中文 (zh_CN)");
-        }
-
-        grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);
-        grid.add(langComboBox, 1, 0);
-
-        dialog.getDialogPane().setContent(grid);
-
-        dialog.setResultConverter(dialogButton -> {
-            if (dialogButton == saveButtonType) {
-                return langComboBox.getValue();
-            }
-            return null;
-        });
-
-        Optional<String> result = dialog.showAndWait();
-        result.ifPresent(lang -> {
-            String newLang = lang.contains("English") ? "en_US" : "zh_CN";
-            if (!newLang.equals(config.getLanguage())) {
-                config.setLanguage(newLang);
-                AppConfigManager.saveConfig(config);
-                
-                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                alert.setTitle(BUNDLE.getString("index.settings.title"));
-                alert.setHeaderText(null);
-                alert.setContentText(BUNDLE.getString("index.settings.msg.restart"));
-                
-                ButtonType restartNowBtn = new ButtonType(BUNDLE.getString("index.settings.btn.restart_now"), ButtonBar.ButtonData.OK_DONE);
-                ButtonType laterBtn = new ButtonType(BUNDLE.getString("index.settings.btn.later"), ButtonBar.ButtonData.CANCEL_CLOSE);
-                alert.getButtonTypes().setAll(restartNowBtn, laterBtn);
-                
-                Optional<ButtonType> alertResult = alert.showAndWait();
-                if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
-                    if ("en_US".equals(newLang) || "en".equals(newLang)) {
-                        Locale.setDefault(new Locale("en", "US"));
-                    } else {
-                        Locale.setDefault(new Locale("zh", "CN"));
-                    }
-                    ResourceBundle.clearCache();
-                    
-                    try {
-                        // close all terminals
-                        TabPane terminalTabPane = mainController.getTerminalAreaController().getTerminalTabPane();
-                        for (Tab t : terminalTabPane.getTabs()) {
-                            Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                        }
-                        terminalTabPane.getTabs().clear();
-                        
-                        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("main-layout.fxml"));
-                        fxmlLoader.setResources(ResourceBundle.getBundle("messages"));
-                        Scene scene = new Scene(fxmlLoader.load(), 800, 600);
-                        scene.getStylesheets().add(MobaxtermFXApplication.class.getResource("/styles.css").toExternalForm());
-                        
-                        Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
-                        stage.setScene(scene);
-                    } catch (Exception ex) {
-                        ex.printStackTrace();
-                    }
-                }
-            }
-        });
-    }
+    // Settings method has been moved to FarLeftBarController
 }

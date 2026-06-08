@@ -11,13 +11,21 @@
         <Insets top="5" right="2" bottom="5" left="2"/>
     </padding>
 
-    <!-- Region 3: Folders -->
-    <VBox fx:id="folderContainer" spacing="5" VBox.vgrow="ALWAYS">
-        <!-- Buttons added dynamically by controller -->
+    <!-- Region 3: Folder Explorer Icon -->
+    <VBox spacing="5" VBox.vgrow="ALWAYS" alignment="TOP_CENTER">
+        <Button text="📁" style="-fx-font-size: 14px;" onAction="#showSessionExplorer">
+            <tooltip>
+                <javafx.scene.control.Tooltip text="Show Sessions Explorer" />
+            </tooltip>
+        </Button>
     </VBox>
 
-    <!-- Region 6: Reserved for future modules -->
+    <!-- Region 6: Settings -->
     <VBox spacing="5" alignment="BOTTOM_CENTER">
-        <Button text="⚙" style="-fx-font-size: 14px;" />
+        <Button text="⚙" style="-fx-font-size: 14px;" onAction="#onSettingsClick">
+            <tooltip>
+                <javafx.scene.control.Tooltip text="Settings &amp; Language" />
+            </tooltip>
+        </Button>
     </VBox>
 </VBox>

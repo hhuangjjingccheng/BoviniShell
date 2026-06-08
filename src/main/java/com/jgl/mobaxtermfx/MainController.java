@@ -27,7 +27,9 @@ public class MainController {
     }
 
     public void refreshData() {
-        farLeftBarController.loadFolders();
+        if (topBarController != null) {
+            topBarController.updateProjectDropdown("default");
+        }
         explorerPanelController.loadFolder("default");
     }
 
