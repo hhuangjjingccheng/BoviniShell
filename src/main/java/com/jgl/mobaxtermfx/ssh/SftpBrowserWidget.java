@@ -25,11 +25,13 @@ import javafx.stage.DirectoryChooser;
  * 双击目录可以进入下一级或返回上一级。
  */
 public class SftpBrowserWidget extends VBox {
+    /** SFTP 客户端实例，用于底层文件读写传输 */
     private SftpClient sftpClient;
-    private ListView<String> fileList;
-    private TextField pathField;
-    private SshService sshService;
-    // 当前所处的文件路径，默认为用户主目录
+    /** 用于展示文件和目录列表的 UI 控件 */
+    private final ListView<String> fileList;
+    /** 显示当前路径并支持复制的输入框控件 */
+    private final TextField pathField;
+    /** 当前所处的远程绝对或相对文件路径，默认为用户主目录 */
     private String currentPath = ".";
     
     // UI 图标前缀
@@ -54,8 +56,6 @@ public class SftpBrowserWidget extends VBox {
      * @param sshService 已经连接好的 SSH 服务实例
      */
     public SftpBrowserWidget(SshService sshService) {
-        this.sshService = sshService;
-
         // 设置基础样式，区分区域
         this.getStyleClass().add("sftp-browser-container");
         

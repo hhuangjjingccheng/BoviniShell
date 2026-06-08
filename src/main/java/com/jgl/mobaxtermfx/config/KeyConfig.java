@@ -1,7 +1,9 @@
 package com.jgl.mobaxtermfx.config;
 
 public class KeyConfig {
+    /** 密钥别名/名称，用于在列表中展示和标识 */
     private String name;
+    /** 密钥在本地磁盘上的绝对路径 */
     private String path;
 
     public KeyConfig() {}

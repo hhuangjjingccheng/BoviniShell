@@ -33,10 +33,10 @@ public class TerminalAreaController {
     
     private MainController mainController;
     /** 记录同一会话开启的数量（用于生成标签名称，如 1 myserver, 2 myserver） */
-    private Map<String, Integer> sessionCounts = new HashMap<>();
+    private final Map<String, Integer> sessionCounts = new HashMap<>();
     
     /** 按照文件夹名称分组存储的所有终端 Tab，实现多项目之间的会话隔离 */
-    private Map<String, List<Tab>> folderTabsMap = new HashMap<>();
+    private final Map<String, List<Tab>> folderTabsMap = new HashMap<>();
     
     /** 当前激活的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;

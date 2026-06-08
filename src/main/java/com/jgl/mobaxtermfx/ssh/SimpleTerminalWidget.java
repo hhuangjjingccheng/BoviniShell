@@ -16,8 +16,11 @@ import java.io.*;
  * 这是一个为了不依赖复杂的第三方控件而手写的 MVP 版本终端组件。
  */
 public class SimpleTerminalWidget extends TextArea {
-    private SshService sshService;
+    /** 持有底层连接信息的 SSH 服务实例 */
+    private final SshService sshService;
+    /** 负责 PTY 伪终端输入输出双向数据传输的通道 */
     private ChannelShell channel;
+    /** 向目标服务器发送键盘输入的输出流写入器 */
     private OutputStream writerStream;
 
     /**

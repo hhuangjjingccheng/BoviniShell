@@ -14,7 +14,9 @@ import java.time.Duration;
  * 密钥校验、密码认证以及 SFTP 和 PTY 终端通道的创建。
  */
 public class SshService {
-    private SshClient client;
+    /** 底层 SSH 引擎实例 */
+    private final SshClient client;
+    /** 与目标服务器建立的会话连接上下文 */
     private ClientSession session;
 
     /**
