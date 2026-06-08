@@ -21,9 +21,19 @@ import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.KeyConfig;
 
-public class KeyManagerDialog {
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
+import com.jgl.mobaxtermfx.config.AppConstants;
 
+/**
+ * 密钥管理对话框 (Key Manager Dialog)。
+ * 负责展示已导入的 SSH 密钥列表，提供导入、移除、复制公钥以及生成新密钥等功能。
+ */
+public class KeyManagerDialog {
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+
+    /**
+     * 显示密钥管理主对话框。
+     * @param mainController 主界面控制器
+     */
     public static void show(MainController mainController) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle(BUNDLE.getString("keymanager.title"));
@@ -62,6 +72,7 @@ public class KeyManagerDialog {
             keyListView.setItems(FXCollections.observableArrayList(keys));
         };
         
+        // 监听选中项变化，动态显示公钥内容
         keyListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 pubKeyArea.setText(KeyManagerService.getPublicKeyContent(new File(newVal.getPath())));
@@ -132,6 +143,11 @@ public class KeyManagerDialog {
         dialog.showAndWait();
     }
 
+    /**
+     * 显示“生成新密钥”子对话框。
+     * 支持 Ed25519 和 RSA 算法，并在成功后回调刷新父列表。
+     * @param onSuccess 成功生成后的回调函数
+     */
     private static void showGenerateDialog(Runnable onSuccess) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle(BUNDLE.getString("keymanager.dialog.generate.title"));

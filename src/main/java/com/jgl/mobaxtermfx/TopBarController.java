@@ -21,6 +21,12 @@ import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.config.SessionManager;
 import com.jgl.mobaxtermfx.config.KeyConfig;
+import com.jgl.mobaxtermfx.config.AppConstants;
+
+/**
+ * 顶栏控制器 (Top Bar)。
+ * 负责管理顶部的“文件夹项目下拉框”、新建文件夹、新建会话等入口。
+ */
 
 import java.io.File;
 import java.util.List;
@@ -29,18 +35,26 @@ import java.util.ResourceBundle;
 import java.util.Locale;
 
 public class TopBarController {
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
     private MainController mainController;
 
+    /**
+     * 初始化顶栏。
+     * @param mainController 主控制器
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
-        updateProjectDropdown("default");
+        updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
     }
 
+    /**
+     * 渲染并更新左上角的“项目文件夹下拉框”。
+     * @param currentFolder 当前激活的文件夹
+     */
     public void updateProjectDropdown(String currentFolder) {
         if (projectDropdown == null) return;
-        String displayCurrentFolder = "default".equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
+        String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
         projectDropdown.setText("📁 " + displayCurrentFolder);
         projectDropdown.getItems().clear();
 
@@ -56,7 +70,7 @@ public class TopBarController {
         // 2. List all folders as projects
         AppConfig config = AppConfigManager.loadConfig();
         for (String folder : config.getFolders()) {
-            String displayFolder = "default".equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
             MenuItem folderItem = new MenuItem("📁 " + displayFolder);
             folderItem.setOnAction(e -> {
                 projectDropdown.setText("📁 " + displayFolder);
@@ -67,12 +81,18 @@ public class TopBarController {
         }
     }
 
+    /**
+     * 同步修改下拉框呈现的文字内容（供其他组件调用）。
+     */
     public void setProjectDropdownText(String text) {
         if (projectDropdown != null) {
             projectDropdown.setText(text);
         }
     }
 
+    /**
+     * 触发“新建文件夹”弹窗逻辑。
+     */
     protected void onNewFolderClick() {
         TextInputDialog dialog = new TextInputDialog();
         dialog.setTitle(BUNDLE.getString("index.dialog.new_folder.title"));
@@ -92,6 +112,10 @@ public class TopBarController {
         });
     }
 
+    /**
+     * 触发“新建会话(New Session)”弹窗逻辑。
+     * 包括基本信息（Host/Port/User）与高级认证（私钥/密码）的收集。
+     */
     @FXML
     protected void onNewSessionClick() {
         Dialog<SessionConfig> dialog = new Dialog<>();
@@ -110,7 +134,7 @@ public class TopBarController {
         nameField.setPromptText(BUNDLE.getString("index.dialog.prompt.name"));
         TextField hostField = new TextField();
         hostField.setPromptText(BUNDLE.getString("index.dialog.prompt.host"));
-        TextField portField = new TextField("22");
+        TextField portField = new TextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
         TextField userField = new TextField();
         userField.setPromptText(BUNDLE.getString("index.dialog.prompt.username"));
         PasswordField passField = new PasswordField();
@@ -151,7 +175,7 @@ public class TopBarController {
                 if (empty || item == null) {
                     setText(null);
                 } else {
-                    setText("default".equals(item) ? BUNDLE.getString("index.folder.default") : item);
+                    setText(AppConstants.DEFAULT_FOLDER.equals(item) ? BUNDLE.getString("index.folder.default") : item);
                 }
             }
         });
@@ -162,11 +186,11 @@ public class TopBarController {
                 if (empty || item == null) {
                     setText(null);
                 } else {
-                    setText("default".equals(item) ? BUNDLE.getString("index.folder.default") : item);
+                    setText(AppConstants.DEFAULT_FOLDER.equals(item) ? BUNDLE.getString("index.folder.default") : item);
                 }
             }
         });
-        folderBox.getSelectionModel().select("default");
+        folderBox.getSelectionModel().select(AppConstants.DEFAULT_FOLDER);
 
         grid.add(new Label("Folder:"), 0, 0);
         grid.add(folderBox, 1, 0);
@@ -194,7 +218,7 @@ public class TopBarController {
                 try {
                     config.setPort(Integer.parseInt(portField.getText()));
                 } catch (NumberFormatException e) {
-                    config.setPort(22);
+                    config.setPort(AppConstants.DEFAULT_SSH_PORT);
                 }
                 config.setUsername(userField.getText());
                 config.setPassword(passField.getText());

@@ -1,6 +1,6 @@
 {
   "language" : "zh_CN",
-  "folders" : [ "default", "ubuntu22" ],
+  "folders" : [ "default", "ubuntu22", "测试" ],
   "importedKeys" : [ {
     "name" : "ubuntu22-k8s",
     "path" : "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"

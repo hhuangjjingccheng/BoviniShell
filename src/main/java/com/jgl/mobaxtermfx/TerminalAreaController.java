@@ -19,20 +19,32 @@ import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.ssh.SshService;
 import com.jgl.mobaxtermfx.ssh.SimpleTerminalWidget;
 import com.jgl.mobaxtermfx.ssh.SftpBrowserWidget;
+import com.jgl.mobaxtermfx.config.AppConstants;
 
+/**
+ * 终端主区域控制器 (Terminal Area)。
+ * 负责管理所有打开的 SSH 终端面板（Tabs）及其生命周期，并按照文件夹（Project）进行分组和切换显示。
+ */
 public class TerminalAreaController {
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
     @FXML private VBox welcomeView;
     @FXML private TabPane terminalTabPane;
     
     private MainController mainController;
+    /** 记录同一会话开启的数量（用于生成标签名称，如 1 myserver, 2 myserver） */
     private Map<String, Integer> sessionCounts = new HashMap<>();
     
-    // Map to store tabs grouped by folder name
+    /** 按照文件夹名称分组存储的所有终端 Tab，实现多项目之间的会话隔离 */
     private Map<String, List<Tab>> folderTabsMap = new HashMap<>();
-    private String currentFolder = "default";
+    
+    /** 当前激活的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
+    private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
+    /**
+     * 初始化终端区域控制器，绑定 TabPane 的变化监听器。
+     * @param mainController 主控制器实例
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
         
@@ -61,6 +73,10 @@ public class TerminalAreaController {
         return terminalTabPane;
     }
     
+    /**
+     * 关闭所有终端，彻底清理资源。
+     * 通常在系统退出或重启界面时调用。
+     */
     public void closeAllTerminals() {
         for (List<Tab> tabs : folderTabsMap.values()) {
             for (Tab t : tabs) {
@@ -71,6 +87,11 @@ public class TerminalAreaController {
         terminalTabPane.getTabs().clear();
     }
     
+    /**
+     * 切换主显示区域到指定的文件夹。
+     * 隐藏其他文件夹下的终端，恢复该文件夹下的终端。
+     * @param folderName 目标文件夹名称
+     */
     public void switchFolder(String folderName) {
         this.currentFolder = folderName;
         terminalTabPane.getTabs().clear();
@@ -83,8 +104,12 @@ public class TerminalAreaController {
         }
     }
 
+    /**
+     * 打开一个新的 SSH 终端 Tab，并自动进行分组挂载与 SFTP 挂载。
+     * @param config 会话配置参数
+     */
     public void openTerminalTab(SessionConfig config) {
-        String folderName = config.getFolderName() != null ? config.getFolderName() : "default";
+        String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
         
         // Ensure this folder is added to Top Tabs
         if (mainController.getFolderTabBarController() != null) {
@@ -155,6 +180,11 @@ public class TerminalAreaController {
         addTabToFolder(folderName, tab);
     }
     
+    /**
+     * 将创建好的 Tab 注册到对应的文件夹分组缓存中，并更新 UI。
+     * @param folderName 目标文件夹
+     * @param tab 要挂载的终端/编辑器面板
+     */
     private void addTabToFolder(String folderName, Tab tab) {
         folderTabsMap.computeIfAbsent(folderName, k -> new ArrayList<>()).add(tab);
         
@@ -168,6 +198,12 @@ public class TerminalAreaController {
         }
     }
     
+    /**
+     * 从指定的文件夹缓存中移除 Tab。
+     * 并在检测到该文件夹为空时触发父级的回收机制。
+     * @param folderName 文件夹名称
+     * @param tab 待移除的面板
+     */
     private void removeTabFromFolder(String folderName, Tab tab) {
         List<Tab> folderTabs = folderTabsMap.get(folderName);
         if (folderTabs != null) {

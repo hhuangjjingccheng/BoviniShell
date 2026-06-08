@@ -11,33 +11,50 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.ResourceBundle;
 
+import com.jgl.mobaxtermfx.config.AppConstants;
+
+/**
+ * 文件夹标签栏控制器 (Folder Tab Bar)。
+ * 控制位于主界面顶部的水平方向的文件夹切换 Tabs。
+ */
+
 public class FolderTabBarController {
     @FXML private HBox tabContainer;
     
     private MainController mainController;
     private ToggleGroup toggleGroup;
+    /** 保存当前所有处于激活状态（已打开会话）的文件夹 */
     private Set<String> activeFolders;
     
-    private String currentFolder = "default";
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
+    /** 当前选中的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
+    private String currentFolder = AppConstants.DEFAULT_FOLDER;
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
     // Minimal styling to look like an IDE tab
     private static final String baseStyle = "-fx-background-radius: 6 6 0 0; -fx-border-radius: 6 6 0 0; -fx-border-color: transparent transparent #cccccc transparent; -fx-border-width: 1; -fx-padding: 4 12 4 12; -fx-cursor: hand; -fx-font-size: 13px;";
     private static final String selectedStyle = "-fx-background-color: #ffffff; -fx-border-color: #cccccc #cccccc transparent #cccccc; -fx-text-fill: #000000;";
     private static final String unselectedStyle = "-fx-background-color: transparent; -fx-text-fill: #555555;";
 
+    /**
+     * 初始化控制器。
+     * @param mainController 主控制器实例
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
         this.toggleGroup = new ToggleGroup();
         this.activeFolders = new LinkedHashSet<>();
         
-        // Initial setup
+        // 延迟执行初始 UI 渲染
         Platform.runLater(() -> {
-            addActiveFolder("default");
-            setActiveFolder("default");
+            addActiveFolder(AppConstants.DEFAULT_FOLDER);
+            setActiveFolder(AppConstants.DEFAULT_FOLDER);
         });
     }
     
+    /**
+     * 添加一个新的活动文件夹到标签栏中。
+     * @param folderName 文件夹名称
+     */
     public void addActiveFolder(String folderName) {
         if (!activeFolders.contains(folderName)) {
             activeFolders.add(folderName);
@@ -45,6 +62,10 @@ public class FolderTabBarController {
         }
     }
     
+    /**
+     * 从标签栏中移除某个文件夹（当其下的所有会话都被关闭时）。
+     * @param folderName 文件夹名称
+     */
     public void removeActiveFolder(String folderName) {
         if (activeFolders.contains(folderName)) {
             activeFolders.remove(folderName);
@@ -52,6 +73,10 @@ public class FolderTabBarController {
         }
     }
     
+    /**
+     * 强行选中指定的文件夹标签，并更新内部状态。
+     * @param folderName 目标文件夹名称
+     */
     public void setActiveFolder(String folderName) {
         this.currentFolder = folderName;
         // Also ensure it's in the active folders list
@@ -71,17 +96,24 @@ public class FolderTabBarController {
         return activeFolders;
     }
     
+    /**
+     * 兼容性别名方法，等同于 setActiveFolder。
+     */
     public void updateTabs(String newCurrentFolder) {
-        // Just an alias to keep compatibility, though setActiveFolder is more precise
         setActiveFolder(newCurrentFolder);
     }
     
+    /**
+     * 重绘整个标签栏。
+     * 遍历 activeFolders 集合并生成对应的 ToggleButton 组件。
+     */
     private void rebuildTabs() {
         tabContainer.getChildren().clear();
         toggleGroup.getToggles().clear();
         
         for (String folder : activeFolders) {
-            String displayFolder = "default".equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+            // 对默认文件夹进行国际化文本转换
+            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
             ToggleButton btn = new ToggleButton(displayFolder);
             btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);

@@ -12,20 +12,29 @@ import java.util.UUID;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SessionConfig {
-    // 唯一标识符
+    /** 唯一标识符 */
     private String id;
-    // 会话名称，用于在左侧树形列表中显示
+    
+    /** 会话名称，用于在左侧树形列表中显示 */
     private String name;
-    // 目标服务器的 IP 地址或域名
+    
+    /** 目标服务器的 IP 地址或域名 */
     private String host;
-    // SSH 连接端口，默认为 22
-    private int port = 22;
-    // 登录用户名
+    
+    /** SSH 连接端口，默认为全局常量设定的 22 */
+    private int port = AppConstants.DEFAULT_SSH_PORT;
+    
+    /** 登录用户名 */
     private String username;
-    // 登录密码
+    
+    /** 登录密码 */
     private String password;
-    // 私钥文件路径（预留用于后续支持私钥免密登录）
+    
+    /** 私钥文件路径（如为空则使用密码登录） */
     private String privateKeyPath;
+    
+    /** 会话所属的文件夹名称，默认值为 AppConstants.DEFAULT_FOLDER */
+    private String folderName = AppConstants.DEFAULT_FOLDER;
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -57,11 +66,10 @@ public class SessionConfig {
 
     public String getPrivateKeyPath() { return privateKeyPath; }
     public void setPrivateKeyPath(String privateKeyPath) { this.privateKeyPath = privateKeyPath; }
-    // 会话所属的文件夹名称，默认为 "default"
-    private String folderName = "default";
 
     public String getFolderName() { return folderName; }
     public void setFolderName(String folderName) { this.folderName = folderName; }
+
     /**
      * 重写 toString 方法。
      * JavaFX 的 TreeView 或 ListView 等组件默认会调用对象的 toString() 方法来显示文本。

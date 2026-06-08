@@ -11,6 +11,12 @@ import com.jgl.mobaxtermfx.config.SessionManager;
 import com.jgl.mobaxtermfx.ssh.SftpBrowserWidget;
 import com.jgl.mobaxtermfx.ssh.SshService;
 
+import com.jgl.mobaxtermfx.config.AppConstants;
+
+/**
+ * 左侧资源管理器控制器 (Explorer Panel)。
+ * 包含“会话管理树(Sessions View)”和“SFTP 视图(SFTP View)”的切换与展示。
+ */
 public class ExplorerPanelController {
     @FXML private VBox sessionsView;
     @FXML private VBox sftpView;
@@ -20,12 +26,17 @@ public class ExplorerPanelController {
     
     private MainController mainController;
 
+    /**
+     * 初始化左侧面板，绑定双击事件以打开会话。
+     * @param mainController 主控制器
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
         
         sessionTreeView.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {
                 TreeItem<SessionConfig> selectedItem = sessionTreeView.getSelectionModel().getSelectedItem();
+                // 确保选中的不是根节点本身（即文件夹节点不响应连接动作）
                 if (selectedItem != null && selectedItem != sessionTreeView.getRoot()) {
                     mainController.openSession(selectedItem.getValue());
                 }
@@ -33,9 +44,13 @@ public class ExplorerPanelController {
         });
     }
 
+    /**
+     * 根据文件夹名称过滤并加载对应的会话列表到树形结构中。
+     * @param folderName 要加载的文件夹名称
+     */
     public void loadFolder(String folderName) {
-        String displayFolderName = "default".equals(folderName) ? 
-            java.util.ResourceBundle.getBundle("messages").getString("index.folder.default") : folderName;
+        String displayFolderName = AppConstants.DEFAULT_FOLDER.equals(folderName) ? 
+            java.util.ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME).getString("index.folder.default") : folderName;
         folderLabel.setText("Folder: " + displayFolderName);
         
         SessionConfig rootConfig = new SessionConfig();
@@ -46,18 +61,24 @@ public class ExplorerPanelController {
         
         List<SessionConfig> sessions = SessionManager.loadSessions();
         for (SessionConfig session : sessions) {
-            String f = session.getFolderName() != null ? session.getFolderName() : "default";
+            String f = session.getFolderName() != null ? session.getFolderName() : AppConstants.DEFAULT_FOLDER;
             if (f.equals(folderName)) {
                 rootItem.getChildren().add(new TreeItem<>(session));
             }
         }
     }
     
+    /**
+     * 切换显示为会话列表视图。
+     */
     public void showSessionsView() {
         sessionsView.setVisible(true);
         sftpView.setVisible(false);
     }
     
+    /**
+     * 切换显示为 SFTP 文件浏览器视图。
+     */
     public void showSftpView() {
         sessionsView.setVisible(false);
         sftpView.setVisible(true);

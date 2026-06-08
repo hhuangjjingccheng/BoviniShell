@@ -18,11 +18,21 @@ import java.util.Locale;
 
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
+import com.jgl.mobaxtermfx.config.AppConstants;
 
+/**
+ * 最左侧导航栏控制器。
+ * 负责应用级功能切换（如会话视图、设置弹窗等）。
+ */
 public class FarLeftBarController {
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("messages");
+    /** 绑定到国际化资源包，用于界面文字动态展示 */
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     private MainController mainController;
 
+    /**
+     * 初始化控制器。
+     * @param mainController 主控制器，用于跨组件通讯
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
     }
@@ -32,6 +42,10 @@ public class FarLeftBarController {
         // Left empty just in case MainController calls it.
     }
 
+    /**
+     * 点击“会话(Sessions)”图标时触发。
+     * 作用是将主区域视图切换至会话浏览列表（默认页面）。
+     */
     @FXML
     protected void showSessionExplorer() {
         if (mainController != null && mainController.getExplorerPanelController() != null) {
@@ -39,6 +53,10 @@ public class FarLeftBarController {
         }
     }
 
+    /**
+     * 点击“设置(Settings)”齿轮图标时触发。
+     * 负责弹出系统级配置窗口（如多语言切换等），并处理重启刷新逻辑。
+     */
     @FXML
     protected void onSettingsClick() {
         Dialog<String> dialog = new Dialog<>();
@@ -60,7 +78,7 @@ public class FarLeftBarController {
         langComboBox.getItems().addAll(zhLang, enLang);
         
         AppConfig config = AppConfigManager.loadConfig();
-        if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
+        if (AppConstants.LANG_EN_US.equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
             langComboBox.getSelectionModel().select(enLang);
         } else {
             langComboBox.getSelectionModel().select(zhLang);
@@ -80,7 +98,7 @@ public class FarLeftBarController {
 
         Optional<String> result = dialog.showAndWait();
         result.ifPresent(lang -> {
-            String newLang = lang.contains("English") || lang.equals(enLang) ? "en_US" : "zh_CN";
+            String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
             if (!newLang.equals(config.getLanguage())) {
                 config.setLanguage(newLang);
                 AppConfigManager.saveConfig(config);
@@ -96,7 +114,7 @@ public class FarLeftBarController {
                 
                 Optional<ButtonType> alertResult = alert.showAndWait();
                 if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
-                    if ("en_US".equals(newLang) || "en".equals(newLang)) {
+                    if (AppConstants.LANG_EN_US.equals(newLang) || "en".equals(newLang)) {
                         Locale.setDefault(new Locale("en", "US"));
                     } else {
                         Locale.setDefault(new Locale("zh", "CN"));
@@ -104,15 +122,16 @@ public class FarLeftBarController {
                     ResourceBundle.clearCache();
                     
                     try {
-                        // close all terminals
+                        // 重启前，关闭所有已打开的终端选项卡，以防后台线程残留
                         TabPane terminalTabPane = mainController.getTerminalAreaController().getTerminalTabPane();
                         for (Tab t : terminalTabPane.getTabs()) {
                             Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
                         }
                         terminalTabPane.getTabs().clear();
                         
+                        // 重新加载全局布局和资源字典，刷新 UI
                         FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("main-layout.fxml"));
-                        fxmlLoader.setResources(ResourceBundle.getBundle("messages"));
+                        fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
                         Scene scene = new Scene(fxmlLoader.load(), 800, 600);
                         scene.getStylesheets().add(MobaxtermFXApplication.class.getResource("/styles.css").toExternalForm());
                         

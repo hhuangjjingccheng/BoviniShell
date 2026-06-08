@@ -1,35 +1,78 @@
 package com.jgl.mobaxtermfx.config;
 
-public class AppConfig {
-    // 语言设置，默认为 "zh_CN"
-    private String language = "zh_CN";
+import java.util.ArrayList;
+import java.util.List;
 
+/**
+ * 应用程序的全局配置实体类。
+ * 用于存储语言设置、文件夹列表、以及用户导入的密钥等关键业务状态。
+ */
+public class AppConfig {
+    
+    /**
+     * 当前选中的界面语言。
+     * 默认值为 AppConstants.LANG_ZH_CN。
+     */
+    private String language = AppConstants.LANG_ZH_CN;
+
+    /**
+     * 获取当前语言设置。
+     * @return 语言标识符
+     */
     public String getLanguage() {
         return language;
     }
 
+    /**
+     * 设置当前语言。
+     * @param language 语言标识符（如 zh_CN 或 en_US）
+     */
     public void setLanguage(String language) {
         this.language = language;
     }
 
-    private java.util.List<String> folders = new java.util.ArrayList<>();
-    public java.util.List<String> getFolders() {
+    /**
+     * 会话所归属的文件夹列表。
+     */
+    private List<String> folders = new ArrayList<>();
+
+    /**
+     * 获取文件夹列表。如果列表为空，则默认塞入一个默认文件夹标识符。
+     * @return 文件夹列表
+     */
+    public List<String> getFolders() {
         if (folders.isEmpty()) {
-            folders.add("default");
+            folders.add(AppConstants.DEFAULT_FOLDER);
         }
         return folders;
     }
-    public void setFolders(java.util.List<String> folders) {
+
+    /**
+     * 设置文件夹列表。
+     * @param folders 文件夹列表
+     */
+    public void setFolders(List<String> folders) {
         this.folders = folders;
     }
 
-    private java.util.List<KeyConfig> importedKeys = new java.util.ArrayList<>();
+    /**
+     * 用户手动导入的 SSH 密钥列表。
+     */
+    private List<KeyConfig> importedKeys = new ArrayList<>();
 
-    public java.util.List<KeyConfig> getImportedKeys() {
+    /**
+     * 获取已导入的密钥列表。
+     * @return 密钥列表
+     */
+    public List<KeyConfig> getImportedKeys() {
         return importedKeys;
     }
 
-    public void setImportedKeys(java.util.List<KeyConfig> importedKeys) {
+    /**
+     * 设置已导入的密钥列表。
+     * @param importedKeys 密钥列表
+     */
+    public void setImportedKeys(List<KeyConfig> importedKeys) {
         this.importedKeys = importedKeys;
     }
 }

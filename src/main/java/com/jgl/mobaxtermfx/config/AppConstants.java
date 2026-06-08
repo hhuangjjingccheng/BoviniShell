@@ -1,0 +1,28 @@
+package com.jgl.mobaxtermfx.config;
+
+/**
+ * 全局应用常量类
+ * 集中管理项目中使用的所有硬编码字符串和魔法值，提升代码的可维护性。
+ */
+public class AppConstants {
+    
+    /** 默认的中文 (简体) 语言标识 */
+    public static final String LANG_ZH_CN = "zh_CN";
+    
+    /** 默认的英文 (美国) 语言标识 */
+    public static final String LANG_EN_US = "en_US";
+    
+    /** 资源包 (ResourceBundle) 的基础名称，对应 resources 目录下的 properties 文件 */
+    public static final String RESOURCE_BUNDLE_NAME = "messages";
+    
+    /** 默认的文件夹名称，作为应用的根目录分类 */
+    public static final String DEFAULT_FOLDER = "default";
+    
+    /** SSH 协议默认的连接端口 */
+    public static final int DEFAULT_SSH_PORT = 22;
+    
+    // 私有化构造方法，防止被实例化
+    private AppConstants() {
+        throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
+    }
+}

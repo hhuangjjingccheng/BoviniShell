@@ -13,6 +13,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
+import com.jgl.mobaxtermfx.config.AppConstants;
 
 import java.io.File;
 import java.io.IOException;
@@ -47,7 +48,7 @@ public class MobaxtermFXApplication extends Application {
             grid.setVgap(10);
             grid.setPadding(new Insets(20, 100, 10, 10));
 
-            ResourceBundle tempBundle = ResourceBundle.getBundle("messages", Locale.getDefault());
+            ResourceBundle tempBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault());
             String zhLang = tempBundle.getString("index.settings.lang.zh");
             String enLang = tempBundle.getString("index.settings.lang.en");
 
@@ -73,23 +74,23 @@ public class MobaxtermFXApplication extends Application {
             Optional<String> result = langDialog.showAndWait();
             AppConfig newConfig = new AppConfig();
             result.ifPresent(lang -> {
-                String newLang = lang.contains("English") || lang.equals(enLang) ? "en_US" : "zh_CN";
+                String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
                 newConfig.setLanguage(newLang);
             });
             AppConfigManager.saveConfig(newConfig);
         }
 
-        // 加载全局配置并设置默认语言
+        // 加载全局配置并设置默认语言环境
         AppConfig config = AppConfigManager.loadConfig();
-        if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
+        if (AppConstants.LANG_EN_US.equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
             Locale.setDefault(new Locale("en", "US"));
         } else {
             Locale.setDefault(new Locale("zh", "CN"));
         }
 
-        // 通过 FXMLLoader 加载 FXML 布局文件，它包含了我们在 SceneBuilder 中设计的 UI 结构
+        // 通过 FXMLLoader 加载 FXML 布局文件，并注入相应的资源字典（用于多语言）
         FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("main-layout.fxml"));
-        fxmlLoader.setResources(ResourceBundle.getBundle("messages"));
+        fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
         
         // 创建主场景，设置默认分辨率为 800x600
         Scene scene = new Scene(fxmlLoader.load(), 800, 600);

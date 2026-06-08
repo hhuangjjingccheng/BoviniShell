@@ -1,7 +1,13 @@
 package com.jgl.mobaxtermfx;
 
 import javafx.fxml.FXML;
+import com.jgl.mobaxtermfx.config.AppConstants;
 
+/**
+ * 应用的主控制器。
+ * 负责协调所有子控制器（TopBar, FarLeftBar, ExplorerPanel, TerminalArea 等）之间的通讯。
+ * 这里扮演了类似于 Mediator（中介者）模式的角色。
+ */
 public class MainController {
     @FXML private TopBarController topBarController;
     @FXML private FolderTabBarController folderTabBarController;
@@ -11,6 +17,10 @@ public class MainController {
     @FXML private FarRightBarController farRightBarController;
     @FXML private javafx.scene.control.SplitPane mainSplitPane;
 
+    /**
+     * FXML 加载完成后的自动初始化回调。
+     * 在此方法中将自身 (this) 注入到所有子控制器中，建立起双向通讯。
+     */
     @FXML
     public void initialize() {
         if (topBarController != null) topBarController.init(this);
@@ -20,7 +30,7 @@ public class MainController {
         if (terminalAreaController != null) terminalAreaController.init(this);
         if (farRightBarController != null) farRightBarController.init(this);
         
-        // Prevent the left explorer panel from taking up extra space when maximizing window
+        // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
         if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
             javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().get(0), false);
         }
@@ -28,16 +38,26 @@ public class MainController {
         refreshData();
     }
 
+    /**
+     * 刷新并初始化数据。
+     * 默认加载 AppConstants.DEFAULT_FOLDER 作为初始环境。
+     */
     public void refreshData() {
         if (topBarController != null) {
-            topBarController.updateProjectDropdown("default");
+            topBarController.updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
         }
         if (folderTabBarController != null) {
-            folderTabBarController.updateTabs("default");
+            folderTabBarController.updateTabs(AppConstants.DEFAULT_FOLDER);
         }
-        explorerPanelController.loadFolder("default");
+        explorerPanelController.loadFolder(AppConstants.DEFAULT_FOLDER);
     }
 
+    /**
+     * 切换当前激活的文件夹（多文件夹联动核心逻辑）。
+     * 会同步更新左侧资源树、文件夹 Tab 栏以及主终端区域。
+     * 
+     * @param folderName 目标文件夹名称
+     */
     public void switchFolder(String folderName) {
         explorerPanelController.loadFolder(folderName);
         if (folderTabBarController != null) {
@@ -48,27 +68,41 @@ public class MainController {
         }
     }
 
+    /**
+     * 当终端区域某个文件夹下的所有会话都被关闭时，自动隐藏该文件夹的 Tab。
+     * 如果关闭的是当前正在查看的文件夹，将自动回退到其他活动文件夹，
+     * 若均已关闭，则回退到默认的空文件夹状态。
+     * 
+     * @param folderName 被清空的文件夹名称
+     */
     public void closeFolderIfEmpty(String folderName) {
         if (folderTabBarController != null) {
             folderTabBarController.removeActiveFolder(folderName);
             
-            // If the folder we are closing is the one we are currently viewing, fallback
+            // 获取当前依然活跃的其他文件夹集合
             java.util.Set<String> activeFolders = folderTabBarController.getActiveFolders();
             if (!activeFolders.isEmpty()) {
-                // Switch to the first available active folder
+                // 切换到第一个可用的活跃文件夹
                 switchFolder(activeFolders.iterator().next());
             } else {
-                // No more active folders, switch back to 'default' just to show the empty tree
-                switchFolder("default");
+                // 没有活跃文件夹了，切回默认文件夹展示空树
+                switchFolder(AppConstants.DEFAULT_FOLDER);
             }
         }
     }
 
+    /**
+     * 在主区域打开一个新的 SSH 会话，并触发左下角切换到 SFTP 视图。
+     * 
+     * @param config 会话配置信息
+     */
     public void openSession(com.jgl.mobaxtermfx.config.SessionConfig config) {
         terminalAreaController.openTerminalTab(config);
         explorerPanelController.showSftpView();
     }
     
+    // --- 下方为子控制器的获取方法，方便部分组件跨级调用 ---
+
     public ExplorerPanelController getExplorerPanelController() {
         return explorerPanelController;
     }
