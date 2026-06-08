@@ -53,6 +53,7 @@ public class SftpBrowserWidget extends VBox {
     private final SvgIconData folderIconData;
     private final SvgIconData fileIconData;
     private final SvgIconData jarIconData;
+    private final SvgIconData yamlIconData;
     
     // 全局国际化资源包，用于根据系统语言环境动态加载字符串资源（中/英）
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
@@ -104,6 +105,7 @@ public class SftpBrowserWidget extends VBox {
         this.folderIconData = parseSvg("/icon/folder.svg");
         this.fileIconData = parseSvg("/icon/file.svg");
         this.jarIconData = parseSvg("/icon/jar.svg");
+        this.yamlIconData = parseSvg("/icon/yaml.svg");
 
         // 2. 加载 FXML 布局（fx:root 模式）
         try {
@@ -160,6 +162,9 @@ public class SftpBrowserWidget extends VBox {
                     } else if (item.getFilename().toLowerCase().endsWith(".jar")) {
                         iconData = jarIconData;
                         defaultColor = "#909090"; // jar.svg 自带多色彩，这里仅用作底线保障
+                    } else if (item.getFilename().toLowerCase().endsWith(".yaml") || item.getFilename().toLowerCase().endsWith(".yml")) {
+                        iconData = yamlIconData;
+                        defaultColor = "#FF4753"; // yaml 文件专属粉红底色 (R:255, G:71, B:83)
                     } else {
                         iconData = fileIconData;
                         defaultColor = "#909090"; // 普通文件灰色
@@ -608,7 +613,14 @@ public class SftpBrowserWidget extends VBox {
     private static class SvgPathData {
         String d;     // SVG 的路径绘制指令，例如：M 10 10 L 20 20 Z
         String fill;  // SVG 声明的颜色填充代码，例如：#EAC54F
-        SvgPathData(String d, String fill) { this.d = d; this.fill = fill; }
+        String stroke; // SVG 边框颜色
+        String strokeWidth; // SVG 边框宽度
+        SvgPathData(String d, String fill, String stroke, String strokeWidth) { 
+            this.d = d; 
+            this.fill = fill; 
+            this.stroke = stroke;
+            this.strokeWidth = strokeWidth;
+        }
     }
     
     /**
@@ -651,11 +663,13 @@ public class SftpBrowserWidget extends VBox {
                 if (endIdx == -1) break;
                 String pathStr = content.substring(idx, endIdx);
                 
-                // 剥离抽取绘制参数 d 以及色彩参数 fill
+                // 剥离抽取绘制参数 d 以及色彩等参数
                 String d = extractAttribute(pathStr, "d=\"");
                 String fill = extractAttribute(pathStr, "fill=\"");
+                String stroke = extractAttribute(pathStr, "stroke=\"");
+                String strokeWidth = extractAttribute(pathStr, "stroke-width=\"");
                 if (d != null) {
-                    data.paths.add(new SvgPathData(d, fill));
+                    data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
                 }
                 idx = endIdx;
             }
@@ -688,17 +702,41 @@ public class SftpBrowserWidget extends VBox {
      * @param defaultFillColor 如果 SVG 未提供颜色，默认要进行回退染色的颜色码
      * @return 构建并缩放后，可供 TableCell 的 setGraphic(Node) 接收展现的最终面板
      */
-    private javafx.scene.Node createSvgIconNode(SvgIconData data, String defaultFillColor) {
+    private javafx.scene.Node createSvgIconNode(SvgIconData data, String defaultColor) {
         javafx.scene.Group group = new javafx.scene.Group();
         for (SvgPathData pathData : data.paths) {
             SVGPath p = new SVGPath();
             p.setContent(pathData.d);
-            // 优先级策略：首先尊重原版 SVG 提供好的物理颜色属性，如果没有明确指明才使用退避的程序颜色
-            if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
-                p.setFill(javafx.scene.paint.Color.web(pathData.fill));
+            
+            // 颜色填充策略：解析 fill="none" 以及原生色彩优先级
+            if ("none".equals(pathData.fill)) {
+                p.setFill(null);
+            } else if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
+                try {
+                    p.setFill(javafx.scene.paint.Color.web(pathData.fill));
+                } catch (Exception ignored) {
+                    p.setFill(javafx.scene.paint.Color.web(defaultColor));
+                }
             } else {
-                p.setFill(javafx.scene.paint.Color.web(defaultFillColor));
+                p.setFill(javafx.scene.paint.Color.web(defaultColor));
             }
+            
+            // 描边策略：支持线框风格的 SVG (如 yaml.svg 的 stroke="currentColor")
+            if (pathData.stroke != null && !pathData.stroke.isEmpty()) {
+                if ("currentColor".equals(pathData.stroke)) {
+                    p.setStroke(javafx.scene.paint.Color.web(defaultColor));
+                } else if (!"none".equals(pathData.stroke)) {
+                    try {
+                        p.setStroke(javafx.scene.paint.Color.web(pathData.stroke));
+                    } catch (Exception ignored) {}
+                }
+                if (pathData.strokeWidth != null) {
+                    try {
+                        p.setStrokeWidth(Double.parseDouble(pathData.strokeWidth));
+                    } catch (Exception ignored) {}
+                }
+            }
+
             group.getChildren().add(p);
         }
         
