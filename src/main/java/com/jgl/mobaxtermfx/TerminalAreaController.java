@@ -6,9 +6,12 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.SplitPane;
 import javafx.scene.input.KeyCode;
+import javafx.event.Event;
+
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 
@@ -25,6 +28,10 @@ public class TerminalAreaController {
     
     private MainController mainController;
     private Map<String, Integer> sessionCounts = new HashMap<>();
+    
+    // Map to store tabs grouped by folder name
+    private Map<String, List<Tab>> folderTabsMap = new HashMap<>();
+    private String currentFolder = "default";
 
     public void init(MainController mainController) {
         this.mainController = mainController;
@@ -34,8 +41,15 @@ public class TerminalAreaController {
             welcomeView.setVisible(empty);
             terminalTabPane.setVisible(!empty);
             
+            // Only switch to sessions view if there are genuinely no tabs in the current folder,
+            // avoiding flashes during switchFolder().
             if (empty) {
-                mainController.getExplorerPanelController().showSessionsView();
+                List<Tab> currentTabs = folderTabsMap.get(currentFolder);
+                if (currentTabs == null || currentTabs.isEmpty()) {
+                    if (mainController.getExplorerPanelController() != null) {
+                        mainController.getExplorerPanelController().showSessionsView();
+                    }
+                }
             }
         });
         
@@ -46,8 +60,37 @@ public class TerminalAreaController {
     public TabPane getTerminalTabPane() {
         return terminalTabPane;
     }
+    
+    public void closeAllTerminals() {
+        for (List<Tab> tabs : folderTabsMap.values()) {
+            for (Tab t : tabs) {
+                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+            }
+        }
+        folderTabsMap.clear();
+        terminalTabPane.getTabs().clear();
+    }
+    
+    public void switchFolder(String folderName) {
+        this.currentFolder = folderName;
+        terminalTabPane.getTabs().clear();
+        
+        List<Tab> folderTabs = folderTabsMap.get(folderName);
+        if (folderTabs != null && !folderTabs.isEmpty()) {
+            terminalTabPane.getTabs().addAll(folderTabs);
+            // Optionally select the last active tab or the first one
+            terminalTabPane.getSelectionModel().select(folderTabs.get(0));
+        }
+    }
 
     public void openTerminalTab(SessionConfig config) {
+        String folderName = config.getFolderName() != null ? config.getFolderName() : "default";
+        
+        // Ensure this folder is added to Top Tabs
+        if (mainController.getFolderTabBarController() != null) {
+            mainController.getFolderTabBarController().addActiveFolder(folderName);
+        }
+
         int count = sessionCounts.getOrDefault(config.getName(), 0) + 1;
         sessionCounts.put(config.getName(), count);
         
@@ -57,8 +100,7 @@ public class TerminalAreaController {
         SshService sshService = new SshService();
         if (!sshService.connect(config)) {
             tab.setContent(new Label(BUNDLE.getString("index.err.connection_failed") + config.getHost() + "\n" + BUNDLE.getString("index.err.check_network")));
-            terminalTabPane.getTabs().add(tab);
-            terminalTabPane.getSelectionModel().select(tab);
+            addTabToFolder(folderName, tab);
             return;
         }
 
@@ -79,8 +121,11 @@ public class TerminalAreaController {
                 }
             });
             
-            terminalTabPane.getTabs().add(editorTab);
-            terminalTabPane.getSelectionModel().select(editorTab);
+            editorTab.setOnClosed(e -> {
+                removeTabFromFolder(folderName, editorTab);
+            });
+            
+            addTabToFolder(folderName, editorTab);
         });
         
         // Use a Label as graphic to capture double click events
@@ -104,17 +149,37 @@ public class TerminalAreaController {
         
         tab.setOnClosed(e -> {
             terminal.close();
-            // Optional: reset SFTP to null if this tab was active
+            removeTabFromFolder(folderName, tab);
         });
         
-        terminalTabPane.getTabs().add(tab);
-        terminalTabPane.getSelectionModel().select(tab);
+        addTabToFolder(folderName, tab);
+    }
+    
+    private void addTabToFolder(String folderName, Tab tab) {
+        folderTabsMap.computeIfAbsent(folderName, k -> new ArrayList<>()).add(tab);
         
-        // Handle selection change to mount corresponding SFTP?
-        // For simplicity, we just mount the newly opened SFTP browser
-        // A true IntelliJ-like UI tracks which terminal is active and switches the SFTP panel
-        terminalTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            // We can add logic later to track which SFTP browser belongs to which Tab
-        });
+        // If we are currently in this folder, show the tab immediately
+        if (folderName.equals(currentFolder)) {
+            terminalTabPane.getTabs().add(tab);
+            terminalTabPane.getSelectionModel().select(tab);
+        } else {
+            // Otherwise automatically switch to this folder
+            mainController.switchFolder(folderName);
+        }
+    }
+    
+    private void removeTabFromFolder(String folderName, Tab tab) {
+        List<Tab> folderTabs = folderTabsMap.get(folderName);
+        if (folderTabs != null) {
+            folderTabs.remove(tab);
+            
+            // If the tab is closed while we are viewing its folder, 
+            // JavaFX TabPane handles removing it from UI automatically,
+            // but we must check if the folder is now completely empty
+            if (folderTabs.isEmpty()) {
+                folderTabsMap.remove(folderName);
+                mainController.closeFolderIfEmpty(folderName);
+            }
+        }
     }
 }

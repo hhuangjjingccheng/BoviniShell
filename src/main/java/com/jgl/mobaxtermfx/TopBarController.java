@@ -63,6 +63,12 @@ public class TopBarController {
         }
     }
 
+    public void setProjectDropdownText(String text) {
+        if (projectDropdown != null) {
+            projectDropdown.setText(text);
+        }
+    }
+
     protected void onNewFolderClick() {
         TextInputDialog dialog = new TextInputDialog();
         dialog.setTitle("New Folder");

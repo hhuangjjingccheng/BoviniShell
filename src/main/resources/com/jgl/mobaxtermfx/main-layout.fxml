@@ -6,9 +6,12 @@
 <?import javafx.scene.control.SplitPane?>
 
 <BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.MainController">
-    <!-- Region 1: Top Bar -->
+    <!-- Region 1: Top Bar and Folder Tabs -->
     <top>
-        <fx:include fx:id="topBar" source="top-bar.fxml" />
+        <VBox>
+            <fx:include fx:id="topBar" source="top-bar.fxml" />
+            <fx:include fx:id="folderTabBar" source="folder-tab-bar.fxml" />
+        </VBox>
     </top>
 
     <!-- Center Content: The rest of the regions -->
