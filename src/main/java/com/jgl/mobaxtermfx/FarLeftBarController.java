@@ -54,13 +54,13 @@ public class FarLeftBarController {
         grid.setPadding(new Insets(20, 150, 10, 10));
 
         ComboBox<String> langComboBox = new ComboBox<>();
-        langComboBox.getItems().addAll("中文 (zh_CN)", "English (en_US)");
+        langComboBox.getItems().addAll("中文", "English");
         
         AppConfig config = AppConfigManager.loadConfig();
         if ("en_US".equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
-            langComboBox.getSelectionModel().select("English (en_US)");
+            langComboBox.getSelectionModel().select("English");
         } else {
-            langComboBox.getSelectionModel().select("中文 (zh_CN)");
+            langComboBox.getSelectionModel().select("中文");
         }
 
         grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);

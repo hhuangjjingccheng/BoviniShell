@@ -43,10 +43,10 @@ public class TopBarController {
         projectDropdown.getItems().clear();
 
         // 1. "New..." actions
-        MenuItem newFolderItem = new MenuItem("+ 新建文件夹... (New Folder)");
+        MenuItem newFolderItem = new MenuItem("+ 新建文件夹...");
         newFolderItem.setOnAction(e -> onNewFolderClick());
         
-        MenuItem newSessionItem = new MenuItem("+ 新建会话... (New Session)");
+        MenuItem newSessionItem = new MenuItem("+ 新建会话...");
         newSessionItem.setOnAction(e -> onNewSessionClick());
         
         projectDropdown.getItems().addAll(newFolderItem, newSessionItem, new SeparatorMenuItem());

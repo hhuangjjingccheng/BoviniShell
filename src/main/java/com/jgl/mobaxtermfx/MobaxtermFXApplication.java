@@ -48,11 +48,11 @@ public class MobaxtermFXApplication extends Application {
             grid.setPadding(new Insets(20, 100, 10, 10));
 
             ComboBox<String> langComboBox = new ComboBox<>();
-            langComboBox.getItems().addAll("中文 (zh_CN)", "English (en_US)");
+            langComboBox.getItems().addAll("中文", "English");
             if (Locale.getDefault().getLanguage().equals("zh")) {
-                langComboBox.getSelectionModel().select("中文 (zh_CN)");
+                langComboBox.getSelectionModel().select("中文");
             } else {
-                langComboBox.getSelectionModel().select("English (en_US)");
+                langComboBox.getSelectionModel().select("English");
             }
 
             grid.add(new Label("Language / 语言: "), 0, 0);
