@@ -62,26 +62,47 @@
 /* 自定义标签按钮（未选中） */
 .custom-tab-button {
     -fx-background-color: #e5e5e5;
-    -fx-border-color: #cccccc;
-    -fx-border-width: 1 1 0 0;
+    -fx-border-color: transparent #cccccc transparent transparent;
+    -fx-border-width: 0 1 0 0;
     -fx-border-radius: 5 5 0 0;
     -fx-background-radius: 5 5 0 0;
-    -fx-padding: 5 10 5 10;
+    -fx-padding: 5 15 5 15;
     -fx-cursor: hand;
     -fx-translate-y: 1px; /* 向下偏移以覆盖底部的边框线 */
 }
 
+/* 悬停效果 */
+.custom-tab-button:hover {
+    -fx-background-color: #f0f0f0;
+}
+
 /* 确保最左侧的标签按钮有左边框 */
 .custom-tab-button:first-child {
-    -fx-border-width: 1 1 0 1;
+    -fx-border-width: 0 1 0 1;
+    -fx-border-color: transparent #cccccc transparent #cccccc;
 }
 
 /* 自定义标签按钮（选中状态） */
 .custom-tab-button:selected {
     -fx-background-color: #ffffff;
-    -fx-border-color: #cccccc;
-    -fx-border-width: 1 1 0 1;
+    -fx-border-color: #0078d7 #cccccc transparent #cccccc;
+    -fx-border-width: 2 1 0 1;
     -fx-background-radius: 5 5 0 0;
+}
+
+/* 数字标签（完美的圆，缩小版） */
+.tab-number-label {
+    -fx-background-color: #555555;
+    -fx-text-fill: white;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+    -fx-alignment: center;
+    -fx-background-radius: 7px;
+    -fx-padding: 0;
 }
 
 .custom-tab-close-btn {

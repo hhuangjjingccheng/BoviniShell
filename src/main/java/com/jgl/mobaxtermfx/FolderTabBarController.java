@@ -30,9 +30,9 @@ public class FolderTabBarController {
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
-    // Minimal styling to look like an IDE tab
-    private static final String baseStyle = "-fx-background-radius: 6 6 0 0; -fx-border-radius: 6 6 0 0; -fx-border-color: transparent; -fx-border-width: 1; -fx-padding: 4 12 4 12; -fx-cursor: hand; -fx-font-size: 13px;";
-    private static final String selectedStyle = "-fx-background-color: #ffffff; -fx-border-color: #cccccc #cccccc transparent #cccccc; -fx-text-fill: #000000;";
+    // Minimal styling to look like a floating pill/button
+    private static final String baseStyle = "-fx-background-radius: 6; -fx-border-radius: 6; -fx-border-color: transparent; -fx-border-width: 1; -fx-padding: 4 12 4 12; -fx-cursor: hand; -fx-font-size: 13px;";
+    private static final String selectedStyle = "-fx-background-color: #ffffff; -fx-border-color: #cccccc; -fx-text-fill: #000000; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 3, 0, 0, 1);";
     private static final String unselectedStyle = "-fx-background-color: transparent; -fx-text-fill: #555555;";
 
     /**

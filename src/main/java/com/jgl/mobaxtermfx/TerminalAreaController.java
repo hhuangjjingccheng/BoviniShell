@@ -157,6 +157,7 @@ public class TerminalAreaController {
         if ("terminal".equals(tabType)) {
             String num = (String) tab.getProperties().get("tabNumber");
             Label numLabel = new Label(num != null ? num : "");
+            numLabel.getStyleClass().add("tab-number-label");
             
             javafx.scene.Node iconNode = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
                 com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
