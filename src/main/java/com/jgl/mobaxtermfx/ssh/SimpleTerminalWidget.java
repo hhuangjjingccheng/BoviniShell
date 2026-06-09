@@ -32,8 +32,9 @@ public class SimpleTerminalWidget extends TextArea {
     public SimpleTerminalWidget(SessionConfig config, SshService sshService) {
         // 设置白底黑字和等宽字体，模拟真实终端外观
         this.getStyleClass().add("terminal-area");
-        // 禁止用户直接编辑 TextArea 文本，所有的输入都应该通过拦截按键并发送给服务器来实现
-        this.setEditable(false);
+        // 为了显示输入光标(Caret)，我们必须保持它为可编辑状态
+        // 但我们会通过事件拦截所有的直接文本修改，将其变为纯正的终端行为
+        this.setEditable(true);
         // 允许长文本自动换行
         this.setWrapText(true);
 
@@ -71,15 +72,44 @@ public class SimpleTerminalWidget extends TextArea {
                     try (InputStreamReader reader = new InputStreamReader(in, "UTF-8")) {
                         char[] buffer = new char[1024];
                         int read;
-                        // 阻塞式读取：一旦服务器有数据发来，就会返回读取长度
                         while ((read = reader.read(buffer)) != -1) {
                             final String text = new String(buffer, 0, read);
-                            // 这是一个简陋的 ANSI 转移字符清理器 (MVP)。
-                            // 实际的终端需要解析这些 \u001B 开头的颜色控制符并改变字体颜色，我们这里直接去除了它们以防乱码。
-                            final String cleanText = text.replaceAll("\u001B\\[[;\\d]*m", "").replaceAll("\u001B\\[[;\\d]*[a-zA-Z]", "");
                             
+                            // 检测彻底清除滚动缓冲区控制符：ESC [ 3 J
+                            boolean shouldClearScrollback = text.contains("\u001B[3J");
+                            
+                            // 检测普通的清屏控制符：ESC [ 2 J, ESC c, ESC [ J, 或者换页符 \f
+                            boolean shouldPushUp = text.contains("\u001B[2J") 
+                                    || text.contains("\u001Bc") || text.contains("\u001B[J") || text.contains("\f");
+
+                            // 这是一个简陋的 ANSI 转移字符清理器 (MVP)。
+                            String cleanText = text;
+                            
+                            // 移除 OSC 序列，比如改变窗口标题：ESC ] 0 ; title BEL (\u0007)
+                            cleanText = cleanText.replaceAll("\u001B\\][^\u0007]*\u0007", "");
+                            
+                            // 移除 CSI 序列，比如颜色、光标移动、模式设置（带?的如 [?2004h）：ESC [ ... [a-zA-Z]
+                            cleanText = cleanText.replaceAll("\u001B\\[[\\d;\\?]*[a-zA-Z]", "");
+                            
+                            // 移除其他简单的两字节 ESC 序列，如 ESC c, ESC =, ESC >
+                            cleanText = cleanText.replaceAll("\u001B[c=>]", "");
+                            
+                            final String finalText = cleanText;
+
                             // UI 更新必须在 JavaFX 的主线程 (Platform.runLater) 中执行
-                            Platform.runLater(() -> this.appendText(cleanText));
+                            Platform.runLater(() -> {
+                                if (shouldClearScrollback) {
+                                    this.clear();
+                                } else if (shouldPushUp) {
+                                    // 模拟清屏但不丢失历史：追加足够的空行，将旧内容推到视口上方
+                                    StringBuilder sb = new StringBuilder();
+                                    for (int i = 0; i < 50; i++) {
+                                        sb.append("\n");
+                                    }
+                                    this.appendText(sb.toString());
+                                }
+                                this.appendText(finalText);
+                            });
                         }
                     } catch (IOException e) {
                         e.printStackTrace();
@@ -98,6 +128,8 @@ public class SimpleTerminalWidget extends TextArea {
         this.addEventFilter(KeyEvent.KEY_TYPED, event -> {
             if (writerStream != null && !event.getCharacter().isEmpty()) {
                 try {
+                    // 用户一敲击键盘，强制将光标移到最后，保持终端视觉习惯
+                    this.positionCaret(this.getLength());
                     // 将字符直接通过网络流发送给 Linux 服务器
                     writerStream.write(event.getCharacter().getBytes("UTF-8"));
                     writerStream.flush();
@@ -107,20 +139,69 @@ public class SimpleTerminalWidget extends TextArea {
             }
         });
         
-        // 拦截控制键（如回车键和退格键）
+        // 拦截控制键（如回车键和退格键、方向键、粘贴等）
         this.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (writerStream != null) {
                 try {
+                    // 拦截粘贴快捷键 (Ctrl+V 或是 Cmd+V)
+                    if (event.isShortcutDown() && event.getCode() == javafx.scene.input.KeyCode.V) {
+                        String clipboardText = javafx.scene.input.Clipboard.getSystemClipboard().getString();
+                        if (clipboardText != null) {
+                            writerStream.write(clipboardText.getBytes("UTF-8"));
+                            writerStream.flush();
+                            this.positionCaret(this.getLength());
+                        }
+                        event.consume();
+                        return;
+                    }
+                    
+                    // 拦截 Ctrl+C: 如果没有选中文本，发送 SIGINT 中断信号给服务器
+                    if (event.isShortcutDown() && event.getCode() == javafx.scene.input.KeyCode.C) {
+                        if (this.getSelectedText().isEmpty()) {
+                            writerStream.write(new byte[]{3}); // Ctrl+C 的 ASCII 码是 3
+                            writerStream.flush();
+                            this.positionCaret(this.getLength());
+                            event.consume();
+                        }
+                        return;
+                    }
+
                     switch(event.getCode()) {
                         case ENTER:
-                            // 发送回车符 (CR)
                             writerStream.write("\r".getBytes());
                             writerStream.flush();
+                            this.positionCaret(this.getLength());
                             event.consume();
                             break;
                         case BACK_SPACE:
-                            // Linux PTY 终端常使用 ASCII 控制字符 127 代表退格删除
                             writerStream.write(new byte[]{127}); 
+                            writerStream.flush();
+                            this.positionCaret(this.getLength());
+                            event.consume();
+                            break;
+                        case TAB:
+                            writerStream.write(new byte[]{9}); 
+                            writerStream.flush();
+                            this.positionCaret(this.getLength());
+                            event.consume();
+                            break;
+                        case UP:
+                            writerStream.write(new byte[]{27, 91, 65}); // ESC [ A
+                            writerStream.flush();
+                            event.consume();
+                            break;
+                        case DOWN:
+                            writerStream.write(new byte[]{27, 91, 66}); // ESC [ B
+                            writerStream.flush();
+                            event.consume();
+                            break;
+                        case RIGHT:
+                            writerStream.write(new byte[]{27, 91, 67}); // ESC [ C
+                            writerStream.flush();
+                            event.consume();
+                            break;
+                        case LEFT:
+                            writerStream.write(new byte[]{27, 91, 68}); // ESC [ D
                             writerStream.flush();
                             event.consume();
                             break;
@@ -139,6 +220,21 @@ public class SimpleTerminalWidget extends TextArea {
         }
         if (sshService != null) {
             sshService.disconnect();
+        }
+    }
+
+    /**
+     * 向终端发送一段命令字符串
+     * @param command 要发送的命令内容
+     */
+    public void sendCommand(String command) {
+        if (writerStream != null && command != null) {
+            try {
+                writerStream.write(command.getBytes("UTF-8"));
+                writerStream.flush();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         }
     }
 }

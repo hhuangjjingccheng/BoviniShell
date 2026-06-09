@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+
+<VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.jgl.mobaxtermfx.CommandEditorController">
+    <!-- Header -->
+    <HBox style="-fx-background-color: #f4f4f4; -fx-padding: 5px 10px; -fx-border-color: #cccccc; -fx-border-width: 0 0 1 0;">
+        <Label text="命令编辑器" style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"/>
+    </HBox>
+    <!-- Text Area -->
+    <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" 
+              style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: white; -fx-border-width: 0;"/>
+              
+    <!-- Bottom Toolbar -->
+    <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 5px 10px; -fx-background-color: #ffffff; -fx-border-color: #cccccc; -fx-border-width: 1 0 0 0;">
+        <javafx.scene.control.MenuButton text="选项" style="-fx-background-color: #3b88d8; -fx-text-fill: white;">
+            <items>
+                <javafx.scene.control.MenuItem text="按Command+Return发送" disable="true"/>
+                <javafx.scene.control.SeparatorMenuItem/>
+                <javafx.scene.control.CheckMenuItem fx:id="clearAfterSendCheck" text="发送后清空" selected="true"/>
+                <javafx.scene.control.CheckMenuItem fx:id="addCRCheck" text="末尾添加回车符CR" selected="true"/>
+            </items>
+        </javafx.scene.control.MenuButton>
+        <Label text="发送到"/>
+        <javafx.scene.control.ComboBox fx:id="sendTargetComboBox" />
+        <javafx.scene.control.Button text="发送" onAction="#handleSendAction"/>
+    </HBox>
+</VBox>

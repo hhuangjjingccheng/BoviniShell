@@ -153,18 +153,54 @@ public class TerminalAreaController {
             addTabToFolder(folderName, editorTab);
         });
         
-        // Use a Label as graphic to capture double click events
-        Label tabLabel = new Label(tabName);
-        tabLabel.setMaxWidth(Double.MAX_VALUE);
-        tabLabel.setMaxHeight(Double.MAX_VALUE);
-        tabLabel.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2) {
+        // Use an HBox as graphic to contain both the icon and the text
+        javafx.scene.Node iconNode = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
+        
+        javafx.scene.layout.HBox tabGraphic = new javafx.scene.layout.HBox(5, iconNode, new Label(tabName));
+        tabGraphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        tabGraphic.setMaxWidth(Double.MAX_VALUE);
+        tabGraphic.setMaxHeight(Double.MAX_VALUE);
+        
+        tabGraphic.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
                 mainController.getExplorerPanelController().mountSftp(sftpBrowser);
                 mainController.getExplorerPanelController().showSftpView();
             }
         });
-        tab.setGraphic(tabLabel);
+        tab.setGraphic(tabGraphic);
         tab.setText("");
+        
+        // --- 右键菜单 ---
+        javafx.scene.control.ContextMenu contextMenu = new javafx.scene.control.ContextMenu();
+        javafx.scene.control.MenuItem duplicateItem = new javafx.scene.control.MenuItem("复制标签");
+        javafx.scene.control.MenuItem closeOtherItem = new javafx.scene.control.MenuItem("关闭其他标签");
+        javafx.scene.control.MenuItem closeAllItem = new javafx.scene.control.MenuItem("关闭全部标签");
+        
+        duplicateItem.setOnAction(e -> {
+            openTerminalTab(config); 
+        });
+        
+        closeOtherItem.setOnAction(e -> {
+            List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
+            for (Tab t : folderTabs) {
+                if (t != tab) {
+                    terminalTabPane.getTabs().remove(t);
+                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                }
+            }
+        });
+        
+        closeAllItem.setOnAction(e -> {
+            List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
+            for (Tab t : folderTabs) {
+                terminalTabPane.getTabs().remove(t);
+                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+            }
+        });
+        
+        contextMenu.getItems().addAll(duplicateItem, new javafx.scene.control.SeparatorMenuItem(), closeOtherItem, closeAllItem);
+        tab.setContextMenu(contextMenu);
         
         // Pass the sftpBrowser to the ExplorerPanel initially
         mainController.getExplorerPanelController().mountSftp(sftpBrowser);

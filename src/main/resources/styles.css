@@ -30,3 +30,11 @@
     -fx-font-size: 20px;
     -fx-font-weight: bold;
 }
+
+/* 隐藏 TabPane 多余的下拉框按钮 */
+.tab-pane > .tab-header-area > .control-buttons-tab {
+    -fx-padding: 0;
+    -fx-opacity: 0;
+    -fx-max-width: 0;
+}
+

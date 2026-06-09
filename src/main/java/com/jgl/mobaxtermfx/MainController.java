@@ -15,6 +15,7 @@ public class MainController {
     @FXML private ExplorerPanelController explorerPanelController;
     @FXML private TerminalAreaController terminalAreaController;
     @FXML private FarRightBarController farRightBarController;
+    @FXML private CommandEditorController commandEditorController;
     @FXML private javafx.scene.control.SplitPane mainSplitPane;
 
     /**
@@ -29,6 +30,7 @@ public class MainController {
         if (explorerPanelController != null) explorerPanelController.init(this);
         if (terminalAreaController != null) terminalAreaController.init(this);
         if (farRightBarController != null) farRightBarController.init(this);
+        if (commandEditorController != null) commandEditorController.init(this);
         
         // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
         if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
@@ -76,19 +78,9 @@ public class MainController {
      * @param folderName 被清空的文件夹名称
      */
     public void closeFolderIfEmpty(String folderName) {
-        if (folderTabBarController != null) {
-            folderTabBarController.removeActiveFolder(folderName);
-            
-            // 获取当前依然活跃的其他文件夹集合
-            java.util.Set<String> activeFolders = folderTabBarController.getActiveFolders();
-            if (!activeFolders.isEmpty()) {
-                // 切换到第一个可用的活跃文件夹
-                switchFolder(activeFolders.iterator().next());
-            } else {
-                // 没有活跃文件夹了，切回默认文件夹展示空树
-                switchFolder(AppConstants.DEFAULT_FOLDER);
-            }
-        }
+        // 根据需求：打开某个文件夹的多个标签后关闭所有标签，不应该自动回退到默认文件夹，
+        // 而是应该继续保持在该文件夹下，方便用户继续从该文件夹开启新的会话。
+        // 因此这里不再自动移除 folderTabBar 里的激活状态。
     }
 
     /**
