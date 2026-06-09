@@ -75,12 +75,12 @@ public class SimpleTerminalWidget extends TextArea {
                         while ((read = reader.read(buffer)) != -1) {
                             final String text = new String(buffer, 0, read);
                             
-                            // 检测彻底清除滚动缓冲区控制符：ESC [ 3 J
-                            boolean shouldClearScrollback = text.contains("\u001B[3J");
+                            // 检测是否是强制重置终端：ESC c
+                            boolean shouldHardReset = text.contains("\u001Bc");
                             
-                            // 检测普通的清屏控制符：ESC [ 2 J, ESC c, ESC [ J, 或者换页符 \f
-                            boolean shouldPushUp = text.contains("\u001B[2J") 
-                                    || text.contains("\u001Bc") || text.contains("\u001B[J") || text.contains("\f");
+                            // 检测清屏控制符：ESC [ 2 J, ESC [ 3 J, ESC [ J, 或者换页符 \f
+                            boolean shouldPushUp = text.contains("\u001B[2J") || text.contains("\u001B[3J") 
+                                    || text.contains("\u001B[J") || text.contains("\f");
 
                             // 这是一个简陋的 ANSI 转移字符清理器 (MVP)。
                             String cleanText = text;
@@ -98,7 +98,7 @@ public class SimpleTerminalWidget extends TextArea {
 
                             // UI 更新必须在 JavaFX 的主线程 (Platform.runLater) 中执行
                             Platform.runLater(() -> {
-                                if (shouldClearScrollback) {
+                                if (shouldHardReset) {
                                     this.clear();
                                 } else if (shouldPushUp) {
                                     // 模拟清屏但不丢失历史：追加足够的空行，将旧内容推到视口上方
