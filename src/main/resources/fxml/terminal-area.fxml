@@ -19,7 +19,7 @@
     <VBox fx:id="terminalAreaView" visible="false">
         <!-- Custom Tab Header -->
         <ScrollPane fx:id="customTabScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" styleClass="terminal-tab-scroll">
-            <HBox fx:id="customTabContainer" alignment="CENTER_LEFT" spacing="4" styleClass="terminal-tab-container" />
+            <HBox fx:id="customTabContainer" alignment="CENTER_LEFT" spacing="0" styleClass="terminal-tab-container" />
         </ScrollPane>
         
         <!-- Native TabPane (Header Hidden via CSS) -->

@@ -43,60 +43,75 @@
 }
 
 /* =========================================
-   Folder Tab Bar (Top level) - plain HBox, no ScrollPane
+   Folder Tab Bar (Top level) - stretch to fill, scroll on overflow
    ========================================= */
-.folder-tab-bar {
+.folder-tab-scroll, .folder-tab-scroll:focused, .folder-tab-scroll:hover {
     -fx-background-color: #e8e8e8;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
     -fx-border-color: #cccccc;
     -fx-border-width: 0 0 1 0;
-    -fx-pref-height: 34px;
-    -fx-min-height: 34px;
-    -fx-max-height: 34px;
+    -fx-pref-height: 42px;
+    -fx-min-height: 42px;
+    -fx-max-height: 42px;
+}
+.folder-tab-scroll > .viewport, .folder-tab-scroll:focused > .viewport {
+    -fx-background-color: transparent;
+}
+.folder-tab-container {
+    -fx-background-color: transparent;
+    -fx-padding: 5 6 5 6;
 }
 
 /* =========================================
-   Terminal Tab Bar (Inner level)
+   Terminal Tab Bar (Inner level) - stretch to fill, scroll on overflow
    ========================================= */
 .terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
-    -fx-background-color: #f3f3f3 !important;
-    -fx-background-insets: 0 !important;
-    -fx-padding: 0 !important;
-    -fx-border-width: 0 !important;
+    -fx-background-color: #f3f3f3;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 0 1 0;
+    -fx-pref-height: 40px;
+    -fx-min-height: 40px;
+    -fx-max-height: 40px;
 }
 .terminal-tab-scroll > .viewport, .terminal-tab-scroll:focused > .viewport {
-    -fx-background-color: transparent !important;
+    -fx-background-color: transparent;
 }
 .terminal-tab-container {
-    -fx-background-color: transparent !important;
-    -fx-padding: 4 5 4 5 !important;
-    -fx-min-width: 100% !important;
+    -fx-background-color: transparent;
+    -fx-padding: 4 6 4 6;
 }
 
-/* 自定义标签按钮（未选中） */
+/* 自定义标签按钮（未选中）- IDEA 风格悬浮胶囊 */
 .custom-tab-button {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
+    -fx-background-radius: 8;
     -fx-border-color: transparent;
-    -fx-border-width: 1;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
-    -fx-padding: 4 12 4 12;
+    -fx-border-width: 0;
+    -fx-border-radius: 8;
+    -fx-padding: 5 12 5 12;
     -fx-cursor: hand;
+    -fx-alignment: center-left;
 }
 
 /* 悬停效果 */
 .custom-tab-button:hover {
-    -fx-background-color: #e8e8e8;
+    -fx-background-color: #e4e4e4;
+    -fx-background-insets: 0;
 }
 
-/* 自定义标签按钮（选中状态） */
+/* 自定义标签按钮（选中状态）*/
 .custom-tab-button:selected {
     -fx-background-color: #ffffff;
     -fx-background-insets: 0;
-    -fx-border-color: #c0c0c0;
-    -fx-border-width: 1;
-    -fx-background-radius: 6;
-    -fx-border-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
 }
 
 /* 数字标签（完美的圆，缩小版） */

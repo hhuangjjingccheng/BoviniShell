@@ -2,6 +2,8 @@ package com.jgl.mobaxtermfx;
 
 import javafx.fxml.FXML;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
@@ -16,9 +18,10 @@ import com.jgl.mobaxtermfx.config.AppConstants;
 /**
  * 文件夹标签栏控制器 (Folder Tab Bar)。
  * 控制位于主界面顶部的水平方向的文件夹切换 Tabs。
+ * 标签少时均分填满整行，标签多时可左右滚动。
  */
-
 public class FolderTabBarController {
+    @FXML private ScrollPane tabScrollPane;
     @FXML private HBox tabContainer;
     
     private MainController mainController;
@@ -30,10 +33,16 @@ public class FolderTabBarController {
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
-    // Minimal styling to look like a floating pill/button
-    private static final String baseStyle = "-fx-background-radius: 6; -fx-border-radius: 6; -fx-border-color: transparent; -fx-border-width: 1; -fx-background-insets: 0; -fx-padding: 4 12 4 12; -fx-cursor: hand; -fx-font-size: 13px;";
-    private static final String selectedStyle = "-fx-background-color: #ffffff; -fx-border-color: #c0c0c0; -fx-text-fill: #000000;";
-    private static final String unselectedStyle = "-fx-background-color: transparent; -fx-text-fill: #555555;";
+    // 基础样式：圆角悬浮胶囊效果
+    private static final String baseStyle = 
+        "-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-width: 0; " +
+        "-fx-background-insets: 0; -fx-padding: 5 18 5 18; " +
+        "-fx-cursor: hand; -fx-font-size: 13px; -fx-alignment: center;";
+    private static final String selectedStyle = 
+        "-fx-background-color: #ffffff; -fx-text-fill: #000000; " +
+        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);";
+    private static final String unselectedStyle = 
+        "-fx-background-color: transparent; -fx-text-fill: #666666;";
 
     /**
      * 初始化控制器。
@@ -43,6 +52,20 @@ public class FolderTabBarController {
         this.mainController = mainController;
         this.toggleGroup = new ToggleGroup();
         this.activeFolders = new LinkedHashSet<>();
+        
+        // 鼠标滚轮支持水平滚动
+        tabScrollPane.setOnScroll(event -> {
+            if (event.getDeltaY() != 0) {
+                double delta = event.getDeltaY() * 3;
+                double contentWidth = tabContainer.getBoundsInLocal().getWidth();
+                double viewportWidth = tabScrollPane.getViewportBounds().getWidth();
+                if (contentWidth > viewportWidth) {
+                    double hvalue = tabScrollPane.getHvalue() - delta / (contentWidth - viewportWidth);
+                    tabScrollPane.setHvalue(Math.max(0, Math.min(1, hvalue)));
+                }
+                event.consume();
+            }
+        });
         
         // 延迟执行初始 UI 渲染
         Platform.runLater(() -> {
@@ -79,7 +102,6 @@ public class FolderTabBarController {
      */
     public void setActiveFolder(String folderName) {
         this.currentFolder = folderName;
-        // Also ensure it's in the active folders list
         addActiveFolder(folderName);
         
         for (javafx.scene.Node node : tabContainer.getChildren()) {
@@ -87,6 +109,7 @@ public class FolderTabBarController {
                 ToggleButton btn = (ToggleButton) node;
                 if (folderName.equals(btn.getUserData())) {
                     btn.setSelected(true);
+                    scrollToButton(btn);
                 }
             }
         }
@@ -104,15 +127,39 @@ public class FolderTabBarController {
     }
     
     /**
+     * 滚动到指定的按钮使其可见
+     */
+    private void scrollToButton(ToggleButton btn) {
+        Platform.runLater(() -> {
+            if (tabScrollPane.getViewportBounds() == null) return;
+            double containerWidth = tabContainer.getBoundsInLocal().getWidth();
+            double viewportWidth = tabScrollPane.getViewportBounds().getWidth();
+            if (containerWidth > viewportWidth) {
+                double buttonMinX = btn.getBoundsInParent().getMinX();
+                double buttonMaxX = btn.getBoundsInParent().getMaxX();
+                double hvalue = tabScrollPane.getHvalue();
+                double viewMinX = hvalue * (containerWidth - viewportWidth);
+                double viewMaxX = viewMinX + viewportWidth;
+                
+                if (buttonMinX < viewMinX) {
+                    tabScrollPane.setHvalue(buttonMinX / (containerWidth - viewportWidth));
+                } else if (buttonMaxX > viewMaxX) {
+                    tabScrollPane.setHvalue((buttonMaxX - viewportWidth) / (containerWidth - viewportWidth));
+                }
+            }
+        });
+    }
+    
+    /**
      * 重绘整个标签栏。
      * 遍历 activeFolders 集合并生成对应的 ToggleButton 组件。
+     * 每个按钮设置 HGrow=ALWAYS + maxWidth=MAX_VALUE，使标签均分填满。
      */
     private void rebuildTabs() {
         tabContainer.getChildren().clear();
         toggleGroup.getToggles().clear();
         
         for (String folder : activeFolders) {
-            // 对默认文件夹进行国际化文本转换
             String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
             ToggleButton btn = new ToggleButton(displayFolder);
             btn.setUserData(folder);
@@ -121,8 +168,10 @@ public class FolderTabBarController {
             btn.setStyle(baseStyle + (folder.equals(currentFolder) ? selectedStyle : unselectedStyle));
             btn.setTooltip(new Tooltip("Project: " + displayFolder));
             
-            // Make button size to its content rather than stretching
+            // 关键：让按钮自动扩展填满可用空间
+            btn.setMaxWidth(Double.MAX_VALUE);
             btn.setAlignment(javafx.geometry.Pos.CENTER);
+            HBox.setHgrow(btn, Priority.ALWAYS);
             
             if (folder.equals(currentFolder)) {
                 btn.setSelected(true);
@@ -131,7 +180,7 @@ public class FolderTabBarController {
             // Hover effect
             btn.setOnMouseEntered(e -> {
                 if (!btn.isSelected()) {
-                    btn.setStyle(baseStyle + "-fx-background-color: #d0d0d0; -fx-text-fill: #000000;");
+                    btn.setStyle(baseStyle + "-fx-background-color: #ececec; -fx-text-fill: #000000;");
                 }
             });
             btn.setOnMouseExited(e -> {
@@ -150,12 +199,10 @@ public class FolderTabBarController {
             
             btn.setOnAction(e -> {
                 if (!btn.isSelected()) {
-                    btn.setSelected(true); // Prevent un-toggling
+                    btn.setSelected(true);
                 } else {
                     currentFolder = folder;
-                    // Switch to the requested folder
                     mainController.switchFolder(folder);
-                    // Also sync the top bar dropdown
                     if (mainController.getTopBarController() != null) {
                         mainController.getTopBarController().setProjectDropdownText("📁 " + displayFolder);
                     }

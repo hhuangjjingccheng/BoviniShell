@@ -8,6 +8,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
@@ -150,6 +151,10 @@ public class TerminalAreaController {
         btn.setToggleGroup(tabToggleGroup);
         btn.getStyleClass().add("custom-tab-button");
         
+        // 让按钮自动扩展填满可用空间（IDEA 风格）
+        btn.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(btn, Priority.ALWAYS);
+        
         HBox graphic = new HBox(5);
         graphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         
@@ -168,6 +173,10 @@ public class TerminalAreaController {
             graphic.getChildren().add(new Label(tab.getText()));
         }
         
+        // 用 Region 作为弹性占位符，把关闭按钮推到右侧
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        
         javafx.scene.control.Button closeBtn = new javafx.scene.control.Button("×");
         closeBtn.getStyleClass().add("custom-tab-close-btn");
         closeBtn.setOnAction(e -> {
@@ -175,9 +184,12 @@ public class TerminalAreaController {
             Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
         });
         
-        HBox content = new HBox(5, graphic, closeBtn);
+        HBox content = new HBox(5, graphic, spacer, closeBtn);
         content.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        content.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(content, Priority.ALWAYS);
         btn.setGraphic(content);
+        btn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
         
         Runnable onDoubleClick = (Runnable) tab.getProperties().get("onDoubleClick");
         if (onDoubleClick != null) {
