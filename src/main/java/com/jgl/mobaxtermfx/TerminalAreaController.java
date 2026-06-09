@@ -17,7 +17,7 @@ import java.util.ResourceBundle;
 
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.ssh.SshService;
-import com.jgl.mobaxtermfx.ssh.SimpleTerminalWidget;
+import com.jgl.mobaxtermfx.ssh.JediTerminalWidget;
 import com.jgl.mobaxtermfx.ssh.SftpBrowserWidget;
 import com.jgl.mobaxtermfx.config.AppConstants;
 
@@ -129,7 +129,7 @@ public class TerminalAreaController {
             return;
         }
 
-        SimpleTerminalWidget terminal = new SimpleTerminalWidget(config, sshService);
+        JediTerminalWidget terminal = new JediTerminalWidget(config, sshService);
         SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
         
         sftpBrowser.setEditCallback((filename, content, saveFn) -> {

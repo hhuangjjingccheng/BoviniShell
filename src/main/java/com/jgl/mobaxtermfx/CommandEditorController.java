@@ -9,7 +9,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import com.jgl.mobaxtermfx.ssh.SimpleTerminalWidget;
+import com.jgl.mobaxtermfx.ssh.JediTerminalWidget;
 
 public class CommandEditorController {
 
@@ -63,8 +63,8 @@ public class CommandEditorController {
         if (mainController != null && mainController.getTerminalAreaController() != null) {
             TabPane tabPane = mainController.getTerminalAreaController().getTerminalTabPane();
             Tab activeTab = tabPane.getSelectionModel().getSelectedItem();
-            if (activeTab != null && activeTab.getContent() instanceof SimpleTerminalWidget) {
-                ((SimpleTerminalWidget) activeTab.getContent()).sendCommand(command);
+            if (activeTab != null && activeTab.getContent() instanceof JediTerminalWidget) {
+                ((JediTerminalWidget) activeTab.getContent()).sendCommand(command);
             }
         }
     }
@@ -73,8 +73,8 @@ public class CommandEditorController {
         if (mainController != null && mainController.getTerminalAreaController() != null) {
             TabPane tabPane = mainController.getTerminalAreaController().getTerminalTabPane();
             for (Tab tab : tabPane.getTabs()) {
-                if (tab.getContent() instanceof SimpleTerminalWidget) {
-                    ((SimpleTerminalWidget) tab.getContent()).sendCommand(command);
+                if (tab.getContent() instanceof JediTerminalWidget) {
+                    ((JediTerminalWidget) tab.getContent()).sendCommand(command);
                 }
             }
         }
