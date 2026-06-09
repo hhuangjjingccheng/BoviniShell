@@ -30,7 +30,7 @@ public class SimpleTerminalWidget extends TextArea {
      * @param sshService 已经连接好的 SSH 服务实例
      */
     public SimpleTerminalWidget(SessionConfig config, SshService sshService) {
-        // 设置黑底白字和等宽字体，模拟真实终端外观
+        // 设置白底黑字和等宽字体，模拟真实终端外观
         this.getStyleClass().add("terminal-area");
         // 禁止用户直接编辑 TextArea 文本，所有的输入都应该通过拦截按键并发送给服务器来实现
         this.setEditable(false);

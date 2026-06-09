@@ -10,9 +10,9 @@
 }
 
 .terminal-area {
-    -fx-control-inner-background: black;
+    -fx-control-inner-background: white;
     -fx-font-family: "Consolas", monospace;
-    -fx-text-fill: white;
+    -fx-text-fill: black;
     -fx-font-size: 14px;
 }
 
