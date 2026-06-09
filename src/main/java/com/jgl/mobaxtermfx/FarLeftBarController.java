@@ -130,7 +130,7 @@ public class FarLeftBarController {
                         terminalTabPane.getTabs().clear();
                         
                         // 重新加载全局布局和资源字典，刷新 UI
-                        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("main-layout.fxml"));
+                        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/main-layout.fxml"));
                         fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
                         Scene scene = new Scene(fxmlLoader.load(), 800, 600);
                         scene.getStylesheets().add(MobaxtermFXApplication.class.getResource("/styles.css").toExternalForm());

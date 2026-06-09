@@ -89,7 +89,7 @@ public class MobaxtermFXApplication extends Application {
         }
 
         // 通过 FXMLLoader 加载 FXML 布局文件，并注入相应的资源字典（用于多语言）
-        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("main-layout.fxml"));
+        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/main-layout.fxml"));
         fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
         
         // 创建主场景，设置默认分辨率为 800x600
