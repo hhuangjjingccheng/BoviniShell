@@ -2,9 +2,11 @@
 
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.ScrollPane?>
 
 <StackPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TerminalAreaController">
     <!-- Welcome Screen -->
@@ -13,6 +15,14 @@
         <Label text="%index.welcome.desc" />
     </VBox>
 
-    <!-- Terminal TabPane -->
-    <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" visible="false" />
+    <!-- Custom Terminal Area -->
+    <VBox fx:id="terminalAreaView" visible="false">
+        <!-- Custom Tab Header -->
+        <ScrollPane fx:id="customTabScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" styleClass="custom-tab-scroll">
+            <HBox fx:id="customTabContainer" alignment="BOTTOM_LEFT" styleClass="custom-tab-container" />
+        </ScrollPane>
+        
+        <!-- Native TabPane (Header Hidden via CSS) -->
+        <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" VBox.vgrow="ALWAYS" styleClass="headless-tab-pane" />
+    </VBox>
 </StackPane>

@@ -6,6 +6,10 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.event.Event;
 
@@ -30,6 +34,12 @@ public class TerminalAreaController {
     
     @FXML private VBox welcomeView;
     @FXML private TabPane terminalTabPane;
+    @FXML private VBox terminalAreaView;
+    @FXML private ScrollPane customTabScrollPane;
+    @FXML private HBox customTabContainer;
+    
+    private final ToggleGroup tabToggleGroup = new ToggleGroup();
+    private final Map<Tab, ToggleButton> tabToButtonMap = new HashMap<>();
     
     private MainController mainController;
     /** 记录同一会话开启的数量（用于生成标签名称，如 1 myserver, 2 myserver） */
@@ -51,7 +61,7 @@ public class TerminalAreaController {
         terminalTabPane.getTabs().addListener((javafx.collections.ListChangeListener.Change<? extends Tab> c) -> {
             boolean empty = terminalTabPane.getTabs().isEmpty();
             welcomeView.setVisible(empty);
-            terminalTabPane.setVisible(!empty);
+            terminalAreaView.setVisible(!empty);
             
             // Only switch to sessions view if there are genuinely no tabs in the current folder,
             // avoiding flashes during switchFolder().
@@ -63,14 +73,133 @@ public class TerminalAreaController {
                     }
                 }
             }
+            
+            while (c.next()) {
+                if (c.wasAdded()) {
+                    for (Tab tab : c.getAddedSubList()) {
+                        ToggleButton btn = createCustomTabButton(tab);
+                        tabToButtonMap.put(tab, btn);
+                        customTabContainer.getChildren().add(btn);
+                    }
+                }
+                if (c.wasRemoved()) {
+                    for (Tab tab : c.getRemoved()) {
+                        ToggleButton btn = tabToButtonMap.remove(tab);
+                        if (btn != null) {
+                            customTabContainer.getChildren().remove(btn);
+                            tabToggleGroup.getToggles().remove(btn);
+                        }
+                    }
+                }
+            }
+        });
+        
+        terminalTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab != null) {
+                ToggleButton btn = tabToButtonMap.get(newTab);
+                if (btn != null) {
+                    btn.setSelected(true);
+                    scrollToButton(btn);
+                }
+            }
+        });
+
+        customTabScrollPane.setOnScroll(event -> {
+            if (event.getDeltaY() != 0) {
+                double delta = event.getDeltaY() * 2;
+                double width = customTabContainer.getBoundsInLocal().getWidth() - customTabScrollPane.getViewportBounds().getWidth();
+                if (width > 0) {
+                    double hvalue = customTabScrollPane.getHvalue() - delta / width;
+                    customTabScrollPane.setHvalue(Math.max(0, Math.min(1, hvalue)));
+                }
+                event.consume();
+            }
         });
         
         welcomeView.setVisible(true);
-        terminalTabPane.setVisible(false);
+        terminalAreaView.setVisible(false);
     }
 
     public TabPane getTerminalTabPane() {
         return terminalTabPane;
+    }
+    
+    private void scrollToButton(ToggleButton btn) {
+        javafx.application.Platform.runLater(() -> {
+            if (customTabScrollPane.getViewportBounds() == null) return;
+            double containerWidth = customTabContainer.getBoundsInLocal().getWidth();
+            double viewportWidth = customTabScrollPane.getViewportBounds().getWidth();
+            if (containerWidth > viewportWidth) {
+                double buttonMinX = btn.getBoundsInParent().getMinX();
+                double buttonMaxX = btn.getBoundsInParent().getMaxX();
+                double hvalue = customTabScrollPane.getHvalue();
+                double viewMinX = hvalue * (containerWidth - viewportWidth);
+                double viewMaxX = viewMinX + viewportWidth;
+                
+                if (buttonMinX < viewMinX) {
+                    customTabScrollPane.setHvalue(buttonMinX / (containerWidth - viewportWidth));
+                } else if (buttonMaxX > viewMaxX) {
+                    customTabScrollPane.setHvalue((buttonMaxX - viewportWidth) / (containerWidth - viewportWidth));
+                }
+            }
+        });
+    }
+
+    private ToggleButton createCustomTabButton(Tab tab) {
+        ToggleButton btn = new ToggleButton();
+        btn.setToggleGroup(tabToggleGroup);
+        btn.getStyleClass().add("custom-tab-button");
+        
+        HBox graphic = new HBox(5);
+        graphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        
+        Object tabType = tab.getProperties().get("tabType");
+        if ("terminal".equals(tabType)) {
+            String num = (String) tab.getProperties().get("tabNumber");
+            Label numLabel = new Label(num != null ? num : "");
+            
+            javafx.scene.Node iconNode = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
+                
+            Label textLabel = new Label(tab.getText());
+            graphic.getChildren().addAll(numLabel, iconNode, textLabel);
+        } else {
+            graphic.getChildren().add(new Label(tab.getText()));
+        }
+        
+        javafx.scene.control.Button closeBtn = new javafx.scene.control.Button("×");
+        closeBtn.getStyleClass().add("custom-tab-close-btn");
+        closeBtn.setOnAction(e -> {
+            terminalTabPane.getTabs().remove(tab);
+            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
+        });
+        
+        HBox content = new HBox(5, graphic, closeBtn);
+        content.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        btn.setGraphic(content);
+        
+        Runnable onDoubleClick = (Runnable) tab.getProperties().get("onDoubleClick");
+        if (onDoubleClick != null) {
+            btn.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                    onDoubleClick.run();
+                }
+            });
+        }
+        
+        btn.setOnAction(e -> {
+            if (btn.isSelected()) {
+                terminalTabPane.getSelectionModel().select(tab);
+            } else {
+                btn.setSelected(true);
+            }
+        });
+        
+        if (tab.getContextMenu() != null) {
+            btn.setContextMenu(tab.getContextMenu());
+        }
+        
+        return btn;
     }
     
     /**
@@ -119,8 +248,9 @@ public class TerminalAreaController {
         int count = sessionCounts.getOrDefault(config.getName(), 0) + 1;
         sessionCounts.put(config.getName(), count);
         
-        String tabName = count + " " + config.getName();
-        Tab tab = new Tab(tabName);
+        Tab tab = new Tab(config.getName());
+        tab.getProperties().put("tabNumber", String.valueOf(count));
+        tab.getProperties().put("tabType", "terminal");
         
         SshService sshService = new SshService();
         if (!sshService.connect(config)) {
@@ -134,6 +264,7 @@ public class TerminalAreaController {
         
         sftpBrowser.setEditCallback((filename, content, saveFn) -> {
             Tab editorTab = new Tab(BUNDLE.getString("index.tab.edit_prefix") + filename);
+            editorTab.getProperties().put("tabType", "editor");
             TextArea textArea = new TextArea(content);
             textArea.getStyleClass().add("editor-area");
             editorTab.setContent(textArea);
@@ -153,23 +284,11 @@ public class TerminalAreaController {
             addTabToFolder(folderName, editorTab);
         });
         
-        // Use an HBox as graphic to contain both the icon and the text
-        javafx.scene.Node iconNode = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
-        
-        javafx.scene.layout.HBox tabGraphic = new javafx.scene.layout.HBox(5, iconNode, new Label(tabName));
-        tabGraphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        tabGraphic.setMaxWidth(Double.MAX_VALUE);
-        tabGraphic.setMaxHeight(Double.MAX_VALUE);
-        
-        tabGraphic.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
-                mainController.getExplorerPanelController().mountSftp(sftpBrowser);
-                mainController.getExplorerPanelController().showSftpView();
-            }
-        });
-        tab.setGraphic(tabGraphic);
-        tab.setText("");
+        Runnable onDoubleClick = () -> {
+            mainController.getExplorerPanelController().mountSftp(sftpBrowser);
+            mainController.getExplorerPanelController().showSftpView();
+        };
+        tab.getProperties().put("onDoubleClick", onDoubleClick);
         
         // --- 右键菜单 ---
         javafx.scene.control.ContextMenu contextMenu = new javafx.scene.control.ContextMenu();

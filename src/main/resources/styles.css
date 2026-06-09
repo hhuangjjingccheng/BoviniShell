@@ -31,10 +31,74 @@
     -fx-font-weight: bold;
 }
 
-/* 隐藏 TabPane 多余的下拉框按钮 */
-.tab-pane > .tab-header-area > .control-buttons-tab {
+/* 完全隐藏原生 TabPane 的整个头部区域 */
+.headless-tab-pane > .tab-header-area,
+.headless-tab-pane:top > .tab-header-area {
+    visibility: hidden !important;
+    -fx-max-height: 0 !important;
+    -fx-min-height: 0 !important;
+    -fx-pref-height: 0 !important;
+    -fx-padding: 0 !important;
+    -fx-background-insets: 0 !important;
+}
+
+/* 自定义标签栏的滚动容器 */
+.custom-tab-scroll {
+    -fx-background-color: transparent;
     -fx-padding: 0;
-    -fx-opacity: 0;
-    -fx-max-width: 0;
+}
+.custom-tab-scroll .viewport {
+    -fx-background-color: transparent;
+}
+
+/* 自定义标签容器 */
+.custom-tab-container {
+    -fx-background-color: #f3f3f3;
+    -fx-border-color: #cccccc;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 5 5 0 5;
+}
+
+/* 自定义标签按钮（未选中） */
+.custom-tab-button {
+    -fx-background-color: #e5e5e5;
+    -fx-border-color: #cccccc;
+    -fx-border-width: 1 1 0 0;
+    -fx-border-radius: 5 5 0 0;
+    -fx-background-radius: 5 5 0 0;
+    -fx-padding: 5 10 5 10;
+    -fx-cursor: hand;
+    -fx-translate-y: 1px; /* 向下偏移以覆盖底部的边框线 */
+}
+
+/* 确保最左侧的标签按钮有左边框 */
+.custom-tab-button:first-child {
+    -fx-border-width: 1 1 0 1;
+}
+
+/* 自定义标签按钮（选中状态） */
+.custom-tab-button:selected {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #cccccc;
+    -fx-border-width: 1 1 0 1;
+    -fx-background-radius: 5 5 0 0;
+}
+
+.custom-tab-close-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #999999;
+    -fx-padding: 0;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+    -fx-alignment: center;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+    -fx-background-radius: 7px;
+}
+.custom-tab-close-btn:hover {
+    -fx-background-color: #ff4d4f;
+    -fx-text-fill: white;
 }
 
