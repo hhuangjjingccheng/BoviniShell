@@ -115,9 +115,9 @@ public class FarLeftBarController {
                 Optional<ButtonType> alertResult = alert.showAndWait();
                 if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
                     if (AppConstants.LANG_EN_US.equals(newLang) || "en".equals(newLang)) {
-                        Locale.setDefault(new Locale("en", "US"));
+                        Locale.setDefault(Locale.of("en", "US"));
                     } else {
-                        Locale.setDefault(new Locale("zh", "CN"));
+                        Locale.setDefault(Locale.of("zh", "CN"));
                     }
                     ResourceBundle.clearCache();
                     
@@ -130,11 +130,7 @@ public class FarLeftBarController {
                         terminalTabPane.getTabs().clear();
                         
                         // 重新加载全局布局和资源字典，刷新 UI
-                        FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/main-layout.fxml"));
-                        fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
-                        Scene scene = new Scene(fxmlLoader.load(), 800, 600);
-                        scene.getStylesheets().add(MobaxtermFXApplication.class.getResource("/styles.css").toExternalForm());
-                        
+                        Scene scene = MobaxtermFXApplication.createMainScene();
                         Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
                         stage.setScene(scene);
                     } catch (Exception ex) {
