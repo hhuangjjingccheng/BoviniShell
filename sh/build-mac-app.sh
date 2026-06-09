@@ -1,6 +1,9 @@
 #!/bin/bash
 # 自动打包脚本 - 生成可执行的 Fat JAR 和 macOS 原生 dmg 安装包
 
+# 切换到项目根目录，以便脚本可以在任何地方运行
+cd "$(dirname "$0")/.."
+
 echo "=== 1. 开始构建包含所有依赖的超级 JAR 包 (Fat JAR) ==="
 ./mvnw clean package -DskipTests
 
