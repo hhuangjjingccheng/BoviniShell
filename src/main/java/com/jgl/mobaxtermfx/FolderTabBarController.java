@@ -168,8 +168,9 @@ public class FolderTabBarController {
             btn.setStyle(baseStyle + (folder.equals(currentFolder) ? selectedStyle : unselectedStyle));
             btn.setTooltip(new Tooltip("Project: " + displayFolder));
             
-            // 关键：让按钮自动扩展填满可用空间
+            // 关键：让按钮自动扩展填满可用空间，但不被挤压变形
             btn.setMaxWidth(Double.MAX_VALUE);
+            btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             btn.setAlignment(javafx.geometry.Pos.CENTER);
             HBox.setHgrow(btn, Priority.ALWAYS);
             

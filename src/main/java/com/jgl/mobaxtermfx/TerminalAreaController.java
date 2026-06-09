@@ -8,6 +8,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -153,29 +154,27 @@ public class TerminalAreaController {
         
         // 让按钮自动扩展填满可用空间（IDEA 风格）
         btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         HBox.setHgrow(btn, Priority.ALWAYS);
         
         HBox graphic = new HBox(5);
-        graphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        graphic.setAlignment(javafx.geometry.Pos.CENTER);
         
+        Label numLabel = null;
         Object tabType = tab.getProperties().get("tabType");
         if ("terminal".equals(tabType)) {
             String num = (String) tab.getProperties().get("tabNumber");
-            Label numLabel = new Label(num != null ? num : "");
+            numLabel = new Label(num != null ? num : "");
             numLabel.getStyleClass().add("tab-number-label");
             
             javafx.scene.Node iconNode = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
                 com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
                 
             Label textLabel = new Label(tab.getText());
-            graphic.getChildren().addAll(numLabel, iconNode, textLabel);
+            graphic.getChildren().addAll(iconNode, textLabel);
         } else {
             graphic.getChildren().add(new Label(tab.getText()));
         }
-        
-        // 用 Region 作为弹性占位符，把关闭按钮推到右侧
-        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
         
         javafx.scene.control.Button closeBtn = new javafx.scene.control.Button("×");
         closeBtn.getStyleClass().add("custom-tab-close-btn");
@@ -184,8 +183,20 @@ public class TerminalAreaController {
             Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
         });
         
-        HBox content = new HBox(5, graphic, spacer, closeBtn);
-        content.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        HBox content = new HBox(5);
+        content.setAlignment(javafx.geometry.Pos.CENTER);
+        
+        javafx.scene.layout.Region spacer1 = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer1, Priority.ALWAYS);
+        
+        javafx.scene.layout.Region spacer2 = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer2, Priority.ALWAYS);
+        
+        if (numLabel != null) {
+            content.getChildren().addAll(numLabel, spacer1, graphic, spacer2, closeBtn);
+        } else {
+            content.getChildren().addAll(spacer1, graphic, spacer2, closeBtn);
+        }
         content.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(content, Priority.ALWAYS);
         btn.setGraphic(content);
