@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.control.ScrollPane?>
 <?import javafx.geometry.Insets?>
 
-<ScrollPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FolderTabBarController" 
-            vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" fitToHeight="true" fitToWidth="true"
-            style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-color: #cccccc; -fx-border-width: 0 0 1 0;">
-    <HBox fx:id="tabContainer" spacing="4" alignment="BOTTOM_LEFT" style="-fx-background-color: #e8e8e8; -fx-pref-height: 32px;">
-        <padding>
-            <Insets top="3" right="5" bottom="3" left="5"/>
-        </padding>
-        <!-- ToggleButtons added dynamically by controller -->
-    </HBox>
-</ScrollPane>
+<HBox fx:id="tabContainer" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FolderTabBarController"
+      spacing="4" alignment="CENTER_LEFT" styleClass="folder-tab-bar">
+    <padding>
+        <Insets top="4" right="5" bottom="4" left="5"/>
+    </padding>
+</HBox>

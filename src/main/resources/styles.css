@@ -42,52 +42,61 @@
     -fx-background-insets: 0 !important;
 }
 
-/* 自定义标签栏的滚动容器 */
-.custom-tab-scroll {
-    -fx-background-color: transparent;
-    -fx-padding: 0;
-}
-.custom-tab-scroll .viewport {
-    -fx-background-color: transparent;
-}
-
-/* 自定义标签容器 */
-.custom-tab-container {
-    -fx-background-color: #f3f3f3;
+/* =========================================
+   Folder Tab Bar (Top level) - plain HBox, no ScrollPane
+   ========================================= */
+.folder-tab-bar {
+    -fx-background-color: #e8e8e8;
     -fx-border-color: #cccccc;
     -fx-border-width: 0 0 1 0;
-    -fx-padding: 5 5 0 5;
+    -fx-pref-height: 34px;
+    -fx-min-height: 34px;
+    -fx-max-height: 34px;
+}
+
+/* =========================================
+   Terminal Tab Bar (Inner level)
+   ========================================= */
+.terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
+    -fx-background-color: #f3f3f3 !important;
+    -fx-background-insets: 0 !important;
+    -fx-padding: 0 !important;
+    -fx-border-width: 0 !important;
+}
+.terminal-tab-scroll > .viewport, .terminal-tab-scroll:focused > .viewport {
+    -fx-background-color: transparent !important;
+}
+.terminal-tab-container {
+    -fx-background-color: transparent !important;
+    -fx-padding: 4 5 4 5 !important;
+    -fx-min-width: 100% !important;
 }
 
 /* 自定义标签按钮（未选中） */
 .custom-tab-button {
-    -fx-background-color: #e5e5e5;
-    -fx-border-color: transparent #cccccc transparent transparent;
-    -fx-border-width: 0 1 0 0;
-    -fx-border-radius: 5 5 0 0;
-    -fx-background-radius: 5 5 0 0;
-    -fx-padding: 5 15 5 15;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 4 12 4 12;
     -fx-cursor: hand;
-    -fx-translate-y: 1px; /* 向下偏移以覆盖底部的边框线 */
 }
 
 /* 悬停效果 */
 .custom-tab-button:hover {
-    -fx-background-color: #f0f0f0;
-}
-
-/* 确保最左侧的标签按钮有左边框 */
-.custom-tab-button:first-child {
-    -fx-border-width: 0 1 0 1;
-    -fx-border-color: transparent #cccccc transparent #cccccc;
+    -fx-background-color: #e8e8e8;
 }
 
 /* 自定义标签按钮（选中状态） */
 .custom-tab-button:selected {
     -fx-background-color: #ffffff;
-    -fx-border-color: #0078d7 #cccccc transparent #cccccc;
-    -fx-border-width: 2 1 0 1;
-    -fx-background-radius: 5 5 0 0;
+    -fx-background-insets: 0;
+    -fx-border-color: #c0c0c0;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
 }
 
 /* 数字标签（完美的圆，缩小版） */
@@ -123,3 +132,20 @@
     -fx-text-fill: white;
 }
 
+
+/* 禁用全局默认的淡蓝色焦点环，解决偶尔出现的泛白边框问题 */
+.root {
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+/* 彻底移除原生 TabPane 容器的内边距和背景边框，防止下方出现白线 */
+.headless-tab-pane {
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+}
+.headless-tab-pane *.tab-content-area {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
