@@ -8,7 +8,6 @@
 <StackPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.ExplorerPanelController">
     <!-- View 1: Sessions Tree -->
     <VBox fx:id="sessionsView">
-        <Label fx:id="folderLabel" text="Sessions" styleClass="tree-header-label" />
         <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />
     </VBox>
 

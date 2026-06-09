@@ -19,6 +19,9 @@ import javafx.scene.shape.SVGPath;
 import javafx.stage.DirectoryChooser;
 import org.apache.sshd.sftp.client.SftpClient;
 
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+import com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData;
+
 import java.io.*;
 import java.net.URL;
 import java.nio.file.attribute.FileTime;
@@ -102,10 +105,10 @@ public class SftpBrowserWidget extends VBox {
      */
     public SftpBrowserWidget(SshService sshService) {
         // 1. 预加载并解析所有 SVG 资源
-        this.folderIconData = parseSvg("/icon/folder.svg");
-        this.fileIconData = parseSvg("/icon/file.svg");
-        this.jarIconData = parseSvg("/icon/jar.svg");
-        this.yamlIconData = parseSvg("/icon/yaml.svg");
+        this.folderIconData = SvgUtils.parseSvg("/icon/folder.svg");
+        this.fileIconData = SvgUtils.parseSvg("/icon/file.svg");
+        this.jarIconData = SvgUtils.parseSvg("/icon/jar.svg");
+        this.yamlIconData = SvgUtils.parseSvg("/icon/yaml.svg");
 
         // 2. 加载 FXML 布局（fx:root 模式）
         try {
@@ -171,7 +174,7 @@ public class SftpBrowserWidget extends VBox {
                     }
                     
                     // 利用 SVG 绘制工厂构建 Node 赋值给 Graphic 节点
-                    setGraphic(createSvgIconNode(iconData, defaultColor));
+                    setGraphic(SvgUtils.createSvgIconNode(iconData, defaultColor));
                 }
             }
         });
@@ -610,150 +613,7 @@ public class SftpBrowserWidget extends VBox {
     /**
      * 内部承载 SVG 每个独立 <path> 路径内容和颜色的实体类
      */
-    private static class SvgPathData {
-        String d;     // SVG 的路径绘制指令，例如：M 10 10 L 20 20 Z
-        String fill;  // SVG 声明的颜色填充代码，例如：#EAC54F
-        String stroke; // SVG 边框颜色
-        String strokeWidth; // SVG 边框宽度
-        SvgPathData(String d, String fill, String stroke, String strokeWidth) { 
-            this.d = d; 
-            this.fill = fill; 
-            this.stroke = stroke;
-            this.strokeWidth = strokeWidth;
-        }
-    }
-    
-    /**
-     * 完整 SVG 图标信息封装实体类，包含视窗宽高与内部可能拥有的一到多组路径集。
-     */
-    private static class SvgIconData {
-        List<SvgPathData> paths = new ArrayList<>();
-        double viewBoxWidth = 24.0;
-        double viewBoxHeight = 24.0;
-    }
 
-    /**
-     * 高级 SVG 文本解析器引擎：
-     * 不借助庞大的第三方类库，支持多路径指令提取、支持识别原生色彩、支持动态 viewBox 探测。
-     * 解析完成后通过内存进行数据结构缓存，从而彻底防止列表滚动时发生灾难性的 IO 读取降低性能。
-     * 
-     * @param resourcePath resources 目录下的相对 SVG 文件路径
-     * @return 提取并封装好的 SVG 结构化数据组
-     */
-    private SvgIconData parseSvg(String resourcePath) {
-        SvgIconData data = new SvgIconData();
-        try (InputStream in = getClass().getResourceAsStream(resourcePath)) {
-            if (in == null) return data;
-            String content = new String(in.readAllBytes(), "UTF-8");
-            
-            // 提取 viewBox 大小参数，保障我们在之后绘制为固定 16x16 时能做到动态等比例缩放补偿。
-            String viewBox = extractAttribute(content, "viewBox=\"");
-            if (viewBox != null) {
-                String[] parts = viewBox.split(" ");
-                if (parts.length >= 4) {
-                    data.viewBoxWidth = Double.parseDouble(parts[2]);
-                    data.viewBoxHeight = Double.parseDouble(parts[3]);
-                }
-            }
-            
-            // 循环遍历提取出文件内含有的全部的 <path> 标签内容片段
-            int idx = 0;
-            while ((idx = content.indexOf("<path", idx)) != -1) {
-                int endIdx = content.indexOf(">", idx);
-                if (endIdx == -1) break;
-                String pathStr = content.substring(idx, endIdx);
-                
-                // 剥离抽取绘制参数 d 以及色彩等参数
-                String d = extractAttribute(pathStr, "d=\"");
-                String fill = extractAttribute(pathStr, "fill=\"");
-                String stroke = extractAttribute(pathStr, "stroke=\"");
-                String strokeWidth = extractAttribute(pathStr, "stroke-width=\"");
-                if (d != null) {
-                    data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
-                }
-                idx = endIdx;
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return data;
-    }
-    
-    /**
-     * 工具方法：从截断的 XML 标签串中精确提取指定的属性值
-     */
-    private String extractAttribute(String element, String attrPrefix) {
-        int start = element.indexOf(attrPrefix);
-        if (start != -1) {
-            int end = element.indexOf("\"", start + attrPrefix.length());
-            if (end != -1) {
-                return element.substring(start + attrPrefix.length(), end);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * JavaFX 渲染引擎转换节点核心。
-     * 把解析好的数据（包含路径与颜色）实例化为可供 Scene 调用的 JavaFX 图形节点 (Node)。
-     * 智能处理了多路径重合图层绘制、内置颜色接管、与动态矩阵 viewBox 映射缩放。
-     * 
-     * @param data SVG 内存驻留的数据对象
-     * @param defaultFillColor 如果 SVG 未提供颜色，默认要进行回退染色的颜色码
-     * @return 构建并缩放后，可供 TableCell 的 setGraphic(Node) 接收展现的最终面板
-     */
-    private javafx.scene.Node createSvgIconNode(SvgIconData data, String defaultColor) {
-        javafx.scene.Group group = new javafx.scene.Group();
-        for (SvgPathData pathData : data.paths) {
-            SVGPath p = new SVGPath();
-            p.setContent(pathData.d);
-            
-            // 颜色填充策略：解析 fill="none" 以及原生色彩优先级
-            if ("none".equals(pathData.fill)) {
-                p.setFill(null);
-            } else if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
-                try {
-                    p.setFill(javafx.scene.paint.Color.web(pathData.fill));
-                } catch (Exception ignored) {
-                    p.setFill(javafx.scene.paint.Color.web(defaultColor));
-                }
-            } else {
-                p.setFill(javafx.scene.paint.Color.web(defaultColor));
-            }
-            
-            // 描边策略：支持线框风格的 SVG (如 yaml.svg 的 stroke="currentColor")
-            if (pathData.stroke != null && !pathData.stroke.isEmpty()) {
-                if ("currentColor".equals(pathData.stroke)) {
-                    p.setStroke(javafx.scene.paint.Color.web(defaultColor));
-                } else if (!"none".equals(pathData.stroke)) {
-                    try {
-                        p.setStroke(javafx.scene.paint.Color.web(pathData.stroke));
-                    } catch (Exception ignored) {}
-                }
-                if (pathData.strokeWidth != null) {
-                    try {
-                        p.setStrokeWidth(Double.parseDouble(pathData.strokeWidth));
-                    } catch (Exception ignored) {}
-                }
-            }
-
-            group.getChildren().add(p);
-        }
-        
-        // 关键算法：由于 SVG 画布默认大小各有不同（如 24*24、16*16），为了在表格中保持极度整齐划一，
-        // 我们利用视窗宽高进行 X/Y 轴的倍数压缩缩放，精准贴合 16x16 的显示效果要求。
-        double scaleX = 16.0 / data.viewBoxWidth;
-        double scaleY = 16.0 / data.viewBoxHeight;
-        group.getTransforms().add(new javafx.scene.transform.Scale(scaleX, scaleY));
-        
-        // 由于 Group 经过 Transform 处理后仍可能有包围盒异常问题，
-        // 在最外部包裹一个固定为 16x16 的骨架 Pane 锁定其大小，彻底防止表格产生奇怪的行高撑开形变。
-        javafx.scene.layout.Pane wrapper = new javafx.scene.layout.Pane(group);
-        wrapper.setMinSize(16, 16);
-        wrapper.setMaxSize(16, 16);
-        wrapper.setPrefSize(16, 16);
-        return wrapper;
-    }
 
     /**
      * 将计算机偏底层的长整型字节数 (B)，转换为用户易于理解的文件大小单位组合格式（包含小数点格式化）。

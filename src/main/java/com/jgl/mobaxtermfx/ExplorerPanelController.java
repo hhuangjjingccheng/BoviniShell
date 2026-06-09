@@ -10,6 +10,9 @@ import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.config.SessionManager;
 import com.jgl.mobaxtermfx.ssh.SftpBrowserWidget;
 import com.jgl.mobaxtermfx.ssh.SshService;
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+import javafx.scene.control.TreeCell;
+import javafx.scene.Node;
 
 import com.jgl.mobaxtermfx.config.AppConstants;
 
@@ -21,7 +24,6 @@ public class ExplorerPanelController {
     @FXML private VBox sessionsView;
     @FXML private VBox sftpView;
     @FXML private TreeView<SessionConfig> sessionTreeView;
-    @FXML private Label folderLabel;
     @FXML private VBox sftpContainer;
     
     private MainController mainController;
@@ -42,6 +44,30 @@ public class ExplorerPanelController {
                 }
             }
         });
+        
+        // Load the terminal icon once
+        SvgUtils.SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
+        
+        // Custom CellFactory to display the icon and the session name
+        sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {
+            @Override
+            protected void updateItem(SessionConfig item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    setText(item.getName());
+                    // Only show icon for actual server nodes (not the root folder node)
+                    if (getTreeItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
+                        Node icon = SvgUtils.createSvgIconNode(terminalIconData, "#000000"); // default to black
+                        setGraphic(icon);
+                    } else {
+                        setGraphic(null);
+                    }
+                }
+            }
+        });
     }
 
     /**
@@ -51,7 +77,6 @@ public class ExplorerPanelController {
     public void loadFolder(String folderName) {
         String displayFolderName = AppConstants.DEFAULT_FOLDER.equals(folderName) ? 
             java.util.ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME).getString("index.folder.default") : folderName;
-        folderLabel.setText("Folder: " + displayFolderName);
         
         SessionConfig rootConfig = new SessionConfig();
         rootConfig.setName(displayFolderName);
