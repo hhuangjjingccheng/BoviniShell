@@ -183,12 +183,40 @@
 .card-panel .text-area,
 .card-panel .list-view {
     -fx-background-color: transparent;
+    -fx-control-inner-background: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
 }
 .card-panel .tree-view .virtual-flow > .corner, 
 .card-panel .table-view .virtual-flow > .corner {
     -fx-background-color: transparent;
+}
+/* Force text fill since transparent inner background breaks color derivation */
+.tree-cell, .list-cell, .table-cell {
+    -fx-text-fill: -fx-text-base-color;
+}
+/* Force black text and modern rounded selection box for selected tree cells */
+.tree-cell:selected, .list-cell:selected, .table-cell:selected {
+    -fx-text-fill: #000000;
+    -fx-background-radius: 6;
+    -fx-background-insets: 2;
+}
+/* Make all inverted triangles (arrows) uniformly black and rounded */
+.arrow {
+    -fx-background-color: #000000;
+    -fx-stroke: #000000;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-join: round;
+    -fx-stroke-line-cap: round;
+}
+
+
+
+/* Explicitly force the disclosure node arrow to be black and rounded */
+.tree-cell .tree-disclosure-node .arrow,
+.tree-cell:selected .tree-disclosure-node .arrow {
+    -fx-background-color: #000000;
+    -fx-stroke: #000000;
 }
 /* For SFTP Container */
 .sftp-browser-container {
