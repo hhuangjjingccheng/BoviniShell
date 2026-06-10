@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.geometry.Insets?>
+
+<VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.jgl.mobaxtermfx.AddCommandDialogController"
+      spacing="10" style="-fx-padding: 15px; -fx-background-color: #f5f5f5;">
+    
+    <Label text="名称" />
+    <TextField fx:id="nameField" prefWidth="400" />
+    
+    <Label text="命令" />
+    <TextArea fx:id="commandArea" prefHeight="150" prefWidth="400" style="-fx-font-family: 'Consolas', monospace;" />
+    
+    <Label text="插入参数(动态生成命令)" />
+    <HBox spacing="5">
+        <Button text="参数1" onAction="#insertParam1" />
+        <Button text="参数2" onAction="#insertParam2" />
+        <Button text="参数3" onAction="#insertParam3" />
+        <Button text="参数4" onAction="#insertParam4" />
+        <Button text="参数5" onAction="#insertParam5" />
+    </HBox>
+    
+    <CheckBox fx:id="appendCrCheck" text="末尾添加回车符CR" selected="true" />
+    
+    <HBox spacing="10" alignment="CENTER" style="-fx-padding: 10px 0 0 0;">
+        <Button text="确定" onAction="#handleOk" prefWidth="80" />
+        <Button text="取消" onAction="#handleCancel" prefWidth="80" />
+    </HBox>
+
+</VBox>
