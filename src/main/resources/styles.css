@@ -46,11 +46,9 @@
    Folder Tab Bar (Top level) - stretch to fill, scroll on overflow
    ========================================= */
 .folder-tab-scroll, .folder-tab-scroll:focused, .folder-tab-scroll:hover {
-    -fx-background-color: #e8e8e8;
+    -fx-background-color: #ececec;
     -fx-background-insets: 0;
     -fx-padding: 0;
-    -fx-border-color: #cccccc;
-    -fx-border-width: 0 0 1 0;
     -fx-pref-height: 42px;
     -fx-min-height: 42px;
     -fx-max-height: 42px;
@@ -68,6 +66,7 @@
    ========================================= */
 .terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
     -fx-background-color: #f3f3f3;
+    -fx-background-radius: 8 8 0 0;
     -fx-background-insets: 0;
     -fx-padding: 0;
     -fx-border-color: #e0e0e0;
@@ -163,4 +162,60 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
+}
+
+/* =========================================
+   IDEA New UI Card Layout Styles
+   ========================================= */
+
+.card-panel {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 4, 0, 0, 2);
+}
+
+/* Ensure inner views are transparent so the card background and rounded corners shine through, preventing sharp corners */
+.card-panel .tree-view, 
+.card-panel .table-view,
+.card-panel .text-area,
+.card-panel .list-view {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.card-panel .tree-view .virtual-flow > .corner, 
+.card-panel .table-view .virtual-flow > .corner {
+    -fx-background-color: transparent;
+}
+/* For SFTP Container */
+.sftp-browser-container {
+    -fx-background-color: transparent;
+}
+
+.card-panel-dark {
+    -fx-background-color: #2b2d30;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: #1e1f22;
+}
+
+/* Main Window background */
+.main-window-bg {
+    -fx-background-color: #ececec;
+}
+
+/* SplitPane dividers act as gaps */
+.split-pane {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+/* Make actual divider invisible but keep thickness */
+.split-pane > .split-pane-divider {
+    -fx-padding: 4; /* Gap thickness for both horizontally and vertically */
+    -fx-background-color: transparent;
 }

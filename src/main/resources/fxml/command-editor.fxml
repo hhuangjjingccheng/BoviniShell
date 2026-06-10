@@ -6,17 +6,17 @@
 <?import javafx.scene.control.TextArea?>
 
 <VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.jgl.mobaxtermfx.CommandEditorController">
+      fx:controller="com.jgl.mobaxtermfx.CommandEditorController" styleClass="card-panel">
     <!-- Header -->
-    <HBox style="-fx-background-color: #f4f4f4; -fx-padding: 5px 10px; -fx-border-color: #cccccc; -fx-border-width: 0 0 1 0;">
+    <HBox style="-fx-background-color: transparent; -fx-padding: 8px 10px;">
         <Label text="命令编辑器" style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"/>
     </HBox>
     <!-- Text Area -->
     <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" 
-              style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: white; -fx-border-width: 0;"/>
+              style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: transparent; -fx-background-color: transparent; -fx-border-width: 0;"/>
               
     <!-- Bottom Toolbar -->
-    <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 5px 10px; -fx-background-color: #ffffff; -fx-border-color: #cccccc; -fx-border-width: 1 0 0 0;">
+    <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 8px 10px; -fx-background-color: transparent;">
         <javafx.scene.control.MenuButton text="选项" style="-fx-background-color: #3b88d8; -fx-text-fill: white;">
             <items>
                 <javafx.scene.control.MenuItem text="按Command+Return发送" disable="true"/>
