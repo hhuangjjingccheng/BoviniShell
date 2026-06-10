@@ -11,7 +11,7 @@
 <?import javafx.scene.shape.SVGPath?>
 <?import javafx.scene.shape.Circle?>
 
-<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-padding: 5 10 5 0;" alignment="CENTER_LEFT">
+<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-padding: 0 10 0 0;" alignment="CENTER_LEFT">
 
     <!-- Fixed 40px column matching sidebar width below, with centered AI icon -->
     <StackPane fx:id="topBarIconColumn" prefWidth="40" minWidth="40" maxWidth="40" alignment="CENTER">
