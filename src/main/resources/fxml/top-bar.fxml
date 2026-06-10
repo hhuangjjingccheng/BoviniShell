@@ -7,11 +7,22 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.Priority?>
 
+<?import javafx.scene.Group?>
+<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.shape.Circle?>
+
 <HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-padding: 5 10 5 0;" alignment="CENTER_LEFT">
 
-    <!-- Fixed 40px column matching sidebar width below, with centered folder icon -->
-    <StackPane fx:id="topBarIconColumn" prefWidth="40" minWidth="40" maxWidth="40" alignment="CENTER" style="-fx-cursor: hand;">
-        <Region style="-fx-background-color: #7a7a7a; -fx-min-width: 16; -fx-min-height: 16; -fx-pref-width: 16; -fx-pref-height: 16; -fx-max-width: 16; -fx-max-height: 16; -fx-shape: 'M28 10h-6v14h2v-4h4a2.003 2.003 0 0 0 2-2v-6a2 2 0 0 0-2-2m-4 8v-6h4v6Zm-6-8h-6v14h2v-4h4a2.003 2.003 0 0 0 2-2v-6a2 2 0 0 0-2-2m-4 8v-6h4v6Zm-6-8H3v2h5v2H4a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h6v-8a2 2 0 0 0-2-2m0 8H4v-2h4Z';" />
+    <!-- Fixed 40px column matching sidebar width below, with centered AI icon -->
+    <StackPane fx:id="topBarIconColumn" prefWidth="40" minWidth="40" maxWidth="40" alignment="CENTER">
+        <Group scaleX="0.45" scaleY="0.45">
+            <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" stroke="#7a7a7a" strokeWidth="4" strokeLineCap="ROUND" />
+            <SVGPath content="M4 40h40" fill="transparent" stroke="#7a7a7a" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
+            <Circle centerX="30" centerY="17" radius="9" fill="transparent" stroke="#7a7a7a" strokeWidth="4" />
+            <SVGPath content="M19 18v-2m22 2v-2M30 8c-.167-1-1.2-3.2-4-4m4 4c.083-1 .6-3.2 2-4" fill="transparent" stroke="#7a7a7a" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
+            <Circle centerX="33" centerY="16" radius="2" fill="#7a7a7a" />
+            <Circle centerX="27" centerY="16" radius="2" fill="#7a7a7a" />
+        </Group>
     </StackPane>
 
     <!-- Project Dropdown - text only, no graphic (icon is in the column above) -->

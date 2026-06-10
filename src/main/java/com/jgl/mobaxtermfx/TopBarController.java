@@ -48,9 +48,7 @@ public class TopBarController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
-        if (topBarIconColumn != null) {
-            topBarIconColumn.setOnMouseClicked(e -> projectDropdown.show());
-        }
+        // The AI icon is no longer linked to open the dropdown
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
     }
 
