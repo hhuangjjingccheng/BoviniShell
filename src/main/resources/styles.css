@@ -278,38 +278,37 @@
     -fx-background-color: -fx-text-fill;
 }
 
-.folder-icon {
-    -fx-background-color: #888888;
-    -fx-shape: "M4 20q-.825 0-1.412-.587T2 18V6q0-.825.588-1.412T4 4h6l2 2h8q.825 0 1.413.588T22 8v10q0 .825-.587 1.413T20 20z";
-    -fx-min-width: 20px;
-    -fx-min-height: 16px;
-    -fx-max-width: 20px;
-    -fx-max-height: 16px;
-}
-
 /* --- Sidebar Buttons (Far Left / Far Right) IDEA Style --- */
+/* Button stretches to fill parent width. Background-insets create a visually
+   centered rounded rectangle. Icon is centered via -fx-alignment within the
+   full-width button. This guarantees centering regardless of container width. */
 .sidebar-btn {
     -fx-background-color: transparent;
-    -fx-text-fill: #555555;
-    -fx-font-size: 18px;
-    -fx-padding: 0;
-    -fx-min-width: 28px;
-    -fx-min-height: 28px;
-    -fx-pref-width: 28px;
-    -fx-pref-height: 28px;
-    -fx-max-width: 28px;
-    -fx-max-height: 28px;
+    -fx-background-insets: 0 6 0 6;
     -fx-background-radius: 6;
+    -fx-text-fill: #7a7a7a;
+    -fx-font-size: 16px;
+    -fx-pref-height: 28;
+    -fx-padding: 0;
     -fx-cursor: hand;
     -fx-alignment: center;
-    /* Prevent ellipsis clipping for emoji characters in small buttons */
-    -fx-ellipsis-string: "";
+    -fx-content-display: graphic-only;
 }
 
 .sidebar-btn:hover {
-    -fx-background-color: rgba(0, 0, 0, 0.08); /* Light gray on hover */
+    -fx-background-color: rgba(0, 0, 0, 0.08);
+    -fx-background-insets: 0 6 0 6;
+    -fx-background-radius: 6;
 }
 
-.sidebar-btn:pressed, .sidebar-btn:selected {
-    -fx-background-color: rgba(0, 0, 0, 0.15); /* Darker gray when clicked */
+.sidebar-btn:selected {
+    -fx-background-color: rgba(0, 0, 0, 0.12);
+    -fx-background-insets: 0 6 0 6;
+    -fx-background-radius: 6;
+}
+
+.sidebar-btn:pressed {
+    -fx-background-color: rgba(0, 0, 0, 0.15);
+    -fx-background-insets: 0 6 0 6;
+    -fx-background-radius: 6;
 }

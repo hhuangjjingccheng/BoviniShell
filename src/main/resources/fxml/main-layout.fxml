@@ -20,16 +20,20 @@
         <BorderPane>
             <!-- Region 3 & 6: Far Left Bar -->
             <left>
-                <fx:include fx:id="farLeftBar" source="far-left-bar.fxml" />
+                <StackPane prefWidth="40" minWidth="40" maxWidth="40">
+                    <fx:include fx:id="farLeftBar" source="far-left-bar.fxml" />
+                </StackPane>
             </left>
             
             <!-- Region 7: Far Right Bar -->
             <right>
-                <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
+                <StackPane prefWidth="40" minWidth="40" maxWidth="40">
+                    <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
+                </StackPane>
             </right>
             
             <center>
-                <StackPane style="-fx-padding: 2 8 24 8;">
+                <StackPane style="-fx-padding: 2 8 24 2;">
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为命令编辑器 -->
                     <SplitPane orientation="VERTICAL" dividerPositions="0.8">
                     <!-- SplitPane for Explorer and Terminal Area -->

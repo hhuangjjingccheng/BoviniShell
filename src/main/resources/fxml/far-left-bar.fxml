@@ -1,35 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.layout.Priority?>
-<?import javafx.scene.layout.Region?>
 
+<!--
+    Strategy: buttons stretch to fill the VBox width (via maxWidth set in controller).
+    The icon is centered within the full-width button via -fx-alignment: center.
+    The visible background is made smaller via CSS -fx-background-insets.
+    This guarantees perfect centering regardless of actual container width.
+-->
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarLeftBarController"
-      prefWidth="30" spacing="5" alignment="TOP_CENTER" style="-fx-background-color: transparent; -fx-border-width: 0;">
+      style="-fx-background-color: transparent;">
     <padding>
-        <Insets top="5" right="6" bottom="5" left="6"/>
+        <Insets top="8" bottom="8"/>
     </padding>
 
-    <!-- Region 3: Folder Explorer Icon -->
-    <VBox spacing="5" VBox.vgrow="ALWAYS" alignment="TOP_CENTER">
-        <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
-            <graphic>
-                <Region styleClass="folder-icon" />
-            </graphic>
-            <tooltip>
-                <javafx.scene.control.Tooltip text="Show Sessions Explorer" />
-            </tooltip>
-        </ToggleButton>
-    </VBox>
+    <!-- Folder Explorer Icon -->
+    <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
+        <tooltip>
+            <javafx.scene.control.Tooltip text="Show Sessions Explorer" />
+        </tooltip>
+    </ToggleButton>
 
-    <!-- Region 6: Settings -->
-    <VBox spacing="5" alignment="BOTTOM_CENTER">
-        <ToggleButton fx:id="settingsBtn" text="⚙" styleClass="sidebar-btn" onAction="#onSettingsClick">
-            <tooltip>
-                <javafx.scene.control.Tooltip text="Settings &amp; Language" />
-            </tooltip>
-        </ToggleButton>
-    </VBox>
+    <!-- Spacer pushes settings to bottom -->
+    <Region VBox.vgrow="ALWAYS" />
+
+    <!-- Settings Icon -->
+    <ToggleButton fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
+        <tooltip>
+            <javafx.scene.control.Tooltip text="Settings &amp; Language" />
+        </tooltip>
+    </ToggleButton>
 </VBox>

@@ -1,6 +1,7 @@
 package com.jgl.mobaxtermfx;
 
 import javafx.fxml.FXML;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
 
 public class FarRightBarController {
@@ -12,6 +13,9 @@ public class FarRightBarController {
     public void init(MainController mainController) {
         this.mainController = mainController;
         if (keyManagerBtn != null) {
+            keyManagerBtn.setText("🔑");
+            keyManagerBtn.setContentDisplay(ContentDisplay.TEXT_ONLY);
+            keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
             keyManagerBtn.setToggleGroup(mainController.getSidebarToggleGroup());
         }
     }

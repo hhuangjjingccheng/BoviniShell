@@ -38,9 +38,31 @@ public class FarLeftBarController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
-        if (folderBtn != null) folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
-        if (settingsBtn != null) settingsBtn.setToggleGroup(mainController.getSidebarToggleGroup());
-        if (folderBtn != null) folderBtn.setSelected(true);
+
+        // Folder icon — use Region with -fx-shape for perfect centering
+        if (folderBtn != null) {
+            javafx.scene.layout.Region folderIcon = new javafx.scene.layout.Region();
+            folderIcon.setMinSize(18, 14);
+            folderIcon.setPrefSize(18, 14);
+            folderIcon.setMaxSize(18, 14);
+            folderIcon.setStyle(
+                "-fx-background-color: #7a7a7a;" +
+                "-fx-shape: 'M4 20q-.825 0-1.412-.587T2 18V6q0-.825.588-1.412T4 4h6l2 2h8q.825 0 1.413.588T22 8v10q0 .825-.587 1.413T20 20z';"
+            );
+            folderBtn.setGraphic(folderIcon);
+            folderBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            folderBtn.setMaxWidth(Double.MAX_VALUE); // stretch to fill parent width
+            folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            folderBtn.setSelected(true);
+        }
+
+        // Settings icon
+        if (settingsBtn != null) {
+            settingsBtn.setText("⚙");
+            settingsBtn.setContentDisplay(javafx.scene.control.ContentDisplay.TEXT_ONLY);
+            settingsBtn.setMaxWidth(Double.MAX_VALUE); // stretch to fill parent width
+            settingsBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        }
     }
 
     public void loadFolders() {

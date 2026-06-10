@@ -3,20 +3,18 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.ToggleButton?>
-
 <?import javafx.scene.control.Tooltip?>
 
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarRightBarController"
-      prefWidth="30" spacing="5" alignment="TOP_CENTER" style="-fx-background-color: transparent; -fx-border-width: 0;">
+      style="-fx-background-color: transparent;">
     <padding>
-        <Insets top="5" right="6" bottom="5" left="6"/>
+        <Insets top="8" bottom="8"/>
     </padding>
 
-    <!-- Plugin 1: Key Manager -->
-    <ToggleButton text="🔑" fx:id="keyManagerBtn" styleClass="sidebar-btn" onAction="#openKeyManager">
+    <!-- Key Manager Icon -->
+    <ToggleButton fx:id="keyManagerBtn" styleClass="sidebar-btn" onAction="#openKeyManager">
         <tooltip>
             <Tooltip text="Key Manager"/>
         </tooltip>
     </ToggleButton>
-    
 </VBox>
