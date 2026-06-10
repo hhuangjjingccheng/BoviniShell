@@ -25,4 +25,13 @@
   "password" : "",
   "privateKeyPath" : "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem",
   "folderName" : "ubuntu22"
+}, {
+  "id" : "045031c2-a165-493e-8296-2017b9365187",
+  "name" : "192.168.20.67",
+  "host" : "192.168.20.67",
+  "port" : 22,
+  "username" : "root",
+  "password" : "17754119312Mf*",
+  "privateKeyPath" : null,
+  "folderName" : "ubuntu22"
 } ]

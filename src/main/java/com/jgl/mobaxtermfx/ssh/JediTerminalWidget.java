@@ -32,7 +32,9 @@ public class JediTerminalWidget extends StackPane {
         this.setFocusTraversable(true);
         this.swingNode.setFocusTraversable(true);
 
-        this.setOnMousePressed(event -> {
+        // 核心优化：使用 EventFilter 在捕获阶段拦截鼠标点击
+        // 确保即使用户点击在 Swing 组件内部（Swing 会消费该事件），我们也能强制 JavaFX 抢回焦点
+        this.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
             this.requestFocus();
             swingNode.requestFocus();
             requestFocusInSwing();

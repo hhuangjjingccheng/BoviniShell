@@ -53,6 +53,10 @@ public class TerminalAreaController {
     /** 当前激活的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
+    public String getCurrentFolder() {
+        return currentFolder;
+    }
+
     /**
      * 初始化终端区域控制器，绑定 TabPane 的变化监听器。
      * @param mainController 主控制器实例

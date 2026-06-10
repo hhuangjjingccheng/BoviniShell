@@ -130,10 +130,20 @@ public class TopBarController {
         grid.setVgap(10);
         grid.setPadding(new Insets(20, 150, 10, 10));
 
-        TextField nameField = new TextField();
-        nameField.setPromptText(BUNDLE.getString("index.dialog.prompt.name"));
         TextField hostField = new TextField();
         hostField.setPromptText(BUNDLE.getString("index.dialog.prompt.host"));
+        TextField nameField = new TextField();
+        nameField.setPromptText(BUNDLE.getString("index.dialog.prompt.name"));
+        
+        // 自动同步主机名到会话名（仅当用户未手动修改过会话名时）
+        boolean[] isNameManuallyModified = {false};
+        nameField.setOnKeyTyped(e -> isNameManuallyModified[0] = true);
+        hostField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!isNameManuallyModified[0]) {
+                nameField.setText(newVal);
+            }
+        });
+        
         TextField portField = new TextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
         TextField userField = new TextField();
         userField.setPromptText(BUNDLE.getString("index.dialog.prompt.username"));
@@ -190,14 +200,18 @@ public class TopBarController {
                 }
             }
         });
-        folderBox.getSelectionModel().select(AppConstants.DEFAULT_FOLDER);
+        String defaultFolder = AppConstants.DEFAULT_FOLDER;
+        if (mainController != null && mainController.getTerminalAreaController() != null) {
+            defaultFolder = mainController.getTerminalAreaController().getCurrentFolder();
+        }
+        folderBox.getSelectionModel().select(defaultFolder);
 
         grid.add(new Label("Folder:"), 0, 0);
         grid.add(folderBox, 1, 0);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.session_name")), 0, 1);
-        grid.add(nameField, 1, 1);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.host")), 0, 2);
-        grid.add(hostField, 1, 2);
+        grid.add(new Label(BUNDLE.getString("index.dialog.label.host")), 0, 1);
+        grid.add(hostField, 1, 1);
+        grid.add(new Label(BUNDLE.getString("index.dialog.label.session_name")), 0, 2);
+        grid.add(nameField, 1, 2);
         grid.add(new Label(BUNDLE.getString("index.dialog.label.port")), 0, 3);
         grid.add(portField, 1, 3);
         grid.add(new Label(BUNDLE.getString("index.dialog.label.username")), 0, 4);
