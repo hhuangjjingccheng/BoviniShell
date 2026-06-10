@@ -27,14 +27,63 @@ public class JediTerminalWidget extends StackPane {
         // 将 SwingNode 填满当前 StackPane
         this.getChildren().add(swingNode);
 
+        // ==== 核心修复：允许 JavaFX 容器获取键盘焦点 ====
+        // StackPane 默认是不可获取焦点的，如果不设置为 true，键盘事件永远进不来
+        this.setFocusTraversable(true);
+        this.swingNode.setFocusTraversable(true);
+
+        this.setOnMousePressed(event -> {
+            this.requestFocus();
+            swingNode.requestFocus();
+            requestFocusInSwing();
+        });
+        
+        // 当组件被加入到场景中时，自动尝试获取焦点
+        this.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null) {
+                javafx.application.Platform.runLater(() -> {
+                    this.requestFocus();
+                    swingNode.requestFocus();
+                    requestFocusInSwing();
+                });
+            }
+        });
+
         // 初始化 Swing 组件必须在 AWT 的事件调度线程 (EDT) 中进行
         createAndSetSwingContent();
+    }
+
+    public void requestFocusInSwing() {
+        SwingUtilities.invokeLater(() -> {
+            if (jediTermWidget != null) {
+                jediTermWidget.requestFocusInWindow();
+            }
+        });
     }
 
     private void createAndSetSwingContent() {
         SwingUtilities.invokeLater(() -> {
             // 创建 JediTerm 核心 UI 组件
-            jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider());
+            jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider()) {
+                @Override
+                protected com.jediterm.terminal.model.JediTerminal createTerminal(
+                        com.jediterm.terminal.TerminalDisplay display, 
+                        com.jediterm.terminal.model.TerminalTextBuffer textBuffer, 
+                        com.jediterm.terminal.model.StyleState styleState) {
+                    return new com.jediterm.terminal.model.JediTerminal(display, textBuffer, styleState) {
+                        @Override
+                        public void eraseInDisplay(int arg) {
+                            if (arg == 2) { // \e[2J 真正的清除屏幕
+                                // 在清屏前，将当前屏幕内容推入滚动区，这符合现代终端（如 iTerm2/Terminal）的优化行为
+                                textBuffer.moveScreenLinesToHistory();
+                            }
+                            // 严格按照 Xterm Control Sequences 规范执行
+                            // 包括 arg == 3 (\e[3J) 时清除滚动区 (Erase Saved Lines)
+                            super.eraseInDisplay(arg);
+                        }
+                    };
+                }
+            };
             
             // 初始化我们自定义的纯 SSH 桥接器
             ttyConnector = new SshTtyConnector(config, sshService);
@@ -45,6 +94,9 @@ public class JediTerminalWidget extends StackPane {
 
             // 将 Swing 组件挂载到 JavaFX 的 SwingNode 上
             swingNode.setContent(jediTermWidget);
+            
+            // 延迟请求焦点
+            jediTermWidget.requestFocusInWindow();
         });
     }
 
