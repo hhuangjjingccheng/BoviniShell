@@ -1,12 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.ToolBar?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.control.MenuButton?>
-<?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.Priority?>
 
-<ToolBar xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 5 10;">
+<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-padding: 5 10;" alignment="CENTER">
+    <!-- 左侧占位符，用于将下拉框推到中间 -->
+    <Region HBox.hgrow="ALWAYS" />
+    
     <!-- Project Dropdown acting like IntelliJ IDEA top-left combo -->
     <MenuButton fx:id="projectDropdown" text="📁 默认文件夹" styleClass="project-dropdown">
         <!-- Items are populated dynamically in Controller -->
     </MenuButton>
-</ToolBar>
+    
+    <!-- 右侧占位符，用于将设置按钮推到最右侧 -->
+    <Region HBox.hgrow="ALWAYS" />
+    
+    <!-- Settings Icon -->
+    <Button fx:id="settingsBtn" style="-fx-background-color: transparent; -fx-text-fill: #7a7a7a; -fx-font-size: 16px; -fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px;" text="⚙" onAction="#onSettingsClick">
+        <tooltip>
+            <Tooltip text="Settings &amp; Language" />
+        </tooltip>
+    </Button>
+</HBox>

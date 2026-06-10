@@ -27,11 +27,4 @@
 
     <!-- Spacer pushes settings to bottom -->
     <Region VBox.vgrow="ALWAYS" />
-
-    <!-- Settings Icon -->
-    <ToggleButton fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
-        <tooltip>
-            <javafx.scene.control.Tooltip text="Settings &amp; Language" />
-        </tooltip>
-    </ToggleButton>
 </VBox>

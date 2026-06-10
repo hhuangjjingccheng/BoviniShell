@@ -39,7 +39,7 @@ public class MobaxtermFXApplication extends Application {
         // Create the main scene using the helper method
         Scene scene = createMainScene();
         
-        stage.setTitle("MobaXtermFX - Secure SSH Client");
+        stage.setTitle("");
         stage.setScene(scene);
         stage.show();
     }

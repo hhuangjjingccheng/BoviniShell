@@ -312,3 +312,38 @@
     -fx-background-insets: 0 6 0 6;
     -fx-background-radius: 6;
 }
+
+/* IDEA style dropdown */
+.idea-menu-item {
+    -fx-padding: 5 10 5 10;
+}
+.idea-menu-item:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.05);
+}
+.idea-menu-header {
+    -fx-text-fill: #888888;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 10 5 5 10;
+}
+.idea-menu-separator {
+    -fx-padding: 0;
+}
+.idea-menu-separator:hover {
+    -fx-background-color: transparent;
+}
+.idea-menu-badge {
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 10px;
+    -fx-min-width: 20px;
+    -fx-min-height: 20px;
+    -fx-max-width: 20px;
+    -fx-max-height: 20px;
+    -fx-alignment: center;
+    -fx-background-radius: 4px;
+}
+.idea-menu-title {
+    -fx-font-size: 13px;
+    -fx-text-fill: #333333;
+}

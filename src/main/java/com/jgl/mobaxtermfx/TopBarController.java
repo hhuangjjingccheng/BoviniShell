@@ -37,6 +37,7 @@ import java.util.Locale;
 public class TopBarController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
+    @FXML private Button settingsBtn;
     private MainController mainController;
 
     /**
@@ -55,30 +56,88 @@ public class TopBarController {
     public void updateProjectDropdown(String currentFolder) {
         if (projectDropdown == null) return;
         String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
-        projectDropdown.setText("📁 " + displayCurrentFolder);
+        
+        projectDropdown.setText(displayCurrentFolder);
         projectDropdown.getItems().clear();
 
-        // 1. "New..." actions
-        MenuItem newFolderItem = new MenuItem(BUNDLE.getString("index.menu.new_folder"));
+        // 1. "New Project..." (New Folder)
+        Label newFolderIcon = new Label("+");
+        newFolderIcon.setStyle("-fx-text-fill: #4b89c9; -fx-font-weight: bold; -fx-padding: 0 8 0 0; -fx-font-size: 14px;");
+        Label newFolderLabel = new Label("New Project...");
+        HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
+        newFolderBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        CustomMenuItem newFolderItem = new CustomMenuItem(newFolderBox);
+        newFolderItem.setHideOnClick(true);
         newFolderItem.setOnAction(e -> onNewFolderClick());
-        
-        MenuItem newSessionItem = new MenuItem(BUNDLE.getString("index.menu.new_session"));
+        newFolderItem.getStyleClass().add("idea-menu-item");
+
+        // "Open..." (New Session)
+        Label openIcon = new Label("📁"); 
+        openIcon.setStyle("-fx-padding: 0 8 0 0;");
+        Label openLabel = new Label("Open...");
+        HBox openBox = new HBox(openIcon, openLabel);
+        openBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        CustomMenuItem newSessionItem = new CustomMenuItem(openBox);
+        newSessionItem.setHideOnClick(true);
         newSessionItem.setOnAction(e -> onNewSessionClick());
-        
-        projectDropdown.getItems().addAll(newFolderItem, newSessionItem, new SeparatorMenuItem());
+        newSessionItem.getStyleClass().add("idea-menu-item");
+
+        // Separator Header
+        Label sepLabel = new Label("Open Projects");
+        sepLabel.getStyleClass().add("idea-menu-header");
+        CustomMenuItem separatorItem = new CustomMenuItem(sepLabel);
+        separatorItem.setHideOnClick(false);
+        separatorItem.getStyleClass().add("idea-menu-separator");
+
+        projectDropdown.getItems().addAll(newFolderItem, newSessionItem, separatorItem);
 
         // 2. List all folders as projects
         AppConfig config = AppConfigManager.loadConfig();
         for (String folder : config.getFolders()) {
             String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
-            MenuItem folderItem = new MenuItem("📁 " + displayFolder);
+            
+            // Generate initials and badge color
+            String initials = generateInitials(displayFolder);
+            String bgColor = getBadgeColor(displayFolder);
+
+            Label badge = new Label(initials);
+            badge.getStyleClass().add("idea-menu-badge");
+            badge.setStyle("-fx-background-color: " + bgColor + ";");
+
+            Label titleLabel = new Label(displayFolder);
+            titleLabel.getStyleClass().add("idea-menu-title");
+
+            HBox projectBox = new HBox(10, badge, titleLabel);
+            projectBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            
+            CustomMenuItem folderItem = new CustomMenuItem(projectBox);
+            folderItem.setHideOnClick(true);
+            folderItem.getStyleClass().add("idea-menu-item");
+            
             folderItem.setOnAction(e -> {
-                projectDropdown.setText("📁 " + displayFolder);
+                projectDropdown.setText(displayFolder);
                 mainController.switchFolder(folder);
                 mainController.getExplorerPanelController().showSessionsView();
             });
             projectDropdown.getItems().add(folderItem);
         }
+    }
+
+    private String generateInitials(String name) {
+        if (name == null || name.isEmpty()) return "P";
+        String[] parts = name.split("[\\s-_]+");
+        if (parts.length >= 2) {
+            return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
+        } else if (name.length() >= 2) {
+            return name.substring(0, 2).toUpperCase();
+        }
+        return name.substring(0, 1).toUpperCase();
+    }
+
+    private String getBadgeColor(String name) {
+        String[] colors = {"#5cb85c", "#f0ad4e", "#5bc0de", "#d9534f", "#6f42c1", "#e83e8c", "#20c997", "#fd7e14"};
+        int hash = Math.abs(name.hashCode());
+        return colors[hash % colors.length];
     }
 
     /**
@@ -253,5 +312,91 @@ public class TopBarController {
         });
     }
 
-    // Settings method has been moved to FarLeftBarController
+    /**
+     * 点击“设置(Settings)”齿轮图标时触发。
+     * 负责弹出系统级配置窗口（如多语言切换等），并处理重启刷新逻辑。
+     */
+    @FXML
+    protected void onSettingsClick() {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle(BUNDLE.getString("index.settings.title"));
+        dialog.setHeaderText(BUNDLE.getString("index.settings.header"));
+
+        ButtonType saveButtonType = new ButtonType(BUNDLE.getString("index.settings.btn.save"), ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveButtonType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(20, 150, 10, 10));
+
+        String zhLang = BUNDLE.getString("index.settings.lang.zh");
+        String enLang = BUNDLE.getString("index.settings.lang.en");
+
+        ComboBox<String> langComboBox = new ComboBox<>();
+        langComboBox.getItems().addAll(zhLang, enLang);
+        
+        AppConfig config = AppConfigManager.loadConfig();
+        if (AppConstants.LANG_EN_US.equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
+            langComboBox.getSelectionModel().select(enLang);
+        } else {
+            langComboBox.getSelectionModel().select(zhLang);
+        }
+
+        grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);
+        grid.add(langComboBox, 1, 0);
+
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(dialogButton -> {
+            if (dialogButton == saveButtonType) {
+                return langComboBox.getValue();
+            }
+            return null;
+        });
+
+        Optional<String> result = dialog.showAndWait();
+        result.ifPresent(lang -> {
+            String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
+            if (!newLang.equals(config.getLanguage())) {
+                config.setLanguage(newLang);
+                AppConfigManager.saveConfig(config);
+                
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                alert.setTitle(BUNDLE.getString("index.settings.title"));
+                alert.setHeaderText(null);
+                alert.setContentText(BUNDLE.getString("index.settings.msg.restart"));
+                
+                ButtonType restartNowBtn = new ButtonType(BUNDLE.getString("index.settings.btn.restart_now"), ButtonBar.ButtonData.OK_DONE);
+                ButtonType laterBtn = new ButtonType(BUNDLE.getString("index.settings.btn.later"), ButtonBar.ButtonData.CANCEL_CLOSE);
+                alert.getButtonTypes().setAll(restartNowBtn, laterBtn);
+                
+                Optional<ButtonType> alertResult = alert.showAndWait();
+                if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
+                    if (AppConstants.LANG_EN_US.equals(newLang) || "en".equals(newLang)) {
+                        Locale.setDefault(Locale.of("en", "US"));
+                    } else {
+                        Locale.setDefault(Locale.of("zh", "CN"));
+                    }
+                    ResourceBundle.clearCache();
+                    
+                    try {
+                        // 重启前，关闭所有已打开的终端选项卡，以防后台线程残留
+                        TabPane terminalTabPane = mainController.getTerminalAreaController().getTerminalTabPane();
+                        for (Tab t : terminalTabPane.getTabs()) {
+                            Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                        }
+                        terminalTabPane.getTabs().clear();
+                        
+                        // 重新加载全局布局和资源字典，刷新 UI
+                        Scene scene = MobaxtermFXApplication.createMainScene();
+                        Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
+                        stage.setScene(scene);
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                }
+            }
+        });
+    }
 }
