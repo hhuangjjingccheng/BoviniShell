@@ -15,7 +15,7 @@
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarLeftBarController"
       style="-fx-background-color: transparent;">
     <padding>
-        <Insets top="8" bottom="8"/>
+        <Insets top="5" bottom="8"/>
     </padding>
 
     <!-- Folder Explorer Icon -->
