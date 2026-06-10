@@ -4,9 +4,9 @@
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.SeparatorMenuItem?>
 
-<ToolBar xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController">
+<ToolBar xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 5 10;">
     <!-- Project Dropdown acting like IntelliJ IDEA top-left combo -->
-    <MenuButton fx:id="projectDropdown" text="📁 默认文件夹" style="-fx-font-size: 13px;">
+    <MenuButton fx:id="projectDropdown" text="📁 默认文件夹" styleClass="project-dropdown">
         <!-- Items are populated dynamically in Controller -->
     </MenuButton>
 </ToolBar>
