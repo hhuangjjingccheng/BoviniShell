@@ -16,6 +16,13 @@ public class MainController {
     @FXML private TerminalAreaController terminalAreaController;
     @FXML private FarRightBarController farRightBarController;
     @FXML private CommandEditorController commandEditorController;
+
+    private final javafx.scene.control.ToggleGroup sidebarToggleGroup = new javafx.scene.control.ToggleGroup();
+
+    public javafx.scene.control.ToggleGroup getSidebarToggleGroup() {
+        return sidebarToggleGroup;
+    }
+
     @FXML private javafx.scene.control.SplitPane mainSplitPane;
 
     /**

@@ -29,12 +29,18 @@ public class FarLeftBarController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     private MainController mainController;
 
+    @FXML private ToggleButton folderBtn;
+    @FXML private ToggleButton settingsBtn;
+
     /**
      * 初始化控制器。
      * @param mainController 主控制器，用于跨组件通讯
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
+        if (folderBtn != null) folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        if (settingsBtn != null) settingsBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        if (folderBtn != null) folderBtn.setSelected(true);
     }
 
     public void loadFolders() {

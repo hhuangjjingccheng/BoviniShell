@@ -2,30 +2,34 @@
 
 <?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
 
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarLeftBarController"
-      prefWidth="32" spacing="5" style="-fx-background-color: transparent; -fx-border-width: 0;">
+      prefWidth="30" spacing="5" alignment="TOP_CENTER" style="-fx-background-color: transparent; -fx-border-width: 0;">
     <padding>
-        <Insets top="5" right="2" bottom="5" left="2"/>
+        <Insets top="5" right="6" bottom="5" left="6"/>
     </padding>
 
     <!-- Region 3: Folder Explorer Icon -->
     <VBox spacing="5" VBox.vgrow="ALWAYS" alignment="TOP_CENTER">
-        <Button text="📁" style="-fx-font-size: 14px;" onAction="#showSessionExplorer">
+        <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
+            <graphic>
+                <Region styleClass="folder-icon" />
+            </graphic>
             <tooltip>
                 <javafx.scene.control.Tooltip text="Show Sessions Explorer" />
             </tooltip>
-        </Button>
+        </ToggleButton>
     </VBox>
 
     <!-- Region 6: Settings -->
     <VBox spacing="5" alignment="BOTTOM_CENTER">
-        <Button text="⚙" style="-fx-font-size: 14px;" onAction="#onSettingsClick">
+        <ToggleButton fx:id="settingsBtn" text="⚙" styleClass="sidebar-btn" onAction="#onSettingsClick">
             <tooltip>
                 <javafx.scene.control.Tooltip text="Settings &amp; Language" />
             </tooltip>
-        </Button>
+        </ToggleButton>
     </VBox>
 </VBox>
