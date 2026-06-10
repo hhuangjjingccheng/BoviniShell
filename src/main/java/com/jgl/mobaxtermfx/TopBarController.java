@@ -4,6 +4,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.geometry.Insets;
@@ -37,6 +38,7 @@ import java.util.Locale;
 public class TopBarController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
+    @FXML private StackPane topBarIconColumn;
     @FXML private Button settingsBtn;
     private MainController mainController;
 
@@ -46,6 +48,9 @@ public class TopBarController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
+        if (topBarIconColumn != null) {
+            topBarIconColumn.setOnMouseClicked(e -> projectDropdown.show());
+        }
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
     }
 

@@ -1,23 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.Priority?>
 
-<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-padding: 5 10;" alignment="CENTER">
-    <!-- 左侧占位符，用于将下拉框推到中间 -->
-    <Region HBox.hgrow="ALWAYS" />
-    
-    <!-- Project Dropdown acting like IntelliJ IDEA top-left combo -->
-    <MenuButton fx:id="projectDropdown" text="📁 默认文件夹" styleClass="project-dropdown">
+<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TopBarController" style="-fx-background-color: transparent; -fx-padding: 5 10 5 0;" alignment="CENTER_LEFT">
+
+    <!-- Fixed 40px column matching sidebar width below, with centered folder icon -->
+    <StackPane fx:id="topBarIconColumn" prefWidth="40" minWidth="40" maxWidth="40" alignment="CENTER" style="-fx-cursor: hand;">
+        <Region style="-fx-background-color: #7a7a7a; -fx-min-width: 16; -fx-min-height: 16; -fx-pref-width: 16; -fx-pref-height: 16; -fx-max-width: 16; -fx-max-height: 16; -fx-shape: 'M28 10h-6v14h2v-4h4a2.003 2.003 0 0 0 2-2v-6a2 2 0 0 0-2-2m-4 8v-6h4v6Zm-6-8h-6v14h2v-4h4a2.003 2.003 0 0 0 2-2v-6a2 2 0 0 0-2-2m-4 8v-6h4v6Zm-6-8H3v2h5v2H4a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h6v-8a2 2 0 0 0-2-2m0 8H4v-2h4Z';" />
+    </StackPane>
+
+    <!-- Project Dropdown - text only, no graphic (icon is in the column above) -->
+    <MenuButton fx:id="projectDropdown" text="默认" styleClass="project-dropdown">
         <!-- Items are populated dynamically in Controller -->
     </MenuButton>
-    
-    <!-- 右侧占位符，用于将设置按钮推到最右侧 -->
+
+    <!-- Spacer pushes settings to the right -->
     <Region HBox.hgrow="ALWAYS" />
-    
+
     <!-- Settings Icon -->
     <Button fx:id="settingsBtn" style="-fx-background-color: transparent; -fx-text-fill: #7a7a7a; -fx-font-size: 16px; -fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px;" text="⚙" onAction="#onSettingsClick">
         <tooltip>
