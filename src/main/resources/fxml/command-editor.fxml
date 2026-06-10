@@ -6,7 +6,6 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.SplitPane?>
-<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.MenuItem?>
@@ -14,51 +13,49 @@
 <?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.control.ComboBox?>
 
-<VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.jgl.mobaxtermfx.CommandEditorController" styleClass="card-panel" minHeight="200">
+<SplitPane xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.jgl.mobaxtermfx.CommandEditorController" 
+      dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" minHeight="200">
+        
+    <!-- Left Area: Command Categories -->
+    <VBox styleClass="card-panel">
+        <!-- Custom Tabs mimicking folder-tab-bar -->
+        <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0;">
+            <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" style="-fx-background-color: transparent; -fx-padding: 5;" />
+        </javafx.scene.control.ScrollPane>
+        <!-- Commands area -->
+        <javafx.scene.control.ScrollPane fx:id="commandScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: #ffffff;">
+            <javafx.scene.layout.FlowPane fx:id="commandFlowPane" style="-fx-padding: 10;" hgap="10" vgap="10" />
+        </javafx.scene.control.ScrollPane>
+    </VBox>
     
-    <SplitPane dividerPositions="0.25" VBox.vgrow="ALWAYS">
-        
-        <!-- Left Area: Command Categories -->
-        <VBox style="-fx-background-color: #f5f5f5;">
-            <!-- Custom Tabs mimicking folder-tab-bar -->
-            <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0;">
-                <HBox fx:id="categoryTabContainer" spacing="0" alignment="CENTER_LEFT" style="-fx-background-color: #e0e0e0; -fx-padding: 2 5 0 5;" />
-            </javafx.scene.control.ScrollPane>
-            <!-- Commands area -->
-            <javafx.scene.control.ScrollPane fx:id="commandScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: #ffffff;">
-                <javafx.scene.layout.FlowPane fx:id="commandFlowPane" style="-fx-padding: 10;" hgap="10" vgap="10" />
-            </javafx.scene.control.ScrollPane>
-        </VBox>
-        
-        <!-- Right Area: Text Editor -->
-        <VBox>
+    <!-- Right Area: Text Editor -->
+    <VBox styleClass="card-panel">
+        <VBox VBox.vgrow="ALWAYS">
             <HBox style="-fx-background-color: transparent; -fx-padding: 8px 10px;">
                 <Label text="命令编辑器" style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"/>
             </HBox>
             <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" 
                       style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: #ffffff; -fx-background-color: transparent; -fx-border-width: 0; -fx-text-fill: #000000;"/>
         </VBox>
-    </SplitPane>
-              
-    <!-- Bottom Toolbar -->
-    <HBox alignment="CENTER_LEFT" style="-fx-padding: 8px 10px; -fx-background-color: #f2f2f2; -fx-border-color: #e0e0e0; -fx-border-width: 1 0 0 0;">
         
-        <Region HBox.hgrow="ALWAYS" />
-        
-        <!-- Right Side: Send actions -->
-        <HBox spacing="10" alignment="CENTER_RIGHT">
-            <MenuButton text="选项" style="-fx-background-color: #3b88d8; -fx-text-fill: white;">
-                <items>
-                    <MenuItem text="按Command+Return发送" disable="true"/>
-                    <SeparatorMenuItem/>
-                    <CheckMenuItem fx:id="clearAfterSendCheck" text="发送后清空" selected="true"/>
-                    <CheckMenuItem fx:id="addCRCheck" text="末尾添加回车符CR" selected="true"/>
-                </items>
-            </MenuButton>
-            <Label text="发送到"/>
-            <ComboBox fx:id="sendTargetComboBox" />
-            <Button text="发送" onAction="#handleSendAction"/>
+        <!-- Bottom Toolbar -->
+        <!-- Adding background radius to match card-panel bottom corners -->
+        <HBox alignment="CENTER_RIGHT" style="-fx-padding: 8px 10px; -fx-background-color: #f2f2f2; -fx-border-color: #e0e0e0; -fx-border-width: 1 0 0 0; -fx-background-radius: 0 0 6 6; -fx-border-radius: 0 0 6 6;">
+            <!-- Right Side: Send actions -->
+            <HBox spacing="10" alignment="CENTER_RIGHT">
+                <MenuButton text="选项" style="-fx-background-color: #3b88d8; -fx-text-fill: white;">
+                    <items>
+                        <MenuItem text="按Command+Return发送" disable="true"/>
+                        <SeparatorMenuItem/>
+                        <CheckMenuItem fx:id="clearAfterSendCheck" text="发送后清空" selected="true"/>
+                        <CheckMenuItem fx:id="addCRCheck" text="末尾添加回车符CR" selected="true"/>
+                    </items>
+                </MenuButton>
+                <Label text="发送到"/>
+                <ComboBox fx:id="sendTargetComboBox" />
+                <Button text="发送" onAction="#handleSendAction"/>
+            </HBox>
         </HBox>
-    </HBox>
-</VBox>
+    </VBox>
+</SplitPane>

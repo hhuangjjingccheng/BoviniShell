@@ -43,7 +43,7 @@ public class CommandEditorController {
 
     // Styles for custom tabs
     private static final String tabBaseStyle = 
-        "-fx-background-radius: 6 6 0 0; -fx-border-width: 0; " +
+        "-fx-background-radius: 8; -fx-border-width: 0; " +
         "-fx-background-insets: 0; -fx-padding: 5 15 5 15; " +
         "-fx-cursor: hand; -fx-font-size: 12px; -fx-alignment: center;";
     private static final String tabSelectedStyle = 
