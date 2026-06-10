@@ -7,7 +7,7 @@
 <?import javafx.scene.control.Tooltip?>
 
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarRightBarController"
-      prefWidth="45" spacing="5" alignment="TOP_CENTER" style="-fx-background-color: transparent; -fx-border-width: 0;">
+      prefWidth="32" spacing="5" alignment="TOP_CENTER" style="-fx-background-color: transparent; -fx-border-width: 0;">
     <padding>
         <Insets top="5" right="2" bottom="5" left="2"/>
     </padding>
