@@ -13,7 +13,7 @@
     </HBox>
     <!-- Text Area -->
     <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" 
-              style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: transparent; -fx-background-color: transparent; -fx-border-width: 0;"/>
+              style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: #ffffff; -fx-background-color: transparent; -fx-border-width: 0; -fx-text-fill: #000000;"/>
               
     <!-- Bottom Toolbar -->
     <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 8px 10px; -fx-background-color: transparent;">
