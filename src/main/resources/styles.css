@@ -162,12 +162,15 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
-}
-
 /* Fix Mac overscroll white gap in TableView header by matching native header styling */
 .table-view .column-header-background {
     -fx-background-color: -fx-box-border, -fx-inner-border, -fx-body-color;
     -fx-background-insets: 0, 0 0 1 0, 1 0 2 0;
+}
+
+/* Ensure the first column header ('名称') has a left border so it forms a closed box like other headers */
+.table-view .column-header#nameCol {
+    -fx-background-insets: 0, 0 1 1 1, 1 2 2 2;
 }
 
 /* =========================================
