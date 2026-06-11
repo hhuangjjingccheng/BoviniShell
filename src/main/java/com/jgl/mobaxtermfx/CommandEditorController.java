@@ -96,10 +96,27 @@ public class CommandEditorController {
     }
     
     private void refreshTabs() {
+        refreshTabs(null);
+    }
+    
+    private void refreshTabs(String searchQuery) {
         categoryTabContainer.getChildren().clear();
         tabToggleGroup.getToggles().clear();
         
-        for (CommandCategory cat : categories) {
+        // Determine display order: if searching, matched categories come first
+        java.util.List<CommandCategory> displayOrder = new java.util.ArrayList<>(categories);
+        if (searchQuery != null && !searchQuery.isEmpty()) {
+            String query = searchQuery.toLowerCase();
+            displayOrder.sort((a, b) -> {
+                boolean aMatch = a.getName().toLowerCase().contains(query);
+                boolean bMatch = b.getName().toLowerCase().contains(query);
+                if (aMatch && !bMatch) return -1;
+                if (!aMatch && bMatch) return 1;
+                return 0;
+            });
+        }
+        
+        for (CommandCategory cat : displayOrder) {
             ToggleButton btn = new ToggleButton(cat.getName());
             btn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
                     com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
@@ -107,6 +124,12 @@ public class CommandEditorController {
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");
             btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            
+            // Dim non-matching tabs during search
+            if (searchQuery != null && !searchQuery.isEmpty()) {
+                boolean matches = cat.getName().toLowerCase().contains(searchQuery.toLowerCase());
+                btn.setOpacity(matches ? 1.0 : 0.4);
+            }
             
             boolean isSelected = (cat == currentSelectedCategory);
             
@@ -126,6 +149,70 @@ public class CommandEditorController {
             
             categoryTabContainer.getChildren().add(btn);
         }
+        
+        // Add search button at the end
+        Button searchBtn = new Button();
+        searchBtn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
+        searchBtn.getStyleClass().add("cmd-editor-btn");
+        searchBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        searchBtn.setOnAction(e -> showSearchField());
+        categoryTabContainer.getChildren().add(searchBtn);
+    }
+    
+    private void showSearchField() {
+        // Replace the search button with a TextField
+        if (!categoryTabContainer.getChildren().isEmpty()) {
+            categoryTabContainer.getChildren().remove(categoryTabContainer.getChildren().size() - 1);
+        }
+        
+        TextField searchField = new TextField();
+        searchField.setPromptText("搜索文件夹...");
+        searchField.setPrefWidth(100);
+        searchField.setMinWidth(80);
+        searchField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; -fx-border-color: #c0c0c0; -fx-border-width: 1; -fx-font-size: 11px; -fx-padding: 2 6;");
+        categoryTabContainer.getChildren().add(searchField);
+        searchField.requestFocus();
+        
+        // Live fuzzy search as user types
+        searchField.textProperty().addListener((obs, oldVal, newVal) -> {
+            refreshTabs(newVal);
+            // Re-add search field at the end (refreshTabs replaced it with search button)
+            if (!categoryTabContainer.getChildren().isEmpty()) {
+                categoryTabContainer.getChildren().remove(categoryTabContainer.getChildren().size() - 1);
+            }
+            categoryTabContainer.getChildren().add(searchField);
+            searchField.requestFocus();
+            // Move caret to end
+            searchField.positionCaret(searchField.getText().length());
+        });
+        
+        // Close search on Escape
+        searchField.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                refreshTabs();
+            } else if (event.getCode() == KeyCode.ENTER) {
+                // Select the first matching category
+                String query = searchField.getText().toLowerCase();
+                if (!query.isEmpty()) {
+                    for (CommandCategory cat : categories) {
+                        if (cat.getName().toLowerCase().contains(query)) {
+                            currentSelectedCategory = cat;
+                            refreshCommands();
+                            break;
+                        }
+                    }
+                }
+                refreshTabs();
+            }
+        });
+        
+        // Close search when focus is lost
+        searchField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (!isFocused) {
+                refreshTabs();
+            }
+        });
     }
     
     private void refreshCommands() {
