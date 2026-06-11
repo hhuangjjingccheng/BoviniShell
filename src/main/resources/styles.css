@@ -164,6 +164,12 @@
     -fx-padding: 0;
 }
 
+/* Fix Mac overscroll white gap in TableView header by matching native header styling */
+.table-view .column-header-background {
+    -fx-background-color: -fx-box-border, -fx-inner-border, -fx-body-color;
+    -fx-background-insets: 0, 0 0 1 0, 1 0 2 0;
+}
+
 /* =========================================
    IDEA New UI Card Layout Styles
    ========================================= */
