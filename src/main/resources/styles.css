@@ -377,3 +377,47 @@
     -fx-background-color: #0277bd;
     -fx-text-fill: #ffffff;
 }
+
+/* Flat Action Buttons (Bottom Toolbar) */
+.flat-action-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-background-insets: 0;
+    -fx-padding: 4 10 4 10;
+    -fx-cursor: hand;
+    -fx-text-fill: #555555;
+    -fx-border-width: 0;
+}
+.flat-action-btn:hover {
+    -fx-background-color: #d5d5d5;
+    -fx-text-fill: #000000;
+}
+.flat-action-btn:pressed, .flat-action-btn:showing, .flat-action-btn:selected {
+    -fx-background-color: #0277bd;
+    -fx-text-fill: #ffffff;
+}
+
+/* Labels and List Cells inside MenuButton / ComboBox */
+.flat-action-btn > .label {
+    -fx-text-fill: inherit;
+}
+.flat-action-btn.combo-box > .list-cell {
+    -fx-text-fill: inherit;
+    -fx-background-color: transparent;
+}
+
+/* Arrows */
+.flat-action-btn > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 4 0 4;
+}
+.flat-action-btn > .arrow-button > .arrow {
+    -fx-background-color: #555555;
+}
+.flat-action-btn:hover > .arrow-button > .arrow {
+    -fx-background-color: #000000;
+}
+.flat-action-btn:pressed > .arrow-button > .arrow, 
+.flat-action-btn:showing > .arrow-button > .arrow {
+    -fx-background-color: #ffffff;
+}

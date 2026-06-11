@@ -31,7 +31,7 @@
         <HBox alignment="CENTER_RIGHT" style="-fx-padding: 8px 10px; -fx-background-color: transparent;">
             <!-- Right Side: Send actions -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
-                <MenuButton style="-fx-background-color: #3b88d8; -fx-text-fill: white;" text="选项">
+                <MenuButton styleClass="flat-action-btn" text="选项">
                     <items>
                         <MenuItem disable="true" text="按Command+Return发送" />
                         <SeparatorMenuItem />
@@ -40,8 +40,8 @@
                     </items>
                 </MenuButton>
                 <Label text="发送到" />
-                <ComboBox fx:id="sendTargetComboBox" />
-                <Button onAction="#handleSendAction" text="发送" />
+                <ComboBox fx:id="sendTargetComboBox" styleClass="flat-action-btn" />
+                <Button onAction="#handleSendAction" text="发送" styleClass="flat-action-btn" />
             </HBox>
         </HBox>
     </VBox>
