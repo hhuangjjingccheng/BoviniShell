@@ -7,10 +7,13 @@
         
     <!-- Left Area: Command Categories -->
     <VBox fx:id="leftCardPanel" styleClass="card-panel">
-        <!-- Custom Tabs mimicking folder-tab-bar -->
-        <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0;">
-            <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 5 0 5; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;" />
-        </javafx.scene.control.ScrollPane>
+        <!-- Custom Tabs mimicking folder-tab-bar + Fixed Search -->
+        <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;">
+            <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" HBox.hgrow="ALWAYS" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;">
+                <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 5 0 5;" />
+            </javafx.scene.control.ScrollPane>
+            <HBox fx:id="searchContainer" alignment="CENTER_RIGHT" style="-fx-padding: 0 5 0 0;" />
+        </HBox>
         <!-- Commands area -->
         <javafx.scene.control.ScrollPane fx:id="commandScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent;">
             <javafx.scene.layout.FlowPane fx:id="commandFlowPane" style="-fx-background-color: transparent; -fx-padding: 10;" hgap="10" vgap="10" />

@@ -31,6 +31,7 @@ public class CommandEditorController {
     @FXML private FlowPane commandFlowPane;
     @FXML private VBox leftCardPanel;
     @FXML private VBox rightCardPanel;
+    @FXML private HBox searchContainer;
     
     @FXML private TextArea commandTextArea;
     @FXML private ComboBox<String> sendTargetComboBox;
@@ -58,6 +59,8 @@ public class CommandEditorController {
         
         sendTargetComboBox.getItems().addAll("当前会话", "全部会话");
         sendTargetComboBox.getSelectionModel().selectFirst();
+        
+        setupSearchContainer();
 
         commandTextArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ENTER && event.isShortcutDown()) {
@@ -149,48 +152,40 @@ public class CommandEditorController {
             
             categoryTabContainer.getChildren().add(btn);
         }
-        
-        // Add search button at the end
+    }
+    
+    private void setupSearchContainer() {
+        searchContainer.getChildren().clear();
         Button searchBtn = new Button();
         searchBtn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
                 com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
         searchBtn.getStyleClass().add("cmd-editor-btn");
         searchBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         searchBtn.setOnAction(e -> showSearchField());
-        categoryTabContainer.getChildren().add(searchBtn);
+        searchContainer.getChildren().add(searchBtn);
     }
     
     private void showSearchField() {
-        // Replace the search button with a TextField
-        if (!categoryTabContainer.getChildren().isEmpty()) {
-            categoryTabContainer.getChildren().remove(categoryTabContainer.getChildren().size() - 1);
-        }
+        searchContainer.getChildren().clear();
         
         TextField searchField = new TextField();
         searchField.setPromptText("搜索文件夹...");
         searchField.setPrefWidth(100);
         searchField.setMinWidth(80);
         searchField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; -fx-border-color: #c0c0c0; -fx-border-width: 1; -fx-font-size: 11px; -fx-padding: 2 6;");
-        categoryTabContainer.getChildren().add(searchField);
+        searchContainer.getChildren().add(searchField);
         searchField.requestFocus();
         
         // Live fuzzy search as user types
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             refreshTabs(newVal);
-            // Re-add search field at the end (refreshTabs replaced it with search button)
-            if (!categoryTabContainer.getChildren().isEmpty()) {
-                categoryTabContainer.getChildren().remove(categoryTabContainer.getChildren().size() - 1);
-            }
-            categoryTabContainer.getChildren().add(searchField);
-            searchField.requestFocus();
-            // Move caret to end
-            searchField.positionCaret(searchField.getText().length());
         });
         
         // Close search on Escape
         searchField.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 refreshTabs();
+                setupSearchContainer();
             } else if (event.getCode() == KeyCode.ENTER) {
                 // Select the first matching category
                 String query = searchField.getText().toLowerCase();
@@ -204,6 +199,7 @@ public class CommandEditorController {
                     }
                 }
                 refreshTabs();
+                setupSearchContainer();
             }
         });
         
@@ -211,6 +207,7 @@ public class CommandEditorController {
         searchField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             if (!isFocused) {
                 refreshTabs();
+                setupSearchContainer();
             }
         });
     }
