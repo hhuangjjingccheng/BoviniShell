@@ -63,10 +63,10 @@ public class TopBarController {
         projectDropdown.setText(displayCurrentFolder);
         projectDropdown.getItems().clear();
 
-        // 1. "New Project..." (New Folder)
+        // 1. 新建文件夹 和 新建会话
         Label newFolderIcon = new Label("+");
         newFolderIcon.setStyle("-fx-text-fill: #4b89c9; -fx-font-weight: bold; -fx-padding: 0 8 0 0; -fx-font-size: 14px;");
-        Label newFolderLabel = new Label("New Project...");
+        Label newFolderLabel = new Label("新建文件夹...");
         HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
         newFolderBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         CustomMenuItem newFolderItem = new CustomMenuItem(newFolderBox);
@@ -74,10 +74,9 @@ public class TopBarController {
         newFolderItem.setOnAction(e -> onNewFolderClick());
         newFolderItem.getStyleClass().add("idea-menu-item");
 
-        // "Open..." (New Session)
         Label openIcon = new Label("📁"); 
         openIcon.setStyle("-fx-padding: 0 8 0 0;");
-        Label openLabel = new Label("Open...");
+        Label openLabel = new Label("新建会话...");
         HBox openBox = new HBox(openIcon, openLabel);
         openBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         CustomMenuItem newSessionItem = new CustomMenuItem(openBox);
@@ -85,45 +84,67 @@ public class TopBarController {
         newSessionItem.setOnAction(e -> onNewSessionClick());
         newSessionItem.getStyleClass().add("idea-menu-item");
 
-        // Separator Header
-        Label sepLabel = new Label("Open Projects");
-        sepLabel.getStyleClass().add("idea-menu-header");
-        CustomMenuItem separatorItem = new CustomMenuItem(sepLabel);
-        separatorItem.setHideOnClick(false);
-        separatorItem.getStyleClass().add("idea-menu-separator");
+        projectDropdown.getItems().addAll(newFolderItem, newSessionItem);
 
-        projectDropdown.getItems().addAll(newFolderItem, newSessionItem, separatorItem);
+        // 2. 已打开的项目 (Open Projects)
+        projectDropdown.getItems().add(new SeparatorMenuItem());
+        Label openProjHeader = new Label("已打开的项目");
+        openProjHeader.getStyleClass().add("idea-menu-header");
+        HBox openProjBox = new HBox(openProjHeader);
+        openProjBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        CustomMenuItem openProjItem = new CustomMenuItem(openProjBox);
+        openProjItem.setHideOnClick(false);
+        openProjItem.getStyleClass().add("idea-menu-separator");
+        projectDropdown.getItems().add(openProjItem);
 
-        // 2. List all folders as projects
+        projectDropdown.getItems().add(createFolderMenuItem(currentFolder));
+
+        // 3. 除去已打开的全部项目 (Recent/All Projects)
+        projectDropdown.getItems().add(new SeparatorMenuItem());
+        Label allProjHeader = new Label("全部项目");
+        allProjHeader.getStyleClass().add("idea-menu-header");
+        HBox allProjBox = new HBox(allProjHeader);
+        allProjBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        CustomMenuItem allProjItem = new CustomMenuItem(allProjBox);
+        allProjItem.setHideOnClick(false);
+        allProjItem.getStyleClass().add("idea-menu-separator");
+        projectDropdown.getItems().add(allProjItem);
+
         AppConfig config = AppConfigManager.loadConfig();
         for (String folder : config.getFolders()) {
-            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
-            
-            // Generate initials and badge color
-            String initials = generateInitials(displayFolder);
-            String bgColor = getBadgeColor(displayFolder);
-
-            Label badge = new Label(initials);
-            badge.getStyleClass().add("idea-menu-badge");
-            badge.setStyle("-fx-background-color: " + bgColor + ";");
-
-            Label titleLabel = new Label(displayFolder);
-            titleLabel.getStyleClass().add("idea-menu-title");
-
-            HBox projectBox = new HBox(10, badge, titleLabel);
-            projectBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            
-            CustomMenuItem folderItem = new CustomMenuItem(projectBox);
-            folderItem.setHideOnClick(true);
-            folderItem.getStyleClass().add("idea-menu-item");
-            
-            folderItem.setOnAction(e -> {
-                projectDropdown.setText(displayFolder);
-                mainController.switchFolder(folder);
-                mainController.getExplorerPanelController().showSessionsView();
-            });
-            projectDropdown.getItems().add(folderItem);
+            if (folder.equals(currentFolder)) {
+                continue;
+            }
+            projectDropdown.getItems().add(createFolderMenuItem(folder));
         }
+    }
+
+    private CustomMenuItem createFolderMenuItem(String folder) {
+        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+        
+        String initials = generateInitials(displayFolder);
+        String bgColor = getBadgeColor(displayFolder);
+
+        Label badge = new Label(initials);
+        badge.getStyleClass().add("idea-menu-badge");
+        badge.setStyle("-fx-background-color: " + bgColor + ";");
+
+        Label titleLabel = new Label(displayFolder);
+        titleLabel.getStyleClass().add("idea-menu-title");
+
+        HBox projectBox = new HBox(10, badge, titleLabel);
+        projectBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        
+        CustomMenuItem folderItem = new CustomMenuItem(projectBox);
+        folderItem.setHideOnClick(true);
+        folderItem.getStyleClass().add("idea-menu-item");
+        
+        folderItem.setOnAction(e -> {
+            projectDropdown.setText(displayFolder);
+            mainController.switchFolder(folder);
+            mainController.getExplorerPanelController().showSessionsView();
+        });
+        return folderItem;
     }
 
     private String generateInitials(String name) {
