@@ -73,6 +73,10 @@ public class SvgUtils {
     }
 
     public static Node createSvgIconNode(SvgIconData data, String defaultColor) {
+        return createSvgIconNode(data, defaultColor, 16.0);
+    }
+
+    public static Node createSvgIconNode(SvgIconData data, String defaultColor, double targetSize) {
         Group group = new Group();
         for (SvgPathData pathData : data.paths) {
             SVGPath p = new SVGPath();
@@ -109,7 +113,6 @@ public class SvgUtils {
         }
         
         double originalWidth = 24.0;
-        double targetSize = 16.0;
         double scale = targetSize / originalWidth;
         group.setScaleX(scale);
         group.setScaleY(scale);

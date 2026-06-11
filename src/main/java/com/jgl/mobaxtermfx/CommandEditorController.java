@@ -129,7 +129,11 @@ public class CommandEditorController {
         if (currentSelectedCategory == null) return;
         
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
-            ToggleButton cmdBtn = new ToggleButton(cmd.getName() + " ⚙");
+            ToggleButton cmdBtn = new ToggleButton(cmd.getName());
+            javafx.scene.Node shellIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 14.0);
+            cmdBtn.setGraphic(shellIcon);
+            cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);
             cmdBtn.getStyleClass().add("cmd-editor-btn");
             
