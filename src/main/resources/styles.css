@@ -358,3 +358,22 @@
     -fx-background-radius: 0;
     -fx-padding: 0;
 }
+
+/* Command Editor Buttons (Tabs and Items) */
+.cmd-editor-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-background-insets: 0;
+    -fx-padding: 5 15 5 15;
+    -fx-cursor: hand;
+    -fx-font-size: 12px;
+    -fx-text-fill: #555555;
+}
+.cmd-editor-btn:hover {
+    -fx-background-color: #d5d5d5;
+    -fx-text-fill: #000000;
+}
+.cmd-editor-btn:pressed, .cmd-editor-btn:selected {
+    -fx-background-color: #0277bd;
+    -fx-text-fill: #ffffff;
+}

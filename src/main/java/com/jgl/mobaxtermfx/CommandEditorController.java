@@ -40,17 +40,7 @@ public class CommandEditorController {
     private CommandItem currentSelectedCommand;
     private CommandCategory currentSelectedCategory;
     private ToggleGroup tabToggleGroup = new ToggleGroup();
-
-    // Styles for custom tabs
-    private static final String tabBaseStyle = 
-        "-fx-background-radius: 8; -fx-border-width: 0; " +
-        "-fx-background-insets: 0; -fx-padding: 5 15 5 15; " +
-        "-fx-cursor: hand; -fx-font-size: 12px; -fx-alignment: center;";
-    private static final String tabSelectedStyle = 
-        "-fx-background-color: #ffffff; -fx-text-fill: #000000; " +
-        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 2, 0, 0, -1);";
-    private static final String tabUnselectedStyle = 
-        "-fx-background-color: transparent; -fx-text-fill: #666666;";
+    private ToggleGroup commandToggleGroup = new ToggleGroup();
 
     public void init(MainController mainController) {
         this.mainController = mainController;
@@ -105,10 +95,9 @@ public class CommandEditorController {
             ToggleButton btn = new ToggleButton("📁 " + cat.getName());
             btn.setUserData(cat);
             btn.setToggleGroup(tabToggleGroup);
+            btn.getStyleClass().add("cmd-editor-btn");
             
             boolean isSelected = (cat == currentSelectedCategory);
-            btn.setStyle(tabBaseStyle + (isSelected ? tabSelectedStyle : tabUnselectedStyle));
-            
             btn.setMaxWidth(Double.MAX_VALUE);
             btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             btn.setAlignment(Pos.CENTER);
@@ -118,26 +107,6 @@ public class CommandEditorController {
                 btn.setSelected(true);
                 refreshCommands();
             }
-            
-            // Hover effect
-            btn.setOnMouseEntered(e -> {
-                if (!btn.isSelected()) {
-                    btn.setStyle(tabBaseStyle + "-fx-background-color: #d5d5d5; -fx-text-fill: #000000;");
-                }
-            });
-            btn.setOnMouseExited(e -> {
-                if (!btn.isSelected()) {
-                    btn.setStyle(tabBaseStyle + tabUnselectedStyle);
-                }
-            });
-            
-            btn.selectedProperty().addListener((obs, oldVal, newVal) -> {
-                if (newVal) {
-                    btn.setStyle(tabBaseStyle + tabSelectedStyle);
-                } else {
-                    btn.setStyle(tabBaseStyle + tabUnselectedStyle);
-                }
-            });
             
             btn.setOnAction(e -> {
                 if (!btn.isSelected()) {
@@ -154,12 +123,22 @@ public class CommandEditorController {
     
     private void refreshCommands() {
         commandFlowPane.getChildren().clear();
+        commandToggleGroup.getToggles().clear();
         if (currentSelectedCategory == null) return;
         
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
-            Button cmdBtn = new Button(cmd.getName() + " ⚙");
-            cmdBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-text-fill: #333333;");
+            ToggleButton cmdBtn = new ToggleButton(cmd.getName() + " ⚙");
+            cmdBtn.setToggleGroup(commandToggleGroup);
+            cmdBtn.getStyleClass().add("cmd-editor-btn");
+            
+            if (cmd == currentSelectedCommand) {
+                cmdBtn.setSelected(true);
+            }
+            
             cmdBtn.setOnAction(e -> {
+                if (!cmdBtn.isSelected()) {
+                    cmdBtn.setSelected(true);
+                }
                 currentSelectedCommand = cmd;
                 commandTextArea.setText(cmd.getCommandText());
                 addCRCheck.setSelected(cmd.isAppendCr());
