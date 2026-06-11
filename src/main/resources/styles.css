@@ -385,7 +385,7 @@
     -fx-text-fill: #000000;
 }
 .cmd-editor-btn:pressed, .cmd-editor-btn:selected {
-    -fx-background-color: #0277bd;
+    -fx-background-color: #5a97d6;
     -fx-text-fill: #ffffff;
 }
 
@@ -404,7 +404,7 @@
     -fx-text-fill: #000000;
 }
 .flat-action-btn:pressed, .flat-action-btn:showing, .flat-action-btn:selected {
-    -fx-background-color: #0277bd;
+    -fx-background-color: #428ddb;
     -fx-text-fill: #ffffff;
 }
 
