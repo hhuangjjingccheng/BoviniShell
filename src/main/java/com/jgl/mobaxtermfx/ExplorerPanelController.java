@@ -2,6 +2,7 @@ package com.jgl.mobaxtermfx;
 
 import javafx.fxml.FXML;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.TreeItem;
@@ -27,6 +28,7 @@ public class ExplorerPanelController {
     @FXML private VBox sftpContainer;
     
     private MainController mainController;
+    @FXML private StackPane rootPane;
 
     /**
      * 初始化左侧面板，绑定双击事件以打开会话。
@@ -34,6 +36,13 @@ public class ExplorerPanelController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
+        
+        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        clip.setArcWidth(16);
+        clip.setArcHeight(16);
+        clip.widthProperty().bind(rootPane.widthProperty());
+        clip.heightProperty().bind(rootPane.heightProperty());
+        rootPane.setClip(clip);
         
         sessionTreeView.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {

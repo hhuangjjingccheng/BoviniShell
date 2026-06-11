@@ -8,7 +8,7 @@
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.ScrollPane?>
 
-<StackPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TerminalAreaController" styleClass="card-panel">
+<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TerminalAreaController" styleClass="card-panel">
     <!-- Welcome Screen -->
     <VBox fx:id="welcomeView" alignment="CENTER" spacing="10">
         <Label text="%index.welcome.title" styleClass="welcome-title-label" />

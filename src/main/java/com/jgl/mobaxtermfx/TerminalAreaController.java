@@ -34,6 +34,7 @@ import com.jgl.mobaxtermfx.config.AppConstants;
 public class TerminalAreaController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
+    @FXML private StackPane rootPane;
     @FXML private VBox welcomeView;
     @FXML private TabPane terminalTabPane;
     @FXML private VBox terminalAreaView;
@@ -63,6 +64,13 @@ public class TerminalAreaController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
+        
+        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        clip.setArcWidth(16);
+        clip.setArcHeight(16);
+        clip.widthProperty().bind(rootPane.widthProperty());
+        clip.heightProperty().bind(rootPane.heightProperty());
+        rootPane.setClip(clip);
         
         terminalTabPane.getTabs().addListener((javafx.collections.ListChangeListener.Change<? extends Tab> c) -> {
             boolean empty = terminalTabPane.getTabs().isEmpty();
