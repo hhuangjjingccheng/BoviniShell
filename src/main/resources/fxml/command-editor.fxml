@@ -8,23 +8,22 @@
     <!-- Left Area: Command Categories -->
     <VBox styleClass="card-panel">
         <!-- Custom Tabs mimicking folder-tab-bar -->
-        <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" fitToHeight="true" fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: transparent; -fx-background: #ffffff; -fx-background-insets: 0; -fx-padding: 0; -fx-background-radius: 8 8 0 0;" vbarPolicy="NEVER">
-            <HBox fx:id="categoryTabContainer" alignment="CENTER_LEFT" minHeight="36" prefHeight="36" spacing="5" style="-fx-background-color: #ffffff; -fx-padding: 0 5 0 5; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0; -fx-background-radius: 8 8 0 0;" />
+        <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0;">
+            <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 5 0 5; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;" />
         </javafx.scene.control.ScrollPane>
         <!-- Commands area -->
-        <javafx.scene.control.ScrollPane fx:id="commandScrollPane" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #ffffff; -fx-background-radius: 0 0 8 8;" VBox.vgrow="ALWAYS">
-            <javafx.scene.layout.FlowPane fx:id="commandFlowPane" hgap="10" style="-fx-padding: 10;" vgap="10" />
+        <javafx.scene.control.ScrollPane fx:id="commandScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent;">
+            <javafx.scene.layout.FlowPane fx:id="commandFlowPane" style="-fx-background-color: transparent; -fx-padding: 10;" hgap="10" vgap="10" />
         </javafx.scene.control.ScrollPane>
     </VBox>
     
     <!-- Right Area: Text Editor -->
     <VBox styleClass="card-panel">
         <VBox VBox.vgrow="ALWAYS">
-            <HBox alignment="CENTER_LEFT" minHeight="36" prefHeight="36" style="-fx-background-color: transparent;
-             -fx-padding: 0 10; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;">
-                <Label style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;" text="命令编辑器" />
+            <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;">
+                <Label text="命令编辑器" style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"/>
             </HBox>
-            <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: #ffffff; -fx-background-color: transparent, #ffffff, transparent, #ffffff; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 5; -fx-box-border: transparent; -fx-focus-color: transparent; -fx-faint-focus-color: transparent; -fx-text-fill: #000000; -fx-border-width: 0;" />
+            <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" styleClass="flat-text-area" style="-fx-font-family: 'Consolas', monospace; -fx-padding: 5; -fx-text-fill: #000000;"/>
         </VBox>
         
         <!-- Bottom Toolbar -->

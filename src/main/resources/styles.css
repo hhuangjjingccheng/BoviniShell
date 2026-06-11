@@ -347,3 +347,14 @@
     -fx-font-size: 13px;
     -fx-text-fill: #333333;
 }
+
+/* Flat TextArea styling to remove all inner shadows and borders */
+.flat-text-area,
+.flat-text-area .scroll-pane,
+.flat-text-area .scroll-pane .viewport,
+.flat-text-area .scroll-pane .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 0;
+}
