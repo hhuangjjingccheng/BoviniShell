@@ -99,7 +99,22 @@ public class JediTerminalWidget extends StackPane {
             
             // 延迟请求焦点
             jediTermWidget.requestFocusInWindow();
+            
+            // 替换滚动条样式以匹配 JavaFX 风格
+            applyModenaScrollBar(jediTermWidget);
         });
+    }
+
+    private void applyModenaScrollBar(java.awt.Component c) {
+        if (c instanceof javax.swing.JScrollBar) {
+            javax.swing.JScrollBar sb = (javax.swing.JScrollBar) c;
+            sb.setUI(new ModenaScrollBarUI());
+            sb.setPreferredSize(new java.awt.Dimension(16, 0));
+        } else if (c instanceof java.awt.Container) {
+            for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+                applyModenaScrollBar(child);
+            }
+        }
     }
 
     /**
