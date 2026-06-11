@@ -106,12 +106,9 @@ public class CommandEditorController {
             btn.setUserData(cat);
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");
+            btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             
             boolean isSelected = (cat == currentSelectedCategory);
-            btn.setMaxWidth(Double.MAX_VALUE);
-            btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            btn.setAlignment(Pos.CENTER);
-            HBox.setHgrow(btn, Priority.ALWAYS);
             
             if (isSelected) {
                 btn.setSelected(true);
@@ -144,6 +141,7 @@ public class CommandEditorController {
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);
             cmdBtn.getStyleClass().add("cmd-editor-btn");
+            cmdBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             
             if (cmd == currentSelectedCommand) {
                 cmdBtn.setSelected(true);
