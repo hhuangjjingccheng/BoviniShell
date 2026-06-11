@@ -24,9 +24,7 @@
              -fx-padding: 0 10; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;">
                 <Label style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;" text="命令编辑器" />
             </HBox>
-            <TextArea fx:id="commandTextArea" prefWidth="892.0" style="-fx-font-family: 'Consolas', monospace;
-            -fx-control-inner-background: #ffffff; -fx-background-color: #ffffff; -fx-background-insets: 0;
-            -fx-padding: 5; -fx-border-width: 0; -fx-text-fill: #000000;" wrapText="true" VBox.vgrow="ALWAYS" />
+            <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" style="-fx-font-family: 'Consolas', monospace; -fx-control-inner-background: #ffffff; -fx-background-color: transparent, #ffffff, transparent, #ffffff; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 5; -fx-box-border: transparent; -fx-focus-color: transparent; -fx-faint-focus-color: transparent; -fx-text-fill: #000000; -fx-border-width: 0;" />
         </VBox>
         
         <!-- Bottom Toolbar -->
