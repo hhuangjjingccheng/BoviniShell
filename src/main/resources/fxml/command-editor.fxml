@@ -28,7 +28,7 @@
         
         <!-- Bottom Toolbar -->
         <!-- Adding background radius to match card-panel bottom corners -->
-        <HBox alignment="CENTER_RIGHT" style="-fx-padding: 8px 10px; -fx-background-color: transparent;">
+        <HBox alignment="CENTER_RIGHT" style="-fx-padding: 8px 10px; -fx-background-color: transparent; -fx-border-color: #e0e0e0; -fx-border-width: 1 0 0 0;">
             <!-- Right Side: Send actions -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
                 <MenuButton styleClass="common-dropdown" text="选项">
