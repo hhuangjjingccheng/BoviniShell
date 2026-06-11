@@ -29,6 +29,8 @@ public class CommandEditorController {
     @FXML private HBox categoryTabContainer;
     @FXML private ScrollPane commandScrollPane;
     @FXML private FlowPane commandFlowPane;
+    @FXML private VBox leftCardPanel;
+    @FXML private VBox rightCardPanel;
     
     @FXML private TextArea commandTextArea;
     @FXML private ComboBox<String> sendTargetComboBox;
@@ -48,6 +50,12 @@ public class CommandEditorController {
 
     @FXML
     public void initialize() {
+        // Apply rounded corner clips to both card panels.
+        // JavaFX -fx-background-radius only rounds the node's own background paint;
+        // it does NOT clip children. A Rectangle clip is the only reliable approach.
+        applyRoundedClip(leftCardPanel, 16);
+        applyRoundedClip(rightCardPanel, 16);
+        
         sendTargetComboBox.getItems().addAll("当前会话", "全部会话");
         sendTargetComboBox.getSelectionModel().selectFirst();
 
@@ -277,5 +285,19 @@ public class CommandEditorController {
                 }
             }
         }
+    }
+
+    /**
+     * Applies a rounded Rectangle clip to a Region so that child nodes
+     * are properly clipped at the corners. arcSize uses JavaFX units
+     * (arcWidth/arcHeight), so 16 means an 8px visual radius.
+     */
+    private void applyRoundedClip(javafx.scene.layout.Region node, double arcSize) {
+        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        clip.setArcWidth(arcSize);
+        clip.setArcHeight(arcSize);
+        clip.widthProperty().bind(node.widthProperty());
+        clip.heightProperty().bind(node.heightProperty());
+        node.setClip(clip);
     }
 }

@@ -6,7 +6,7 @@
 <SplitPane dividerPositions="0.25" minHeight="200" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.CommandEditorController">
         
     <!-- Left Area: Command Categories -->
-    <VBox styleClass="card-panel">
+    <VBox fx:id="leftCardPanel" styleClass="card-panel">
         <!-- Custom Tabs mimicking folder-tab-bar -->
         <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0;">
             <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 5 0 5; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;" />
@@ -18,9 +18,9 @@
     </VBox>
     
     <!-- Right Area: Text Editor -->
-    <VBox styleClass="card-panel">
+    <VBox fx:id="rightCardPanel" styleClass="card-panel">
         <VBox VBox.vgrow="ALWAYS">
-            <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;">
+            <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0; -fx-background-radius: 8 8 0 0;">
                 <Label text="命令编辑器" style="-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"/>
             </HBox>
             <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" styleClass="flat-text-area" style="-fx-font-family: 'Consolas', monospace; -fx-padding: 5; -fx-text-fill: #000000;"/>

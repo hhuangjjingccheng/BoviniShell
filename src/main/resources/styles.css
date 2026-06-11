@@ -34,12 +34,12 @@
 /* 完全隐藏原生 TabPane 的整个头部区域 */
 .headless-tab-pane > .tab-header-area,
 .headless-tab-pane:top > .tab-header-area {
-    visibility: hidden !important;
-    -fx-max-height: 0 !important;
-    -fx-min-height: 0 !important;
-    -fx-pref-height: 0 !important;
-    -fx-padding: 0 !important;
-    -fx-background-insets: 0 !important;
+    visibility: hidden;
+    -fx-max-height: 0;
+    -fx-min-height: 0;
+    -fx-pref-height: 0;
+    -fx-padding: 0;
+    -fx-background-insets: 0;
 }
 
 /* =========================================
@@ -162,6 +162,8 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
+}
+
 /* Fix Mac overscroll white gap in TableView header by matching native header styling */
 .table-view .column-header-background {
     -fx-background-color: -fx-box-border, -fx-inner-border, -fx-body-color;
@@ -177,6 +179,20 @@
    IDEA New UI Card Layout Styles (Separated)
    ========================================= */
 
+/* Generic Card Panel (Used by command-editor) */
+.card-panel {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+}
+
+.card-panel .scroll-pane,
+.card-panel .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
 /* Explorer Panel Card */
 .explorer-panel-card {
     -fx-background-color: #ffffff;
@@ -184,7 +200,6 @@
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
-    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 4, 0, 0, 2);
 }
 
 /* Ensure inner views are transparent so the card background and rounded corners shine through */
@@ -208,10 +223,11 @@
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
-    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 4, 0, 0, 2);
 }
 
-.terminal-panel-card .text-area {
+.terminal-panel-card .text-area,
+.terminal-panel-card .scroll-pane,
+.terminal-panel-card .scroll-pane > .viewport {
     -fx-background-color: transparent;
     -fx-control-inner-background: transparent;
     -fx-background-insets: 0;
@@ -275,8 +291,9 @@
 
 /* Make actual divider invisible but keep thickness */
 .split-pane > .split-pane-divider {
-    -fx-padding: 4; /* Gap thickness for both horizontally and vertically */
+    -fx-padding: 4;
     -fx-background-color: transparent;
+    -fx-border-color: transparent;
 }
 
 /* --- Common Dropdown Style --- */
@@ -502,8 +519,9 @@
     -fx-border-width: 1 0 0 0;
 }
 
-.context-menu .check-menu-item:checked > .left-container > .check {
-    -fx-background-color: #555555;
+.context-menu .check-menu-item:selected > .left-container > .check {
+    -fx-background-color: #007aff;
+    -fx-shape: "M0,5 L3,8 L8,0 L9,1 L3,10 L-1,6 Z"; /* simple checkmark */
 }
 
 /* --- Common ScrollBar Styles (Antigravity Style) --- */
