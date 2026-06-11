@@ -27,7 +27,7 @@
     </StackPane>
 
     <!-- Project Dropdown - text only, no graphic (icon is in the column above) -->
-    <MenuButton fx:id="projectDropdown" text="默认" styleClass="project-dropdown">
+    <MenuButton fx:id="projectDropdown" text="默认" styleClass="common-dropdown">
         <!-- Items are populated dynamically in Controller -->
     </MenuButton>
 

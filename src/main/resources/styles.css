@@ -252,30 +252,41 @@
     -fx-background-color: transparent;
 }
 
-/* --- Project Dropdown (Top Bar) --- */
-.project-dropdown {
+/* --- Common Dropdown Style --- */
+.common-dropdown {
     -fx-background-color: transparent;
     -fx-border-width: 0;
     -fx-background-radius: 6;
     -fx-text-fill: #555555;
     -fx-font-size: 13px;
     -fx-padding: 2 6 2 5;
+    -fx-cursor: hand;
 }
 
-.project-dropdown:hover {
+.common-dropdown:hover {
     -fx-background-color: rgba(0, 0, 0, 0.05); /* subtle hover */
 }
 
 /* When clicked/showing, make it white with blue text like the folder tabs */
-.project-dropdown:showing, .project-dropdown:pressed, .project-dropdown:focused {
+.common-dropdown:showing, .common-dropdown:pressed, .common-dropdown:focused {
     -fx-background-color: #ffffff;
     -fx-text-fill: #3b88d8;
     -fx-font-weight: bold;
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 3, 0, 0, 1);
 }
 
-.project-dropdown > .arrow-button > .arrow {
+.common-dropdown > .arrow-button > .arrow {
     -fx-background-color: -fx-text-fill;
+}
+
+/* ComboBox specific adjustments */
+.common-dropdown.combo-box > .list-cell {
+    -fx-text-fill: inherit;
+    -fx-background-color: transparent;
+}
+.common-dropdown.combo-box > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 4 0 4;
 }
 
 /* --- Sidebar Buttons (Far Left / Far Right) IDEA Style --- */
@@ -420,4 +431,50 @@
 .flat-action-btn:pressed > .arrow-button > .arrow, 
 .flat-action-btn:showing > .arrow-button > .arrow {
     -fx-background-color: #ffffff;
+}
+
+/* =========================================
+   Universal Dropdown Menu / ComboBox Popup Styles (IDEA Style)
+   ========================================= */
+
+.context-menu, .combo-box-popup > .list-view {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: #cccccc;
+    -fx-border-width: 1;
+    -fx-padding: 4 0 4 0;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 10, 0, 0, 4);
+}
+
+.context-menu .menu-item,
+.combo-box-popup .list-cell {
+    -fx-padding: 6 15 6 15;
+    -fx-background-color: transparent;
+    -fx-text-fill: #333333;
+}
+
+.context-menu .menu-item:focused,
+.context-menu .menu-item:hover,
+.combo-box-popup .list-cell:filled:hover,
+.combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: #f2f2f2;
+    -fx-text-fill: #000000;
+}
+
+.context-menu .menu-item:focused > .label,
+.context-menu .menu-item:hover > .label {
+    -fx-text-fill: #000000;
+}
+
+.context-menu .separator {
+    -fx-padding: 4 0 4 0;
+}
+.context-menu .separator .line {
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 1 0 0 0;
+}
+
+.context-menu .check-menu-item:checked > .left-container > .check {
+    -fx-background-color: #555555;
 }
