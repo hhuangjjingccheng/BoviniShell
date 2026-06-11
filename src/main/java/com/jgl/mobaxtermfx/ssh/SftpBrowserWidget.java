@@ -214,6 +214,8 @@ public class SftpBrowserWidget extends VBox {
 
         // ======================= 2. 绑定核心按钮与输入框事件 =======================
         
+        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#555555", 14.0));
+        
         // 返回上级目录 (直接利用 SFTP ".." 路径解析能力进行跳转)
         backBtn.setOnAction(e -> {
             try { loadDirectory(currentPath + "/.."); } catch (Exception ignored) {}

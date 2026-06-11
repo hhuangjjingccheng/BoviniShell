@@ -13,7 +13,7 @@
 
 <fx:root type="javafx.scene.layout.VBox" styleClass="sftp-browser-container" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
     <HBox spacing="5">
-        <Button fx:id="backBtn" text="⬆">
+        <Button fx:id="backBtn">
             <tooltip>
                 <Tooltip text="返回上级目录"/>
             </tooltip>

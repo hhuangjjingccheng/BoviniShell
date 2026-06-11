@@ -14,6 +14,8 @@ public class SvgUtils {
 
     public static class SvgIconData {
         public final List<SvgPathData> paths = new ArrayList<>();
+        public double originalWidth = 24.0;
+        public double originalHeight = 24.0;
     }
 
     public static class SvgPathData {
@@ -38,6 +40,25 @@ public class SvgUtils {
             }
             Scanner scanner = new Scanner(is, StandardCharsets.UTF_8.name()).useDelimiter("\\A");
             String content = scanner.hasNext() ? scanner.next() : "";
+            
+            String viewBox = extractAttribute(content, "viewBox=\"");
+            if (viewBox != null) {
+                String[] parts = viewBox.trim().split("\\s+(?=[0-9])|(?<=[0-9])\\s+");
+                if (parts.length >= 4) {
+                    try {
+                        data.originalWidth = Double.parseDouble(parts[2]);
+                        data.originalHeight = Double.parseDouble(parts[3]);
+                    } catch (Exception ignored) {}
+                } else {
+                    String[] commaParts = viewBox.trim().split(" ");
+                    if (commaParts.length >= 4) {
+                        try {
+                            data.originalWidth = Double.parseDouble(commaParts[2]);
+                            data.originalHeight = Double.parseDouble(commaParts[3]);
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
             
             int idx = 0;
             while (true) {
@@ -112,7 +133,8 @@ public class SvgUtils {
             group.getChildren().add(p);
         }
         
-        double originalWidth = 24.0;
+        double originalWidth = data.originalWidth;
+        double originalHeight = data.originalHeight;
         double scale = targetSize / originalWidth;
         group.setScaleX(scale);
         group.setScaleY(scale);
@@ -123,7 +145,7 @@ public class SvgUtils {
         wrapper.setMaxSize(targetSize, targetSize);
         
         group.layoutXProperty().bind(wrapper.widthProperty().subtract(originalWidth).divide(2));
-        group.layoutYProperty().bind(wrapper.heightProperty().subtract(originalWidth).divide(2));
+        group.layoutYProperty().bind(wrapper.heightProperty().subtract(originalHeight).divide(2));
         
         return wrapper;
     }
