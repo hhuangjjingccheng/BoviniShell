@@ -92,7 +92,9 @@ public class CommandEditorController {
         tabToggleGroup.getToggles().clear();
         
         for (CommandCategory cat : categories) {
-            ToggleButton btn = new ToggleButton("📁 " + cat.getName());
+            ToggleButton btn = new ToggleButton(cat.getName());
+            btn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
             btn.setUserData(cat);
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");

@@ -162,6 +162,8 @@ public class FolderTabBarController {
         for (String folder : activeFolders) {
             String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
             ToggleButton btn = new ToggleButton(displayFolder);
+            btn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
             btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);
             
@@ -205,7 +207,7 @@ public class FolderTabBarController {
                     currentFolder = folder;
                     mainController.switchFolder(folder);
                     if (mainController.getTopBarController() != null) {
-                        mainController.getTopBarController().setProjectDropdownText("📁 " + displayFolder);
+                        mainController.getTopBarController().setProjectDropdownText(displayFolder);
                     }
                 }
             });

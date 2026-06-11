@@ -61,6 +61,8 @@ public class TopBarController {
         String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
         
         projectDropdown.setText(displayCurrentFolder);
+        projectDropdown.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
         projectDropdown.getItems().clear();
 
         // 1. 新建文件夹 和 新建会话
@@ -170,6 +172,8 @@ public class TopBarController {
     public void setProjectDropdownText(String text) {
         if (projectDropdown != null) {
             projectDropdown.setText(text);
+            projectDropdown.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
         }
     }
 
