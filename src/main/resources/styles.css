@@ -1,7 +1,7 @@
 /* 全局样式表 */
 .sftp-browser-container {
     -fx-background-color: #f4f4f4;
-    -fx-border-color: #cccccc;
+    -fx-border-width: 0;
 }
 
 .sftp-header-label {
