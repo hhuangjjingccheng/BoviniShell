@@ -5,7 +5,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TreeView?>
 
-<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.ExplorerPanelController" styleClass="card-panel">
+<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.ExplorerPanelController" styleClass="explorer-panel-card">
     <!-- View 1: Sessions Tree -->
     <VBox fx:id="sessionsView">
         <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />

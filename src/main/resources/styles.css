@@ -174,10 +174,11 @@
 }
 
 /* =========================================
-   IDEA New UI Card Layout Styles
+   IDEA New UI Card Layout Styles (Separated)
    ========================================= */
 
-.card-panel {
+/* Explorer Panel Card */
+.explorer-panel-card {
     -fx-background-color: #ffffff;
     -fx-background-radius: 8;
     -fx-border-radius: 8;
@@ -186,20 +187,37 @@
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 4, 0, 0, 2);
 }
 
-/* Ensure inner views are transparent so the card background and rounded corners shine through, preventing sharp corners */
-.card-panel .tree-view, 
-.card-panel .table-view,
-.card-panel .text-area,
-.card-panel .list-view {
+/* Ensure inner views are transparent so the card background and rounded corners shine through */
+.explorer-panel-card .tree-view, 
+.explorer-panel-card .table-view,
+.explorer-panel-card .list-view {
     -fx-background-color: transparent;
     -fx-control-inner-background: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
 }
-.card-panel .tree-view .virtual-flow > .corner, 
-.card-panel .table-view .virtual-flow > .corner {
+.explorer-panel-card .tree-view .virtual-flow > .corner, 
+.explorer-panel-card .table-view .virtual-flow > .corner {
     -fx-background-color: transparent;
 }
+
+/* Terminal Panel Card */
+.terminal-panel-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 4, 0, 0, 2);
+}
+
+.terminal-panel-card .text-area {
+    -fx-background-color: transparent;
+    -fx-control-inner-background: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
 /* Force text fill since transparent inner background breaks color derivation */
 .tree-cell, .list-cell, .table-cell {
     -fx-text-fill: -fx-text-base-color;
