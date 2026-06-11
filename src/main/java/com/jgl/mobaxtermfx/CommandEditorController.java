@@ -132,6 +132,8 @@ public class CommandEditorController {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
             javafx.scene.Node shellIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
                     com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 14.0);
+            shellIcon.setTranslateY(-4.0);
+            shellIcon.setTranslateX(-6.0);
             cmdBtn.setGraphic(shellIcon);
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);
