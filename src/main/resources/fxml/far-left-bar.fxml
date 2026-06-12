@@ -27,4 +27,11 @@
 
     <!-- 占位符，将下方的按钮推至底部 -->
     <Region VBox.vgrow="ALWAYS" />
+
+    <!-- 底部：脚本管理/其他功能 -->
+    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn">
+        <tooltip>
+            <javafx.scene.control.Tooltip text="Scripts / Macros" />
+        </tooltip>
+    </ToggleButton>
 </VBox>

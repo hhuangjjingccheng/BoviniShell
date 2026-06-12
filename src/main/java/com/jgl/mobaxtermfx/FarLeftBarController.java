@@ -30,6 +30,7 @@ public class FarLeftBarController {
     private MainController mainController;
 
     @FXML private ToggleButton folderBtn;
+    @FXML private ToggleButton scriptBtn;
 
     /**
      * 初始化控制器。
@@ -53,6 +54,16 @@ public class FarLeftBarController {
             folderBtn.setMaxWidth(Double.MAX_VALUE); // stretch to fill parent width
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
+        }
+
+        // Script icon
+        if (scriptBtn != null) {
+            javafx.scene.Node scriptIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 16.0);
+            scriptBtn.setGraphic(scriptIcon);
+            scriptBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            scriptBtn.setMaxWidth(Double.MAX_VALUE);
+            scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
         }
 
     }
