@@ -6,15 +6,15 @@
 <?import javafx.scene.control.TreeView?>
 
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.ExplorerPanelController" styleClass="explorer-panel-card">
-    <!-- View 1: Sessions Tree -->
+    <!-- 视图 1：会话树 -->
     <VBox fx:id="sessionsView">
         <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />
     </VBox>
 
-    <!-- View 2: SFTP Browser container -->
+    <!-- 视图 2：SFTP 浏览器容器 -->
     <VBox fx:id="sftpView" visible="false">
         <Label text="SFTP Files" styleClass="tree-header-label" />
-        <!-- SFTP widget injected here dynamically -->
+        <!-- SFTP 组件在此动态注入 -->
         <VBox fx:id="sftpContainer" VBox.vgrow="ALWAYS" />
     </VBox>
 </StackPane>

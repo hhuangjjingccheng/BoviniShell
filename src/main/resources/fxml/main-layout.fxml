@@ -2,12 +2,12 @@
 
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.layout.HBox?>
+
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.control.SplitPane?>
 
 <BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.MainController" styleClass="main-window-bg">
-    <!-- Region 1: Top Bar and Folder Tabs -->
+    <!-- 区域 1：顶部栏和文件夹标签 -->
     <top>
         <VBox>
             <fx:include fx:id="topBar" source="top-bar.fxml" />
@@ -15,17 +15,17 @@
         </VBox>
     </top>
 
-    <!-- Center Content: The rest of the regions -->
+    <!-- 中心内容：其余区域的承载容器 -->
     <center>
         <BorderPane>
-            <!-- Region 3 & 6: Far Left Bar -->
+            <!-- 区域 3 和 6：最左侧边栏 (资源管理器开关等) -->
             <left>
                 <StackPane prefWidth="36" minWidth="36" maxWidth="36">
                     <fx:include fx:id="farLeftBar" source="far-left-bar.fxml" />
                 </StackPane>
             </left>
             
-            <!-- Region 7: Far Right Bar -->
+            <!-- 区域 7：最右侧边栏 (设置或扩展工具) -->
             <right>
                 <StackPane prefWidth="36" minWidth="36" maxWidth="36">
                     <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
@@ -36,12 +36,12 @@
                 <StackPane style="-fx-padding: 2 0 24 0;">
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为命令编辑器 -->
                     <SplitPane orientation="VERTICAL" dividerPositions="0.7">
-                    <!-- SplitPane for Explorer and Terminal Area -->
+                    <!-- 用于左右分割资源管理器和终端区域的 SplitPane -->
                     <SplitPane fx:id="mainSplitPane" dividerPositions="0.2">
-                        <!-- Region 4: Explorer Panel -->
+                        <!-- 区域 4：资源管理器面板 (包含会话树和 SFTP 浏览器) -->
                         <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
                         
-                        <!-- Region 2 & 5: Terminal Area -->
+                        <!-- 区域 2 和 5：主终端区域 (负责 SSH 连接的交互与展示) -->
                         <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
 
 

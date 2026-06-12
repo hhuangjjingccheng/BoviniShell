@@ -11,7 +11,7 @@
         <Insets top="5" bottom="8"/>
     </padding>
 
-    <!-- Key Manager Icon -->
+    <!-- 密钥管理器图标 -->
     <ToggleButton fx:id="keyManagerBtn" styleClass="sidebar-btn" onAction="#openKeyManager">
         <tooltip>
             <Tooltip text="Key Manager"/>

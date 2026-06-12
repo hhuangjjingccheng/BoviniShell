@@ -5,24 +5,24 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TabPane?>
-<?import javafx.scene.control.Tab?>
+
 <?import javafx.scene.control.ScrollPane?>
 
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.TerminalAreaController" styleClass="terminal-panel-card">
-    <!-- Welcome Screen -->
+    <!-- 欢迎屏幕，用于在未连接任何会话时给用户的初始引导界面 -->
     <VBox fx:id="welcomeView" alignment="CENTER" spacing="10">
         <Label text="%index.welcome.title" styleClass="welcome-title-label" />
         <Label text="%index.welcome.desc" />
     </VBox>
 
-    <!-- Custom Terminal Area -->
+    <!-- 自定义终端区域，包含我们自绘的标签页头部以及原生的 TabPane -->
     <VBox fx:id="terminalAreaView" visible="false">
-        <!-- Custom Tab Header -->
+        <!-- 自定义标签页头部，用于渲染带有关闭按钮和状态图标的终端选项卡 -->
         <ScrollPane fx:id="customTabScrollPane" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" styleClass="terminal-tab-scroll">
             <HBox fx:id="customTabContainer" alignment="CENTER_LEFT" spacing="0" styleClass="terminal-tab-container" />
         </ScrollPane>
         
-        <!-- Native TabPane (Header Hidden via CSS) -->
+        <!-- 原生 TabPane (其原生头部已被 CSS 隐藏，用于承载终端视图) -->
         <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" VBox.vgrow="ALWAYS" styleClass="headless-tab-pane" />
     </VBox>
 </StackPane>

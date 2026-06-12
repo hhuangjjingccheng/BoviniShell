@@ -4,13 +4,13 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.ToggleButton?>
-<?import javafx.scene.layout.Priority?>
+
 
 <!--
-    Strategy: buttons stretch to fill the VBox width (via maxWidth set in controller).
-    The icon is centered within the full-width button via -fx-alignment: center.
-    The visible background is made smaller via CSS -fx-background-insets.
-    This guarantees perfect centering regardless of actual container width.
+    布局策略：按钮通过控制器设置的最大宽度来拉伸填充 VBox 的宽度。
+    图标通过 -fx-alignment: center 属性在全宽按钮内部居中显示。
+    可见的背景区域通过 CSS -fx-background-insets 缩小，
+    这确保了无论实际容器宽度如何，图标都能完美居中。
 -->
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarLeftBarController"
       style="-fx-background-color: transparent;">
@@ -18,13 +18,13 @@
         <Insets top="5" bottom="8"/>
     </padding>
 
-    <!-- Folder Explorer Icon -->
+    <!-- 文件夹资源管理器开关图标 -->
     <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
         <tooltip>
             <javafx.scene.control.Tooltip text="Show Sessions Explorer" />
         </tooltip>
     </ToggleButton>
 
-    <!-- Spacer pushes settings to bottom -->
+    <!-- 占位符，将下方的按钮推至底部 -->
     <Region VBox.vgrow="ALWAYS" />
 </VBox>
