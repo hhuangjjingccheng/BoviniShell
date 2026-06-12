@@ -121,6 +121,8 @@ public class MainController {
         return commandEditorController;
     }
 
+    private double lastDividerPosition = 0.7;
+
     public void toggleCommandEditorVisibility(boolean visible) {
         if (verticalSplitPane == null || commandEditorController == null) return;
         
@@ -128,8 +130,15 @@ public class MainController {
         if (visible) {
             if (!verticalSplitPane.getItems().contains(cmdRoot)) {
                 verticalSplitPane.getItems().add(cmdRoot);
+                // Restore the saved divider position
+                verticalSplitPane.setDividerPositions(lastDividerPosition);
             }
         } else {
+            // Save the current divider position before removing
+            double[] dividers = verticalSplitPane.getDividerPositions();
+            if (dividers.length > 0) {
+                lastDividerPosition = dividers[0];
+            }
             verticalSplitPane.getItems().remove(cmdRoot);
         }
     }
