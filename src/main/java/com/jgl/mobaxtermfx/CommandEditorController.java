@@ -22,6 +22,7 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -158,24 +159,49 @@ public class CommandEditorController {
     }
 
     /**
-     * Purely visual filter: ONLY changes node opacity, zero structural scene-graph changes.
-     * setAll() / sort() / clear() all trigger JavaFX layout passes that disrupt macOS IME
-     * composition — so we never call them here. Reordering is deferred to refreshTabs()
-     * which runs only after the user confirms (Enter / Escape).
+     * Filters and reorders tab buttons based on the search query.
+     *
+     * <p>This method is only called from the debounce callback (300 ms after the user stops
+     * typing), so IME composition is always finished by the time it runs — meaning
+     * {@code setAll()} and reordering are safe to use without disrupting the input method.
+     *
+     * <ul>
+     *   <li>Empty query: restore original category order at full opacity.</li>
+     *   <li>Non-empty query: matched folders are moved to the front at full opacity;
+     *       unmatched folders follow at 40% opacity.</li>
+     * </ul>
      */
     private void filterTabs(String searchQuery) {
-        boolean showAll = (searchQuery == null || searchQuery.isEmpty());
-        String query = showAll ? null : searchQuery.toLowerCase();
+        if (categoryTabContainer.getChildren().isEmpty()) return;
 
-        for (javafx.scene.Node n : categoryTabContainer.getChildren()) {
-            if (showAll) {
-                n.setOpacity(1.0);
-            } else {
-                CommandCategory cat = (CommandCategory) n.getUserData();
-                boolean matches = cat.getName().toLowerCase().contains(query);
-                n.setOpacity(matches ? 1.0 : 0.4);
-            }
+        if (searchQuery == null || searchQuery.isEmpty()) {
+            // Restore original order and full opacity
+            List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
+            nodes.sort(Comparator.comparingInt(n -> categories.indexOf(n.getUserData())));
+            nodes.forEach(n -> n.setOpacity(1.0));
+            categoryTabContainer.getChildren().setAll(nodes);
+            return;
         }
+
+        String query = searchQuery.toLowerCase();
+        List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
+
+        // Partition: matched first, then unmatched
+        nodes.sort((a, b) -> {
+            boolean aMatch = ((CommandCategory) a.getUserData()).getName().toLowerCase().contains(query);
+            boolean bMatch = ((CommandCategory) b.getUserData()).getName().toLowerCase().contains(query);
+            if (aMatch && !bMatch) return -1;
+            if (!aMatch && bMatch) return 1;
+            return 0;
+        });
+
+        // Update opacity
+        nodes.forEach(n -> {
+            boolean matches = ((CommandCategory) n.getUserData()).getName().toLowerCase().contains(query);
+            n.setOpacity(matches ? 1.0 : 0.4);
+        });
+
+        categoryTabContainer.getChildren().setAll(nodes);
     }
     
     private void setupSearchContainer() {
