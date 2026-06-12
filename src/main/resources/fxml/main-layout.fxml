@@ -37,17 +37,19 @@
                 <StackPane style="-fx-padding: 2 0 24 0;">
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为命令编辑器 -->
                     <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.7">
-                        <HBox spacing="6">
+                        <fx:define>
+                            <fx:include fx:id="notificationPanel" source="notification-panel.fxml" />
+                        </fx:define>
+                        <SplitPane fx:id="horizontalSplitPane">
                             <!-- 用于左右分割资源管理器和终端区域的 SplitPane -->
-                            <SplitPane fx:id="mainSplitPane" dividerPositions="0.2" HBox.hgrow="ALWAYS">
+                            <SplitPane fx:id="mainSplitPane" dividerPositions="0.2">
                                 <!-- 区域 4：资源管理器面板 (包含会话树和 SFTP 浏览器) -->
                                 <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
                                 
                                 <!-- 区域 2 和 5：主终端区域 (负责 SSH 连接的交互与展示) -->
                                 <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
                             </SplitPane>
-                            <fx:include fx:id="notificationPanel" source="notification-panel.fxml" managed="false" visible="false"/>
-                        </HBox>
+                        </SplitPane>
                         
                         <!-- 底部：命令编辑器 -->
                         <fx:include fx:id="commandEditor" source="command-editor.fxml" />

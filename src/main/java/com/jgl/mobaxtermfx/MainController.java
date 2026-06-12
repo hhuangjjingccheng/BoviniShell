@@ -21,6 +21,7 @@ public class MainController {
     @FXML private CommandEditorController commandEditorController;
 
     @FXML private SplitPane verticalSplitPane;
+    @FXML private SplitPane horizontalSplitPane;
     @FXML private SplitPane mainSplitPane;
     @FXML private VBox notificationPanel;
     @FXML private NotificationPanelController notificationPanelController;
@@ -71,6 +72,11 @@ public class MainController {
         // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
         if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
             javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().get(0), false);
+        }
+
+        // Hide notification panel by default
+        if (horizontalSplitPane != null && notificationPanel != null) {
+            horizontalSplitPane.getItems().remove(notificationPanel);
         }
 
         refreshData();
@@ -173,11 +179,22 @@ public class MainController {
         }
     }
 
+    private double lastNotificationDividerPosition = 0.8;
+
     public void toggleNotificationPanel() {
-        if (notificationPanel != null) {
-            boolean isVisible = notificationPanel.isVisible();
-            notificationPanel.setVisible(!isVisible);
-            notificationPanel.setManaged(!isVisible);
+        if (horizontalSplitPane == null || notificationPanel == null) return;
+        
+        if (horizontalSplitPane.getItems().contains(notificationPanel)) {
+            // Hide it
+            double[] dividers = horizontalSplitPane.getDividerPositions();
+            if (dividers.length > 0) {
+                lastNotificationDividerPosition = dividers[dividers.length - 1];
+            }
+            horizontalSplitPane.getItems().remove(notificationPanel);
+        } else {
+            // Show it
+            horizontalSplitPane.getItems().add(notificationPanel);
+            horizontalSplitPane.setDividerPositions(lastNotificationDividerPosition);
         }
     }
 }
