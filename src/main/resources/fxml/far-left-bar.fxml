@@ -30,6 +30,9 @@
 
     <!-- 底部：脚本管理/其他功能 -->
     <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn">
+        <VBox.margin>
+            <Insets bottom="10"/>
+        </VBox.margin>
         <tooltip>
             <javafx.scene.control.Tooltip text="Scripts / Macros" />
         </tooltip>
