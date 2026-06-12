@@ -15,7 +15,7 @@ public class FarRightBarController {
         this.mainController = mainController;
         if (keyManagerBtn != null) {
             com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData keyIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/key.svg");
-            javafx.scene.Node keyIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 16.0);
+            javafx.scene.Node keyIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 22);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
@@ -24,7 +24,7 @@ public class FarRightBarController {
 
         if (noticeBtn != null) {
             com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData noticeIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/notice-active.svg");
-            javafx.scene.Node noticeIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 16.0);
+            javafx.scene.Node noticeIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
