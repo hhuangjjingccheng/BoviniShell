@@ -289,10 +289,16 @@
     -fx-padding: 0;
 }
 
-/* Make actual divider invisible but keep thickness */
+/* Make actual divider invisible but keep thickness so it can be dragged */
 .split-pane > .split-pane-divider {
-    -fx-padding: 4;
-    -fx-background-color: transparent;
+    -fx-padding: 0 4 0 4;
+    -fx-background-color: rgba(0, 0, 0, 0.01);
+    -fx-border-color: transparent;
+}
+
+.split-pane:vertical > .split-pane-divider {
+    -fx-padding: 4 0 4 0;
+    -fx-background-color: rgba(0, 0, 0, 0.01);
     -fx-border-color: transparent;
 }
 
