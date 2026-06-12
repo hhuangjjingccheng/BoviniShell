@@ -21,6 +21,8 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 public class CommandEditorController {
@@ -101,13 +103,16 @@ public class CommandEditorController {
     private void refreshTabs() {
         refreshTabs(null);
     }
-    
+
+    /**
+     * Full rebuild: clears and recreates all tab buttons.
+     * Call only when NOT in live-search mode to avoid disrupting IME composition.
+     */
     private void refreshTabs(String searchQuery) {
         categoryTabContainer.getChildren().clear();
         tabToggleGroup.getToggles().clear();
-        
-        // Determine display order: if searching, matched categories come first
-        java.util.List<CommandCategory> displayOrder = new java.util.ArrayList<>(categories);
+
+        List<CommandCategory> displayOrder = new ArrayList<>(categories);
         if (searchQuery != null && !searchQuery.isEmpty()) {
             String query = searchQuery.toLowerCase();
             displayOrder.sort((a, b) -> {
@@ -118,7 +123,7 @@ public class CommandEditorController {
                 return 0;
             });
         }
-        
+
         for (CommandCategory cat : displayOrder) {
             ToggleButton btn = new ToggleButton(cat.getName());
             btn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
@@ -127,20 +132,18 @@ public class CommandEditorController {
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");
             btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            
-            // Dim non-matching tabs during search
+
             if (searchQuery != null && !searchQuery.isEmpty()) {
                 boolean matches = cat.getName().toLowerCase().contains(searchQuery.toLowerCase());
                 btn.setOpacity(matches ? 1.0 : 0.4);
             }
-            
+
             boolean isSelected = (cat == currentSelectedCategory);
-            
             if (isSelected) {
                 btn.setSelected(true);
                 refreshCommands();
             }
-            
+
             btn.setOnAction(e -> {
                 if (!btn.isSelected()) {
                     btn.setSelected(true);
@@ -149,62 +152,64 @@ public class CommandEditorController {
                     refreshCommands();
                 }
             });
-            
+
             categoryTabContainer.getChildren().add(btn);
+        }
+    }
+
+    /**
+     * Purely visual filter: ONLY changes node opacity, zero structural scene-graph changes.
+     * setAll() / sort() / clear() all trigger JavaFX layout passes that disrupt macOS IME
+     * composition — so we never call them here. Reordering is deferred to refreshTabs()
+     * which runs only after the user confirms (Enter / Escape).
+     */
+    private void filterTabs(String searchQuery) {
+        boolean showAll = (searchQuery == null || searchQuery.isEmpty());
+        String query = showAll ? null : searchQuery.toLowerCase();
+
+        for (javafx.scene.Node n : categoryTabContainer.getChildren()) {
+            if (showAll) {
+                n.setOpacity(1.0);
+            } else {
+                CommandCategory cat = (CommandCategory) n.getUserData();
+                boolean matches = cat.getName().toLowerCase().contains(query);
+                n.setOpacity(matches ? 1.0 : 0.4);
+            }
         }
     }
     
     private void setupSearchContainer() {
         searchContainer.getChildren().clear();
-        Button searchBtn = new Button();
-        searchBtn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
-        searchBtn.getStyleClass().add("cmd-editor-btn");
-        searchBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        searchBtn.setOnAction(e -> showSearchField());
-        searchContainer.getChildren().add(searchBtn);
-    }
-    
-    private void showSearchField() {
-        searchContainer.getChildren().clear();
-        
-        TextField searchField = new TextField();
-        searchField.setPromptText("搜索文件夹...");
-        searchField.setPrefWidth(100);
-        searchField.setMinWidth(80);
-        searchField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; -fx-border-color: #c0c0c0; -fx-border-width: 1; -fx-font-size: 11px; -fx-padding: 2 6;");
-        searchContainer.getChildren().add(searchField);
-        searchField.requestFocus();
-        
-        // Live fuzzy search as user types with debounce to prevent IME bugs
-        javafx.animation.PauseTransition debounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
-        searchField.textProperty().addListener((obs, oldVal, newVal) -> {
-            debounce.setOnFinished(e -> refreshTabs(newVal));
-            debounce.playFromStart();
+        com.jgl.mobaxtermfx.components.ExpandableSearchBox searchBox = new com.jgl.mobaxtermfx.components.ExpandableSearchBox();
+        searchBox.setPromptText("搜索文件夹...");
+
+        // Use lightweight filterTabs during live search — does NOT rebuild the scene graph,
+        // so macOS IME composition is never interrupted.
+        searchBox.setOnSearch(query -> {
+            filterTabs(query);
         });
-        
-        // Close search on Escape
-        searchField.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ESCAPE) {
-                refreshTabs();
-                setupSearchContainer();
-            } else if (event.getCode() == KeyCode.ENTER) {
-                // Select the first matching category
-                String query = searchField.getText().toLowerCase();
-                if (!query.isEmpty()) {
-                    for (CommandCategory cat : categories) {
-                        if (cat.getName().toLowerCase().contains(query)) {
-                            currentSelectedCategory = cat;
-                            refreshCommands();
-                            break;
-                        }
+
+        // On cancel: restore original order without scene graph rebuild
+        searchBox.setOnCancel(() -> {
+            filterTabs(null);
+        });
+
+        // On Enter: select best match, then do a full rebuild to reset state cleanly
+        searchBox.setOnCommit(query -> {
+            if (query != null && !query.isEmpty()) {
+                String q = query.toLowerCase();
+                for (CommandCategory cat : categories) {
+                    if (cat.getName().toLowerCase().contains(q)) {
+                        currentSelectedCategory = cat;
+                        refreshCommands();
+                        break;
                     }
                 }
-                refreshTabs();
-                setupSearchContainer();
             }
+            filterTabs(null);
         });
-        
+
+        searchContainer.getChildren().add(searchBox);
     }
     
     private void refreshCommands() {
