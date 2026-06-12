@@ -28,31 +28,29 @@
             
             <!-- 区域 7：最右侧边栏 (设置或扩展工具) -->
             <right>
-                <HBox>
-                    <fx:include fx:id="notificationPanel" source="notification-panel.fxml" managed="false" visible="false"/>
-                    <StackPane prefWidth="36" minWidth="36" maxWidth="36">
-                        <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
-                    </StackPane>
-                </HBox>
+                <StackPane prefWidth="36" minWidth="36" maxWidth="36">
+                    <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
+                </StackPane>
             </right>
             
             <center>
                 <StackPane style="-fx-padding: 2 0 24 0;">
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为命令编辑器 -->
                     <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.7">
-                    <!-- 用于左右分割资源管理器和终端区域的 SplitPane -->
-                    <SplitPane fx:id="mainSplitPane" dividerPositions="0.2">
-                        <!-- 区域 4：资源管理器面板 (包含会话树和 SFTP 浏览器) -->
-                        <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
+                        <HBox>
+                            <!-- 用于左右分割资源管理器和终端区域的 SplitPane -->
+                            <SplitPane fx:id="mainSplitPane" dividerPositions="0.2" HBox.hgrow="ALWAYS">
+                                <!-- 区域 4：资源管理器面板 (包含会话树和 SFTP 浏览器) -->
+                                <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
+                                
+                                <!-- 区域 2 和 5：主终端区域 (负责 SSH 连接的交互与展示) -->
+                                <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
+                            </SplitPane>
+                            <fx:include fx:id="notificationPanel" source="notification-panel.fxml" managed="false" visible="false"/>
+                        </HBox>
                         
-                        <!-- 区域 2 和 5：主终端区域 (负责 SSH 连接的交互与展示) -->
-                        <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
-
-
-                    </SplitPane>
-                    
-                    <!-- 底部：命令编辑器 -->
-                    <fx:include fx:id="commandEditor" source="command-editor.fxml" />
+                        <!-- 底部：命令编辑器 -->
+                        <fx:include fx:id="commandEditor" source="command-editor.fxml" />
                     </SplitPane>
                 </StackPane>
             </center>
