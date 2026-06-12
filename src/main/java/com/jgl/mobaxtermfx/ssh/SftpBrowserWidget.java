@@ -181,8 +181,23 @@ public class SftpBrowserWidget extends VBox {
                     // 利用 SVG 绘制工厂构建 Node 赋值给 Graphic 节点
                     setGraphic(SvgUtils.createSvgIconNode(iconData, defaultColor));
                     
-                    // 鼠标悬停 300ms 后以 Tooltip 浮层显示完整文件名（防止截断时看不到全名）
-                    Tooltip tip = new Tooltip(item.getFilename());
+                    // 鼠标悬停 300ms 后以 Tooltip 浮层显示完整文件信息：
+                    // 全名 / 大小 / 修改时间 / 权限（替代横向滚动查看多列的交互）
+                    boolean isDirectory = item.getAttributes().isDirectory();
+                    String sizeStr = isDirectory ? "目录" : formatSize(item.getAttributes().getSize());
+                    String timeStr = "";
+                    java.nio.file.attribute.FileTime ft = item.getAttributes().getModifyTime();
+                    if (ft != null) {
+                        timeStr = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date(ft.toMillis()));
+                    }
+                    String permStr = formatPermissions(item.getAttributes().getPermissions(), isDirectory);
+                    
+                    String tooltipText = item.getFilename()
+                        + "\n大小：" + sizeStr
+                        + "\n修改时间：" + timeStr
+                        + "\n权限：" + permStr;
+                    
+                    Tooltip tip = new Tooltip(tooltipText);
                     tip.setShowDelay(javafx.util.Duration.millis(300));
                     tip.setHideDelay(javafx.util.Duration.millis(200));
                     setTooltip(tip);
