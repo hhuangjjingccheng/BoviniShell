@@ -70,8 +70,10 @@ public class SftpBrowserWidget extends VBox {
     @FXML private TableView<SftpClient.DirEntry> fileTable;
     @FXML private TableColumn<SftpClient.DirEntry, SftpClient.DirEntry> nameCol;
     @FXML private TableColumn<SftpClient.DirEntry, String> sizeCol;
+    @FXML private TableColumn<SftpClient.DirEntry, String> typeCol;
     @FXML private TableColumn<SftpClient.DirEntry, String> timeCol;
     @FXML private TableColumn<SftpClient.DirEntry, String> permCol;
+    @FXML private TableColumn<SftpClient.DirEntry, String> ownerCol;
     @FXML private ContextMenu contextMenu;
     @FXML private MenuItem newFolderItem;
     @FXML private MenuItem newFileItem;
@@ -143,9 +145,11 @@ public class SftpBrowserWidget extends VBox {
     private void initialize() {
         // ======================= 1. 初始化列表列渲染逻辑 =======================
 
-        // 约束列宽策略：所有列宽之和等于表格可见宽度，消除横向滚动条
-        // 注意：JavaFX 21 中此属性无法在 FXML 中以字符串赋值，必须在 Java 代码中设置
-        fileTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // 约束列宽策略：恢复为不受限（UNCONSTRAINED），允许横向滚动显示其他列
+        fileTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+
+        // 依然将名称列与表格视口宽度绑定，使其默认（初始不滚动时）恰好撑满当前可见区域
+        nameCol.prefWidthProperty().bind(fileTable.widthProperty().subtract(16));
 
         // 文件名列绑定完整的 DirEntry 对象，依靠 CellFactory 进行自定义单元格渲染（包含图标和文本）
         nameCol.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
@@ -181,28 +185,27 @@ public class SftpBrowserWidget extends VBox {
                     // 利用 SVG 绘制工厂构建 Node 赋值给 Graphic 节点
                     setGraphic(SvgUtils.createSvgIconNode(iconData, defaultColor));
                     
-                    // 鼠标悬停 300ms 后以 Tooltip 浮层显示完整文件信息：
-                    // 全名 / 大小 / 修改时间 / 权限（替代横向滚动查看多列的交互）
-                    boolean isDirectory = item.getAttributes().isDirectory();
-                    String sizeStr = isDirectory ? "目录" : formatSize(item.getAttributes().getSize());
-                    String timeStr = "";
-                    java.nio.file.attribute.FileTime ft = item.getAttributes().getModifyTime();
-                    if (ft != null) {
-                        timeStr = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date(ft.toMillis()));
-                    }
-                    String permStr = formatPermissions(item.getAttributes().getPermissions(), isDirectory);
-                    
-                    String tooltipText = item.getFilename()
-                        + "\n大小：" + sizeStr
-                        + "\n修改时间：" + timeStr
-                        + "\n权限：" + permStr;
-                    
-                    Tooltip tip = new Tooltip(tooltipText);
-                    tip.setShowDelay(javafx.util.Duration.millis(300));
-                    tip.setHideDelay(javafx.util.Duration.millis(200));
-                    setTooltip(tip);
+                    // 动态悬浮提示：仅当文件名被截断时，展示 Tooltip
+                    setOnMouseEntered(e -> {
+                        javafx.scene.text.Text textNode = new javafx.scene.text.Text(item.getFilename());
+                        // 文字大致宽度加上图标(约20px)和内边距(约10px)的补偿值 30px
+                        if (textNode.getLayoutBounds().getWidth() + 30 > nameCol.getWidth()) {
+                            Tooltip tip = new Tooltip(item.getFilename());
+                            tip.setShowDelay(javafx.util.Duration.millis(300));
+                            tip.setHideDelay(javafx.util.Duration.millis(200));
+                            setTooltip(tip);
+                        } else {
+                            setTooltip(null);
+                        }
+                    });
                 }
             }
+        });
+
+        // 格式化文件类型
+        typeCol.setCellValueFactory(cd -> {
+            boolean isDir = cd.getValue().getAttributes().isDirectory();
+            return new SimpleStringProperty(isDir ? "文件夹" : "文件");
         });
 
         // 格式化文件大小：自动转换为合理的单位(KB, MB, GB...)
@@ -224,6 +227,14 @@ public class SftpBrowserWidget extends VBox {
         permCol.setCellValueFactory(cd -> {
             int perms = cd.getValue().getAttributes().getPermissions();
             return new SimpleStringProperty(formatPermissions(perms, cd.getValue().getAttributes().isDirectory()));
+        });
+
+        // 格式化用户/用户组
+        ownerCol.setCellValueFactory(cd -> {
+            SftpClient.DirEntry item = cd.getValue();
+            String user = item.getAttributes().getOwner();
+            String group = item.getAttributes().getGroup();
+            return new SimpleStringProperty((user != null ? user : "-") + " / " + (group != null ? group : "-"));
         });
 
         // 拦截并取消表格空白处的右键选中状态，防止右键菜单误操作旧有选中的行

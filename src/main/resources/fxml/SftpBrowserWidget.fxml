@@ -26,10 +26,11 @@
         <columns>
             <!-- 名称列：不设 prefWidth，由约束策略自动撑满剩余宽度 -->
             <TableColumn fx:id="nameCol" text="%sftp.table.name"/>
-            <!-- 其余列隐藏，仅名称列可见，使其填满整个表格宽度 -->
-            <TableColumn fx:id="sizeCol" prefWidth="0" maxWidth="0" visible="false" text="%sftp.table.size"/>
-            <TableColumn fx:id="timeCol" prefWidth="0" maxWidth="0" visible="false" text="%sftp.table.modified"/>
-            <TableColumn fx:id="permCol" prefWidth="0" maxWidth="0" visible="false" text="%sftp.table.permissions"/>
+            <TableColumn fx:id="sizeCol" prefWidth="80" text="%sftp.table.size"/>
+            <TableColumn fx:id="typeCol" prefWidth="80" text="类型"/>
+            <TableColumn fx:id="timeCol" prefWidth="140" text="%sftp.table.modified"/>
+            <TableColumn fx:id="permCol" prefWidth="100" text="%sftp.table.permissions"/>
+            <TableColumn fx:id="ownerCol" prefWidth="120" text="用户/用户组"/>
         </columns>
         <contextMenu>
             <ContextMenu fx:id="contextMenu">
