@@ -5,7 +5,7 @@
 <?import javafx.geometry.Insets?>
 
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.NotificationPanelController"
-      styleClass="notification-panel" prefWidth="350" minWidth="350" maxWidth="350"
+      styleClass="notification-panel" prefWidth="350" minWidth="200" maxWidth="800"
       BorderPane.alignment="CENTER">
     
     <!-- 顶部标题 -->
