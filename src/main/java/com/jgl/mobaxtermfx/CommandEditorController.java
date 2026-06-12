@@ -175,11 +175,12 @@ public class CommandEditorController {
         if (categoryTabContainer.getChildren().isEmpty()) return;
 
         if (searchQuery == null || searchQuery.isEmpty()) {
-            // Restore original order and full opacity
+            // Restore original order and full opacity, scroll back to start
             List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
             nodes.sort(Comparator.comparingInt(n -> categories.indexOf(n.getUserData())));
             nodes.forEach(n -> n.setOpacity(1.0));
             categoryTabContainer.getChildren().setAll(nodes);
+            categoryScrollPane.setHvalue(0);
             return;
         }
 
@@ -202,6 +203,8 @@ public class CommandEditorController {
         });
 
         categoryTabContainer.getChildren().setAll(nodes);
+        // Scroll to beginning so matched folders (now at front) are immediately visible
+        categoryScrollPane.setHvalue(0);
     }
     
     private void setupSearchContainer() {
