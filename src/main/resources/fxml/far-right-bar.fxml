@@ -17,4 +17,11 @@
             <Tooltip text="Key Manager"/>
         </tooltip>
     </ToggleButton>
+    
+    <!-- 通知图标 -->
+    <ToggleButton fx:id="noticeBtn" styleClass="sidebar-btn" onAction="#openNotice">
+        <tooltip>
+            <Tooltip text="Notifications"/>
+        </tooltip>
+    </ToggleButton>
 </VBox>
