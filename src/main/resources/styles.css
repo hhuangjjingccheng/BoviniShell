@@ -289,15 +289,9 @@
     -fx-padding: 0;
 }
 
-/* Make actual divider invisible but keep thickness so it can be dragged */
+/* 统一SplitPane分隔器有完全相同的间距大小，为两个方向 */
 .split-pane > .split-pane-divider {
-    -fx-padding: 0 3 0 3;
-    -fx-background-color: rgba(0, 0, 0, 0.01);
-    -fx-border-color: transparent;
-}
-
-.split-pane:vertical > .split-pane-divider {
-    -fx-padding: 8 0 8 0;
+    -fx-padding: 3;
     -fx-background-color: rgba(0, 0, 0, 0.01);
     -fx-border-color: transparent;
 }
