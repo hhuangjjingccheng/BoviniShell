@@ -216,6 +216,10 @@ public class SftpBrowserWidget extends VBox {
         
         backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#555555", 14.0));
         
+        // 绑定按钮的长宽一致，使其在自适应高度时保持正方形
+        backBtn.prefWidthProperty().bind(backBtn.heightProperty());
+        backBtn.minWidthProperty().bind(backBtn.heightProperty());
+        
         // 返回上级目录 (直接利用 SFTP ".." 路径解析能力进行跳转)
         backBtn.setOnAction(e -> {
             try { loadDirectory(currentPath + "/.."); } catch (Exception ignored) {}
