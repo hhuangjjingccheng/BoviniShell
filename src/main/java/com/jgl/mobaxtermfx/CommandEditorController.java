@@ -176,9 +176,11 @@ public class CommandEditorController {
         searchContainer.getChildren().add(searchField);
         searchField.requestFocus();
         
-        // Live fuzzy search as user types
+        // Live fuzzy search as user types with debounce to prevent IME bugs
+        javafx.animation.PauseTransition debounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
-            refreshTabs(newVal);
+            debounce.setOnFinished(e -> refreshTabs(newVal));
+            debounce.playFromStart();
         });
         
         // Close search on Escape
@@ -203,13 +205,6 @@ public class CommandEditorController {
             }
         });
         
-        // Close search when focus is lost
-        searchField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
-            if (!isFocused) {
-                refreshTabs();
-                setupSearchContainer();
-            }
-        });
     }
     
     private void refreshCommands() {
