@@ -14,6 +14,7 @@ import com.jgl.mobaxtermfx.ssh.SshService;
 import com.jgl.mobaxtermfx.utils.SvgUtils;
 import javafx.scene.control.TreeCell;
 import javafx.scene.Node;
+import javafx.scene.layout.Priority;
 
 import com.jgl.mobaxtermfx.config.AppConstants;
 
@@ -120,6 +121,7 @@ public class ExplorerPanelController {
     
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         sftpContainer.getChildren().clear();
+        VBox.setVgrow(sftpWidget, Priority.ALWAYS);
         sftpContainer.getChildren().add(sftpWidget);
     }
 }
