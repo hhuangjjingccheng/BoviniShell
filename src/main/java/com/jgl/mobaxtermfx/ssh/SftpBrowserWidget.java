@@ -156,6 +156,7 @@ public class SftpBrowserWidget extends VBox {
                 if (empty || item == null) {
                     setText(null);
                     setGraphic(null);
+                    setTooltip(null);
                 } else {
                     setText(item.getFilename());
                     boolean isDir = item.getAttributes().isDirectory();
@@ -179,6 +180,12 @@ public class SftpBrowserWidget extends VBox {
                     
                     // 利用 SVG 绘制工厂构建 Node 赋值给 Graphic 节点
                     setGraphic(SvgUtils.createSvgIconNode(iconData, defaultColor));
+                    
+                    // 鼠标悬停 300ms 后以 Tooltip 浮层显示完整文件名（防止截断时看不到全名）
+                    Tooltip tip = new Tooltip(item.getFilename());
+                    tip.setShowDelay(javafx.util.Duration.millis(300));
+                    tip.setHideDelay(javafx.util.Duration.millis(200));
+                    setTooltip(tip);
                 }
             }
         });
