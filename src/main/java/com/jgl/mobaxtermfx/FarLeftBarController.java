@@ -83,4 +83,15 @@ public class FarLeftBarController {
         }
     }
 
+    /**
+     * 切换底部命令编辑器的显示与隐藏
+     */
+    @FXML
+    protected void toggleCommandEditor() {
+        if (mainController != null && mainController.getCommandEditorController() != null) {
+            boolean isVisible = mainController.getCommandEditorController().isCommandEditorVisible();
+            mainController.getCommandEditorController().setCommandEditorVisible(!isVisible);
+        }
+    }
+
 }

@@ -29,7 +29,7 @@
     <Region VBox.vgrow="ALWAYS" />
 
     <!-- 底部：脚本管理/其他功能 -->
-    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn">
+    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor">
         <VBox.margin>
             <Insets bottom="20"/>
         </VBox.margin>

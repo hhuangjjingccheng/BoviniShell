@@ -117,4 +117,8 @@ public class MainController {
     public FolderTabBarController getFolderTabBarController() {
         return folderTabBarController;
     }
+
+    public CommandEditorController getCommandEditorController() {
+        return commandEditorController;
+    }
 }

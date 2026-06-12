@@ -40,6 +40,7 @@ public class CommandEditorController {
     @FXML private ComboBox<String> sendTargetComboBox;
     @FXML private CheckMenuItem clearAfterSendCheck;
     @FXML private CheckMenuItem addCRCheck;
+    @FXML private SplitPane rootPane;
 
     private MainController mainController;
     private ObservableList<CommandCategory> categories = FXCollections.observableArrayList();
@@ -408,5 +409,21 @@ public class CommandEditorController {
         clip.widthProperty().bind(node.widthProperty());
         clip.heightProperty().bind(node.heightProperty());
         node.setClip(clip);
+    }
+
+    @FXML
+    private void minimizeCommandEditor() {
+        setCommandEditorVisible(false);
+    }
+
+    public void setCommandEditorVisible(boolean visible) {
+        if (rootPane != null) {
+            rootPane.setVisible(visible);
+            rootPane.setManaged(visible);
+        }
+    }
+
+    public boolean isCommandEditorVisible() {
+        return rootPane != null && rootPane.isVisible();
     }
 }
