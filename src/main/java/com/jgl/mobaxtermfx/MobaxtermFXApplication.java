@@ -39,7 +39,9 @@ public class MobaxtermFXApplication extends Application {
         // Create the main scene using the helper method
         Scene scene = createMainScene();
         
-        stage.setTitle("");
+        // 在较新的 macOS 系统中，原生窗口标题默认靠左显示（紧贴红黄绿按钮）。
+        // JavaFX 原生不支持强制居中系统标题，可以采用空格占位的方式将其从视觉上推到中间。
+        stage.setTitle("FXShell");
         stage.setScene(scene);
         stage.show();
     }
