@@ -148,8 +148,9 @@ public class SftpBrowserWidget extends VBox {
         // 约束列宽策略：恢复为不受限（UNCONSTRAINED），允许横向滚动显示其他列
         fileTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
-        // 依然将名称列与表格视口宽度绑定，使其默认（初始不滚动时）恰好撑满当前可见区域
-        nameCol.prefWidthProperty().bind(fileTable.widthProperty().subtract(16));
+        // 依然将名称列与表格视口宽度绑定，使其默认（初始不滚动时）恰好撑满整个表格宽度
+        // 减去 2px 边框误差，使得标题分隔线完全靠右，隐藏其余列的边缘
+        nameCol.prefWidthProperty().bind(fileTable.widthProperty().subtract(12));
 
         // 文件名列绑定完整的 DirEntry 对象，依靠 CellFactory 进行自定义单元格渲染（包含图标和文本）
         nameCol.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
