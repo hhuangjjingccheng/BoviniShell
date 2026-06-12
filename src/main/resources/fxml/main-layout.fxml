@@ -2,6 +2,7 @@
 
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
 
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.control.SplitPane?>
@@ -27,9 +28,12 @@
             
             <!-- 区域 7：最右侧边栏 (设置或扩展工具) -->
             <right>
-                <StackPane prefWidth="36" minWidth="36" maxWidth="36">
-                    <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
-                </StackPane>
+                <HBox>
+                    <fx:include fx:id="notificationPanel" source="notification-panel.fxml" managed="false" visible="false"/>
+                    <StackPane prefWidth="36" minWidth="36" maxWidth="36">
+                        <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
+                    </StackPane>
+                </HBox>
             </right>
             
             <center>

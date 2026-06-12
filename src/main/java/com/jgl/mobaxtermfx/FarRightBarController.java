@@ -52,7 +52,8 @@ public class FarRightBarController {
 
     @FXML
     protected void openNotice() {
-        // Handle notice click if needed
-        System.out.println("Notice button clicked");
+        if (mainController != null) {
+            mainController.toggleNotificationPanel();
+        }
     }
 }

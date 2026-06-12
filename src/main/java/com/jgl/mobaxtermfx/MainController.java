@@ -1,6 +1,9 @@
 package com.jgl.mobaxtermfx;
 
 import javafx.fxml.FXML;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.VBox;
 import com.jgl.mobaxtermfx.config.AppConstants;
 
 /**
@@ -17,12 +20,14 @@ public class MainController {
     @FXML private FarRightBarController farRightBarController;
     @FXML private CommandEditorController commandEditorController;
 
-    @FXML private javafx.scene.control.SplitPane verticalSplitPane;
-    @FXML private javafx.scene.control.SplitPane mainSplitPane;
+    @FXML private SplitPane verticalSplitPane;
+    @FXML private SplitPane mainSplitPane;
+    @FXML private VBox notificationPanel;
+    @FXML private NotificationPanelController notificationPanelController;
 
-    private final javafx.scene.control.ToggleGroup sidebarToggleGroup = new javafx.scene.control.ToggleGroup();
+    private ToggleGroup sidebarToggleGroup;
 
-    public javafx.scene.control.ToggleGroup getSidebarToggleGroup() {
+    public ToggleGroup getSidebarToggleGroup() {
         return sidebarToggleGroup;
     }
 
@@ -30,6 +35,8 @@ public class MainController {
      */
     @FXML
     public void initialize() {
+        sidebarToggleGroup = new ToggleGroup();
+
         if (topBarController != null) topBarController.init(this);
         if (folderTabBarController != null) folderTabBarController.init(this);
         if (farLeftBarController != null) farLeftBarController.init(this);
@@ -38,6 +45,29 @@ public class MainController {
         if (farRightBarController != null) farRightBarController.init(this);
         if (commandEditorController != null) commandEditorController.init(this);
         
+        if (notificationPanelController != null) {
+            notificationPanelController.init();
+            
+            // Add some dummy notifications for demonstration
+            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
+                "Build completed successfully in 149 ms", "16:29", com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
+            ));
+            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
+                "Pushed 1 commit to origin/JediTerm", null, "16:26", "Create pull request", () -> System.out.println("Create PR clicked"), com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
+            ));
+            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
+                "3 files committed", "优化UI", "16:26", "Edit Commit Message...", () -> System.out.println("Edit clicked"), com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
+            ));
+            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
+                "Commit and push checks failed", "2 warnings", "16:19", "Review code analysis", () -> System.out.println("Review clicked"), com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.ERROR
+            ));
+        }
+
+        // Show welcome content by default
+        if (terminalAreaController != null) {
+            terminalAreaController.showWelcome();
+        }
+
         // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
         if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
             javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().get(0), false);
@@ -140,6 +170,14 @@ public class MainController {
                 lastDividerPosition = dividers[0];
             }
             verticalSplitPane.getItems().remove(cmdRoot);
+        }
+    }
+
+    public void toggleNotificationPanel() {
+        if (notificationPanel != null) {
+            boolean isVisible = notificationPanel.isVisible();
+            notificationPanel.setVisible(!isVisible);
+            notificationPanel.setManaged(!isVisible);
         }
     }
 }

@@ -145,6 +145,13 @@ public class TerminalAreaController {
         return terminalTabPane;
     }
     
+    public void showWelcome() {
+        if (terminalTabPane.getTabs().isEmpty()) {
+            welcomeView.setVisible(true);
+            terminalAreaView.setVisible(false);
+        }
+    }
+    
     private void scrollToButton(ToggleButton btn) {
         javafx.application.Platform.runLater(() -> {
             if (customTabScrollPane.getViewportBounds() == null) return;

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.NotificationPanelController"
+      styleClass="notification-panel" prefWidth="350" minWidth="350" maxWidth="350"
+      BorderPane.alignment="CENTER">
+    
+    <!-- 顶部标题 -->
+    <HBox alignment="CENTER_LEFT" styleClass="notification-header">
+        <padding>
+            <Insets top="15" right="15" bottom="10" left="15"/>
+        </padding>
+        <Label text="Notifications" styleClass="notification-title"/>
+    </HBox>
+    
+    <!-- 子标题工具栏 -->
+    <HBox alignment="CENTER_LEFT" styleClass="notification-sub-header">
+        <padding>
+            <Insets top="5" right="15" bottom="10" left="15"/>
+        </padding>
+        <Label text="Timeline" styleClass="notification-timeline-label" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Label text="Clear all" styleClass="notification-clear-all" onMouseClicked="#clearAll" />
+    </HBox>
+    
+    <!-- 通知列表 -->
+    <ScrollPane fitToWidth="true" styleClass="notification-scroll-pane" VBox.vgrow="ALWAYS">
+        <VBox fx:id="notificationList" spacing="10" styleClass="notification-list">
+            <padding>
+                <Insets top="10" right="15" bottom="10" left="15"/>
+            </padding>
+            <!-- 动态添加的内容将放置在此处 -->
+        </VBox>
+    </ScrollPane>
+
+</VBox>
