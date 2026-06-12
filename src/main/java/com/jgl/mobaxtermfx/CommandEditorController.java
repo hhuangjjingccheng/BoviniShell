@@ -417,13 +417,21 @@ public class CommandEditorController {
     }
 
     public void setCommandEditorVisible(boolean visible) {
-        if (rootPane != null) {
-            rootPane.setVisible(visible);
-            rootPane.setManaged(visible);
+        if (mainController != null) {
+            mainController.toggleCommandEditorVisibility(visible);
         }
     }
 
     public boolean isCommandEditorVisible() {
-        return rootPane != null && rootPane.isVisible();
+        if (mainController != null) {
+            // Check if the verticalSplitPane contains our rootPane
+            // However, to keep it simple, we can check if it has a parent
+            return rootPane != null && rootPane.getParent() != null;
+        }
+        return false;
+    }
+
+    public SplitPane getRootPane() {
+        return rootPane;
     }
 }

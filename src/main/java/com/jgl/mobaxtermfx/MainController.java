@@ -17,17 +17,16 @@ public class MainController {
     @FXML private FarRightBarController farRightBarController;
     @FXML private CommandEditorController commandEditorController;
 
+    @FXML private javafx.scene.control.SplitPane verticalSplitPane;
+    @FXML private javafx.scene.control.SplitPane mainSplitPane;
+
     private final javafx.scene.control.ToggleGroup sidebarToggleGroup = new javafx.scene.control.ToggleGroup();
 
     public javafx.scene.control.ToggleGroup getSidebarToggleGroup() {
         return sidebarToggleGroup;
     }
 
-    @FXML private javafx.scene.control.SplitPane mainSplitPane;
-
     /**
-     * FXML 加载完成后的自动初始化回调。
-     * 在此方法中将自身 (this) 注入到所有子控制器中，建立起双向通讯。
      */
     @FXML
     public void initialize() {
@@ -120,5 +119,18 @@ public class MainController {
 
     public CommandEditorController getCommandEditorController() {
         return commandEditorController;
+    }
+
+    public void toggleCommandEditorVisibility(boolean visible) {
+        if (verticalSplitPane == null || commandEditorController == null) return;
+        
+        javafx.scene.control.SplitPane cmdRoot = commandEditorController.getRootPane();
+        if (visible) {
+            if (!verticalSplitPane.getItems().contains(cmdRoot)) {
+                verticalSplitPane.getItems().add(cmdRoot);
+            }
+        } else {
+            verticalSplitPane.getItems().remove(cmdRoot);
+        }
     }
 }
