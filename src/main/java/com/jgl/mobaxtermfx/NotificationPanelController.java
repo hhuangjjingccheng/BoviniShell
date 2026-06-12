@@ -45,6 +45,7 @@ public class NotificationPanelController {
         
         // Title
         Label titleLabel = new Label(item.getTitle());
+        titleLabel.setWrapText(true);
         titleLabel.getStyleClass().add("notification-item-title");
         
         // Spacer
@@ -54,6 +55,7 @@ public class NotificationPanelController {
         // Time
         Label timeLabel = new Label(item.getTime());
         timeLabel.getStyleClass().add("notification-item-time");
+        timeLabel.setMinWidth(Region.USE_PREF_SIZE);
         
         topHBox.getChildren().addAll(icon, titleLabel, spacer, timeLabel);
         itemContainer.getChildren().add(topHBox);
