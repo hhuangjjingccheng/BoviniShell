@@ -117,7 +117,7 @@ public class MobaxtermFXApplication extends Application {
     public static Scene createMainScene() throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/main-layout.fxml"));
         fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
-        Scene scene = new Scene(fxmlLoader.load(), 800, 600);
+        Scene scene = new Scene(fxmlLoader.load(), 1000, 800);
         
         java.net.URL cssUrl = MobaxtermFXApplication.class.getResource("/styles.css");
         if (cssUrl != null) {
