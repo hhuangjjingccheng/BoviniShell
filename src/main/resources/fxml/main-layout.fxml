@@ -37,7 +37,7 @@
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为命令编辑器 -->
                     <SplitPane orientation="VERTICAL" dividerPositions="0.7">
                     <!-- SplitPane for Explorer and Terminal Area -->
-                    <SplitPane fx:id="mainSplitPane" dividerPositions="0.25">
+                    <SplitPane fx:id="mainSplitPane" dividerPositions="0.2">
                         <!-- Region 4: Explorer Panel -->
                         <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
                         
