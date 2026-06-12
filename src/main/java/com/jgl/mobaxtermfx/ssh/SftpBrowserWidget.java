@@ -142,7 +142,11 @@ public class SftpBrowserWidget extends VBox {
     @FXML
     private void initialize() {
         // ======================= 1. 初始化列表列渲染逻辑 =======================
-        
+
+        // 约束列宽策略：所有列宽之和等于表格可见宽度，消除横向滚动条
+        // 注意：JavaFX 21 中此属性无法在 FXML 中以字符串赋值，必须在 Java 代码中设置
+        fileTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
         // 文件名列绑定完整的 DirEntry 对象，依靠 CellFactory 进行自定义单元格渲染（包含图标和文本）
         nameCol.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
         nameCol.setCellFactory(col -> new TableCell<>() {
