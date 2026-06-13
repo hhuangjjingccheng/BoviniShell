@@ -10,6 +10,7 @@ public class FarRightBarController {
 
     @FXML private ToggleButton keyManagerBtn;
     @FXML private ToggleButton noticeBtn;
+    @FXML private javafx.scene.control.Button settingsBtn;
 
     public void init(MainController mainController) {
         this.mainController = mainController;
@@ -29,6 +30,21 @@ public class FarRightBarController {
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
             noticeBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        }
+
+        if (settingsBtn != null) {
+            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData settingsIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/setting.svg");
+            javafx.scene.Node settingsIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(settingsIconData, "#7a7a7a", 22);
+            settingsBtn.setGraphic(settingsIcon);
+            settingsBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            settingsBtn.setMaxWidth(Double.MAX_VALUE);
+        }
+    }
+
+    @FXML
+    protected void onSettingsClick() {
+        if (mainController != null && mainController.getTopBarController() != null) {
+            mainController.getTopBarController().onSettingsClick();
         }
     }
 

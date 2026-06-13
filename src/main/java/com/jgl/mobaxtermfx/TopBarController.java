@@ -345,7 +345,7 @@ public class TopBarController {
      * 负责弹出系统级配置窗口（如多语言切换等），并处理重启刷新逻辑。
      */
     @FXML
-    protected void onSettingsClick() {
+    public void onSettingsClick() {
         Dialog<String> dialog = new Dialog<>();
         dialog.setTitle(BUNDLE.getString("index.settings.title"));
         dialog.setHeaderText(BUNDLE.getString("index.settings.header"));

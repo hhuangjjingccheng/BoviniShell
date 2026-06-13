@@ -23,4 +23,14 @@
             <Tooltip text="Key Manager"/>
         </tooltip>
     </ToggleButton>
+
+    <!-- 占位符，将下面的图标推至底部 -->
+    <javafx.scene.layout.Region VBox.vgrow="ALWAYS" />
+
+    <!-- 设置图标 -->
+    <javafx.scene.control.Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
+        <tooltip>
+            <Tooltip text="Settings &amp; Language"/>
+        </tooltip>
+    </javafx.scene.control.Button>
 </VBox>
