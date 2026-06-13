@@ -10,6 +10,7 @@ public class FarRightBarController {
 
     @FXML private ToggleButton keyManagerBtn;
     @FXML private ToggleButton noticeBtn;
+    @FXML private ToggleButton systemInfoBtn;
     @FXML private javafx.scene.control.Button settingsBtn;
 
     public void init(MainController mainController) {
@@ -30,6 +31,15 @@ public class FarRightBarController {
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
             noticeBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        }
+        
+        if (systemInfoBtn != null) {
+            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData sysIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/boxicons--computer.svg");
+            javafx.scene.Node sysIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(sysIconData, "#7a7a7a", 22);
+            systemInfoBtn.setGraphic(sysIcon);
+            systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
+            systemInfoBtn.setToggleGroup(mainController.getSidebarToggleGroup());
         }
 
         if (settingsBtn != null) {
@@ -58,6 +68,13 @@ public class FarRightBarController {
     protected void openNotice() {
         if (mainController != null) {
             mainController.toggleNotificationPanel();
+        }
+    }
+    
+    @FXML
+    protected void openSystemInfo() {
+        if (mainController != null) {
+            mainController.toggleSystemInfoPanel();
         }
     }
 }

@@ -655,3 +655,49 @@
     -fx-underline: true;
 }
 
+
+/* ========================================================================= */
+/* System Info Panel Styles                                                  */
+/* ========================================================================= */
+
+.system-info-panel {
+    -fx-background-color: #fafafa;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 0 0 1px;
+}
+
+.system-progress-bar {
+    -fx-accent: #5bc0de;
+    -fx-control-inner-background: #e6e6e6;
+    -fx-border-color: transparent;
+    -fx-background-color: #e6e6e6;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
+    -fx-padding: 0;
+}
+
+.system-progress-bar .bar {
+    -fx-background-color: -fx-accent;
+    -fx-background-radius: 4px;
+    -fx-padding: 3px;
+}
+
+/* Custom colors for Memory and Swap */
+#memProgress { -fx-accent: #f0ad4e; }
+#swapProgress { -fx-accent: #d9534f; }
+
+.system-table {
+    -fx-background-color: white;
+    -fx-border-color: #e0e0e0;
+    -fx-font-size: 11px;
+}
+
+.system-table .column-header-background {
+    -fx-background-color: #f5f5f5;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.system-table .table-row-cell {
+    -fx-cell-size: 20px;
+}

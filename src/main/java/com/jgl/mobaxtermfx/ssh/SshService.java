@@ -97,6 +97,19 @@ public class SshService {
     }
 
     /**
+     * 同步执行一条远程 Bash 命令，并返回执行结果字符串。
+     * @param command 要执行的命令
+     * @return 远端执行的输出字符串
+     * @throws IOException 如果网络异常或命令执行失败
+     */
+    public String executeRemoteCommand(String command) throws IOException {
+        if (session == null || session.isClosed()) {
+            throw new IOException("SSH Session is not active.");
+        }
+        return session.executeRemoteCommand(command);
+    }
+
+    /**
      * 安全断开连接并释放所有底层网络资源。
      */
     public void disconnect() {

@@ -24,6 +24,13 @@
         </tooltip>
     </ToggleButton>
 
+    <!-- 系统信息图标 -->
+    <ToggleButton fx:id="systemInfoBtn" styleClass="sidebar-btn" onAction="#openSystemInfo">
+        <tooltip>
+            <Tooltip text="System Info"/>
+        </tooltip>
+    </ToggleButton>
+
     <!-- 占位符，将下面的图标推至底部 -->
     <javafx.scene.layout.Region VBox.vgrow="ALWAYS" />
 

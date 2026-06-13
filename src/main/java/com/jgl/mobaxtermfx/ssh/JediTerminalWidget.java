@@ -142,4 +142,12 @@ public class JediTerminalWidget extends StackPane {
             }
         }
     }
+
+    public SshService getSshService() {
+        return sshService;
+    }
+
+    public SessionConfig getSessionConfig() {
+        return config;
+    }
 }

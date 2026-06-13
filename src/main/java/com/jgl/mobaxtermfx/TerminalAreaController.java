@@ -423,4 +423,20 @@ public class TerminalAreaController {
             }
         }
     }
+
+    public com.jgl.mobaxtermfx.ssh.SshService getCurrentSshService() {
+        Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+        if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.mobaxtermfx.ssh.JediTerminalWidget) {
+            return ((com.jgl.mobaxtermfx.ssh.JediTerminalWidget) selectedTab.getContent()).getSshService();
+        }
+        return null;
+    }
+
+    public String getCurrentIp() {
+        Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+        if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.mobaxtermfx.ssh.JediTerminalWidget) {
+            return ((com.jgl.mobaxtermfx.ssh.JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
+        }
+        return null;
+    }
 }

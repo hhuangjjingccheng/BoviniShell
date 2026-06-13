@@ -25,6 +25,8 @@ public class MainController {
     @FXML private SplitPane mainSplitPane;
     @FXML private VBox notificationPanel;
     @FXML private NotificationPanelController notificationPanelController;
+    @FXML private VBox systemInfoPanel;
+    @FXML private SystemInfoPanelController systemInfoPanelController;
 
     private ToggleGroup sidebarToggleGroup;
 
@@ -64,9 +66,23 @@ public class MainController {
             ));
         }
 
+        if (systemInfoPanelController != null) {
+            systemInfoPanelController.init();
+        }
+
         // Show welcome content by default
         if (terminalAreaController != null) {
             terminalAreaController.showWelcome();
+        }
+
+        // Initially hide right side panels
+        if (horizontalSplitPane != null) {
+            if (notificationPanel != null) {
+                horizontalSplitPane.getItems().remove(notificationPanel);
+            }
+            if (systemInfoPanel != null) {
+                horizontalSplitPane.getItems().remove(systemInfoPanel);
+            }
         }
 
         // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
@@ -195,6 +211,35 @@ public class MainController {
             // Show it
             horizontalSplitPane.getItems().add(notificationPanel);
             horizontalSplitPane.setDividerPositions(lastNotificationDividerPosition);
+        }
+    }
+
+    private double lastSystemInfoDividerPosition = 0.8;
+
+    public void toggleSystemInfoPanel() {
+        if (horizontalSplitPane == null || systemInfoPanel == null) return;
+        
+        if (horizontalSplitPane.getItems().contains(systemInfoPanel)) {
+            // Hide it
+            double[] dividers = horizontalSplitPane.getDividerPositions();
+            if (dividers.length > 0) {
+                lastSystemInfoDividerPosition = dividers[dividers.length - 1];
+            }
+            horizontalSplitPane.getItems().remove(systemInfoPanel);
+            systemInfoPanelController.stopMonitoring();
+        } else {
+            // Show it
+            horizontalSplitPane.getItems().add(systemInfoPanel);
+            horizontalSplitPane.setDividerPositions(lastSystemInfoDividerPosition);
+            
+            // If there's an active SSH session, start monitoring
+            if (terminalAreaController != null) {
+                com.jgl.mobaxtermfx.ssh.SshService ssh = terminalAreaController.getCurrentSshService();
+                String ip = terminalAreaController.getCurrentIp();
+                if (ssh != null && ip != null) {
+                    systemInfoPanelController.startMonitoring(ssh, ip);
+                }
+            }
         }
     }
 }
