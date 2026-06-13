@@ -33,4 +33,15 @@ public class KeyConfig {
     public String toString() {
         return name;
     }
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private transient javafx.beans.property.BooleanProperty selectedProperty;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public javafx.beans.property.BooleanProperty selectedProperty() {
+        if (selectedProperty == null) {
+            selectedProperty = new javafx.beans.property.SimpleBooleanProperty(false);
+        }
+        return selectedProperty;
+    }
 }

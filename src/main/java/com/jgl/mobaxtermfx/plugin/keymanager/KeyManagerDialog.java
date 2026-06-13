@@ -49,7 +49,14 @@ public class KeyManagerDialog {
         TableView<KeyConfig> keyTableView = new TableView<>();
         keyTableView.setPrefHeight(200);
         keyTableView.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        keyTableView.setEditable(true);
         keyTableView.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+
+        TableColumn<KeyConfig, Boolean> selectCol = new TableColumn<>("");
+        selectCol.setPrefWidth(40);
+        selectCol.setCellValueFactory(data -> data.getValue().selectedProperty());
+        selectCol.setCellFactory(javafx.scene.control.cell.CheckBoxTableCell.forTableColumn(selectCol));
+        selectCol.setSortable(false);
 
         TableColumn<KeyConfig, String> nameCol = new TableColumn<>(BUNDLE.getString("keymanager.col.name"));
         nameCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getName()));
@@ -59,7 +66,7 @@ public class KeyManagerDialog {
         pathCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getPath()));
         pathCol.setPrefWidth(350);
 
-        keyTableView.getColumns().addAll(nameCol, pathCol);
+        keyTableView.getColumns().addAll(selectCol, nameCol, pathCol);
         
         TextArea pubKeyArea = new TextArea();
         pubKeyArea.setEditable(false);
@@ -67,9 +74,18 @@ public class KeyManagerDialog {
         pubKeyArea.setPrefRowCount(4);
         pubKeyArea.setPromptText(BUNDLE.getString("keymanager.prompt.public_key"));
 
+        javafx.collections.ObservableList<KeyConfig> items = FXCollections.observableArrayList(
+            param -> new javafx.beans.Observable[]{param.selectedProperty()}
+        );
+        keyTableView.setItems(items);
+
         Runnable refreshList = () -> {
             List<KeyConfig> keys = AppConfigManager.loadConfig().getImportedKeys();
-            keyTableView.setItems(FXCollections.observableArrayList(keys));
+            // Reset selected property when refreshing
+            for (KeyConfig key : keys) {
+                key.selectedProperty().set(false);
+            }
+            items.setAll(keys);
         };
         
         // 监听选中项变化，动态显示公钥内容
@@ -121,16 +137,22 @@ public class KeyManagerDialog {
         });
 
         Button removeBtn = new Button(BUNDLE.getString("keymanager.btn.remove"));
-        removeBtn.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(keyTableView.getSelectionModel().getSelectedItems()));
+        removeBtn.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+            () -> items.stream().noneMatch(k -> k.selectedProperty().get()),
+            items
+        ));
         removeBtn.setOnAction(e -> {
-            java.util.List<KeyConfig> selected = new java.util.ArrayList<>(keyTableView.getSelectionModel().getSelectedItems());
-            if (!selected.isEmpty()) {
+            java.util.List<KeyConfig> toRemove = items.stream()
+                    .filter(k -> k.selectedProperty().get())
+                    .collect(java.util.stream.Collectors.toList());
+            if (!toRemove.isEmpty()) {
                 AppConfig config = AppConfigManager.loadConfig();
-                for (KeyConfig k : selected) {
+                for (KeyConfig k : toRemove) {
                     config.getImportedKeys().removeIf(imported -> imported.getPath().equals(k.getPath()));
                 }
                 AppConfigManager.saveConfig(config);
                 refreshList.run();
+                pubKeyArea.setText("");
             }
         });
 
