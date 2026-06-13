@@ -38,19 +38,24 @@ public class SvgUtils {
                 System.err.println("Cannot find SVG resource: " + resourcePath);
                 return data;
             }
-            Scanner scanner = new Scanner(is, StandardCharsets.UTF_8.name()).useDelimiter("\\A");
-            String content = scanner.hasNext() ? scanner.next() : "";
             
-            String viewBox = extractAttribute(content, "viewBox=\"");
-            if (viewBox != null) {
-                String[] parts = viewBox.trim().split("\\s+(?=[0-9])|(?<=[0-9])\\s+");
+            javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            factory.setValidating(false);
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            javax.xml.parsers.DocumentBuilder builder = factory.newDocumentBuilder();
+            org.w3c.dom.Document document = builder.parse(is);
+            
+            org.w3c.dom.Element svgElement = document.getDocumentElement();
+            String viewBox = svgElement.getAttribute("viewBox");
+            if (viewBox != null && !viewBox.isEmpty()) {
+                String[] parts = viewBox.trim().split("\\s+");
                 if (parts.length >= 4) {
                     try {
                         data.originalWidth = Double.parseDouble(parts[2]);
                         data.originalHeight = Double.parseDouble(parts[3]);
                     } catch (Exception ignored) {}
                 } else {
-                    String[] commaParts = viewBox.trim().split(" ");
+                    String[] commaParts = viewBox.trim().split(",");
                     if (commaParts.length >= 4) {
                         try {
                             data.originalWidth = Double.parseDouble(commaParts[2]);
@@ -60,37 +65,63 @@ public class SvgUtils {
                 }
             }
             
-            int idx = 0;
-            while (true) {
-                idx = content.indexOf("<path", idx);
-                if (idx == -1) break;
-                int endIdx = content.indexOf("/>", idx);
-                if (endIdx == -1) endIdx = content.indexOf(">", idx);
-                if (endIdx == -1) break;
-                String pathStr = content.substring(idx, endIdx);
-                
-                String d = extractAttribute(pathStr, "d=\"");
-                String fill = extractAttribute(pathStr, "fill=\"");
-                String stroke = extractAttribute(pathStr, "stroke=\"");
-                String strokeWidth = extractAttribute(pathStr, "stroke-width=\"");
-                if (d != null) {
-                    data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
-                }
-                idx = endIdx;
-            }
+            parseNode(svgElement, data, null, null, null);
+            
         } catch (Exception e) {
             e.printStackTrace();
         }
         return data;
     }
 
-    private static String extractAttribute(String tag, String attrPrefix) {
-        int start = tag.indexOf(attrPrefix);
-        if (start == -1) return null;
-        start += attrPrefix.length();
-        int end = tag.indexOf("\"", start);
-        if (end == -1) return null;
-        return tag.substring(start, end);
+    private static void parseNode(org.w3c.dom.Node node, SvgIconData data, String parentFill, String parentStroke, String parentStrokeWidth) {
+        if (node.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE) {
+            org.w3c.dom.Element el = (org.w3c.dom.Element) node;
+            
+            String fill = el.hasAttribute("fill") ? el.getAttribute("fill") : parentFill;
+            String stroke = el.hasAttribute("stroke") ? el.getAttribute("stroke") : parentStroke;
+            String strokeWidth = el.hasAttribute("stroke-width") ? el.getAttribute("stroke-width") : parentStrokeWidth;
+            
+            String nodeName = el.getNodeName().toLowerCase();
+            if ("path".equals(nodeName)) {
+                String d = el.getAttribute("d");
+                if (d != null && !d.isEmpty()) {
+                    data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
+                }
+            } else if ("circle".equals(nodeName)) {
+                String cxStr = el.getAttribute("cx");
+                String cyStr = el.getAttribute("cy");
+                String rStr = el.getAttribute("r");
+                if (!cxStr.isEmpty() && !cyStr.isEmpty() && !rStr.isEmpty()) {
+                    try {
+                        double cx = Double.parseDouble(cxStr);
+                        double cy = Double.parseDouble(cyStr);
+                        double r = Double.parseDouble(rStr);
+                        String d = "M " + (cx - r) + "," + cy + " a " + r + "," + r + " 0 1,0 " + (r * 2) + ",0 a " + r + "," + r + " 0 1,0 " + (-r * 2) + ",0";
+                        data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
+                    } catch (Exception ignored) {}
+                }
+            } else if ("rect".equals(nodeName)) {
+                String xStr = el.getAttribute("x");
+                String yStr = el.getAttribute("y");
+                String wStr = el.getAttribute("width");
+                String hStr = el.getAttribute("height");
+                double x = xStr.isEmpty() ? 0 : Double.parseDouble(xStr);
+                double y = yStr.isEmpty() ? 0 : Double.parseDouble(yStr);
+                if (!wStr.isEmpty() && !hStr.isEmpty()) {
+                    try {
+                        double w = Double.parseDouble(wStr);
+                        double h = Double.parseDouble(hStr);
+                        String d = "M " + x + "," + y + " h " + w + " v " + h + " h " + (-w) + " Z";
+                        data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
+                    } catch (Exception ignored) {}
+                }
+            }
+            
+            org.w3c.dom.NodeList children = el.getChildNodes();
+            for (int i = 0; i < children.getLength(); i++) {
+                parseNode(children.item(i), data, fill, stroke, strokeWidth);
+            }
+        }
     }
 
     public static Node createSvgIconNode(SvgIconData data, String defaultColor) {

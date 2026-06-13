@@ -31,4 +31,14 @@
         <!-- 菜单项在 Controller 中被动态填充 -->
     </MenuButton>
 
+    <!-- 占位符，将更多按钮推至最右侧 -->
+    <Region HBox.hgrow="ALWAYS" />
+
+    <!-- 更多操作图标 -->
+    <Button fx:id="moreBtn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px; -fx-cursor: hand;">
+        <tooltip>
+            <Tooltip text="更多" />
+        </tooltip>
+    </Button>
+
 </HBox>

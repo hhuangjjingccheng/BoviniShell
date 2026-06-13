@@ -39,7 +39,7 @@ public class TopBarController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
     @FXML private StackPane topBarIconColumn;
-    @FXML private Button settingsBtn;
+    @FXML private Button moreBtn;
     private MainController mainController;
 
     /**
@@ -50,6 +50,12 @@ public class TopBarController {
         this.mainController = mainController;
         // The AI icon is no longer linked to open the dropdown
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
+
+        if (moreBtn != null) {
+            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData iconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/more-vertical.svg");
+            javafx.scene.Node icon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
+            moreBtn.setGraphic(icon);
+        }
     }
 
     /**
