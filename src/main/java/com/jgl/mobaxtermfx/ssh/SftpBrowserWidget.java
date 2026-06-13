@@ -250,6 +250,17 @@ public class SftpBrowserWidget extends VBox {
             });
             return row;
         });
+
+        // ======================= 2. 绑定核心按钮与输入框事件 =======================
+        
+        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#555555", 14.0));
+        
+        pathField.setOnAction(e -> {
+            String newPath = pathField.getText();
+            if (newPath != null && !newPath.trim().isEmpty()) {
+                loadDirectory(newPath.trim());
+            }
+        });
         // 绑定按钮的长宽一致，使其在自适应高度时保持正方形
         backBtn.prefWidthProperty().bind(backBtn.heightProperty());
         backBtn.minWidthProperty().bind(backBtn.heightProperty());
