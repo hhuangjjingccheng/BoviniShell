@@ -147,6 +147,7 @@ public class SftpBrowserWidget extends VBox {
 
         // 约束列宽策略：恢复为不受限（UNCONSTRAINED），允许横向滚动显示其他列
         fileTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        fileTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
         // 依然将名称列与表格视口宽度绑定，使其默认（初始不滚动时）恰好撑满整个表格宽度
         // 减去 2px 边框误差，使得标题分隔线完全靠右，隐藏其余列的边缘
@@ -249,11 +250,6 @@ public class SftpBrowserWidget extends VBox {
             });
             return row;
         });
-
-        // ======================= 2. 绑定核心按钮与输入框事件 =======================
-        
-        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#555555", 14.0));
-        
         // 绑定按钮的长宽一致，使其在自适应高度时保持正方形
         backBtn.prefWidthProperty().bind(backBtn.heightProperty());
         backBtn.minWidthProperty().bind(backBtn.heightProperty());
@@ -691,5 +687,145 @@ public class SftpBrowserWidget extends VBox {
         sb.append((perms & 0002) != 0 ? 'w' : '-'); // Others Write
         sb.append((perms & 0001) != 0 ? 'x' : '-'); // Others eXecute
         return sb.toString();
+    }
+
+    // =========================================================================
+    // 顶栏按钮交互逻辑
+    // =========================================================================
+
+    public void refresh() {
+        if (sftpClient != null) {
+            loadDirectory(currentPath);
+        }
+    }
+
+    public void uploadAction(javafx.scene.Node anchor) {
+        ContextMenu menu = new ContextMenu();
+        
+        MenuItem fileItem = new MenuItem("上传文件...");
+        fileItem.setOnAction(e -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            List<File> files = fc.showOpenMultipleDialog(this.getScene().getWindow());
+            if (files != null) {
+                for (File file : files) {
+                    uploadFile(file);
+                }
+            }
+        });
+        
+        MenuItem dirItem = new MenuItem("上传文件夹...");
+        dirItem.setOnAction(e -> {
+            javafx.stage.DirectoryChooser dc = new javafx.stage.DirectoryChooser();
+            File dir = dc.showDialog(this.getScene().getWindow());
+            if (dir != null) {
+                uploadFolder(dir, currentPath);
+            }
+        });
+        
+        menu.getItems().addAll(fileItem, dirItem);
+        menu.show(anchor, javafx.geometry.Side.BOTTOM, 0, 0);
+    }
+    
+    private void uploadFolder(File localDir, String remoteBaseDir) {
+        if (sftpClient == null) return;
+        new Thread(() -> {
+            try {
+                uploadFolderSync(localDir, remoteBaseDir);
+                if (remoteBaseDir.equals(currentPath)) {
+                    Platform.runLater(() -> loadDirectory(currentPath));
+                }
+            } catch (Exception e) {
+                Platform.runLater(() -> System.err.println("Upload folder failed: " + e.getMessage()));
+            }
+        }).start();
+    }
+    
+    private void uploadFolderSync(File localDir, String remoteBaseDir) throws Exception {
+        String newRemoteDir = remoteBaseDir + "/" + localDir.getName();
+        try {
+            sftpClient.mkdir(newRemoteDir);
+        } catch (Exception ignored) {} // Ignore if exists
+        
+        File[] children = localDir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (child.isDirectory()) {
+                    uploadFolderSync(child, newRemoteDir);
+                } else {
+                    uploadFileSync(child, newRemoteDir);
+                }
+            }
+        }
+    }
+    
+    private void uploadFileSync(File localFile, String remoteDir) throws Exception {
+        String remotePath = remoteDir + "/" + localFile.getName();
+        try (InputStream in = new FileInputStream(localFile);
+             OutputStream out = sftpClient.write(remotePath)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        }
+    }
+    
+    public void downloadSelectedToDesktop() {
+        if (sftpClient == null) return;
+        List<SftpClient.DirEntry> selectedItems = new ArrayList<>(fileTable.getSelectionModel().getSelectedItems());
+        if (selectedItems.isEmpty()) return;
+
+        File desktopDir = new File(System.getProperty("user.home"), "Desktop");
+        File downloadDir = new File(desktopDir, "FXDownload");
+        if (!downloadDir.exists()) {
+            downloadDir.mkdirs();
+        }
+
+        new Thread(() -> {
+            try {
+                for (SftpClient.DirEntry entry : selectedItems) {
+                    if (entry.getAttributes().isDirectory()) {
+                        downloadFolderSync(entry.getFilename(), currentPath, downloadDir);
+                    } else {
+                        downloadFileSync(entry.getFilename(), currentPath, downloadDir);
+                    }
+                }
+                Platform.runLater(() -> System.out.println("下载成功: " + downloadDir.getAbsolutePath()));
+            } catch (Exception e) {
+                Platform.runLater(() -> System.err.println("下载失败: " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    private void downloadFolderSync(String folderName, String remoteBaseDir, File localBaseDir) throws Exception {
+        String remotePath = remoteBaseDir + "/" + folderName;
+        File localDir = new File(localBaseDir, folderName);
+        if (!localDir.exists()) {
+            localDir.mkdirs();
+        }
+        
+        for (SftpClient.DirEntry child : sftpClient.readDir(remotePath)) {
+            String childName = child.getFilename();
+            if (".".equals(childName) || "..".equals(childName)) continue;
+            
+            if (child.getAttributes().isDirectory()) {
+                downloadFolderSync(childName, remotePath, localDir);
+            } else {
+                downloadFileSync(childName, remotePath, localDir);
+            }
+        }
+    }
+    
+    private void downloadFileSync(String filename, String remoteBaseDir, File localBaseDir) throws Exception {
+        String remotePath = remoteBaseDir + "/" + filename;
+        File localFile = new File(localBaseDir, filename);
+        try (InputStream in = sftpClient.read(remotePath);
+             OutputStream out = new FileOutputStream(localFile)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        }
     }
 }

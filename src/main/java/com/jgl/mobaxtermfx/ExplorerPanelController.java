@@ -62,15 +62,7 @@ public class ExplorerPanelController {
         // Load the terminal icon once
         SvgUtils.SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
         
-        if (sftpRefreshBtn != null) {
-            sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), "#7a7a7a", 16));
-        }
-        if (sftpUploadBtn != null) {
-            sftpUploadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/upload.svg"), "#7a7a7a", 16));
-        }
-        if (sftpDownloadBtn != null) {
-            sftpDownloadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/download.svg"), "#7a7a7a", 16));
-        }
+        initSftpButtons();
         
         // Custom CellFactory to display the icon and the session name
         sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {
@@ -133,9 +125,33 @@ public class ExplorerPanelController {
         sftpView.setVisible(true);
     }
     
+    private SftpBrowserWidget currentSftpWidget;
+    
     public void mountSftp(SftpBrowserWidget sftpWidget) {
+        this.currentSftpWidget = sftpWidget;
         sftpContainer.getChildren().clear();
         VBox.setVgrow(sftpWidget, Priority.ALWAYS);
         sftpContainer.getChildren().add(sftpWidget);
+    }
+    
+    private void initSftpButtons() {
+        if (sftpRefreshBtn != null) {
+            sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), "#7a7a7a", 16));
+            sftpRefreshBtn.setOnAction(e -> {
+                if (currentSftpWidget != null) currentSftpWidget.refresh();
+            });
+        }
+        if (sftpUploadBtn != null) {
+            sftpUploadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/upload.svg"), "#7a7a7a", 16));
+            sftpUploadBtn.setOnAction(e -> {
+                if (currentSftpWidget != null) currentSftpWidget.uploadAction(sftpUploadBtn);
+            });
+        }
+        if (sftpDownloadBtn != null) {
+            sftpDownloadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/download.svg"), "#7a7a7a", 16));
+            sftpDownloadBtn.setOnAction(e -> {
+                if (currentSftpWidget != null) currentSftpWidget.downloadSelectedToDesktop();
+            });
+        }
     }
 }
