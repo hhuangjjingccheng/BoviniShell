@@ -37,7 +37,6 @@ public class KeyManagerDialog {
     public static void show(MainController mainController) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle(BUNDLE.getString("keymanager.title"));
-        dialog.setHeaderText(BUNDLE.getString("keymanager.header"));
 
         ButtonType closeButtonType = new ButtonType(BUNDLE.getString("keymanager.btn.close"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().add(closeButtonType);
@@ -162,7 +161,33 @@ public class KeyManagerDialog {
         HBox btnBox = new HBox(10);
         btnBox.getChildren().addAll(importBtn, generateBtn, copyPubBtn, removeBtn);
 
-        content.getChildren().addAll(new Label(BUNDLE.getString("keymanager.list.imported")), keyTableView, new Label(BUNDLE.getString("keymanager.list.public_key")), pubKeyArea, btnBox);
+        Label importedLabel = new Label(BUNDLE.getString("keymanager.list.imported"));
+        
+        com.jgl.mobaxtermfx.components.ExpandableSearchBox searchBox = new com.jgl.mobaxtermfx.components.ExpandableSearchBox();
+        searchBox.setPromptText("搜索名称...");
+        searchBox.setOnSearch(query -> {
+            List<KeyConfig> allKeys = AppConfigManager.loadConfig().getImportedKeys();
+            if (query == null || query.trim().isEmpty()) {
+                items.setAll(allKeys);
+            } else {
+                String q = query.trim().toLowerCase();
+                items.setAll(allKeys.stream()
+                    .filter(k -> k.getName() != null && k.getName().toLowerCase().contains(q))
+                    .collect(java.util.stream.Collectors.toList()));
+            }
+        });
+        searchBox.setOnCancel(() -> {
+            List<KeyConfig> allKeys = AppConfigManager.loadConfig().getImportedKeys();
+            items.setAll(allKeys);
+        });
+
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+
+        HBox topBox = new HBox(importedLabel, spacer, searchBox);
+        topBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        content.getChildren().addAll(topBox, keyTableView, new Label(BUNDLE.getString("keymanager.list.public_key")), pubKeyArea, btnBox);
 
         dialog.getDialogPane().setContent(content);
         dialog.showAndWait();
