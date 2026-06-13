@@ -28,6 +28,10 @@ public class ExplorerPanelController {
     @FXML private TreeView<SessionConfig> sessionTreeView;
     @FXML private VBox sftpContainer;
     
+    @FXML private javafx.scene.control.Button sftpRefreshBtn;
+    @FXML private javafx.scene.control.Button sftpUploadBtn;
+    @FXML private javafx.scene.control.Button sftpDownloadBtn;
+    
     private MainController mainController;
     @FXML private StackPane rootPane;
 
@@ -57,6 +61,16 @@ public class ExplorerPanelController {
         
         // Load the terminal icon once
         SvgUtils.SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
+        
+        if (sftpRefreshBtn != null) {
+            sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), "#7a7a7a", 16));
+        }
+        if (sftpUploadBtn != null) {
+            sftpUploadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/upload.svg"), "#7a7a7a", 16));
+        }
+        if (sftpDownloadBtn != null) {
+            sftpDownloadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/download.svg"), "#7a7a7a", 16));
+        }
         
         // Custom CellFactory to display the icon and the session name
         sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {

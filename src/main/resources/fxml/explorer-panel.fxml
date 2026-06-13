@@ -5,6 +5,9 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TreeView?>
 
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.ExplorerPanelController" styleClass="explorer-panel-card">
     <!-- 视图 1：会话树 -->
     <VBox fx:id="sessionsView">
@@ -13,7 +16,13 @@
 
     <!-- 视图 2：SFTP 浏览器容器 -->
     <VBox fx:id="sftpView" visible="false">
-        <Label text="SFTP Files" styleClass="tree-header-label" />
+        <HBox alignment="CENTER_LEFT" style="-fx-padding: 0 5 0 0;" spacing="2">
+            <Label text="SFTP" styleClass="tree-header-label" />
+            <Region HBox.hgrow="ALWAYS" />
+            <javafx.scene.control.Button fx:id="sftpRefreshBtn" styleClass="sidebar-btn" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand;" />
+            <javafx.scene.control.Button fx:id="sftpUploadBtn" styleClass="sidebar-btn" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand;" />
+            <javafx.scene.control.Button fx:id="sftpDownloadBtn" styleClass="sidebar-btn" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand;" />
+        </HBox>
         <!-- SFTP 组件在此动态注入 -->
         <VBox fx:id="sftpContainer" VBox.vgrow="ALWAYS" />
     </VBox>

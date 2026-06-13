@@ -164,6 +164,14 @@ public class SvgUtils {
             group.getChildren().add(p);
         }
         
+        // 添加一个不可见的矩形以强制对齐 viewBox 的尺寸
+        // 解析并生成任何 SVG 的时候，都会在底下额外画一个与 viewBox 尺寸完全一致的完全透明的长方形。
+        // 这样一来，无论里面的图标偏向哪边、占多大，JavaFX 缩放时都能够强制以原始画布（比如 256x256）的长宽边界作为基础来进行等比缩放和绝对居中。
+        javafx.scene.shape.Rectangle viewBoxRect = new javafx.scene.shape.Rectangle(0, 0, data.originalWidth, data.originalHeight);
+        viewBoxRect.setFill(Color.TRANSPARENT);
+        viewBoxRect.setStroke(null);
+        group.getChildren().add(viewBoxRect);
+
         double originalWidth = data.originalWidth;
         double originalHeight = data.originalHeight;
         double scale = targetSize / originalWidth;
