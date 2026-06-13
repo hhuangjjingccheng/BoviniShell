@@ -1,4 +1,4 @@
-package com.jgl.mobaxtermfx;
+package com.jgl.mobaxtermfx.controller;
 
 import com.jgl.mobaxtermfx.model.CommandCategory;
 import com.jgl.mobaxtermfx.model.CommandItem;

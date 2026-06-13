@@ -2,7 +2,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.ScrollPane?>
 
-<ScrollPane fx:id="tabScrollPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FolderTabBarController"
+<ScrollPane fx:id="tabScrollPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.controller.FolderTabBarController"
             vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" styleClass="folder-tab-scroll">
     <HBox fx:id="tabContainer" spacing="0" alignment="CENTER_LEFT" styleClass="folder-tab-container" />
 </ScrollPane>

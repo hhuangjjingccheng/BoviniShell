@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
-import com.jgl.mobaxtermfx.MainController;
+import com.jgl.mobaxtermfx.controller.MainController;
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.KeyConfig;

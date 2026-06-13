@@ -10,7 +10,7 @@
 
 
 <VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.jgl.mobaxtermfx.AddCommandDialogController"
+      fx:controller="com.jgl.mobaxtermfx.controller.AddCommandDialogController"
       spacing="10" style="-fx-padding: 15px; -fx-background-color: #f5f5f5;">
     
     <Label text="名称" />

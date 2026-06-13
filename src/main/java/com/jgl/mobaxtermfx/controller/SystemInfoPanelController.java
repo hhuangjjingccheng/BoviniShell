@@ -1,4 +1,4 @@
-package com.jgl.mobaxtermfx;
+package com.jgl.mobaxtermfx.controller;
 
 import com.jgl.mobaxtermfx.ssh.SshService;
 import javafx.application.Platform;

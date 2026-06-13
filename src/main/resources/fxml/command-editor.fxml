@@ -3,7 +3,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.CommandEditorController">
+<SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.controller.CommandEditorController">
         
     <!-- 左侧区域：命令分类列表 -->
     <VBox fx:id="leftCardPanel" styleClass="card-panel">

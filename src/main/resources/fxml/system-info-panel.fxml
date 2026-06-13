@@ -14,7 +14,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.shape.Circle?>
 
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.SystemInfoPanelController"
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.controller.SystemInfoPanelController"
       styleClass="system-info-panel" prefWidth="280" minWidth="200" maxWidth="400"
       BorderPane.alignment="CENTER" spacing="10">
     <padding>

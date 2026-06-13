@@ -1,4 +1,4 @@
-package com.jgl.mobaxtermfx;
+package com.jgl.mobaxtermfx.controller;
 
 import com.jgl.mobaxtermfx.model.NotificationItem;
 import javafx.fxml.FXML;

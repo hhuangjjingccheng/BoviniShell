@@ -12,7 +12,7 @@
     可见的背景区域通过 CSS -fx-background-insets 缩小，
     这确保了无论实际容器宽度如何，图标都能完美居中。
 -->
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.FarLeftBarController"
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.controller.FarLeftBarController"
       style="-fx-background-color: transparent;">
     <padding>
         <Insets top="5" bottom="8"/>

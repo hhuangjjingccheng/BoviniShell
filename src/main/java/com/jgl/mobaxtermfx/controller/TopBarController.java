@@ -1,4 +1,6 @@
-package com.jgl.mobaxtermfx;
+package com.jgl.mobaxtermfx.controller;
+
+import com.jgl.mobaxtermfx.MobaxtermFXApplication;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -16,6 +18,11 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ListCell;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
 
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;

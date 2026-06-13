@@ -1,4 +1,4 @@
-package com.jgl.mobaxtermfx;
+package com.jgl.mobaxtermfx.controller;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
