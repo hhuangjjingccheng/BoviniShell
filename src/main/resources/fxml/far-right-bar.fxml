@@ -29,6 +29,9 @@
 
     <!-- 设置图标 -->
     <javafx.scene.control.Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
+        <VBox.margin>
+            <Insets bottom="20"/>
+        </VBox.margin>
         <tooltip>
             <Tooltip text="Settings &amp; Language"/>
         </tooltip>
