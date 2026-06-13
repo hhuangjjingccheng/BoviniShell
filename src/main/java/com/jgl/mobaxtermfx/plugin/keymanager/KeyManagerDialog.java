@@ -46,20 +46,20 @@ public class KeyManagerDialog {
         content.setPadding(new Insets(10));
         content.setPrefWidth(550);
 
-        ListView<KeyConfig> keyListView = new ListView<>();
-        keyListView.setPrefHeight(200);
-        // Custom cell factory to show Name and Path clearly
-        keyListView.setCellFactory(param -> new ListCell<KeyConfig>() {
-            @Override
-            protected void updateItem(KeyConfig item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(item.getName() + " (" + item.getPath() + ")");
-                }
-            }
-        });
+        TableView<KeyConfig> keyTableView = new TableView<>();
+        keyTableView.setPrefHeight(200);
+        keyTableView.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        keyTableView.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+
+        TableColumn<KeyConfig, String> nameCol = new TableColumn<>(BUNDLE.getString("keymanager.col.name"));
+        nameCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getName()));
+        nameCol.setPrefWidth(150);
+
+        TableColumn<KeyConfig, String> pathCol = new TableColumn<>(BUNDLE.getString("keymanager.col.path"));
+        pathCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getPath()));
+        pathCol.setPrefWidth(350);
+
+        keyTableView.getColumns().addAll(nameCol, pathCol);
         
         TextArea pubKeyArea = new TextArea();
         pubKeyArea.setEditable(false);
@@ -69,11 +69,11 @@ public class KeyManagerDialog {
 
         Runnable refreshList = () -> {
             List<KeyConfig> keys = AppConfigManager.loadConfig().getImportedKeys();
-            keyListView.setItems(FXCollections.observableArrayList(keys));
+            keyTableView.setItems(FXCollections.observableArrayList(keys));
         };
         
         // 监听选中项变化，动态显示公钥内容
-        keyListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+        keyTableView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 pubKeyArea.setText(KeyManagerService.getPublicKeyContent(new File(newVal.getPath())));
             } else {
@@ -121,11 +121,14 @@ public class KeyManagerDialog {
         });
 
         Button removeBtn = new Button(BUNDLE.getString("keymanager.btn.remove"));
+        removeBtn.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(keyTableView.getSelectionModel().getSelectedItems()));
         removeBtn.setOnAction(e -> {
-            KeyConfig selected = keyListView.getSelectionModel().getSelectedItem();
-            if (selected != null) {
+            java.util.List<KeyConfig> selected = new java.util.ArrayList<>(keyTableView.getSelectionModel().getSelectedItems());
+            if (!selected.isEmpty()) {
                 AppConfig config = AppConfigManager.loadConfig();
-                config.getImportedKeys().removeIf(k -> k.getPath().equals(selected.getPath()));
+                for (KeyConfig k : selected) {
+                    config.getImportedKeys().removeIf(imported -> imported.getPath().equals(k.getPath()));
+                }
                 AppConfigManager.saveConfig(config);
                 refreshList.run();
             }
@@ -137,7 +140,7 @@ public class KeyManagerDialog {
         HBox btnBox = new HBox(10);
         btnBox.getChildren().addAll(importBtn, generateBtn, copyPubBtn, removeBtn);
 
-        content.getChildren().addAll(new Label(BUNDLE.getString("keymanager.list.imported")), keyListView, new Label(BUNDLE.getString("keymanager.list.public_key")), pubKeyArea, btnBox);
+        content.getChildren().addAll(new Label(BUNDLE.getString("keymanager.list.imported")), keyTableView, new Label(BUNDLE.getString("keymanager.list.public_key")), pubKeyArea, btnBox);
 
         dialog.getDialogPane().setContent(content);
         dialog.showAndWait();
