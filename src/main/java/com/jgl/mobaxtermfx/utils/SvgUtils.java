@@ -84,7 +84,7 @@ public class SvgUtils {
             String nodeName = el.getNodeName().toLowerCase();
             if ("path".equals(nodeName)) {
                 String d = el.getAttribute("d");
-                if (d != null && !d.isEmpty()) {
+                if (!d.isEmpty()) {
                     data.paths.add(new SvgPathData(d, fill, stroke, strokeWidth));
                 }
             } else if ("circle".equals(nodeName)) {

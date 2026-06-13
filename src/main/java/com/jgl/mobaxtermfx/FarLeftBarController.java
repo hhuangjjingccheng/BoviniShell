@@ -2,22 +2,9 @@ package com.jgl.mobaxtermfx;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.event.Event;
-import javafx.scene.Scene;
-import javafx.stage.Stage;
-import javafx.fxml.FXMLLoader;
 
-import java.util.List;
-import java.util.Optional;
 import java.util.ResourceBundle;
-import java.util.Locale;
 
-import com.jgl.mobaxtermfx.config.AppConfig;
-import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.AppConstants;
 
 /**
