@@ -59,12 +59,12 @@ public class ExplorerPanelController {
             }
         });
         
-        // Load the terminal icon once
+        // 仅加载一次终端图标
         SvgUtils.SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
         
         initSftpButtons();
         
-        // Custom CellFactory to display the icon and the session name
+        // 自定义 CellFactory 以显示图标和会话名称
         sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {
             @Override
             protected void updateItem(SessionConfig item, boolean empty) {
@@ -74,9 +74,9 @@ public class ExplorerPanelController {
                     setGraphic(null);
                 } else {
                     setText(item.getName());
-                    // Only show icon for actual server nodes (not the root folder node)
+                    // 仅为实际的服务器节点显示图标（根文件夹节点除外）
                     if (getTreeItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
-                        Node icon = SvgUtils.createSvgIconNode(terminalIconData, "#000000"); // default to black
+                        Node icon = SvgUtils.createSvgIconNode(terminalIconData, "#000000"); // 默认为黑色
                         setGraphic(icon);
                     } else {
                         setGraphic(null);

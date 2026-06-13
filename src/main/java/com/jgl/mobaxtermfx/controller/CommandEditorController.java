@@ -55,9 +55,9 @@ public class CommandEditorController {
 
     @FXML
     public void initialize() {
-        // Apply rounded corner clips to both card panels.
-        // JavaFX -fx-background-radius only rounds the node's own background paint;
-        // it does NOT clip children. A Rectangle clip is the only reliable approach.
+        // 为左右卡片面板应用圆角裁剪。
+        // JavaFX 的 -fx-background-radius 仅能圆角化节点自身的背景绘制；
+        // 它并不会裁剪子节点。因此使用 Rectangle 裁剪是唯一可靠的方法。
         applyRoundedClip(leftCardPanel, 16);
         applyRoundedClip(rightCardPanel, 16);
         
@@ -73,7 +73,7 @@ public class CommandEditorController {
             }
         });
 
-        // Horizontal scroll with mouse wheel
+        // 鼠标滚轮水平滚动
         categoryScrollPane.setOnScroll(event -> {
             if (event.getDeltaY() != 0) {
                 double delta = event.getDeltaY() * 3;
@@ -87,7 +87,7 @@ public class CommandEditorController {
             }
         });
 
-        // Initialize dummy data
+        // 初始化测试数据
         CommandCategory defaultCat = new CommandCategory("默认分类");
         defaultCat.getCommands().add(new CommandItem("测试", "echo 'test'", true));
         defaultCat.getCommands().add(new CommandItem("测试1", "echo 'test1'", true));
@@ -107,8 +107,8 @@ public class CommandEditorController {
     }
 
     /**
-     * Full rebuild: clears and recreates all tab buttons.
-     * Call only when NOT in live-search mode to avoid disrupting IME composition.
+     * 完全重建：清空并重新创建所有的选项卡按钮。
+     * 仅在非实时搜索模式下调用，以避免中断输入法（IME）的组合输入。
      */
     private void refreshTabs(String searchQuery) {
         categoryTabContainer.getChildren().clear();
@@ -160,23 +160,21 @@ public class CommandEditorController {
     }
 
     /**
-     * Filters and reorders tab buttons based on the search query.
+     * 根据搜索查询条件对选项卡按钮进行过滤和重新排序。
      *
-     * <p>This method is only called from the debounce callback (300 ms after the user stops
-     * typing), so IME composition is always finished by the time it runs — meaning
-     * {@code setAll()} and reordering are safe to use without disrupting the input method.
+     * <p>该方法仅由防抖回调调用（用户停止输入后 300 毫秒执行），因此执行时输入法的组合已始终完成
+     * —— 这意味着使用 {@code setAll()} 和重新排序是安全的，并且不会中断输入法状态。
      *
      * <ul>
-     *   <li>Empty query: restore original category order at full opacity.</li>
-     *   <li>Non-empty query: matched folders are moved to the front at full opacity;
-     *       unmatched folders follow at 40% opacity.</li>
+     *   <li>空查询：以完全不透明的状态恢复原始分类顺序。</li>
+     *   <li>非空查询：匹配到的文件夹移至最前方并保持完全不透明；未匹配的文件夹随之其后并设为 40% 不透明度。</li>
      * </ul>
      */
     private void filterTabs(String searchQuery) {
         if (categoryTabContainer.getChildren().isEmpty()) return;
 
         if (searchQuery == null || searchQuery.isEmpty()) {
-            // Restore original order and full opacity, scroll back to start
+            // 恢复原始顺序和完全不透明度，并滚动回起点
             List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
             nodes.sort(Comparator.comparingInt(n -> categories.indexOf(n.getUserData())));
             nodes.forEach(n -> n.setOpacity(1.0));
@@ -188,7 +186,7 @@ public class CommandEditorController {
         String query = searchQuery.toLowerCase();
         List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
 
-        // Partition: matched first, then unmatched
+        // 分区：匹配的在前面，不匹配的在后面
         nodes.sort((a, b) -> {
             boolean aMatch = ((CommandCategory) a.getUserData()).getName().toLowerCase().contains(query);
             boolean bMatch = ((CommandCategory) b.getUserData()).getName().toLowerCase().contains(query);
@@ -197,14 +195,14 @@ public class CommandEditorController {
             return 0;
         });
 
-        // Update opacity
+        // 更新不透明度
         nodes.forEach(n -> {
             boolean matches = ((CommandCategory) n.getUserData()).getName().toLowerCase().contains(query);
             n.setOpacity(matches ? 1.0 : 0.4);
         });
 
         categoryTabContainer.getChildren().setAll(nodes);
-        // Scroll to beginning so matched folders (now at front) are immediately visible
+        // 滚动到开头，使匹配的文件夹（现在在前排）立即显示出来
         categoryScrollPane.setHvalue(0);
     }
     
@@ -213,18 +211,18 @@ public class CommandEditorController {
         com.jgl.mobaxtermfx.components.ExpandableSearchBox searchBox = new com.jgl.mobaxtermfx.components.ExpandableSearchBox();
         searchBox.setPromptText("搜索文件夹...");
 
-        // Use lightweight filterTabs during live search — does NOT rebuild the scene graph,
-        // so macOS IME composition is never interrupted.
+        // 实时搜索期间使用轻量级的 filterTabs —— 此举不会重建场景图，
+        // 从而永远不会打断 macOS 输入法的输入组合。
         searchBox.setOnSearch(query -> {
             filterTabs(query);
         });
 
-        // On cancel: restore original order without scene graph rebuild
+        // 取消时：在不重建场景图的情况下恢复原始顺序
         searchBox.setOnCancel(() -> {
             filterTabs(null);
         });
 
-        // On Enter: select best match, then do a full rebuild to reset state cleanly
+        // 按回车时：选择最佳匹配，然后进行完全重建以干净地重置状态
         searchBox.setOnCommit(query -> {
             if (query != null && !query.isEmpty()) {
                 String q = query.toLowerCase();
@@ -322,7 +320,7 @@ public class CommandEditorController {
         
         contextMenu.getItems().addAll(newFolderItem, renameItem, deleteItem, new SeparatorMenuItem(), addCommandItem);
         
-        // Attach context menu to the whole left sidebar
+        // 将上下文菜单附加到整个左侧栏
         categoryScrollPane.setContextMenu(contextMenu);
         commandScrollPane.setContextMenu(contextMenu);
     }
@@ -398,9 +396,8 @@ public class CommandEditorController {
     }
 
     /**
-     * Applies a rounded Rectangle clip to a Region so that child nodes
-     * are properly clipped at the corners. arcSize uses JavaFX units
-     * (arcWidth/arcHeight), so 16 means an 8px visual radius.
+     * 为区域 (Region) 节点应用圆角矩形裁剪，使得其子节点在四个角落能够被正确裁剪。
+     * arcSize 参数使用的是 JavaFX 的计量单位（arcWidth/arcHeight），因此设置为 16 即表示 8 像素的视觉圆角半径。
      */
     private void applyRoundedClip(javafx.scene.layout.Region node, double arcSize) {
         javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
@@ -424,8 +421,8 @@ public class CommandEditorController {
 
     public boolean isCommandEditorVisible() {
         if (mainController != null) {
-            // Check if the verticalSplitPane contains our rootPane
-            // However, to keep it simple, we can check if it has a parent
+            // 检查 verticalSplitPane 是否包含我们的 rootPane
+            // 不过，为了简单起见，我们只需检查它是否有父节点即可
             return rootPane != null && rootPane.getParent() != null;
         }
         return false;

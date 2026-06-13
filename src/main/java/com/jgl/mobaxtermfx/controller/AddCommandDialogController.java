@@ -53,7 +53,7 @@ public class AddCommandDialogController {
     @FXML
     private void handleOk() {
         if (nameField.getText() == null || nameField.getText().trim().isEmpty()) {
-            return; // Could show an error message here
+            return; // 可以在这里显示错误消息
         }
         commandItem = new CommandItem(
             nameField.getText().trim(),

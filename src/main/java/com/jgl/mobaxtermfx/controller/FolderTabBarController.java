@@ -180,7 +180,7 @@ public class FolderTabBarController {
                 btn.setSelected(true);
             }
             
-            // Hover effect
+            // 悬停效果
             btn.setOnMouseEntered(e -> {
                 if (!btn.isSelected()) {
                     btn.setStyle(baseStyle + "-fx-background-color: #ececec; -fx-text-fill: #000000;");

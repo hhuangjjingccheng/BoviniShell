@@ -77,8 +77,8 @@ public class TerminalAreaController {
             welcomeView.setVisible(empty);
             terminalAreaView.setVisible(!empty);
             
-            // Only switch to sessions view if there are genuinely no tabs in the current folder,
-            // avoiding flashes during switchFolder().
+            // 仅在当前文件夹中确实没有标签页时，才切换到会话视图，
+            // 以避免在 switchFolder() 期间出现闪烁。
             if (empty) {
                 List<Tab> currentTabs = folderTabsMap.get(currentFolder);
                 if (currentTabs == null || currentTabs.isEmpty()) {
@@ -278,7 +278,7 @@ public class TerminalAreaController {
         List<Tab> folderTabs = folderTabsMap.get(folderName);
         if (folderTabs != null && !folderTabs.isEmpty()) {
             terminalTabPane.getTabs().addAll(folderTabs);
-            // Optionally select the last active tab or the first one
+            // 可选择选中最后一次激活的标签或第一个标签
             terminalTabPane.getSelectionModel().select(folderTabs.get(0));
         }
     }
@@ -290,7 +290,7 @@ public class TerminalAreaController {
     public void openTerminalTab(SessionConfig config) {
         String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
         
-        // Ensure this folder is added to Top Tabs
+        // 确保将此文件夹添加到顶部标签栏中
         if (mainController.getFolderTabBarController() != null) {
             mainController.getFolderTabBarController().addActiveFolder(folderName);
         }
@@ -371,10 +371,10 @@ public class TerminalAreaController {
         contextMenu.getItems().addAll(duplicateItem, new javafx.scene.control.SeparatorMenuItem(), closeOtherItem, closeAllItem);
         tab.setContextMenu(contextMenu);
         
-        // Pass the sftpBrowser to the ExplorerPanel initially
+        // 在初始化时将 sftpBrowser 传递给 ExplorerPanel
         mainController.getExplorerPanelController().mountSftp(sftpBrowser);
         
-        // The center area just shows the terminal
+        // 中央区域仅显示终端
         tab.setContent(terminal);
         
         tab.setOnClosed(e -> {
@@ -393,12 +393,12 @@ public class TerminalAreaController {
     private void addTabToFolder(String folderName, Tab tab) {
         folderTabsMap.computeIfAbsent(folderName, k -> new ArrayList<>()).add(tab);
         
-        // If we are currently in this folder, show the tab immediately
+        // 如果当前位于此文件夹，则立即显示标签页
         if (folderName.equals(currentFolder)) {
             terminalTabPane.getTabs().add(tab);
             terminalTabPane.getSelectionModel().select(tab);
         } else {
-            // Otherwise automatically switch to this folder
+            // 否则自动切换到此文件夹
             mainController.switchFolder(folderName);
         }
     }
@@ -414,9 +414,9 @@ public class TerminalAreaController {
         if (folderTabs != null) {
             folderTabs.remove(tab);
             
-            // If the tab is closed while we are viewing its folder, 
-            // JavaFX TabPane handles removing it from UI automatically,
-            // but we must check if the folder is now completely empty
+            // 如果我们在查看该文件夹时关闭了标签页，
+            // JavaFX TabPane 会自动处理从 UI 中移除它的操作，
+            // 但是我们必须检查此时该文件夹是否已完全为空
             if (folderTabs.isEmpty()) {
                 folderTabsMap.remove(folderName);
                 mainController.closeFolderIfEmpty(folderName);

@@ -55,7 +55,7 @@ public class TopBarController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
-        // The AI icon is no longer linked to open the dropdown
+        // AI 图标不再关联打开下拉菜单
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
 
         if (moreBtn != null) {
@@ -78,7 +78,7 @@ public class TopBarController {
                 com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
         projectDropdown.getItems().clear();
 
-        // 1. 新建文件夹 和 新建会话
+        // 1. 新建文件夹和新建会话
         Label newFolderIcon = new Label("+");
         newFolderIcon.setStyle("-fx-text-fill: #4b89c9; -fx-font-weight: bold; -fx-padding: 0 8 0 0; -fx-font-size: 14px;");
         Label newFolderLabel = new Label("新建文件夹...");
@@ -101,7 +101,7 @@ public class TopBarController {
 
         projectDropdown.getItems().addAll(newFolderItem, newSessionItem);
 
-        // 2. 已打开的项目 (Open Projects)
+        // 2. 已打开的项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
         Label openProjHeader = new Label("已打开的项目");
         openProjHeader.getStyleClass().add("idea-menu-header");
@@ -114,7 +114,7 @@ public class TopBarController {
 
         projectDropdown.getItems().add(createFolderMenuItem(currentFolder));
 
-        // 3. 除去已打开的全部项目 (Recent/All Projects)
+        // 3. 除去已打开的全部项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
         Label allProjHeader = new Label("全部项目");
         allProjHeader.getStyleClass().add("idea-menu-header");

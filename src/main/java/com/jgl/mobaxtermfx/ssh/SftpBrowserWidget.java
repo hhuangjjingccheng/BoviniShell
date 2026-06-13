@@ -755,7 +755,7 @@ public class SftpBrowserWidget extends VBox {
         String newRemoteDir = remoteBaseDir + "/" + localDir.getName();
         try {
             sftpClient.mkdir(newRemoteDir);
-        } catch (Exception ignored) {} // Ignore if exists
+        } catch (Exception ignored) {} // 如果已存在则忽略
         
         File[] children = localDir.listFiles();
         if (children != null) {

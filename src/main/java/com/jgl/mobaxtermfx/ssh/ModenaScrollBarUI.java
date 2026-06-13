@@ -5,8 +5,8 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 import java.awt.*;
 
 public class ModenaScrollBarUI extends BasicScrollBarUI {
-    private final Color CUSTOM_THUMB_COLOR = new Color(160, 160, 160, 180); // Semi-transparent grey
-    private final Color CUSTOM_TRACK_COLOR = new Color(0, 0, 0, 0); // Transparent track
+    private final Color CUSTOM_THUMB_COLOR = new Color(160, 160, 160, 180); // 半透明灰色
+    private final Color CUSTOM_TRACK_COLOR = new Color(0, 0, 0, 0); // 透明滑道
 
     @Override
     protected void configureScrollBarColors() {
@@ -41,7 +41,7 @@ public class ModenaScrollBarUI extends BasicScrollBarUI {
 
     @Override
     protected void paintTrack(Graphics g, JComponent c, Rectangle trackBounds) {
-        // Transparent track, do nothing
+        // 透明滑道，什么也不做
     }
 
     @Override
@@ -61,13 +61,13 @@ public class ModenaScrollBarUI extends BasicScrollBarUI {
 
         if (scrollbar.getOrientation() == JScrollBar.VERTICAL) {
             width = Math.max(width, 6);
-            height = Math.max(height, 20); // min thumb height
+            height = Math.max(height, 20); // 最小滑块高度
         } else {
             height = Math.max(height, 6);
-            width = Math.max(width, 20); // min thumb width
+            width = Math.max(width, 20); // 最小滑块宽度
         }
 
-        // Center the thumb
+        // 使滑块居中
         int x = (thumbBounds.width - width) / 2;
         int y = (thumbBounds.height - height) / 2;
 

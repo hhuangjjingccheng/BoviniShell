@@ -14,7 +14,7 @@ public class NotificationPanelController {
     private VBox notificationList;
 
     public void init() {
-        // Initialization if needed
+        // 如果需要可在此初始化
     }
 
     @FXML
@@ -29,7 +29,7 @@ public class NotificationPanelController {
         HBox topHBox = new HBox(8);
         topHBox.getStyleClass().add("notification-item-top");
         
-        // Icon
+        // 图标
         Region icon = new Region();
         icon.setMinSize(16, 16);
         icon.setPrefSize(16, 16);
@@ -39,20 +39,20 @@ public class NotificationPanelController {
             icon.setStyle("-fx-background-color: #e53935; -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z';");
         } else if (item.getType() == NotificationItem.NotificationType.WARNING) {
             icon.setStyle("-fx-background-color: #ffb300; -fx-shape: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z';");
-        } else { // INFO
+        } else { // 信息
             icon.setStyle("-fx-background-color: #1e88e5; -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z';");
         }
         
-        // Title
+        // 标题
         Label titleLabel = new Label(item.getTitle());
         titleLabel.setWrapText(true);
         titleLabel.getStyleClass().add("notification-item-title");
         
-        // Spacer
+        // 占位符
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         
-        // Time
+        // 时间
         Label timeLabel = new Label(item.getTime());
         timeLabel.getStyleClass().add("notification-item-time");
         timeLabel.setMinWidth(Region.USE_PREF_SIZE);
@@ -60,7 +60,7 @@ public class NotificationPanelController {
         topHBox.getChildren().addAll(icon, titleLabel, spacer, timeLabel);
         itemContainer.getChildren().add(topHBox);
         
-        // Subtitle and Action Text container (aligned with title, meaning padding left 24)
+        // 副标题和操作文本容器（与标题对齐，这意味着左侧有 24px 的内边距）
         VBox contentBox = new VBox(4);
         contentBox.setStyle("-fx-padding: 0 0 0 24;");
         
@@ -82,6 +82,6 @@ public class NotificationPanelController {
             itemContainer.getChildren().add(contentBox);
         }
         
-        notificationList.getChildren().add(0, itemContainer); // Add to top
+        notificationList.getChildren().add(0, itemContainer); // 添加到顶部
     }
 }

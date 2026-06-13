@@ -55,19 +55,19 @@ public class KeyManagerService {
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "BC");
         KeyPair kp = kpg.generateKeyPair();
 
-        // Write Private Key in OpenSSH format (if OpenSSHKeyPairResourceWriter exists)
-        // Or standard PEM using BouncyCastle
+        // 以 OpenSSH 格式写入私钥（如果存在 OpenSSHKeyPairResourceWriter）
+        // 否则使用 BouncyCastle 的标准 PEM 格式
         try (JcaPEMWriter pemWriter = new JcaPEMWriter(new FileWriter(privFile))) {
             pemWriter.writeObject(kp.getPrivate());
         }
         
-        // Ensure private key permissions (simulated here, Java NIO handles this better)
+        // 确保私钥权限安全（此处为模拟操作，Java NIO 有更好的处理方式）
         privFile.setReadable(false, false);
         privFile.setReadable(true, true);
         privFile.setWritable(false, false);
         privFile.setWritable(true, true);
 
-        // Write Public Key in OpenSSH format
+        // 以 OpenSSH 格式写入公钥
         String pubKeyLine = PublicKeyEntry.toString(kp.getPublic());
         if (comment != null && !comment.isEmpty()) {
             pubKeyLine += " " + comment;

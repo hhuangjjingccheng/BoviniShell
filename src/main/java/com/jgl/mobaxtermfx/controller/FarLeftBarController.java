@@ -26,7 +26,7 @@ public class FarLeftBarController {
     public void init(MainController mainController) {
         this.mainController = mainController;
 
-        // Folder icon — use Region with -fx-shape for perfect centering
+        // 文件夹图标 — 使用带有 -fx-shape 的 Region 以实现完美的居中
         if (folderBtn != null) {
             javafx.scene.layout.Region folderIcon = new javafx.scene.layout.Region();
             folderIcon.setMinSize(18, 14);
@@ -38,12 +38,12 @@ public class FarLeftBarController {
             );
             folderBtn.setGraphic(folderIcon);
             folderBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
-            folderBtn.setMaxWidth(Double.MAX_VALUE); // stretch to fill parent width
+            folderBtn.setMaxWidth(Double.MAX_VALUE); // 拉伸以填满父组件宽度
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
         }
 
-        // Script icon
+        // 脚本图标
         if (scriptBtn != null) {
             javafx.scene.Node scriptIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
                 com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 22.0);
@@ -55,8 +55,8 @@ public class FarLeftBarController {
 
     }
     public void loadFolders() {
-        // Obsolete method, kept empty or removed.
-        // Left empty just in case MainController calls it.
+        // 已废弃的方法，保持为空或移除。
+        // 为防止 MainController 调用，在此处留空。
     }
 
     /**

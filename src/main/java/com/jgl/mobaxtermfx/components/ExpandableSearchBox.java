@@ -14,13 +14,12 @@ import javafx.util.Duration;
 import java.util.function.Consumer;
 
 /**
- * A reusable search box component that expands from an icon button into a TextField.
+ * 一个可复用的搜索框组件，可从图标按钮展开为文本输入框。
  *
- * <p>IME-safe for macOS Chinese pinyin input: after the user picks a Chinese candidate from
- * the floating popup, the leftover ASCII pinyin letters are automatically stripped from the
- * TextField using a {@code Platform.runLater} cleanup pass.
+ * <p>对 macOS 的中文拼音输入法安全：当用户从浮动弹窗中选择中文候选词后，
+ * 遗留的 ASCII 拼音字母会自动通过 {@code Platform.runLater} 清理操作从 TextField 中移除。
  *
- * <p>Usage:
+ * <p>用法:
  * <pre>
  *   ExpandableSearchBox box = new ExpandableSearchBox();
  *   box.setPromptText("搜索...");
@@ -30,7 +29,7 @@ import java.util.function.Consumer;
  */
 public class ExpandableSearchBox extends HBox {
 
-    // ── State ──────────────────────────────────────────────────────────────
+    // ── 状态 ──────────────────────────────────────────────────────────────
     private Button searchBtn;
     private TextField searchField;
 
@@ -40,15 +39,15 @@ public class ExpandableSearchBox extends HBox {
 
     private String promptText = "搜索...";
 
-    /** True while the IME candidate window is open. Used only to suppress debounce. */
+    /** 当输入法候选窗口打开时为 true。仅用于抑制防抖动。 */
     private boolean isComposing = false;
-    /** Caret offset at the moment IME composition started. */
+    /** 开始输入法组合时的光标偏移量。 */
     private int startPositionOfCompose = -1;
 
-    // 300 ms debounce for responsiveness; reset to false if stuck
+    // 300 毫秒防抖动以保证响应性；如果卡住则重置为 false
     private final PauseTransition debounce = new PauseTransition(Duration.millis(300));
 
-    // ── Constructor ────────────────────────────────────────────────────────
+    // ── 构造函数 ────────────────────────────────────────────────────────
 
     public ExpandableSearchBox() {
         setAlignment(Pos.CENTER_RIGHT);
@@ -56,7 +55,7 @@ public class ExpandableSearchBox extends HBox {
         initSearchButton();
     }
 
-    // ── Private helpers ────────────────────────────────────────────────────
+    // ── 私有辅助方法 ────────────────────────────────────────────────────
 
     private void initSearchButton() {
         getChildren().clear();
@@ -84,16 +83,16 @@ public class ExpandableSearchBox extends HBox {
         getChildren().add(searchField);
         searchField.requestFocus();
 
-        // ── IME tracking ───────────────────────────────────────────────────
-        // On macOS "floating popup" pinyin:
-        //   • keystrokes "c","s"… are committed as plain ASCII into the TextField
-        //   • InputMethodEvent fires with composed=["cs"] → we record start position
-        //   • When user picks a candidate, composed=[] + committed="测试"
-        //   • JavaFX appends "测试" → TextField = "cs测试"
-        //   • Platform.runLater strips the ASCII prefix → TextField = "测试"
+        // ── 输入法状态追踪 ───────────────────────────────────────────────────
+        // 在 macOS 的“浮动弹窗”拼音输入法中：
+        //   • 击键 "c","s"… 作为普通 ASCII 被提交到 TextField 中
+        //   • 触发 InputMethodEvent，composed=["cs"] → 我们记录开始位置
+        //   • 当用户选择一个候选词时，composed=[] + committed="测试"
+        //   • JavaFX 附加 "测试" → TextField = "cs测试"
+        //   • Platform.runLater 剥离 ASCII 前缀 → TextField = "测试"
         searchField.addEventFilter(InputMethodEvent.INPUT_METHOD_TEXT_CHANGED, event -> {
             if (!event.getComposed().isEmpty()) {
-                // Composition in progress
+                // 正在组合输入法文本
                 if (!isComposing) {
                     startPositionOfCompose = searchField.getCaretPosition();
                 }
@@ -101,14 +100,14 @@ public class ExpandableSearchBox extends HBox {
                 debounce.stop();
 
             } else {
-                // Composition ended (or never was in IME mode)
+                // 输入法组合结束（或从未处于输入法模式）
                 final String committed = event.getCommitted();
                 final int    saveStart = startPositionOfCompose;
                 isComposing            = false;
                 startPositionOfCompose = -1;
 
                 if (!committed.isEmpty()) {
-                    // Strip leftover pinyin after JavaFX's own handler has inserted committed text
+                    // 在 JavaFX 自身的处理器插入提交文本后剥离遗留的拼音
                     Platform.runLater(() -> {
                         if (searchField == null) return;
                         String text = searchField.getText();
@@ -121,10 +120,10 @@ public class ExpandableSearchBox extends HBox {
                             if (!cleaned.equals(text)) {
                                 searchField.setText(cleaned);
                                 searchField.positionCaret(cleaned.length());
-                                return; // textProperty listener will restart debounce
+                                return; // textProperty 监听器会重启防抖动
                             }
                         }
-                        debounce.playFromStart(); // text was already clean
+                        debounce.playFromStart(); // 文本已经是干净的了
                     });
                 } else {
                     debounce.playFromStart();
@@ -132,14 +131,14 @@ public class ExpandableSearchBox extends HBox {
             }
         });
 
-        // ── Plain-text input debounce ──────────────────────────────────────
+        // ── 纯文本输入防抖动 ──────────────────────────────────────
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!isComposing) {
                 debounce.playFromStart();
             }
         });
 
-        // ── Key bindings ───────────────────────────────────────────────────
+        // ── 快捷键绑定 ───────────────────────────────────────────────────
         searchField.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 debounce.stop();
@@ -162,18 +161,17 @@ public class ExpandableSearchBox extends HBox {
     }
 
     /**
-     * Called when the debounce timer fires. Always invokes onSearch regardless of
-     * isComposing (which might have been left stuck true by an incomplete IME cycle).
-     * Resets isComposing as a safety measure.
+     * 当防抖动定时器触发时调用。无论 isComposing 状态如何（可能被未完成的输入法周期卡住为 true），
+     * 总是调用 onSearch。作为一种安全措施，它会重置 isComposing。
      */
     private void fireSearch() {
-        isComposing = false; // reset in case it got stuck
+        isComposing = false; // 重置以防它卡住
         if (onSearch != null && searchField != null) {
             onSearch.accept(searchField.getText());
         }
     }
 
-    /** Finds the index at which trailing ASCII (pinyin) letters begin in {@code s}. */
+    /** 寻找 {@code s} 中尾随的 ASCII（拼音）字母开始的索引。 */
     private static int findTrailingAsciiStart(String s) {
         int i = s.length();
         while (i > 0) {
@@ -184,7 +182,7 @@ public class ExpandableSearchBox extends HBox {
         return i;
     }
 
-    // ── Lifecycle ──────────────────────────────────────────────────────────
+    // ── 生命周期 ──────────────────────────────────────────────────────────
 
     public void collapse() {
         debounce.stop();
@@ -193,24 +191,24 @@ public class ExpandableSearchBox extends HBox {
         initSearchButton();
     }
 
-    // ── Public API ─────────────────────────────────────────────────────────
+    // ── 公开 API ─────────────────────────────────────────────────────────
 
-    /** Fired (after 300 ms debounce) whenever confirmed search text changes. */
+    /** 只要确认的搜索文本发生更改（经过 300 毫秒防抖后）即触发。 */
     public void setOnSearch(Consumer<String> onSearch) {
         this.onSearch = onSearch;
     }
 
-    /** Fired when the user presses Enter to select the top result. */
+    /** 当用户按回车键选择顶部结果时触发。 */
     public void setOnCommit(Consumer<String> onCommit) {
         this.onCommit = onCommit;
     }
 
-    /** Fired when the user presses Escape to dismiss. */
+    /** 当用户按 Esc 键取消时触发。 */
     public void setOnCancel(Runnable onCancel) {
         this.onCancel = onCancel;
     }
 
-    /** Sets the placeholder text shown in the search field. */
+    /** 设置在搜索框中显示的占位符文本。 */
     public void setPromptText(String prompt) {
         this.promptText = prompt;
         if (searchField != null) searchField.setPromptText(prompt);

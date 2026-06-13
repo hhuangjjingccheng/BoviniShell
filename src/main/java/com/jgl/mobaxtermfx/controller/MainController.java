@@ -51,7 +51,7 @@ public class MainController {
         if (notificationPanelController != null) {
             notificationPanelController.init();
             
-            // Add some dummy notifications for demonstration
+            // 添加一些用于演示的假通知
             notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
                 "Build completed successfully in 149 ms", "16:29", com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
             ));
@@ -70,12 +70,12 @@ public class MainController {
             systemInfoPanelController.init();
         }
 
-        // Show welcome content by default
+        // 默认显示欢迎内容
         if (terminalAreaController != null) {
             terminalAreaController.showWelcome();
         }
 
-        // Initially hide right side panels
+        // 初始隐藏右侧面板
         if (horizontalSplitPane != null) {
             if (notificationPanel != null) {
                 horizontalSplitPane.getItems().remove(notificationPanel);
@@ -90,7 +90,7 @@ public class MainController {
             javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().get(0), false);
         }
 
-        // Hide notification panel by default
+        // 默认隐藏通知面板
         if (horizontalSplitPane != null && notificationPanel != null) {
             horizontalSplitPane.getItems().remove(notificationPanel);
         }
@@ -182,11 +182,11 @@ public class MainController {
         if (visible) {
             if (!verticalSplitPane.getItems().contains(cmdRoot)) {
                 verticalSplitPane.getItems().add(cmdRoot);
-                // Restore the saved divider position
+                // 恢复保存的分割线位置
                 verticalSplitPane.setDividerPositions(lastDividerPosition);
             }
         } else {
-            // Save the current divider position before removing
+            // 移除前保存当前的分割线位置
             double[] dividers = verticalSplitPane.getDividerPositions();
             if (dividers.length > 0) {
                 lastDividerPosition = dividers[0];
@@ -201,14 +201,14 @@ public class MainController {
         if (horizontalSplitPane == null || notificationPanel == null) return;
         
         if (horizontalSplitPane.getItems().contains(notificationPanel)) {
-            // Hide it
+            // 隐藏面板
             double[] dividers = horizontalSplitPane.getDividerPositions();
             if (dividers.length > 0) {
                 lastNotificationDividerPosition = dividers[dividers.length - 1];
             }
             horizontalSplitPane.getItems().remove(notificationPanel);
         } else {
-            // Show it
+            // 显示面板
             horizontalSplitPane.getItems().add(notificationPanel);
             horizontalSplitPane.setDividerPositions(lastNotificationDividerPosition);
         }
@@ -220,7 +220,7 @@ public class MainController {
         if (horizontalSplitPane == null || systemInfoPanel == null) return;
         
         if (horizontalSplitPane.getItems().contains(systemInfoPanel)) {
-            // Hide it
+            // 隐藏面板
             double[] dividers = horizontalSplitPane.getDividerPositions();
             if (dividers.length > 0) {
                 lastSystemInfoDividerPosition = dividers[dividers.length - 1];
@@ -228,11 +228,11 @@ public class MainController {
             horizontalSplitPane.getItems().remove(systemInfoPanel);
             systemInfoPanelController.stopMonitoring();
         } else {
-            // Show it
+            // 显示面板
             horizontalSplitPane.getItems().add(systemInfoPanel);
             horizontalSplitPane.setDividerPositions(lastSystemInfoDividerPosition);
             
-            // If there's an active SSH session, start monitoring
+            // 如果有激活的 SSH 会话，则开始监控
             if (terminalAreaController != null) {
                 com.jgl.mobaxtermfx.ssh.SshService ssh = terminalAreaController.getCurrentSshService();
                 String ip = terminalAreaController.getCurrentIp();

@@ -60,7 +60,7 @@ public class FarRightBarController {
 
     @FXML
     protected void openKeyManager() {
-        // We will open the Key Manager dialog here
+        // 我们将在此处打开密钥管理器对话框
         com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialog.show(mainController);
     }
 

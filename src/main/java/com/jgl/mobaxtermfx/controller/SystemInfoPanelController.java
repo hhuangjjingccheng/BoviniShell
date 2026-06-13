@@ -58,7 +58,7 @@ public class SystemInfoPanelController {
     private ScheduledExecutorService scheduler;
     private String currentIp;
     
-    // For calculating network speed
+    // 用于计算网络速度
     private long lastRxBytes = -1;
     private long lastTxBytes = -1;
     private long lastNetTime = -1;
@@ -68,7 +68,7 @@ public class SystemInfoPanelController {
         cpuCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCpu()));
         cmdCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCmd()));
 
-        // Make table constrained to avoid horizontal scrollbar if possible
+        // 尽可能限制表格宽度，避免出现水平滚动条
         processTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -92,7 +92,7 @@ public class SystemInfoPanelController {
             return t;
         });
 
-        // Run every 3 seconds
+        // 每 3 秒运行一次
         scheduler.scheduleAtFixedRate(this::fetchSystemInfo, 0, 3, TimeUnit.SECONDS);
     }
 
@@ -117,7 +117,7 @@ public class SystemInfoPanelController {
     private void fetchSystemInfo() {
         if (currentSshService == null) return;
         try {
-            // A combined script to fetch: Uptime, Load, free (mem/swap), cpu usage, top processes, network
+            // 组合脚本用于获取：运行时间，负载，空闲情况 (mem/swap)，CPU 使用率，热门进程，网络
             String script = 
                 "cat /proc/uptime; echo '---'; " +
                 "cat /proc/loadavg; echo '---'; " +
@@ -141,20 +141,20 @@ public class SystemInfoPanelController {
 
         Platform.runLater(() -> {
             try {
-                // 1. Uptime (e.g. 12345.67 23456.78)
+                // 1. 运行时间 (例如 12345.67 23456.78)
                 String[] uptimeTokens = parts[0].trim().split("\\s+");
                 if (uptimeTokens.length > 0) {
                     double uptimeSec = Double.parseDouble(uptimeTokens[0]);
                     uptimeLabel.setText(formatUptime(uptimeSec));
                 }
 
-                // 2. Load
+                // 2. 负载
                 String[] loadTokens = parts[1].trim().split("\\s+");
                 if (loadTokens.length >= 3) {
                     loadLabel.setText(loadTokens[0] + " " + loadTokens[1] + " " + loadTokens[2]);
                 }
 
-                // 3. Free (Mem/Swap)
+                // 3. 空闲情况 (Mem/Swap)
                 String[] freeLines = parts[2].trim().split("\\n");
                 for (String line : freeLines) {
                     String[] tokens = line.trim().split("\\s+");
@@ -171,7 +171,7 @@ public class SystemInfoPanelController {
                     }
                 }
 
-                // 4. CPU stat
+                // 4. CPU 状态
                 // cpu  user nice system idle iowait irq softirq steal guest guest_nice
                 String[] cpuTokens = parts[3].trim().split("\\s+");
                 if (cpuTokens.length >= 8) {
@@ -185,11 +185,11 @@ public class SystemInfoPanelController {
 
                     long idleAll = idle + iowait;
                     long systemAll = system + irq + softirq;
-                    long virtualAll = 0; // ignore guest for simplicity
+                    long virtualAll = 0; // 为简便起见，忽略 guest 进程
                     long total = user + nice + systemAll + idleAll + virtualAll;
                     long used = total - idleAll;
 
-                    // calculate delta
+                    // 计算增量
                     if (lastCpuTotal > 0) {
                         long totalDiff = total - lastCpuTotal;
                         long usedDiff = used - lastCpuUsed;
@@ -203,7 +203,7 @@ public class SystemInfoPanelController {
                     lastCpuUsed = used;
                 }
 
-                // 5. Processes
+                // 5. 进程
                 String[] psLines = parts[4].trim().split("\\n");
                 ObservableList<ProcessInfo> psList = FXCollections.observableArrayList();
                 for (String line : psLines) {
@@ -215,7 +215,7 @@ public class SystemInfoPanelController {
                 }
                 processTable.setItems(psList);
 
-                // 6. Network
+                // 6. 网络
                 String[] netLines = parts[5].trim().split("\\n");
                 if (netLines.length >= 2) {
                     long rxBytes = Long.parseLong(netLines[0].trim());
@@ -266,7 +266,7 @@ public class SystemInfoPanelController {
         bar.setProgress(pct);
         pctLabel.setText(String.format("%.1f%%", pct * 100));
         
-        // Convert MB to appropriate format
+        // 将 MB 转换为合适的格式
         usageLabel.setText(formatSizeMB(used) + " / " + formatSizeMB(total));
     }
 
