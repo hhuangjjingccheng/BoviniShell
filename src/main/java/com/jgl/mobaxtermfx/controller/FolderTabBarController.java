@@ -1,4 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.Node;
+import javafx.scene.layout.Region;
+import javafx.geometry.Pos;
+
 
 import com.jgl.mobaxtermfx.utils.SvgUtils;
 
@@ -97,7 +101,7 @@ public class FolderTabBarController {
         this.currentFolder = folderName;
         addActiveFolder(folderName);
         
-        for (javafx.scene.Node node : tabContainer.getChildren()) {
+        for (Node node : tabContainer.getChildren()) {
             if (node instanceof ToggleButton) {
                 ToggleButton btn = (ToggleButton) node;
                 if (folderName.equals(btn.getUserData())) {
@@ -165,8 +169,8 @@ public class FolderTabBarController {
             
             // 关键：让按钮自动扩展填满可用空间，但不被挤压变形
             btn.setMaxWidth(Double.MAX_VALUE);
-            btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            btn.setAlignment(javafx.geometry.Pos.CENTER);
+            btn.setMinWidth(Region.USE_PREF_SIZE);
+            btn.setAlignment(Pos.CENTER);
             HBox.setHgrow(btn, Priority.ALWAYS);
             
             if (folder.equals(currentFolder)) {

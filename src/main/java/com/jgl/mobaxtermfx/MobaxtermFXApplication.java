@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx;
+import java.net.URL;
+import javafx.scene.layout.VBox;
+
 
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -64,7 +67,7 @@ public class MobaxtermFXApplication extends Application {
 
         try {
             FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/language-dialog.fxml"));
-            javafx.scene.layout.VBox dialogContent = fxmlLoader.load();
+            VBox dialogContent = fxmlLoader.load();
             
             @SuppressWarnings("unchecked")
             ComboBox<String> langComboBox = (ComboBox<String>) fxmlLoader.getNamespace().get("langComboBox");
@@ -126,7 +129,7 @@ public class MobaxtermFXApplication extends Application {
             "components.css", "sftp.css", "notifications.css", "system-info.css"
         };
         for (String file : cssFiles) {
-            java.net.URL cssUrl = MobaxtermFXApplication.class.getResource("/css/" + file);
+            URL cssUrl = MobaxtermFXApplication.class.getResource("/css/" + file);
             if (cssUrl != null) {
                 scene.getStylesheets().add(cssUrl.toExternalForm());
             }

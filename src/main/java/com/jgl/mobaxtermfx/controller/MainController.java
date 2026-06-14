@@ -1,4 +1,6 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.Node;
+
 
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.model.NotificationItem;
@@ -207,7 +209,7 @@ public class MainController {
 
         // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
         if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
-            javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().getFirst(), false);
+            SplitPane.setResizableWithParent(mainSplitPane.getItems().getFirst(), false);
         }
 
         refreshData();
@@ -328,7 +330,7 @@ public class MainController {
     public void toggleCommandEditorVisibility(boolean visible) {
         if (verticalSplitPane == null || commandEditorController == null) return;
         
-        javafx.scene.control.SplitPane cmdRoot = commandEditorController.getRootPane();
+        SplitPane cmdRoot = commandEditorController.getRootPane();
         if (visible) {
             if (!verticalSplitPane.getItems().contains(cmdRoot)) {
                 verticalSplitPane.getItems().add(cmdRoot);
@@ -354,7 +356,7 @@ public class MainController {
      * 
      * @param panel 需要从水平分割窗中移除的节点面板
      */
-    private void hideRightPanel(javafx.scene.Node panel) {
+    private void hideRightPanel(Node panel) {
         double[] dividers = horizontalSplitPane.getDividerPositions();
         if (dividers.length > 0) {
             lastRightDividerPosition = dividers[dividers.length - 1];
@@ -370,7 +372,7 @@ public class MainController {
      * 
      * @param panel 需要展示的节点面板
      */
-    private void showRightPanel(javafx.scene.Node panel) {
+    private void showRightPanel(Node panel) {
         horizontalSplitPane.getItems().add(panel);
         horizontalSplitPane.setDividerPositions(lastRightDividerPosition);
     }

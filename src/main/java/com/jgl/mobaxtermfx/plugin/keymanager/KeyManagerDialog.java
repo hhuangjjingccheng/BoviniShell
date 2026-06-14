@@ -1,4 +1,16 @@
 package com.jgl.mobaxtermfx.plugin.keymanager;
+import javafx.scene.control.SelectionMode;
+import javafx.event.ActionEvent;
+import javafx.scene.control.cell.CheckBoxTableCell;
+import javafx.collections.ObservableList;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.beans.Observable;
+import javafx.geometry.Pos;
+import javafx.beans.property.SimpleStringProperty;
+import java.util.stream.Collectors;
+import javafx.beans.binding.Bindings;
+
 
 import com.jgl.mobaxtermfx.components.ExpandableSearchBox;
 
@@ -48,20 +60,20 @@ public class KeyManagerDialog {
         keyTableView.setPrefHeight(200);
         keyTableView.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         keyTableView.setEditable(true);
-        keyTableView.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        keyTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
         TableColumn<KeyConfig, Boolean> selectCol = new TableColumn<>("");
         selectCol.setPrefWidth(40);
         selectCol.setCellValueFactory(data -> data.getValue().selectedProperty());
-        selectCol.setCellFactory(javafx.scene.control.cell.CheckBoxTableCell.forTableColumn(selectCol));
+        selectCol.setCellFactory(CheckBoxTableCell.forTableColumn(selectCol));
         selectCol.setSortable(false);
 
         TableColumn<KeyConfig, String> nameCol = new TableColumn<>(BUNDLE.getString("keymanager.col.name"));
-        nameCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getName()));
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getName()));
         nameCol.setPrefWidth(150);
 
         TableColumn<KeyConfig, String> pathCol = new TableColumn<>(BUNDLE.getString("keymanager.col.path"));
-        pathCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getPath()));
+        pathCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPath()));
         pathCol.setPrefWidth(350);
 
         keyTableView.getColumns().addAll(selectCol, nameCol, pathCol);
@@ -72,8 +84,8 @@ public class KeyManagerDialog {
         pubKeyArea.setPrefRowCount(4);
         pubKeyArea.setPromptText(BUNDLE.getString("keymanager.prompt.public_key"));
 
-        javafx.collections.ObservableList<KeyConfig> items = FXCollections.observableArrayList(
-            param -> new javafx.beans.Observable[]{param.selectedProperty()}
+        ObservableList<KeyConfig> items = FXCollections.observableArrayList(
+            param -> new Observable[]{param.selectedProperty()}
         );
         keyTableView.setItems(items);
 
@@ -135,14 +147,14 @@ public class KeyManagerDialog {
         });
 
         Button removeBtn = new Button(BUNDLE.getString("keymanager.btn.remove"));
-        removeBtn.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+        removeBtn.disableProperty().bind(Bindings.createBooleanBinding(
             () -> items.stream().noneMatch(k -> k.selectedProperty().get()),
             items
         ));
         removeBtn.setOnAction(e -> {
-            java.util.List<KeyConfig> toRemove = items.stream()
+            List<KeyConfig> toRemove = items.stream()
                     .filter(k -> k.selectedProperty().get())
-                    .collect(java.util.stream.Collectors.toList());
+                    .collect(Collectors.toList());
             if (!toRemove.isEmpty()) {
                 AppConfig config = AppConfigManager.loadConfig();
                 for (KeyConfig k : toRemove) {
@@ -172,7 +184,7 @@ public class KeyManagerDialog {
                 String q = query.trim().toLowerCase();
                 items.setAll(allKeys.stream()
                     .filter(k -> k.getName() != null && k.getName().toLowerCase().contains(q))
-                    .collect(java.util.stream.Collectors.toList()));
+                    .collect(Collectors.toList()));
             }
         });
         searchBox.setOnCancel(() -> {
@@ -180,11 +192,11 @@ public class KeyManagerDialog {
             items.setAll(allKeys);
         });
 
-        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
-        javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
 
         HBox topBox = new HBox(importedLabel, spacer, searchBox);
-        topBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        topBox.setAlignment(Pos.CENTER_LEFT);
 
         content.getChildren().addAll(topBox, keyTableView, new Label(BUNDLE.getString("keymanager.list.public_key")), pubKeyArea, btnBox);
 
@@ -226,7 +238,7 @@ public class KeyManagerDialog {
         dialog.getDialogPane().setContent(grid);
 
         Button generateBtn = (Button) dialog.getDialogPane().lookupButton(generateBtnType);
-        generateBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+        generateBtn.addEventFilter(ActionEvent.ACTION, event -> {
             try {
                 String algo = algoBox.getValue();
                 String filename = filenameField.getText().trim();

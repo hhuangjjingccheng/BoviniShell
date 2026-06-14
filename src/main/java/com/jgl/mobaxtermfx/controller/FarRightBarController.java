@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+
 
 import com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialog;
 
@@ -15,13 +18,13 @@ public class FarRightBarController {
     @FXML private ToggleButton keyManagerBtn;
     @FXML private ToggleButton noticeBtn;
     @FXML private ToggleButton systemInfoBtn;
-    @FXML private javafx.scene.control.Button settingsBtn;
+    @FXML private Button settingsBtn;
 
     public void init(MainController mainController) {
         this.mainController = mainController;
         if (keyManagerBtn != null) {
             SvgUtils.SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
-            javafx.scene.Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 22);
+            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 22);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
@@ -30,7 +33,7 @@ public class FarRightBarController {
 
         if (noticeBtn != null) {
             SvgUtils.SvgIconData noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
-            javafx.scene.Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
+            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
@@ -39,7 +42,7 @@ public class FarRightBarController {
         
         if (systemInfoBtn != null) {
             SvgUtils.SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
-            javafx.scene.Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#7a7a7a", 22);
+            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#7a7a7a", 22);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
@@ -48,7 +51,7 @@ public class FarRightBarController {
 
         if (settingsBtn != null) {
             SvgUtils.SvgIconData settingsIconData = SvgUtils.parseSvg("/icon/setting.svg");
-            javafx.scene.Node settingsIcon = SvgUtils.createSvgIconNode(settingsIconData, "#7a7a7a", 22);
+            Node settingsIcon = SvgUtils.createSvgIconNode(settingsIconData, "#7a7a7a", 22);
             settingsBtn.setGraphic(settingsIcon);
             settingsBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             settingsBtn.setMaxWidth(Double.MAX_VALUE);

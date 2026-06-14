@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.Node;
+import javafx.geometry.Pos;
+
 
 import com.jgl.mobaxtermfx.utils.SvgUtils;
 
@@ -45,7 +48,7 @@ public class TopBarController {
 
         if (moreBtn != null) {
             SvgUtils.SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
-            javafx.scene.Node icon = SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
+            Node icon = SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
             moreBtn.setGraphic(icon);
         }
     }
@@ -70,7 +73,7 @@ public class TopBarController {
         newFolderIcon.getStyleClass().add("new-folder-icon");
         Label newFolderLabel = new Label("新建文件夹...");
         HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
-        newFolderBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        newFolderBox.setAlignment(Pos.CENTER_LEFT);
         CustomMenuItem newFolderItem = new CustomMenuItem(newFolderBox);
         newFolderItem.setHideOnClick(true);
         newFolderItem.setOnAction(e -> onNewFolderClick());
@@ -80,7 +83,7 @@ public class TopBarController {
         openIcon.getStyleClass().add("new-session-icon");
         Label openLabel = new Label("新建会话...");
         HBox openBox = new HBox(openIcon, openLabel);
-        openBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        openBox.setAlignment(Pos.CENTER_LEFT);
         CustomMenuItem newSessionItem = new CustomMenuItem(openBox);
         newSessionItem.setHideOnClick(true);
         newSessionItem.setOnAction(e -> onNewSessionClick());
@@ -93,7 +96,7 @@ public class TopBarController {
         Label openProjHeader = new Label("已打开的项目");
         openProjHeader.getStyleClass().add("idea-menu-header");
         HBox openProjBox = new HBox(openProjHeader);
-        openProjBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        openProjBox.setAlignment(Pos.CENTER_LEFT);
         CustomMenuItem openProjItem = new CustomMenuItem(openProjBox);
         openProjItem.setHideOnClick(false);
         openProjItem.getStyleClass().add("idea-menu-separator");
@@ -106,7 +109,7 @@ public class TopBarController {
         Label allProjHeader = new Label("全部项目");
         allProjHeader.getStyleClass().add("idea-menu-header");
         HBox allProjBox = new HBox(allProjHeader);
-        allProjBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        allProjBox.setAlignment(Pos.CENTER_LEFT);
         CustomMenuItem allProjItem = new CustomMenuItem(allProjBox);
         allProjItem.setHideOnClick(false);
         allProjItem.getStyleClass().add("idea-menu-separator");
@@ -135,7 +138,7 @@ public class TopBarController {
         titleLabel.getStyleClass().add("idea-menu-title");
 
         HBox projectBox = new HBox(10, badge, titleLabel);
-        projectBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        projectBox.setAlignment(Pos.CENTER_LEFT);
         
         CustomMenuItem folderItem = new CustomMenuItem(projectBox);
         folderItem.setHideOnClick(true);
@@ -294,7 +297,7 @@ public class TopBarController {
         folderBox.getSelectionModel().select(defaultFolder);
 
         HBox folderBoxRow = new HBox(5);
-        folderBoxRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        folderBoxRow.setAlignment(Pos.CENTER_LEFT);
         
         Button newFolderBtn = new Button();
         newFolderBtn.setGraphic(SvgUtils.createSvgIconNode(

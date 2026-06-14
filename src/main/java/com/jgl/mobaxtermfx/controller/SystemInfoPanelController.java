@@ -1,4 +1,6 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.paint.Color;
+
 
 import com.jgl.mobaxtermfx.ssh.SshService;
 import javafx.application.Platform;
@@ -81,7 +83,7 @@ public class SystemInfoPanelController {
         
         Platform.runLater(() -> {
             ipLabel.setText(ip != null ? ip : "-");
-            syncStatusDot.setFill(javafx.scene.paint.Color.GREEN);
+            syncStatusDot.setFill(Color.GREEN);
         });
 
         lastRxBytes = -1;
@@ -103,7 +105,7 @@ public class SystemInfoPanelController {
             scheduler.shutdownNow();
             scheduler = null;
         }
-        Platform.runLater(() -> syncStatusDot.setFill(javafx.scene.paint.Color.GRAY));
+        Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));
     }
 
     @FXML
@@ -133,7 +135,7 @@ public class SystemInfoPanelController {
             parseAndUpdateUI(result);
         } catch (Exception e) {
             System.err.println("Failed to fetch system info: " + e.getMessage());
-            Platform.runLater(() -> syncStatusDot.setFill(javafx.scene.paint.Color.RED));
+            Platform.runLater(() -> syncStatusDot.setFill(Color.RED));
         }
     }
 
@@ -237,7 +239,7 @@ public class SystemInfoPanelController {
                     lastNetTime = now;
                 }
 
-                syncStatusDot.setFill(javafx.scene.paint.Color.GREEN);
+                syncStatusDot.setFill(Color.GREEN);
             } catch (Exception e) {
                 System.err.println("Parse error: " + e.getMessage());
             }

@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.control.Button;
+import java.util.ResourceBundle;
+
 
 import javafx.fxml.FXML;
 import javafx.scene.layout.VBox;
@@ -27,9 +30,9 @@ public class ExplorerPanelController {
     @FXML private TreeView<SessionConfig> sessionTreeView;
     @FXML private VBox sftpContainer;
     
-    @FXML private javafx.scene.control.Button sftpRefreshBtn;
-    @FXML private javafx.scene.control.Button sftpUploadBtn;
-    @FXML private javafx.scene.control.Button sftpDownloadBtn;
+    @FXML private Button sftpRefreshBtn;
+    @FXML private Button sftpUploadBtn;
+    @FXML private Button sftpDownloadBtn;
     
     @FXML private StackPane rootPane;
 
@@ -89,7 +92,7 @@ public class ExplorerPanelController {
      */
     public void loadFolder(String folderName) {
         String displayFolderName = AppConstants.DEFAULT_FOLDER.equals(folderName) ? 
-            java.util.ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME).getString("index.folder.default") : folderName;
+            ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME).getString("index.folder.default") : folderName;
         
         SessionConfig rootConfig = new SessionConfig();
         rootConfig.setName(displayFolderName);

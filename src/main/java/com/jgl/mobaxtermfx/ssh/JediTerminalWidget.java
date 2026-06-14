@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.ssh;
+import javafx.application.Platform;
+import javafx.scene.input.MouseEvent;
+
 
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import javafx.embed.swing.SwingNode;
@@ -34,7 +37,7 @@ public class JediTerminalWidget extends StackPane {
 
         // 核心优化：使用 EventFilter 在捕获阶段拦截鼠标点击
         // 确保即使用户点击在 Swing 组件内部（Swing 会消费该事件），我们也能强制 JavaFX 抢回焦点
-        this.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
+        this.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             this.requestFocus();
             swingNode.requestFocus();
             requestFocusInSwing();
@@ -43,7 +46,7 @@ public class JediTerminalWidget extends StackPane {
         // 当组件被加入到场景中时，自动尝试获取焦点
         this.sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene != null) {
-                javafx.application.Platform.runLater(() -> {
+                Platform.runLater(() -> {
                     this.requestFocus();
                     swingNode.requestFocus();
                     requestFocusInSwing();

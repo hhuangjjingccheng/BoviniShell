@@ -1,4 +1,17 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.collections.ListChangeListener;
+import javafx.scene.control.MenuItem;
+import javafx.application.Platform;
+import javafx.scene.control.Button;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.layout.Region;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.input.MouseButton;
+import javafx.scene.Node;
+import javafx.geometry.Pos;
+
 
 import com.jgl.mobaxtermfx.utils.SvgUtils;
 
@@ -67,14 +80,14 @@ public class TerminalAreaController {
     public void init(MainController mainController) {
         this.mainController = mainController;
         
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
         clip.setArcHeight(16);
         clip.widthProperty().bind(rootPane.widthProperty());
         clip.heightProperty().bind(rootPane.heightProperty());
         rootPane.setClip(clip);
         
-        terminalTabPane.getTabs().addListener((javafx.collections.ListChangeListener.Change<? extends Tab> c) -> {
+        terminalTabPane.getTabs().addListener((ListChangeListener.Change<? extends Tab> c) -> {
             boolean empty = terminalTabPane.getTabs().isEmpty();
             welcomeView.setVisible(empty);
             terminalAreaView.setVisible(!empty);
@@ -155,7 +168,7 @@ public class TerminalAreaController {
     }
     
     private void scrollToButton(ToggleButton btn) {
-        javafx.application.Platform.runLater(() -> {
+        Platform.runLater(() -> {
             if (customTabScrollPane.getViewportBounds() == null) return;
             double containerWidth = customTabContainer.getBoundsInLocal().getWidth();
             double viewportWidth = customTabScrollPane.getViewportBounds().getWidth();
@@ -182,11 +195,11 @@ public class TerminalAreaController {
         
         // 让按钮自动扩展填满可用空间（IDEA 风格）
         btn.setMaxWidth(Double.MAX_VALUE);
-        btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        btn.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(btn, Priority.ALWAYS);
         
         HBox graphic = new HBox(5);
-        graphic.setAlignment(javafx.geometry.Pos.CENTER);
+        graphic.setAlignment(Pos.CENTER);
         
         Label numLabel = null;
         Object tabType = tab.getProperties().get("tabType");
@@ -195,7 +208,7 @@ public class TerminalAreaController {
             numLabel = new Label(num != null ? num : "");
             numLabel.getStyleClass().add("tab-number-label");
             
-            javafx.scene.Node iconNode = SvgUtils.createSvgIconNode(
+            Node iconNode = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
                 
             Label textLabel = new Label(tab.getText());
@@ -204,7 +217,7 @@ public class TerminalAreaController {
             graphic.getChildren().add(new Label(tab.getText()));
         }
         
-        javafx.scene.control.Button closeBtn = new javafx.scene.control.Button("×");
+        Button closeBtn = new Button("×");
         closeBtn.getStyleClass().add("custom-tab-close-btn");
         closeBtn.setOnAction(e -> {
             terminalTabPane.getTabs().remove(tab);
@@ -212,12 +225,12 @@ public class TerminalAreaController {
         });
         
         HBox content = new HBox(5);
-        content.setAlignment(javafx.geometry.Pos.CENTER);
+        content.setAlignment(Pos.CENTER);
         
-        javafx.scene.layout.Region spacer1 = new javafx.scene.layout.Region();
+        Region spacer1 = new Region();
         HBox.setHgrow(spacer1, Priority.ALWAYS);
         
-        javafx.scene.layout.Region spacer2 = new javafx.scene.layout.Region();
+        Region spacer2 = new Region();
         HBox.setHgrow(spacer2, Priority.ALWAYS);
         
         if (numLabel != null) {
@@ -228,12 +241,12 @@ public class TerminalAreaController {
         content.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(content, Priority.ALWAYS);
         btn.setGraphic(content);
-        btn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+        btn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         
         Runnable onDoubleClick = (Runnable) tab.getProperties().get("onDoubleClick");
         if (onDoubleClick != null) {
             btn.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                if (event.getClickCount() == 2 && event.getButton() == MouseButton.PRIMARY) {
                     onDoubleClick.run();
                 }
             });
@@ -343,10 +356,10 @@ public class TerminalAreaController {
         tab.getProperties().put("onDoubleClick", onDoubleClick);
         
         // --- 右键菜单 ---
-        javafx.scene.control.ContextMenu contextMenu = new javafx.scene.control.ContextMenu();
-        javafx.scene.control.MenuItem duplicateItem = new javafx.scene.control.MenuItem("复制标签");
-        javafx.scene.control.MenuItem closeOtherItem = new javafx.scene.control.MenuItem("关闭其他标签");
-        javafx.scene.control.MenuItem closeAllItem = new javafx.scene.control.MenuItem("关闭全部标签");
+        ContextMenu contextMenu = new ContextMenu();
+        MenuItem duplicateItem = new MenuItem("复制标签");
+        MenuItem closeOtherItem = new MenuItem("关闭其他标签");
+        MenuItem closeAllItem = new MenuItem("关闭全部标签");
         
         duplicateItem.setOnAction(e -> {
             openTerminalTab(config); 
@@ -370,7 +383,7 @@ public class TerminalAreaController {
             }
         });
         
-        contextMenu.getItems().addAll(duplicateItem, new javafx.scene.control.SeparatorMenuItem(), closeOtherItem, closeAllItem);
+        contextMenu.getItems().addAll(duplicateItem, new SeparatorMenuItem(), closeOtherItem, closeAllItem);
         tab.setContextMenu(contextMenu);
         
         // 在初始化时将 sftpBrowser 传递给 ExplorerPanel

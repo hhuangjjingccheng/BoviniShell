@@ -1,4 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.Node;
+import javafx.scene.layout.Region;
+
 
 import com.jgl.mobaxtermfx.components.ExpandableSearchBox;
 
@@ -187,7 +191,7 @@ public class CommandEditorController {
             btn.setUserData(cat);
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");
-            btn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            btn.setMinWidth(Region.USE_PREF_SIZE);
 
             if (searchQuery != null && !searchQuery.isEmpty()) {
                 boolean matches = cat.getName().toLowerCase().contains(searchQuery.toLowerCase());
@@ -231,7 +235,7 @@ public class CommandEditorController {
 
         if (searchQuery == null || searchQuery.isEmpty()) {
             // 恢复原始顺序和完全不透明度，并滚动回起点
-            List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
+            List<Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
             nodes.sort(Comparator.comparingInt(n -> categories.indexOf(n.getUserData())));
             nodes.forEach(n -> n.setOpacity(1.0));
             categoryTabContainer.getChildren().setAll(nodes);
@@ -240,7 +244,7 @@ public class CommandEditorController {
         }
 
         String query = searchQuery.toLowerCase();
-        List<javafx.scene.Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
+        List<Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
 
         // 分区：匹配的在前面，不匹配的在后面
         nodes.sort((a, b) -> {
@@ -309,13 +313,13 @@ public class CommandEditorController {
         
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
-            javafx.scene.Node shellIcon = SvgUtils.createSvgIconNode(
+            Node shellIcon = SvgUtils.createSvgIconNode(
                     SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 14.0);
             cmdBtn.setGraphic(shellIcon);
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);
             cmdBtn.getStyleClass().add("cmd-editor-btn");
-            cmdBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            cmdBtn.setMinWidth(Region.USE_PREF_SIZE);
             
             if (cmd == currentSelectedCommand) {
                 cmdBtn.setSelected(true);
@@ -489,8 +493,8 @@ public class CommandEditorController {
      * @param node 被执行裁剪修改的区域组件
      * @param arcSize 裁剪半径直径，16 对应 8px 圆角
      */
-    private void applyRoundedClip(javafx.scene.layout.Region node, double arcSize) {
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+    private void applyRoundedClip(Region node, double arcSize) {
+        Rectangle clip = new Rectangle();
         clip.setArcWidth(arcSize);
         clip.setArcHeight(arcSize);
         clip.widthProperty().bind(node.widthProperty());

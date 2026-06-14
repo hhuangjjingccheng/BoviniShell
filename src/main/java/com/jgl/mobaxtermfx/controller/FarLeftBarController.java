@@ -1,4 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.Node;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.layout.Region;
+
 
 import com.jgl.mobaxtermfx.utils.SvgUtils;
 
@@ -30,13 +34,13 @@ public class FarLeftBarController {
 
         // 文件夹图标 — 使用带有 -fx-shape 的 Region 以实现完美的居中
         if (folderBtn != null) {
-            javafx.scene.layout.Region folderIcon = new javafx.scene.layout.Region();
+            Region folderIcon = new Region();
             folderIcon.setMinSize(18, 14);
             folderIcon.setPrefSize(18, 14);
             folderIcon.setMaxSize(18, 14);
             folderIcon.getStyleClass().add("far-left-folder-icon");
             folderBtn.setGraphic(folderIcon);
-            folderBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            folderBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             folderBtn.setMaxWidth(Double.MAX_VALUE); // 拉伸以填满父组件宽度
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
@@ -44,10 +48,10 @@ public class FarLeftBarController {
 
         // 脚本图标
         if (scriptBtn != null) {
-            javafx.scene.Node scriptIcon = SvgUtils.createSvgIconNode(
+            Node scriptIcon = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 22.0);
             scriptBtn.setGraphic(scriptIcon);
-            scriptBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             scriptBtn.setMaxWidth(Double.MAX_VALUE);
             scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
         }

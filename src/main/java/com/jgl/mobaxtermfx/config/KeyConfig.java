@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.config;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+
 
 public class KeyConfig {
     /** 密钥别名/名称，用于在列表中展示和标识 */
@@ -35,12 +38,12 @@ public class KeyConfig {
     }
 
     @com.fasterxml.jackson.annotation.JsonIgnore
-    private transient javafx.beans.property.BooleanProperty selectedProperty;
+    private transient BooleanProperty selectedProperty;
 
     @com.fasterxml.jackson.annotation.JsonIgnore
-    public javafx.beans.property.BooleanProperty selectedProperty() {
+    public BooleanProperty selectedProperty() {
         if (selectedProperty == null) {
-            selectedProperty = new javafx.beans.property.SimpleBooleanProperty(false);
+            selectedProperty = new SimpleBooleanProperty(false);
         }
         return selectedProperty;
     }

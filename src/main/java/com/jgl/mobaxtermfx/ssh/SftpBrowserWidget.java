@@ -1,4 +1,11 @@
 package com.jgl.mobaxtermfx.ssh;
+import javafx.geometry.Side;
+import javafx.stage.FileChooser;
+import javafx.scene.text.Text;
+import javafx.util.Duration;
+import javafx.scene.input.MouseButton;
+import javafx.scene.Node;
+
 
 import com.jgl.mobaxtermfx.config.AppConstants;
 import com.jgl.mobaxtermfx.utils.SvgUtils;
@@ -184,12 +191,12 @@ public class SftpBrowserWidget extends VBox {
                     
                     // 动态悬浮提示：仅当文件名被截断时，展示 Tooltip
                     setOnMouseEntered(e -> {
-                        javafx.scene.text.Text textNode = new javafx.scene.text.Text(item.getFilename());
+                        Text textNode = new Text(item.getFilename());
                         // 文字大致宽度加上图标(约20px)和内边距(约10px)的补偿值 30px
                         if (textNode.getLayoutBounds().getWidth() + 30 > nameCol.getWidth()) {
                             Tooltip tip = new Tooltip(item.getFilename());
-                            tip.setShowDelay(javafx.util.Duration.millis(300));
-                            tip.setHideDelay(javafx.util.Duration.millis(200));
+                            tip.setShowDelay(Duration.millis(300));
+                            tip.setHideDelay(Duration.millis(200));
                             setTooltip(tip);
                         } else {
                             setTooltip(null);
@@ -239,7 +246,7 @@ public class SftpBrowserWidget extends VBox {
             TableRow<SftpClient.DirEntry> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
                 // 如果右击的是空行，则清除当前的行焦点
-                if (event.getButton() == javafx.scene.input.MouseButton.SECONDARY && row.isEmpty()) {
+                if (event.getButton() == MouseButton.SECONDARY && row.isEmpty()) {
                     fileTable.getSelectionModel().clearSelection();
                 }
             });
@@ -716,12 +723,12 @@ public class SftpBrowserWidget extends VBox {
         }
     }
 
-    public void uploadAction(javafx.scene.Node anchor) {
+    public void uploadAction(Node anchor) {
         ContextMenu menu = new ContextMenu();
         
         MenuItem fileItem = new MenuItem("上传文件...");
         fileItem.setOnAction(e -> {
-            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            FileChooser fc = new FileChooser();
             List<File> files = fc.showOpenMultipleDialog(this.getScene().getWindow());
             if (files != null) {
                 for (File file : files) {
@@ -732,7 +739,7 @@ public class SftpBrowserWidget extends VBox {
         
         MenuItem dirItem = new MenuItem("上传文件夹...");
         dirItem.setOnAction(e -> {
-            javafx.stage.DirectoryChooser dc = new javafx.stage.DirectoryChooser();
+            DirectoryChooser dc = new DirectoryChooser();
             File dir = dc.showDialog(this.getScene().getWindow());
             if (dir != null) {
                 uploadFolder(dir, currentPath);
@@ -740,7 +747,7 @@ public class SftpBrowserWidget extends VBox {
         });
         
         menu.getItems().addAll(fileItem, dirItem);
-        menu.show(anchor, javafx.geometry.Side.BOTTOM, 0, 0);
+        menu.show(anchor, Side.BOTTOM, 0, 0);
     }
     
     private void uploadFolder(File localDir, String remoteBaseDir) {

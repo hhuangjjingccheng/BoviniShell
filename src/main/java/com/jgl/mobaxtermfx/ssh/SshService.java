@@ -1,4 +1,6 @@
 package com.jgl.mobaxtermfx.ssh;
+import java.nio.file.Paths;
+
 
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import org.apache.sshd.client.SshClient;
@@ -54,7 +56,7 @@ public class SshService {
                 // 优先使用私钥免密登录
                 try {
                     org.apache.sshd.common.keyprovider.FileKeyPairProvider provider = 
-                        new org.apache.sshd.common.keyprovider.FileKeyPairProvider(java.nio.file.Paths.get(config.getPrivateKeyPath()));
+                        new org.apache.sshd.common.keyprovider.FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
                     System.err.println("私钥加载失败 (Failed to load private key): " + config.getPrivateKeyPath());
