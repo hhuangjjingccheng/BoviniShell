@@ -86,3 +86,9 @@
     -fx-background-color: #000000;
     -fx-stroke: #000000;
 }
+
+/* 公共工具类：四角圆润 */
+.rounded-corner, .card-panel, .explorer-panel-card, .terminal-panel-card, .system-info-panel, .notification-panel {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}

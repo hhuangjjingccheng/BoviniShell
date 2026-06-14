@@ -121,9 +121,15 @@ public class MobaxtermFXApplication extends Application {
         fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
         Scene scene = new Scene(fxmlLoader.load(), 1000, 800);
         
-        java.net.URL cssUrl = MobaxtermFXApplication.class.getResource("/css/main.css");
-        if (cssUrl != null) {
-            scene.getStylesheets().add(cssUrl.toExternalForm());
+        String[] cssFiles = {
+            "base.css", "layout.css", "tabs.css", "sidebar.css", 
+            "components.css", "sftp.css", "notifications.css", "system-info.css"
+        };
+        for (String file : cssFiles) {
+            java.net.URL cssUrl = MobaxtermFXApplication.class.getResource("/css/" + file);
+            if (cssUrl != null) {
+                scene.getStylesheets().add(cssUrl.toExternalForm());
+            }
         }
         return scene;
     }

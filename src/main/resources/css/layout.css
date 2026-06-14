@@ -5,8 +5,6 @@
 /* Generic Card Panel (Used by command-editor) */
 .card-panel {
     -fx-background-color: #ffffff;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
@@ -19,8 +17,6 @@
 /* Explorer Panel Card */
 .explorer-panel-card {
     -fx-background-color: #ffffff;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
@@ -42,8 +38,6 @@
 /* Terminal Panel Card */
 .terminal-panel-card {
     -fx-background-color: #ffffff;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
@@ -59,8 +53,6 @@
 
 .card-panel-dark {
     -fx-background-color: #2b2d30;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-border-color: #1e1f22;
 }
