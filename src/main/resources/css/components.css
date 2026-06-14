@@ -214,7 +214,6 @@
 
 /* 新建文件夹按钮样式 */
 .add-folder-btn {
-    -fx-padding: 2 6 2 6;
     -fx-font-weight: bold;
     -fx-cursor: hand;
 }

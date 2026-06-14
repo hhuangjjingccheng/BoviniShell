@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 
 <!-- 新建 SSH 会话弹窗界面 -->
 <!-- 采用统一的 main.css 样式文件，绑定 com.jgl.mobaxtermfx.controller.NewSessionDialogController 控制器 -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 <VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.controller.NewSessionDialogController" spacing="15" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;">
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>
@@ -28,7 +28,7 @@
             <ComboBox fx:id="folderBox" prefWidth="150"/>
             <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
             <TextField fx:id="newFolderField" visible="false" managed="false"/>
-            <Button fx:id="confirmNewFolderBtn" visible="false" managed="false"/>
+            <Button fx:id="confirmNewFolderBtn" styleClass="add-folder-btn" visible="false" managed="false"/>
         </HBox>
 
         <!-- 主机名 (IP) -->
