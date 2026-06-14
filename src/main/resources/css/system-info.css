@@ -1,13 +1,15 @@
 /* ========================================================================= */
-/* System Info Panel Styles                                                  */
+/* 系统信息面板样式                                                          */
 /* ========================================================================= */
 
+/* 系统信息面板主容器 */
 .system-info-panel {
     -fx-background-color: #fafafa;
     -fx-border-color: #e0e0e0;
     -fx-border-width: 1px;
 }
 
+/* 系统监控进度条样式 */
 .system-progress-bar {
     -fx-accent: #5bc0de;
     -fx-control-inner-background: #e6e6e6;
@@ -18,28 +20,32 @@
     -fx-padding: 0;
 }
 
+/* 系统监控进度条填充层 */
 .system-progress-bar .bar {
     -fx-background-color: -fx-accent;
     -fx-background-radius: 4px;
     -fx-padding: 3px;
 }
 
-/* Custom colors for Memory and Swap */
+/* 自定义内存和交换分区的颜色 */
 #memProgress { -fx-accent: #f0ad4e; }
 #swapProgress { -fx-accent: #d9534f; }
 
+/* 系统信息数据表格样式 */
 .system-table {
     -fx-background-color: white;
     -fx-border-color: #e0e0e0;
     -fx-font-size: 11px;
 }
 
+/* 系统监控表格列标题行背景 */
 .system-table .column-header-background {
     -fx-background-color: #f5f5f5;
     -fx-border-color: #e0e0e0;
     -fx-border-width: 0 0 1px 0;
 }
 
+/* 系统监控表格行高 */
 .system-table .table-row-cell {
     -fx-cell-size: 20px;
 }

@@ -1,7 +1,8 @@
 /* ========================================================================= */
-/* Global Resets & Base Styles                                               */
+/* 全局重置与基础样式                                                        */
 /* ========================================================================= */
 
+/* 终端显示区域样式 */
 .terminal-area {
     -fx-control-inner-background: white;
     -fx-font-family: "Consolas", monospace;
@@ -9,16 +10,19 @@
     -fx-font-size: 14px;
 }
 
+/* 命令编辑器区域样式 */
 .editor-area {
     -fx-font-family: "Consolas", monospace;
     -fx-font-size: 14px;
 }
 
+/* 树形列表（文件树等）表头标签样式 */
 .tree-header-label {
     -fx-font-weight: bold;
     -fx-padding: 5px;
 }
 
+/* 欢迎页标题标签样式 */
 .welcome-title-label {
     -fx-font-size: 20px;
     -fx-font-weight: bold;
@@ -30,12 +34,12 @@
     -fx-faint-focus-color: transparent;
 }
 
-/* Main Window background */
+/* 主窗口背景 */
 .main-window-bg {
     -fx-background-color: #ececec;
 }
 
-/* SplitPane dividers act as gaps */
+/* SplitPane 的分割线作为间隙 */
 .split-pane {
     -fx-background-color: transparent;
     -fx-padding: 0;
@@ -48,29 +52,29 @@
     -fx-border-color: transparent;
 }
 
-/* Fix Mac overscroll white gap in TableView header by matching native header styling */
+/* 修复 Mac 上的 TableView 头部过度滚动的白色间隙，以匹配原生头部样式 */
 .table-view .column-header-background {
     -fx-background-color: -fx-box-border, -fx-inner-border, -fx-body-color;
     -fx-background-insets: 0, 0 0 1 0, 1 0 2 0;
 }
 
-/* Ensure the first column header ('名称') has a left border so it forms a closed box like other headers */
+/* 确保首列标题（'名称'）具有左边框，以便像其他标题一样形成闭合框 */
 .table-view .column-header#nameCol {
     -fx-background-insets: 0, 0 1 1 1, 1 2 2 2;
 }
 
-/* Force text fill since transparent inner background breaks color derivation */
+/* 强制填充文本，因为透明内部背景会破坏颜色派生 */
 .tree-cell, .list-cell, .table-cell {
     -fx-text-fill: -fx-text-base-color;
 }
-/* Force black text and modern rounded selection box for selected tree cells */
+/* 为选中的树单元格强制使用黑色文本和现代圆角选择框 */
 .tree-cell:selected, .list-cell:selected, .table-cell:selected {
     -fx-text-fill: #000000;
     -fx-background-radius: 6;
     -fx-background-insets: 2;
 }
 
-/* Make all arrows use the custom SVG chevron and be uniformly black. */
+/* 强制所有箭头使用自定义的 SVG 图标，并统一为黑色。 */
 .arrow {
     -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414";
     -fx-background-color: #000000;
@@ -80,7 +84,7 @@
     -fx-scale-y: 0.9;
 }
 
-/* Explicitly force the disclosure node arrow to be black and rounded */
+/* 显式强制展开节点的箭头为黑色且圆润 */
 .tree-cell .tree-disclosure-node .arrow,
 .tree-cell:selected .tree-disclosure-node .arrow {
     -fx-background-color: #000000;

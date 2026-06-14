@@ -1,8 +1,8 @@
 /* ========================================================================= */
-/* Sidebar (Left/Right) Styles                                               */
+/* 侧边栏（左侧/右侧）样式                                                   */
 /* ========================================================================= */
 
-/* --- Sidebar Buttons (Far Left / Far Right) IDEA Style --- */
+/* --- 侧边栏按钮（最左侧 / 最右侧）IDEA 风格 --- */
 .sidebar-btn {
     -fx-background-color: transparent;
     -fx-background-insets: 0 4 0 4;
@@ -16,43 +16,56 @@
     -fx-content-display: graphic-only;
 }
 
+/* 侧边栏按钮悬停状态 */
 .sidebar-btn:hover {
     -fx-background-color: rgba(0, 0, 0, 0.08);
     -fx-background-insets: 0 4 0 4;
     -fx-background-radius: 6;
 }
 
+/* 侧边栏按钮选中状态 */
 .sidebar-btn:selected {
     -fx-background-color: rgba(0, 0, 0, 0.12);
     -fx-background-insets: 0 4 0 4;
     -fx-background-radius: 6;
 }
 
+/* 侧边栏按钮按下状态 */
 .sidebar-btn:pressed {
     -fx-background-color: rgba(0, 0, 0, 0.15);
     -fx-background-insets: 0 4 0 4;
     -fx-background-radius: 6;
 }
 
-/* IDEA style dropdown menus from sidebars */
+/* 侧边栏的 IDEA 风格下拉菜单 */
 .idea-menu-item {
     -fx-padding: 5 10 5 10;
 }
+
+/* IDEA 风格下拉菜单项悬停 */
 .idea-menu-item:hover {
     -fx-background-color: rgba(0, 0, 0, 0.05);
 }
+
+/* IDEA 风格下拉菜单标题头部 */
 .idea-menu-header {
     -fx-text-fill: #888888;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-padding: 10 5 5 10;
 }
+
+/* IDEA 风格下拉菜单分隔线 */
 .idea-menu-separator {
     -fx-padding: 0;
 }
+
+/* 分隔线禁用悬停背景 */
 .idea-menu-separator:hover {
     -fx-background-color: transparent;
 }
+
+/* IDEA 风格菜单角标（如数字提醒） */
 .idea-menu-badge {
     -fx-text-fill: white;
     -fx-font-weight: bold;
@@ -64,6 +77,8 @@
     -fx-alignment: center;
     -fx-background-radius: 4px;
 }
+
+/* IDEA 风格菜单项主体文本 */
 .idea-menu-title {
     -fx-font-size: 13px;
     -fx-text-fill: #333333;

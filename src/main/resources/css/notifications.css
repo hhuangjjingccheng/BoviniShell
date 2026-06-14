@@ -1,56 +1,67 @@
 /* ========================================================================= */
-/* Notification Panel Styles (IDEA Light Theme Style)                        */
+/* 通知面板样式（IDEA 浅色主题风格）                                         */
 /* ========================================================================= */
 
+/* 通知面板主容器 */
 .notification-panel {
     -fx-background-color: #ffffff;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
 
+/* 通知面板头部区域 */
 .notification-header {
     -fx-background-color: transparent;
 }
 
+/* 通知面板标题文本 */
 .notification-title {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
     -fx-text-fill: #333333;
 }
 
+/* 通知面板副标题区域 */
 .notification-sub-header {
     -fx-background-color: transparent;
 }
 
+/* 通知面板时间轴标签 */
 .notification-timeline-label {
     -fx-font-size: 11px;
     -fx-text-fill: #7a7a7a;
 }
 
+/* "清除所有" 按钮 */
 .notification-clear-all {
     -fx-font-size: 12px;
     -fx-text-fill: #2d81d5;
     -fx-cursor: hand;
 }
 
+/* "清除所有" 按钮悬停状态 */
 .notification-clear-all:hover {
     -fx-underline: true;
 }
 
+/* 通知列表滚动区域容器 */
 .notification-scroll-pane {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
 }
 
+/* 通知列表滚动区域视口 */
 .notification-scroll-pane > .viewport {
     -fx-background-color: transparent;
 }
 
+/* 通知列表主容器 */
 .notification-list {
     -fx-background-color: transparent;
 }
 
+/* 单个通知项的容器 */
 .notification-item {
     -fx-background-color: transparent;
     -fx-border-color: #e0e0e0;
@@ -58,10 +69,12 @@
     -fx-padding: 0 0 10 0;
 }
 
+/* 通知项顶部区域（标题和时间） */
 .notification-item-top {
     -fx-alignment: center-left;
 }
 
+/* 通知项标题文本 */
 .notification-item-title {
     -fx-font-size: 12px;
     -fx-font-weight: bold;
@@ -69,23 +82,27 @@
     -fx-wrap-text: true;
 }
 
+/* 通知项时间文本 */
 .notification-item-time {
     -fx-font-size: 11px;
     -fx-text-fill: #7a7a7a;
 }
 
+/* 通知项副标题（具体内容） */
 .notification-item-subtitle {
     -fx-font-size: 12px;
     -fx-text-fill: #555555;
     -fx-wrap-text: true;
 }
 
+/* 通知项操作按钮（如“查看”、“重试”等） */
 .notification-item-action {
     -fx-font-size: 12px;
     -fx-text-fill: #2d81d5;
     -fx-cursor: hand;
 }
 
+/* 通知项操作按钮悬停状态 */
 .notification-item-action:hover {
     -fx-underline: true;
 }

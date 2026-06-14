@@ -1,5 +1,5 @@
 /* ========================================================================= */
-/* Tabs & TabPanes                                                           */
+/* 标签页与标签面板                                                          */
 /* ========================================================================= */
 
 /* 完全隐藏原生 TabPane 的整个头部区域 */
@@ -24,7 +24,7 @@
     -fx-padding: 0;
 }
 
-/* Folder Tab Bar (Top level) */
+/* 文件夹标签栏（顶层） */
 .folder-tab-scroll, .folder-tab-scroll:focused, .folder-tab-scroll:hover {
     -fx-background-color: #ececec;
     -fx-background-insets: 0;
@@ -33,15 +33,19 @@
     -fx-min-height: 32px;
     -fx-max-height: 32px;
 }
+
+/* 保持文件夹标签视口透明 */
 .folder-tab-scroll > .viewport, .folder-tab-scroll:focused > .viewport {
     -fx-background-color: transparent;
 }
+
+/* 文件夹标签容器 */
 .folder-tab-container {
     -fx-background-color: transparent;
     -fx-padding: 2 6 2 6;
 }
 
-/* Terminal Tab Bar (Inner level) */
+/* 终端标签栏（内层） */
 .terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
     -fx-background-color: #f3f3f3;
     -fx-background-radius: 8 8 0 0;
@@ -53,9 +57,13 @@
     -fx-min-height: 40px;
     -fx-max-height: 40px;
 }
+
+/* 保持终端标签视口透明 */
 .terminal-tab-scroll > .viewport, .terminal-tab-scroll:focused > .viewport {
     -fx-background-color: transparent;
 }
+
+/* 终端标签容器 */
 .terminal-tab-container {
     -fx-background-color: transparent;
     -fx-padding: 4 6 4 6;
@@ -106,6 +114,7 @@
     -fx-padding: 0;
 }
 
+/* 自定义标签关闭按钮 */
 .custom-tab-close-btn {
     -fx-background-color: transparent;
     -fx-text-fill: #999999;
@@ -119,6 +128,7 @@
     -fx-cursor: hand;
     -fx-background-radius: 7px;
 }
+/* 自定义标签关闭按钮悬停状态 */
 .custom-tab-close-btn:hover {
     -fx-background-color: #ff4d4f;
     -fx-text-fill: white;

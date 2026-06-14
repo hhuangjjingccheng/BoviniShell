@@ -1,12 +1,14 @@
 /* ========================================================================= */
-/* SFTP Component Styles                                                     */
+/* SFTP 组件样式                                                             */
 /* ========================================================================= */
 
+/* SFTP 浏览器主容器 */
 .sftp-browser-container {
     -fx-background-color: transparent;
     -fx-border-width: 0;
 }
 
+/* SFTP 面板头部标题标签 */
 .sftp-header-label {
     -fx-font-weight: bold;
     -fx-padding: 5px;

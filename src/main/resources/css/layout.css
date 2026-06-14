@@ -1,27 +1,28 @@
 /* ========================================================================= */
-/* Layout & Panels (IDEA New UI Card Layout Styles)                          */
+/* 布局与面板（IDEA 新 UI 卡片布局样式）                                      */
 /* ========================================================================= */
 
-/* Generic Card Panel (Used by command-editor) */
+/* 通用卡片面板（被命令编辑器使用） */
 .card-panel {
     -fx-background-color: #ffffff;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
 
+/* 移除卡片面板内部滚动条的背景 */
 .card-panel .scroll-pane,
 .card-panel .scroll-pane > .viewport {
     -fx-background-color: transparent;
 }
 
-/* Explorer Panel Card */
+/* 资源管理器面板卡片 */
 .explorer-panel-card {
     -fx-background-color: #ffffff;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
 
-/* Ensure inner views are transparent so the card background and rounded corners shine through */
+/* 确保内部视图透明，以便卡片背景和圆角能够显现 */
 .explorer-panel-card .tree-view, 
 .explorer-panel-card .table-view,
 .explorer-panel-card .list-view {
@@ -35,13 +36,14 @@
     -fx-background-color: transparent;
 }
 
-/* Terminal Panel Card */
+/* 终端面板卡片 */
 .terminal-panel-card {
     -fx-background-color: #ffffff;
     -fx-border-width: 1;
     -fx-border-color: rgba(0, 0, 0, 0.05);
 }
 
+/* 确保终端面板卡片内部容器完全透明，不遮挡卡片的圆角 */
 .terminal-panel-card .text-area,
 .terminal-panel-card .scroll-pane,
 .terminal-panel-card .scroll-pane > .viewport {
@@ -51,6 +53,7 @@
     -fx-padding: 0;
 }
 
+/* 暗黑主题卡片面板（备用） */
 .card-panel-dark {
     -fx-background-color: #2b2d30;
     -fx-border-width: 1;
