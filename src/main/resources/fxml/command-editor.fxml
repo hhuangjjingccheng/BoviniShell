@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
 
 <SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.controller.CommandEditorController">
         
@@ -9,15 +11,15 @@
     <VBox fx:id="leftCardPanel" styleClass="card-panel">
         <!-- 自定义标签页，模仿文件夹标签栏结构 + 固定的搜索容器 -->
         <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;">
-            <javafx.scene.control.ScrollPane fx:id="categoryScrollPane" HBox.hgrow="ALWAYS" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;">
+            <ScrollPane fx:id="categoryScrollPane" HBox.hgrow="ALWAYS" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;">
                 <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 5 0 5;" />
-            </javafx.scene.control.ScrollPane>
+            </ScrollPane>
             <HBox fx:id="searchContainer" alignment="CENTER_RIGHT" style="-fx-padding: 0 5 0 0;" />
         </HBox>
         <!-- 命令展示与交互区域 -->
-        <javafx.scene.control.ScrollPane fx:id="commandScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent;">
-            <javafx.scene.layout.FlowPane fx:id="commandFlowPane" style="-fx-background-color: transparent; -fx-padding: 10;" hgap="10" vgap="10" />
-        </javafx.scene.control.ScrollPane>
+        <ScrollPane fx:id="commandScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent;">
+            <FlowPane fx:id="commandFlowPane" style="-fx-background-color: transparent; -fx-padding: 10;" hgap="10" vgap="10" />
+        </ScrollPane>
     </VBox>
     
     <!-- 右侧区域：命令文本编辑器 -->
@@ -28,9 +30,9 @@
                 <Region HBox.hgrow="ALWAYS" />
                 <Button fx:id="minimizeBtn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-cursor: hand;" onAction="#minimizeCommandEditor">
                     <graphic>
-                        <javafx.scene.Group scaleX="0.65" scaleY="0.65">
-                            <javafx.scene.shape.SVGPath content="M19 13H5v-2h14z" fill="#7a7a7a" />
-                        </javafx.scene.Group>
+                        <Group scaleX="0.65" scaleY="0.65">
+                            <SVGPath content="M19 13H5v-2h14z" fill="#7a7a7a" />
+                        </Group>
                     </graphic>
                     <tooltip>
                         <Tooltip text="最小化" />

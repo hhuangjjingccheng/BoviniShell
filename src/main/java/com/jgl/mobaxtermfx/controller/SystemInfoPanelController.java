@@ -6,7 +6,10 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.scene.control.*;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.shape.Circle;
@@ -14,7 +17,6 @@ import javafx.scene.shape.Circle;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.Arrays;
 
 /**
  * 1、界面集成：在最右侧边栏增加了电脑图标（systemInfoBtn），并在 main-layout 和 MainController 内部集成了折叠和展示系统监控面板的逻辑，

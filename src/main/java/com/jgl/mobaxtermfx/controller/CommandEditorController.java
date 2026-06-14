@@ -26,33 +26,79 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 命令编辑器控制器 (Command Editor Controller)。
+ * <p>
+ * 该控制器负责管理底部或者侧边栏的“快捷命令编辑器”面板。
+ * 核心功能包括：
+ * 1. 展现支持分组（分类）的预设命令。
+ * 2. 通过选项卡切换不同的命令分类，并在流式布局中列出对应命令。
+ * 3. 支持对分类或命令的实时检索和过滤。
+ * 4. 可配置地将生成的命令文本发送到当前选中的终端，或者群发到所有已打开的终端。
+ * 5. 支持对命令与分类右键菜单的管理（增删改查）。
+ */
 public class CommandEditorController {
 
+    /** 命令分类选项卡横向滚动的容器 */
     @FXML private ScrollPane categoryScrollPane;
+    
+    /** 实际容纳命令分类 ToggleButton 的水平容器 */
     @FXML private HBox categoryTabContainer;
+    
+    /** 命令按钮列表区域的滚动容器 */
     @FXML private ScrollPane commandScrollPane;
+    
+    /** 实际容纳命令按钮的流式布局容器（自动换行排布） */
     @FXML private FlowPane commandFlowPane;
+    
+    /** 左侧卡片面板（包裹分类选项卡和命令按钮列表的背景框） */
     @FXML private VBox leftCardPanel;
+    
+    /** 右侧卡片面板（包裹文本域和发送按钮区域的背景框） */
     @FXML private VBox rightCardPanel;
+    
+    /** 左侧顶部用于放置搜索框的容器 */
     @FXML private HBox searchContainer;
     
+    /** 用于展示待发送命令内容的输入编辑文本域 */
     @FXML private TextArea commandTextArea;
+    
+    /** 选择发送目标的下拉框（当前会话 / 全部会话） */
     @FXML private ComboBox<String> sendTargetComboBox;
+    
+    /** “发送后清空文本框”复选菜单项 */
     @FXML private CheckMenuItem clearAfterSendCheck;
+    
+    /** “发送时在末尾附加回车符(\r)”复选菜单项 */
     @FXML private CheckMenuItem addCRCheck;
+    
+    /** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
 
+    /** 持有对主控制器（MainController）的引用，用于组件间的通信调用 */
     private MainController mainController;
+    
+    /** 在内存中保存的所有的命令分类数据模型列表 */
     private ObservableList<CommandCategory> categories = FXCollections.observableArrayList();
+    
+    /** 记录当前用户最后点击选中的命令项 */
     private CommandItem currentSelectedCommand;
+    
+    /** 记录当前用户处于激活状态的命令分类 */
     private CommandCategory currentSelectedCategory;
-    private ToggleGroup tabToggleGroup = new ToggleGroup();
-    private ToggleGroup commandToggleGroup = new ToggleGroup();
 
+    /**
+     * 基础初始化。传入主控制器引用。
+     * @param mainController 全局核心控制器
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
     }
 
+    /**
+     * FXML 节点绑定完毕后的自动初始化回调方法。
+     * 负责挂载事件、加载默认数据、执行图形样式的修饰。
+     */
     @FXML
     public void initialize() {
         // 为左右卡片面板应用圆角裁剪。
@@ -61,11 +107,14 @@ public class CommandEditorController {
         applyRoundedClip(leftCardPanel, 16);
         applyRoundedClip(rightCardPanel, 16);
         
+        // 初始化发送目标下拉选项
         sendTargetComboBox.getItems().addAll("当前会话", "全部会话");
         sendTargetComboBox.getSelectionModel().selectFirst();
         
+        // 初始化搜索框栏
         setupSearchContainer();
 
+        // 监听文本域里的组合键：当按下快捷键 Enter 时执行发送
         commandTextArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ENTER && event.isShortcutDown()) {
                 handleSendAction();
@@ -73,7 +122,7 @@ public class CommandEditorController {
             }
         });
 
-        // 鼠标滚轮水平滚动
+        // 鼠标滚轮水平滚动（利用了 deltaY 翻译成水平 Hvalue，实现鼠标滚轮左右滑动）
         categoryScrollPane.setOnScroll(event -> {
             if (event.getDeltaY() != 0) {
                 double delta = event.getDeltaY() * 3;
@@ -87,7 +136,7 @@ public class CommandEditorController {
             }
         });
 
-        // 初始化测试数据
+        // 初始化测试数据 (Dummy data，后续可从持久化配置文件加载)
         CommandCategory defaultCat = new CommandCategory("默认分类");
         defaultCat.getCommands().add(new CommandItem("测试", "echo 'test'", true));
         defaultCat.getCommands().add(new CommandItem("测试1", "echo 'test1'", true));
@@ -102,6 +151,9 @@ public class CommandEditorController {
         setupContextMenu();
     }
     
+    /**
+     * 无参刷新分类选项卡：全量重新渲染。
+     */
     private void refreshTabs() {
         refreshTabs(null);
     }
@@ -109,11 +161,13 @@ public class CommandEditorController {
     /**
      * 完全重建：清空并重新创建所有的选项卡按钮。
      * 仅在非实时搜索模式下调用，以避免中断输入法（IME）的组合输入。
+     * @param searchQuery 用于对选项卡进行排序的搜索词，可为 null
      */
     private void refreshTabs(String searchQuery) {
         categoryTabContainer.getChildren().clear();
-        tabToggleGroup.getToggles().clear();
+        ToggleGroup tabToggleGroup = new ToggleGroup();
 
+        // 当存在搜索词时，将匹配的分类名排到前面
         List<CommandCategory> displayOrder = new ArrayList<>(categories);
         if (searchQuery != null && !searchQuery.isEmpty()) {
             String query = searchQuery.toLowerCase();
@@ -137,9 +191,10 @@ public class CommandEditorController {
 
             if (searchQuery != null && !searchQuery.isEmpty()) {
                 boolean matches = cat.getName().toLowerCase().contains(searchQuery.toLowerCase());
-                btn.setOpacity(matches ? 1.0 : 0.4);
+                btn.setOpacity(matches ? 1.0 : 0.4); // 不匹配的变灰
             }
 
+            // 若是当前选中的类别则立刻设置为激活状态并加载该类别下的按钮
             boolean isSelected = (cat == currentSelectedCategory);
             if (isSelected) {
                 btn.setSelected(true);
@@ -169,6 +224,7 @@ public class CommandEditorController {
      *   <li>空查询：以完全不透明的状态恢复原始分类顺序。</li>
      *   <li>非空查询：匹配到的文件夹移至最前方并保持完全不透明；未匹配的文件夹随之其后并设为 40% 不透明度。</li>
      * </ul>
+     * @param searchQuery 搜索关键词
      */
     private void filterTabs(String searchQuery) {
         if (categoryTabContainer.getChildren().isEmpty()) return;
@@ -206,6 +262,9 @@ public class CommandEditorController {
         categoryScrollPane.setHvalue(0);
     }
     
+    /**
+     * 初始化左上方的搜索框逻辑并将其装入对应的 HBox 容器中。
+     */
     private void setupSearchContainer() {
         searchContainer.getChildren().clear();
         com.jgl.mobaxtermfx.components.ExpandableSearchBox searchBox = new com.jgl.mobaxtermfx.components.ExpandableSearchBox();
@@ -240,9 +299,12 @@ public class CommandEditorController {
         searchContainer.getChildren().add(searchBox);
     }
     
+    /**
+     * 根据当前所选中的类别（currentSelectedCategory），重新生成该类别下的所有命令按钮。
+     */
     private void refreshCommands() {
         commandFlowPane.getChildren().clear();
-        commandToggleGroup.getToggles().clear();
+        ToggleGroup commandToggleGroup = new ToggleGroup();
         if (currentSelectedCategory == null) return;
         
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
@@ -259,6 +321,7 @@ public class CommandEditorController {
                 cmdBtn.setSelected(true);
             }
             
+            // 点击某一具体命令后：将其文本回显至文本域中供编辑，并同步回车配置选项
             cmdBtn.setOnAction(e -> {
                 if (!cmdBtn.isSelected()) {
                     cmdBtn.setSelected(true);
@@ -271,6 +334,9 @@ public class CommandEditorController {
         }
     }
     
+    /**
+     * 构建包含对分类和命令进行“新建”、“重命名”、“删除”操作的右键全局上下文菜单。
+     */
     private void setupContextMenu() {
         ContextMenu contextMenu = new ContextMenu();
         MenuItem newFolderItem = new MenuItem("新建文件夹...");
@@ -278,6 +344,7 @@ public class CommandEditorController {
         MenuItem deleteItem = new MenuItem("删除");
         MenuItem addCommandItem = new MenuItem("添加命令...");
         
+        // 处理“新建分类/文件夹”事件
         newFolderItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog("新分类");
             dialog.setTitle("新建文件夹");
@@ -291,6 +358,7 @@ public class CommandEditorController {
             });
         });
         
+        // 处理“重命名当前分类”事件
         renameItem.setOnAction(e -> {
             if (currentSelectedCategory != null) {
                 TextInputDialog dialog = new TextInputDialog(currentSelectedCategory.getName());
@@ -304,6 +372,7 @@ public class CommandEditorController {
             }
         });
         
+        // 处理“删除当前分类”事件
         deleteItem.setOnAction(e -> {
             if (currentSelectedCategory != null) {
                 categories.remove(currentSelectedCategory);
@@ -316,6 +385,7 @@ public class CommandEditorController {
             }
         });
         
+        // 处理“添加新命令”弹窗事件
         addCommandItem.setOnAction(e -> openAddCommandDialog());
         
         contextMenu.getItems().addAll(newFolderItem, renameItem, deleteItem, new SeparatorMenuItem(), addCommandItem);
@@ -325,6 +395,9 @@ public class CommandEditorController {
         commandScrollPane.setContextMenu(contextMenu);
     }
     
+    /**
+     * 调出并打开添加新命令项的专属窗口对话框 (AddCommandDialogController)。
+     */
     private void openAddCommandDialog() {
         if (currentSelectedCategory == null) return;
         
@@ -343,6 +416,7 @@ public class CommandEditorController {
             
             dialogStage.showAndWait();
             
+            // 如果用户最终通过弹窗点击了确认保存
             if (controller.isOkClicked()) {
                 CommandItem newItem = controller.getCommandItem();
                 currentSelectedCategory.getCommands().add(newItem);
@@ -353,15 +427,20 @@ public class CommandEditorController {
         }
     }
 
+    /**
+     * 将编辑框里的当前命令发送至选定目标终端中执行。
+     */
     @FXML
     private void handleSendAction() {
         String command = commandTextArea.getText();
         if (command.isEmpty()) return;
         
+        // 若勾选了附加换行，且字符串尚未以后置回车结尾，则追加回车
         if (addCRCheck.isSelected() && !command.endsWith("\r")) {
             command += "\r";
         }
         
+        // 根据用户的选择，分派到对应的派发器去运行
         String target = sendTargetComboBox.getValue();
         if ("当前会话".equals(target)) {
             sendToActiveTerminal(command);
@@ -369,11 +448,16 @@ public class CommandEditorController {
             sendToAllTerminals(command);
         }
         
+        // 自动清理
         if (clearAfterSendCheck.isSelected()) {
             commandTextArea.clear();
         }
     }
 
+    /**
+     * 仅向当前激活（处于 TabPane 前台）的终端控制台发送命令串。
+     * @param command 要发送执行的命令
+     */
     private void sendToActiveTerminal(String command) {
         if (mainController != null && mainController.getTerminalAreaController() != null) {
             TabPane tabPane = mainController.getTerminalAreaController().getTerminalTabPane();
@@ -384,6 +468,10 @@ public class CommandEditorController {
         }
     }
 
+    /**
+     * 对应用中所有目前正打开着的终端节点，发起并广播一模一样的命令。
+     * @param command 广播执行的命令
+     */
     private void sendToAllTerminals(String command) {
         if (mainController != null && mainController.getTerminalAreaController() != null) {
             TabPane tabPane = mainController.getTerminalAreaController().getTerminalTabPane();
@@ -398,6 +486,8 @@ public class CommandEditorController {
     /**
      * 为区域 (Region) 节点应用圆角矩形裁剪，使得其子节点在四个角落能够被正确裁剪。
      * arcSize 参数使用的是 JavaFX 的计量单位（arcWidth/arcHeight），因此设置为 16 即表示 8 像素的视觉圆角半径。
+     * @param node 被执行裁剪修改的区域组件
+     * @param arcSize 裁剪半径直径，16 对应 8px 圆角
      */
     private void applyRoundedClip(javafx.scene.layout.Region node, double arcSize) {
         javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
@@ -408,17 +498,28 @@ public class CommandEditorController {
         node.setClip(clip);
     }
 
+    /**
+     * 用户点击右上角的最小化箭头时触发的操作。
+     */
     @FXML
     private void minimizeCommandEditor() {
         setCommandEditorVisible(false);
     }
 
+    /**
+     * 控制这个命令编辑器自身的总体可见性或折叠。
+     * @param visible 布尔值：是否展示
+     */
     public void setCommandEditorVisible(boolean visible) {
         if (mainController != null) {
             mainController.toggleCommandEditorVisibility(visible);
         }
     }
 
+    /**
+     * 查询判断本组件目前在界面上是否正处于可见挂载状态。
+     * @return 存在于视图树中且已加载完则为 true，否则为 false
+     */
     public boolean isCommandEditorVisible() {
         if (mainController != null) {
             // 检查 verticalSplitPane 是否包含我们的 rootPane
@@ -428,6 +529,9 @@ public class CommandEditorController {
         return false;
     }
 
+    /**
+     * 暴露根级 SplitPane 给外部进行编排。
+     */
     public SplitPane getRootPane() {
         return rootPane;
     }

@@ -1,26 +1,21 @@
 package com.jgl.mobaxtermfx.ssh;
 
 import com.jgl.mobaxtermfx.config.AppConstants;
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+import com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.SVGPath;
 import javafx.stage.DirectoryChooser;
 import org.apache.sshd.sftp.client.SftpClient;
-
-import com.jgl.mobaxtermfx.utils.SvgUtils;
-import com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData;
 
 import java.io.*;
 import java.net.URL;
@@ -265,9 +260,20 @@ public class SftpBrowserWidget extends VBox {
         backBtn.prefWidthProperty().bind(backBtn.heightProperty());
         backBtn.minWidthProperty().bind(backBtn.heightProperty());
         
-        // 返回上级目录 (直接利用 SFTP ".." 路径解析能力进行跳转)
+        // 返回上级目录 (纯本地字符串计算上级目录，避免部分 SFTP 服务端不支持 "/.." 解析)
         backBtn.setOnAction(e -> {
-            try { loadDirectory(currentPath + "/.."); } catch (Exception ignored) {}
+            try {
+                String parentPath = "/";
+                if (currentPath != null && !currentPath.equals("/")) {
+                    int lastSlash = currentPath.lastIndexOf('/');
+                    if (lastSlash > 0) {
+                        parentPath = currentPath.substring(0, lastSlash);
+                    } else if (lastSlash == 0) {
+                        parentPath = "/";
+                    }
+                }
+                loadDirectory(parentPath);
+            } catch (Exception ignored) {}
         });
 
         // 双击路径输入框快速拷贝远端绝对路径到系统剪贴板

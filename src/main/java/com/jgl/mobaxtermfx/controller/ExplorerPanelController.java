@@ -3,20 +3,19 @@ package com.jgl.mobaxtermfx.controller;
 import javafx.fxml.FXML;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
-import javafx.scene.control.Label;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.TreeItem;
 import java.util.List;
 import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.config.SessionManager;
 import com.jgl.mobaxtermfx.ssh.SftpBrowserWidget;
-import com.jgl.mobaxtermfx.ssh.SshService;
 import com.jgl.mobaxtermfx.utils.SvgUtils;
 import javafx.scene.control.TreeCell;
 import javafx.scene.Node;
 import javafx.scene.layout.Priority;
 
 import com.jgl.mobaxtermfx.config.AppConstants;
+import javafx.scene.shape.Rectangle;
 
 /**
  * 左侧资源管理器控制器 (Explorer Panel)。
@@ -32,7 +31,6 @@ public class ExplorerPanelController {
     @FXML private javafx.scene.control.Button sftpUploadBtn;
     @FXML private javafx.scene.control.Button sftpDownloadBtn;
     
-    private MainController mainController;
     @FXML private StackPane rootPane;
 
     /**
@@ -40,9 +38,8 @@ public class ExplorerPanelController {
      * @param mainController 主控制器
      */
     public void init(MainController mainController) {
-        this.mainController = mainController;
         
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
         clip.setArcHeight(16);
         clip.widthProperty().bind(rootPane.widthProperty());

@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.ToggleButton?>
-<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.control.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.controller.FarRightBarController"
       style="-fx-background-color: transparent;" spacing="8">
@@ -32,15 +31,15 @@
     </ToggleButton>
 
     <!-- 占位符，将下面的图标推至底部 -->
-    <javafx.scene.layout.Region VBox.vgrow="ALWAYS" />
+    <Region VBox.vgrow="ALWAYS" />
 
     <!-- 设置图标 -->
-    <javafx.scene.control.Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
+    <Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
         <VBox.margin>
             <Insets bottom="20"/>
         </VBox.margin>
         <tooltip>
             <Tooltip text="Settings &amp; Language"/>
         </tooltip>
-    </javafx.scene.control.Button>
+    </Button>
 </VBox>

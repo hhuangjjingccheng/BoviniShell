@@ -1,10 +1,13 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.config.AppConstants;
 import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import com.jgl.mobaxtermfx.config.AppConstants;
 
 /**
  * 应用的主控制器。
@@ -12,12 +15,32 @@ import com.jgl.mobaxtermfx.config.AppConstants;
  * 这里扮演了类似于 Mediator（中介者）模式的角色。
  */
 public class MainController {
+    @SuppressWarnings("unused")
+    @FXML private HBox topBar;
     @FXML private TopBarController topBarController;
+    
+    @SuppressWarnings("unused")
+    @FXML private ScrollPane folderTabBar;
     @FXML private FolderTabBarController folderTabBarController;
+    
+    @SuppressWarnings("unused")
+    @FXML private VBox farLeftBar;
     @FXML private FarLeftBarController farLeftBarController;
+    
+    @SuppressWarnings("unused")
+    @FXML private StackPane explorerPanel;
     @FXML private ExplorerPanelController explorerPanelController;
+    
+    @SuppressWarnings("unused")
+    @FXML private StackPane terminalArea;
     @FXML private TerminalAreaController terminalAreaController;
+    
+    @SuppressWarnings("unused")
+    @FXML private VBox farRightBar;
     @FXML private FarRightBarController farRightBarController;
+    
+    @SuppressWarnings("unused")
+    @FXML private SplitPane commandEditor;
     @FXML private CommandEditorController commandEditorController;
 
     @FXML private SplitPane verticalSplitPane;
@@ -87,7 +110,7 @@ public class MainController {
 
         // 当最大化窗口时，防止左侧资源树区域占据多余空间（保持左侧宽度相对固定）
         if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
-            javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().get(0), false);
+            javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().getFirst(), false);
         }
 
         // 默认隐藏通知面板

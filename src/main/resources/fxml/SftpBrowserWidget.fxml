@@ -19,7 +19,7 @@
                 <Tooltip text="返回上级目录"/>
             </tooltip>
         </Button>
-        <TextField fx:id="pathField" editable="false" HBox.hgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-width: 0; -fx-border-color: transparent; -fx-padding: 6 8; -fx-text-fill: #333333;"/>
+        <TextField fx:id="pathField" HBox.hgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-width: 0; -fx-border-color: transparent; -fx-padding: 6 8; -fx-text-fill: #333333;"/>
     </HBox>
     <!-- columnResizePolicy 须在 Java 代码中设置，FXML 无法将字符串强转为 Callback 接口 -->
     <TableView fx:id="fileTable" VBox.vgrow="ALWAYS">

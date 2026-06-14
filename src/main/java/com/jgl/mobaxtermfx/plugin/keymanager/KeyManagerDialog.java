@@ -1,27 +1,24 @@
 package com.jgl.mobaxtermfx.plugin.keymanager;
 
+import com.jgl.mobaxtermfx.config.AppConfig;
+import com.jgl.mobaxtermfx.config.AppConfigManager;
+import com.jgl.mobaxtermfx.config.AppConstants;
+import com.jgl.mobaxtermfx.config.KeyConfig;
+import com.jgl.mobaxtermfx.controller.MainController;
+import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
-import javafx.collections.FXCollections;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
 import java.io.File;
 import java.util.List;
-import java.util.Optional;
 import java.util.ResourceBundle;
-
-import com.jgl.mobaxtermfx.controller.MainController;
-import com.jgl.mobaxtermfx.config.AppConfig;
-import com.jgl.mobaxtermfx.config.AppConfigManager;
-import com.jgl.mobaxtermfx.config.KeyConfig;
-
-import com.jgl.mobaxtermfx.config.AppConstants;
 
 /**
  * 密钥管理对话框 (Key Manager Dialog)。

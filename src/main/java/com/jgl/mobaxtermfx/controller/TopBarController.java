@@ -1,46 +1,29 @@
 package com.jgl.mobaxtermfx.controller;
 
 import com.jgl.mobaxtermfx.MobaxtermFXApplication;
-
+import com.jgl.mobaxtermfx.config.*;
+import javafx.event.Event;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
-import javafx.stage.Window;
-import javafx.geometry.Insets;
-import javafx.event.Event;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.control.MenuButton;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.ListCell;
-import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
+import javafx.stage.Window;
 
-import com.jgl.mobaxtermfx.config.AppConfig;
-import com.jgl.mobaxtermfx.config.AppConfigManager;
-import com.jgl.mobaxtermfx.config.SessionConfig;
-import com.jgl.mobaxtermfx.config.SessionManager;
-import com.jgl.mobaxtermfx.config.KeyConfig;
-import com.jgl.mobaxtermfx.config.AppConstants;
+import java.io.File;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.ResourceBundle;
 
 /**
  * 顶栏控制器 (Top Bar)。
  * 负责管理顶部的“文件夹项目下拉框”、新建文件夹、新建会话等入口。
  */
-
-import java.io.File;
-import java.util.List;
-import java.util.Optional;
-import java.util.ResourceBundle;
-import java.util.Locale;
 
 public class TopBarController {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
