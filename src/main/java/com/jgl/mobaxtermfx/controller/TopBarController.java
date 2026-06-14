@@ -62,7 +62,9 @@ public class TopBarController {
         projectDropdown.getItems().clear();
 
         // 1. 新建文件夹和新建会话
-        Label newFolderIcon = new Label("+");
+        Label newFolderIcon = new Label();
+        newFolderIcon.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/add-rounded.svg"), "#4b89c9", 14.0));
         newFolderIcon.getStyleClass().add("new-folder-icon");
         Label newFolderLabel = new Label("新建文件夹...");
         HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
@@ -292,7 +294,9 @@ public class TopBarController {
         HBox folderBoxRow = new HBox(5);
         folderBoxRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         
-        Button newFolderBtn = new Button("+");
+        Button newFolderBtn = new Button();
+        newFolderBtn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
+                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/add-rounded.svg"), "#666666", 14.0));
         newFolderBtn.getStyleClass().add("add-folder-btn");
         
         TextField newFolderField = new TextField();
