@@ -40,6 +40,7 @@ public class ExpandableSearchBox extends HBox {
     private Runnable onCancel;
 
     private String promptText = "搜索...";
+    private boolean alwaysExpanded = false;
 
     /** 当输入法候选窗口打开时为 true。仅用于抑制防抖动。 */
     private boolean isComposing = false;
@@ -143,7 +144,9 @@ public class ExpandableSearchBox extends HBox {
             if (event.getCode() == KeyCode.ESCAPE) {
                 debounce.stop();
                 isComposing = false;
-                collapse();
+                if (!alwaysExpanded) {
+                    collapse();
+                }
                 if (onCancel != null) onCancel.run();
 
             } else if (event.getCode() == KeyCode.ENTER) {
@@ -155,7 +158,9 @@ public class ExpandableSearchBox extends HBox {
                 } else if (onSearch != null) {
                     onSearch.accept(text);
                 }
-                collapse();
+                if (!alwaysExpanded) {
+                    collapse();
+                }
             }
         });
     }
@@ -185,6 +190,7 @@ public class ExpandableSearchBox extends HBox {
     // ── 生命周期 ──────────────────────────────────────────────────────────
 
     public void collapse() {
+        if (alwaysExpanded) return;
         debounce.stop();
         isComposing = false;
         startPositionOfCompose = -1;
@@ -216,5 +222,18 @@ public class ExpandableSearchBox extends HBox {
 
     public String getPromptText() {
         return promptText;
+    }
+
+    public void setAlwaysExpanded(boolean alwaysExpanded) {
+        this.alwaysExpanded = alwaysExpanded;
+        if (alwaysExpanded) {
+            expandToTextField();
+        } else {
+            collapse();
+        }
+    }
+
+    public boolean isAlwaysExpanded() {
+        return alwaysExpanded;
     }
 }

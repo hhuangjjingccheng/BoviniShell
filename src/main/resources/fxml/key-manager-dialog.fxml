@@ -16,7 +16,7 @@
     <HBox alignment="CENTER_LEFT">
         <Label fx:id="importedLabel"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <ExpandableSearchBox fx:id="searchBox" promptText="搜索名称..."/>
+        <ExpandableSearchBox fx:id="searchBox" promptText="搜索名称..." alwaysExpanded="true"/>
     </HBox>
 
     <!-- 密钥列表 -->
