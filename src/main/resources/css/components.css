@@ -211,3 +211,10 @@
 .scroll-bar .thumb:pressed {
     -fx-background-color: rgba(120, 120, 120, 0.8);
 }
+
+/* 新建文件夹按钮样式 */
+.add-folder-btn {
+    -fx-padding: 2 6 2 6;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}

@@ -289,8 +289,58 @@ public class TopBarController {
         }
         folderBox.getSelectionModel().select(defaultFolder);
 
+        HBox folderBoxRow = new HBox(5);
+        folderBoxRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        
+        Button newFolderBtn = new Button("+");
+        newFolderBtn.getStyleClass().add("add-folder-btn");
+        
+        TextField newFolderField = new TextField();
+        newFolderField.setPromptText("输入新文件夹名称");
+        newFolderField.setVisible(false);
+        newFolderField.setManaged(false);
+        
+        Button confirmNewFolderBtn = new Button("确定");
+        confirmNewFolderBtn.setVisible(false);
+        confirmNewFolderBtn.setManaged(false);
+
+        newFolderBtn.setOnAction(e -> {
+            boolean isVisible = newFolderField.isVisible();
+            newFolderField.setVisible(!isVisible);
+            newFolderField.setManaged(!isVisible);
+            confirmNewFolderBtn.setVisible(!isVisible);
+            confirmNewFolderBtn.setManaged(!isVisible);
+            if (!isVisible) {
+                newFolderField.requestFocus();
+            }
+        });
+        
+        confirmNewFolderBtn.setOnAction(e -> {
+            String newFolder = newFolderField.getText().trim();
+            if (!newFolder.isEmpty() && !folderBox.getItems().contains(newFolder)) {
+                folderBox.getItems().add(newFolder);
+                folderBox.getSelectionModel().select(newFolder);
+                
+                AppConfig appConfigToUpdate = AppConfigManager.loadConfig();
+                if (!appConfigToUpdate.getFolders().contains(newFolder)) {
+                    appConfigToUpdate.getFolders().add(newFolder);
+                    AppConfigManager.saveConfig(appConfigToUpdate);
+                    if (mainController != null) {
+                        mainController.refreshData();
+                    }
+                }
+            }
+            newFolderField.clear();
+            newFolderField.setVisible(false);
+            newFolderField.setManaged(false);
+            confirmNewFolderBtn.setVisible(false);
+            confirmNewFolderBtn.setManaged(false);
+        });
+
+        folderBoxRow.getChildren().addAll(folderBox, newFolderBtn, newFolderField, confirmNewFolderBtn);
+
         grid.add(new Label("Folder:"), 0, 0);
-        grid.add(folderBox, 1, 0);
+        grid.add(folderBoxRow, 1, 0);
         grid.add(new Label(BUNDLE.getString("index.dialog.label.host")), 0, 1);
         grid.add(hostField, 1, 1);
         grid.add(new Label(BUNDLE.getString("index.dialog.label.session_name")), 0, 2);
