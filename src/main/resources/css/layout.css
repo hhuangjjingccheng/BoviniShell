@@ -1,0 +1,66 @@
+/* ========================================================================= */
+/* Layout & Panels (IDEA New UI Card Layout Styles)                          */
+/* ========================================================================= */
+
+/* Generic Card Panel (Used by command-editor) */
+.card-panel {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+}
+
+.card-panel .scroll-pane,
+.card-panel .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+/* Explorer Panel Card */
+.explorer-panel-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+}
+
+/* Ensure inner views are transparent so the card background and rounded corners shine through */
+.explorer-panel-card .tree-view, 
+.explorer-panel-card .table-view,
+.explorer-panel-card .list-view {
+    -fx-background-color: transparent;
+    -fx-control-inner-background: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.explorer-panel-card .tree-view .virtual-flow > .corner, 
+.explorer-panel-card .table-view .virtual-flow > .corner {
+    -fx-background-color: transparent;
+}
+
+/* Terminal Panel Card */
+.terminal-panel-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+}
+
+.terminal-panel-card .text-area,
+.terminal-panel-card .scroll-pane,
+.terminal-panel-card .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+    -fx-control-inner-background: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.card-panel-dark {
+    -fx-background-color: #2b2d30;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: #1e1f22;
+}

@@ -1,0 +1,13 @@
+/* ========================================================================= */
+/* SFTP Component Styles                                                     */
+/* ========================================================================= */
+
+.sftp-browser-container {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.sftp-header-label {
+    -fx-font-weight: bold;
+    -fx-padding: 5px;
+}

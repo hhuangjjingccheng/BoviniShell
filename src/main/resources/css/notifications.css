@@ -1,0 +1,93 @@
+/* ========================================================================= */
+/* Notification Panel Styles (IDEA Light Theme Style)                        */
+/* ========================================================================= */
+
+.notification-panel {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: rgba(0, 0, 0, 0.05);
+}
+
+.notification-header {
+    -fx-background-color: transparent;
+}
+
+.notification-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #333333;
+}
+
+.notification-sub-header {
+    -fx-background-color: transparent;
+}
+
+.notification-timeline-label {
+    -fx-font-size: 11px;
+    -fx-text-fill: #7a7a7a;
+}
+
+.notification-clear-all {
+    -fx-font-size: 12px;
+    -fx-text-fill: #2d81d5;
+    -fx-cursor: hand;
+}
+
+.notification-clear-all:hover {
+    -fx-underline: true;
+}
+
+.notification-scroll-pane {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.notification-scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.notification-list {
+    -fx-background-color: transparent;
+}
+
+.notification-item {
+    -fx-background-color: transparent;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 0 10 0;
+}
+
+.notification-item-top {
+    -fx-alignment: center-left;
+}
+
+.notification-item-title {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #333333;
+    -fx-wrap-text: true;
+}
+
+.notification-item-time {
+    -fx-font-size: 11px;
+    -fx-text-fill: #7a7a7a;
+}
+
+.notification-item-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #555555;
+    -fx-wrap-text: true;
+}
+
+.notification-item-action {
+    -fx-font-size: 12px;
+    -fx-text-fill: #2d81d5;
+    -fx-cursor: hand;
+}
+
+.notification-item-action:hover {
+    -fx-underline: true;
+}

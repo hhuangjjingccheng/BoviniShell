@@ -1,0 +1,70 @@
+/* ========================================================================= */
+/* Sidebar (Left/Right) Styles                                               */
+/* ========================================================================= */
+
+/* --- Sidebar Buttons (Far Left / Far Right) IDEA Style --- */
+.sidebar-btn {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 4 0 4;
+    -fx-background-radius: 6;
+    -fx-text-fill: #7a7a7a;
+    -fx-font-size: 16px;
+    -fx-pref-height: 28;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+    -fx-alignment: center;
+    -fx-content-display: graphic-only;
+}
+
+.sidebar-btn:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08);
+    -fx-background-insets: 0 4 0 4;
+    -fx-background-radius: 6;
+}
+
+.sidebar-btn:selected {
+    -fx-background-color: rgba(0, 0, 0, 0.12);
+    -fx-background-insets: 0 4 0 4;
+    -fx-background-radius: 6;
+}
+
+.sidebar-btn:pressed {
+    -fx-background-color: rgba(0, 0, 0, 0.15);
+    -fx-background-insets: 0 4 0 4;
+    -fx-background-radius: 6;
+}
+
+/* IDEA style dropdown menus from sidebars */
+.idea-menu-item {
+    -fx-padding: 5 10 5 10;
+}
+.idea-menu-item:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.05);
+}
+.idea-menu-header {
+    -fx-text-fill: #888888;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 10 5 5 10;
+}
+.idea-menu-separator {
+    -fx-padding: 0;
+}
+.idea-menu-separator:hover {
+    -fx-background-color: transparent;
+}
+.idea-menu-badge {
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 10px;
+    -fx-min-width: 20px;
+    -fx-min-height: 20px;
+    -fx-max-width: 20px;
+    -fx-max-height: 20px;
+    -fx-alignment: center;
+    -fx-background-radius: 4px;
+}
+.idea-menu-title {
+    -fx-font-size: 13px;
+    -fx-text-fill: #333333;
+}

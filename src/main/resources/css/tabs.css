@@ -1,0 +1,125 @@
+/* ========================================================================= */
+/* Tabs & TabPanes                                                           */
+/* ========================================================================= */
+
+/* 完全隐藏原生 TabPane 的整个头部区域 */
+.headless-tab-pane > .tab-header-area,
+.headless-tab-pane:top > .tab-header-area {
+    visibility: hidden;
+    -fx-max-height: 0;
+    -fx-min-height: 0;
+    -fx-pref-height: 0;
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+}
+
+/* 彻底移除原生 TabPane 容器的内边距和背景边框，防止下方出现白线 */
+.headless-tab-pane {
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+}
+.headless-tab-pane *.tab-content-area {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* Folder Tab Bar (Top level) */
+.folder-tab-scroll, .folder-tab-scroll:focused, .folder-tab-scroll:hover {
+    -fx-background-color: #ececec;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-pref-height: 32px;
+    -fx-min-height: 32px;
+    -fx-max-height: 32px;
+}
+.folder-tab-scroll > .viewport, .folder-tab-scroll:focused > .viewport {
+    -fx-background-color: transparent;
+}
+.folder-tab-container {
+    -fx-background-color: transparent;
+    -fx-padding: 2 6 2 6;
+}
+
+/* Terminal Tab Bar (Inner level) */
+.terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
+    -fx-background-color: #f3f3f3;
+    -fx-background-radius: 8 8 0 0;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 0 1 0;
+    -fx-pref-height: 40px;
+    -fx-min-height: 40px;
+    -fx-max-height: 40px;
+}
+.terminal-tab-scroll > .viewport, .terminal-tab-scroll:focused > .viewport {
+    -fx-background-color: transparent;
+}
+.terminal-tab-container {
+    -fx-background-color: transparent;
+    -fx-padding: 4 6 4 6;
+}
+
+/* 自定义标签按钮（未选中）- IDEA 风格悬浮胶囊 */
+.custom-tab-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-border-radius: 8;
+    -fx-padding: 3 12 3 12;
+    -fx-cursor: hand;
+    -fx-alignment: center-left;
+}
+
+/* 悬停效果 */
+.custom-tab-button:hover {
+    -fx-background-color: #e4e4e4;
+    -fx-background-insets: 0;
+}
+
+/* 自定义标签按钮（选中状态）*/
+.custom-tab-button:selected {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
+}
+
+/* 数字标签（完美的圆，缩小版） */
+.tab-number-label {
+    -fx-background-color: #555555;
+    -fx-text-fill: white;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+    -fx-alignment: center;
+    -fx-background-radius: 7px;
+    -fx-padding: 0;
+}
+
+.custom-tab-close-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #999999;
+    -fx-padding: 0;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+    -fx-alignment: center;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+    -fx-background-radius: 7px;
+}
+.custom-tab-close-btn:hover {
+    -fx-background-color: #ff4d4f;
+    -fx-text-fill: white;
+}

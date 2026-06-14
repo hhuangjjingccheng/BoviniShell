@@ -1,0 +1,192 @@
+/* ========================================================================= */
+/* Components (Dropdowns, TextAreas, Buttons, ContextMenus, ScrollBars)      */
+/* ========================================================================= */
+
+/* --- Common Dropdown Style --- */
+.common-dropdown {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 6;
+    -fx-text-fill: #555555;
+    -fx-font-size: 13px;
+    -fx-padding: 2 6 2 5;
+    -fx-cursor: hand;
+}
+
+.common-dropdown:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.05); /* subtle hover */
+}
+
+/* When clicked/showing, make it white with blue text like the folder tabs */
+.common-dropdown:showing, .common-dropdown:pressed, .common-dropdown:focused {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #3b88d8;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 3, 0, 0, 1);
+}
+
+.common-dropdown > .arrow-button > .arrow {
+    -fx-background-color: -fx-text-fill;
+}
+
+/* ComboBox specific adjustments */
+.common-dropdown.combo-box > .list-cell {
+    -fx-text-fill: inherit;
+    -fx-background-color: transparent;
+}
+.common-dropdown.combo-box > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 4 0 4;
+}
+
+/* Flat TextArea styling */
+.flat-text-area,
+.flat-text-area .scroll-pane,
+.flat-text-area .scroll-pane .viewport,
+.flat-text-area .scroll-pane .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 0;
+}
+
+/* Command Editor Buttons (Tabs and Items) */
+.cmd-editor-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-background-insets: 0;
+    -fx-padding: 5 8 5 8;
+    -fx-cursor: hand;
+    -fx-font-size: 12px;
+    -fx-text-fill: #555555;
+}
+.cmd-editor-btn:hover {
+    -fx-background-color: #d5d5d5;
+    -fx-text-fill: #000000;
+}
+.cmd-editor-btn:pressed, .cmd-editor-btn:selected {
+    -fx-background-color: #5a97d6;
+    -fx-text-fill: #ffffff;
+}
+
+/* Flat Action Buttons (Bottom Toolbar) */
+.flat-action-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-background-insets: 0;
+    -fx-padding: 4 10 4 10;
+    -fx-cursor: hand;
+    -fx-text-fill: #555555;
+    -fx-border-width: 0;
+}
+.flat-action-btn:hover {
+    -fx-background-color: #d5d5d5;
+    -fx-text-fill: #000000;
+}
+.flat-action-btn:pressed, .flat-action-btn:showing, .flat-action-btn:selected {
+    -fx-background-color: #428ddb;
+    -fx-text-fill: #ffffff;
+}
+
+.flat-action-btn > .label {
+    -fx-text-fill: inherit;
+}
+.flat-action-btn.combo-box > .list-cell {
+    -fx-text-fill: inherit;
+    -fx-background-color: transparent;
+}
+.flat-action-btn > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 4 0 4;
+}
+.flat-action-btn > .arrow-button > .arrow {
+    -fx-background-color: #555555;
+}
+.flat-action-btn:hover > .arrow-button > .arrow {
+    -fx-background-color: #000000;
+}
+.flat-action-btn:pressed > .arrow-button > .arrow, 
+.flat-action-btn:showing > .arrow-button > .arrow {
+    -fx-background-color: #ffffff;
+}
+
+/* --- Universal Context Menu & ComboBox Popup --- */
+.context-menu, .combo-box-popup > .list-view {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: #cccccc;
+    -fx-border-width: 1;
+    -fx-padding: 4 0 4 0;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 10, 0, 0, 4);
+}
+
+.context-menu .menu-item,
+.combo-box-popup .list-cell {
+    -fx-padding: 6 15 6 15;
+    -fx-background-color: transparent;
+    -fx-text-fill: #333333;
+}
+
+.context-menu .menu-item:focused,
+.context-menu .menu-item:hover,
+.combo-box-popup .list-cell:filled:hover,
+.combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: #f2f2f2;
+    -fx-text-fill: #000000;
+}
+
+.context-menu .menu-item:focused > .label,
+.context-menu .menu-item:hover > .label {
+    -fx-text-fill: #000000;
+}
+
+.context-menu .separator {
+    -fx-padding: 4 0 4 0;
+}
+.context-menu .separator .line {
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 1 0 0 0;
+}
+.context-menu .check-menu-item:selected > .left-container > .check {
+    -fx-background-color: #007aff;
+    -fx-shape: "M0,5 L3,8 L8,0 L9,1 L3,10 L-1,6 Z"; 
+}
+
+/* --- Common ScrollBar Styles (Antigravity Style) --- */
+.scroll-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.scroll-bar:vertical {
+    -fx-pref-width: 12;
+}
+.scroll-bar:horizontal {
+    -fx-pref-height: 12;
+}
+.scroll-bar .track,
+.scroll-bar .track-background {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-pref-height: 0;
+}
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+.scroll-bar .thumb {
+    -fx-background-color: rgba(160, 160, 160, 0.7);
+    -fx-background-radius: 6;
+    -fx-background-insets: 2;
+}
+.scroll-bar .thumb:hover,
+.scroll-bar .thumb:pressed {
+    -fx-background-color: rgba(120, 120, 120, 0.8);
+}
