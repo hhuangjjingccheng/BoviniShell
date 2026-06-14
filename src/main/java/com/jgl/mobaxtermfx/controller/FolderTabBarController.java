@@ -116,13 +116,13 @@ public class FolderTabBarController {
     public void handleFolderClose(String folder) {
         if (activeFolders.size() == 1 && activeFolders.contains(folder)) {
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-            alert.setTitle("退出确认");
-            alert.setHeaderText("这是最后一个文件夹标签");
-            alert.setContentText("请选择退出程序或最小化窗口？");
+            alert.setTitle(BUNDLE.getString("index.tab.close.confirm.title"));
+            alert.setHeaderText(BUNDLE.getString("index.tab.close.confirm.header"));
+            alert.setContentText(BUNDLE.getString("index.tab.close.confirm.content"));
             
-            ButtonType exitBtn = new ButtonType("退出程序", ButtonBar.ButtonData.OK_DONE);
-            ButtonType minimizeBtn = new ButtonType("最小化", ButtonBar.ButtonData.OTHER);
-            ButtonType cancelBtn = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+            ButtonType exitBtn = new ButtonType(BUNDLE.getString("index.tab.close.confirm.exit"), ButtonBar.ButtonData.OK_DONE);
+            ButtonType minimizeBtn = new ButtonType(BUNDLE.getString("index.tab.close.confirm.minimize"), ButtonBar.ButtonData.OTHER);
+            ButtonType cancelBtn = new ButtonType(BUNDLE.getString("index.tab.close.confirm.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
             
             alert.getButtonTypes().setAll(exitBtn, minimizeBtn, cancelBtn);
             
@@ -259,14 +259,12 @@ public class FolderTabBarController {
             btn.setGraphic(graphicBox);
             
             ContextMenu contextMenu = new ContextMenu();
-            MenuItem duplicateItem = new MenuItem("Duplicate Tab");
-            MenuItem closeItem = new MenuItem("Close");
+            MenuItem closeItem = new MenuItem(BUNDLE.getString("index.tab.menu.close"));
             closeItem.setAccelerator(KeyCombination.keyCombination("Shortcut+W"));
-            MenuItem closeOtherItem = new MenuItem("Close Other Tabs");
-            MenuItem closeAllItem = new MenuItem("Close All Tabs");
-            MenuItem closeUnmodifiedItem = new MenuItem("Close Unmodified Tabs");
-            MenuItem closeLeftItem = new MenuItem("Close Tabs to the Left");
-            MenuItem closeRightItem = new MenuItem("Close Tabs to the Right");
+            MenuItem closeOtherItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_other"));
+            MenuItem closeAllItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_all"));
+            MenuItem closeLeftItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_left"));
+            MenuItem closeRightItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_right"));
 
             closeItem.setOnAction(e -> handleFolderClose(folder));
             
@@ -312,12 +310,9 @@ public class FolderTabBarController {
             });
             
             contextMenu.getItems().addAll(
-                duplicateItem, 
-                new SeparatorMenuItem(), 
                 closeItem, 
                 closeOtherItem, 
                 closeAllItem, 
-                closeUnmodifiedItem, 
                 closeLeftItem, 
                 closeRightItem
             );
