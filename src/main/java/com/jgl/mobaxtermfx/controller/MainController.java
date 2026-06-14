@@ -15,42 +15,122 @@ import javafx.scene.layout.VBox;
  * 这里扮演了类似于 Mediator（中介者）模式的角色。
  */
 public class MainController {
+    /**
+     * 顶部工具栏（包含项目切换、全局搜索、设置等通用操作）
+     */
     @SuppressWarnings("unused")
     @FXML private HBox topBar;
+    
+    /**
+     * 顶部工具栏对应的控制器
+     */
     @FXML private TopBarController topBarController;
     
+    /**
+     * 文件夹选项卡栏（显示当前打开的不同文件夹层级的 Tabs）
+     */
     @SuppressWarnings("unused")
     @FXML private ScrollPane folderTabBar;
+    
+    /**
+     * 文件夹选项卡栏对应的控制器
+     */
     @FXML private FolderTabBarController folderTabBarController;
     
+    /**
+     * 最左侧的侧边栏（包含切换资源树、SFTP、等大功能的导航按钮）
+     */
     @SuppressWarnings("unused")
     @FXML private VBox farLeftBar;
+    
+    /**
+     * 最左侧的侧边栏对应的控制器
+     */
     @FXML private FarLeftBarController farLeftBarController;
     
+    /**
+     * 资源管理器面板（用于显示服务器列表树、本地/远程 SFTP 文件树）
+     */
     @SuppressWarnings("unused")
     @FXML private StackPane explorerPanel;
+    
+    /**
+     * 资源管理器面板对应的控制器
+     */
     @FXML private ExplorerPanelController explorerPanelController;
     
+    /**
+     * 核心终端区域（用于显示 SSH 会话标签页以及实际的终端画板）
+     */
     @SuppressWarnings("unused")
     @FXML private StackPane terminalArea;
+    
+    /**
+     * 核心终端区域对应的控制器
+     */
     @FXML private TerminalAreaController terminalAreaController;
     
+    /**
+     * 最右侧的侧边栏（包含通知、系统信息、秘钥管理等边缘功能按钮）
+     */
     @SuppressWarnings("unused")
     @FXML private VBox farRightBar;
+    
+    /**
+     * 最右侧的侧边栏对应的控制器
+     */
     @FXML private FarRightBarController farRightBarController;
     
+    /**
+     * 底部命令编辑器区域（用于输入并向多个终端批量发送命令）
+     */
     @SuppressWarnings("unused")
     @FXML private SplitPane commandEditor;
+    
+    /**
+     * 底部命令编辑器区域对应的控制器
+     */
     @FXML private CommandEditorController commandEditorController;
 
+    /**
+     * 垂直分割窗，用于调节主工作区与底部命令编辑器的上下比例
+     */
     @FXML private SplitPane verticalSplitPane;
+    
+    /**
+     * 水平分割窗，用于调节左侧资源树、中间主终端、右侧工具面板的左右比例
+     */
     @FXML private SplitPane horizontalSplitPane;
+    
+    /**
+     * 主分割窗，是最外层的结构容器
+     */
     @FXML private SplitPane mainSplitPane;
+    
+    /**
+     * 通知面板（在右侧滑出，显示各类系统消息）
+     */
     @FXML private VBox notificationPanel;
+    
+    /**
+     * 通知面板对应的控制器
+     */
     @FXML private NotificationPanelController notificationPanelController;
+    
+    /**
+     * 系统信息面板（在右侧滑出，显示当前连接主机的 CPU/内存 等监控状态）
+     */
     @FXML private VBox systemInfoPanel;
+    
+    /**
+     * 系统信息面板对应的控制器
+     */
     @FXML private SystemInfoPanelController systemInfoPanelController;
 
+    /**
+     * 侧边栏按钮的互斥分组（ToggleGroup）。
+     * 用于确保两侧工具栏中的面板切换按钮（如通知、系统信息等）在同一时间只能有一个处于激活（选中）状态。
+     */
     private ToggleGroup sidebarToggleGroup;
 
     /**
