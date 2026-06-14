@@ -1,5 +1,7 @@
 package com.jgl.mobaxtermfx.plugin.keymanager;
 
+import com.jgl.mobaxtermfx.components.ExpandableSearchBox;
+
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.AppConstants;
@@ -160,7 +162,7 @@ public class KeyManagerDialog {
 
         Label importedLabel = new Label(BUNDLE.getString("keymanager.list.imported"));
         
-        com.jgl.mobaxtermfx.components.ExpandableSearchBox searchBox = new com.jgl.mobaxtermfx.components.ExpandableSearchBox();
+        ExpandableSearchBox searchBox = new ExpandableSearchBox();
         searchBox.setPromptText("搜索名称...");
         searchBox.setOnSearch(query -> {
             List<KeyConfig> allKeys = AppConfigManager.loadConfig().getImportedKeys();

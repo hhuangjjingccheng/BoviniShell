@@ -1,5 +1,9 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialog;
+
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+
 import javafx.fxml.FXML;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
@@ -16,8 +20,8 @@ public class FarRightBarController {
     public void init(MainController mainController) {
         this.mainController = mainController;
         if (keyManagerBtn != null) {
-            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData keyIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/key.svg");
-            javafx.scene.Node keyIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 22);
+            SvgUtils.SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
+            javafx.scene.Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 22);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
@@ -25,8 +29,8 @@ public class FarRightBarController {
         }
 
         if (noticeBtn != null) {
-            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData noticeIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/notice-active.svg");
-            javafx.scene.Node noticeIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
+            SvgUtils.SvgIconData noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
+            javafx.scene.Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
@@ -34,8 +38,8 @@ public class FarRightBarController {
         }
         
         if (systemInfoBtn != null) {
-            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData sysIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/boxicons--computer.svg");
-            javafx.scene.Node sysIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(sysIconData, "#7a7a7a", 22);
+            SvgUtils.SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
+            javafx.scene.Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#7a7a7a", 22);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
@@ -43,8 +47,8 @@ public class FarRightBarController {
         }
 
         if (settingsBtn != null) {
-            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData settingsIconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/setting.svg");
-            javafx.scene.Node settingsIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(settingsIconData, "#7a7a7a", 22);
+            SvgUtils.SvgIconData settingsIconData = SvgUtils.parseSvg("/icon/setting.svg");
+            javafx.scene.Node settingsIcon = SvgUtils.createSvgIconNode(settingsIconData, "#7a7a7a", 22);
             settingsBtn.setGraphic(settingsIcon);
             settingsBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             settingsBtn.setMaxWidth(Double.MAX_VALUE);
@@ -61,7 +65,7 @@ public class FarRightBarController {
     @FXML
     protected void openKeyManager() {
         // 我们将在此处打开密钥管理器对话框
-        com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialog.show(mainController);
+        KeyManagerDialog.show(mainController);
     }
 
     @FXML

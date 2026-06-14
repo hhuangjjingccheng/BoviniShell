@@ -1,5 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+
 import com.jgl.mobaxtermfx.MobaxtermFXApplication;
 import com.jgl.mobaxtermfx.config.*;
 import javafx.event.Event;
@@ -42,8 +44,8 @@ public class TopBarController {
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
 
         if (moreBtn != null) {
-            com.jgl.mobaxtermfx.utils.SvgUtils.SvgIconData iconData = com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/more-vertical.svg");
-            javafx.scene.Node icon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
+            SvgUtils.SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
+            javafx.scene.Node icon = SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
             moreBtn.setGraphic(icon);
         }
     }
@@ -57,14 +59,14 @@ public class TopBarController {
         String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
         
         projectDropdown.setText(displayCurrentFolder);
-        projectDropdown.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+        projectDropdown.setGraphic(SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
         projectDropdown.getItems().clear();
 
         // 1. 新建文件夹和新建会话
         Label newFolderIcon = new Label();
-        newFolderIcon.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/add-rounded.svg"), "#4b89c9", 14.0));
+        newFolderIcon.setGraphic(SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/add-rounded.svg"), "#4b89c9", 14.0));
         newFolderIcon.getStyleClass().add("new-folder-icon");
         Label newFolderLabel = new Label("新建文件夹...");
         HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
@@ -170,8 +172,8 @@ public class TopBarController {
     public void setProjectDropdownText(String text) {
         if (projectDropdown != null) {
             projectDropdown.setText(text);
-            projectDropdown.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+            projectDropdown.setGraphic(SvgUtils.createSvgIconNode(
+                    SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
         }
     }
 
@@ -295,8 +297,8 @@ public class TopBarController {
         folderBoxRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         
         Button newFolderBtn = new Button();
-        newFolderBtn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/add-rounded.svg"), "#666666", 14.0));
+        newFolderBtn.setGraphic(SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/add-rounded.svg"), "#666666", 14.0));
         newFolderBtn.getStyleClass().add("add-folder-btn");
         
         TextField newFolderField = new TextField();

@@ -1,5 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
@@ -193,8 +195,8 @@ public class TerminalAreaController {
             numLabel = new Label(num != null ? num : "");
             numLabel.getStyleClass().add("tab-number-label");
             
-            javafx.scene.Node iconNode = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
+            javafx.scene.Node iconNode = SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
                 
             Label textLabel = new Label(tab.getText());
             graphic.getChildren().addAll(iconNode, textLabel);
@@ -424,18 +426,18 @@ public class TerminalAreaController {
         }
     }
 
-    public com.jgl.mobaxtermfx.ssh.SshService getCurrentSshService() {
+    public SshService getCurrentSshService() {
         Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-        if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.mobaxtermfx.ssh.JediTerminalWidget) {
-            return ((com.jgl.mobaxtermfx.ssh.JediTerminalWidget) selectedTab.getContent()).getSshService();
+        if (selectedTab != null && selectedTab.getContent() instanceof JediTerminalWidget) {
+            return ((JediTerminalWidget) selectedTab.getContent()).getSshService();
         }
         return null;
     }
 
     public String getCurrentIp() {
         Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-        if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.mobaxtermfx.ssh.JediTerminalWidget) {
-            return ((com.jgl.mobaxtermfx.ssh.JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
+        if (selectedTab != null && selectedTab.getContent() instanceof JediTerminalWidget) {
+            return ((JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
         }
         return null;
     }

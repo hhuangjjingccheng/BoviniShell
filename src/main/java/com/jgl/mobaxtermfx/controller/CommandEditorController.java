@@ -1,21 +1,21 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.components.ExpandableSearchBox;
+
 import com.jgl.mobaxtermfx.model.CommandCategory;
 import com.jgl.mobaxtermfx.model.CommandItem;
 import com.jgl.mobaxtermfx.ssh.JediTerminalWidget;
-import javafx.application.Platform;
+import com.jgl.mobaxtermfx.utils.SvgUtils;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -182,8 +182,8 @@ public class CommandEditorController {
 
         for (CommandCategory cat : displayOrder) {
             ToggleButton btn = new ToggleButton(cat.getName());
-            btn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+            btn.setGraphic(SvgUtils.createSvgIconNode(
+                    SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
             btn.setUserData(cat);
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");
@@ -267,7 +267,7 @@ public class CommandEditorController {
      */
     private void setupSearchContainer() {
         searchContainer.getChildren().clear();
-        com.jgl.mobaxtermfx.components.ExpandableSearchBox searchBox = new com.jgl.mobaxtermfx.components.ExpandableSearchBox();
+        ExpandableSearchBox searchBox = new ExpandableSearchBox();
         searchBox.setPromptText("搜索文件夹...");
 
         // 实时搜索期间使用轻量级的 filterTabs —— 此举不会重建场景图，
@@ -309,8 +309,8 @@ public class CommandEditorController {
         
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
-            javafx.scene.Node shellIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 14.0);
+            javafx.scene.Node shellIcon = SvgUtils.createSvgIconNode(
+                    SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 14.0);
             cmdBtn.setGraphic(shellIcon);
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);

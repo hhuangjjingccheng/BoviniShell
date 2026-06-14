@@ -1,5 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+
 import javafx.fxml.FXML;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -153,8 +155,8 @@ public class FolderTabBarController {
         for (String folder : activeFolders) {
             String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
             ToggleButton btn = new ToggleButton(displayFolder);
-            btn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                    com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+            btn.setGraphic(SvgUtils.createSvgIconNode(
+                    SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
             btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);
             

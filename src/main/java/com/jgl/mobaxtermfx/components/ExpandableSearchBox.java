@@ -1,5 +1,7 @@
 package com.jgl.mobaxtermfx.components;
 
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -61,8 +63,8 @@ public class ExpandableSearchBox extends HBox {
         getChildren().clear();
         searchField = null;
         searchBtn = new Button();
-        searchBtn.setGraphic(com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
+        searchBtn.setGraphic(SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
         searchBtn.getStyleClass().add("cmd-editor-btn");
         searchBtn.setMinWidth(Region.USE_PREF_SIZE);
         searchBtn.setOnAction(e -> expandToTextField());

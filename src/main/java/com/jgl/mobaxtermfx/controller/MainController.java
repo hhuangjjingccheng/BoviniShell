@@ -1,5 +1,9 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.config.SessionConfig;
+import com.jgl.mobaxtermfx.model.NotificationItem;
+import com.jgl.mobaxtermfx.ssh.SshService;
+
 import com.jgl.mobaxtermfx.config.AppConstants;
 import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
@@ -168,17 +172,17 @@ public class MainController {
             notificationPanelController.init();
             
             // 添加一些用于演示的假通知
-            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
-                "Build completed successfully in 149 ms", "16:29", com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
+            notificationPanelController.addNotification(new NotificationItem(
+                "Build completed successfully in 149 ms", "16:29", NotificationItem.NotificationType.INFO
             ));
-            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
-                "Pushed 1 commit to origin/JediTerm", null, "16:26", "Create pull request", () -> System.out.println("Create PR clicked"), com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
+            notificationPanelController.addNotification(new NotificationItem(
+                "Pushed 1 commit to origin/JediTerm", null, "16:26", "Create pull request", () -> System.out.println("Create PR clicked"), NotificationItem.NotificationType.INFO
             ));
-            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
-                "3 files committed", "优化UI", "16:26", "Edit Commit Message...", () -> System.out.println("Edit clicked"), com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.INFO
+            notificationPanelController.addNotification(new NotificationItem(
+                "3 files committed", "优化UI", "16:26", "Edit Commit Message...", () -> System.out.println("Edit clicked"), NotificationItem.NotificationType.INFO
             ));
-            notificationPanelController.addNotification(new com.jgl.mobaxtermfx.model.NotificationItem(
-                "Commit and push checks failed", "2 warnings", "16:19", "Review code analysis", () -> System.out.println("Review clicked"), com.jgl.mobaxtermfx.model.NotificationItem.NotificationType.ERROR
+            notificationPanelController.addNotification(new NotificationItem(
+                "Commit and push checks failed", "2 warnings", "16:19", "Review code analysis", () -> System.out.println("Review clicked"), NotificationItem.NotificationType.ERROR
             ));
         }
 
@@ -263,7 +267,7 @@ public class MainController {
      * 
      * @param config 会话配置信息（包含 IP、用户名、端口等）
      */
-    public void openSession(com.jgl.mobaxtermfx.config.SessionConfig config) {
+    public void openSession(SessionConfig config) {
         terminalAreaController.openTerminalTab(config);
         explorerPanelController.showSftpView();
     }
@@ -410,7 +414,7 @@ public class MainController {
             
             // 如果有激活的 SSH 会话，获取连接句柄并下发性能监控指令
             if (terminalAreaController != null) {
-                com.jgl.mobaxtermfx.ssh.SshService ssh = terminalAreaController.getCurrentSshService();
+                SshService ssh = terminalAreaController.getCurrentSshService();
                 String ip = terminalAreaController.getCurrentIp();
                 if (ssh != null && ip != null) {
                     systemInfoPanelController.startMonitoring(ssh, ip);

@@ -1,5 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 
@@ -42,8 +44,8 @@ public class FarLeftBarController {
 
         // 脚本图标
         if (scriptBtn != null) {
-            javafx.scene.Node scriptIcon = com.jgl.mobaxtermfx.utils.SvgUtils.createSvgIconNode(
-                com.jgl.mobaxtermfx.utils.SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 22.0);
+            javafx.scene.Node scriptIcon = SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 22.0);
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
             scriptBtn.setMaxWidth(Double.MAX_VALUE);
