@@ -10,12 +10,7 @@
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
 
-    <!-- 顶部提示文本 -->
-    <Label fx:id="headerLabel" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 0 0 10 0;"/>
-
-    <Separator/>
-
-    <!-- 表单区域 -->
+    <!-- 表单区域：采用 GridPane 进行对齐排版 -->
     <GridPane hgap="10" vgap="10">
         <columnConstraints>
             <ColumnConstraints minWidth="100"/>

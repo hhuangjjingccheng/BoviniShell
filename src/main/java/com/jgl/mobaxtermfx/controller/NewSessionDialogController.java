@@ -21,7 +21,6 @@ import com.jgl.mobaxtermfx.utils.SvgUtils;
  */
 public class NewSessionDialogController {
 
-    @FXML private Label headerLabel;
     @FXML private Label hostLabel;
     @FXML private Label nameLabel;
     @FXML private Label portLabel;
@@ -135,7 +134,6 @@ public class NewSessionDialogController {
 
         if (bundle != null) {
             dialogStage.setTitle(bundle.getString("index.dialog.title"));
-            headerLabel.setText(bundle.getString("index.dialog.header"));
             hostLabel.setText(bundle.getString("index.dialog.label.host"));
             nameLabel.setText(bundle.getString("index.dialog.label.session_name"));
             portLabel.setText(bundle.getString("index.dialog.label.port"));
