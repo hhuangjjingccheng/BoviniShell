@@ -240,3 +240,10 @@
     -fx-font-size: 11px;
     -fx-padding: 2 6;
 }
+
+/* 仅包含图标的无背景按钮（如搜索按钮） */
+.search-icon-btn {
+    -fx-background-color: transparent;
+    -fx-padding: 4;
+    -fx-cursor: hand;
+}

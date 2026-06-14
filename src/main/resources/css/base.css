@@ -96,3 +96,27 @@
     -fx-background-radius: 8;
     -fx-border-radius: 8;
 }
+
+/* 移除 TableView 在点击/获取焦点时的默认蓝色边框 */
+.table-view {
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.table-view:focused {
+    -fx-background-color: -fx-box-border, -fx-control-inner-background;
+    -fx-background-insets: 0, 1;
+}
+
+/* 移除单元格和行在获取焦点时的内部虚线或边框 */
+.table-row-cell:focused,
+.table-cell:focused {
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-background-insets: 0;
+}
+
+/* 移除文本域和输入框的默认焦点高亮（特别是多行文本域的亮蓝色边框） */
+.text-area, .text-input {
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}

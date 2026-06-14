@@ -65,7 +65,7 @@ public class ExpandableSearchBox extends HBox {
         searchBtn = new Button();
         searchBtn.setGraphic(SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
-        searchBtn.getStyleClass().add("cmd-editor-btn");
+        searchBtn.getStyleClass().add("search-icon-btn");
         searchBtn.setMinWidth(Region.USE_PREF_SIZE);
         searchBtn.setOnAction(e -> expandToTextField());
         getChildren().add(searchBtn);
