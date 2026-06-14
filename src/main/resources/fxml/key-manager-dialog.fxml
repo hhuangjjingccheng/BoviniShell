@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- SSH 密钥管理对话框界面 -->
+<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialogController 控制器 -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import com.jgl.mobaxtermfx.components.ExpandableSearchBox?>
+
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialogController" spacing="10" stylesheets="@../../css/main.css" style="-fx-background-color: -fx-background;" prefWidth="550">
+    <padding>
+        <Insets top="10" right="10" bottom="10" left="10"/>
+    </padding>
+
+    <!-- 顶部状态栏及搜索栏 -->
+    <HBox alignment="CENTER_LEFT">
+        <Label fx:id="importedLabel"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <ExpandableSearchBox fx:id="searchBox" promptText="搜索名称..."/>
+    </HBox>
+
+    <!-- 密钥列表 -->
+    <TableView fx:id="keyTableView" prefHeight="200" editable="true">
+        <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+        </columnResizePolicy>
+        <columns>
+            <TableColumn fx:id="selectCol" prefWidth="40" sortable="false"/>
+            <TableColumn fx:id="nameCol" prefWidth="150"/>
+            <TableColumn fx:id="pathCol" prefWidth="350"/>
+        </columns>
+    </TableView>
+
+    <!-- 公钥展示区域 -->
+    <Label fx:id="publicKeyLabel"/>
+    <TextArea fx:id="pubKeyArea" editable="false" wrapText="true" prefRowCount="4"/>
+
+    <!-- 底部操作按钮 -->
+    <HBox spacing="10">
+        <Button fx:id="importBtn"/>
+        <Button fx:id="generateBtn"/>
+        <Button fx:id="copyPubBtn"/>
+        <Button fx:id="removeBtn"/>
+    </HBox>
+</VBox>

@@ -213,4 +213,8 @@ public class ExpandableSearchBox extends HBox {
         this.promptText = prompt;
         if (searchField != null) searchField.setPromptText(prompt);
     }
+
+    public String getPromptText() {
+        return promptText;
+    }
 }
