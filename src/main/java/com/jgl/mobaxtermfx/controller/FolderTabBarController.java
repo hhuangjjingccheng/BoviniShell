@@ -14,6 +14,19 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.application.Platform;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.input.KeyCombination;
+import java.util.ArrayList;
+import java.util.List;
+import javafx.scene.control.Label;
+import javafx.scene.Cursor;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
+import javafx.stage.Stage;
+import java.util.Optional;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -93,6 +106,58 @@ public class FolderTabBarController {
         }
     }
     
+    private void closeFolder(String folder) {
+        if (mainController.getTerminalAreaController() != null) {
+            mainController.getTerminalAreaController().closeFolderTerminals(folder);
+        }
+        activeFolders.remove(folder);
+    }
+    
+    public void handleFolderClose(String folder) {
+        if (activeFolders.size() == 1 && activeFolders.contains(folder)) {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            alert.setTitle("退出确认");
+            alert.setHeaderText("这是最后一个文件夹标签");
+            alert.setContentText("请选择退出程序或最小化窗口？");
+            
+            ButtonType exitBtn = new ButtonType("退出程序", ButtonBar.ButtonData.OK_DONE);
+            ButtonType minimizeBtn = new ButtonType("最小化", ButtonBar.ButtonData.OTHER);
+            ButtonType cancelBtn = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+            
+            alert.getButtonTypes().setAll(exitBtn, minimizeBtn, cancelBtn);
+            
+            Optional<ButtonType> result = alert.showAndWait();
+            if (result.isPresent()) {
+                if (result.get() == exitBtn) {
+                    Platform.exit();
+                    System.exit(0);
+                } else if (result.get() == minimizeBtn) {
+                    if (tabContainer.getScene() != null && tabContainer.getScene().getWindow() instanceof Stage) {
+                        ((Stage) tabContainer.getScene().getWindow()).setIconified(true);
+                    }
+                }
+            }
+            return;
+        }
+        
+        closeFolder(folder);
+        
+        if (!activeFolders.isEmpty()) {
+            String leftmost = activeFolders.iterator().next();
+            updateTabs(leftmost);
+            mainController.switchFolder(leftmost);
+            if (mainController.getTopBarController() != null) {
+                String displayLeftmost = com.jgl.mobaxtermfx.config.AppConstants.DEFAULT_FOLDER.equals(leftmost) 
+                    ? BUNDLE.getString("index.folder.default") 
+                    : leftmost;
+                mainController.getTopBarController().setProjectDropdownText(displayLeftmost);
+            }
+            rebuildTabs();
+        } else {
+            rebuildTabs();
+        }
+    }
+    
     /**
      * 强行选中指定的文件夹标签，并更新内部状态。
      * @param folderName 目标文件夹名称
@@ -158,14 +223,105 @@ public class FolderTabBarController {
         
         for (String folder : activeFolders) {
             String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
-            ToggleButton btn = new ToggleButton(displayFolder);
-            btn.setGraphic(SvgUtils.createSvgIconNode(
-                    SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+            ToggleButton btn = new ToggleButton();
             btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);
             
             btn.getStyleClass().add("folder-tab-btn");
             btn.setTooltip(new Tooltip("Project: " + displayFolder));
+            
+            HBox graphicBox = new HBox(8);
+            graphicBox.setAlignment(Pos.CENTER);
+            
+            Node folderIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a");
+            
+            Label textLabel = new Label(displayFolder);
+            textLabel.textFillProperty().bind(btn.textFillProperty());
+            
+            Label closeBtn = new Label();
+            Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
+            closeBtn.setGraphic(closeIcon);
+            closeBtn.setOpacity(0.0);
+            closeBtn.setCursor(Cursor.HAND);
+            
+            btn.hoverProperty().addListener((obs, old, isHover) -> {
+                closeBtn.setOpacity(isHover ? 1.0 : 0.0);
+            });
+            
+            closeBtn.setOnMousePressed(e -> e.consume());
+            closeBtn.setOnMouseReleased(e -> e.consume());
+            closeBtn.setOnMouseClicked(e -> {
+                e.consume();
+                handleFolderClose(folder);
+            });
+            
+            graphicBox.getChildren().addAll(folderIcon, textLabel, closeBtn);
+            btn.setGraphic(graphicBox);
+            
+            ContextMenu contextMenu = new ContextMenu();
+            MenuItem duplicateItem = new MenuItem("Duplicate Tab");
+            MenuItem closeItem = new MenuItem("Close");
+            closeItem.setAccelerator(KeyCombination.keyCombination("Shortcut+W"));
+            MenuItem closeOtherItem = new MenuItem("Close Other Tabs");
+            MenuItem closeAllItem = new MenuItem("Close All Tabs");
+            MenuItem closeUnmodifiedItem = new MenuItem("Close Unmodified Tabs");
+            MenuItem closeLeftItem = new MenuItem("Close Tabs to the Left");
+            MenuItem closeRightItem = new MenuItem("Close Tabs to the Right");
+
+            closeItem.setOnAction(e -> handleFolderClose(folder));
+            
+            closeOtherItem.setOnAction(e -> {
+                List<String> others = new ArrayList<>(activeFolders);
+                for (String other : others) {
+                    if (!other.equals(folder)) {
+                        closeFolder(other);
+                    }
+                }
+                rebuildTabs();
+                mainController.switchFolder(folder);
+            });
+            
+            closeAllItem.setOnAction(e -> {
+                List<String> all = new ArrayList<>(activeFolders);
+                for (String f : all) {
+                    closeFolder(f);
+                }
+                rebuildTabs();
+            });
+            
+            closeLeftItem.setOnAction(e -> {
+                List<String> all = new ArrayList<>(activeFolders);
+                int index = all.indexOf(folder);
+                if (index > 0) {
+                    for (int i = 0; i < index; i++) {
+                        closeFolder(all.get(i));
+                    }
+                    rebuildTabs();
+                }
+            });
+            
+            closeRightItem.setOnAction(e -> {
+                List<String> all = new ArrayList<>(activeFolders);
+                int index = all.indexOf(folder);
+                if (index >= 0 && index < all.size() - 1) {
+                    for (int i = index + 1; i < all.size(); i++) {
+                        closeFolder(all.get(i));
+                    }
+                    rebuildTabs();
+                }
+            });
+            
+            contextMenu.getItems().addAll(
+                duplicateItem, 
+                new SeparatorMenuItem(), 
+                closeItem, 
+                closeOtherItem, 
+                closeAllItem, 
+                closeUnmodifiedItem, 
+                closeLeftItem, 
+                closeRightItem
+            );
+            btn.setContextMenu(contextMenu);
             
             // 关键：让按钮自动扩展填满可用空间，但不被挤压变形
             btn.setMaxWidth(Double.MAX_VALUE);
@@ -176,8 +332,6 @@ public class FolderTabBarController {
             if (folder.equals(currentFolder)) {
                 btn.setSelected(true);
             }
-            
-
             
             btn.setOnAction(e -> {
                 if (!btn.isSelected()) {

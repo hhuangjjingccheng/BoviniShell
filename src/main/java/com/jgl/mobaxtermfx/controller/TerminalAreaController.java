@@ -1,4 +1,6 @@
 package com.jgl.mobaxtermfx.controller;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.Cursor;
 import javafx.collections.ListChangeListener;
 import javafx.scene.control.MenuItem;
 import javafx.application.Platform;
@@ -217,9 +219,15 @@ public class TerminalAreaController {
             graphic.getChildren().add(new Label(tab.getText()));
         }
         
-        Button closeBtn = new Button("×");
+        Label closeBtn = new Label();
+        Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0);
+        closeBtn.setGraphic(closeIcon);
         closeBtn.getStyleClass().add("custom-tab-close-btn");
-        closeBtn.setOnAction(e -> {
+        closeBtn.setCursor(Cursor.HAND);
+        closeBtn.setOnMousePressed(e -> e.consume());
+        closeBtn.setOnMouseReleased(e -> e.consume());
+        closeBtn.setOnMouseClicked(e -> {
+            e.consume();
             terminalTabPane.getTabs().remove(tab);
             Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
         });
@@ -280,9 +288,25 @@ public class TerminalAreaController {
         folderTabsMap.clear();
         terminalTabPane.getTabs().clear();
     }
+
+    /**
+     * 关闭指定文件夹下的所有终端会话
+     * @param folderName 文件夹名称
+     */
+    public void closeFolderTerminals(String folderName) {
+        List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
+        for (Tab t : folderTabs) {
+            terminalTabPane.getTabs().remove(t);
+            if (t.getOnClosed() != null) {
+                t.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
+            } else {
+                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+            }
+        }
+    }
     
     /**
-     * 切换主显示区域到指定的文件夹。
+     * 切换当前激活的文件夹，显示该文件夹下的所有会话
      * 隐藏其他文件夹下的终端，恢复该文件夹下的终端。
      * @param folderName 目标文件夹名称
      */
@@ -357,12 +381,25 @@ public class TerminalAreaController {
         
         // --- 右键菜单 ---
         ContextMenu contextMenu = new ContextMenu();
-        MenuItem duplicateItem = new MenuItem("复制标签");
-        MenuItem closeOtherItem = new MenuItem("关闭其他标签");
-        MenuItem closeAllItem = new MenuItem("关闭全部标签");
+        
+        MenuItem duplicateItem = new MenuItem("Duplicate Tab");
+        
+        MenuItem closeItem = new MenuItem("Close");
+        closeItem.setAccelerator(KeyCombination.keyCombination("Shortcut+W"));
+        
+        MenuItem closeOtherItem = new MenuItem("Close Other Tabs");
+        MenuItem closeAllItem = new MenuItem("Close All Tabs");
+        MenuItem closeUnmodifiedItem = new MenuItem("Close Unmodified Tabs");
+        MenuItem closeLeftItem = new MenuItem("Close Tabs to the Left");
+        MenuItem closeRightItem = new MenuItem("Close Tabs to the Right");
         
         duplicateItem.setOnAction(e -> {
             openTerminalTab(config); 
+        });
+        
+        closeItem.setOnAction(e -> {
+            terminalTabPane.getTabs().remove(tab);
+            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
         });
         
         closeOtherItem.setOnAction(e -> {
@@ -383,7 +420,40 @@ public class TerminalAreaController {
             }
         });
         
-        contextMenu.getItems().addAll(duplicateItem, new SeparatorMenuItem(), closeOtherItem, closeAllItem);
+        closeLeftItem.setOnAction(e -> {
+            List<Tab> folderTabs = folderTabsMap.getOrDefault(folderName, new ArrayList<>());
+            int index = folderTabs.indexOf(tab);
+            if (index > 0) {
+                List<Tab> toClose = new ArrayList<>(folderTabs.subList(0, index));
+                for (Tab t : toClose) {
+                    terminalTabPane.getTabs().remove(t);
+                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                }
+            }
+        });
+        
+        closeRightItem.setOnAction(e -> {
+            List<Tab> folderTabs = folderTabsMap.getOrDefault(folderName, new ArrayList<>());
+            int index = folderTabs.indexOf(tab);
+            if (index >= 0 && index < folderTabs.size() - 1) {
+                List<Tab> toClose = new ArrayList<>(folderTabs.subList(index + 1, folderTabs.size()));
+                for (Tab t : toClose) {
+                    terminalTabPane.getTabs().remove(t);
+                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                }
+            }
+        });
+        
+        contextMenu.getItems().addAll(
+            duplicateItem, 
+            new SeparatorMenuItem(), 
+            closeItem, 
+            closeOtherItem, 
+            closeAllItem, 
+            closeUnmodifiedItem, 
+            closeLeftItem, 
+            closeRightItem
+        );
         tab.setContextMenu(contextMenu);
         
         // 在初始化时将 sftpBrowser 传递给 ExplorerPanel
