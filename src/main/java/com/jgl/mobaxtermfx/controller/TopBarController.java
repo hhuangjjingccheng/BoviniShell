@@ -66,20 +66,10 @@ public class TopBarController {
                 SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
         projectDropdown.getItems().clear();
 
-        // 1. 新建文件夹和新建会话
-        Label newFolderIcon = new Label();
-        newFolderIcon.setGraphic(SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/add-rounded.svg"), "#4b89c9", 14.0));
-        newFolderIcon.getStyleClass().add("new-folder-icon");
-        Label newFolderLabel = new Label("新建文件夹...");
-        HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
-        newFolderBox.setAlignment(Pos.CENTER_LEFT);
-        CustomMenuItem newFolderItem = new CustomMenuItem(newFolderBox);
-        newFolderItem.setHideOnClick(true);
-        newFolderItem.setOnAction(e -> onNewFolderClick());
-        newFolderItem.getStyleClass().add("idea-menu-item");
-
-        Label openIcon = new Label("📁"); 
+        // 1. 新建会话
+        Label openIcon = new Label(); 
+        openIcon.setGraphic(SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/computer.svg"), "#4b89c9", 14.0));
         openIcon.getStyleClass().add("new-session-icon");
         Label openLabel = new Label("新建会话...");
         HBox openBox = new HBox(openIcon, openLabel);
@@ -89,7 +79,7 @@ public class TopBarController {
         newSessionItem.setOnAction(e -> onNewSessionClick());
         newSessionItem.getStyleClass().add("idea-menu-item");
 
-        projectDropdown.getItems().addAll(newFolderItem, newSessionItem);
+        projectDropdown.getItems().addAll(newSessionItem);
 
         // 2. 已打开的项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
@@ -180,27 +170,6 @@ public class TopBarController {
         }
     }
 
-    /**
-     * 触发“新建文件夹”弹窗逻辑。
-     */
-    protected void onNewFolderClick() {
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle(BUNDLE.getString("index.dialog.new_folder.title"));
-        dialog.setHeaderText(BUNDLE.getString("index.dialog.new_folder.header"));
-        dialog.setContentText(BUNDLE.getString("index.dialog.new_folder.prompt"));
-
-        Optional<String> result = dialog.showAndWait();
-        result.ifPresent(name -> {
-            if (!name.trim().isEmpty()) {
-                AppConfig config = AppConfigManager.loadConfig();
-                if (!config.getFolders().contains(name.trim())) {
-                    config.getFolders().add(name.trim());
-                    AppConfigManager.saveConfig(config);
-                    mainController.refreshData();
-                }
-            }
-        });
-    }
 
     /**
      * 触发“新建会话(New Session)”弹窗逻辑。
