@@ -53,11 +53,24 @@ public class MainController {
 
     private ToggleGroup sidebarToggleGroup;
 
+    /**
+     * 获取侧边栏的 ToggleGroup（互斥按钮组）。
+     * 用于确保右侧栏或左侧栏的工具按钮只能单选。
+     * 
+     * @return 侧边栏按钮关联的 ToggleGroup
+     */
     public ToggleGroup getSidebarToggleGroup() {
         return sidebarToggleGroup;
     }
 
     /**
+     * FXML 生命周期初始化方法。
+     * 当 FXML 文件加载完成且所有 @FXML 注解绑定的节点注入完成后自动调用。
+     * 主要负责：
+     * 1. 实例化核心组件（如 ToggleGroup）。
+     * 2. 调用各个子控制器的 init 方法进行自身绑定和事件监听注册。
+     * 3. 注入系统默认测试数据（如通知）。
+     * 4. 设置应用程序界面的初始状态（隐藏部分面板、显示默认内容）。
      */
     @FXML
     public void initialize() {
@@ -113,17 +126,13 @@ public class MainController {
             javafx.scene.control.SplitPane.setResizableWithParent(mainSplitPane.getItems().getFirst(), false);
         }
 
-        // 默认隐藏通知面板
-        if (horizontalSplitPane != null && notificationPanel != null) {
-            horizontalSplitPane.getItems().remove(notificationPanel);
-        }
-
         refreshData();
     }
 
     /**
      * 刷新并初始化数据。
-     * 默认加载 AppConstants.DEFAULT_FOLDER 作为初始环境。
+     * 默认加载 AppConstants.DEFAULT_FOLDER 作为初始环境，
+     * 同步更新顶部项目下拉框、左侧资源树、以及顶部文件夹标签页的状态。
      */
     public void refreshData() {
         if (topBarController != null) {
@@ -137,7 +146,10 @@ public class MainController {
 
     /**
      * 切换当前激活的文件夹（多文件夹联动核心逻辑）。
-     * 会同步更新左侧资源树、文件夹 Tab 栏以及主终端区域。
+     * 此操作会触发整个应用视图的同步更新：
+     * 1. 刷新左侧 ExplorerPanel 显示该文件夹下的会话列表。
+     * 2. 更新 FolderTabBar 选中对应的文件夹。
+     * 3. 通知 TerminalArea 切换终端工作区。
      * 
      * @param folderName 目标文件夹名称
      */
@@ -152,9 +164,9 @@ public class MainController {
     }
 
     /**
-     * 当终端区域某个文件夹下的所有会话都被关闭时，自动隐藏该文件夹的 Tab。
-     * 如果关闭的是当前正在查看的文件夹，将自动回退到其他活动文件夹，
-     * 若均已关闭，则回退到默认的空文件夹状态。
+     * 当终端区域某个文件夹下的所有会话都被关闭时调用的钩子方法。
+     * 默认行为是保持在该文件夹层级，以便用户可以继续从该文件夹启动新的终端会话，
+     * 而不进行强制回退。如果业务变更需要自动关闭标签页，可在此补充逻辑。
      * 
      * @param folderName 被清空的文件夹名称
      */
@@ -165,39 +177,70 @@ public class MainController {
     }
 
     /**
-     * 在主区域打开一个新的 SSH 会话，并触发左下角切换到 SFTP 视图。
+     * 在主区域打开一个新的 SSH 会话。
+     * 1. 通知终端区域（TerminalArea）打开新的交互式 Tab。
+     * 2. 触发左下角的 SFTP 视图展示相关的远程文件系统面板。
      * 
-     * @param config 会话配置信息
+     * @param config 会话配置信息（包含 IP、用户名、端口等）
      */
     public void openSession(com.jgl.mobaxtermfx.config.SessionConfig config) {
         terminalAreaController.openTerminalTab(config);
         explorerPanelController.showSftpView();
     }
     
-    // --- 下方为子控制器的获取方法，方便部分组件跨级调用 ---
+    // =================================================================================
+    // 子控制器获取方法 (Getters)
+    // 提供给各组件跨层级调用其它模块接口，扮演中介者（Mediator）模式的基础设施。
+    // =================================================================================
 
+    /**
+     * 获取资源管理器面板控制器（左侧会话树与SFTP树）
+     */
     public ExplorerPanelController getExplorerPanelController() {
         return explorerPanelController;
     }
     
+    /**
+     * 获取终端显示区域控制器（右侧主Terminal面板）
+     */
     public TerminalAreaController getTerminalAreaController() {
         return terminalAreaController;
     }
 
+    /**
+     * 获取顶部工具栏控制器
+     */
     public TopBarController getTopBarController() {
         return topBarController;
     }
 
+    /**
+     * 获取文件夹选项卡控制器
+     */
     public FolderTabBarController getFolderTabBarController() {
         return folderTabBarController;
     }
 
+    /**
+     * 获取底部命令编辑器控制器
+     */
     public CommandEditorController getCommandEditorController() {
         return commandEditorController;
     }
 
+    // =================================================================================
+    // 界面布局动态切换逻辑 (UI Visibility Toggles)
+    // 包含展开/折叠面板，记录分割线位置，并在面板切换时自动互斥（类似IDEA工具窗口）
+    // =================================================================================
+
+    // 缓存底部命令编辑器的分割线位置，实现无缝折叠/展开
     private double lastDividerPosition = 0.7;
 
+    /**
+     * 切换底部命令编辑器的可见性。
+     * 
+     * @param visible true则展示，false则隐藏
+     */
     public void toggleCommandEditorVisibility(boolean visible) {
         if (verticalSplitPane == null || commandEditorController == null) return;
         
@@ -205,11 +248,11 @@ public class MainController {
         if (visible) {
             if (!verticalSplitPane.getItems().contains(cmdRoot)) {
                 verticalSplitPane.getItems().add(cmdRoot);
-                // 恢复保存的分割线位置
+                // 恢复保存的分割线位置，避免重新添加时占比错乱
                 verticalSplitPane.setDividerPositions(lastDividerPosition);
             }
         } else {
-            // 移除前保存当前的分割线位置
+            // 移除前先保存当前的分割线位置，为下次恢复做准备
             double[] dividers = verticalSplitPane.getDividerPositions();
             if (dividers.length > 0) {
                 lastDividerPosition = dividers[0];
@@ -218,44 +261,74 @@ public class MainController {
         }
     }
 
-    private double lastNotificationDividerPosition = 0.8;
+    // 缓存右侧工具面板（系统信息/通知）的分割线位置
+    private double lastRightDividerPosition = 0.8;
 
+    /**
+     * 内部辅助方法：隐藏指定的右侧工具面板，并保存当前的分割比例。
+     * 如果隐藏的是系统信息面板，还会同步停止后台的服务器性能监控任务以节省资源。
+     * 
+     * @param panel 需要从水平分割窗中移除的节点面板
+     */
+    private void hideRightPanel(javafx.scene.Node panel) {
+        double[] dividers = horizontalSplitPane.getDividerPositions();
+        if (dividers.length > 0) {
+            lastRightDividerPosition = dividers[dividers.length - 1];
+        }
+        horizontalSplitPane.getItems().remove(panel);
+        if (panel == systemInfoPanel && systemInfoPanelController != null) {
+            systemInfoPanelController.stopMonitoring();
+        }
+    }
+
+    /**
+     * 内部辅助方法：显示指定的右侧工具面板，并恢复之前的分割比例。
+     * 
+     * @param panel 需要展示的节点面板
+     */
+    private void showRightPanel(javafx.scene.Node panel) {
+        horizontalSplitPane.getItems().add(panel);
+        horizontalSplitPane.setDividerPositions(lastRightDividerPosition);
+    }
+
+    /**
+     * 切换通知面板（Notifications）的可见性。
+     * 点击通知按钮时触发，如果该面板已经打开，则关闭；
+     * 如果当前有其它右侧面板打开（如系统信息），则先关闭其它面板，再原位替换展示通知面板。
+     */
     public void toggleNotificationPanel() {
         if (horizontalSplitPane == null || notificationPanel == null) return;
         
         if (horizontalSplitPane.getItems().contains(notificationPanel)) {
-            // 隐藏面板
-            double[] dividers = horizontalSplitPane.getDividerPositions();
-            if (dividers.length > 0) {
-                lastNotificationDividerPosition = dividers[dividers.length - 1];
-            }
-            horizontalSplitPane.getItems().remove(notificationPanel);
+            // 已展示则隐藏自身
+            hideRightPanel(notificationPanel);
         } else {
-            // 显示面板
-            horizontalSplitPane.getItems().add(notificationPanel);
-            horizontalSplitPane.setDividerPositions(lastNotificationDividerPosition);
+            // 互斥逻辑：显示前，先隐藏其他已经打开的右侧面板（区域替换模式）
+            if (horizontalSplitPane.getItems().contains(systemInfoPanel)) {
+                hideRightPanel(systemInfoPanel);
+            }
+            showRightPanel(notificationPanel);
         }
     }
 
-    private double lastSystemInfoDividerPosition = 0.8;
-
+    /**
+     * 切换系统监控面板（System Info）的可见性。
+     * 与通知面板互斥替换，展示时如果存在活跃的终端 SSH 会话，会自动拉起远程服务器 CPU/内存状态的实时监控。
+     */
     public void toggleSystemInfoPanel() {
         if (horizontalSplitPane == null || systemInfoPanel == null) return;
         
         if (horizontalSplitPane.getItems().contains(systemInfoPanel)) {
-            // 隐藏面板
-            double[] dividers = horizontalSplitPane.getDividerPositions();
-            if (dividers.length > 0) {
-                lastSystemInfoDividerPosition = dividers[dividers.length - 1];
-            }
-            horizontalSplitPane.getItems().remove(systemInfoPanel);
-            systemInfoPanelController.stopMonitoring();
+            // 已展示则隐藏自身
+            hideRightPanel(systemInfoPanel);
         } else {
-            // 显示面板
-            horizontalSplitPane.getItems().add(systemInfoPanel);
-            horizontalSplitPane.setDividerPositions(lastSystemInfoDividerPosition);
+            // 互斥逻辑：显示前，先隐藏其他已经打开的右侧面板
+            if (horizontalSplitPane.getItems().contains(notificationPanel)) {
+                hideRightPanel(notificationPanel);
+            }
+            showRightPanel(systemInfoPanel);
             
-            // 如果有激活的 SSH 会话，则开始监控
+            // 如果有激活的 SSH 会话，获取连接句柄并下发性能监控指令
             if (terminalAreaController != null) {
                 com.jgl.mobaxtermfx.ssh.SshService ssh = terminalAreaController.getCurrentSshService();
                 String ip = terminalAreaController.getCurrentIp();
