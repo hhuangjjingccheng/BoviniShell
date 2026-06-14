@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<!-- 新建 SSH 会话弹窗界面 -->
+<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.mobaxtermfx.controller.NewSessionDialogController 控制器 -->
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.controller.NewSessionDialogController" spacing="15" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <!-- 顶部提示文本 -->
+    <Label fx:id="headerLabel" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 0 0 10 0;"/>
+
+    <Separator/>
+
+    <!-- 表单区域 -->
+    <GridPane hgap="10" vgap="10">
+        <columnConstraints>
+            <ColumnConstraints minWidth="100"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+
+        <!-- 文件夹选择 -->
+        <Label text="Folder:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <HBox spacing="5" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
+            <ComboBox fx:id="folderBox" prefWidth="150"/>
+            <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
+            <TextField fx:id="newFolderField" visible="false" managed="false"/>
+            <Button fx:id="confirmNewFolderBtn" visible="false" managed="false"/>
+        </HBox>
+
+        <!-- 主机名 (IP) -->
+        <Label fx:id="hostLabel" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <TextField fx:id="hostField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+        <!-- 会话名 -->
+        <Label fx:id="nameLabel" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <TextField fx:id="nameField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+        <!-- 端口 -->
+        <Label fx:id="portLabel" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+        <TextField fx:id="portField" text="22" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+        <!-- 用户名 -->
+        <Label fx:id="userLabel" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+        <TextField fx:id="userField" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+        <!-- 密码 -->
+        <Label fx:id="passLabel" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+        <PasswordField fx:id="passField" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+
+        <!-- 私钥 -->
+        <Label fx:id="keyLabel" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+        <HBox spacing="5" GridPane.rowIndex="6" GridPane.columnIndex="1">
+            <ComboBox fx:id="keyDropdown" prefWidth="150"/>
+            <TextField fx:id="keyField" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="browseBtn" />
+        </HBox>
+    </GridPane>
+
+    <Region VBox.vgrow="ALWAYS"/>
+
+    <!-- 底部操作按钮区域 -->
+    <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 10 0 0 0;">
+        <Button fx:id="cancelBtn" onAction="#handleCancel"/>
+        <Button fx:id="saveBtn" onAction="#handleSave" style="-fx-base: #5bc0de; -fx-text-fill: white;"/>
+    </HBox>
+</VBox>

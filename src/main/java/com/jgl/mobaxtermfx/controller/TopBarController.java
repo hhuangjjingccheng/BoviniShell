@@ -14,12 +14,16 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.stage.Modality;
 import javafx.stage.Window;
+import javafx.fxml.FXMLLoader;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -177,191 +181,40 @@ public class TopBarController {
      */
     @FXML
     protected void onNewSessionClick() {
-        Dialog<SessionConfig> dialog = new Dialog<>();
-        dialog.setTitle(BUNDLE.getString("index.dialog.title"));
-        dialog.setHeaderText(BUNDLE.getString("index.dialog.header"));
-
-        ButtonType connectButtonType = new ButtonType(BUNDLE.getString("index.dialog.btn.save"), ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(connectButtonType, ButtonType.CANCEL);
-
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-        grid.setPadding(new Insets(20, 150, 10, 10));
-
-        TextField hostField = new TextField();
-        hostField.setPromptText(BUNDLE.getString("index.dialog.prompt.host"));
-        TextField nameField = new TextField();
-        nameField.setPromptText(BUNDLE.getString("index.dialog.prompt.name"));
-        
-        // 自动同步主机名到会话名（仅当用户未手动修改过会话名时）
-        boolean[] isNameManuallyModified = {false};
-        nameField.setOnKeyTyped(e -> isNameManuallyModified[0] = true);
-        hostField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!isNameManuallyModified[0]) {
-                nameField.setText(newVal);
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));
+            VBox page = loader.load();
+            
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.WINDOW_MODAL);
+            if (projectDropdown.getScene() != null && projectDropdown.getScene().getWindow() != null) {
+                dialogStage.initOwner(projectDropdown.getScene().getWindow());
             }
-        });
-        
-        TextField portField = new TextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
-        TextField userField = new TextField();
-        userField.setPromptText(BUNDLE.getString("index.dialog.prompt.username"));
-        PasswordField passField = new PasswordField();
-        passField.setPromptText(BUNDLE.getString("index.dialog.prompt.password"));
-
-        TextField keyField = new TextField();
-        keyField.setPromptText(BUNDLE.getString("index.dialog.prompt.private_key"));
-        keyField.setEditable(true);
-
-        ComboBox<KeyConfig> keyDropdown = new ComboBox<>();
-        keyDropdown.getItems().addAll(AppConfigManager.loadConfig().getImportedKeys());
-        keyDropdown.setPromptText(BUNDLE.getString("topbar.prompt.select_key"));
-        keyDropdown.setOnAction(e -> {
-            KeyConfig selected = keyDropdown.getValue();
-            if (selected != null) {
-                keyField.setText(selected.getPath());
+            
+            Scene scene = new Scene(page);
+            dialogStage.setScene(scene);
+            
+            NewSessionDialogController controller = loader.getController();
+            String defaultFolder = AppConstants.DEFAULT_FOLDER;
+            if (mainController != null && mainController.getTerminalAreaController() != null) {
+                defaultFolder = mainController.getTerminalAreaController().getCurrentFolder();
             }
-        });
-
-        Button browseBtn = new Button(BUNDLE.getString("index.dialog.btn.browse"));
-        browseBtn.setOnAction(e -> {
-            FileChooser fileChooser = new FileChooser();
-            Window window = dialog.getDialogPane().getScene().getWindow();
-            File file = fileChooser.showOpenDialog(window);
-            if (file != null) {
-                keyField.setText(file.getAbsolutePath());
-            }
-        });
-        HBox keyBox = new HBox(5, keyDropdown, keyField, browseBtn);
-        
-        ComboBox<String> folderBox = new ComboBox<>();
-        AppConfig appConfig = AppConfigManager.loadConfig();
-        folderBox.getItems().addAll(appConfig.getFolders());
-        folderBox.setCellFactory(param -> new ListCell<String>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(AppConstants.DEFAULT_FOLDER.equals(item) ? BUNDLE.getString("index.folder.default") : item);
+            controller.setDialogStage(dialogStage, BUNDLE, defaultFolder);
+            
+            dialogStage.showAndWait();
+            
+            SessionConfig result = controller.getResult();
+            if (result != null) {
+                List<SessionConfig> sessions = SessionManager.loadSessions();
+                sessions.add(result);
+                SessionManager.saveSessions(sessions);
+                if (mainController != null) {
+                    mainController.refreshData();
                 }
             }
-        });
-        folderBox.setButtonCell(new ListCell<String>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(AppConstants.DEFAULT_FOLDER.equals(item) ? BUNDLE.getString("index.folder.default") : item);
-                }
-            }
-        });
-        String defaultFolder = AppConstants.DEFAULT_FOLDER;
-        if (mainController != null && mainController.getTerminalAreaController() != null) {
-            defaultFolder = mainController.getTerminalAreaController().getCurrentFolder();
+        } catch (IOException e) {
+            e.printStackTrace();
         }
-        folderBox.getSelectionModel().select(defaultFolder);
-
-        HBox folderBoxRow = new HBox(5);
-        folderBoxRow.setAlignment(Pos.CENTER_LEFT);
-        
-        Button newFolderBtn = new Button();
-        newFolderBtn.setGraphic(SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/add-rounded.svg"), "#666666", 14.0));
-        newFolderBtn.getStyleClass().add("add-folder-btn");
-        
-        TextField newFolderField = new TextField();
-        newFolderField.setPromptText("输入新文件夹名称");
-        newFolderField.setVisible(false);
-        newFolderField.setManaged(false);
-        
-        Button confirmNewFolderBtn = new Button("确定");
-        confirmNewFolderBtn.setVisible(false);
-        confirmNewFolderBtn.setManaged(false);
-
-        newFolderBtn.setOnAction(e -> {
-            boolean isVisible = newFolderField.isVisible();
-            newFolderField.setVisible(!isVisible);
-            newFolderField.setManaged(!isVisible);
-            confirmNewFolderBtn.setVisible(!isVisible);
-            confirmNewFolderBtn.setManaged(!isVisible);
-            if (!isVisible) {
-                newFolderField.requestFocus();
-            }
-        });
-        
-        confirmNewFolderBtn.setOnAction(e -> {
-            String newFolder = newFolderField.getText().trim();
-            if (!newFolder.isEmpty() && !folderBox.getItems().contains(newFolder)) {
-                folderBox.getItems().add(newFolder);
-                folderBox.getSelectionModel().select(newFolder);
-                
-                AppConfig appConfigToUpdate = AppConfigManager.loadConfig();
-                if (!appConfigToUpdate.getFolders().contains(newFolder)) {
-                    appConfigToUpdate.getFolders().add(newFolder);
-                    AppConfigManager.saveConfig(appConfigToUpdate);
-                    if (mainController != null) {
-                        mainController.refreshData();
-                    }
-                }
-            }
-            newFolderField.clear();
-            newFolderField.setVisible(false);
-            newFolderField.setManaged(false);
-            confirmNewFolderBtn.setVisible(false);
-            confirmNewFolderBtn.setManaged(false);
-        });
-
-        folderBoxRow.getChildren().addAll(folderBox, newFolderBtn, newFolderField, confirmNewFolderBtn);
-
-        grid.add(new Label("Folder:"), 0, 0);
-        grid.add(folderBoxRow, 1, 0);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.host")), 0, 1);
-        grid.add(hostField, 1, 1);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.session_name")), 0, 2);
-        grid.add(nameField, 1, 2);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.port")), 0, 3);
-        grid.add(portField, 1, 3);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.username")), 0, 4);
-        grid.add(userField, 1, 4);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.password")), 0, 5);
-        grid.add(passField, 1, 5);
-        grid.add(new Label(BUNDLE.getString("index.dialog.label.private_key")), 0, 6);
-        grid.add(keyBox, 1, 6);
-
-        dialog.getDialogPane().setContent(grid);
-
-        dialog.setResultConverter(dialogButton -> {
-            if (dialogButton == connectButtonType) {
-                SessionConfig config = new SessionConfig();
-                config.setFolderName(folderBox.getValue());
-                config.setName(nameField.getText());
-                config.setHost(hostField.getText());
-                try {
-                    config.setPort(Integer.parseInt(portField.getText()));
-                } catch (NumberFormatException e) {
-                    config.setPort(AppConstants.DEFAULT_SSH_PORT);
-                }
-                config.setUsername(userField.getText());
-                config.setPassword(passField.getText());
-                if (!keyField.getText().isEmpty()) {
-                    config.setPrivateKeyPath(keyField.getText());
-                }
-                return config;
-            }
-            return null;
-        });
-
-        Optional<SessionConfig> result = dialog.showAndWait();
-        result.ifPresent(sessionConfig -> {
-            List<SessionConfig> sessions = SessionManager.loadSessions();
-            sessions.add(sessionConfig);
-            SessionManager.saveSessions(sessions);
-            mainController.refreshData();
-        });
     }
 
     /**

@@ -172,7 +172,7 @@ public class FolderTabBarController {
             updateTabs(leftmost);
             mainController.switchFolder(leftmost);
             if (mainController.getTopBarController() != null) {
-                String displayLeftmost = com.jgl.mobaxtermfx.config.AppConstants.DEFAULT_FOLDER.equals(leftmost) 
+                String displayLeftmost = AppConstants.DEFAULT_FOLDER.equals(leftmost) 
                     ? BUNDLE.getString("index.folder.default") 
                     : leftmost;
                 mainController.getTopBarController().setProjectDropdownText(displayLeftmost);
