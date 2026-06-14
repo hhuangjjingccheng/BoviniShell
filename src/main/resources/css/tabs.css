@@ -133,3 +133,30 @@
     -fx-background-color: #ff4d4f;
     -fx-text-fill: white;
 }
+
+/* 文件夹标签按钮基础样式 */
+.folder-tab-btn {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 0;
+    -fx-background-insets: 0;
+    -fx-padding: 5 18 5 18;
+    -fx-cursor: hand;
+    -fx-font-size: 13px;
+    -fx-alignment: center;
+    -fx-background-color: transparent;
+    -fx-text-fill: #666666;
+}
+
+/* 文件夹标签按钮悬停样式 */
+.folder-tab-btn:hover {
+    -fx-background-color: #ececec;
+    -fx-text-fill: #000000;
+}
+
+/* 文件夹标签按钮选中样式 */
+.folder-tab-btn:selected {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #000000;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
+}

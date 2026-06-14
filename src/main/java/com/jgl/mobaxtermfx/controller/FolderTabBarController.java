@@ -33,16 +33,7 @@ public class FolderTabBarController {
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
-    // 基础样式：圆角悬浮胶囊效果
-    private static final String baseStyle = 
-        "-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-width: 0; " +
-        "-fx-background-insets: 0; -fx-padding: 5 18 5 18; " +
-        "-fx-cursor: hand; -fx-font-size: 13px; -fx-alignment: center;";
-    private static final String selectedStyle = 
-        "-fx-background-color: #ffffff; -fx-text-fill: #000000; " +
-        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);";
-    private static final String unselectedStyle = 
-        "-fx-background-color: transparent; -fx-text-fill: #666666;";
+
 
     /**
      * 初始化控制器。
@@ -167,7 +158,7 @@ public class FolderTabBarController {
             btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);
             
-            btn.setStyle(baseStyle + (folder.equals(currentFolder) ? selectedStyle : unselectedStyle));
+            btn.getStyleClass().add("folder-tab-btn");
             btn.setTooltip(new Tooltip("Project: " + displayFolder));
             
             // 关键：让按钮自动扩展填满可用空间，但不被挤压变形
@@ -180,25 +171,7 @@ public class FolderTabBarController {
                 btn.setSelected(true);
             }
             
-            // 悬停效果
-            btn.setOnMouseEntered(e -> {
-                if (!btn.isSelected()) {
-                    btn.setStyle(baseStyle + "-fx-background-color: #ececec; -fx-text-fill: #000000;");
-                }
-            });
-            btn.setOnMouseExited(e -> {
-                if (!btn.isSelected()) {
-                    btn.setStyle(baseStyle + unselectedStyle);
-                }
-            });
-            
-            btn.selectedProperty().addListener((obs, oldVal, newVal) -> {
-                if (newVal) {
-                    btn.setStyle(baseStyle + selectedStyle);
-                } else {
-                    btn.setStyle(baseStyle + unselectedStyle);
-                }
-            });
+
             
             btn.setOnAction(e -> {
                 if (!btn.isSelected()) {

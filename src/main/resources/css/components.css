@@ -218,3 +218,26 @@
     -fx-font-weight: bold;
     -fx-cursor: hand;
 }
+
+/* 顶部菜单新建文件夹图标样式 */
+.new-folder-icon {
+    -fx-text-fill: #4b89c9;
+    -fx-font-weight: bold;
+    -fx-padding: 0 8 0 0;
+    -fx-font-size: 14px;
+}
+
+/* 顶部菜单新建会话图标样式 */
+.new-session-icon {
+    -fx-padding: 0 8 0 0;
+}
+
+/* 展开式搜索框自定义样式 */
+.search-field-custom {
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: #c0c0c0;
+    -fx-border-width: 1;
+    -fx-font-size: 11px;
+    -fx-padding: 2 6;
+}

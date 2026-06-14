@@ -76,9 +76,7 @@ public class ExpandableSearchBox extends HBox {
         searchField.setPromptText(promptText);
         searchField.setPrefWidth(110);
         searchField.setMinWidth(80);
-        searchField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; "
-                + "-fx-border-color: #c0c0c0; -fx-border-width: 1; "
-                + "-fx-font-size: 11px; -fx-padding: 2 6;");
+        searchField.getStyleClass().add("search-field-custom");
 
         getChildren().add(searchField);
         searchField.requestFocus();

@@ -63,7 +63,7 @@ public class TopBarController {
 
         // 1. 新建文件夹和新建会话
         Label newFolderIcon = new Label("+");
-        newFolderIcon.setStyle("-fx-text-fill: #4b89c9; -fx-font-weight: bold; -fx-padding: 0 8 0 0; -fx-font-size: 14px;");
+        newFolderIcon.getStyleClass().add("new-folder-icon");
         Label newFolderLabel = new Label("新建文件夹...");
         HBox newFolderBox = new HBox(newFolderIcon, newFolderLabel);
         newFolderBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -73,7 +73,7 @@ public class TopBarController {
         newFolderItem.getStyleClass().add("idea-menu-item");
 
         Label openIcon = new Label("📁"); 
-        openIcon.setStyle("-fx-padding: 0 8 0 0;");
+        openIcon.getStyleClass().add("new-session-icon");
         Label openLabel = new Label("新建会话...");
         HBox openBox = new HBox(openIcon, openLabel);
         openBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);

@@ -32,10 +32,7 @@ public class FarLeftBarController {
             folderIcon.setMinSize(18, 14);
             folderIcon.setPrefSize(18, 14);
             folderIcon.setMaxSize(18, 14);
-            folderIcon.setStyle(
-                "-fx-background-color: #7a7a7a;" +
-                "-fx-shape: 'M4 20q-.825 0-1.412-.587T2 18V6q0-.825.588-1.412T4 4h6l2 2h8q.825 0 1.413.588T22 8v10q0 .825-.587 1.413T20 20z';"
-            );
+            folderIcon.getStyleClass().add("far-left-folder-icon");
             folderBtn.setGraphic(folderIcon);
             folderBtn.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
             folderBtn.setMaxWidth(Double.MAX_VALUE); // 拉伸以填满父组件宽度

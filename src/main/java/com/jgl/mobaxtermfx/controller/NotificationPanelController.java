@@ -36,11 +36,11 @@ public class NotificationPanelController {
         icon.setMaxSize(16, 16);
         
         if (item.getType() == NotificationItem.NotificationType.ERROR) {
-            icon.setStyle("-fx-background-color: #e53935; -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z';");
+            icon.getStyleClass().add("notification-icon-error");
         } else if (item.getType() == NotificationItem.NotificationType.WARNING) {
-            icon.setStyle("-fx-background-color: #ffb300; -fx-shape: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z';");
+            icon.getStyleClass().add("notification-icon-warning");
         } else { // 信息
-            icon.setStyle("-fx-background-color: #1e88e5; -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z';");
+            icon.getStyleClass().add("notification-icon-info");
         }
         
         // 标题
@@ -62,7 +62,7 @@ public class NotificationPanelController {
         
         // 副标题和操作文本容器（与标题对齐，这意味着左侧有 24px 的内边距）
         VBox contentBox = new VBox(4);
-        contentBox.setStyle("-fx-padding: 0 0 0 24;");
+        contentBox.getStyleClass().add("notification-content-box");
         
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
             Label subtitleLabel = new Label(item.getSubtitle());
