@@ -27,6 +27,11 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
 import javafx.stage.Stage;
 import java.util.Optional;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
+import javafx.scene.Scene;
+import java.io.IOException;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -113,29 +118,49 @@ public class FolderTabBarController {
         activeFolders.remove(folder);
     }
     
+    /**
+     * 处理点击关闭文件夹标签的逻辑。
+     * 1. 如果这是当前应用中剩下的最后一个文件夹标签，会弹出一个自定义确认框，
+     *    询问用户是要退出程序还是仅仅最小化窗口。
+     * 2. 如果还有多个文件夹标签，则直接调用 closeFolder 进行关闭，并根据情况切换到最左侧标签。
+     * 
+     * @param folder 需要关闭的目标文件夹名称
+     */
     public void handleFolderClose(String folder) {
         if (activeFolders.size() == 1 && activeFolders.contains(folder)) {
-            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-            alert.setTitle(BUNDLE.getString("index.tab.close.confirm.title"));
-            alert.setHeaderText(BUNDLE.getString("index.tab.close.confirm.header"));
-            alert.setContentText(BUNDLE.getString("index.tab.close.confirm.content"));
-            
-            ButtonType exitBtn = new ButtonType(BUNDLE.getString("index.tab.close.confirm.exit"), ButtonBar.ButtonData.OK_DONE);
-            ButtonType minimizeBtn = new ButtonType(BUNDLE.getString("index.tab.close.confirm.minimize"), ButtonBar.ButtonData.OTHER);
-            ButtonType cancelBtn = new ButtonType(BUNDLE.getString("index.tab.close.confirm.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-            
-            alert.getButtonTypes().setAll(exitBtn, minimizeBtn, cancelBtn);
-            
-            Optional<ButtonType> result = alert.showAndWait();
-            if (result.isPresent()) {
-                if (result.get() == exitBtn) {
+            try {
+                // 加载自定义的关闭确认对话框
+                FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/close-confirm-dialog.fxml"));
+                VBox page = loader.load();
+                
+                // 配置弹窗的基本属性
+                Stage dialogStage = new Stage();
+                dialogStage.initModality(Modality.WINDOW_MODAL);
+                if (tabContainer.getScene() != null && tabContainer.getScene().getWindow() != null) {
+                    dialogStage.initOwner(tabContainer.getScene().getWindow()); // 将主窗口设置为弹窗的所有者
+                }
+                
+                Scene scene = new Scene(page);
+                dialogStage.setScene(scene);
+                
+                // 初始化控制器并注入国际化资源
+                CloseConfirmDialogController controller = loader.getController();
+                controller.setDialogStage(dialogStage, BUNDLE);
+                
+                dialogStage.showAndWait(); // 阻塞等待用户操作
+                
+                // 获取用户的选择结果并执行相应操作
+                String result = controller.getResult();
+                if ("EXIT".equals(result)) {
                     Platform.exit();
                     System.exit(0);
-                } else if (result.get() == minimizeBtn) {
+                } else if ("MINIMIZE".equals(result)) {
                     if (tabContainer.getScene() != null && tabContainer.getScene().getWindow() instanceof Stage) {
                         ((Stage) tabContainer.getScene().getWindow()).setIconified(true);
                     }
                 }
+            } catch (IOException e) {
+                e.printStackTrace();
             }
             return;
         }
