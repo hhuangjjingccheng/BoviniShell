@@ -22,3 +22,67 @@ description: >-
 ## Common Mistakes
 - **直接粘贴全名**：在 IDE 提示或者复制其他地方的代码时，直接连同包名一起粘贴进方法体内。
 - **动态生成类实例**：例如 `new com.jgl.mobaxtermfx.config.SessionConfig()` 是不允许的，应该改为 `new SessionConfig()` 并提前 Import。
+
+## Utility Scripts
+如果在接手遗留代码时发现大量全限定名，可以使用以下 Python 脚本自动清理（建议在项目根目录下运行）。
+这个脚本会自动扫描所有的 `.java` 文件，将全限定名替换为短类名，并在文件顶部自动追加 `import`。
+
+```python
+import os
+import re
+
+directory = "/Users/hhuangjjingccheng/Projects/mobaxterm/MobaxtermFX/src/main/java"
+
+class_pattern = re.compile(r'\b((?:javafx|java\.util|java\.io|java\.nio|java\.net|java\.text|java\.time|com\.jgl\.mobaxtermfx)\.(?:[a-z0-9_]+\.)*([A-Z][a-zA-Z0-9_]*))\b')
+
+for root, dirs, files in os.walk(directory):
+    for file in files:
+        if file.endswith(".java"):
+            path = os.path.join(root, file)
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+            
+            imports_to_add = set()
+            new_lines = []
+            modified = False
+            
+            for line in lines:
+                if line.strip().startswith("package ") or line.strip().startswith("import "):
+                    new_lines.append(line)
+                    continue
+                
+                # find all matches
+                matches = class_pattern.findall(line)
+                new_line = line
+                for full_class, class_name in set(matches):
+                    new_line = new_line.replace(full_class, class_name)
+                    imports_to_add.add(full_class)
+                    modified = True
+                
+                new_lines.append(new_line)
+                
+            if modified:
+                # Find the package line to insert imports after
+                insert_idx = 0
+                for i, line in enumerate(new_lines):
+                    if line.strip().startswith("package "):
+                        insert_idx = i + 1
+                        break
+                
+                existing_imports = [line for line in new_lines if line.strip().startswith("import ")]
+                
+                import_statements = []
+                for imp in imports_to_add:
+                    imp_stmt = f"import {imp};\n"
+                    already_imported = any(imp_stmt.strip() == el.strip() for el in existing_imports)
+                    if not already_imported:
+                        import_statements.append(imp_stmt)
+                        
+                if import_statements:
+                    new_lines[insert_idx:insert_idx] = import_statements + ["\n"]
+                    
+                with open(path, "w", encoding="utf-8") as f:
+                    f.writelines(new_lines)
+
+print("FQN replacement complete.")
+```
