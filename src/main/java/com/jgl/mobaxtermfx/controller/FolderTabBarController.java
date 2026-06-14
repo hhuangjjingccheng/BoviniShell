@@ -228,7 +228,6 @@ public class FolderTabBarController {
             btn.setToggleGroup(toggleGroup);
             
             btn.getStyleClass().add("folder-tab-btn");
-            btn.setTooltip(new Tooltip("Project: " + displayFolder));
             
             HBox graphicBox = new HBox(8);
             graphicBox.setAlignment(Pos.CENTER);
