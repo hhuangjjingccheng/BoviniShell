@@ -1,27 +1,54 @@
 ---
-name: java-import-guidelines
+name: coding-guidelines
 description: >-
-  Java 开发规范：严禁在代码块中使用全限定包名，必须在文件顶部使用 import。
+  MobaxtermFX 编码规范：包含类导入规范（严禁使用全限定包名）和 SVG 图标使用规范。
 ---
 
-# Java Import Guidelines
+# 编码规范 (Coding Guidelines)
 
 ## Overview
-在编写、修改或重构 Java 代码时，必须遵循 import 规范。绝对不允许在代码正文中直接写出诸如 `com.jgl.mobaxtermfx.utils.SvgUtils` 这样带有包全路径的类名。
+在编写、修改或重构 MobaxtermFX 项目代码时，必须遵循本项目制定的编码规范。本规范主要涵盖两大核心部分：**Java 类导入规范** 和 **SVG 图标使用规范**。
 
-## Workflow
-### 1. 导入检查 (Import Check)
-在准备向代码文件中插入新的类引用时，必须先检查该文件的顶部 `import` 区域。
+---
 
-### 2. 顶层导入 (Top-level Import)
-如果该类尚未被导入，必须将其对应的 `import` 语句写在 `package` 声明下方、类的定义上方。例如：`import com.jgl.mobaxtermfx.utils.SvgUtils;`。
+## 1. Java Import Guidelines (类导入规范)
 
-### 3. 简写调用 (Short Name Usage)
-在类文件的主体逻辑、变量声明、方法调用中，只能使用短类名（例如 `SvgUtils`），绝对不能出现全限定名。
+绝对不允许在代码正文（方法体内、代码块中）直接写出诸如 `com.jgl.mobaxtermfx.utils.SvgUtils` 或 `javafx.scene.layout.HBox` 这样带有包全路径的全限定类名。
 
-## Common Mistakes
+### Workflow
+1. **导入检查 (Import Check)**：在准备向代码文件中插入新的类引用时，必须先检查该文件的顶部 `import` 区域。
+2. **顶层导入 (Top-level Import)**：如果该类尚未被导入，必须将其对应的 `import` 语句写在 `package` 声明下方、类的定义上方。例如：`import com.jgl.mobaxtermfx.utils.SvgUtils;`。
+3. **简写调用 (Short Name Usage)**：在类文件的主体逻辑、变量声明、方法调用中，只能使用短类名（例如 `SvgUtils`），绝对不能出现全限定名。
+
+### Common Mistakes
 - **直接粘贴全名**：在 IDE 提示或者复制其他地方的代码时，直接连同包名一起粘贴进方法体内。
 - **动态生成类实例**：例如 `new com.jgl.mobaxtermfx.config.SessionConfig()` 是不允许的，应该改为 `new SessionConfig()` 并提前 Import。
+
+---
+
+## 2. SVG 图标使用规范 (SVG Icon Guidelines)
+
+在 UI 组件中需要使用图标（如加号、文件夹、设置等）时，严禁使用纯文本字符（如 `"+"` 或 `"-"`），必须统一使用 `SvgUtils` 来加载 SVG 图标。
+
+### Workflow
+1. **确认图标路径**：所有的 SVG 图标统一放置在 `src/main/resources/icon/` 目录下（如 `/icon/add-rounded.svg`）。
+2. **使用 SvgUtils 渲染**：调用 `SvgUtils.parseSvg()` 解析数据，并通过 `SvgUtils.createSvgIconNode()` 创建图标节点。
+3. **统一示例写法**：
+   ```java
+   Button newFolderBtn = new Button();
+   // 必须通过 SvgUtils 加载 SVG，指定颜色和大小
+   newFolderBtn.setGraphic(SvgUtils.createSvgIconNode(
+           SvgUtils.parseSvg("/icon/add-rounded.svg"), "#666666", 14.0));
+   
+   // 尽量使用 CSS 类来控制按钮样式，避免在 Java 代码中直接 setStyle
+   newFolderBtn.getStyleClass().add("add-folder-btn");
+   ```
+
+### Common Mistakes
+- **使用文本替代图标**：例如 `new Button("+")` 或者 `new Label("+")` 是严重不合规的，必须替换为 SVG 图标渲染。
+- **Java 代码内联样式**：避免在 Java 类中写类似 `btn.setStyle("-fx-padding: 2;");` 的代码，应尽量将样式抽离至 `.css` 文件中，贯彻视图与样式分离原则。
+
+---
 
 ## Utility Scripts
 如果在接手遗留代码时发现大量全限定名，可以使用以下 Python 脚本自动清理（建议在项目根目录下运行）。
