@@ -58,6 +58,10 @@ public class JediTerminalWidget extends StackPane {
         createAndSetSwingContent();
     }
 
+    /**
+     * 向 Swing 组件内部的终端面板请求输入焦点。
+     * 由于终端是在 SwingNode 中渲染的，需要通过 SwingUtilities.invokeLater 异步调用。
+     */
     public void requestFocusInSwing() {
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
@@ -146,6 +150,10 @@ public class JediTerminalWidget extends StackPane {
         }
     }
 
+    /**
+     * 获取与当前终端组件绑定的 SSH 服务实例。
+     * @return 绑定的 SshService 对象
+     */
     public SshService getSshService() {
         return sshService;
     }

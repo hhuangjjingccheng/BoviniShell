@@ -8,6 +8,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+/**
+ * 通知中心面板的控制器，负责动态构建和展示后台发送过来的事件通知。
+ */
 public class NotificationPanelController {
 
     @FXML

@@ -9,6 +9,9 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 @SuppressWarnings("deprecation")
+/**
+ * TTY 连接器实现，负责桥接 JediTerm 终端模拟器和 JSch 的 SSH Shell 通道。
+ */
 public class SshTtyConnector implements TtyConnector {
 
     private final SshService sshService;

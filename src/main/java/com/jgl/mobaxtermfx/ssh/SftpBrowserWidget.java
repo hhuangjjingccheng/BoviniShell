@@ -722,6 +722,9 @@ public class SftpBrowserWidget extends VBox {
     // 顶栏按钮交互逻辑
     // =========================================================================
 
+    /**
+     * 刷新当前所在的远程目录内容。
+     */
     public void refresh() {
         if (sftpClient != null) {
             loadDirectory(currentPath);
@@ -799,6 +802,9 @@ public class SftpBrowserWidget extends VBox {
         }
     }
     
+    /**
+     * 将当前表格中选中的远程文件/文件夹下载至本地操作系统的桌面路径。
+     */
     public void downloadSelectedToDesktop() {
         if (sftpClient == null) return;
         List<SftpClient.DirEntry> selectedItems = new ArrayList<>(fileTable.getSelectionModel().getSelectedItems());

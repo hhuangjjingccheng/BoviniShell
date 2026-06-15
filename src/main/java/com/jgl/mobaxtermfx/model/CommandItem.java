@@ -1,5 +1,8 @@
 package com.jgl.mobaxtermfx.model;
 
+/**
+ * 代表一个可快速执行的自定义 SSH 命令项。
+ */
 public class CommandItem {
     private String name;
     private String commandText;

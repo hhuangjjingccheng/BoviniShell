@@ -1,5 +1,8 @@
 package com.jgl.mobaxtermfx.model;
 
+/**
+ * 表示一条系统通知的数据模型。
+ */
 public class NotificationItem {
     
     public enum NotificationType {
@@ -28,6 +31,10 @@ public class NotificationItem {
         this.type = type;
     }
 
+    /**
+     * 获取通知的标题。
+     * @return 标题字符串
+     */
     public String getTitle() { return title; }
     public String getSubtitle() { return subtitle; }
     public String getTime() { return time; }

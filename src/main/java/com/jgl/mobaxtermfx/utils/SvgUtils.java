@@ -11,6 +11,9 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * SVG 工具类，用于解析本地 SVG 资源并生成 JavaFX 可渲染的矢量图标节点。
+ */
 public class SvgUtils {
 
     public static class SvgIconData {
@@ -32,6 +35,11 @@ public class SvgUtils {
         }
     }
 
+    /**
+     * 解析指定资源路径下的 SVG 文件，并提取其中的矢量路径及样式信息。
+     * @param resourcePath SVG 文件在 resources 目录下的绝对路径
+     * @return 包含 SVG 原始宽高和路径数据的对象
+     */
     public static SvgIconData parseSvg(String resourcePath) {
         SvgIconData data = new SvgIconData();
         try (InputStream is = SvgUtils.class.getResourceAsStream(resourcePath)) {
@@ -129,6 +137,14 @@ public class SvgUtils {
         return createSvgIconNode(data, defaultColor, 16.0);
     }
 
+    /**
+     * 根据解析出的 SVG 数据，生成一个 JavaFX 节点用于在 UI 中展示该图标。
+     * 支持自适应缩放并可动态设置图标的默认颜色。
+     * @param data 解析后的 SVG 数据对象
+     * @param defaultColor 若 SVG 没有指定 fill 时的默认填充色
+     * @param targetSize 图标的目标渲染尺寸（正方形边界的边长）
+     * @return 包含矢量图形的 Node 节点
+     */
     public static Node createSvgIconNode(SvgIconData data, String defaultColor, double targetSize) {
         Group group = new Group();
         for (SvgPathData pathData : data.paths) {

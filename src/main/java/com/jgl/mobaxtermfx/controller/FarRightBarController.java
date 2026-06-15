@@ -11,6 +11,9 @@ import javafx.fxml.FXML;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
 
+/**
+ * 最右侧工具栏控制器，负责处理快捷系统信息面板按钮等的事件交互。
+ */
 public class FarRightBarController {
     
     private MainController mainController;
@@ -20,6 +23,10 @@ public class FarRightBarController {
     @FXML private ToggleButton systemInfoBtn;
     @FXML private Button settingsBtn;
 
+    /**
+     * 初始化控制器。
+     * @param mainController 绑定的主界面控制器
+     */
     public void init(MainController mainController) {
         this.mainController = mainController;
         if (keyManagerBtn != null) {

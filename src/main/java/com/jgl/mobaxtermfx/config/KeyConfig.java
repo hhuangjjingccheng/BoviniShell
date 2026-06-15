@@ -3,6 +3,9 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 
 
+/**
+ * 密钥配置类，用于存储 SSH 私钥的信息。
+ */
 public class KeyConfig {
     /** 密钥别名/名称，用于在列表中展示和标识 */
     private String name;
@@ -41,6 +44,10 @@ public class KeyConfig {
     private transient BooleanProperty selectedProperty;
 
     @com.fasterxml.jackson.annotation.JsonIgnore
+    /**
+     * 获取表示该项是否被选中的布尔属性。
+     * @return 选中状态属性
+     */
     public BooleanProperty selectedProperty() {
         if (selectedProperty == null) {
             selectedProperty = new SimpleBooleanProperty(false);

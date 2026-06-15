@@ -189,6 +189,9 @@ public class ExpandableSearchBox extends HBox {
 
     // ── 生命周期 ──────────────────────────────────────────────────────────
 
+    /**
+     * 将搜索框收起折叠（除非设置为一直展开）。
+     */
     public void collapse() {
         if (alwaysExpanded) return;
         debounce.stop();
@@ -233,6 +236,10 @@ public class ExpandableSearchBox extends HBox {
         }
     }
 
+    /**
+     * 判断搜索框是否被设置为始终展开状态。
+     * @return 如果始终展开则返回 true
+     */
     public boolean isAlwaysExpanded() {
         return alwaysExpanded;
     }

@@ -158,6 +158,10 @@ public class TerminalAreaController {
         terminalAreaView.setVisible(false);
     }
 
+    /**
+     * 获取管理所有终端会话的 TabPane 容器。
+     * @return 终端 TabPane 对象
+     */
     public TabPane getTerminalTabPane() {
         return terminalTabPane;
     }
@@ -509,6 +513,10 @@ public class TerminalAreaController {
         }
     }
 
+    /**
+     * 获取当前处于活动状态的 SSH 服务对象。
+     * @return 当前选中的 SshService 实例，若无则返回 null
+     */
     public SshService getCurrentSshService() {
         Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
         if (selectedTab != null && selectedTab.getContent() instanceof JediTerminalWidget) {
@@ -517,6 +525,10 @@ public class TerminalAreaController {
         return null;
     }
 
+    /**
+     * 获取当前选中的会话绑定的服务器 IP 地址。
+     * @return 服务器 IP 字符串，若无法获取则返回 null
+     */
     public String getCurrentIp() {
         Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
         if (selectedTab != null && selectedTab.getContent() instanceof JediTerminalWidget) {

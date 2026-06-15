@@ -202,6 +202,10 @@ public class FolderTabBarController {
         }
     }
     
+    /**
+     * 获取当前所有活动的文件夹集合。
+     * @return 活动文件夹的集合
+     */
     public Set<String> getActiveFolders() {
         return activeFolders;
     }

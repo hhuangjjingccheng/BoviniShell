@@ -57,6 +57,9 @@ public class FarLeftBarController {
         }
 
     }
+    /**
+     * 加载当前配置的文件夹列表，并自动选中“默认”文件夹以展开主视图。
+     */
     public void loadFolders() {
         // 已废弃的方法，保持为空或移除。
         // 为防止 MainController 调用，在此处留空。

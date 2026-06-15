@@ -94,6 +94,9 @@ public class SystemInfoPanelController {
         }
     }
 
+    /**
+     * 初始化系统信息面板，设置进程表格的列工厂及右键菜单等初始状态。
+     */
     public void init() {
         pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
@@ -134,6 +137,11 @@ public class SystemInfoPanelController {
         processTable.setContextMenu(contextMenu);
     }
 
+    /**
+     * 启动对远端服务器系统状态的周期性监控轮询。
+     * @param sshService 提供 SSH 连接执行命令的服务实例
+     * @param ip 当前远端服务器的 IP 地址，用于在面板上显示
+     */
     public void startMonitoring(SshService sshService, String ip) {
         stopMonitoring();
         this.currentSshService = sshService;
@@ -158,6 +166,9 @@ public class SystemInfoPanelController {
         scheduler.scheduleAtFixedRate(this::fetchSystemInfo, 0, 3, TimeUnit.SECONDS);
     }
 
+    /**
+     * 停止监控轮询，清理执行器资源并恢复 UI 状态（红点断开）。
+     */
     public void stopMonitoring() {
         if (scheduler != null && !scheduler.isShutdown()) {
             scheduler.shutdownNow();
@@ -384,6 +395,10 @@ public class SystemInfoPanelController {
             this.cmd = cmd;
         }
 
+        /**
+         * 获取进程的 PID 编号。
+         * @return 进程 ID
+         */
         public String getPid() { return pid; }
         public String getUser() { return user; }
         public String getMem() { return mem; }

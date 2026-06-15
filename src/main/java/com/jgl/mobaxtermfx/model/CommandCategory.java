@@ -1,8 +1,13 @@
 package com.jgl.mobaxtermfx.model;
+import java.util.List;
+
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
+/**
+ * 命令分类实体，用于在命令面板中归类和管理一组快速命令。
+ */
 public class CommandCategory {
     private String name;
     private ObservableList<CommandItem> commands;
@@ -28,7 +33,7 @@ public class CommandCategory {
         return commands;
     }
 
-    public void setCommands(java.util.List<CommandItem> commands) {
+    public void setCommands(List<CommandItem> commands) {
         if (commands instanceof ObservableList) {
             this.commands = (ObservableList<CommandItem>) commands;
         } else {
