@@ -8,7 +8,9 @@ import java.awt.*;
  * 自定义的 Swing 滚动条 UI 实现，旨在模仿真 JavaFX Modena 主题的滚动条视觉风格。
  */
 public class ModenaScrollBarUI extends BasicScrollBarUI {
+    /** CUSTOM_THUMB_COLOR 属性 */
     private final Color CUSTOM_THUMB_COLOR = new Color(160, 160, 160, 180); // 半透明灰色
+    /** CUSTOM_TRACK_COLOR 属性 */
     private final Color CUSTOM_TRACK_COLOR = new Color(0, 0, 0, 0); // 透明滑道
 
     @Override
@@ -32,6 +34,9 @@ public class ModenaScrollBarUI extends BasicScrollBarUI {
         return createEmptyButton();
     }
 
+    /**
+     * createEmptyButton 方法
+     */
     private JButton createEmptyButton() {
         JButton button = new JButton();
         button.setPreferredSize(new Dimension(0, 0));

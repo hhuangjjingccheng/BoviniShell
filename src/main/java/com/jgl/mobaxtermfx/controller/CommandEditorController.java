@@ -174,6 +174,9 @@ public class CommandEditorController {
         setupContextMenu();
     }
 
+    /**
+     * saveCategories 方法
+     */
     private void saveCategories() {
         AppConfig config = AppConfigManager.loadConfig();
         config.setCommandCategories(new ArrayList<>(categories));

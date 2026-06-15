@@ -11,6 +11,9 @@ import javafx.application.Application;
  * 因此我们需要一个不继承 Application 的普通的 main 方法类作为启动入口，然后再通过它间接调用真正的 JavaFX 主类。
  */
 public class Launcher {
+    /**
+     * main 方法
+     */
     public static void main(String[] args) {
         // 启动实际的 JavaFX 应用程序
         Application.launch(MobaxtermFXApplication.class, args);

@@ -52,7 +52,9 @@ public class KeyManagerDialogController {
     @FXML private Button copyPubBtn;
     @FXML private Button removeBtn;
 
+    /** bundle 属性 */
     private ResourceBundle bundle;
+    /** items 属性 */
     private ObservableList<KeyConfig> items;
 
     /**
@@ -182,6 +184,9 @@ public class KeyManagerDialogController {
         refreshList();
     }
 
+    /**
+     * refreshList 方法
+     */
     private void refreshList() {
         List<KeyConfig> keys = AppConfigManager.loadConfig().getImportedKeys();
         for (KeyConfig key : keys) {

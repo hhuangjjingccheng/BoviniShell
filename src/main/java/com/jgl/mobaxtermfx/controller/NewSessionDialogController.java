@@ -46,9 +46,13 @@ public class NewSessionDialogController {
     @FXML private Button cancelBtn;
     @FXML private Button saveBtn;
 
+    /** dialogStage 属性 */
     private Stage dialogStage;
+    /** result 属性 */
     private SessionConfig result;
+    /** bundle 属性 */
     private ResourceBundle bundle;
+    /** isNameManuallyModified 属性 */
     private boolean isNameManuallyModified = false;
 
     /**

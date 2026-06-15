@@ -37,10 +37,12 @@ import java.util.ResourceBundle;
  */
 
 public class TopBarController {
+    /** BUNDLE 属性 */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
     @FXML private StackPane topBarIconColumn;
     @FXML private Button moreBtn;
+    /** mainController 属性 */
     private MainController mainController;
 
     /**
@@ -121,6 +123,9 @@ public class TopBarController {
         }
     }
 
+    /**
+     * createFolderMenuItem 方法
+     */
     private MenuItem createFolderMenuItem(String folder) {
         String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
         
@@ -155,6 +160,9 @@ public class TopBarController {
         return folderItem;
     }
 
+    /**
+     * generateInitials 方法
+     */
     private String generateInitials(String name) {
         if (name == null || name.isEmpty()) return "P";
         String[] parts = name.split("[\\s-_]+");
@@ -166,6 +174,9 @@ public class TopBarController {
         return name.substring(0, 1).toUpperCase();
     }
 
+    /**
+     * getBadgeColor 方法
+     */
     private String getBadgeColor(String name) {
         String[] colors = {"#5cb85c", "#f0ad4e", "#5bc0de", "#d9534f", "#6f42c1", "#e83e8c", "#20c997", "#fd7e14"};
         int hash = Math.abs(name.hashCode());

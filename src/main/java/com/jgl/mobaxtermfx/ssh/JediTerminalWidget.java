@@ -17,12 +17,20 @@ import javax.swing.SwingUtilities;
  * 使用 SwingNode 将 Swing 的终端组件无缝嵌入到 JavaFX 界面中。
  */
 public class JediTerminalWidget extends StackPane {
+    /** sshService 属性 */
     private final SshService sshService;
+    /** config 属性 */
     private final SessionConfig config;
+    /** swingNode 属性 */
     private final SwingNode swingNode;
+    /** jediTermWidget 属性 */
     private JediTermWidget jediTermWidget;
+    /** ttyConnector 属性 */
     private SshTtyConnector ttyConnector;
 
+    /**
+     * JediTerminalWidget 方法
+     */
     public JediTerminalWidget(SessionConfig config, SshService sshService) {
         this.config = config;
         this.sshService = sshService;
@@ -70,6 +78,9 @@ public class JediTerminalWidget extends StackPane {
         });
     }
 
+    /**
+     * createAndSetSwingContent 方法
+     */
     private void createAndSetSwingContent() {
         SwingUtilities.invokeLater(() -> {
             // 创建 JediTerm 核心 UI 组件
@@ -112,6 +123,9 @@ public class JediTerminalWidget extends StackPane {
         });
     }
 
+    /**
+     * applyModenaScrollBar 方法
+     */
     private void applyModenaScrollBar(java.awt.Component c) {
         if (c instanceof javax.swing.JScrollBar) {
             javax.swing.JScrollBar sb = (javax.swing.JScrollBar) c;
@@ -158,6 +172,9 @@ public class JediTerminalWidget extends StackPane {
         return sshService;
     }
 
+    /**
+     * getSessionConfig 方法
+     */
     public SessionConfig getSessionConfig() {
         return config;
     }

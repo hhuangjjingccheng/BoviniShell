@@ -32,14 +32,21 @@ import java.util.function.Consumer;
 public class ExpandableSearchBox extends HBox {
 
     // ── 状态 ──────────────────────────────────────────────────────────────
+    /** searchBtn 属性 */
     private Button searchBtn;
+    /** searchField 属性 */
     private TextField searchField;
 
+    /** onSearch 属性 */
     private Consumer<String> onSearch;
+    /** onCommit 属性 */
     private Consumer<String> onCommit;
+    /** onCancel 属性 */
     private Runnable onCancel;
 
+    /** promptText 属性 */
     private String promptText = "搜索...";
+    /** alwaysExpanded 属性 */
     private boolean alwaysExpanded = false;
 
     /** 当输入法候选窗口打开时为 true。仅用于抑制防抖动。 */
@@ -48,10 +55,14 @@ public class ExpandableSearchBox extends HBox {
     private int startPositionOfCompose = -1;
 
     // 300 毫秒防抖动以保证响应性；如果卡住则重置为 false
+    /** debounce 属性 */
     private final PauseTransition debounce = new PauseTransition(Duration.millis(300));
 
     // ── 构造函数 ────────────────────────────────────────────────────────
 
+    /**
+     * ExpandableSearchBox 方法
+     */
     public ExpandableSearchBox() {
         setAlignment(Pos.CENTER_RIGHT);
         debounce.setOnFinished(e -> fireSearch());
@@ -60,6 +71,9 @@ public class ExpandableSearchBox extends HBox {
 
     // ── 私有辅助方法 ────────────────────────────────────────────────────
 
+    /**
+     * initSearchButton 方法
+     */
     private void initSearchButton() {
         getChildren().clear();
         searchField = null;
@@ -72,6 +86,9 @@ public class ExpandableSearchBox extends HBox {
         getChildren().add(searchBtn);
     }
 
+    /**
+     * expandToTextField 方法
+     */
     private void expandToTextField() {
         getChildren().clear();
 
@@ -223,10 +240,16 @@ public class ExpandableSearchBox extends HBox {
         if (searchField != null) searchField.setPromptText(prompt);
     }
 
+    /**
+     * getPromptText 方法
+     */
     public String getPromptText() {
         return promptText;
     }
 
+    /**
+     * setAlwaysExpanded 方法
+     */
     public void setAlwaysExpanded(boolean alwaysExpanded) {
         this.alwaysExpanded = alwaysExpanded;
         if (alwaysExpanded) {

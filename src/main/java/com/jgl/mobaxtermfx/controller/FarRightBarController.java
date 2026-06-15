@@ -16,6 +16,7 @@ import javafx.scene.control.ToggleButton;
  */
 public class FarRightBarController {
     
+    /** mainController 属性 */
     private MainController mainController;
 
     @FXML private ToggleButton keyManagerBtn;
@@ -66,6 +67,9 @@ public class FarRightBarController {
     }
 
     @FXML
+    /**
+     * onSettingsClick 方法
+     */
     protected void onSettingsClick() {
         if (mainController != null && mainController.getTopBarController() != null) {
             mainController.getTopBarController().onSettingsClick();
@@ -73,12 +77,18 @@ public class FarRightBarController {
     }
 
     @FXML
+    /**
+     * openKeyManager 方法
+     */
     protected void openKeyManager() {
         // 我们将在此处打开密钥管理器对话框
         KeyManagerDialog.show(mainController);
     }
 
     @FXML
+    /**
+     * openNotice 方法
+     */
     protected void openNotice() {
         if (mainController != null) {
             mainController.toggleNotificationPanel();
@@ -86,6 +96,9 @@ public class FarRightBarController {
     }
     
     @FXML
+    /**
+     * openSystemInfo 方法
+     */
     protected void openSystemInfo() {
         if (mainController != null) {
             mainController.toggleSystemInfoPanel();

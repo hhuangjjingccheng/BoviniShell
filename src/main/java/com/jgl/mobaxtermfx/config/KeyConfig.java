@@ -12,25 +12,43 @@ public class KeyConfig {
     /** 密钥在本地磁盘上的绝对路径 */
     private String path;
 
+    /**
+     * KeyConfig 方法
+     */
     public KeyConfig() {}
 
+    /**
+     * KeyConfig 方法
+     */
     public KeyConfig(String name, String path) {
         this.name = name;
         this.path = path;
     }
 
+    /**
+     * getName 方法
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * setName 方法
+     */
     public void setName(String name) {
         this.name = name;
     }
 
+    /**
+     * getPath 方法
+     */
     public String getPath() {
         return path;
     }
 
+    /**
+     * setPath 方法
+     */
     public void setPath(String path) {
         this.path = path;
     }
@@ -41,6 +59,7 @@ public class KeyConfig {
     }
 
     @com.fasterxml.jackson.annotation.JsonIgnore
+    /** selectedProperty 属性 */
     private transient BooleanProperty selectedProperty;
 
     @com.fasterxml.jackson.annotation.JsonIgnore

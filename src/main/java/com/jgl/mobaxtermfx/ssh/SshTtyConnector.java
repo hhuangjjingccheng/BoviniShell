@@ -14,14 +14,24 @@ import java.nio.charset.StandardCharsets;
  */
 public class SshTtyConnector implements TtyConnector {
 
+    /** sshService 属性 */
     private final SshService sshService;
+    /** channel 属性 */
     private ChannelShell channel;
+    /** reader 属性 */
     private InputStreamReader reader;
+    /** writer 属性 */
     private OutputStream writer;
+    /** isConnected 属性 */
     private boolean isConnected = false;
+    /** name 属性 */
     private final String name;
+    /** pendingTermSize 属性 */
     private Dimension pendingTermSize;
 
+    /**
+     * SshTtyConnector 方法
+     */
     public SshTtyConnector(SessionConfig config, SshService sshService) {
         this.sshService = sshService;
         this.name = config.getHost();

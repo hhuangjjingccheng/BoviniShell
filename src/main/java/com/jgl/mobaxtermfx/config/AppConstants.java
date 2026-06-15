@@ -22,6 +22,9 @@ public class AppConstants {
     public static final int DEFAULT_SSH_PORT = 22;
     
     // 私有化构造方法，防止被实例化
+    /**
+     * AppConstants 方法
+     */
     private AppConstants() {
         throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }

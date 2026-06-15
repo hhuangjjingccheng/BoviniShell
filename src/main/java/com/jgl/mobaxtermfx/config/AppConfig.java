@@ -83,10 +83,16 @@ public class AppConfig {
      */
     private List<CommandCategory> commandCategories = new ArrayList<>();
 
+    /**
+     * getCommandCategories 方法
+     */
     public List<CommandCategory> getCommandCategories() {
         return commandCategories;
     }
 
+    /**
+     * setCommandCategories 方法
+     */
     public void setCommandCategories(List<CommandCategory> commandCategories) {
         this.commandCategories = commandCategories;
     }

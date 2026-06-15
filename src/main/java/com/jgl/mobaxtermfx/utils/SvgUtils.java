@@ -16,17 +16,33 @@ import java.util.List;
  */
 public class SvgUtils {
 
+    /**
+     * SvgIconData 类
+     */
     public static class SvgIconData {
+        /** paths 属性 */
         public final List<SvgPathData> paths = new ArrayList<>();
+        /** originalWidth 属性 */
         public double originalWidth = 24.0;
+        /** originalHeight 属性 */
         public double originalHeight = 24.0;
     }
 
+    /**
+     * SvgPathData 类
+     */
     public static class SvgPathData {
+        /** d 属性 */
         public String d;
+        /** fill 属性 */
         public String fill;
+        /** stroke 属性 */
         public String stroke;
+        /** strokeWidth 属性 */
         public String strokeWidth;
+        /**
+         * SvgPathData 方法
+         */
         public SvgPathData(String d, String fill, String stroke, String strokeWidth) {
             this.d = d;
             this.fill = fill;
@@ -82,6 +98,9 @@ public class SvgUtils {
         return data;
     }
 
+    /**
+     * parseNode 方法
+     */
     private static void parseNode(org.w3c.dom.Node node, SvgIconData data, String parentFill, String parentStroke, String parentStrokeWidth) {
         if (node.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE) {
             org.w3c.dom.Element el = (org.w3c.dom.Element) node;
@@ -133,6 +152,9 @@ public class SvgUtils {
         }
     }
 
+    /**
+     * createSvgIconNode 方法
+     */
     public static Node createSvgIconNode(SvgIconData data, String defaultColor) {
         return createSvgIconNode(data, defaultColor, 16.0);
     }

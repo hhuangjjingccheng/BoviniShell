@@ -9,9 +9,14 @@ import java.io.IOException;
  * 应用配置管理器，负责加载和保存应用程序的配置状态。
  */
 public class AppConfigManager {
+    /** CONFIG_FILE 属性 */
     private static final String CONFIG_FILE = "app_config.json";
+    /** mapper 属性 */
     private static final ObjectMapper mapper = new ObjectMapper();
 
+    /**
+     * loadConfig 方法
+     */
     public static AppConfig loadConfig() {
         File file = new File(CONFIG_FILE);
         if (!file.exists()) {

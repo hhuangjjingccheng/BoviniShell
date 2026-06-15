@@ -320,6 +320,7 @@ public class MainController {
     // =================================================================================
 
     // 缓存底部命令编辑器的分割线位置，实现无缝折叠/展开
+    /** lastDividerPosition 属性 */
     private double lastDividerPosition = 0.7;
 
     /**
@@ -348,6 +349,7 @@ public class MainController {
     }
 
     // 缓存右侧工具面板（系统信息/通知）的分割线位置
+    /** lastRightDividerPosition 属性 */
     private double lastRightDividerPosition = 0.8;
 
     /**

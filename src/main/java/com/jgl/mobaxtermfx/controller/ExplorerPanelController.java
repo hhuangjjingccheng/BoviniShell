@@ -125,8 +125,12 @@ public class ExplorerPanelController {
         sftpView.setVisible(true);
     }
     
+    /** currentSftpWidget 属性 */
     private SftpBrowserWidget currentSftpWidget;
     
+    /**
+     * mountSftp 方法
+     */
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         this.currentSftpWidget = sftpWidget;
         sftpContainer.getChildren().clear();
@@ -134,6 +138,9 @@ public class ExplorerPanelController {
         sftpContainer.getChildren().add(sftpWidget);
     }
     
+    /**
+     * initSftpButtons 方法
+     */
     private void initSftpButtons() {
         if (sftpRefreshBtn != null) {
             sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), "#7a7a7a", 16));

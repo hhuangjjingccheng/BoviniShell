@@ -52,20 +52,29 @@ import java.util.concurrent.Executors;
  */
 public class SftpBrowserWidget extends VBox {
 
+    /** sftpClient 属性 */
     private SftpClient sftpClient;
+    /** currentPath 属性 */
     private String currentPath = ".";
+    /** editCallback 属性 */
     private FileEditCallback editCallback;
     
     // 缓存解析后的 SVG 图标数据，避免列表渲染时发生重复的耗时 IO 操纵
+    /** folderIconData 属性 */
     private final SvgIconData folderIconData;
+    /** fileIconData 属性 */
     private final SvgIconData fileIconData;
+    /** jarIconData 属性 */
     private final SvgIconData jarIconData;
+    /** yamlIconData 属性 */
     private final SvgIconData yamlIconData;
     
     // 全局国际化资源包，用于根据系统语言环境动态加载字符串资源（中/英）
+    /** BUNDLE 属性 */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     // 串行化所有 SFTP 操作的单线程池，防止 MINA Sshd 抛出 WritePendingException
+    /** sftpExecutor 属性 */
     private final ExecutorService sftpExecutor = Executors.newSingleThreadExecutor();
 
     // =========================================================================
@@ -731,6 +740,9 @@ public class SftpBrowserWidget extends VBox {
         }
     }
 
+    /**
+     * uploadAction 方法
+     */
     public void uploadAction(Node anchor) {
         ContextMenu menu = new ContextMenu();
         
@@ -758,6 +770,9 @@ public class SftpBrowserWidget extends VBox {
         menu.show(anchor, Side.BOTTOM, 0, 0);
     }
     
+    /**
+     * uploadFolder 方法
+     */
     private void uploadFolder(File localDir, String remoteBaseDir) {
         if (sftpClient == null) return;
         sftpExecutor.execute(() -> {
@@ -772,6 +787,9 @@ public class SftpBrowserWidget extends VBox {
         });
     }
     
+    /**
+     * uploadFolderSync 方法
+     */
     private void uploadFolderSync(File localDir, String remoteBaseDir) throws Exception {
         String newRemoteDir = remoteBaseDir + "/" + localDir.getName();
         try {
@@ -790,6 +808,9 @@ public class SftpBrowserWidget extends VBox {
         }
     }
     
+    /**
+     * uploadFileSync 方法
+     */
     private void uploadFileSync(File localFile, String remoteDir) throws Exception {
         String remotePath = remoteDir + "/" + localFile.getName();
         try (InputStream in = new FileInputStream(localFile);
@@ -832,6 +853,9 @@ public class SftpBrowserWidget extends VBox {
         });
     }
 
+    /**
+     * downloadFolderSync 方法
+     */
     private void downloadFolderSync(String folderName, String remoteBaseDir, File localBaseDir) throws Exception {
         String remotePath = remoteBaseDir + "/" + folderName;
         File localDir = new File(localBaseDir, folderName);
@@ -851,6 +875,9 @@ public class SftpBrowserWidget extends VBox {
         }
     }
     
+    /**
+     * downloadFileSync 方法
+     */
     private void downloadFileSync(String filename, String remoteBaseDir, File localBaseDir) throws Exception {
         String remotePath = remoteBaseDir + "/" + filename;
         File localFile = new File(localBaseDir, filename);

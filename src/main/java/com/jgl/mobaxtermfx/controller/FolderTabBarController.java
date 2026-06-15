@@ -48,13 +48,16 @@ public class FolderTabBarController {
     @FXML private ScrollPane tabScrollPane;
     @FXML private HBox tabContainer;
     
+    /** mainController 属性 */
     private MainController mainController;
+    /** toggleGroup 属性 */
     private ToggleGroup toggleGroup;
     /** 保存当前所有处于激活状态（已打开会话）的文件夹 */
     private Set<String> activeFolders;
     
     /** 当前选中的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
+    /** BUNDLE 属性 */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
 
@@ -111,6 +114,9 @@ public class FolderTabBarController {
         }
     }
     
+    /**
+     * closeFolder 方法
+     */
     private void closeFolder(String folder) {
         if (mainController.getTerminalAreaController() != null) {
             mainController.getTerminalAreaController().closeFolderTerminals(folder);
