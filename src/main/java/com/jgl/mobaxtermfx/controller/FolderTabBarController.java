@@ -1,43 +1,26 @@
 package com.jgl.mobaxtermfx.controller;
-import javafx.scene.Node;
-import javafx.scene.layout.Region;
-import javafx.geometry.Pos;
-
-
-import com.jgl.mobaxtermfx.utils.SvgUtils;
-
-import javafx.fxml.FXML;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
-import javafx.application.Platform;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.input.KeyCombination;
-import java.util.ArrayList;
-import java.util.List;
-import javafx.scene.control.Label;
-import javafx.scene.Cursor;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.ButtonBar;
-import javafx.stage.Stage;
-import java.util.Optional;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.scene.Scene;
-import java.io.IOException;
-
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.ResourceBundle;
 
 import com.jgl.mobaxtermfx.config.AppConstants;
+import com.jgl.mobaxtermfx.utils.SvgUtils;
+import javafx.application.Platform;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.util.*;
 
 /**
  * 文件夹标签栏控制器 (Folder Tab Bar)。
@@ -257,19 +240,20 @@ public class FolderTabBarController {
             
             btn.getStyleClass().add("folder-tab-btn");
             
-            HBox graphicBox = new HBox(8);
-            graphicBox.setAlignment(Pos.CENTER);
-            
-            Node folderIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a");
+            StackPane graphicBox = new StackPane();
+            // 绑定最小宽度，使内容填满 ToggleButton 内部区域（减去 padding）
+            graphicBox.minWidthProperty().bind(btn.widthProperty().subtract(36));
             
             Label textLabel = new Label(displayFolder);
             textLabel.textFillProperty().bind(btn.textFillProperty());
+            StackPane.setAlignment(textLabel, Pos.CENTER);
             
             Label closeBtn = new Label();
             Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
             closeBtn.setGraphic(closeIcon);
             closeBtn.setOpacity(0.0);
             closeBtn.setCursor(Cursor.HAND);
+            StackPane.setAlignment(closeBtn, Pos.CENTER_LEFT);
             
             btn.hoverProperty().addListener((obs, old, isHover) -> {
                 closeBtn.setOpacity(isHover ? 1.0 : 0.0);
@@ -282,7 +266,7 @@ public class FolderTabBarController {
                 handleFolderClose(folder);
             });
             
-            graphicBox.getChildren().addAll(folderIcon, textLabel, closeBtn);
+            graphicBox.getChildren().addAll(textLabel, closeBtn);
             btn.setGraphic(graphicBox);
             
             ContextMenu contextMenu = new ContextMenu();
