@@ -24,7 +24,7 @@
     </StackPane>
 
     <!-- 项目下拉菜单 - 仅文本，无图标 (图标位于上方的列中) -->
-    <MenuButton fx:id="projectDropdown" text="默认" styleClass="common-dropdown, project-dropdown">
+    <MenuButton fx:id="projectDropdown" text="%topbar.default" styleClass="common-dropdown, project-dropdown">
         <HBox.margin>
             <Insets left="-2"/>
         </HBox.margin>
@@ -37,7 +37,7 @@
     <!-- 更多操作图标 -->
     <Button fx:id="moreBtn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px; -fx-cursor: hand;">
         <tooltip>
-            <Tooltip text="更多" />
+            <Tooltip text="%topbar.more" />
         </tooltip>
     </Button>
 

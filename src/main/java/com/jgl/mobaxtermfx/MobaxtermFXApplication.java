@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx;
+
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
 import java.net.URL;
 import javafx.scene.layout.VBox;
 
@@ -60,9 +63,9 @@ public class MobaxtermFXApplication extends Application {
 
         // 首次打开，提示用户选择语言
         Dialog<String> langDialog = new Dialog<>();
-        langDialog.setTitle("Select Language / 选择语言");
+        langDialog.setTitle(I18nUtils.getString("lang.dialog.title"));
 
-        ButtonType okButtonType = new ButtonType("OK / 确定", ButtonBar.ButtonData.OK_DONE);
+        ButtonType okButtonType = new ButtonType(I18nUtils.getString("lang.dialog.ok"), ButtonBar.ButtonData.OK_DONE);
         langDialog.getDialogPane().getButtonTypes().add(okButtonType);
 
         try {

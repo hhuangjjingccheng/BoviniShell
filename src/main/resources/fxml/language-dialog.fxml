@@ -12,12 +12,12 @@
     </padding>
 
     <!-- 头部区域，包含欢迎语和引导信息 -->
-    <Label text="Welcome! Please select your language.&#10;欢迎！请选择您的首选界面语言。"
+    <Label text="%lang.dialog.welcome"
            style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
 
     <!-- 选择区域，包含语言选择下拉框 -->
     <GridPane hgap="10" vgap="10">
-        <Label text="Language / 语言: " GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+        <Label text="%lang.dialog.label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
         <ComboBox fx:id="langComboBox" prefWidth="150" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
     </GridPane>
 </VBox>

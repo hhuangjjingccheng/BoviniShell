@@ -16,26 +16,26 @@
       fx:controller="com.jgl.mobaxtermfx.controller.AddCommandDialogController"
       spacing="10" style="-fx-padding: 15px; -fx-background-color: #f5f5f5;">
     
-    <Label text="名称" />
+    <Label text="%cmd.dialog.name" />
     <TextField fx:id="nameField" prefWidth="400" />
     
-    <Label text="命令" />
+    <Label text="%cmd.dialog.command" />
     <TextArea fx:id="commandArea" prefHeight="150" prefWidth="400" style="-fx-font-family: 'Consolas', monospace;" />
     
-    <Label text="插入参数(动态生成命令)" />
+    <Label text="%cmd.dialog.insert_param" />
     <HBox spacing="5">
-        <Button text="参数1" onAction="#insertParam1" />
-        <Button text="参数2" onAction="#insertParam2" />
-        <Button text="参数3" onAction="#insertParam3" />
-        <Button text="参数4" onAction="#insertParam4" />
-        <Button text="参数5" onAction="#insertParam5" />
+        <Button text="%cmd.dialog.param1" onAction="#insertParam1" />
+        <Button text="%cmd.dialog.param2" onAction="#insertParam2" />
+        <Button text="%cmd.dialog.param3" onAction="#insertParam3" />
+        <Button text="%cmd.dialog.param4" onAction="#insertParam4" />
+        <Button text="%cmd.dialog.param5" onAction="#insertParam5" />
     </HBox>
     
-    <CheckBox fx:id="appendCrCheck" text="末尾添加回车符CR" selected="true" />
+    <CheckBox fx:id="appendCrCheck" text="%cmd.dialog.add_cr" selected="true" />
     
     <HBox spacing="10" alignment="CENTER" style="-fx-padding: 10px 0 0 0;">
-        <Button text="确定" onAction="#handleOk" prefWidth="80" />
-        <Button text="取消" onAction="#handleCancel" prefWidth="80" />
+        <Button text="%cmd.dialog.ok" onAction="#handleOk" prefWidth="80" />
+        <Button text="%cmd.dialog.cancel" onAction="#handleCancel" prefWidth="80" />
     </HBox>
 
 </VBox>

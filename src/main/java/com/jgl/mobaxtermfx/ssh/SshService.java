@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.ssh;
+
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
 import java.nio.file.Paths;
 
 
@@ -46,7 +49,7 @@ public class SshService {
                         .verify(Duration.ofSeconds(15))
                         .getSession();
             } catch (Exception e) {
-                System.err.println("网络连接失败 (Network Connection Failed): " + config.getHost() + ":" + config.getPort());
+                System.err.println(I18nUtils.getString("ssh.err.network") + config.getHost() + ":" + config.getPort());
                 e.printStackTrace();
                 return false;
             }
@@ -59,7 +62,7 @@ public class SshService {
                         new org.apache.sshd.common.keyprovider.FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
-                    System.err.println("私钥加载失败 (Failed to load private key): " + config.getPrivateKeyPath());
+                    System.err.println(I18nUtils.getString("ssh.err.key") + config.getPrivateKeyPath());
                     e.printStackTrace();
                     return false;
                 }
@@ -72,13 +75,13 @@ public class SshService {
             try {
                 session.auth().verify(Duration.ofSeconds(15));
             } catch (Exception e) {
-                System.err.println("认证失败 (Authentication Failed): 请检查用户名、密码或私钥是否正确。");
+                System.err.println(I18nUtils.getString("ssh.err.auth"));
                 e.printStackTrace();
                 return false;
             }
             return true;
         } catch (Exception e) {
-            System.err.println("未知的 SSH 异常 (Unknown SSH Exception): " + e.getMessage());
+            System.err.println(I18nUtils.getString("ssh.err.unknown") + e.getMessage());
             e.printStackTrace();
             return false;
         }

@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
+
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
 import javafx.scene.Node;
 import javafx.geometry.Pos;
 
@@ -99,7 +102,7 @@ public class TopBarController {
         openIcon.setGraphic(SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/computer.svg"), "#4b89c9", 14.0));
         openIcon.getStyleClass().add("new-session-icon");
-        Label openLabel = new Label("新建会话...");
+        Label openLabel = new Label(I18nUtils.getString("topbar.new_session"));
         HBox openBox = new HBox(openIcon, openLabel);
         openBox.setAlignment(Pos.CENTER_LEFT);
         MenuItem newSessionItem = new MenuItem();
@@ -112,7 +115,7 @@ public class TopBarController {
         // 2. 已打开的项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
         MenuItem openProjItem = new MenuItem();
-        Label openProjLabel = new Label("已打开的项目");
+        Label openProjLabel = new Label(I18nUtils.getString("topbar.opened_projects"));
         openProjItem.setGraphic(openProjLabel);
         openProjItem.getStyleClass().add("idea-menu-header");
         openProjItem.setDisable(true);
@@ -126,7 +129,7 @@ public class TopBarController {
         // 3. 除去已打开的全部项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
         MenuItem allProjItem = new MenuItem();
-        Label allProjLabel = new Label("全部项目");
+        Label allProjLabel = new Label(I18nUtils.getString("topbar.all_projects"));
         allProjItem.setGraphic(allProjLabel);
         allProjItem.getStyleClass().add("idea-menu-header");
         allProjItem.setDisable(true);

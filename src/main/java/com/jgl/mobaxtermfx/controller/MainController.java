@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.controller;
+
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
 import javafx.scene.Node;
 
 
@@ -181,7 +184,7 @@ public class MainController {
                 "Pushed 1 commit to origin/JediTerm", null, "16:26", "Create pull request", () -> System.out.println("Create PR clicked"), NotificationItem.NotificationType.INFO
             ));
             notificationPanelController.addNotification(new NotificationItem(
-                "3 files committed", "优化UI", "16:26", "Edit Commit Message...", () -> System.out.println("Edit clicked"), NotificationItem.NotificationType.INFO
+                "3 files committed", I18nUtils.getString("main.optimize_ui"), "16:26", "Edit Commit Message...", () -> System.out.println("Edit clicked"), NotificationItem.NotificationType.INFO
             ));
             notificationPanelController.addNotification(new NotificationItem(
                 "Commit and push checks failed", "2 warnings", "16:19", "Review code analysis", () -> System.out.println("Review clicked"), NotificationItem.NotificationType.ERROR

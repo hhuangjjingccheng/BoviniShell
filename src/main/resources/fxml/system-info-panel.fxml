@@ -23,7 +23,7 @@
 
     <!-- Header: Sync status -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Label text="同步状态" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+        <Label text="%sysinfo.sync_status" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
         <Circle fx:id="syncStatusDot" radius="5" fill="gray"/>
     </HBox>
 
@@ -32,24 +32,24 @@
         <Label text="IP" style="-fx-font-size: 14px;"/>
         <Label fx:id="ipLabel" text="-" style="-fx-font-size: 14px;"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label text="复制" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
+        <Label text="%sysinfo.copy" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
     </HBox>
 
     <Separator/>
-    <Label text="系统信息" alignment="CENTER" style="-fx-text-fill: -fx-color-text-muted; -fx-background-color: -fx-color-bg-muted; -fx-padding: 5 10 5 10;" maxWidth="Infinity"/>
+    <Label text="%sysinfo.title" alignment="CENTER" style="-fx-text-fill: -fx-color-text-muted; -fx-background-color: -fx-color-bg-muted; -fx-padding: 5 10 5 10;" maxWidth="Infinity"/>
 
     <!-- OS, Uptime and Load -->
     <VBox spacing="5">
         <HBox spacing="10">
-            <Label text="系统" minWidth="35"/>
+            <Label text="%sysinfo.system" minWidth="35"/>
             <Label fx:id="osLabel" text="-"/>
         </HBox>
         <HBox spacing="10">
-            <Label text="运行" minWidth="35"/>
+            <Label text="%sysinfo.uptime" minWidth="35"/>
             <Label fx:id="uptimeLabel" text="-"/>
         </HBox>
         <HBox spacing="10">
-            <Label text="负载" minWidth="35"/>
+            <Label text="%sysinfo.load" minWidth="35"/>
             <Label fx:id="loadLabel" text="-"/>
         </HBox>
     </VBox>
@@ -68,21 +68,21 @@
             <Label fx:id="cpuPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
 
-        <Label text="内存" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <Label text="%sysinfo.memory" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="1" GridPane.columnIndex="1">
             <ProgressBar fx:id="memProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
             <Label fx:id="memPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
         <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
 
-        <Label text="交换" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <Label text="%sysinfo.swap" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="2" GridPane.columnIndex="1">
             <ProgressBar fx:id="swapProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
             <Label fx:id="swapPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
         <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
 
-        <Label text="磁盘" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+        <Label text="%sysinfo.disk" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="3" GridPane.columnIndex="1">
             <ProgressBar fx:id="diskProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
             <Label fx:id="diskPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
@@ -95,9 +95,9 @@
         <columns>
             <TableColumn fx:id="pidCol" text="PID" prefWidth="50" style="-fx-alignment: CENTER;"/>
             <TableColumn fx:id="userCol" text="USER" prefWidth="50" style="-fx-alignment: CENTER;"/>
-            <TableColumn fx:id="memCol" text="内存" prefWidth="50" style="-fx-alignment: CENTER;"/>
+            <TableColumn fx:id="memCol" text="%sysinfo.memory" prefWidth="50" style="-fx-alignment: CENTER;"/>
             <TableColumn fx:id="cpuCol" text="CPU" prefWidth="50" style="-fx-alignment: CENTER; -fx-background-color: #d9534f; -fx-text-fill: white;"/>
-            <TableColumn fx:id="cmdCol" text="命令" prefWidth="120"/>
+            <TableColumn fx:id="cmdCol" text="%sysinfo.command" prefWidth="120"/>
         </columns>
     </TableView>
 
@@ -106,17 +106,17 @@
     <!-- Network -->
     <VBox spacing="5" style="-fx-font-family: monospace;">
         <HBox spacing="10">
-            <Label text="⬆" textFill="red" style="-fx-font-weight: bold;"/>
+            <Label text="%sysinfo.up" textFill="red" style="-fx-font-weight: bold;"/>
             <Label fx:id="uploadSpeedLabel" text="0 B/s"/>
         </HBox>
         <HBox spacing="10">
-            <Label text="⬇" textFill="green" style="-fx-font-weight: bold;"/>
+            <Label text="%sysinfo.down" textFill="green" style="-fx-font-weight: bold;"/>
             <Label fx:id="downloadSpeedLabel" text="0 B/s"/>
         </HBox>
         <HBox spacing="10" alignment="CENTER_LEFT">
             <Label fx:id="pingLabel" text="0ms" textFill="#0066cc" style="-fx-font-size: 14px;"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="本机" textFill="#0066cc" style="-fx-font-size: 14px;"/>
+            <Label text="%sysinfo.localhost" textFill="#0066cc" style="-fx-font-size: 14px;"/>
         </HBox>
     </VBox>
 

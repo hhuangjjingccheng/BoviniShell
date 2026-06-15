@@ -1,5 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
+
 import com.jgl.mobaxtermfx.components.ExpandableSearchBox;
 import com.jgl.mobaxtermfx.config.AppConfig;
 import com.jgl.mobaxtermfx.config.AppConfigManager;
@@ -112,7 +115,7 @@ public class CommandEditorController {
         applyRoundedClip(rightCardPanel, 16);
         
         // 初始化发送目标下拉选项
-        sendTargetComboBox.getItems().addAll("当前会话", "全部会话");
+        sendTargetComboBox.getItems().addAll(I18nUtils.getString("cmdeditor.current_session"), I18nUtils.getString("cmdeditor.all_sessions"));
         sendTargetComboBox.getSelectionModel().selectFirst();
         
         // 初始化搜索框栏
@@ -160,8 +163,8 @@ public class CommandEditorController {
             categories.setAll(config.getCommandCategories());
         } else {
             // 如果为空，初始化默认数据
-            CommandCategory defaultCat = new CommandCategory("默认分类");
-            defaultCat.getCommands().add(new CommandItem("测试", "clear", true));
+            CommandCategory defaultCat = new CommandCategory(I18nUtils.getString("cmdeditor.default_category"));
+            defaultCat.getCommands().add(new CommandItem(I18nUtils.getString("cmdeditor.test"), "clear", true));
             categories.add(defaultCat);
             saveCategories();
         }
@@ -299,7 +302,7 @@ public class CommandEditorController {
     private void setupSearchContainer() {
         searchContainer.getChildren().clear();
         ExpandableSearchBox searchBox = new ExpandableSearchBox();
-        searchBox.setPromptText("搜索文件夹...");
+        searchBox.setPromptText(I18nUtils.getString("cmdeditor.search_folder"));
 
         // 实时搜索期间使用轻量级的 filterTabs —— 此举不会重建场景图，
         // 从而永远不会打断 macOS 输入法的输入组合。
@@ -370,16 +373,16 @@ public class CommandEditorController {
      */
     private void setupContextMenu() {
         ContextMenu contextMenu = new ContextMenu();
-        MenuItem newFolderItem = new MenuItem("新建文件夹...");
-        MenuItem renameItem = new MenuItem("重命名");
-        MenuItem deleteItem = new MenuItem("删除");
-        MenuItem addCommandItem = new MenuItem("添加命令...");
+        MenuItem newFolderItem = new MenuItem(I18nUtils.getString("cmdeditor.new_folder"));
+        MenuItem renameItem = new MenuItem(I18nUtils.getString("cmdeditor.rename"));
+        MenuItem deleteItem = new MenuItem(I18nUtils.getString("cmdeditor.delete"));
+        MenuItem addCommandItem = new MenuItem(I18nUtils.getString("cmdeditor.add_command"));
         
         // 处理“新建分类/文件夹”事件
         newFolderItem.setOnAction(e -> {
-            TextInputDialog dialog = new TextInputDialog("新分类");
-            dialog.setTitle("新建文件夹");
-            dialog.setHeaderText("请输入文件夹名称");
+            TextInputDialog dialog = new TextInputDialog(I18nUtils.getString("cmdeditor.new_category"));
+            dialog.setTitle(I18nUtils.getString("cmdeditor.new_folder_title"));
+            dialog.setHeaderText(I18nUtils.getString("cmdeditor.prompt.folder_name"));
             Optional<String> result = dialog.showAndWait();
             result.ifPresent(name -> {
                 CommandCategory newCat = new CommandCategory(name);
@@ -394,8 +397,8 @@ public class CommandEditorController {
         renameItem.setOnAction(e -> {
             if (currentSelectedCategory != null) {
                 TextInputDialog dialog = new TextInputDialog(currentSelectedCategory.getName());
-                dialog.setTitle("重命名");
-                dialog.setHeaderText("请输入新的文件夹名称");
+                dialog.setTitle(I18nUtils.getString("cmdeditor.rename"));
+                dialog.setHeaderText(I18nUtils.getString("cmdeditor.prompt.new_folder_name"));
                 Optional<String> result = dialog.showAndWait();
                 result.ifPresent(name -> {
                     currentSelectedCategory.setName(name);
@@ -440,7 +443,7 @@ public class CommandEditorController {
             VBox page = loader.load();
             
             Stage dialogStage = new Stage();
-            dialogStage.setTitle("添加命令");
+            dialogStage.setTitle(I18nUtils.getString("cmdeditor.add_command_title"));
             dialogStage.initModality(Modality.WINDOW_MODAL);
             Scene scene = new Scene(page);
             dialogStage.setScene(scene);
@@ -477,9 +480,9 @@ public class CommandEditorController {
         
         // 根据用户的选择，分派到对应的派发器去运行
         String target = sendTargetComboBox.getValue();
-        if ("当前会话".equals(target)) {
+        if (I18nUtils.getString("cmdeditor.current_session").equals(target)) {
             sendToActiveTerminal(command);
-        } else if ("全部会话".equals(target)) {
+        } else if (I18nUtils.getString("cmdeditor.all_sessions").equals(target)) {
             sendToAllTerminals(command);
         }
         

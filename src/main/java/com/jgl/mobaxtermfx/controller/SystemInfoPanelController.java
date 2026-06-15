@@ -1,5 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
 
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
+
 import com.jgl.mobaxtermfx.config.AppConstants;
 import com.jgl.mobaxtermfx.ssh.SshService;
 import javafx.application.Platform;
@@ -369,9 +372,9 @@ public class SystemInfoPanelController {
         long days = sec / 86400;
         long hours = (sec % 86400) / 3600;
         long mins = ((sec % 86400) % 3600) / 60;
-        if (days > 0) return days + "天 " + hours + "小时";
-        if (hours > 0) return hours + "小时 " + mins + "分钟";
-        return mins + "分钟";
+        if (days > 0) return days + I18nUtils.getString("sysinfo.days") + " " + hours + I18nUtils.getString("sysinfo.hours");
+        if (hours > 0) return hours + I18nUtils.getString("sysinfo.hours") + " " + mins + I18nUtils.getString("sysinfo.minutes");
+        return mins + I18nUtils.getString("sysinfo.minutes");
     }
 
     /**

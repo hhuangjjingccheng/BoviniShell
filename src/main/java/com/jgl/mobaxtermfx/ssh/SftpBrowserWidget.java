@@ -1,4 +1,7 @@
 package com.jgl.mobaxtermfx.ssh;
+
+import com.jgl.mobaxtermfx.utils.I18nUtils;
+
 import javafx.geometry.Side;
 import javafx.stage.FileChooser;
 import javafx.scene.text.Text;
@@ -241,7 +244,7 @@ public class SftpBrowserWidget extends VBox {
         // 格式化文件类型
         typeCol.setCellValueFactory(cd -> {
             boolean isDir = cd.getValue().getAttributes().isDirectory();
-            return new SimpleStringProperty(isDir ? "文件夹" : "文件");
+            return new SimpleStringProperty(isDir ? I18nUtils.getString("sftp.type.folder") : I18nUtils.getString("sftp.type.file"));
         });
 
         // 格式化文件大小：自动转换为合理的单位(KB, MB, GB...)
@@ -763,7 +766,7 @@ public class SftpBrowserWidget extends VBox {
     public void uploadAction(Node anchor) {
         ContextMenu menu = new ContextMenu();
         
-        MenuItem fileItem = new MenuItem("上传文件...");
+        MenuItem fileItem = new MenuItem(I18nUtils.getString("sftp.upload_file"));
         fileItem.setOnAction(e -> {
             FileChooser fc = new FileChooser();
             List<File> files = fc.showOpenMultipleDialog(this.getScene().getWindow());
@@ -774,7 +777,7 @@ public class SftpBrowserWidget extends VBox {
             }
         });
         
-        MenuItem dirItem = new MenuItem("上传文件夹...");
+        MenuItem dirItem = new MenuItem(I18nUtils.getString("sftp.upload_folder"));
         dirItem.setOnAction(e -> {
             DirectoryChooser dc = new DirectoryChooser();
             File dir = dc.showDialog(this.getScene().getWindow());
@@ -860,9 +863,9 @@ public class SftpBrowserWidget extends VBox {
                         downloadFileSync(entry.getFilename(), currentPath, downloadDir);
                     }
                 }
-                Platform.runLater(() -> System.out.println("下载成功: " + downloadDir.getAbsolutePath()));
+                Platform.runLater(() -> System.out.println(I18nUtils.getString("sftp.msg.download_success_prefix") + downloadDir.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println("下载失败: " + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString("sftp.msg.download_fail_prefix") + e.getMessage()));
             }
         });
     }

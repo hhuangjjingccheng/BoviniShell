@@ -26,7 +26,7 @@
     <VBox fx:id="rightCardPanel" styleClass="card-panel">
         <VBox VBox.vgrow="ALWAYS">
             <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 0 1 0; -fx-background-radius: 8 8 0 0;">
-                <Label text="命令编辑器" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-font-weight: bold;"/>
+                <Label text="%cmdeditor.title" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-font-weight: bold;"/>
                 <Region HBox.hgrow="ALWAYS" />
                 <Button fx:id="minimizeBtn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-cursor: hand;" onAction="#minimizeCommandEditor">
                     <graphic>
@@ -35,7 +35,7 @@
                         </Group>
                     </graphic>
                     <tooltip>
-                        <Tooltip text="最小化" />
+                        <Tooltip text="%cmdeditor.minimize" />
                     </tooltip>
                 </Button>
             </HBox>
@@ -47,17 +47,17 @@
         <HBox alignment="CENTER_RIGHT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
             <!-- 右侧区域：发送动作组 -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
-                <MenuButton styleClass="common-dropdown" text="选项">
+                <MenuButton styleClass="common-dropdown" text="%cmdeditor.options">
                     <items>
-                        <MenuItem disable="true" text="按Command+Return发送" />
+                        <MenuItem disable="true" text="%cmdeditor.send_shortcut" />
                         <SeparatorMenuItem />
-                        <CheckMenuItem fx:id="clearAfterSendCheck" selected="true" text="发送后清空" />
-                        <CheckMenuItem fx:id="addCRCheck" selected="true" text="末尾添加回车符CR" />
+                        <CheckMenuItem fx:id="clearAfterSendCheck" selected="true" text="%cmdeditor.clear_after_send" />
+                        <CheckMenuItem fx:id="addCRCheck" selected="true" text="%cmdeditor.add_cr" />
                     </items>
                 </MenuButton>
-                <Label text="发送到" />
+                <Label text="%cmdeditor.send_to" />
                 <ComboBox fx:id="sendTargetComboBox" styleClass="common-dropdown" />
-                <Button onAction="#handleSendAction" text="发送" styleClass="flat-action-btn" />
+                <Button onAction="#handleSendAction" text="%cmdeditor.send" styleClass="flat-action-btn" />
             </HBox>
         </HBox>
     </VBox>

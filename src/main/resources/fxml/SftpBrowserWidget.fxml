@@ -16,7 +16,7 @@
     <HBox spacing="0" alignment="CENTER_LEFT" style="-fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 1 0; -fx-padding: 0; -fx-background-color: transparent;">
         <Button fx:id="backBtn" maxHeight="Infinity" style="-fx-background-color: transparent; -fx-padding: 6 6; -fx-cursor: hand; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 1 0 0; -fx-border-radius: 0; -fx-background-insets: 0;">
             <tooltip>
-                <Tooltip text="返回上级目录"/>
+                <Tooltip text="%sftp.btn.up"/>
             </tooltip>
         </Button>
         <TextField fx:id="pathField" HBox.hgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-width: 0; -fx-border-color: transparent; -fx-padding: 6 8; -fx-text-fill: -fx-color-text-default;"/>
@@ -27,10 +27,10 @@
             <!-- 名称列：不设 prefWidth，由约束策略自动撑满剩余宽度 -->
             <TableColumn fx:id="nameCol" text="%sftp.table.name"/>
             <TableColumn fx:id="sizeCol" prefWidth="80" text="%sftp.table.size"/>
-            <TableColumn fx:id="typeCol" prefWidth="80" text="类型"/>
+            <TableColumn fx:id="typeCol" prefWidth="80" text="%sftp.col.type"/>
             <TableColumn fx:id="timeCol" prefWidth="140" text="%sftp.table.modified"/>
             <TableColumn fx:id="permCol" prefWidth="100" text="%sftp.table.permissions"/>
-            <TableColumn fx:id="ownerCol" prefWidth="120" text="用户/用户组"/>
+            <TableColumn fx:id="ownerCol" prefWidth="120" text="%sftp.col.owner"/>
         </columns>
         <contextMenu>
             <ContextMenu fx:id="contextMenu">
