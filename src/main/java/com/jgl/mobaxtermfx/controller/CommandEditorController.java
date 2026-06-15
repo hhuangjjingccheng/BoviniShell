@@ -175,8 +175,7 @@ public class CommandEditorController {
     }
 
     /**
-     * saveCategories 方法
-     */
+     * 执行 saveCategories 相关的操作逻辑。*/
     private void saveCategories() {
         AppConfig config = AppConfigManager.loadConfig();
         config.setCommandCategories(new ArrayList<>(categories));

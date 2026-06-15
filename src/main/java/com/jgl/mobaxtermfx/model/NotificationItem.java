@@ -9,22 +9,33 @@ public class NotificationItem {
         INFO, ERROR, WARNING
     }
 
-    /** title 属性 */
+    /**
+     * 表示 title 的字段。
+     */
     private String title;
-    /** subtitle 属性 */
+    /**
+     * 表示 subtitle 的字段。
+     */
     private String subtitle;
-    /** time 属性 */
+    /**
+     * 表示 time 的字段。
+     */
     private String time;
-    /** actionText 属性 */
+    /**
+     * 表示 actionText 的字段。
+     */
     private String actionText;
-    /** action 属性 */
+    /**
+     * 表示 action 的字段。
+     */
     private Runnable action;
-    /** type 属性 */
+    /**
+     * 表示 type 的字段。
+     */
     private NotificationType type;
 
     /**
-     * NotificationItem 方法
-     */
+     * 构造一个新的 NotificationItem 实例。*/
     public NotificationItem(String title, String time, NotificationType type) {
         this.title = title;
         this.time = time;
@@ -32,8 +43,7 @@ public class NotificationItem {
     }
 
     /**
-     * NotificationItem 方法
-     */
+     * 构造一个新的 NotificationItem 实例。*/
     public NotificationItem(String title, String subtitle, String time, String actionText, Runnable action, NotificationType type) {
         this.title = title;
         this.subtitle = subtitle;
@@ -49,24 +59,19 @@ public class NotificationItem {
      */
     public String getTitle() { return title; }
     /**
-     * getSubtitle 方法
-     */
+     * 获取 Subtitle 的值。*/
     public String getSubtitle() { return subtitle; }
     /**
-     * getTime 方法
-     */
+     * 获取 Time 的值。*/
     public String getTime() { return time; }
     /**
-     * getActionText 方法
-     */
+     * 获取 ActionText 的值。*/
     public String getActionText() { return actionText; }
     /**
-     * getAction 方法
-     */
+     * 获取 Action 的值。*/
     public Runnable getAction() { return action; }
     /**
-     * getType 方法
-     */
+     * 获取 Type 的值。*/
     public NotificationType getType() { return type; }
 
     public void setSubtitle(String subtitle) { this.subtitle = subtitle; }

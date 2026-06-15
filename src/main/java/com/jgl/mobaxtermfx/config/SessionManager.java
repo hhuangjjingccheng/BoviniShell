@@ -16,10 +16,14 @@ import java.util.List;
  */
 public class SessionManager {
     // 存放会话信息的本地 JSON 配置文件名称
-    /** SESSIONS_FILE 属性 */
+    /**
+     * 表示 SESSIONS_FILE 的字段。
+     */
     private static final String SESSIONS_FILE = "sessions.json";
     // Jackson 提供的核心 JSON 序列化/反序列化工具实例
-    /** mapper 属性 */
+    /**
+     * 表示 mapper 的字段。
+     */
     private static final ObjectMapper mapper = new ObjectMapper();
 
     /**

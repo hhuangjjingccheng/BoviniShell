@@ -50,7 +50,9 @@ import com.jgl.mobaxtermfx.config.AppConstants;
  * 负责管理所有打开的 SSH 终端面板（Tabs）及其生命周期，并按照文件夹（Project）进行分组和切换显示。
  */
 public class TerminalAreaController {
-    /** BUNDLE 属性 */
+    /**
+     * 表示 BUNDLE 的字段。
+     */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
     @FXML private StackPane rootPane;
@@ -60,12 +62,18 @@ public class TerminalAreaController {
     @FXML private ScrollPane customTabScrollPane;
     @FXML private HBox customTabContainer;
     
-    /** tabToggleGroup 属性 */
+    /**
+     * 表示 tabToggleGroup 的字段。
+     */
     private final ToggleGroup tabToggleGroup = new ToggleGroup();
-    /** tabToButtonMap 属性 */
+    /**
+     * 表示 tabToButtonMap 的字段。
+     */
     private final Map<Tab, ToggleButton> tabToButtonMap = new HashMap<>();
     
-    /** mainController 属性 */
+    /**
+     * 表示 mainController 的字段。
+     */
     private MainController mainController;
     /** 记录同一会话开启的数量（用于生成标签名称，如 1 myserver, 2 myserver） */
     private final Map<String, Integer> sessionCounts = new HashMap<>();
@@ -84,8 +92,7 @@ public class TerminalAreaController {
     };
 
     /**
-     * getCurrentFolder 方法
-     */
+     * 获取 CurrentFolder 的值。*/
     public String getCurrentFolder() {
         return currentFolder;
     }
@@ -194,8 +201,7 @@ public class TerminalAreaController {
     }
     
     /**
-     * showWelcome 方法
-     */
+     * 执行 showWelcome 相关的操作逻辑。*/
     public void showWelcome() {
         if (terminalTabPane.getTabs().isEmpty()) {
             welcomeView.setVisible(true);
@@ -204,8 +210,7 @@ public class TerminalAreaController {
     }
     
     /**
-     * scrollToButton 方法
-     */
+     * 执行 scrollToButton 相关的操作逻辑。*/
     private void scrollToButton(ToggleButton btn) {
         Platform.runLater(() -> {
             if (customTabScrollPane.getViewportBounds() == null) return;
@@ -228,8 +233,7 @@ public class TerminalAreaController {
     }
 
     /**
-     * createCustomTabButton 方法
-     */
+     * 执行 createCustomTabButton 相关的操作逻辑。*/
     private ToggleButton createCustomTabButton(Tab tab) {
         ToggleButton btn = new ToggleButton();
         btn.setToggleGroup(tabToggleGroup);

@@ -14,27 +14,26 @@ import javafx.scene.layout.VBox;
 public class NotificationPanelController {
 
     @FXML
-    /** notificationList 属性 */
+    /**
+     * 表示 notificationList 的字段。
+     */
     private VBox notificationList;
 
     /**
-     * init 方法
-     */
+     * 执行 init 相关的操作逻辑。*/
     public void init() {
         // 如果需要可在此初始化
     }
 
     @FXML
     /**
-     * clearAll 方法
-     */
+     * 执行 clearAll 相关的操作逻辑。*/
     protected void clearAll() {
         notificationList.getChildren().clear();
     }
 
     /**
-     * addNotification 方法
-     */
+     * 执行 addNotification 相关的操作逻辑。*/
     public void addNotification(NotificationItem item) {
         VBox itemContainer = new VBox();
         itemContainer.getStyleClass().add("notification-item");

@@ -68,24 +68,40 @@ public class SystemInfoPanelController {
     @FXML private Label downloadSpeedLabel;
     @FXML private Label pingLabel;
 
-    /** currentSshService 属性 */
+    /**
+     * 表示 currentSshService 的字段。
+     */
     private SshService currentSshService;
-    /** scheduler 属性 */
+    /**
+     * 表示 scheduler 的字段。
+     */
     private ScheduledExecutorService scheduler;
-    /** currentIp 属性 */
+    /**
+     * 表示 currentIp 的字段。
+     */
     private String currentIp;
     
     // 用于计算网络速度
-    /** lastRxBytes 属性 */
+    /**
+     * 表示 lastRxBytes 的字段。
+     */
     private long lastRxBytes = -1;
-    /** lastTxBytes 属性 */
+    /**
+     * 表示 lastTxBytes 的字段。
+     */
     private long lastTxBytes = -1;
-    /** lastNetTime 属性 */
+    /**
+     * 表示 lastNetTime 的字段。
+     */
     private long lastNetTime = -1;
 
-    /** BUNDLE 属性 */
+    /**
+     * 表示 BUNDLE 的字段。
+     */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
-    /** systemInfoScript 属性 */
+    /**
+     * 表示 systemInfoScript 的字段。
+     */
     private static String systemInfoScript = "";
 
     static {
@@ -187,8 +203,7 @@ public class SystemInfoPanelController {
 
     @FXML
     /**
-     * copyIp 方法
-     */
+     * 执行 copyIp 相关的操作逻辑。*/
     private void copyIp() {
         if (currentIp != null) {
             Clipboard clipboard = Clipboard.getSystemClipboard();
@@ -199,8 +214,7 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * fetchSystemInfo 方法
-     */
+     * 执行 fetchSystemInfo 相关的操作逻辑。*/
     private void fetchSystemInfo() {
         if (currentSshService == null || systemInfoScript.isEmpty()) return;
         try {
@@ -214,8 +228,7 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * parseAndUpdateUI 方法
-     */
+     * 执行 parseAndUpdateUI 相关的操作逻辑。*/
     private void parseAndUpdateUI(String rawOutput) {
         String[] parts = rawOutput.split("---", -1);
         if (parts.length < 8) return;
@@ -340,14 +353,17 @@ public class SystemInfoPanelController {
         });
     }
 
-    /** lastCpuTotal 属性 */
+    /**
+     * 表示 lastCpuTotal 的字段。
+     */
     private long lastCpuTotal = -1;
-    /** lastCpuUsed 属性 */
+    /**
+     * 表示 lastCpuUsed 的字段。
+     */
     private long lastCpuUsed = -1;
 
     /**
-     * formatUptime 方法
-     */
+     * 执行 formatUptime 相关的操作逻辑。*/
     private String formatUptime(double uptimeSec) {
         long sec = (long) uptimeSec;
         long days = sec / 86400;
@@ -359,8 +375,7 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * updateProgressOnly 方法
-     */
+     * 执行 updateProgressOnly 相关的操作逻辑。*/
     private void updateProgressOnly(ProgressBar bar, Label pctLabel, double pct) {
         bar.setProgress(pct);
         pctLabel.setText(String.format("%.1f%%", pct * 100));
@@ -368,8 +383,7 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * updateProgress 方法
-     */
+     * 执行 updateProgress 相关的操作逻辑。*/
     private void updateProgress(ProgressBar bar, Label pctLabel, Label usageLabel, long used, long total, boolean isMB) {
         if (total == 0) {
             updateProgressOnly(bar, pctLabel, 0);
@@ -387,8 +401,7 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * applyProgressColor 方法
-     */
+     * 执行 applyProgressColor 相关的操作逻辑。*/
     private void applyProgressColor(ProgressBar bar, double pct) {
         bar.getStyleClass().removeAll("progress-green", "progress-yellow", "progress-red");
         if (pct >= 0.85) {
@@ -401,16 +414,14 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * formatSizeMB 方法
-     */
+     * 执行 formatSizeMB 相关的操作逻辑。*/
     private String formatSizeMB(long mb) {
         if (mb < 1024) return mb + " MB";
         return String.format("%.1f GB", mb / 1024.0);
     }
     
     /**
-     * formatSize 方法
-     */
+     * 执行 formatSize 相关的操作逻辑。*/
     private String formatSize(long bytes) {
         if (bytes < 1024) return bytes + " B";
         int z = (63 - Long.numberOfLeadingZeros(bytes)) / 10;
@@ -421,20 +432,29 @@ public class SystemInfoPanelController {
      * ProcessInfo 类
      */
     public static class ProcessInfo {
-        /** pid 属性 */
+        /**
+         * 表示 pid 的字段。
+         */
         private final String pid;
-        /** user 属性 */
+        /**
+         * 表示 user 的字段。
+         */
         private final String user;
-        /** mem 属性 */
+        /**
+         * 表示 mem 的字段。
+         */
         private final String mem;
-        /** cpu 属性 */
+        /**
+         * 表示 cpu 的字段。
+         */
         private final String cpu;
-        /** cmd 属性 */
+        /**
+         * 表示 cmd 的字段。
+         */
         private final String cmd;
 
         /**
-         * ProcessInfo 方法
-         */
+         * 构造一个新的 ProcessInfo 实例。*/
         public ProcessInfo(String pid, String user, String mem, String cpu, String cmd) {
             this.pid = pid;
             this.user = user;
@@ -449,20 +469,16 @@ public class SystemInfoPanelController {
          */
         public String getPid() { return pid; }
         /**
-         * getUser 方法
-         */
+         * 获取 User 的值。*/
         public String getUser() { return user; }
         /**
-         * getMem 方法
-         */
+         * 获取 Mem 的值。*/
         public String getMem() { return mem; }
         /**
-         * getCpu 方法
-         */
+         * 获取 Cpu 的值。*/
         public String getCpu() { return cpu; }
         /**
-         * getCmd 方法
-         */
+         * 获取 Cmd 的值。*/
         public String getCmd() { return cmd; }
     }
 }

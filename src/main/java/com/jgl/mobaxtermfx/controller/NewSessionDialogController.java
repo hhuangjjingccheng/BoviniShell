@@ -46,13 +46,21 @@ public class NewSessionDialogController {
     @FXML private Button cancelBtn;
     @FXML private Button saveBtn;
 
-    /** dialogStage 属性 */
+    /**
+     * 表示 dialogStage 的字段。
+     */
     private Stage dialogStage;
-    /** result 属性 */
+    /**
+     * 表示 result 的字段。
+     */
     private SessionConfig result;
-    /** bundle 属性 */
+    /**
+     * 表示 bundle 的字段。
+     */
     private ResourceBundle bundle;
-    /** isNameManuallyModified 属性 */
+    /**
+     * 表示 isNameManuallyModified 的字段。
+     */
     private boolean isNameManuallyModified = false;
 
     /**

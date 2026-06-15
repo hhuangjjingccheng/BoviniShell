@@ -17,20 +17,29 @@ import javax.swing.SwingUtilities;
  * 使用 SwingNode 将 Swing 的终端组件无缝嵌入到 JavaFX 界面中。
  */
 public class JediTerminalWidget extends StackPane {
-    /** sshService 属性 */
+    /**
+     * 表示 sshService 的字段。
+     */
     private final SshService sshService;
-    /** config 属性 */
+    /**
+     * 表示 config 的字段。
+     */
     private final SessionConfig config;
-    /** swingNode 属性 */
+    /**
+     * 表示 swingNode 的字段。
+     */
     private final SwingNode swingNode;
-    /** jediTermWidget 属性 */
+    /**
+     * 表示 jediTermWidget 的字段。
+     */
     private JediTermWidget jediTermWidget;
-    /** ttyConnector 属性 */
+    /**
+     * 表示 ttyConnector 的字段。
+     */
     private SshTtyConnector ttyConnector;
 
     /**
-     * JediTerminalWidget 方法
-     */
+     * 构造一个新的 JediTerminalWidget 实例。*/
     public JediTerminalWidget(SessionConfig config, SshService sshService) {
         this.config = config;
         this.sshService = sshService;
@@ -79,8 +88,7 @@ public class JediTerminalWidget extends StackPane {
     }
 
     /**
-     * createAndSetSwingContent 方法
-     */
+     * 执行 createAndSetSwingContent 相关的操作逻辑。*/
     private void createAndSetSwingContent() {
         SwingUtilities.invokeLater(() -> {
             // 创建 JediTerm 核心 UI 组件
@@ -124,8 +132,7 @@ public class JediTerminalWidget extends StackPane {
     }
 
     /**
-     * applyModenaScrollBar 方法
-     */
+     * 执行 applyModenaScrollBar 相关的操作逻辑。*/
     private void applyModenaScrollBar(java.awt.Component c) {
         if (c instanceof javax.swing.JScrollBar) {
             javax.swing.JScrollBar sb = (javax.swing.JScrollBar) c;
@@ -173,8 +180,7 @@ public class JediTerminalWidget extends StackPane {
     }
 
     /**
-     * getSessionConfig 方法
-     */
+     * 获取 SessionConfig 的值。*/
     public SessionConfig getSessionConfig() {
         return config;
     }

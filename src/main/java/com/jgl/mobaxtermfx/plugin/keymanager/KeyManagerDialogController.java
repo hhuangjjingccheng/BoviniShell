@@ -52,9 +52,13 @@ public class KeyManagerDialogController {
     @FXML private Button copyPubBtn;
     @FXML private Button removeBtn;
 
-    /** bundle 属性 */
+    /**
+     * 表示 bundle 的字段。
+     */
     private ResourceBundle bundle;
-    /** items 属性 */
+    /**
+     * 表示 items 的字段。
+     */
     private ObservableList<KeyConfig> items;
 
     /**
@@ -185,8 +189,7 @@ public class KeyManagerDialogController {
     }
 
     /**
-     * refreshList 方法
-     */
+     * 执行 refreshList 相关的操作逻辑。*/
     private void refreshList() {
         List<KeyConfig> keys = AppConfigManager.loadConfig().getImportedKeys();
         for (KeyConfig key : keys) {

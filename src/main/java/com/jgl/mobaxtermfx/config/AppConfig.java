@@ -84,15 +84,13 @@ public class AppConfig {
     private List<CommandCategory> commandCategories = new ArrayList<>();
 
     /**
-     * getCommandCategories 方法
-     */
+     * 获取 CommandCategories 的值。*/
     public List<CommandCategory> getCommandCategories() {
         return commandCategories;
     }
 
     /**
-     * setCommandCategories 方法
-     */
+     * 设置 CommandCategories 的值。*/
     public void setCommandCategories(List<CommandCategory> commandCategories) {
         this.commandCategories = commandCategories;
     }

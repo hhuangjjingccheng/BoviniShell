@@ -20,11 +20,17 @@ public class SvgUtils {
      * SvgIconData 类
      */
     public static class SvgIconData {
-        /** paths 属性 */
+        /**
+         * 表示 paths 的字段。
+         */
         public final List<SvgPathData> paths = new ArrayList<>();
-        /** originalWidth 属性 */
+        /**
+         * 表示 originalWidth 的字段。
+         */
         public double originalWidth = 24.0;
-        /** originalHeight 属性 */
+        /**
+         * 表示 originalHeight 的字段。
+         */
         public double originalHeight = 24.0;
     }
 
@@ -32,17 +38,24 @@ public class SvgUtils {
      * SvgPathData 类
      */
     public static class SvgPathData {
-        /** d 属性 */
+        /**
+         * 表示 d 的字段。
+         */
         public String d;
-        /** fill 属性 */
+        /**
+         * 表示 fill 的字段。
+         */
         public String fill;
-        /** stroke 属性 */
+        /**
+         * 表示 stroke 的字段。
+         */
         public String stroke;
-        /** strokeWidth 属性 */
+        /**
+         * 表示 strokeWidth 的字段。
+         */
         public String strokeWidth;
         /**
-         * SvgPathData 方法
-         */
+         * 构造一个新的 SvgPathData 实例。*/
         public SvgPathData(String d, String fill, String stroke, String strokeWidth) {
             this.d = d;
             this.fill = fill;
@@ -99,8 +112,7 @@ public class SvgUtils {
     }
 
     /**
-     * parseNode 方法
-     */
+     * 执行 parseNode 相关的操作逻辑。*/
     private static void parseNode(org.w3c.dom.Node node, SvgIconData data, String parentFill, String parentStroke, String parentStrokeWidth) {
         if (node.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE) {
             org.w3c.dom.Element el = (org.w3c.dom.Element) node;
@@ -153,8 +165,7 @@ public class SvgUtils {
     }
 
     /**
-     * createSvgIconNode 方法
-     */
+     * 执行 createSvgIconNode 相关的操作逻辑。*/
     public static Node createSvgIconNode(SvgIconData data, String defaultColor) {
         return createSvgIconNode(data, defaultColor, 16.0);
     }

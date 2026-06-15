@@ -32,21 +32,35 @@ import java.util.function.Consumer;
 public class ExpandableSearchBox extends HBox {
 
     // ── 状态 ──────────────────────────────────────────────────────────────
-    /** searchBtn 属性 */
+    /**
+     * 表示 searchBtn 的字段。
+     */
     private Button searchBtn;
-    /** searchField 属性 */
+    /**
+     * 表示 searchField 的字段。
+     */
     private TextField searchField;
 
-    /** onSearch 属性 */
+    /**
+     * 表示 onSearch 的字段。
+     */
     private Consumer<String> onSearch;
-    /** onCommit 属性 */
+    /**
+     * 表示 onCommit 的字段。
+     */
     private Consumer<String> onCommit;
-    /** onCancel 属性 */
+    /**
+     * 表示 onCancel 的字段。
+     */
     private Runnable onCancel;
 
-    /** promptText 属性 */
+    /**
+     * 表示 promptText 的字段。
+     */
     private String promptText = "搜索...";
-    /** alwaysExpanded 属性 */
+    /**
+     * 表示 alwaysExpanded 的字段。
+     */
     private boolean alwaysExpanded = false;
 
     /** 当输入法候选窗口打开时为 true。仅用于抑制防抖动。 */
@@ -55,14 +69,15 @@ public class ExpandableSearchBox extends HBox {
     private int startPositionOfCompose = -1;
 
     // 300 毫秒防抖动以保证响应性；如果卡住则重置为 false
-    /** debounce 属性 */
+    /**
+     * 表示 debounce 的字段。
+     */
     private final PauseTransition debounce = new PauseTransition(Duration.millis(300));
 
     // ── 构造函数 ────────────────────────────────────────────────────────
 
     /**
-     * ExpandableSearchBox 方法
-     */
+     * 构造一个新的 ExpandableSearchBox 实例。*/
     public ExpandableSearchBox() {
         setAlignment(Pos.CENTER_RIGHT);
         debounce.setOnFinished(e -> fireSearch());
@@ -72,8 +87,7 @@ public class ExpandableSearchBox extends HBox {
     // ── 私有辅助方法 ────────────────────────────────────────────────────
 
     /**
-     * initSearchButton 方法
-     */
+     * 执行 initSearchButton 相关的操作逻辑。*/
     private void initSearchButton() {
         getChildren().clear();
         searchField = null;
@@ -87,8 +101,7 @@ public class ExpandableSearchBox extends HBox {
     }
 
     /**
-     * expandToTextField 方法
-     */
+     * 执行 expandToTextField 相关的操作逻辑。*/
     private void expandToTextField() {
         getChildren().clear();
 
@@ -241,15 +254,13 @@ public class ExpandableSearchBox extends HBox {
     }
 
     /**
-     * getPromptText 方法
-     */
+     * 获取 PromptText 的值。*/
     public String getPromptText() {
         return promptText;
     }
 
     /**
-     * setAlwaysExpanded 方法
-     */
+     * 设置 AlwaysExpanded 的值。*/
     public void setAlwaysExpanded(boolean alwaysExpanded) {
         this.alwaysExpanded = alwaysExpanded;
         if (alwaysExpanded) {

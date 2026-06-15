@@ -47,50 +47,42 @@ public class SessionConfig {
     // --- 下方为所有字段的 Getters 和 Setters ---
 
     /**
-     * getId 方法
-     */
+     * 获取 Id 的值。*/
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
     /**
-     * getName 方法
-     */
+     * 获取 Name 的值。*/
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
     /**
-     * getHost 方法
-     */
+     * 获取 Host 的值。*/
     public String getHost() { return host; }
     public void setHost(String host) { this.host = host; }
 
     /**
-     * getPort 方法
-     */
+     * 获取 Port 的值。*/
     public int getPort() { return port; }
     public void setPort(int port) { this.port = port; }
 
     /**
-     * getUsername 方法
-     */
+     * 获取 Username 的值。*/
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
 
     /**
-     * getPassword 方法
-     */
+     * 获取 Password 的值。*/
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
 
     /**
-     * getPrivateKeyPath 方法
-     */
+     * 获取 PrivateKeyPath 的值。*/
     public String getPrivateKeyPath() { return privateKeyPath; }
     public void setPrivateKeyPath(String privateKeyPath) { this.privateKeyPath = privateKeyPath; }
 
     /**
-     * getFolderName 方法
-     */
+     * 获取 FolderName 的值。*/
     public String getFolderName() { return folderName; }
     public void setFolderName(String folderName) { this.folderName = folderName; }
 

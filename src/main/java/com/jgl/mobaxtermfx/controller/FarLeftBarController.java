@@ -20,7 +20,9 @@ import com.jgl.mobaxtermfx.config.AppConstants;
 public class FarLeftBarController {
     /** 绑定到国际化资源包，用于界面文字动态展示 */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
-    /** mainController 属性 */
+    /**
+     * 表示 mainController 的字段。
+     */
     private MainController mainController;
 
     @FXML private ToggleButton folderBtn;

@@ -23,8 +23,7 @@ public class AppConstants {
     
     // 私有化构造方法，防止被实例化
     /**
-     * AppConstants 方法
-     */
+     * 构造一个新的 AppConstants 实例。*/
     private AppConstants() {
         throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }

@@ -38,12 +38,16 @@ import java.util.ResourceBundle;
  */
 
 public class TopBarController {
-    /** BUNDLE 属性 */
+    /**
+     * 表示 BUNDLE 的字段。
+     */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
     @FXML private StackPane topBarIconColumn;
     @FXML private Button moreBtn;
-    /** mainController 属性 */
+    /**
+     * 表示 mainController 的字段。
+     */
     private MainController mainController;
 
     /**
@@ -138,8 +142,7 @@ public class TopBarController {
     }
 
     /**
-     * createFolderMenuItem 方法
-     */
+     * 执行 createFolderMenuItem 相关的操作逻辑。*/
     private MenuItem createFolderMenuItem(String folder) {
         String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
         
@@ -175,8 +178,7 @@ public class TopBarController {
     }
 
     /**
-     * generateInitials 方法
-     */
+     * 执行 generateInitials 相关的操作逻辑。*/
     private String generateInitials(String name) {
         if (name == null || name.isEmpty()) return "P";
         String[] parts = name.split("[\\s-_]+");
@@ -189,8 +191,7 @@ public class TopBarController {
     }
 
     /**
-     * getBadgeColor 方法
-     */
+     * 获取 BadgeColor 的值。*/
     private String getBadgeColor(String name) {
         String[] colors = {"#5cb85c", "#f0ad4e", "#5bc0de", "#d9534f", "#6f42c1", "#e83e8c", "#20c997", "#fd7e14"};
         int hash = Math.abs(name.hashCode());

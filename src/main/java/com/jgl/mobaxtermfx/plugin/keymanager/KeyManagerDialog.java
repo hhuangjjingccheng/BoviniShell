@@ -16,7 +16,9 @@ import java.util.ResourceBundle;
  * 负责展示已导入的 SSH 密钥列表，提供导入、移除、复制公钥以及生成新密钥等功能。
  */
 public class KeyManagerDialog {
-    /** BUNDLE 属性 */
+    /**
+     * 表示 BUNDLE 的字段。
+     */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     /**

@@ -13,42 +13,36 @@ public class KeyConfig {
     private String path;
 
     /**
-     * KeyConfig 方法
-     */
+     * 构造一个新的 KeyConfig 实例。*/
     public KeyConfig() {}
 
     /**
-     * KeyConfig 方法
-     */
+     * 构造一个新的 KeyConfig 实例。*/
     public KeyConfig(String name, String path) {
         this.name = name;
         this.path = path;
     }
 
     /**
-     * getName 方法
-     */
+     * 获取 Name 的值。*/
     public String getName() {
         return name;
     }
 
     /**
-     * setName 方法
-     */
+     * 设置 Name 的值。*/
     public void setName(String name) {
         this.name = name;
     }
 
     /**
-     * getPath 方法
-     */
+     * 获取 Path 的值。*/
     public String getPath() {
         return path;
     }
 
     /**
-     * setPath 方法
-     */
+     * 设置 Path 的值。*/
     public void setPath(String path) {
         this.path = path;
     }
@@ -59,7 +53,9 @@ public class KeyConfig {
     }
 
     @com.fasterxml.jackson.annotation.JsonIgnore
-    /** selectedProperty 属性 */
+    /**
+     * 表示 selectedProperty 的字段。
+     */
     private transient BooleanProperty selectedProperty;
 
     @com.fasterxml.jackson.annotation.JsonIgnore

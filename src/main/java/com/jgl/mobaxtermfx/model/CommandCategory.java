@@ -9,50 +9,48 @@ import javafx.collections.ObservableList;
  * 命令分类实体，用于在命令面板中归类和管理一组快速命令。
  */
 public class CommandCategory {
-    /** name 属性 */
+    /**
+     * 表示 name 的字段。
+     */
     private String name;
-    /** commands 属性 */
+    /**
+     * 表示 commands 的字段。
+     */
     private ObservableList<CommandItem> commands;
 
     /**
-     * CommandCategory 方法
-     */
+     * 构造一个新的 CommandCategory 实例。*/
     public CommandCategory() {
         this.commands = FXCollections.observableArrayList();
     }
 
     /**
-     * CommandCategory 方法
-     */
+     * 构造一个新的 CommandCategory 实例。*/
     public CommandCategory(String name) {
         this.name = name;
         this.commands = FXCollections.observableArrayList();
     }
 
     /**
-     * getName 方法
-     */
+     * 获取 Name 的值。*/
     public String getName() {
         return name;
     }
 
     /**
-     * setName 方法
-     */
+     * 设置 Name 的值。*/
     public void setName(String name) {
         this.name = name;
     }
 
     /**
-     * getCommands 方法
-     */
+     * 获取 Commands 的值。*/
     public ObservableList<CommandItem> getCommands() {
         return commands;
     }
 
     /**
-     * setCommands 方法
-     */
+     * 设置 Commands 的值。*/
     public void setCommands(List<CommandItem> commands) {
         if (commands instanceof ObservableList) {
             this.commands = (ObservableList<CommandItem>) commands;

@@ -18,12 +18,18 @@ public class CloseConfirmDialogController {
     @FXML private Button cancelBtn;
     @FXML private Button exitBtn;
     
-    /** dialogStage 属性 */
+    /**
+     * 表示 dialogStage 的字段。
+     */
     private Stage dialogStage;
-    /** result 属性 */
+    /**
+     * 表示 result 的字段。
+     */
     private String result = "CANCEL"; // 默认返回取消状态，防止意外关闭
     
-    /** bundle 属性 */
+    /**
+     * 表示 bundle 的字段。
+     */
     private ResourceBundle bundle;
     
     /**

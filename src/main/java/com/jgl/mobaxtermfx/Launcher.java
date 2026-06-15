@@ -12,8 +12,7 @@ import javafx.application.Application;
  */
 public class Launcher {
     /**
-     * main 方法
-     */
+     * 执行 main 相关的操作逻辑。*/
     public static void main(String[] args) {
         // 启动实际的 JavaFX 应用程序
         Application.launch(MobaxtermFXApplication.class, args);
