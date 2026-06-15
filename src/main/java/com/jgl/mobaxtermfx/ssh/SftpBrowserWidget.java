@@ -63,6 +63,9 @@ public class SftpBrowserWidget extends VBox {
     // 全局国际化资源包，用于根据系统语言环境动态加载字符串资源（中/英）
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
+    // 串行化所有 SFTP 操作的单线程池，防止 MINA Sshd 抛出 WritePendingException
+    private final java.util.concurrent.ExecutorService sftpExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+
     // =========================================================================
     // FXML 注入控件 (这些对象将由 JavaFX 的 FXML 引擎自动注入赋值)
     // =========================================================================
@@ -448,7 +451,7 @@ public class SftpBrowserWidget extends VBox {
     private void uploadFile(File localFile) {
         if (sftpClient == null) return;
         String remotePath = currentPath + "/" + localFile.getName();
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try (InputStream in = new FileInputStream(localFile);
                  OutputStream out = sftpClient.write(remotePath)) {
                 byte[] buffer = new byte[8192]; // 8K 缓冲区上传提速
@@ -460,7 +463,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.upload_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     /**
@@ -472,7 +475,7 @@ public class SftpBrowserWidget extends VBox {
         if (sftpClient == null) return;
         String remotePath = currentPath + "/" + filename;
         File localFile = new File(localDir, filename);
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try (InputStream in = sftpClient.read(remotePath);
                  OutputStream out = new FileOutputStream(localFile)) {
                 byte[] buffer = new byte[8192]; // 8K 缓冲下载
@@ -484,7 +487,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.download_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     /**
@@ -495,7 +498,7 @@ public class SftpBrowserWidget extends VBox {
     private void requestEdit(String filename) {
         if (sftpClient == null) return;
         String remotePath = currentPath + "/" + filename;
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try (InputStream in = sftpClient.read(remotePath)) {
                 ByteArrayOutputStream buffer = new ByteArrayOutputStream();
                 int nRead;
@@ -517,7 +520,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.read_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     /**
@@ -526,7 +529,7 @@ public class SftpBrowserWidget extends VBox {
      * @param content 修改后需要保存的内容字符串
      */
     private void saveFile(String remotePath, String content) {
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try (OutputStream out = sftpClient.write(remotePath)) {
                 out.write(content.getBytes("UTF-8"));
                 out.flush();
@@ -534,7 +537,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 e.printStackTrace();
             }
-        }).start();
+        });
     }
 
     /**
@@ -547,7 +550,7 @@ public class SftpBrowserWidget extends VBox {
     private void loadDirectory(String path) {
         if (sftpClient == null) return;
 
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 Iterable<SftpClient.DirEntry> entries = sftpClient.readDir(path);
                 // 使用 sftpClient 计算出对应的规范化绝对路径，用于处理 "/.." 等回退操作
@@ -581,7 +584,7 @@ public class SftpBrowserWidget extends VBox {
                     fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.load_dir_failed") + e.getMessage()));
                 });
             }
-        }).start();
+        });
     }
 
     /**
@@ -590,7 +593,7 @@ public class SftpBrowserWidget extends VBox {
      */
     private void createFolder(String folderName) {
         if (sftpClient == null) return;
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 String targetPath = currentPath + "/" + folderName;
                 sftpClient.mkdir(targetPath);
@@ -601,7 +604,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     /**
@@ -610,7 +613,7 @@ public class SftpBrowserWidget extends VBox {
      */
     private void createFile(String fileName) {
         if (sftpClient == null) return;
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 String targetPath = currentPath + "/" + fileName;
                 // 利用 sftpClient.write 获取一个空流立刻关闭即可创建出零字节的空白文件
@@ -622,7 +625,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     /**
@@ -632,7 +635,7 @@ public class SftpBrowserWidget extends VBox {
      */
     private void renameFile(String oldName, String newName) {
         if (sftpClient == null) return;
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 sftpClient.rename(currentPath + "/" + oldName, currentPath + "/" + newName);
                 Platform.runLater(() -> {
@@ -642,7 +645,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     /**
@@ -652,7 +655,7 @@ public class SftpBrowserWidget extends VBox {
      */
     private void changePermissions(String fileName, String octalPerms) {
         if (sftpClient == null) return;
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 // 以 8 进制进行字符串解析转换
                 int perms = Integer.parseInt(octalPerms, 8);
@@ -667,7 +670,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     // =========================================================================
@@ -752,7 +755,7 @@ public class SftpBrowserWidget extends VBox {
     
     private void uploadFolder(File localDir, String remoteBaseDir) {
         if (sftpClient == null) return;
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 uploadFolderSync(localDir, remoteBaseDir);
                 if (remoteBaseDir.equals(currentPath)) {
@@ -761,7 +764,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println("Upload folder failed: " + e.getMessage()));
             }
-        }).start();
+        });
     }
     
     private void uploadFolderSync(File localDir, String remoteBaseDir) throws Exception {
@@ -805,7 +808,7 @@ public class SftpBrowserWidget extends VBox {
             downloadDir.mkdirs();
         }
 
-        new Thread(() -> {
+        sftpExecutor.execute(() -> {
             try {
                 for (SftpClient.DirEntry entry : selectedItems) {
                     if (entry.getAttributes().isDirectory()) {
@@ -818,7 +821,7 @@ public class SftpBrowserWidget extends VBox {
             } catch (Exception e) {
                 Platform.runLater(() -> System.err.println("下载失败: " + e.getMessage()));
             }
-        }).start();
+        });
     }
 
     private void downloadFolderSync(String folderName, String remoteBaseDir, File localBaseDir) throws Exception {

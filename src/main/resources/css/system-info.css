@@ -27,9 +27,10 @@
     -fx-padding: 3px;
 }
 
-/* 自定义内存和交换分区的颜色 */
-#memProgress { -fx-accent: #f0ad4e; }
-#swapProgress { -fx-accent: #d9534f; }
+/* 动态进度条颜色预警 */
+.progress-green { -fx-accent: #5cb85c; }
+.progress-yellow { -fx-accent: #f0ad4e; }
+.progress-red { -fx-accent: #d9534f; }
 
 /* 系统信息数据表格样式 */
 .system-table {

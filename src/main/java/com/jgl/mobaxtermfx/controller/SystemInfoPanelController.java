@@ -35,6 +35,7 @@ public class SystemInfoPanelController {
 
     @FXML private Circle syncStatusDot;
     @FXML private Label ipLabel;
+    @FXML private Label osLabel;
     @FXML private Label uptimeLabel;
     @FXML private Label loadLabel;
     
@@ -49,7 +50,13 @@ public class SystemInfoPanelController {
     @FXML private Label swapPercentLabel;
     @FXML private Label swapUsageLabel;
 
+    @FXML private ProgressBar diskProgress;
+    @FXML private Label diskPercentLabel;
+    @FXML private Label diskUsageLabel;
+
     @FXML private TableView<ProcessInfo> processTable;
+    @FXML private TableColumn<ProcessInfo, String> pidCol;
+    @FXML private TableColumn<ProcessInfo, String> userCol;
     @FXML private TableColumn<ProcessInfo, String> memCol;
     @FXML private TableColumn<ProcessInfo, String> cpuCol;
     @FXML private TableColumn<ProcessInfo, String> cmdCol;
@@ -68,12 +75,42 @@ public class SystemInfoPanelController {
     private long lastNetTime = -1;
 
     public void init() {
+        pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
+        userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
         memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
         cpuCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCpu()));
         cmdCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCmd()));
 
         // 尽可能限制表格宽度，避免出现水平滚动条
         processTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        // 添加右键菜单：结束进程
+        javafx.scene.control.ContextMenu contextMenu = new javafx.scene.control.ContextMenu();
+        javafx.scene.control.MenuItem killItem = new javafx.scene.control.MenuItem("结束进程 (Kill -9)");
+        killItem.setOnAction(e -> {
+            ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
+            if (selected != null && currentSshService != null) {
+                // 弹出二次确认框
+                javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                alert.setTitle("确认结束进程");
+                alert.setHeaderText("您确定要强制结束该进程吗？");
+                alert.setContentText("PID: " + selected.getPid() + "\n命令: " + selected.getCmd());
+                
+                alert.showAndWait().ifPresent(response -> {
+                    if (response == javafx.scene.control.ButtonType.OK) {
+                        try {
+                            currentSshService.executeRemoteCommand("kill -9 " + selected.getPid());
+                            // 立即刷新一下面板
+                            fetchSystemInfo();
+                        } catch (Exception ex) {
+                            System.err.println("Failed to kill process: " + ex.getMessage());
+                        }
+                    }
+                });
+            }
+        });
+        contextMenu.getItems().add(killItem);
+        processTable.setContextMenu(contextMenu);
     }
 
     public void startMonitoring(SshService sshService, String ip) {
@@ -121,15 +158,18 @@ public class SystemInfoPanelController {
     private void fetchSystemInfo() {
         if (currentSshService == null) return;
         try {
-            // 组合脚本用于获取：运行时间，负载，空闲情况 (mem/swap)，CPU 使用率，热门进程，网络
+            // 组合脚本用于获取：OS信息，运行时间，负载，空闲情况 (mem/swap)，CPU 使用率，磁盘使用率，热门进程，网络
+            // 使用 export LANG=C 防止 free -m 等命令的输出被本地化为中文导致解析失败
             String script = 
+                "export LANG=C; export LC_ALL=C; " +
+                "cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d= -f2 | tr -d '\"'; echo '---'; " +
                 "cat /proc/uptime; echo '---'; " +
                 "cat /proc/loadavg; echo '---'; " +
                 "free -m; echo '---'; " +
                 "grep 'cpu ' /proc/stat; echo '---'; " +
-                "ps aux --sort=-%mem | awk 'NR<=10 {print $4, $3, $11}' | tail -n +2; echo '---'; " +
-                "cat /sys/class/net/*/statistics/rx_bytes | awk '{s+=$1} END {print s}'; " +
-                "cat /sys/class/net/*/statistics/tx_bytes | awk '{s+=$1} END {print s}'";
+                "df -kP / | tail -n 1 | awk '{print $2*1024, $3*1024}'; echo '---'; " +
+                "ps aux --sort=-%mem | awk 'NR<=10 {print $2, $1, $4, $3, $11}' | tail -n +2; echo '---'; " +
+                "cat /proc/net/dev | awk '{if(NR>2){gsub(/:/,\" \"); $0=$0; rx+=$2; tx+=$10}} END{print rx+0; print tx+0}'";
 
             String result = currentSshService.executeRemoteCommand(script);
             parseAndUpdateUI(result);
@@ -140,44 +180,51 @@ public class SystemInfoPanelController {
     }
 
     private void parseAndUpdateUI(String rawOutput) {
-        String[] parts = rawOutput.split("---");
-        if (parts.length < 6) return;
+        String[] parts = rawOutput.split("---", -1);
+        if (parts.length < 8) return;
 
         Platform.runLater(() -> {
             try {
-                // 1. 运行时间 (例如 12345.67 23456.78)
-                String[] uptimeTokens = parts[0].trim().split("\\s+");
+                // 0. OS 
+                String osName = parts[0].trim();
+                if (!osName.isEmpty()) {
+                    osLabel.setText(osName);
+                }
+
+                // 1. 运行时间
+                String[] uptimeTokens = parts[1].trim().split("\\s+");
                 if (uptimeTokens.length > 0) {
-                    double uptimeSec = Double.parseDouble(uptimeTokens[0]);
-                    uptimeLabel.setText(formatUptime(uptimeSec));
+                    try {
+                        double uptimeSec = Double.parseDouble(uptimeTokens[0]);
+                        uptimeLabel.setText(formatUptime(uptimeSec));
+                    } catch (NumberFormatException ignored) {}
                 }
 
                 // 2. 负载
-                String[] loadTokens = parts[1].trim().split("\\s+");
+                String[] loadTokens = parts[2].trim().split("\\s+");
                 if (loadTokens.length >= 3) {
                     loadLabel.setText(loadTokens[0] + " " + loadTokens[1] + " " + loadTokens[2]);
                 }
 
                 // 3. 空闲情况 (Mem/Swap)
-                String[] freeLines = parts[2].trim().split("\\n");
+                String[] freeLines = parts[3].trim().split("\\n");
                 for (String line : freeLines) {
                     String[] tokens = line.trim().split("\\s+");
                     if (tokens.length >= 3) {
                         if (tokens[0].startsWith("Mem")) {
                             long total = Long.parseLong(tokens[1]);
                             long used = Long.parseLong(tokens[2]);
-                            updateProgress(memProgress, memPercentLabel, memUsageLabel, used, total);
+                            updateProgress(memProgress, memPercentLabel, memUsageLabel, used, total, true);
                         } else if (tokens[0].startsWith("Swap")) {
                             long total = Long.parseLong(tokens[1]);
                             long used = Long.parseLong(tokens[2]);
-                            updateProgress(swapProgress, swapPercentLabel, swapUsageLabel, used, total);
+                            updateProgress(swapProgress, swapPercentLabel, swapUsageLabel, used, total, true);
                         }
                     }
                 }
 
                 // 4. CPU 状态
-                // cpu  user nice system idle iowait irq softirq steal guest guest_nice
-                String[] cpuTokens = parts[3].trim().split("\\s+");
+                String[] cpuTokens = parts[4].trim().split("\\s+");
                 if (cpuTokens.length >= 8) {
                     long user = Long.parseLong(cpuTokens[1]);
                     long nice = Long.parseLong(cpuTokens[2]);
@@ -189,54 +236,64 @@ public class SystemInfoPanelController {
 
                     long idleAll = idle + iowait;
                     long systemAll = system + irq + softirq;
-                    long virtualAll = 0; // 为简便起见，忽略 guest 进程
+                    long virtualAll = 0; 
                     long total = user + nice + systemAll + idleAll + virtualAll;
                     long used = total - idleAll;
 
-                    // 计算增量
                     if (lastCpuTotal > 0) {
                         long totalDiff = total - lastCpuTotal;
                         long usedDiff = used - lastCpuUsed;
                         if (totalDiff > 0) {
                             double pct = (double) usedDiff / totalDiff;
-                            cpuProgress.setProgress(pct);
-                            cpuPercentLabel.setText(String.format("%.1f%%", pct * 100));
+                            updateProgressOnly(cpuProgress, cpuPercentLabel, pct);
                         }
                     }
                     lastCpuTotal = total;
                     lastCpuUsed = used;
                 }
 
-                // 5. 进程
-                String[] psLines = parts[4].trim().split("\\n");
+                // 5. 磁盘状态 (/)
+                String[] diskTokens = parts[5].trim().split("\\s+");
+                if (diskTokens.length >= 2) {
+                    try {
+                        long total = Long.parseLong(diskTokens[0]);
+                        long used = Long.parseLong(diskTokens[1]);
+                        updateProgress(diskProgress, diskPercentLabel, diskUsageLabel, used, total, false);
+                    } catch (NumberFormatException ignored) {}
+                }
+
+                // 6. 进程
+                String[] psLines = parts[6].trim().split("\\n");
                 ObservableList<ProcessInfo> psList = FXCollections.observableArrayList();
                 for (String line : psLines) {
                     if (line.trim().isEmpty()) continue;
-                    String[] tokens = line.trim().split("\\s+", 3);
-                    if (tokens.length == 3) {
-                        psList.add(new ProcessInfo(tokens[0] + "%", tokens[1] + "%", tokens[2]));
+                    String[] tokens = line.trim().split("\\s+", 5);
+                    if (tokens.length >= 5) {
+                        psList.add(new ProcessInfo(tokens[0], tokens[1], tokens[2] + "%", tokens[3] + "%", tokens[4]));
                     }
                 }
                 processTable.setItems(psList);
 
-                // 6. 网络
-                String[] netLines = parts[5].trim().split("\\n");
+                // 7. 网络
+                String[] netLines = parts[7].trim().split("\\n");
                 if (netLines.length >= 2) {
-                    long rxBytes = Long.parseLong(netLines[0].trim());
-                    long txBytes = Long.parseLong(netLines[1].trim());
-                    long now = System.currentTimeMillis();
+                    try {
+                        long rxBytes = Long.parseLong(netLines[0].trim());
+                        long txBytes = Long.parseLong(netLines[1].trim());
+                        long now = System.currentTimeMillis();
 
-                    if (lastRxBytes >= 0 && lastNetTime > 0) {
-                        double seconds = (now - lastNetTime) / 1000.0;
-                        long rxSpeed = (long) ((rxBytes - lastRxBytes) / seconds);
-                        long txSpeed = (long) ((txBytes - lastTxBytes) / seconds);
-                        downloadSpeedLabel.setText(formatSize(rxSpeed) + "/s");
-                        uploadSpeedLabel.setText(formatSize(txSpeed) + "/s");
-                    }
+                        if (lastRxBytes >= 0 && lastNetTime > 0) {
+                            double seconds = (now - lastNetTime) / 1000.0;
+                            long rxSpeed = (long) ((rxBytes - lastRxBytes) / seconds);
+                            long txSpeed = (long) ((txBytes - lastTxBytes) / seconds);
+                            downloadSpeedLabel.setText(formatSize(rxSpeed) + "/s");
+                            uploadSpeedLabel.setText(formatSize(txSpeed) + "/s");
+                        }
 
-                    lastRxBytes = rxBytes;
-                    lastTxBytes = txBytes;
-                    lastNetTime = now;
+                        lastRxBytes = rxBytes;
+                        lastTxBytes = txBytes;
+                        lastNetTime = now;
+                    } catch (NumberFormatException ignored) {}
                 }
 
                 syncStatusDot.setFill(Color.GREEN);
@@ -259,19 +316,37 @@ public class SystemInfoPanelController {
         return mins + "分钟";
     }
 
-    private void updateProgress(ProgressBar bar, Label pctLabel, Label usageLabel, long used, long total) {
+    private void updateProgressOnly(ProgressBar bar, Label pctLabel, double pct) {
+        bar.setProgress(pct);
+        pctLabel.setText(String.format("%.1f%%", pct * 100));
+        applyProgressColor(bar, pct);
+    }
+
+    private void updateProgress(ProgressBar bar, Label pctLabel, Label usageLabel, long used, long total, boolean isMB) {
         if (total == 0) {
-            bar.setProgress(0);
-            pctLabel.setText("0%");
+            updateProgressOnly(bar, pctLabel, 0);
             usageLabel.setText("0/0");
             return;
         }
         double pct = (double) used / total;
-        bar.setProgress(pct);
-        pctLabel.setText(String.format("%.1f%%", pct * 100));
+        updateProgressOnly(bar, pctLabel, pct);
         
-        // 将 MB 转换为合适的格式
-        usageLabel.setText(formatSizeMB(used) + " / " + formatSizeMB(total));
+        if (isMB) {
+            usageLabel.setText(formatSizeMB(used) + " / " + formatSizeMB(total));
+        } else {
+            usageLabel.setText(formatSize(used) + " / " + formatSize(total));
+        }
+    }
+
+    private void applyProgressColor(ProgressBar bar, double pct) {
+        bar.getStyleClass().removeAll("progress-green", "progress-yellow", "progress-red");
+        if (pct >= 0.85) {
+            bar.getStyleClass().add("progress-red");
+        } else if (pct >= 0.60) {
+            bar.getStyleClass().add("progress-yellow");
+        } else {
+            bar.getStyleClass().add("progress-green");
+        }
     }
 
     private String formatSizeMB(long mb) {
@@ -286,16 +361,22 @@ public class SystemInfoPanelController {
     }
 
     public static class ProcessInfo {
+        private final String pid;
+        private final String user;
         private final String mem;
         private final String cpu;
         private final String cmd;
 
-        public ProcessInfo(String mem, String cpu, String cmd) {
+        public ProcessInfo(String pid, String user, String mem, String cpu, String cmd) {
+            this.pid = pid;
+            this.user = user;
             this.mem = mem;
             this.cpu = cpu;
             this.cmd = cmd;
         }
 
+        public String getPid() { return pid; }
+        public String getUser() { return user; }
         public String getMem() { return mem; }
         public String getCpu() { return cpu; }
         public String getCmd() { return cmd; }
