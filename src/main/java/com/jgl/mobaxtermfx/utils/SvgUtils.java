@@ -178,13 +178,16 @@ public class SvgUtils {
      * @param targetSize 图标的目标渲染尺寸（正方形边界的边长）
      * @return 包含矢量图形的 Node 节点
      */
-    private static String mapToCssVariable(String color) {
-        if ("#7a7a7a".equalsIgnoreCase(color)) return "-fx-color-svg-icon-normal";
-        if ("#4b89c9".equalsIgnoreCase(color)) return "-fx-color-svg-icon-active";
-        if ("#555555".equalsIgnoreCase(color)) return "-fx-color-svg-icon-dark";
-        if ("#333333".equalsIgnoreCase(color)) return "-fx-color-svg-icon-darker";
-        if ("#999999".equalsIgnoreCase(color) || "#666666".equalsIgnoreCase(color)) return "-fx-color-svg-icon-light";
-        return color; // Fallback
+    private static String getSvgCssClass(String color) {
+        if ("#7a7a7a".equalsIgnoreCase(color)) return "svg-icon-normal";
+        if ("#4b89c9".equalsIgnoreCase(color)) return "svg-icon-active";
+        if ("#555555".equalsIgnoreCase(color)) return "svg-icon-dark";
+        if ("#333333".equalsIgnoreCase(color)) return "svg-icon-darker";
+        if ("#999999".equalsIgnoreCase(color) || "#666666".equalsIgnoreCase(color)) return "svg-icon-light";
+        if (color != null && color.startsWith("-fx-color-")) {
+            return color.substring(4); // e.g., "-fx-color-svg-icon-active" -> "color-svg-icon-active"
+        }
+        return null;
     }
 
     public static Node createSvgIconNode(SvgIconData data, String defaultColor, double targetSize) {
@@ -202,12 +205,12 @@ public class SvgUtils {
                 if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
                     fillColor = pathData.fill;
                 }
-                String mappedFill = mapToCssVariable(fillColor);
-                if (mappedFill.startsWith("-fx-color-")) {
-                    styleBuilder.append("-fx-fill: ").append(mappedFill).append("; ");
+                String mappedFillClass = getSvgCssClass(fillColor);
+                if (mappedFillClass != null) {
+                    p.getStyleClass().add(mappedFillClass);
                 } else {
                     try {
-                        p.setFill(Color.web(mappedFill));
+                        p.setFill(Color.web(fillColor));
                     } catch (Exception ignored) {
                         try {
                             p.setFill(Color.web(defaultColor));
@@ -222,12 +225,15 @@ public class SvgUtils {
                     strokeColor = defaultColor;
                 }
                 if (!"none".equals(strokeColor)) {
-                    String mappedStroke = mapToCssVariable(strokeColor);
-                    if (mappedStroke.startsWith("-fx-color-")) {
-                        styleBuilder.append("-fx-stroke: ").append(mappedStroke).append("; ");
+                    String mappedStrokeClass = getSvgCssClass(strokeColor);
+                    if (mappedStrokeClass != null) {
+                        // For stroke, we assume the class name mapping logic would be similar if we add it,
+                        // but since the classes we defined in base.css are -fx-fill, we need to map stroke specific classes
+                        // actually we added svg-icon-stroke-* in base.css!
+                        p.getStyleClass().add(mappedStrokeClass.replace("svg-icon-", "svg-icon-stroke-"));
                     } else {
                         try {
-                            p.setStroke(Color.web(mappedStroke));
+                            p.setStroke(Color.web(strokeColor));
                         } catch (Exception ignored) {}
                     }
                 }

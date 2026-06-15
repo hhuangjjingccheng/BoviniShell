@@ -146,3 +146,16 @@
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
 }
+
+/* SVG Icon CSS Classes to avoid inline CSS warnings */
+.svg-icon-normal { -fx-fill: -fx-color-svg-icon-normal; }
+.svg-icon-active { -fx-fill: -fx-color-svg-icon-active; }
+.svg-icon-dark { -fx-fill: -fx-color-svg-icon-dark; }
+.svg-icon-darker { -fx-fill: -fx-color-svg-icon-darker; }
+.svg-icon-light { -fx-fill: -fx-color-svg-icon-light; }
+
+.svg-icon-stroke-normal { -fx-stroke: -fx-color-svg-icon-normal; }
+.svg-icon-stroke-active { -fx-stroke: -fx-color-svg-icon-active; }
+.svg-icon-stroke-dark { -fx-stroke: -fx-color-svg-icon-dark; }
+.svg-icon-stroke-darker { -fx-stroke: -fx-color-svg-icon-darker; }
+.svg-icon-stroke-light { -fx-stroke: -fx-color-svg-icon-light; }

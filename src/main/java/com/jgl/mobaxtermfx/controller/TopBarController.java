@@ -87,8 +87,7 @@ public class TopBarController {
         String initials = generateInitials(displayCurrentFolder);
         String bgColor = getBadgeColor(displayCurrentFolder);
         Label badge = new Label(initials);
-        badge.getStyleClass().add("idea-menu-badge");
-        badge.setStyle("-fx-background-color: " + bgColor + ";");
+        badge.getStyleClass().addAll("idea-menu-badge", bgColor);
         projectDropdown.setGraphic(badge);
     }
 
@@ -155,8 +154,7 @@ public class TopBarController {
         String bgColor = getBadgeColor(displayFolder);
 
         Label badge = new Label(initials);
-        badge.getStyleClass().add("idea-menu-badge");
-        badge.setStyle("-fx-background-color: " + bgColor + ";");
+        badge.getStyleClass().addAll("idea-menu-badge", bgColor);
 
         Label titleLabel = new Label(displayFolder);
         titleLabel.getStyleClass().add("idea-menu-title");
@@ -172,8 +170,7 @@ public class TopBarController {
         folderItem.setOnAction(e -> {
             projectDropdown.setText(displayFolder);
             Label newBadge = new Label(initials);
-            newBadge.getStyleClass().add("idea-menu-badge");
-            newBadge.setStyle("-fx-background-color: " + bgColor + ";");
+            newBadge.getStyleClass().addAll("idea-menu-badge", bgColor);
             projectDropdown.setGraphic(newBadge);
 
             mainController.switchFolder(folder);
@@ -198,9 +195,9 @@ public class TopBarController {
     /**
      * 获取 BadgeColor 的值。返回 CSS 变量名。*/
     private String getBadgeColor(String name) {
-        String[] colors = {"-fx-color-badge-1", "-fx-color-badge-2", "-fx-color-badge-3", "-fx-color-badge-4", "-fx-color-badge-5", "-fx-color-badge-6", "-fx-color-badge-7", "-fx-color-badge-8"};
+        String[] classes = {"idea-badge-1", "idea-badge-2", "idea-badge-3", "idea-badge-4", "idea-badge-5", "idea-badge-6", "idea-badge-7", "idea-badge-8"};
         int hash = Math.abs(name.hashCode());
-        return colors[hash % colors.length];
+        return classes[hash % classes.length];
     }
 
 
