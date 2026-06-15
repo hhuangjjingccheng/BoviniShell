@@ -47,6 +47,11 @@
     -fx-background-color: rgba(0, 0, 0, 0.05);
 }
 
+.idea-menu-item:focused .label,
+.idea-menu-item:hover .label {
+    -fx-text-fill: #333333;
+}
+
 /* IDEA 风格下拉菜单标题头部 */
 .idea-menu-header {
     -fx-text-fill: #888888;
