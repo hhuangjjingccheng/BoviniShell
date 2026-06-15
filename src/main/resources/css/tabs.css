@@ -47,7 +47,7 @@
 
 /* 终端标签栏（内层） */
 .terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
-    -fx-background-color: #f3f3f3;
+    -fx-background-color: #ececec;
     -fx-background-radius: 8 8 0 0;
     -fx-background-insets: 0;
     -fx-padding: 0;
