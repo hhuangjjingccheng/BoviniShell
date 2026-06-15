@@ -12,6 +12,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.shape.Circle;
@@ -85,19 +89,19 @@ public class SystemInfoPanelController {
         processTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         // 添加右键菜单：结束进程
-        javafx.scene.control.ContextMenu contextMenu = new javafx.scene.control.ContextMenu();
-        javafx.scene.control.MenuItem killItem = new javafx.scene.control.MenuItem("结束进程 (Kill -9)");
+        ContextMenu contextMenu = new ContextMenu();
+        MenuItem killItem = new MenuItem("结束进程 (Kill -9)");
         killItem.setOnAction(e -> {
             ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
             if (selected != null && currentSshService != null) {
                 // 弹出二次确认框
-                javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                 alert.setTitle("确认结束进程");
                 alert.setHeaderText("您确定要强制结束该进程吗？");
                 alert.setContentText("PID: " + selected.getPid() + "\n命令: " + selected.getCmd());
                 
                 alert.showAndWait().ifPresent(response -> {
-                    if (response == javafx.scene.control.ButtonType.OK) {
+                    if (response == ButtonType.OK) {
                         try {
                             currentSshService.executeRemoteCommand("kill -9 " + selected.getPid());
                             // 立即刷新一下面板
@@ -167,9 +171,9 @@ public class SystemInfoPanelController {
                 "cat /proc/loadavg; echo '---'; " +
                 "free -m; echo '---'; " +
                 "grep 'cpu ' /proc/stat; echo '---'; " +
-                "df -kP / | tail -n 1 | awk '{print $2*1024, $3*1024}'; echo '---'; " +
+                "df -kP / | tail -n 1 | awk '{printf \"%.0f %.0f\\n\", $2*1024, $3*1024}'; echo '---'; " +
                 "ps aux --sort=-%mem | awk 'NR<=10 {print $2, $1, $4, $3, $11}' | tail -n +2; echo '---'; " +
-                "cat /proc/net/dev | awk '{if(NR>2){gsub(/:/,\" \"); $0=$0; rx+=$2; tx+=$10}} END{print rx+0; print tx+0}'";
+                "cat /proc/net/dev | awk '{if(NR>2){gsub(/:/,\" \"); $0=$0; rx+=$2; tx+=$10}} END{printf \"%.0f\\n%.0f\\n\", rx, tx}'";
 
             String result = currentSshService.executeRemoteCommand(script);
             parseAndUpdateUI(result);
