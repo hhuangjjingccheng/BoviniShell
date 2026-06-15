@@ -197,17 +197,6 @@ public class TopBarController {
         return colors[hash % colors.length];
     }
 
-    /**
-     * 同步修改下拉框呈现的文字内容（供其他组件调用）。
-     */
-    public void setProjectDropdownText(String text) {
-        if (projectDropdown != null) {
-            projectDropdown.setText(text);
-            projectDropdown.setGraphic(SvgUtils.createSvgIconNode(
-                    SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
-        }
-    }
-
 
     /**
      * 触发“新建会话(New Session)”弹窗逻辑。

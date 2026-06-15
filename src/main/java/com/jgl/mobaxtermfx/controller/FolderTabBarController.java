@@ -176,12 +176,6 @@ public class FolderTabBarController {
             String leftmost = activeFolders.iterator().next();
             updateTabs(leftmost);
             mainController.switchFolder(leftmost);
-            if (mainController.getTopBarController() != null) {
-                String displayLeftmost = AppConstants.DEFAULT_FOLDER.equals(leftmost) 
-                    ? BUNDLE.getString("index.folder.default") 
-                    : leftmost;
-                mainController.getTopBarController().setProjectDropdownText(displayLeftmost);
-            }
             rebuildTabs();
         } else {
             rebuildTabs();
@@ -367,9 +361,6 @@ public class FolderTabBarController {
                 } else {
                     currentFolder = folder;
                     mainController.switchFolder(folder);
-                    if (mainController.getTopBarController() != null) {
-                        mainController.getTopBarController().setProjectDropdownText(displayFolder);
-                    }
                 }
             });
             
