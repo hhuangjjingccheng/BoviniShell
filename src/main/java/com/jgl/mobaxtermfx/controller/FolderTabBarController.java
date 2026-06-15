@@ -11,11 +11,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCombination;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -32,7 +28,7 @@ public class FolderTabBarController {
     @FXML private HBox tabContainer;
     
     /**
-     * 表示 mainController 的字段。
+     * 应用的主控制器
      */
     private MainController mainController;
     /**
@@ -215,17 +211,19 @@ public class FolderTabBarController {
             if (node instanceof ToggleButton) {
                 ToggleButton btn = (ToggleButton) node;
                 if (folderName.equals(btn.getUserData())) {
-                    Object textLabelObj = btn.getProperties().get("textLabel");
-                    if (textLabelObj instanceof Label) {
-                        Label textLabel = (Label) textLabelObj;
-                        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folderName) ? BUNDLE.getString("index.folder.default") : folderName;
+                    Object iconLabelObj = btn.getProperties().get("iconLabel");
+                    Object subTabLabelObj = btn.getProperties().get("subTabLabel");
+                    if (iconLabelObj instanceof Label && subTabLabelObj instanceof Label) {
+                        Label iconLabel = (Label) iconLabelObj;
+                        Label subTabLabel = (Label) subTabLabelObj;
                         if (subTabName != null && !subTabName.isEmpty()) {
-                            textLabel.setText(displayFolder + " — " + subTabName);
+                            iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/mage--tag-minus-fill.svg"), "#7a7a7a", 12.0));
+                            subTabLabel.setText(subTabName);
                         } else {
-                            textLabel.setText(displayFolder);
+                            iconLabel.setGraphic(null);
+                            subTabLabel.setText("");
                         }
                     }
-                    break;
                 }
             }
         }
@@ -276,10 +274,21 @@ public class FolderTabBarController {
             // 绑定最小宽度，使内容填满 ToggleButton 内部区域（减去 padding）
             graphicBox.minWidthProperty().bind(btn.widthProperty().subtract(36));
             
-            Label textLabel = new Label(displayFolder);
-            textLabel.textFillProperty().bind(btn.textFillProperty());
-            StackPane.setAlignment(textLabel, Pos.CENTER);
-            btn.getProperties().put("textLabel", textLabel);
+            HBox textBox = new HBox(4);
+            textBox.setAlignment(Pos.CENTER);
+            
+            Label folderLabel = new Label(displayFolder);
+            folderLabel.textFillProperty().bind(btn.textFillProperty());
+            
+            Label iconLabel = new Label();
+            Label subTabLabel = new Label();
+            subTabLabel.textFillProperty().bind(btn.textFillProperty());
+            
+            textBox.getChildren().addAll(folderLabel, iconLabel, subTabLabel);
+            StackPane.setAlignment(textBox, Pos.CENTER);
+            
+            btn.getProperties().put("iconLabel", iconLabel);
+            btn.getProperties().put("subTabLabel", subTabLabel);
             
             Label closeBtn = new Label();
             Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
@@ -299,7 +308,7 @@ public class FolderTabBarController {
                 handleFolderClose(folder);
             });
             
-            graphicBox.getChildren().addAll(textLabel, closeBtn);
+            graphicBox.getChildren().addAll(textBox, closeBtn);
             btn.setGraphic(graphicBox);
             
             ContextMenu contextMenu = new ContextMenu();
