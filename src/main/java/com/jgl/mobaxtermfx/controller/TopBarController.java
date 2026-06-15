@@ -16,6 +16,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.Priority;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Modality;
@@ -87,26 +89,18 @@ public class TopBarController {
 
         // 2. 已打开的项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
-        Label openProjHeader = new Label("已打开的项目");
-        openProjHeader.getStyleClass().add("idea-menu-header");
-        HBox openProjBox = new HBox(openProjHeader);
-        openProjBox.setAlignment(Pos.CENTER_LEFT);
-        CustomMenuItem openProjItem = new CustomMenuItem(openProjBox);
-        openProjItem.setHideOnClick(false);
-        openProjItem.getStyleClass().add("idea-menu-separator");
+        MenuItem openProjItem = new MenuItem("已打开的项目");
+        openProjItem.setDisable(true); // 禁用以去除交互
+        openProjItem.getStyleClass().add("idea-menu-header");
         projectDropdown.getItems().add(openProjItem);
 
         projectDropdown.getItems().add(createFolderMenuItem(currentFolder));
 
         // 3. 除去已打开的全部项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
-        Label allProjHeader = new Label("全部项目");
-        allProjHeader.getStyleClass().add("idea-menu-header");
-        HBox allProjBox = new HBox(allProjHeader);
-        allProjBox.setAlignment(Pos.CENTER_LEFT);
-        CustomMenuItem allProjItem = new CustomMenuItem(allProjBox);
-        allProjItem.setHideOnClick(false);
-        allProjItem.getStyleClass().add("idea-menu-separator");
+        MenuItem allProjItem = new MenuItem("全部项目");
+        allProjItem.setDisable(true); // 禁用以去除交互
+        allProjItem.getStyleClass().add("idea-menu-header");
         projectDropdown.getItems().add(allProjItem);
 
         AppConfig config = AppConfigManager.loadConfig();

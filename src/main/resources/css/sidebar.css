@@ -54,20 +54,36 @@
 
 /* IDEA 风格下拉菜单标题头部 */
 .idea-menu-header {
+    -fx-padding: 4 10 4 10;
+}
+.idea-menu-header .label {
     -fx-text-fill: #888888;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
-    -fx-padding: 10 5 5 10;
+    -fx-alignment: center-left;
+}
+.idea-menu-header:disabled {
+    -fx-opacity: 1.0;
+}
+.idea-menu-header:hover,
+.idea-menu-header:focused,
+.idea-menu-header:focused:hover {
+    -fx-background-color: transparent !important;
 }
 
-/* IDEA 风格下拉菜单分隔线 */
+/* IDEA 风格下拉菜单分隔线及非交互式菜单项 */
 .idea-menu-separator {
     -fx-padding: 0;
 }
 
-/* 分隔线禁用悬停背景 */
-.idea-menu-separator:hover {
-    -fx-background-color: transparent;
+.idea-menu-separator:disabled {
+    -fx-opacity: 1.0;
+}
+
+.idea-menu-separator:hover,
+.idea-menu-separator:focused,
+.idea-menu-separator:focused:hover {
+    -fx-background-color: transparent !important;
 }
 
 /* IDEA 风格菜单角标（如数字提醒） */
