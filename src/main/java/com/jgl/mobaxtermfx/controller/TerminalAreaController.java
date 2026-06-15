@@ -75,6 +75,13 @@ public class TerminalAreaController {
     /** 当前激活的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
+    /** 监听当前激活标签的文本变化 */
+    private final javafx.beans.value.ChangeListener<String> activeTabTextListener = (obs, oldText, newText) -> {
+        if (mainController != null && mainController.getFolderTabBarController() != null) {
+            mainController.getFolderTabBarController().updateSubTabName(currentFolder, newText);
+        }
+    };
+
     /**
      * getCurrentFolder 方法
      */
@@ -133,7 +140,11 @@ public class TerminalAreaController {
         });
         
         terminalTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (oldTab != null) {
+                oldTab.textProperty().removeListener(activeTabTextListener);
+            }
             if (newTab != null) {
+                newTab.textProperty().addListener(activeTabTextListener);
                 ToggleButton btn = tabToButtonMap.get(newTab);
                 if (btn != null) {
                     btn.setSelected(true);
@@ -145,6 +156,14 @@ public class TerminalAreaController {
                     JediTerminalWidget widget = (JediTerminalWidget) newTab.getContent();
                     widget.requestFocus();
                     widget.requestFocusInSwing();
+                }
+                
+                if (mainController != null && mainController.getFolderTabBarController() != null) {
+                    mainController.getFolderTabBarController().updateSubTabName(currentFolder, newTab.getText());
+                }
+            } else {
+                if (mainController != null && mainController.getFolderTabBarController() != null) {
+                    mainController.getFolderTabBarController().updateSubTabName(currentFolder, null);
                 }
             }
         });

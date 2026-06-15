@@ -200,6 +200,33 @@ public class FolderTabBarController {
     }
     
     /**
+     * 更新指定文件夹标签上显示的子标签名称
+     * @param folderName 目标文件夹名称
+     * @param subTabName 子标签名称，如果为 null 则恢复为仅显示文件夹名称
+     */
+    public void updateSubTabName(String folderName, String subTabName) {
+        if (folderName == null) return;
+        for (Node node : tabContainer.getChildren()) {
+            if (node instanceof ToggleButton) {
+                ToggleButton btn = (ToggleButton) node;
+                if (folderName.equals(btn.getUserData())) {
+                    Object textLabelObj = btn.getProperties().get("textLabel");
+                    if (textLabelObj instanceof Label) {
+                        Label textLabel = (Label) textLabelObj;
+                        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folderName) ? BUNDLE.getString("index.folder.default") : folderName;
+                        if (subTabName != null && !subTabName.isEmpty()) {
+                            textLabel.setText(displayFolder + " — " + subTabName);
+                        } else {
+                            textLabel.setText(displayFolder);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
      * 滚动到指定的按钮使其可见
      */
     private void scrollToButton(ToggleButton btn) {
@@ -247,6 +274,7 @@ public class FolderTabBarController {
             Label textLabel = new Label(displayFolder);
             textLabel.textFillProperty().bind(btn.textFillProperty());
             StackPane.setAlignment(textLabel, Pos.CENTER);
+            btn.getProperties().put("textLabel", textLabel);
             
             Label closeBtn = new Label();
             Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
