@@ -84,8 +84,9 @@ public class TopBarController {
         Label openLabel = new Label("新建会话...");
         HBox openBox = new HBox(openIcon, openLabel);
         openBox.setAlignment(Pos.CENTER_LEFT);
-        CustomMenuItem newSessionItem = new CustomMenuItem(openBox);
-        newSessionItem.setHideOnClick(true);
+        MenuItem newSessionItem = new MenuItem();
+        newSessionItem.setGraphic(openBox);
+        // MenuItem defaults to hideOnClick=true
         newSessionItem.setOnAction(e -> onNewSessionClick());
         newSessionItem.getStyleClass().add("idea-menu-item-new-session");
 
@@ -93,18 +94,22 @@ public class TopBarController {
 
         // 2. 已打开的项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
-        MenuItem openProjItem = new MenuItem("已打开的项目");
-        openProjItem.setDisable(true); // 禁用以去除交互
+        MenuItem openProjItem = new MenuItem();
+        Label openProjLabel = new Label("已打开的项目");
+        openProjItem.setGraphic(openProjLabel);
         openProjItem.getStyleClass().add("idea-menu-header");
+        openProjItem.setDisable(true);
         projectDropdown.getItems().add(openProjItem);
 
         projectDropdown.getItems().add(createFolderMenuItem(currentFolder));
 
         // 3. 除去已打开的全部项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
-        MenuItem allProjItem = new MenuItem("全部项目");
-        allProjItem.setDisable(true); // 禁用以去除交互
+        MenuItem allProjItem = new MenuItem();
+        Label allProjLabel = new Label("全部项目");
+        allProjItem.setGraphic(allProjLabel);
         allProjItem.getStyleClass().add("idea-menu-header");
+        allProjItem.setDisable(true);
         projectDropdown.getItems().add(allProjItem);
 
         AppConfig config = AppConfigManager.loadConfig();
@@ -116,7 +121,7 @@ public class TopBarController {
         }
     }
 
-    private CustomMenuItem createFolderMenuItem(String folder) {
+    private MenuItem createFolderMenuItem(String folder) {
         String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
         
         String initials = generateInitials(displayFolder);
@@ -132,8 +137,9 @@ public class TopBarController {
         HBox projectBox = new HBox(12, badge, titleLabel);
         projectBox.setAlignment(Pos.CENTER_LEFT);
         
-        CustomMenuItem folderItem = new CustomMenuItem(projectBox);
-        folderItem.setHideOnClick(true);
+        MenuItem folderItem = new MenuItem();
+        folderItem.setGraphic(projectBox);
+        // MenuItem defaults to hideOnClick=true
         folderItem.getStyleClass().add("idea-menu-item");
         
         folderItem.setOnAction(e -> {
