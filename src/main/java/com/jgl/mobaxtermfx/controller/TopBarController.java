@@ -27,6 +27,7 @@ import javafx.fxml.FXMLLoader;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
@@ -59,6 +60,10 @@ public class TopBarController {
             Node icon = SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
             moreBtn.setGraphic(icon);
         }
+
+        projectDropdown.setOnShowing(e -> {
+            buildDropdownItems();
+        });
     }
 
     /**
@@ -76,6 +81,13 @@ public class TopBarController {
         badge.getStyleClass().add("idea-menu-badge");
         badge.setStyle("-fx-background-color: " + bgColor + ";");
         projectDropdown.setGraphic(badge);
+    }
+
+    /**
+     * 构建下拉菜单项
+     */
+    private void buildDropdownItems() {
+        if (projectDropdown == null) return;
         projectDropdown.getItems().clear();
 
         // 1. 新建会话
@@ -88,7 +100,6 @@ public class TopBarController {
         openBox.setAlignment(Pos.CENTER_LEFT);
         MenuItem newSessionItem = new MenuItem();
         newSessionItem.setGraphic(openBox);
-        // MenuItem defaults to hideOnClick=true
         newSessionItem.setOnAction(e -> onNewSessionClick());
         newSessionItem.getStyleClass().add("idea-menu-item-new-session");
 
@@ -103,7 +114,10 @@ public class TopBarController {
         openProjItem.setDisable(true);
         projectDropdown.getItems().add(openProjItem);
 
-        projectDropdown.getItems().add(createFolderMenuItem(currentFolder));
+        java.util.Set<String> activeFolders = mainController.getFolderTabBarController().getActiveFolders();
+        for (String folder : activeFolders) {
+            projectDropdown.getItems().add(createFolderMenuItem(folder));
+        }
 
         // 3. 除去已打开的全部项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
@@ -116,7 +130,7 @@ public class TopBarController {
 
         AppConfig config = AppConfigManager.loadConfig();
         for (String folder : config.getFolders()) {
-            if (folder.equals(currentFolder)) {
+            if (activeFolders.contains(folder)) {
                 continue;
             }
             projectDropdown.getItems().add(createFolderMenuItem(folder));

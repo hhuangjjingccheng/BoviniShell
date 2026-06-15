@@ -247,6 +247,9 @@ public class MainController {
         if (terminalAreaController != null) {
             terminalAreaController.switchFolder(folderName);
         }
+        if (topBarController != null) {
+            topBarController.updateProjectDropdown(folderName);
+        }
     }
 
     /**

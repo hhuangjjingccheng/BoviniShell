@@ -53,7 +53,7 @@ public class FolderTabBarController {
     /** toggleGroup 属性 */
     private ToggleGroup toggleGroup;
     /** 保存当前所有处于激活状态（已打开会话）的文件夹 */
-    private Set<String> activeFolders;
+    private Set<String> activeFolders = new LinkedHashSet<>();
     
     /** 当前选中的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
@@ -69,7 +69,6 @@ public class FolderTabBarController {
     public void init(MainController mainController) {
         this.mainController = mainController;
         this.toggleGroup = new ToggleGroup();
-        this.activeFolders = new LinkedHashSet<>();
         
         // 鼠标滚轮支持水平滚动
         tabScrollPane.setOnScroll(event -> {
