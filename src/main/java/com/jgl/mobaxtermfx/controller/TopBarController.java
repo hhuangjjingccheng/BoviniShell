@@ -87,7 +87,7 @@ public class TopBarController {
         CustomMenuItem newSessionItem = new CustomMenuItem(openBox);
         newSessionItem.setHideOnClick(true);
         newSessionItem.setOnAction(e -> onNewSessionClick());
-        newSessionItem.getStyleClass().add("idea-menu-item");
+        newSessionItem.getStyleClass().add("idea-menu-item-new-session");
 
         projectDropdown.getItems().addAll(newSessionItem);
 

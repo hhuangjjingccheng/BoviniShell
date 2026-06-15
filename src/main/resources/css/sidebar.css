@@ -37,9 +37,14 @@
     -fx-background-radius: 6;
 }
 
+/* 新建会话独有样式，保持原样 */
+.context-menu .menu-item.idea-menu-item-new-session {
+    -fx-padding: 6 15 6 15 !important;
+}
+
 /* 侧边栏的 IDEA 风格下拉菜单 */
-.idea-menu-item {
-    -fx-padding: 5 10 5 10;
+.context-menu .menu-item.idea-menu-item {
+    -fx-padding: 5 10 5 6 !important;
 }
 
 /* IDEA 风格下拉菜单项悬停 */
@@ -53,8 +58,8 @@
 }
 
 /* IDEA 风格下拉菜单标题头部 */
-.idea-menu-header {
-    -fx-padding: 4 10 4 10;
+.context-menu .menu-item.idea-menu-header {
+    -fx-padding: 4 10 4 6 !important;
 }
 .idea-menu-header .label {
     -fx-text-fill: #888888;

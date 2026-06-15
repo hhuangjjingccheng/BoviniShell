@@ -15,11 +15,8 @@
 
 /* 让项目下拉菜单紧凑一些，减少图标两侧的间隙 */
 .project-dropdown {
-    -fx-padding: 2 6 2 7; /* 原始 5 + 2 */
-    -fx-graphic-text-gap: 4;
-}
-.project-dropdown, .project-dropdown:hover, .project-dropdown:showing, .project-dropdown:pressed, .project-dropdown:focused {
-    -fx-background-insets: 0 0 0 2;
+    -fx-padding: 2 4 2 8; /* 适当增加一点左侧距，不显得太挤 */
+    -fx-graphic-text-gap: 6; 
 }
 
 .common-dropdown:hover {
