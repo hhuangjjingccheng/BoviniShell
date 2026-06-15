@@ -15,8 +15,8 @@
 
 /* 让项目下拉菜单紧凑一些，减少图标两侧的间隙 */
 .project-dropdown {
-    -fx-padding: 2 4 2 10; /* left padding compensates for margin */
-    -fx-graphic-text-gap: 6; 
+    -fx-padding: 2 4 2 10; /* left 10, right 4 for minimal whitespace */
+    -fx-graphic-text-gap: 12; /* move icon left and text right */
 }
 .project-dropdown, .project-dropdown:hover, .project-dropdown:showing, .project-dropdown:pressed, .project-dropdown:focused {
     -fx-background-insets: 0 0 0 8; /* background inset compensates for margin */

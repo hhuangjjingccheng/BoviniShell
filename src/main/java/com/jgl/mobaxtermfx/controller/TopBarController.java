@@ -129,7 +129,7 @@ public class TopBarController {
         Label titleLabel = new Label(displayFolder);
         titleLabel.getStyleClass().add("idea-menu-title");
 
-        HBox projectBox = new HBox(10, badge, titleLabel);
+        HBox projectBox = new HBox(12, badge, titleLabel);
         projectBox.setAlignment(Pos.CENTER_LEFT);
         
         CustomMenuItem folderItem = new CustomMenuItem(projectBox);
