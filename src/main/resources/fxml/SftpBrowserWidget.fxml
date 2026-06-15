@@ -13,13 +13,13 @@
 <?import javafx.scene.layout.VBox?>
 
 <fx:root type="javafx.scene.layout.VBox" styleClass="sftp-browser-container" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
-    <HBox spacing="0" alignment="CENTER_LEFT" style="-fx-border-color: #e0e0e0; -fx-border-width: 1 0 1 0; -fx-padding: 0; -fx-background-color: transparent;">
-        <Button fx:id="backBtn" maxHeight="Infinity" style="-fx-background-color: transparent; -fx-padding: 6 6; -fx-cursor: hand; -fx-border-color: #e0e0e0; -fx-border-width: 0 1 0 0; -fx-border-radius: 0; -fx-background-insets: 0;">
+    <HBox spacing="0" alignment="CENTER_LEFT" style="-fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 1 0; -fx-padding: 0; -fx-background-color: transparent;">
+        <Button fx:id="backBtn" maxHeight="Infinity" style="-fx-background-color: transparent; -fx-padding: 6 6; -fx-cursor: hand; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 1 0 0; -fx-border-radius: 0; -fx-background-insets: 0;">
             <tooltip>
                 <Tooltip text="返回上级目录"/>
             </tooltip>
         </Button>
-        <TextField fx:id="pathField" HBox.hgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-width: 0; -fx-border-color: transparent; -fx-padding: 6 8; -fx-text-fill: #333333;"/>
+        <TextField fx:id="pathField" HBox.hgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-width: 0; -fx-border-color: transparent; -fx-padding: 6 8; -fx-text-fill: -fx-color-text-default;"/>
     </HBox>
     <!-- columnResizePolicy 须在 Java 代码中设置，FXML 无法将字符串强转为 Callback 接口 -->
     <TableView fx:id="fileTable" VBox.vgrow="ALWAYS">

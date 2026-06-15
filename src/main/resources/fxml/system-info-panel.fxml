@@ -32,11 +32,11 @@
         <Label text="IP" style="-fx-font-size: 14px;"/>
         <Label fx:id="ipLabel" text="-" style="-fx-font-size: 14px;"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label text="复制" textFill="#888888" style="-fx-cursor: hand;" onMouseClicked="#copyIp"/>
+        <Label text="复制" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
     </HBox>
 
     <Separator/>
-    <Label text="系统信息" alignment="CENTER" style="-fx-text-fill: #999999; -fx-background-color: #f0f8ff; -fx-padding: 5 10 5 10;" maxWidth="Infinity"/>
+    <Label text="系统信息" alignment="CENTER" style="-fx-text-fill: -fx-color-text-muted; -fx-background-color: -fx-color-bg-muted; -fx-padding: 5 10 5 10;" maxWidth="Infinity"/>
 
     <!-- OS, Uptime and Load -->
     <VBox spacing="5">
@@ -73,21 +73,21 @@
             <ProgressBar fx:id="memProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
             <Label fx:id="memPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
-        <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: #555555;" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+        <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
 
         <Label text="交换" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="2" GridPane.columnIndex="1">
             <ProgressBar fx:id="swapProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
             <Label fx:id="swapPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
-        <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: #555555;" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+        <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
 
         <Label text="磁盘" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="3" GridPane.columnIndex="1">
             <ProgressBar fx:id="diskProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
             <Label fx:id="diskPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
-        <Label fx:id="diskUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: #555555;" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
+        <Label fx:id="diskUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
     </GridPane>
 
     <!-- Process Table -->

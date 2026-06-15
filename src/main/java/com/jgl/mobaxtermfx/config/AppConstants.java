@@ -21,6 +21,12 @@ public class AppConstants {
     /** SSH 协议默认的连接端口 */
     public static final int DEFAULT_SSH_PORT = 22;
     
+    /** 浅色主题标识 */
+    public static final String THEME_LIGHT = "light";
+    
+    /** 暗色主题标识 */
+    public static final String THEME_DARK = "dark";
+    
     // 私有化构造方法，防止被实例化
     /**
      * 构造一个新的 AppConstants 实例。*/

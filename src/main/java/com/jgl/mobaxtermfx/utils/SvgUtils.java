@@ -178,37 +178,68 @@ public class SvgUtils {
      * @param targetSize 图标的目标渲染尺寸（正方形边界的边长）
      * @return 包含矢量图形的 Node 节点
      */
+    private static String mapToCssVariable(String color) {
+        if ("#7a7a7a".equalsIgnoreCase(color)) return "-fx-color-svg-icon-normal";
+        if ("#4b89c9".equalsIgnoreCase(color)) return "-fx-color-svg-icon-active";
+        if ("#555555".equalsIgnoreCase(color)) return "-fx-color-svg-icon-dark";
+        if ("#333333".equalsIgnoreCase(color)) return "-fx-color-svg-icon-darker";
+        if ("#999999".equalsIgnoreCase(color) || "#666666".equalsIgnoreCase(color)) return "-fx-color-svg-icon-light";
+        return color; // Fallback
+    }
+
     public static Node createSvgIconNode(SvgIconData data, String defaultColor, double targetSize) {
         Group group = new Group();
         for (SvgPathData pathData : data.paths) {
             SVGPath p = new SVGPath();
             p.setContent(pathData.d);
             
+            StringBuilder styleBuilder = new StringBuilder();
+
             if ("none".equals(pathData.fill)) {
                 p.setFill(null);
-            } else if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
-                try {
-                    p.setFill(Color.web(pathData.fill));
-                } catch (Exception ignored) {
-                    p.setFill(Color.web(defaultColor));
-                }
             } else {
-                p.setFill(Color.web(defaultColor));
+                String fillColor = defaultColor;
+                if (pathData.fill != null && !pathData.fill.isEmpty() && !pathData.fill.equals("currentColor")) {
+                    fillColor = pathData.fill;
+                }
+                String mappedFill = mapToCssVariable(fillColor);
+                if (mappedFill.startsWith("-fx-color-")) {
+                    styleBuilder.append("-fx-fill: ").append(mappedFill).append("; ");
+                } else {
+                    try {
+                        p.setFill(Color.web(mappedFill));
+                    } catch (Exception ignored) {
+                        try {
+                            p.setFill(Color.web(defaultColor));
+                        } catch (Exception ignored2) {}
+                    }
+                }
             }
             
             if (pathData.stroke != null && !pathData.stroke.isEmpty()) {
+                String strokeColor = pathData.stroke;
                 if ("currentColor".equals(pathData.stroke)) {
-                    p.setStroke(Color.web(defaultColor));
-                } else if (!"none".equals(pathData.stroke)) {
-                    try {
-                        p.setStroke(Color.web(pathData.stroke));
-                    } catch (Exception ignored) {}
+                    strokeColor = defaultColor;
+                }
+                if (!"none".equals(strokeColor)) {
+                    String mappedStroke = mapToCssVariable(strokeColor);
+                    if (mappedStroke.startsWith("-fx-color-")) {
+                        styleBuilder.append("-fx-stroke: ").append(mappedStroke).append("; ");
+                    } else {
+                        try {
+                            p.setStroke(Color.web(mappedStroke));
+                        } catch (Exception ignored) {}
+                    }
                 }
                 if (pathData.strokeWidth != null) {
                     try {
                         p.setStrokeWidth(Double.parseDouble(pathData.strokeWidth));
                     } catch (Exception ignored) {}
                 }
+            }
+
+            if (styleBuilder.length() > 0) {
+                p.setStyle(styleBuilder.toString());
             }
 
             group.getChildren().add(p);

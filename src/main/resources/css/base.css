@@ -28,8 +28,34 @@
     -fx-font-weight: bold;
 }
 
-/* 禁用全局默认的淡蓝色焦点环，解决偶尔出现的泛白边框问题 */
+/* ====== 通用基础样式 (Base Styles) ====== */
+/* 设置全局默认字体为系统默认，防止中文字符乱码或排版异常 */
 .root {
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    
+    /* 动态 SVG 图标的基础颜色变量 */
+    -fx-color-svg-icon-normal: #7a7a7a;
+    -fx-color-svg-icon-active: #4b89c9;
+    -fx-color-svg-icon-dark: #555555;
+    -fx-color-svg-icon-darker: #333333;
+    -fx-color-svg-icon-light: #999999;
+    
+    /* 动态徽章背景颜色变量 */
+    -fx-color-badge-1: #5cb85c;
+    -fx-color-badge-2: #f0ad4e;
+    -fx-color-badge-3: #5bc0de;
+    -fx-color-badge-4: #d9534f;
+    -fx-color-badge-5: #6f42c1;
+    -fx-color-badge-6: #e83e8c;
+    -fx-color-badge-7: #20c997;
+    -fx-color-badge-8: #fd7e14;
+    
+    /* 动态布局与文本颜色变量 */
+    -fx-color-border-default: #e0e0e0;
+    -fx-color-text-default: #000000;
+    -fx-color-text-muted: #555555;
+    -fx-color-bg-muted: #f0f8ff;
+    
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
 }

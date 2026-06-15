@@ -191,9 +191,9 @@ public class TopBarController {
     }
 
     /**
-     * 获取 BadgeColor 的值。*/
+     * 获取 BadgeColor 的值。返回 CSS 变量名。*/
     private String getBadgeColor(String name) {
-        String[] colors = {"#5cb85c", "#f0ad4e", "#5bc0de", "#d9534f", "#6f42c1", "#e83e8c", "#20c997", "#fd7e14"};
+        String[] colors = {"-fx-color-badge-1", "-fx-color-badge-2", "-fx-color-badge-3", "-fx-color-badge-4", "-fx-color-badge-5", "-fx-color-badge-6", "-fx-color-badge-7", "-fx-color-badge-8"};
         int hash = Math.abs(name.hashCode());
         return colors[hash % colors.length];
     }
@@ -247,7 +247,7 @@ public class TopBarController {
      */
     @FXML
     public void onSettingsClick() {
-        Dialog<String> dialog = new Dialog<>();
+        Dialog<String[]> dialog = new Dialog<>();
         dialog.setTitle(BUNDLE.getString("index.settings.title"));
         dialog.setHeaderText(BUNDLE.getString("index.settings.header"));
 
@@ -272,25 +272,64 @@ public class TopBarController {
             langComboBox.getSelectionModel().select(zhLang);
         }
 
+        ComboBox<String> themeComboBox = new ComboBox<>();
+        themeComboBox.getItems().addAll("Light", "Dark");
+        themeComboBox.getSelectionModel().select(AppConstants.THEME_DARK.equals(config.getTheme()) ? "Dark" : "Light");
+
         grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);
         grid.add(langComboBox, 1, 0);
+        grid.add(new Label("Theme:"), 0, 1);
+        grid.add(themeComboBox, 1, 1);
 
         dialog.getDialogPane().setContent(grid);
 
         dialog.setResultConverter(dialogButton -> {
             if (dialogButton == saveButtonType) {
-                return langComboBox.getValue();
+                return new String[]{langComboBox.getValue(), themeComboBox.getValue()};
             }
             return null;
         });
 
-        Optional<String> result = dialog.showAndWait();
-        result.ifPresent(lang -> {
+        Optional<String[]> result = dialog.showAndWait();
+        result.ifPresent(arr -> {
+            String lang = arr[0];
+            String theme = arr[1];
+            
             String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
+            String newTheme = "Dark".equals(theme) ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+            
+            boolean configChanged = false;
+            boolean langChanged = false;
+            
             if (!newLang.equals(config.getLanguage())) {
                 config.setLanguage(newLang);
-                AppConfigManager.saveConfig(config);
+                langChanged = true;
+                configChanged = true;
+            }
+            
+            if (!newTheme.equals(config.getTheme())) {
+                config.setTheme(newTheme);
+                configChanged = true;
                 
+                // 实时无缝切换主题
+                Scene scene = projectDropdown.getScene();
+                if (scene != null) {
+                    String darkThemeUrl = getClass().getResource("/css/dark-theme.css").toExternalForm();
+                    if (AppConstants.THEME_DARK.equals(newTheme)) {
+                        if (!scene.getStylesheets().contains(darkThemeUrl)) {
+                            scene.getStylesheets().add(darkThemeUrl);
+                        }
+                    } else {
+                        scene.getStylesheets().remove(darkThemeUrl);
+                    }
+                }
+            }
+            
+            if (configChanged) {
+                AppConfigManager.saveConfig(config);
+            }
+            
+            if (langChanged) {
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                 alert.setTitle(BUNDLE.getString("index.settings.title"));
                 alert.setHeaderText(null);
@@ -310,14 +349,12 @@ public class TopBarController {
                     ResourceBundle.clearCache();
                     
                     try {
-                        // 重启前，关闭所有已打开的终端选项卡，以防后台线程残留
                         TabPane terminalTabPane = mainController.getTerminalAreaController().getTerminalTabPane();
                         for (Tab t : terminalTabPane.getTabs()) {
                             Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
                         }
                         terminalTabPane.getTabs().clear();
                         
-                        // 重新加载全局布局和资源字典，刷新 UI
                         Scene scene = MobaxtermFXApplication.createMainScene();
                         Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
                         stage.setScene(scene);

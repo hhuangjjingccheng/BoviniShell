@@ -34,6 +34,28 @@ public class AppConfig {
     }
 
     /**
+     * 当前选中的界面主题。
+     * 默认值为 AppConstants.THEME_LIGHT。
+     */
+    private String theme = AppConstants.THEME_LIGHT;
+
+    /**
+     * 获取当前主题设置。
+     * @return 主题标识符
+     */
+    public String getTheme() {
+        return theme;
+    }
+
+    /**
+     * 设置当前主题。
+     * @param theme 主题标识符（如 light 或 dark）
+     */
+    public void setTheme(String theme) {
+        this.theme = theme;
+    }
+
+    /**
      * 会话所归属的文件夹列表。
      */
     private List<String> folders = new ArrayList<>();

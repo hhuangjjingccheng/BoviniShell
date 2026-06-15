@@ -1,0 +1,162 @@
+/* ========================================================================= */
+/* 暗色主题 (Dark Theme - New IDEA UI Style)                                   */
+/* 覆盖原有的硬编码亮色样式，无需修改原有业务逻辑即可实现平滑切换                */
+/* ========================================================================= */
+
+.root {
+    /* SVG 图标颜色重写 */
+    -fx-color-svg-icon-normal: #DFE1E5;
+    -fx-color-svg-icon-active: #589DF6;
+    -fx-color-svg-icon-dark: #DFE1E5;
+    -fx-color-svg-icon-darker: #DFE1E5;
+    -fx-color-svg-icon-light: #80848E;
+    
+    /* 徽章背景色重写 (暗色模式下降低亮度和饱和度，使其不刺眼) */
+    -fx-color-badge-1: #498A49;
+    -fx-color-badge-2: #A67329;
+    -fx-color-badge-3: #3B8297;
+    -fx-color-badge-4: #9A3835;
+    -fx-color-badge-5: #4E2E87;
+    -fx-color-badge-6: #9A285B;
+    -fx-color-badge-7: #158363;
+    -fx-color-badge-8: #B0550B;
+
+    /* 动态布局与文本颜色变量重写 */
+    -fx-color-border-default: #43454A;
+    -fx-color-text-default: #DFE1E5;
+    -fx-color-text-muted: #80848E;
+    -fx-color-bg-muted: #1E1F22;
+
+    /* 全局背景和前景色变量 (方便组件复用) */
+    -fx-base: #2B2D30;
+    -fx-background: #2B2D30;
+    -fx-control-inner-background: #1E1F22;
+    -fx-control-inner-background-alt: #2B2D30;
+    -fx-text-base-color: #DFE1E5;
+    -fx-text-background-color: #DFE1E5;
+    -fx-text-fill: #DFE1E5;
+    -fx-selection-bar: #2E436E;
+    -fx-selection-bar-non-focused: #4C5052;
+}
+
+/* ====== 基础控件覆盖 ====== */
+.label {
+    -fx-text-fill: #DFE1E5;
+}
+
+.button, .combo-box, .text-field, .password-field, .text-area, .choice-box {
+    -fx-background-color: #393B40;
+    -fx-text-fill: #DFE1E5;
+    -fx-border-color: #43454A;
+}
+
+.button:hover, .combo-box:hover {
+    -fx-background-color: #43454A;
+}
+
+.button:pressed, .combo-box:pressed {
+    -fx-background-color: #4C5052;
+}
+
+.text-field:focused, .password-field:focused, .text-area:focused {
+    -fx-border-color: #3574F0;
+    -fx-background-color: #2B2D30;
+}
+
+/* ====== 树形控件与列表 ====== */
+.tree-view, .list-view, .table-view {
+    -fx-background-color: #2B2D30;
+    -fx-control-inner-background: #2B2D30;
+}
+
+.tree-cell, .list-cell, .table-cell {
+    -fx-text-fill: #DFE1E5;
+}
+
+.tree-cell:hover, .list-cell:hover, .table-row-cell:hover {
+    -fx-background-color: #2E436E;
+    -fx-text-fill: #DFE1E5;
+}
+
+.tree-cell:selected, .list-cell:selected, .table-row-cell:selected {
+    -fx-background-color: #2E436E;
+    -fx-text-fill: #FFFFFF;
+}
+
+/* ====== 布局与面板 (layout.css 覆盖) ====== */
+.sidebar, .top-bar, .bottom-bar, .main-container, .main-window-bg {
+    -fx-background-color: #2B2D30;
+    -fx-border-color: #1E1F22;
+}
+
+.card-panel, .explorer-panel-card, .terminal-panel-card {
+    -fx-background-color: #2B2D30;
+    -fx-border-color: #1E1F22;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: #1E1F22;
+}
+
+/* ====== 标签页 (tabs.css 覆盖) ====== */
+.terminal-tab-scroll {
+    -fx-background-color: #1E1F22;
+    -fx-border-color: #1E1F22;
+}
+
+.custom-tab-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #80848E;
+}
+
+.custom-tab-button:hover {
+    -fx-background-color: #2B2D30;
+}
+
+.custom-tab-button:selected {
+    -fx-background-color: #2B2D30;
+    -fx-text-fill: #DFE1E5;
+}
+
+.idea-folder-tab-bar {
+    -fx-background-color: #1E1F22;
+}
+
+/* ====== 菜单项 (components.css 覆盖) ====== */
+.idea-menu-item:hover, .idea-menu-item:focused {
+    -fx-background-color: #2E436E;
+}
+
+.idea-menu-item .label {
+    -fx-text-fill: #DFE1E5;
+}
+
+/* ====== 终端面板 ====== */
+.terminal-area {
+    -fx-control-inner-background: #1E1F22;
+    -fx-text-fill: #DFE1E5;
+}
+
+/* ====== 通知与提示 ====== */
+.idea-notification {
+    -fx-background-color: #393B40;
+    -fx-border-color: #43454A;
+}
+
+.idea-notification-title {
+    -fx-text-fill: #DFE1E5;
+}
+
+.idea-notification-message {
+    -fx-text-fill: #80848E;
+}
+
+.info-box {
+    -fx-background-color: #2B2D30;
+    -fx-border-color: #43454A;
+}
+
+/* 覆盖 .idea-menu-title 等写死的黑色 */
+.idea-menu-title {
+    -fx-text-fill: #DFE1E5;
+}

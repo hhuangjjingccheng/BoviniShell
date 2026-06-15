@@ -14,12 +14,12 @@
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示 AI 图标 -->
     <StackPane fx:id="topBarIconColumn" prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
         <Group scaleX="0.45" scaleY="0.45">
-            <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" stroke="#7a7a7a" strokeWidth="4" strokeLineCap="ROUND" />
-            <SVGPath content="M4 40h40" fill="transparent" stroke="#7a7a7a" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
-            <Circle centerX="30" centerY="17" radius="9" fill="transparent" stroke="#7a7a7a" strokeWidth="4" />
-            <SVGPath content="M19 18v-2m22 2v-2M30 8c-.167-1-1.2-3.2-4-4m4 4c.083-1 .6-3.2 2-4" fill="transparent" stroke="#7a7a7a" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
-            <Circle centerX="33" centerY="16" radius="2" fill="#7a7a7a" />
-            <Circle centerX="27" centerY="16" radius="2" fill="#7a7a7a" />
+            <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" />
+            <SVGPath content="M4 40h40" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
+            <Circle centerX="30" centerY="17" radius="9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" />
+            <SVGPath content="M19 18v-2m22 2v-2M30 8c-.167-1-1.2-3.2-4-4m4 4c.083-1 .6-3.2 2-4" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
+            <Circle centerX="33" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
+            <Circle centerX="27" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
         </Group>
     </StackPane>
 

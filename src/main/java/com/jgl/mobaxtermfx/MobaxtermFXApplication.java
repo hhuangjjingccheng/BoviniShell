@@ -134,6 +134,15 @@ public class MobaxtermFXApplication extends Application {
                 scene.getStylesheets().add(cssUrl.toExternalForm());
             }
         }
+        
+        AppConfig config = AppConfigManager.loadConfig();
+        if (AppConstants.THEME_DARK.equals(config.getTheme())) {
+            URL darkThemeUrl = MobaxtermFXApplication.class.getResource("/css/dark-theme.css");
+            if (darkThemeUrl != null) {
+                scene.getStylesheets().add(darkThemeUrl.toExternalForm());
+            }
+        }
+        
         return scene;
     }
 }
