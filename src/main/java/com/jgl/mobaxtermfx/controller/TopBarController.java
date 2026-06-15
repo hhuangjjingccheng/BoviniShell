@@ -114,7 +114,7 @@ public class TopBarController {
         openProjItem.setDisable(true);
         projectDropdown.getItems().add(openProjItem);
 
-        java.util.Set<String> activeFolders = mainController.getFolderTabBarController().getActiveFolders();
+        Set<String> activeFolders = mainController.getFolderTabBarController().getActiveFolders();
         for (String folder : activeFolders) {
             projectDropdown.getItems().add(createFolderMenuItem(folder));
         }

@@ -5,6 +5,7 @@ import javafx.collections.ListChangeListener;
 import javafx.scene.control.MenuItem;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.beans.value.ChangeListener;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ContentDisplay;
@@ -76,7 +77,7 @@ public class TerminalAreaController {
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
     /** 监听当前激活标签的文本变化 */
-    private final javafx.beans.value.ChangeListener<String> activeTabTextListener = (obs, oldText, newText) -> {
+    private final ChangeListener<String> activeTabTextListener = (obs, oldText, newText) -> {
         if (mainController != null && mainController.getFolderTabBarController() != null) {
             mainController.getFolderTabBarController().updateSubTabName(currentFolder, newText);
         }
