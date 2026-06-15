@@ -44,7 +44,7 @@
 
 /* 侧边栏的 IDEA 风格下拉菜单 */
 .context-menu .menu-item.idea-menu-item {
-    -fx-padding: 5 20 5 9 !important; /* 9px perfectly aligns with top icon */
+    -fx-padding: 5 20 5 18 !important; /* 整体往右移动一点 */
 }
 
 /* IDEA 风格下拉菜单项悬停 */
