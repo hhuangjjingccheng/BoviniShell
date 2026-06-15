@@ -1,5 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
 
+import java.util.List;
+import java.util.ArrayList;
+
 import com.jgl.mobaxtermfx.utils.I18nUtils;
 
 import javafx.scene.Node;
@@ -9,6 +12,8 @@ import com.jgl.mobaxtermfx.config.SessionConfig;
 import com.jgl.mobaxtermfx.model.NotificationItem;
 import com.jgl.mobaxtermfx.ssh.SshService;
 
+import com.jgl.mobaxtermfx.config.AppConfig;
+import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.config.AppConstants;
 import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
@@ -216,6 +221,18 @@ public class MainController {
         }
 
         refreshData();
+        
+        // 恢复因为重启而保存的活跃会话
+        AppConfig config = AppConfigManager.loadConfig();
+        List<SessionConfig> activeSessions = config.getActiveSessions();
+        if (activeSessions != null && !activeSessions.isEmpty()) {
+            for (SessionConfig session : activeSessions) {
+                terminalAreaController.openTerminalTab(session);
+            }
+            // 阅后即焚
+            config.setActiveSessions(new ArrayList<>());
+            AppConfigManager.saveConfig(config);
+        }
     }
 
     /**

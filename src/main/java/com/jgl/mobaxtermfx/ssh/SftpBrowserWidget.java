@@ -96,7 +96,11 @@ public class SftpBrowserWidget extends VBox {
     /**
      * 表示 sftpExecutor 的字段。
      */
-    private final ExecutorService sftpExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService sftpExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "SFTP-Worker");
+        t.setDaemon(true);
+        return t;
+    });
 
     // =========================================================================
     // FXML 注入控件 (这些对象将由 JavaFX 的 FXML 引擎自动注入赋值)
@@ -903,6 +907,16 @@ public class SftpBrowserWidget extends VBox {
             while ((read = in.read(buffer)) != -1) {
                 out.write(buffer, 0, read);
             }
+        }
+    }
+
+    /**
+     * 关闭 SFTP 浏览器资源，强制停止后台异步线程池。
+     * 防止出现内存泄漏与幽灵线程导致应用假死。
+     */
+    public void shutdown() {
+        if (sftpExecutor != null && !sftpExecutor.isShutdown()) {
+            sftpExecutor.shutdownNow();
         }
     }
 }

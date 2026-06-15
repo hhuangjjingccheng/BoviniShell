@@ -53,6 +53,17 @@ public class MobaxtermFXApplication extends Application {
     }
 
     /**
+     * 应用退出回调
+     * 当用户关闭主窗口时触发。强制调用 System.exit(0) 终止可能遗留的非守护线程，防止产生幽灵进程。
+     */
+    @Override
+    public void stop() throws Exception {
+        super.stop();
+        // 彻底关闭 JVM 进程
+        System.exit(0);
+    }
+
+    /**
      * 检查配置文件是否存在，如果不存在则弹出首次启动的语言选择对话框。
      */
     private void handleFirstTimeLanguageSetup() {

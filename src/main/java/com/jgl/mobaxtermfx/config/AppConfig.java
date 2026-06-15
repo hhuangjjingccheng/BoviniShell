@@ -80,6 +80,21 @@ public class AppConfig {
     }
 
     /**
+     * 重启前保存的活跃 SSH 会话快照，用于恢复工作区。
+     */
+    private List<SessionConfig> activeSessions = new ArrayList<>();
+
+    /**
+     * 获取活跃会话快照。
+     */
+    public List<SessionConfig> getActiveSessions() { return activeSessions; }
+
+    /**
+     * 设置活跃会话快照。
+     */
+    public void setActiveSessions(List<SessionConfig> activeSessions) { this.activeSessions = activeSessions; }
+
+    /**
      * 用户手动导入的 SSH 密钥列表。
      */
     private List<KeyConfig> importedKeys = new ArrayList<>();

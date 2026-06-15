@@ -509,6 +509,19 @@ public class TerminalAreaController {
         
         tab.setOnClosed(e -> {
             terminal.close();
+            sftpBrowser.shutdown(); // 强制清理 SFTP 线程池，防止内存泄漏
+            
+            // 清理缓存，防止计数器 Map 无限膨胀
+            String configName = config.getName();
+            if (sessionCounts.containsKey(configName)) {
+                int newCount = sessionCounts.get(configName) - 1;
+                if (newCount <= 0) {
+                    sessionCounts.remove(configName);
+                } else {
+                    sessionCounts.put(configName, newCount);
+                }
+            }
+            
             removeTabFromFolder(folderName, tab);
         });
         
@@ -576,5 +589,20 @@ public class TerminalAreaController {
             return ((JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
         }
         return null;
+    }
+
+    /**
+     * 提取当前所有已打开的 SSH 会话配置快照（包含所有文件夹中的标签页）。
+     */
+    public List<SessionConfig> getActiveSessionsSnapshot() {
+        List<SessionConfig> snapshots = new ArrayList<>();
+        for (List<Tab> folderTabs : folderTabsMap.values()) {
+            for (Tab tab : folderTabs) {
+                if (tab.getContent() instanceof JediTerminalWidget) {
+                    snapshots.add(((JediTerminalWidget) tab.getContent()).getSessionConfig());
+                }
+            }
+        }
+        return snapshots;
     }
 }

@@ -2,6 +2,7 @@
   "language" : "en_US",
   "theme" : "light",
   "folders" : [ "default", "ubuntu22", "测试", "测试呼呼聚会", "测试左右滑动", "测试左右滑动1", "测试左右滑动2", "测试左右滑动4", "13432" ],
+  "activeSessions" : [ ],
   "importedKeys" : [ {
     "name" : "ubuntu22-k8s",
     "path" : "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"

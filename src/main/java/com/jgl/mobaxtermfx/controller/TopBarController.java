@@ -34,6 +34,8 @@ import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.List;
+import com.jgl.mobaxtermfx.config.SessionConfig;
 
 /**
  * 顶栏控制器 (Top Bar)。
@@ -336,7 +338,12 @@ public class TopBarController {
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                 alert.setTitle(BUNDLE.getString("index.settings.title"));
                 alert.setHeaderText(null);
-                alert.setContentText(BUNDLE.getString("index.settings.msg.restart"));
+                List<SessionConfig> activeSessions = mainController.getTerminalAreaController().getActiveSessionsSnapshot();
+                if (!activeSessions.isEmpty()) {
+                    alert.setContentText("There are active SSH sessions. Restarting will temporarily disconnect and reconnect them.\n当前有活跃的 SSH 终端，重启将导致它们暂时断开并重新连接，是否继续？");
+                } else {
+                    alert.setContentText(BUNDLE.getString("index.settings.msg.restart"));
+                }
                 
                 ButtonType restartNowBtn = new ButtonType(BUNDLE.getString("index.settings.btn.restart_now"), ButtonBar.ButtonData.OK_DONE);
                 ButtonType laterBtn = new ButtonType(BUNDLE.getString("index.settings.btn.later"), ButtonBar.ButtonData.CANCEL_CLOSE);
@@ -344,6 +351,11 @@ public class TopBarController {
                 
                 Optional<ButtonType> alertResult = alert.showAndWait();
                 if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
+                    if (!activeSessions.isEmpty()) {
+                        config.setActiveSessions(activeSessions);
+                        AppConfigManager.saveConfig(config);
+                    }
+
                     if (AppConstants.LANG_EN_US.equals(newLang) || "en".equals(newLang)) {
                         Locale.setDefault(Locale.of("en", "US"));
                     } else {
@@ -359,7 +371,7 @@ public class TopBarController {
                         terminalTabPane.getTabs().clear();
                         
                         Scene scene = MobaxtermFXApplication.createMainScene();
-                        Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
+                        Stage stage = (Stage) projectDropdown.getScene().getWindow();
                         stage.setScene(scene);
                     } catch (Exception ex) {
                         ex.printStackTrace();
