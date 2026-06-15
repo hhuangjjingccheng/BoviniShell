@@ -59,7 +59,7 @@
 
 /* IDEA 风格下拉菜单标题头部 */
 .context-menu .menu-item.idea-menu-header {
-    -fx-padding: 4 20 4 21 !important; /* 15 + 6 offset */
+    -fx-padding: 4 20 4 16 !important; /* 14px perfectly aligns with idea-menu-item badges */
 }
 .idea-menu-header .label {
     -fx-text-fill: #888888;
