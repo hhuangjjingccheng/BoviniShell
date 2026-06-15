@@ -28,7 +28,11 @@ public class CommandCategory {
         return commands;
     }
 
-    public void setCommands(ObservableList<CommandItem> commands) {
-        this.commands = commands;
+    public void setCommands(java.util.List<CommandItem> commands) {
+        if (commands instanceof ObservableList) {
+            this.commands = (ObservableList<CommandItem>) commands;
+        } else {
+            this.commands = FXCollections.observableArrayList(commands);
+        }
     }
 }

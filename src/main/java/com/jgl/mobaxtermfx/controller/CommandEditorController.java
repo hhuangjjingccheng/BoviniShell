@@ -1,11 +1,8 @@
 package com.jgl.mobaxtermfx.controller;
-import javafx.scene.shape.Rectangle;
-import javafx.scene.Node;
-import javafx.scene.layout.Region;
-
 
 import com.jgl.mobaxtermfx.components.ExpandableSearchBox;
-
+import com.jgl.mobaxtermfx.config.AppConfig;
+import com.jgl.mobaxtermfx.config.AppConfigManager;
 import com.jgl.mobaxtermfx.model.CommandCategory;
 import com.jgl.mobaxtermfx.model.CommandItem;
 import com.jgl.mobaxtermfx.ssh.JediTerminalWidget;
@@ -14,13 +11,16 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -140,12 +140,31 @@ public class CommandEditorController {
             }
         });
 
-        // 初始化测试数据 (Dummy data，后续可从持久化配置文件加载)
-        CommandCategory defaultCat = new CommandCategory("默认分类");
-        defaultCat.getCommands().add(new CommandItem("测试", "echo 'test'", true));
-        defaultCat.getCommands().add(new CommandItem("测试1", "echo 'test1'", true));
-        categories.add(defaultCat);
-        categories.add(new CommandCategory("12"));
+        // 监听命令编辑框和附加回车勾选框，实时更新当前命令对象并保存
+        commandTextArea.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (currentSelectedCommand != null && newVal != null) {
+                currentSelectedCommand.setCommandText(newVal);
+                saveCategories();
+            }
+        });
+        addCRCheck.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            if (currentSelectedCommand != null) {
+                currentSelectedCommand.setAppendCr(newVal);
+                saveCategories();
+            }
+        });
+
+        // 加载持久化配置
+        AppConfig config = AppConfigManager.loadConfig();
+        if (config.getCommandCategories() != null && !config.getCommandCategories().isEmpty()) {
+            categories.setAll(config.getCommandCategories());
+        } else {
+            // 如果为空，初始化默认数据
+            CommandCategory defaultCat = new CommandCategory("默认分类");
+            defaultCat.getCommands().add(new CommandItem("测试", "clear", true));
+            categories.add(defaultCat);
+            saveCategories();
+        }
 
         if (!categories.isEmpty()) {
             currentSelectedCategory = categories.get(0);
@@ -153,6 +172,12 @@ public class CommandEditorController {
 
         refreshTabs();
         setupContextMenu();
+    }
+
+    private void saveCategories() {
+        AppConfig config = AppConfigManager.loadConfig();
+        config.setCommandCategories(new ArrayList<>(categories));
+        AppConfigManager.saveConfig(config);
     }
     
     /**
@@ -358,6 +383,7 @@ public class CommandEditorController {
                 CommandCategory newCat = new CommandCategory(name);
                 categories.add(newCat);
                 currentSelectedCategory = newCat;
+                saveCategories();
                 refreshTabs();
             });
         });
@@ -371,6 +397,7 @@ public class CommandEditorController {
                 Optional<String> result = dialog.showAndWait();
                 result.ifPresent(name -> {
                     currentSelectedCategory.setName(name);
+                    saveCategories();
                     refreshTabs();
                 });
             }
@@ -385,6 +412,7 @@ public class CommandEditorController {
                 } else {
                     currentSelectedCategory = null;
                 }
+                saveCategories();
                 refreshTabs();
             }
         });
@@ -424,6 +452,7 @@ public class CommandEditorController {
             if (controller.isOkClicked()) {
                 CommandItem newItem = controller.getCommandItem();
                 currentSelectedCategory.getCommands().add(newItem);
+                saveCategories();
                 refreshCommands();
             }
         } catch (IOException e) {

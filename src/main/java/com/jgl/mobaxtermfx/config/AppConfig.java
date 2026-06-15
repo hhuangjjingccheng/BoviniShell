@@ -3,6 +3,8 @@ package com.jgl.mobaxtermfx.config;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.jgl.mobaxtermfx.model.CommandCategory;
+
 /**
  * 应用程序的全局配置实体类。
  * 用于存储语言设置、文件夹列表、以及用户导入的密钥等关键业务状态。
@@ -74,5 +76,18 @@ public class AppConfig {
      */
     public void setImportedKeys(List<KeyConfig> importedKeys) {
         this.importedKeys = importedKeys;
+    }
+
+    /**
+     * 命令编辑器的自定义分类和命令。
+     */
+    private List<CommandCategory> commandCategories = new ArrayList<>();
+
+    public List<CommandCategory> getCommandCategories() {
+        return commandCategories;
+    }
+
+    public void setCommandCategories(List<CommandCategory> commandCategories) {
+        this.commandCategories = commandCategories;
     }
 }
