@@ -13,12 +13,13 @@
     -fx-cursor: hand;
 }
 
-/* 让项目下拉菜单的弹出框向左延伸一些，同时不影响按钮本身的视觉位置和背景 */
+/* 让项目下拉菜单紧凑一些，减少图标两侧的间隙 */
 .project-dropdown {
-    -fx-padding: 2 6 2 11; /* 原始左边距 5 + 6 */
+    -fx-padding: 2 6 2 7; /* 原始 5 + 2 */
+    -fx-graphic-text-gap: 4;
 }
 .project-dropdown, .project-dropdown:hover, .project-dropdown:showing, .project-dropdown:pressed, .project-dropdown:focused {
-    -fx-background-insets: 0 0 0 6;
+    -fx-background-insets: 0 0 0 2;
 }
 
 .common-dropdown:hover {

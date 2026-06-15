@@ -68,8 +68,12 @@ public class TopBarController {
         String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
         
         projectDropdown.setText(displayCurrentFolder);
-        projectDropdown.setGraphic(SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+        String initials = generateInitials(displayCurrentFolder);
+        String bgColor = getBadgeColor(displayCurrentFolder);
+        Label badge = new Label(initials);
+        badge.getStyleClass().add("idea-menu-badge");
+        badge.setStyle("-fx-background-color: " + bgColor + ";");
+        projectDropdown.setGraphic(badge);
         projectDropdown.getItems().clear();
 
         // 1. 新建会话
@@ -134,6 +138,11 @@ public class TopBarController {
         
         folderItem.setOnAction(e -> {
             projectDropdown.setText(displayFolder);
+            Label newBadge = new Label(initials);
+            newBadge.getStyleClass().add("idea-menu-badge");
+            newBadge.setStyle("-fx-background-color: " + bgColor + ";");
+            projectDropdown.setGraphic(newBadge);
+
             mainController.switchFolder(folder);
             mainController.getExplorerPanelController().showSessionsView();
         });

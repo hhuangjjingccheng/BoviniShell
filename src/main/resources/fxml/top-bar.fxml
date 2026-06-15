@@ -27,7 +27,7 @@
     <MenuButton fx:id="projectDropdown" text="默认" styleClass="common-dropdown, project-dropdown">
         <HBox.margin>
             <!--      左侧延伸      -->
-            <Insets left="-3"/>
+            <Insets left="-2"/>
         </HBox.margin>
         <!-- 菜单项在 Controller 中被动态填充 -->
     </MenuButton>
