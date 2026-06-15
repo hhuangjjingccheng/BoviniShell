@@ -1,28 +1,27 @@
 package com.jgl.mobaxtermfx.controller;
-import javafx.scene.paint.Color;
 
-
+import com.jgl.mobaxtermfx.config.AppConstants;
 import com.jgl.mobaxtermfx.ssh.SshService;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.scene.control.Label;
-import javafx.scene.control.ProgressBar;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
+import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ResourceBundle;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * 1、界面集成：在最右侧边栏增加了电脑图标（systemInfoBtn），并在 main-layout 和 MainController 内部集成了折叠和展示系统监控面板的逻辑，
@@ -78,6 +77,23 @@ public class SystemInfoPanelController {
     private long lastTxBytes = -1;
     private long lastNetTime = -1;
 
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+    private static String systemInfoScript = "";
+
+    static {
+        try (InputStream is = SystemInfoPanelController.class.getResourceAsStream("/scripts/fetch_system_info.sh")) {
+            if (is != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                    systemInfoScript = reader.lines().collect(Collectors.joining("\n"));
+                }
+            } else {
+                System.err.println("Could not find script: /scripts/fetch_system_info.sh");
+            }
+        } catch (Exception e) {
+            System.err.println("Error loading system info script: " + e.getMessage());
+        }
+    }
+
     public void init() {
         pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
@@ -90,15 +106,16 @@ public class SystemInfoPanelController {
 
         // 添加右键菜单：结束进程
         ContextMenu contextMenu = new ContextMenu();
-        MenuItem killItem = new MenuItem("结束进程 (Kill -9)");
+        MenuItem killItem = new MenuItem(BUNDLE.getString("sysinfo.menu.kill_process"));
         killItem.setOnAction(e -> {
             ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
             if (selected != null && currentSshService != null) {
                 // 弹出二次确认框
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                alert.setTitle("确认结束进程");
-                alert.setHeaderText("您确定要强制结束该进程吗？");
-                alert.setContentText("PID: " + selected.getPid() + "\n命令: " + selected.getCmd());
+                alert.setTitle(BUNDLE.getString("sysinfo.alert.kill.title"));
+                alert.setHeaderText(BUNDLE.getString("sysinfo.alert.kill.header"));
+                alert.setContentText(BUNDLE.getString("sysinfo.alert.kill.content.pid") + " " + selected.getPid() + "\n" +
+                                     BUNDLE.getString("sysinfo.alert.kill.content.cmd") + " " + selected.getCmd());
                 
                 alert.showAndWait().ifPresent(response -> {
                     if (response == ButtonType.OK) {
@@ -160,22 +177,10 @@ public class SystemInfoPanelController {
     }
 
     private void fetchSystemInfo() {
-        if (currentSshService == null) return;
+        if (currentSshService == null || systemInfoScript.isEmpty()) return;
         try {
-            // 组合脚本用于获取：OS信息，运行时间，负载，空闲情况 (mem/swap)，CPU 使用率，磁盘使用率，热门进程，网络
-            // 使用 export LANG=C 防止 free -m 等命令的输出被本地化为中文导致解析失败
-            String script = 
-                "export LANG=C; export LC_ALL=C; " +
-                "cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d= -f2 | tr -d '\"'; echo '---'; " +
-                "cat /proc/uptime; echo '---'; " +
-                "cat /proc/loadavg; echo '---'; " +
-                "free -m; echo '---'; " +
-                "grep 'cpu ' /proc/stat; echo '---'; " +
-                "df -kP / | tail -n 1 | awk '{printf \"%.0f %.0f\\n\", $2*1024, $3*1024}'; echo '---'; " +
-                "ps aux --sort=-%mem | awk 'NR<=10 {print $2, $1, $4, $3, $11}' | tail -n +2; echo '---'; " +
-                "cat /proc/net/dev | awk '{if(NR>2){gsub(/:/,\" \"); $0=$0; rx+=$2; tx+=$10}} END{printf \"%.0f\\n%.0f\\n\", rx, tx}'";
-
-            String result = currentSshService.executeRemoteCommand(script);
+            // 执行事先从 resources/scripts/fetch_system_info.sh 加载好的组合脚本
+            String result = currentSshService.executeRemoteCommand(systemInfoScript);
             parseAndUpdateUI(result);
         } catch (Exception e) {
             System.err.println("Failed to fetch system info: " + e.getMessage());
