@@ -33,6 +33,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * SFTP 文件浏览器 UI 组件（FXML 版本）。
@@ -64,7 +66,7 @@ public class SftpBrowserWidget extends VBox {
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     // 串行化所有 SFTP 操作的单线程池，防止 MINA Sshd 抛出 WritePendingException
-    private final java.util.concurrent.ExecutorService sftpExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final ExecutorService sftpExecutor = Executors.newSingleThreadExecutor();
 
     // =========================================================================
     // FXML 注入控件 (这些对象将由 JavaFX 的 FXML 引擎自动注入赋值)

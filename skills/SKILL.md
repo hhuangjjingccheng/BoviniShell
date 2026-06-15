@@ -130,3 +130,17 @@ for root, dirs, files in os.walk(directory):
 
 print("FQN replacement complete.")
 ```
+
+---
+
+## 4. Test Code Guidelines (测试代码规范)
+
+在开发或排查问题时，如果需要编写临时测试代码（包括 Java 测试类、Shell 脚本等），必须严格遵守以下约定：
+
+### Workflow
+1. **统一命名规则**：测试类名或脚本名称必须明确包含 `test` 或 `Test` 关键字（例如：`TestScript.java`、`test_script.sh`、`NetworkTest.java`）。这可以确保测试代码在文件系统中具有极高的辨识度。
+2. **用后即焚 (Delete After Use)**：所有的临时测试代码在完成功能验证或问题排查后，**必须及时删除**。绝对不允许将临时测试代码和排查脚本残留在工程源代码或工作区目录中。
+
+### Common Mistakes
+- **随意命名测试文件**：创建诸如 `temp.java`、`a.sh` 等无明显特征的文件，这会增加后续识别和清理的困难。
+- **忘记清理文件**：测试通过后直接进行下一步工作，导致无用的测试代码被不小心提交到版本控制库或一直遗留在用户的本地环境中。
