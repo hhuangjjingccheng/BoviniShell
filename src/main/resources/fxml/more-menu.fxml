@@ -6,12 +6,12 @@
 
 <ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.MoreMenuController">
     <items>
-        <MenuItem fx:id="updateItem" text="Download MobaXtermFX 1.0.1" style="-fx-background-color: #365880; -fx-text-fill: white; -fx-font-weight: bold;" onAction="#onUpdateClick"/>
+        <MenuItem fx:id="updateItem" text="%more.menu.update" style="-fx-background-color: #365880; -fx-text-fill: white; -fx-font-weight: bold;" onAction="#onUpdateClick"/>
         <SeparatorMenuItem />
-        <MenuItem text="Settings..." onAction="#onSettingsClick"/>
-        <MenuItem text="Plugins..." onAction="#onPluginsClick"/>
+        <MenuItem text="%more.menu.settings" onAction="#onSettingsClick"/>
+        <MenuItem text="%more.menu.plugins" onAction="#onPluginsClick"/>
         <SeparatorMenuItem />
-        <MenuItem text="Theme..." onAction="#onThemeClick"/>
-        <MenuItem text="Keymap..." onAction="#onKeymapClick"/>
+        <MenuItem text="%more.menu.theme" onAction="#onThemeClick"/>
+        <MenuItem text="%more.menu.keymap" onAction="#onKeymapClick"/>
     </items>
 </ContextMenu>

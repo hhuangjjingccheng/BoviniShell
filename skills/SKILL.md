@@ -185,3 +185,27 @@ print("FQN replacement complete.")
 ### Common Mistakes
 - **随意命名测试文件**：创建诸如 `temp.java`、`a.sh` 等无明显特征的文件，这会增加后续识别和清理的困难。
 - **忘记清理文件**：测试通过后直接进行下一步工作，导致无用的测试代码被不小心提交到版本控制库或一直遗留在用户的本地环境中。
+
+---
+
+## 6. i18n Internationalization Guidelines (多语言国际化规范)
+
+为了保证 MobaXtermFX 具有良好的本地化扩展性，严禁在 UI 视图（如 `.fxml`）或控制器代码（如 `.java`）中硬编码直接展示给用户的文本内容（无论中英文）。
+
+### Workflow
+1. **统一管理键值对**：所有的显示文本必须统一在 `src/main/resources/messages.properties` 和 `messages_zh_CN.properties` 中定义键值对。
+2. **FXML 中的使用**：
+   - 在 `.fxml` 文件中，必须使用 `%key` 语法进行文本绑定。
+   - 错误示例：`<Button text="设置" />` 或 `<TextField promptText="Search" />`。
+   - 正确示例：`<Button text="%settings.dialog.settings" />` 或 `<TextField promptText="%settings.search.prompt" />`。
+3. **Java 代码中的使用**：
+   - 在 Java 代码中动态生成的文本（如 `Alert` 提示框、动态挂载的 `TreeItem` 菜单），必须通过 `ResourceBundle` 加载。
+   - 正确示例：
+     ```java
+     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+     
+     // ...
+     Alert alert = new Alert(Alert.AlertType.INFORMATION);
+     alert.setTitle(BUNDLE.getString("more.menu.update.check.title"));
+     ```
+4. **状态匹配与比对**：如果业务逻辑需要依据 UI 文本状态进行跳转分支（如根据菜单名进行 `if` 判断），必须与 `BUNDLE.getString("key")` 的返回值进行比较，绝对禁止与写死的字符串直接 `equals()`，以防切换语言后逻辑断裂。

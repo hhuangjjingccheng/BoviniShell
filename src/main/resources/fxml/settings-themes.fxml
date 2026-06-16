@@ -10,7 +10,7 @@
         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
     </padding>
     
-    <Label text="Select a theme to apply immediately:" />
+    <Label text="%settings.themes.select" />
     
     <ListView fx:id="themeListView" prefHeight="300.0" prefWidth="200.0" />
 </VBox>

@@ -30,9 +30,9 @@ public class MoreMenuController {
     @FXML
     public void onUpdateClick() {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("版本检查");
+        alert.setTitle(BUNDLE.getString("more.menu.update.check.title"));
         alert.setHeaderText(null);
-        alert.setContentText("暂无新版本");
+        alert.setContentText(BUNDLE.getString("more.menu.update.check.content"));
         alert.showAndWait();
     }
 

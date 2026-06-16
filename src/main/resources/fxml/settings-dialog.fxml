@@ -25,7 +25,7 @@
                     <Insets bottom="4.0" left="8.0" right="8.0" top="4.0" />
                 </padding>
                 <StackPane fx:id="searchIconContainer" minHeight="14.0" minWidth="14.0" />
-                <TextField promptText="Search" style="-fx-background-color: transparent;" HBox.hgrow="ALWAYS" />
+                <TextField promptText="%settings.search.prompt" style="-fx-background-color: transparent;" HBox.hgrow="ALWAYS" />
                 <VBox.margin>
                     <Insets bottom="10.0" />
                 </VBox.margin>
@@ -75,9 +75,9 @@
             <Button style="-fx-background-color: transparent; -fx-border-radius: 50%; -fx-border-color: derive(-fx-base, -30%); -fx-border-width: 1; -fx-cursor: hand; -fx-min-width: 20px; -fx-min-height: 20px; -fx-max-width: 20px; -fx-max-height: 20px; -fx-padding: 0;" text="?" />
             <Region HBox.hgrow="ALWAYS" />
             <HBox spacing="10.0">
-                <Button cancelButton="true" onAction="#onCancel" prefWidth="80.0" style="-fx-cursor: hand;" text="Cancel" />
-                <Button onAction="#onApply" prefWidth="80.0" style="-fx-cursor: hand;" text="Apply" />
-                <Button defaultButton="true" onAction="#onOk" prefWidth="80.0" style="-fx-cursor: hand;" text="OK" />
+                <Button cancelButton="true" onAction="#onCancel" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.cancel" />
+                <Button onAction="#onApply" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.apply" />
+                <Button defaultButton="true" onAction="#onOk" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.ok" />
             </HBox>
         </HBox>
     </bottom>

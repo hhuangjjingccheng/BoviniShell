@@ -48,14 +48,14 @@ public class SettingsDialogController {
         // Initialize TreeView structure
         TreeItem<String> rootItem = new TreeItem<>("Root");
 
-        TreeItem<String> appearanceBehaviorItem = new TreeItem<>("Appearance & Behavior");
+        TreeItem<String> appearanceBehaviorItem = new TreeItem<>(BUNDLE.getString("settings.tree.appearanceBehavior"));
         appearanceBehaviorItem.setExpanded(true);
-        appearanceBehaviorItem.getChildren().add(new TreeItem<>("Appearance"));
-        appearanceBehaviorItem.getChildren().add(new TreeItem<>("System Settings"));
-        appearanceBehaviorItem.getChildren().add(new TreeItem<>("Updates"));
+        appearanceBehaviorItem.getChildren().add(new TreeItem<>(BUNDLE.getString("settings.tree.appearance")));
+        appearanceBehaviorItem.getChildren().add(new TreeItem<>(BUNDLE.getString("settings.tree.systemSettings")));
+        appearanceBehaviorItem.getChildren().add(new TreeItem<>(BUNDLE.getString("settings.tree.updates")));
 
-        TreeItem<String> editorItem = new TreeItem<>("Editor");
-        TreeItem<String> pluginsItem = new TreeItem<>("Plugins");
+        TreeItem<String> editorItem = new TreeItem<>(BUNDLE.getString("settings.tree.editor"));
+        TreeItem<String> pluginsItem = new TreeItem<>(BUNDLE.getString("settings.tree.plugins"));
 
         rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem);
         menuTree.setRoot(rootItem);
@@ -93,11 +93,11 @@ public class SettingsDialogController {
     private void handleMenuSelection(TreeItem<String> item) {
         String itemName = item.getValue();
         
-        if ("Updates".equals(itemName)) {
+        if (BUNDLE.getString("settings.tree.updates").equals(itemName)) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("版本检查");
+            alert.setTitle(BUNDLE.getString("more.menu.update.check.title"));
             alert.setHeaderText(null);
-            alert.setContentText("暂无新版本");
+            alert.setContentText(BUNDLE.getString("more.menu.update.check.content"));
             alert.showAndWait();
             return;
         }
@@ -105,24 +105,20 @@ public class SettingsDialogController {
         String fxmlFile = "";
         String title = itemName;
 
-        switch (itemName) {
-            case "Appearance":
-                fxmlFile = "/fxml/settings-themes.fxml";
-                break;
-            case "System Settings":
-                fxmlFile = "/fxml/settings-general.fxml";
-                break;
-            case "Plugins":
-                fxmlFile = "/fxml/settings-plugins.fxml";
-                break;
-            case "Appearance & Behavior":
-            case "Editor":
-                // IDEA often shows an overview page, but for now we can just clear or show a placeholder
-                contentPane.getChildren().clear();
-                contentTitle.setText(itemName);
-                return;
-            default:
-                return;
+        if (BUNDLE.getString("settings.tree.appearance").equals(itemName)) {
+            fxmlFile = "/fxml/settings-themes.fxml";
+        } else if (BUNDLE.getString("settings.tree.systemSettings").equals(itemName)) {
+            fxmlFile = "/fxml/settings-general.fxml";
+        } else if (BUNDLE.getString("settings.tree.plugins").equals(itemName)) {
+            fxmlFile = "/fxml/settings-plugins.fxml";
+        } else if (BUNDLE.getString("settings.tree.appearanceBehavior").equals(itemName) || 
+                   BUNDLE.getString("settings.tree.editor").equals(itemName)) {
+            // IDEA often shows an overview page, but for now we can just clear or show a placeholder
+            contentPane.getChildren().clear();
+            contentTitle.setText(itemName);
+            return;
+        } else {
+            return;
         }
 
         contentTitle.setText(title);

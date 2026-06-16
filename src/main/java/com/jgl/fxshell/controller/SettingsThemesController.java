@@ -12,8 +12,11 @@ import java.net.URL;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ResourceBundle;
 
 public class SettingsThemesController {
+
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     @FXML
     private ListView<String> themeListView;
@@ -22,7 +25,7 @@ public class SettingsThemesController {
         AppConfig config = AppConfigManager.loadConfig();
         
         Map<String, String> themeNameMap = new HashMap<>();
-        themeNameMap.put("Light", AppConstants.THEME_LIGHT);
+        themeNameMap.put(BUNDLE.getString("settings.themes.light"), AppConstants.THEME_LIGHT);
         
         List<ThemeExtensionPoint> themePlugins = 
             AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
@@ -33,7 +36,7 @@ public class SettingsThemesController {
 
         themeListView.getItems().addAll(themeNameMap.keySet());
         
-        String currentThemeName = "Light";
+        String currentThemeName = BUNDLE.getString("settings.themes.light");
         for (Map.Entry<String, String> entry : themeNameMap.entrySet()) {
             if (entry.getValue().equals(config.getTheme())) {
                 currentThemeName = entry.getKey();
