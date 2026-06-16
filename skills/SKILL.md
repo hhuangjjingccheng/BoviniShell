@@ -216,4 +216,4 @@ print("FQN replacement complete.")
 
 4. **语言包插件化扩展 (Language Plugins)**：
    - 本项目通过 PF4J 实现了多语言的插件化。如果要新增语言（例如德语、法语），**不要修改核心代码**。
-   - 请创建一个独立的 PF4J 插件，实现 `com.jgl.fxshell.plugin.i18n.LanguageExtensionPoint` 接口，并提供该语言的 `ResourceBundle`。主程序会自动拦截并在全系统优先渲染该插件的词条。
+   - 请创建一个独立的 PF4J 插件，实现 `com.jgl.fxshell.i18n.LanguageExtensionPoint` 接口，并提供该语言的 `ResourceBundle`。主程序会自动拦截并在全系统优先渲染该插件的词条。

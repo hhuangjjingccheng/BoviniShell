@@ -1,7 +1,7 @@
 package com.jgl.fxshell.utils;
 
 import com.jgl.fxshell.core.AppContext;
-import com.jgl.fxshell.plugin.i18n.LanguageExtensionPoint;
+import com.jgl.fxshell.i18n.LanguageExtensionPoint;
 
 import java.util.Enumeration;
 import java.util.List;

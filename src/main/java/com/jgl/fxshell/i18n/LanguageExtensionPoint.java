@@ -1,4 +1,4 @@
-package com.jgl.fxshell.plugin.i18n;
+package com.jgl.fxshell.i18n;
 
 import org.pf4j.ExtensionPoint;
 import java.util.ResourceBundle;
