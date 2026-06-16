@@ -1,15 +1,14 @@
 package com.jgl.fxshell.controller;
-import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
-import com.jgl.fxshell.core.event.SendCommandEvent;
-import com.jgl.fxshell.core.EventBusManager;
-
 
 import com.jgl.fxshell.components.ExpandableSearchBox;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.SendCommandEvent;
+import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.model.CommandCategory;
 import com.jgl.fxshell.model.CommandItem;
-import com.jgl.fxshell.ssh.JediTerminalWidget;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.collections.FXCollections;
@@ -33,7 +32,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import com.jgl.fxshell.config.I18nKeys;
 import java.util.Optional;
 
 /**
@@ -342,7 +340,7 @@ public class CommandEditorController {
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
             Node shellIcon = SvgUtils.createSvgIconNode(
-                    SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 14.0);
+                    SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 22);
             cmdBtn.setGraphic(shellIcon);
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);

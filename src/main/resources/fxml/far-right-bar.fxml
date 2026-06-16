@@ -36,10 +36,7 @@
     <!-- 设置图标 -->
     <Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
         <VBox.margin>
-            <Insets bottom="20"/>
+            <Insets bottom="16"/>
         </VBox.margin>
-        <tooltip>
-            <Tooltip text="Settings &amp; Language"/>
-        </tooltip>
     </Button>
 </VBox>

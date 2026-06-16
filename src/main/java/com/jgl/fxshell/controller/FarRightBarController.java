@@ -1,8 +1,7 @@
 package com.jgl.fxshell.controller;
-import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
+
 import com.jgl.fxshell.core.EventBusManager;
-
-
+import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.plugin.keymanager.KeyManagerDialog;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
@@ -61,7 +60,7 @@ public class FarRightBarController {
 
         if (settingsBtn != null) {
             SvgUtils.SvgIconData settingsIconData = SvgUtils.parseSvg("/icon/setting.svg");
-            Node settingsIcon = SvgUtils.createSvgIconNode(settingsIconData, "#7a7a7a", 22);
+            Node settingsIcon = SvgUtils.createSvgIconNode(settingsIconData, "#546E7A", 22);
             settingsBtn.setGraphic(settingsIcon);
             settingsBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             settingsBtn.setMaxWidth(Double.MAX_VALUE);
@@ -70,11 +69,36 @@ public class FarRightBarController {
 
     /**
      * 执行 onSettingsClick 相关的操作逻辑。
+     * 直接弹出设置面板。
      */
     @FXML
     protected void onSettingsClick() {
-        if (mainController != null && mainController.getTopBarController() != null) {
-            mainController.getTopBarController().onSettingsClick();
+        try {
+            javafx.fxml.FXMLLoader loader = new javafx.fxml.FXMLLoader(getClass().getResource("/fxml/settings-dialog.fxml"));
+            loader.setResources(com.jgl.fxshell.utils.I18nUtils.getBundle());
+            javafx.scene.layout.BorderPane page = loader.load();
+            
+            javafx.stage.Stage dialogStage = new javafx.stage.Stage();
+            dialogStage.setTitle(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.INDEX_SETTINGS_TITLE));
+            dialogStage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            if (settingsBtn != null && settingsBtn.getScene() != null && settingsBtn.getScene().getWindow() != null) {
+                dialogStage.initOwner(settingsBtn.getScene().getWindow());
+            }
+            
+            javafx.scene.Scene scene = new javafx.scene.Scene(page);
+            dialogStage.setScene(scene);
+            
+            com.jgl.fxshell.controller.SettingsDialogController controller = loader.getController();
+            controller.init();
+            controller.selectMenu("System Settings"); // 默认选中系统设置
+            
+            dialogStage.showAndWait();
+            
+            if (mainController != null) {
+                mainController.refreshData();
+            }
+        } catch (java.io.IOException e) {
+            e.printStackTrace();
         }
     }
 

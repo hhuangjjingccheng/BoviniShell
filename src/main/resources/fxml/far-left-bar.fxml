@@ -33,8 +33,5 @@
         <VBox.margin>
             <Insets bottom="16"/>
         </VBox.margin>
-        <tooltip>
-            <javafx.scene.control.Tooltip text="Scripts / Macros" />
-        </tooltip>
     </ToggleButton>
 </VBox>
