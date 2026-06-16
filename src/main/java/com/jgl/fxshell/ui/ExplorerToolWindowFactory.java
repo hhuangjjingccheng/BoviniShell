@@ -1,4 +1,7 @@
 package com.jgl.fxshell.ui;
+import java.util.ResourceBundle;
+import com.jgl.fxshell.config.AppConstants;
+
 
 import com.jgl.fxshell.controller.ExplorerPanelController;
 import javafx.fxml.FXMLLoader;
@@ -19,7 +22,7 @@ public class ExplorerToolWindowFactory implements ToolWindowFactory {
                 if (component == null) {
                     try {
                         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/explorer-panel.fxml"));
-                        loader.setResources(java.util.ResourceBundle.getBundle(com.jgl.fxshell.config.AppConstants.RESOURCE_BUNDLE_NAME));
+                        loader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
                         component = loader.load();
                         controller = loader.getController();
                         controller.init();

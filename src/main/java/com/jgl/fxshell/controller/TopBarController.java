@@ -1,4 +1,7 @@
 package com.jgl.fxshell.controller;
+import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
+import com.jgl.fxshell.core.EventBusManager;
+
 
 import com.jgl.fxshell.MobaxtermFXApplication;
 import com.jgl.fxshell.config.*;
@@ -162,8 +165,8 @@ public class TopBarController {
             projectDropdown.setGraphic(newBadge);
 
             mainController.switchFolder(folder);
-            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ShowExplorerViewEvent(
-                com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SESSIONS));
+            EventBusManager.post(new ShowExplorerViewEvent(
+                ShowExplorerViewEvent.ViewType.SESSIONS));
         });
         return folderItem;
     }

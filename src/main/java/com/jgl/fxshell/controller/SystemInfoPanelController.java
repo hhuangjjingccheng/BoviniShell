@@ -1,4 +1,7 @@
 package com.jgl.fxshell.controller;
+import com.jgl.fxshell.core.event.SessionSwitchedEvent;
+import com.jgl.fxshell.core.EventBusManager;
+
 
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.ssh.SshService;
@@ -125,7 +128,7 @@ public class SystemInfoPanelController {
      * 初始化系统信息面板，设置进程表格的列工厂及右键菜单等初始状态。
      */
     public void init() {
-        com.jgl.fxshell.core.EventBusManager.register(this);
+        EventBusManager.register(this);
         pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
         memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
@@ -213,7 +216,7 @@ public class SystemInfoPanelController {
 
     public void onShow() {
         isVisible = true;
-        com.jgl.fxshell.core.event.SessionSwitchedEvent lastEvent = com.jgl.fxshell.core.event.SessionSwitchedEvent.getLastEvent();
+        SessionSwitchedEvent lastEvent = SessionSwitchedEvent.getLastEvent();
         if (lastEvent != null) {
             this.currentSshService = lastEvent.getSshService();
             this.currentIp = lastEvent.getIp();
@@ -227,7 +230,7 @@ public class SystemInfoPanelController {
     }
 
     @com.google.common.eventbus.Subscribe
-    public void onSessionSwitched(com.jgl.fxshell.core.event.SessionSwitchedEvent event) {
+    public void onSessionSwitched(SessionSwitchedEvent event) {
         this.currentSshService = event.getSshService();
         this.currentIp = event.getIp();
         if (isVisible) {

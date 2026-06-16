@@ -1,4 +1,8 @@
 package com.jgl.fxshell.controller;
+import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
+import com.jgl.fxshell.core.event.SendCommandEvent;
+import com.jgl.fxshell.core.EventBusManager;
+
 
 import com.jgl.fxshell.components.ExpandableSearchBox;
 import com.jgl.fxshell.config.AppConfig;
@@ -490,8 +494,8 @@ public class CommandEditorController {
      * @param command 要发送执行的命令
      */
     private void sendToActiveTerminal(String command) {
-        com.jgl.fxshell.core.EventBusManager.post(
-            new com.jgl.fxshell.core.event.SendCommandEvent(command, com.jgl.fxshell.core.event.SendCommandEvent.Target.CURRENT_SESSION)
+        EventBusManager.post(
+            new SendCommandEvent(command, SendCommandEvent.Target.CURRENT_SESSION)
         );
     }
 
@@ -500,8 +504,8 @@ public class CommandEditorController {
      * @param command 广播执行的命令
      */
     private void sendToAllTerminals(String command) {
-        com.jgl.fxshell.core.EventBusManager.post(
-            new com.jgl.fxshell.core.event.SendCommandEvent(command, com.jgl.fxshell.core.event.SendCommandEvent.Target.ALL_SESSIONS)
+        EventBusManager.post(
+            new SendCommandEvent(command, SendCommandEvent.Target.ALL_SESSIONS)
         );
     }
 
@@ -535,7 +539,7 @@ public class CommandEditorController {
     public void setCommandEditorVisible(boolean visible) {
         // Just post a ToggleToolWindowEvent if we want to hide it
         if (!visible) {
-            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("CommandEditor"));
+            EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
         }
     }
 

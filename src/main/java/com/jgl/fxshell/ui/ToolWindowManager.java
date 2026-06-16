@@ -1,4 +1,9 @@
 package com.jgl.fxshell.ui;
+import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
+import com.jgl.fxshell.core.EventBusManager;
+import javafx.scene.control.SplitPane;
+import java.util.ArrayList;
+
 
 import com.google.inject.Singleton;
 import javafx.scene.Node;
@@ -19,13 +24,13 @@ public class ToolWindowManager {
     private Pane rightAnchor;
     private Pane bottomAnchor;
     
-    private javafx.scene.control.SplitPane leftAnchorParent;
-    private javafx.scene.control.SplitPane rightAnchorParent;
-    private javafx.scene.control.SplitPane bottomAnchorParent;
+    private SplitPane leftAnchorParent;
+    private SplitPane rightAnchorParent;
+    private SplitPane bottomAnchorParent;
 
-    public void setAnchors(Pane left, javafx.scene.control.SplitPane leftParent, 
-                           Pane right, javafx.scene.control.SplitPane rightParent, 
-                           Pane bottom, javafx.scene.control.SplitPane bottomParent) {
+    public void setAnchors(Pane left, SplitPane leftParent, 
+                           Pane right, SplitPane rightParent, 
+                           Pane bottom, SplitPane bottomParent) {
         this.leftAnchor = left;
         this.rightAnchor = right;
         this.bottomAnchor = bottom;
@@ -34,11 +39,11 @@ public class ToolWindowManager {
         this.rightAnchorParent = rightParent;
         this.bottomAnchorParent = bottomParent;
         
-        com.jgl.fxshell.core.EventBusManager.register(this);
+        EventBusManager.register(this);
     }
 
     @com.google.common.eventbus.Subscribe
-    public void onToggleToolWindow(com.jgl.fxshell.core.event.ToggleToolWindowEvent event) {
+    public void onToggleToolWindow(ToggleToolWindowEvent event) {
         toggleToolWindow(event.getToolWindowId());
     }
 
@@ -64,7 +69,7 @@ public class ToolWindowManager {
         Pane targetAnchor = getAnchorPane(factory.getAnchor());
         
         // Hide other windows on the same anchor
-        for (String otherId : new java.util.ArrayList<>(factories.keySet())) {
+        for (String otherId : new ArrayList<>(factories.keySet())) {
             if (!otherId.equals(id)) {
                 ToolWindowFactory otherFactory = factories.get(otherId);
                 if (otherFactory.getAnchor() == factory.getAnchor() && isVisible(otherId)) {
@@ -79,7 +84,7 @@ public class ToolWindowManager {
                 targetAnchor.getChildren().add(component);
                 window.onShow();
                 
-                javafx.scene.control.SplitPane parent = getAnchorParent(factory.getAnchor());
+                SplitPane parent = getAnchorParent(factory.getAnchor());
                 if (parent != null) {
                     if (!parent.getItems().contains(targetAnchor)) {
                         if (factory.getAnchor() == ToolWindowAnchor.LEFT) {
@@ -111,7 +116,7 @@ public class ToolWindowManager {
             targetAnchor.getChildren().remove(window.getComponent());
             window.onHide();
             if (targetAnchor.getChildren().isEmpty()) {
-                javafx.scene.control.SplitPane parent = getAnchorParent(factory.getAnchor());
+                SplitPane parent = getAnchorParent(factory.getAnchor());
                 if (parent != null) {
                     parent.getItems().remove(targetAnchor);
                 }
@@ -146,7 +151,7 @@ public class ToolWindowManager {
         }
     }
 
-    private javafx.scene.control.SplitPane getAnchorParent(ToolWindowAnchor anchor) {
+    private SplitPane getAnchorParent(ToolWindowAnchor anchor) {
         switch (anchor) {
             case LEFT: return leftAnchorParent;
             case RIGHT: return rightAnchorParent;

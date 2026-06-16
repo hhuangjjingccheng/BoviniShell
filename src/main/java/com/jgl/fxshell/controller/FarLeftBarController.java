@@ -1,4 +1,10 @@
 package com.jgl.fxshell.controller;
+import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
+import com.jgl.fxshell.core.AppContext;
+import com.jgl.fxshell.ui.ToolWindowManager;
+
 
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.utils.SvgUtils;
@@ -71,10 +77,10 @@ public class FarLeftBarController {
      */
     @FXML
     protected void showSessionExplorer() {
-        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ShowExplorerViewEvent(
-            com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SESSIONS));
+        EventBusManager.post(new ShowExplorerViewEvent(
+            ShowExplorerViewEvent.ViewType.SESSIONS));
         
-        com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class)
+        AppContext.getService(ToolWindowManager.class)
             .showToolWindow("Explorer");
     }
 
@@ -83,7 +89,7 @@ public class FarLeftBarController {
      */
     @FXML
     protected void toggleCommandEditor() {
-        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("CommandEditor"));
+        EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
 }

@@ -1,4 +1,6 @@
 package com.jgl.fxshell.config;
+import java.io.File;
+
 
 /**
  * 全局应用常量类
@@ -28,7 +30,7 @@ public class AppConstants {
     public static final String THEME_DARK = "dark";
     
     /** 应用数据存放的根目录：~/.fxshell */
-    public static final String APP_DATA_DIR = System.getProperty("user.home") + java.io.File.separator + ".fxshell";
+    public static final String APP_DATA_DIR = System.getProperty("user.home") + File.separator + ".fxshell";
     
     // 私有化构造方法，防止被实例化
     /**

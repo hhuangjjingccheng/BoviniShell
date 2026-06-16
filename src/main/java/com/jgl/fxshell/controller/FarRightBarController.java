@@ -1,4 +1,7 @@
 package com.jgl.fxshell.controller;
+import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
+import com.jgl.fxshell.core.EventBusManager;
+
 
 import com.jgl.fxshell.plugin.keymanager.KeyManagerDialog;
 import com.jgl.fxshell.utils.SvgUtils;
@@ -86,7 +89,7 @@ public class FarRightBarController {
 
     @FXML
     protected void openNotice() {
-        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("Notification"));
+        EventBusManager.post(new ToggleToolWindowEvent("Notification"));
     }
 
     /**
@@ -94,6 +97,6 @@ public class FarRightBarController {
      */
     @FXML
     protected void openSystemInfo() {
-        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("SystemInfo"));
+        EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
     }
 }

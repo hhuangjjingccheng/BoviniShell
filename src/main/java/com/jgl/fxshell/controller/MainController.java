@@ -1,4 +1,8 @@
 package com.jgl.fxshell.controller;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.ui.ToolWindowManager;
+import com.jgl.fxshell.core.event.FolderSwitchedEvent;
+
 
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
@@ -55,7 +59,7 @@ public class MainController {
         sidebarToggleGroup = new ToggleGroup();
         
         // Initialize ToolWindowManager from AppContext
-        toolWindowManager = com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class);
+        toolWindowManager = AppContext.getService(ToolWindowManager.class);
         toolWindowManager.setAnchors(leftAnchor, mainSplitPane, 
                                      rightAnchor, horizontalSplitPane, 
                                      bottomAnchor, verticalSplitPane);
@@ -107,7 +111,7 @@ public class MainController {
         if (folderTabBarController != null) {
             folderTabBarController.updateTabs(AppConstants.DEFAULT_FOLDER);
         }
-        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.FolderSwitchedEvent(AppConstants.DEFAULT_FOLDER));
+        EventBusManager.post(new FolderSwitchedEvent(AppConstants.DEFAULT_FOLDER));
     }
 
     public void switchFolder(String folderName) {
@@ -120,7 +124,7 @@ public class MainController {
         if (topBarController != null) {
             topBarController.updateProjectDropdown(folderName);
         }
-        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.FolderSwitchedEvent(folderName));
+        EventBusManager.post(new FolderSwitchedEvent(folderName));
     }
 
     public void closeFolderIfEmpty(String folderName) {
