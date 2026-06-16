@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+
+<ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.MoreMenuController">
+    <items>
+        <MenuItem fx:id="updateItem" text="Download MobaXtermFX 1.0.1" style="-fx-background-color: #365880; -fx-text-fill: white; -fx-font-weight: bold;" onAction="#onUpdateClick"/>
+        <SeparatorMenuItem />
+        <MenuItem text="Settings..." onAction="#onSettingsClick"/>
+        <MenuItem text="Plugins..." onAction="#onPluginsClick"/>
+        <SeparatorMenuItem />
+        <MenuItem text="Theme..." onAction="#onThemeClick"/>
+        <MenuItem text="Keymap..." onAction="#onKeymapClick"/>
+    </items>
+</ContextMenu>

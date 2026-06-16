@@ -23,6 +23,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
+import javafx.geometry.Side;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -241,163 +242,24 @@ public class TopBarController {
      */
     @FXML
     public void onSettingsClick() {
-        Dialog<String[]> dialog = new Dialog<>();
-        dialog.setTitle(BUNDLE.getString("index.settings.title"));
-        dialog.setHeaderText(BUNDLE.getString("index.settings.header"));
-
-        ButtonType saveButtonType = new ButtonType(BUNDLE.getString("index.settings.btn.save"), ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(saveButtonType, ButtonType.CANCEL);
-
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-        grid.setPadding(new Insets(20, 150, 10, 10));
-
-        String zhLang = BUNDLE.getString("index.settings.lang.zh");
-        String enLang = BUNDLE.getString("index.settings.lang.en");
-
-        ComboBox<String> langComboBox = new ComboBox<>();
-        langComboBox.getItems().addAll(zhLang, enLang);
-        
-        AppConfig config = AppConfigManager.loadConfig();
-        if (AppConstants.LANG_EN_US.equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
-            langComboBox.getSelectionModel().select(enLang);
-        } else {
-            langComboBox.getSelectionModel().select(zhLang);
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/more-menu.fxml"));
+            loader.setResources(BUNDLE);
+            ContextMenu contextMenu = loader.load();
+            
+            MoreMenuController controller = loader.getController();
+            if (projectDropdown.getScene() != null && projectDropdown.getScene().getWindow() != null) {
+                controller.setOwnerWindow(projectDropdown.getScene().getWindow());
+            }
+            if (mainController != null) {
+                controller.setOnSettingsClosedCallback(() -> mainController.refreshData());
+            }
+            
+            if (moreBtn != null) {
+                contextMenu.show(moreBtn, Side.BOTTOM, 0, 0);
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
         }
-
-        Map<String, String> themeNameMap = new HashMap<>();
-        themeNameMap.put("Light", AppConstants.THEME_LIGHT);
-        
-        List<ThemeExtensionPoint> themePlugins = 
-            AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
-        
-        for (ThemeExtensionPoint tp : themePlugins) {
-            themeNameMap.put(tp.getThemeName(), tp.getThemeId());
-        }
-
-        ComboBox<String> themeComboBox = new ComboBox<>();
-        themeComboBox.getItems().addAll(themeNameMap.keySet());
-        
-        String currentThemeName = "Light";
-        for (Map.Entry<String, String> entry : themeNameMap.entrySet()) {
-            if (entry.getValue().equals(config.getTheme())) {
-                currentThemeName = entry.getKey();
-                break;
-            }
-        }
-        themeComboBox.getSelectionModel().select(currentThemeName);
-
-        grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);
-        grid.add(langComboBox, 1, 0);
-        grid.add(new Label("Theme:"), 0, 1);
-        grid.add(themeComboBox, 1, 1);
-
-        dialog.getDialogPane().setContent(grid);
-
-        dialog.setResultConverter(dialogButton -> {
-            if (dialogButton == saveButtonType) {
-                return new String[]{langComboBox.getValue(), themeComboBox.getValue()};
-            }
-            return null;
-        });
-
-        Optional<String[]> result = dialog.showAndWait();
-        result.ifPresent(arr -> {
-            String lang = arr[0];
-            String theme = arr[1];
-            
-            String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
-            String newThemeId = themeNameMap.get(theme);
-            if (newThemeId == null) {
-                newThemeId = AppConstants.THEME_LIGHT;
-            }
-            
-            boolean configChanged = false;
-            boolean langChanged = false;
-            
-            if (!newLang.equals(config.getLanguage())) {
-                config.setLanguage(newLang);
-                langChanged = true;
-                configChanged = true;
-            }
-            
-            if (!newThemeId.equals(config.getTheme())) {
-                config.setTheme(newThemeId);
-                configChanged = true;
-                
-                // 实时无缝切换主题
-                Scene scene = projectDropdown.getScene();
-                if (scene != null) {
-                    // 先移除所有已知的插件主题 CSS
-                    for (ThemeExtensionPoint tp : themePlugins) {
-                        URL url = tp.getStylesheetUrl();
-                        if (url != null) {
-                            scene.getStylesheets().remove(url.toExternalForm());
-                        }
-                    }
-                    
-                    // 添加新选中的主题 CSS
-                    for (ThemeExtensionPoint tp : themePlugins) {
-                        if (tp.getThemeId().equals(newThemeId)) {
-                            URL url = tp.getStylesheetUrl();
-                            if (url != null) {
-                                scene.getStylesheets().add(url.toExternalForm());
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-            
-            if (configChanged) {
-                AppConfigManager.saveConfig(config);
-            }
-            
-            if (langChanged) {
-                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                alert.setTitle(BUNDLE.getString("index.settings.title"));
-                alert.setHeaderText(null);
-                List<SessionConfig> activeSessions = mainController.getTerminalAreaController().getActiveSessionsSnapshot();
-                if (!activeSessions.isEmpty()) {
-                    alert.setContentText("There are active SSH sessions. Restarting will temporarily disconnect and reconnect them.\n当前有活跃的 SSH 终端，重启将导致它们暂时断开并重新连接，是否继续？");
-                } else {
-                    alert.setContentText(BUNDLE.getString("index.settings.msg.restart"));
-                }
-                
-                ButtonType restartNowBtn = new ButtonType(BUNDLE.getString("index.settings.btn.restart_now"), ButtonBar.ButtonData.OK_DONE);
-                ButtonType laterBtn = new ButtonType(BUNDLE.getString("index.settings.btn.later"), ButtonBar.ButtonData.CANCEL_CLOSE);
-                alert.getButtonTypes().setAll(restartNowBtn, laterBtn);
-                
-                Optional<ButtonType> alertResult = alert.showAndWait();
-                if (alertResult.isPresent() && alertResult.get() == restartNowBtn) {
-                    if (!activeSessions.isEmpty()) {
-                        config.setActiveSessions(activeSessions);
-                        AppConfigManager.saveConfig(config);
-                    }
-
-                    if (AppConstants.LANG_EN_US.equals(newLang) || "en".equals(newLang)) {
-                        Locale.setDefault(Locale.of("en", "US"));
-                    } else {
-                        Locale.setDefault(Locale.of("zh", "CN"));
-                    }
-                    ResourceBundle.clearCache();
-                    
-                    try {
-                        TabPane terminalTabPane = mainController.getTerminalAreaController().getTerminalTabPane();
-                        for (Tab t : terminalTabPane.getTabs()) {
-                            Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                        }
-                        terminalTabPane.getTabs().clear();
-                        
-                        Scene scene = MobaxtermFXApplication.createMainScene();
-                        Stage stage = (Stage) projectDropdown.getScene().getWindow();
-                        stage.setScene(scene);
-                    } catch (Exception ex) {
-                        ex.printStackTrace();
-                    }
-                }
-            }
-        });
     }
 }
