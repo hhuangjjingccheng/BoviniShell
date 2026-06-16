@@ -27,6 +27,9 @@ public class AppConstants {
     /** 暗色主题标识 */
     public static final String THEME_DARK = "dark";
     
+    /** 应用数据存放的根目录：~/.fxshell */
+    public static final String APP_DATA_DIR = System.getProperty("user.home") + java.io.File.separator + ".fxshell";
+    
     // 私有化构造方法，防止被实例化
     /**
      * 构造一个新的 AppConstants 实例。*/

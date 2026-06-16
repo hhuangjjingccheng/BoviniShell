@@ -61,7 +61,7 @@ public class MobaxtermFXApplication extends Application {
      * 检查配置文件是否存在，如果不存在则弹出首次启动的语言选择对话框。
      */
     private void handleFirstTimeLanguageSetup() {
-        File configFile = new File("app_config.json");
+        File configFile = new File(AppConfigManager.CONFIG_FILE);
         if (configFile.exists()) {
             return;
         }
@@ -75,6 +75,7 @@ public class MobaxtermFXApplication extends Application {
 
         try {
             FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/language-dialog.fxml"));
+            fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault()));
             VBox dialogContent = fxmlLoader.load();
             
             @SuppressWarnings("unchecked")
