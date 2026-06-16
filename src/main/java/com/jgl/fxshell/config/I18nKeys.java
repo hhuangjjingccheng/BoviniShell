@@ -1,26 +1,11 @@
 package com.jgl.fxshell.config;
 
 /**
- * Auto-generated i18n keys from messages.properties.
- * DO NOT EDIT DIRECTLY. Run sh/generate_i18n_keys.py to update.
+ * 基于 messages.properties 自动生成的多语言键值常量。
+ * 请勿直接手动编辑此文件。如有新增词条，请运行 sh/generate_i18n_keys.sh 重新生成。
  */
 public interface I18nKeys {
-    String CMD_DIALOG_ADD_CR = "cmd.dialog.add_cr";
-    String CMD_DIALOG_CANCEL = "cmd.dialog.cancel";
-    String CMD_DIALOG_COMMAND = "cmd.dialog.command";
-    String CMD_DIALOG_INSERT_PARAM = "cmd.dialog.insert_param";
-    String CMD_DIALOG_NAME = "cmd.dialog.name";
-    String CMD_DIALOG_OK = "cmd.dialog.ok";
-    String CMD_DIALOG_PARAM1 = "cmd.dialog.param1";
-    String CMD_DIALOG_PARAM1_VAL = "cmd.dialog.param1_val";
-    String CMD_DIALOG_PARAM2 = "cmd.dialog.param2";
-    String CMD_DIALOG_PARAM2_VAL = "cmd.dialog.param2_val";
-    String CMD_DIALOG_PARAM3 = "cmd.dialog.param3";
-    String CMD_DIALOG_PARAM3_VAL = "cmd.dialog.param3_val";
-    String CMD_DIALOG_PARAM4 = "cmd.dialog.param4";
-    String CMD_DIALOG_PARAM4_VAL = "cmd.dialog.param4_val";
-    String CMD_DIALOG_PARAM5 = "cmd.dialog.param5";
-    String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
+    String BUTTON_ADVANCED_SETTINGS = "button.advanced.settings";
     String CMDEDITOR_ADD_COMMAND = "cmdeditor.add_command";
     String CMDEDITOR_ADD_COMMAND_TITLE = "cmdeditor.add_command_title";
     String CMDEDITOR_ADD_CR = "cmdeditor.add_cr";
@@ -43,6 +28,22 @@ public interface I18nKeys {
     String CMDEDITOR_SEND_TO = "cmdeditor.send_to";
     String CMDEDITOR_TEST = "cmdeditor.test";
     String CMDEDITOR_TITLE = "cmdeditor.title";
+    String CMD_DIALOG_ADD_CR = "cmd.dialog.add_cr";
+    String CMD_DIALOG_CANCEL = "cmd.dialog.cancel";
+    String CMD_DIALOG_COMMAND = "cmd.dialog.command";
+    String CMD_DIALOG_INSERT_PARAM = "cmd.dialog.insert_param";
+    String CMD_DIALOG_NAME = "cmd.dialog.name";
+    String CMD_DIALOG_OK = "cmd.dialog.ok";
+    String CMD_DIALOG_PARAM1 = "cmd.dialog.param1";
+    String CMD_DIALOG_PARAM1_VAL = "cmd.dialog.param1_val";
+    String CMD_DIALOG_PARAM2 = "cmd.dialog.param2";
+    String CMD_DIALOG_PARAM2_VAL = "cmd.dialog.param2_val";
+    String CMD_DIALOG_PARAM3 = "cmd.dialog.param3";
+    String CMD_DIALOG_PARAM3_VAL = "cmd.dialog.param3_val";
+    String CMD_DIALOG_PARAM4 = "cmd.dialog.param4";
+    String CMD_DIALOG_PARAM4_VAL = "cmd.dialog.param4_val";
+    String CMD_DIALOG_PARAM5 = "cmd.dialog.param5";
+    String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
     String EXCEPTION_STACKTRACE_TITLE = "exception.stacktrace.title";
     String INDEX_DIALOG_BTN_BROWSE = "index.dialog.btn.browse";
     String INDEX_DIALOG_BTN_SAVE = "index.dialog.btn.save";
@@ -161,8 +162,8 @@ public interface I18nKeys {
     String SFTP_MENU_NEW_FOLDER = "sftp.menu.new_folder";
     String SFTP_MENU_PERMISSION = "sftp.menu.permission";
     String SFTP_MENU_RENAME = "sftp.menu.rename";
-    String SFTP_MSG_DOWNLOAD_FAIL_PREFIX = "sftp.msg.download_fail_prefix";
     String SFTP_MSG_DOWNLOAD_FAILED = "sftp.msg.download_failed";
+    String SFTP_MSG_DOWNLOAD_FAIL_PREFIX = "sftp.msg.download_fail_prefix";
     String SFTP_MSG_DOWNLOAD_SUCCESS = "sftp.msg.download_success";
     String SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX = "sftp.msg.download_success_prefix";
     String SFTP_MSG_INIT_FAILED = "sftp.msg.init_failed";
@@ -213,3 +214,4 @@ public interface I18nKeys {
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
 }
+
