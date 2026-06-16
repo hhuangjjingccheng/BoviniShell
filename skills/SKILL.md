@@ -190,22 +190,30 @@ print("FQN replacement complete.")
 
 ## 6. i18n Internationalization Guidelines (多语言国际化规范)
 
-为了保证 MobaXtermFX 具有良好的本地化扩展性，严禁在 UI 视图（如 `.fxml`）或控制器代码（如 `.java`）中硬编码直接展示给用户的文本内容（无论中英文）。
+为了保证 MobaXtermFX 具有企业级的本地化扩展性、编译期安全性以及零侵入的多语言插件支持能力，项目采用了**“强类型常量 + PF4J 插件化级联加载”**的底层架构。严禁在代码中写死魔法字符串或原生调用 `ResourceBundle`。
 
 ### Workflow
-1. **统一管理键值对**：所有的显示文本必须统一在 `src/main/resources/messages.properties` 和 `messages_zh_CN.properties` 中定义键值对。
+1. **魔法字符串与常量的统一管理**：
+   - 所有的显示文本必须先在 `src/main/resources/messages.properties` 及其相关语言包中定义。
+   - **禁止手写 Key**：严禁在 Java 代码里直接写类似 `"more.menu.update"` 的字符串。而是必须运行 `sh/generate_i18n_keys.py` 脚本，自动生成强类型的 `com.jgl.fxshell.config.I18nKeys` 常量。
+
 2. **FXML 中的使用**：
-   - 在 `.fxml` 文件中，必须使用 `%key` 语法进行文本绑定。
-   - 错误示例：`<Button text="设置" />` 或 `<TextField promptText="Search" />`。
-   - 正确示例：`<Button text="%settings.dialog.settings" />` 或 `<TextField promptText="%settings.search.prompt" />`。
-3. **Java 代码中的使用**：
-   - 在 Java 代码中动态生成的文本（如 `Alert` 提示框、动态挂载的 `TreeItem` 菜单），必须通过 `ResourceBundle` 加载。
+   - 在 `.fxml` 文件中，必须使用 `%key` 语法进行文本绑定。底层会自动通过 `I18nUtils.getBundle()` 解析。
+   - 正确示例：`<Button text="%settings.dialog.settings" />`
+
+3. **Java 代码中的强类型调用**：
+   - 在 Java 代码中动态生成的文本，必须统一通过 `I18nUtils.getString(I18nKeys.XXX)` 获取。它内置了防崩溃降级机制（Fallback）和插件级联加载能力。
+   - **严禁**：私自声明 `private static final ResourceBundle BUNDLE = ...;` 并调用 `BUNDLE.getString("key")`。
    - 正确示例：
      ```java
-     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+     import com.jgl.fxshell.utils.I18nUtils;
+     import com.jgl.fxshell.config.I18nKeys;
      
      // ...
      Alert alert = new Alert(Alert.AlertType.INFORMATION);
-     alert.setTitle(BUNDLE.getString("more.menu.update.check.title"));
+     alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));
      ```
-4. **状态匹配与比对**：如果业务逻辑需要依据 UI 文本状态进行跳转分支（如根据菜单名进行 `if` 判断），必须与 `BUNDLE.getString("key")` 的返回值进行比较，绝对禁止与写死的字符串直接 `equals()`，以防切换语言后逻辑断裂。
+
+4. **语言包插件化扩展 (Language Plugins)**：
+   - 本项目通过 PF4J 实现了多语言的插件化。如果要新增语言（例如德语、法语），**不要修改核心代码**。
+   - 请创建一个独立的 PF4J 插件，实现 `com.jgl.fxshell.plugin.i18n.LanguageExtensionPoint` 接口，并提供该语言的 `ResourceBundle`。主程序会自动拦截并在全系统优先渲染该插件的词条。
