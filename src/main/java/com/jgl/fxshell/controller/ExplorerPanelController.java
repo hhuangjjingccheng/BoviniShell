@@ -23,7 +23,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 
 import java.util.List;
-import java.util.ResourceBundle;
+import com.jgl.fxshell.utils.I18nUtils;
 
 /**
  * 左侧资源管理器控制器 (Explorer Panel)。
@@ -97,7 +97,7 @@ public class ExplorerPanelController {
      */
     public void loadFolder(String folderName) {
         String displayFolderName = AppConstants.DEFAULT_FOLDER.equals(folderName) ? 
-            ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME).getString("index.folder.default") : folderName;
+            I18nUtils.getBundle().getString("index.folder.default") : folderName;
         
         SessionConfig rootConfig = new SessionConfig();
         rootConfig.setName(displayFolderName);

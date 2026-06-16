@@ -16,6 +16,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.util.Duration;
 
+import com.jgl.fxshell.config.I18nKeys;
 import java.util.function.Consumer;
 
 /**
@@ -27,7 +28,7 @@ import java.util.function.Consumer;
  * <p>用法:
  * <pre>
  *   ExpandableSearchBox box = new ExpandableSearchBox();
- *   box.setPromptText(I18nUtils.getString("search.prompt"));
+ *   box.setPromptText(I18nUtils.getString(I18nKeys.SEARCH_PROMPT));
  *   box.setOnSearch(query -> doFilter(query));
  *   box.setOnCancel(() -> resetFilter());
  * </pre>
@@ -60,7 +61,7 @@ public class ExpandableSearchBox extends HBox {
     /**
      * 表示 promptText 的字段。
      */
-    private String promptText = I18nUtils.getString("search.prompt");
+    private String promptText = I18nUtils.getString(I18nKeys.SEARCH_PROMPT);
     /**
      * 表示 alwaysExpanded 的字段。
      */
@@ -121,9 +122,9 @@ public class ExpandableSearchBox extends HBox {
         // 在 macOS 的“浮动弹窗”拼音输入法中：
         //   • 击键 "c","s"… 作为普通 ASCII 被提交到 TextField 中
         //   • 触发 InputMethodEvent，composed=["cs"] → 我们记录开始位置
-        //   • 当用户选择一个候选词时，composed=[] + committed=I18nUtils.getString("search.test")
-        //   • JavaFX 附加 I18nUtils.getString("search.test") → TextField = I18nUtils.getString("search.test2")
-        //   • Platform.runLater 剥离 ASCII 前缀 → TextField = I18nUtils.getString("search.test")
+        //   • 当用户选择一个候选词时，composed=[] + committed=I18nUtils.getString(I18nKeys.SEARCH_TEST)
+        //   • JavaFX 附加 I18nUtils.getString(I18nKeys.SEARCH_TEST) → TextField = I18nUtils.getString(I18nKeys.SEARCH_TEST2)
+        //   • Platform.runLater 剥离 ASCII 前缀 → TextField = I18nUtils.getString(I18nKeys.SEARCH_TEST)
         searchField.addEventFilter(InputMethodEvent.INPUT_METHOD_TEXT_CHANGED, event -> {
             if (!event.getComposed().isEmpty()) {
                 // 正在组合输入法文本

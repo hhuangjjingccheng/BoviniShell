@@ -21,10 +21,10 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ResourceBundle;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import com.jgl.fxshell.config.I18nKeys;
 import java.util.stream.Collectors;
 
 /**
@@ -102,7 +102,6 @@ public class SystemInfoPanelController {
     /**
      * 表示 BUNDLE 的字段。
      */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     /**
      * 表示 systemInfoScript 的字段。
      */
@@ -140,16 +139,16 @@ public class SystemInfoPanelController {
 
         // 添加右键菜单：结束进程
         ContextMenu contextMenu = new ContextMenu();
-        MenuItem killItem = new MenuItem(BUNDLE.getString("sysinfo.menu.kill_process"));
+        MenuItem killItem = new MenuItem(I18nUtils.getString(I18nKeys.SYSINFO_MENU_KILL_PROCESS));
         killItem.setOnAction(e -> {
             ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
             if (selected != null && currentSshService != null) {
                 // 弹出二次确认框
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                alert.setTitle(BUNDLE.getString("sysinfo.alert.kill.title"));
-                alert.setHeaderText(BUNDLE.getString("sysinfo.alert.kill.header"));
-                alert.setContentText(BUNDLE.getString("sysinfo.alert.kill.content.pid") + " " + selected.getPid() + "\n" +
-                                     BUNDLE.getString("sysinfo.alert.kill.content.cmd") + " " + selected.getCmd());
+                alert.setTitle(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_TITLE));
+                alert.setHeaderText(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_HEADER));
+                alert.setContentText(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_CONTENT_PID) + " " + selected.getPid() + "\n" +
+                                     I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_CONTENT_CMD) + " " + selected.getCmd());
                 
                 alert.showAndWait().ifPresent(response -> {
                     if (response == ButtonType.OK) {
@@ -406,9 +405,9 @@ public class SystemInfoPanelController {
         long days = sec / 86400;
         long hours = (sec % 86400) / 3600;
         long mins = ((sec % 86400) % 3600) / 60;
-        if (days > 0) return days + I18nUtils.getString("sysinfo.days") + " " + hours + I18nUtils.getString("sysinfo.hours");
-        if (hours > 0) return hours + I18nUtils.getString("sysinfo.hours") + " " + mins + I18nUtils.getString("sysinfo.minutes");
-        return mins + I18nUtils.getString("sysinfo.minutes");
+        if (days > 0) return days + I18nUtils.getString(I18nKeys.SYSINFO_DAYS) + " " + hours + I18nUtils.getString(I18nKeys.SYSINFO_HOURS);
+        if (hours > 0) return hours + I18nUtils.getString(I18nKeys.SYSINFO_HOURS) + " " + mins + I18nUtils.getString(I18nKeys.SYSINFO_MINUTES);
+        return mins + I18nUtils.getString(I18nKeys.SYSINFO_MINUTES);
     }
 
     /**

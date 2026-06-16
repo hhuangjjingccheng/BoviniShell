@@ -29,9 +29,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import com.jgl.fxshell.config.I18nKeys;
 import java.util.function.Consumer;
 
 /**
@@ -85,7 +85,6 @@ public class SftpBrowserWidget extends VBox {
     /**
      * 表示 BUNDLE 的字段。
      */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     // 串行化所有 SFTP 操作的单线程池，防止 MINA Sshd 抛出 WritePendingException
     /**
@@ -154,7 +153,7 @@ public class SftpBrowserWidget extends VBox {
             FXMLLoader fxmlLoader = new FXMLLoader(fxmlUrl);
             fxmlLoader.setRoot(this);         // 根节点设置为本实例本身 (VBox)
             fxmlLoader.setController(this);   // 控制器指向本类，开启属性注入
-            fxmlLoader.setResources(BUNDLE);  // 传入国际化绑定以支持形如 text="%key" 的赋值
+            fxmlLoader.setResources(I18nUtils.getBundle());  // 传入国际化绑定以支持形如 text="%key" 的赋值
             fxmlLoader.load();
         } catch (IOException e) {
             throw new RuntimeException("Failed to load SftpBrowserWidget.fxml", e);
@@ -166,10 +165,10 @@ public class SftpBrowserWidget extends VBox {
                 sftpClient = sshService.createSftpClient();
                 loadDirectory(currentPath);
             } catch (Exception e) {
-                fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.init_failed") + e.getMessage()));
+                fileTable.setPlaceholder(new Label(I18nUtils.getString(I18nKeys.SFTP_MSG_INIT_FAILED) + e.getMessage()));
             }
         } else {
-            fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.no_ssh")));
+            fileTable.setPlaceholder(new Label(I18nUtils.getString(I18nKeys.SFTP_MSG_NO_SSH)));
         }
     }
 
@@ -243,7 +242,7 @@ public class SftpBrowserWidget extends VBox {
         // 格式化文件类型
         typeCol.setCellValueFactory(cd -> {
             boolean isDir = cd.getValue().getAttributes().isDirectory();
-            return new SimpleStringProperty(isDir ? I18nUtils.getString("sftp.type.folder") : I18nUtils.getString("sftp.type.file"));
+            return new SimpleStringProperty(isDir ? I18nUtils.getString(I18nKeys.SFTP_TYPE_FOLDER) : I18nUtils.getString(I18nKeys.SFTP_TYPE_FILE));
         });
 
         // 格式化文件大小：自动转换为合理的单位(KB, MB, GB...)
@@ -376,18 +375,18 @@ public class SftpBrowserWidget extends VBox {
         // 新建文件夹操作
         newFolderItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
-            dialog.setTitle(BUNDLE.getString("sftp.menu.new_folder"));
+            dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER));
             dialog.setHeaderText(null);
-            dialog.setContentText(BUNDLE.getString("sftp.dialog.new_folder"));
+            dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FOLDER));
             dialog.showAndWait().ifPresent(this::createFolder);
         });
 
         // 新建文件操作
         newFileItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
-            dialog.setTitle(BUNDLE.getString("sftp.menu.new_file"));
+            dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE));
             dialog.setHeaderText(null);
-            dialog.setContentText(BUNDLE.getString("sftp.dialog.new_file"));
+            dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FILE));
             dialog.showAndWait().ifPresent(this::createFile);
         });
 
@@ -396,7 +395,7 @@ public class SftpBrowserWidget extends VBox {
             SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
             if (selected != null && !selected.getAttributes().isDirectory()) {
                 DirectoryChooser chooser = new DirectoryChooser();
-                chooser.setTitle(BUNDLE.getString("sftp.dialog.save_dir"));
+                chooser.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_SAVE_DIR));
                 File dir = chooser.showDialog(this.getScene().getWindow());
                 if (dir != null) {
                     downloadFile(selected.getFilename(), dir);
@@ -418,9 +417,9 @@ public class SftpBrowserWidget extends VBox {
             if (selected != null) {
                 // 回显当前的文件名以方便局部修改
                 TextInputDialog dialog = new TextInputDialog(selected.getFilename());
-                dialog.setTitle(BUNDLE.getString("sftp.menu.rename"));
+                dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_RENAME));
                 dialog.setHeaderText(null);
-                dialog.setContentText(BUNDLE.getString("sftp.dialog.rename"));
+                dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_RENAME));
                 dialog.showAndWait().ifPresent(newName -> renameFile(selected.getFilename(), newName));
             }
         });
@@ -433,9 +432,9 @@ public class SftpBrowserWidget extends VBox {
                 int perms = selected.getAttributes().getPermissions() & 0777;
                 String octal = Integer.toOctalString(perms);
                 TextInputDialog dialog = new TextInputDialog(octal);
-                dialog.setTitle(BUNDLE.getString("sftp.menu.permission"));
+                dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_PERMISSION));
                 dialog.setHeaderText(null);
-                dialog.setContentText(BUNDLE.getString("sftp.dialog.permission"));
+                dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERMISSION));
                 dialog.showAndWait().ifPresent(newPermsStr -> changePermissions(selected.getFilename(), newPermsStr));
             }
         });
@@ -492,7 +491,7 @@ public class SftpBrowserWidget extends VBox {
                 }
                 Platform.runLater(() -> loadDirectory(currentPath)); 
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.upload_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage()));
             }
         });
     }
@@ -514,9 +513,9 @@ public class SftpBrowserWidget extends VBox {
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
                 }
-                Platform.runLater(() -> System.out.println(BUNDLE.getString("sftp.msg.download_success") + localFile.getAbsolutePath()));
+                Platform.runLater(() -> System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS) + localFile.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.download_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAILED) + e.getMessage()));
             }
         });
     }
@@ -549,7 +548,7 @@ public class SftpBrowserWidget extends VBox {
                     }
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.read_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_READ_FAILED) + e.getMessage()));
             }
         });
     }
@@ -564,7 +563,7 @@ public class SftpBrowserWidget extends VBox {
             try (OutputStream out = sftpClient.write(remotePath)) {
                 out.write(content.getBytes("UTF-8"));
                 out.flush();
-                Platform.runLater(() -> System.out.println(BUNDLE.getString("sftp.msg.save_success") + remotePath));
+                Platform.runLater(() -> System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath));
             } catch (Exception e) {
                 throw new AppException(ErrorCode.SFTP_TRANSFER_ERROR, "Failed to upload file", e);
             }
@@ -612,7 +611,7 @@ public class SftpBrowserWidget extends VBox {
                 });
             } catch (IOException e) {
                 Platform.runLater(() -> {
-                    fileTable.setPlaceholder(new Label(BUNDLE.getString("sftp.msg.load_dir_failed") + e.getMessage()));
+                    fileTable.setPlaceholder(new Label(I18nUtils.getString(I18nKeys.SFTP_MSG_LOAD_DIR_FAILED) + e.getMessage()));
                 });
             }
         });
@@ -629,11 +628,11 @@ public class SftpBrowserWidget extends VBox {
                 String targetPath = currentPath + "/" + folderName;
                 sftpClient.mkdir(targetPath);
                 Platform.runLater(() -> {
-                    System.out.println(BUNDLE.getString("sftp.msg.op_success"));
+                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -650,11 +649,11 @@ public class SftpBrowserWidget extends VBox {
                 // 利用 sftpClient.write 获取一个空流立刻关闭即可创建出零字节的空白文件
                 sftpClient.write(targetPath).close();
                 Platform.runLater(() -> {
-                    System.out.println(BUNDLE.getString("sftp.msg.op_success"));
+                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -670,11 +669,11 @@ public class SftpBrowserWidget extends VBox {
             try {
                 sftpClient.rename(currentPath + "/" + oldName, currentPath + "/" + newName);
                 Platform.runLater(() -> {
-                    System.out.println(BUNDLE.getString("sftp.msg.op_success"));
+                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -695,11 +694,11 @@ public class SftpBrowserWidget extends VBox {
                 // 发送 setStat 指令覆盖权限
                 sftpClient.setStat(currentPath + "/" + fileName, attrs);
                 Platform.runLater(() -> {
-                    System.out.println(BUNDLE.getString("sftp.msg.op_success"));
+                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(BUNDLE.getString("sftp.msg.op_failed") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -765,7 +764,7 @@ public class SftpBrowserWidget extends VBox {
     public void uploadAction(Node anchor) {
         ContextMenu menu = new ContextMenu();
         
-        MenuItem fileItem = new MenuItem(I18nUtils.getString("sftp.upload_file"));
+        MenuItem fileItem = new MenuItem(I18nUtils.getString(I18nKeys.SFTP_UPLOAD_FILE));
         fileItem.setOnAction(e -> {
             FileChooser fc = new FileChooser();
             List<File> files = fc.showOpenMultipleDialog(this.getScene().getWindow());
@@ -776,7 +775,7 @@ public class SftpBrowserWidget extends VBox {
             }
         });
         
-        MenuItem dirItem = new MenuItem(I18nUtils.getString("sftp.upload_folder"));
+        MenuItem dirItem = new MenuItem(I18nUtils.getString(I18nKeys.SFTP_UPLOAD_FOLDER));
         dirItem.setOnAction(e -> {
             DirectoryChooser dc = new DirectoryChooser();
             File dir = dc.showDialog(this.getScene().getWindow());
@@ -862,9 +861,9 @@ public class SftpBrowserWidget extends VBox {
                         downloadFileSync(entry.getFilename(), currentPath, downloadDir);
                     }
                 }
-                Platform.runLater(() -> System.out.println(I18nUtils.getString("sftp.msg.download_success_prefix") + downloadDir.getAbsolutePath()));
+                Platform.runLater(() -> System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString("sftp.msg.download_fail_prefix") + e.getMessage()));
+                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
             }
         });
     }

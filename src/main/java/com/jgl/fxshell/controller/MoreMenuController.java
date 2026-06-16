@@ -11,11 +11,11 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.io.IOException;
-import java.util.ResourceBundle;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 
 public class MoreMenuController {
 
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     private Runnable onSettingsClosedCallback;
     private Window ownerWindow;
 
@@ -30,9 +30,9 @@ public class MoreMenuController {
     @FXML
     public void onUpdateClick() {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle(BUNDLE.getString("more.menu.update.check.title"));
+        alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));
         alert.setHeaderText(null);
-        alert.setContentText(BUNDLE.getString("more.menu.update.check.content"));
+        alert.setContentText(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_CONTENT));
         alert.showAndWait();
     }
 
@@ -59,11 +59,11 @@ public class MoreMenuController {
     private void openSettingsDialog(String targetMenu) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/settings-dialog.fxml"));
-            loader.setResources(BUNDLE);
+            loader.setResources(I18nUtils.getBundle());
             BorderPane page = loader.load();
             
             Stage dialogStage = new Stage();
-            dialogStage.setTitle(BUNDLE.getString("index.settings.title"));
+            dialogStage.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
             dialogStage.initModality(Modality.WINDOW_MODAL);
             if (ownerWindow != null) {
                 dialogStage.initOwner(ownerWindow);

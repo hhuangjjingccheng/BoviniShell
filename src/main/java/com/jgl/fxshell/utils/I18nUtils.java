@@ -6,15 +6,25 @@ import java.util.ResourceBundle;
 
 public class I18nUtils {
 
+    private static ResourceBundle mergedBundle;
+
     /**
-     * 根据全局设置的 Locale 获取资源。
-     * 由于 Locale 在应用启动时已经被 MobaxtermFXApplication.initializeConfigAndLocale() 设置过了，
-     * 所以这里直接调用 ResourceBundle.getBundle 即可获取对应语言包。
+     * 获取全局合并后的资源包（包含所有插件包的降级合并）
+     */
+    public static ResourceBundle getBundle() {
+        if (mergedBundle == null) {
+            ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+            mergedBundle = new MergedResourceBundle(defaultBundle);
+        }
+        return mergedBundle;
+    }
+
+    /**
+     * 获取国际化资源。优先从插件中加载，降级至原生 messages.properties。
      */
     public static String getString(String key) {
         try {
-            ResourceBundle bundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
-            return bundle.getString(key);
+            return getBundle().getString(key);
         } catch (MissingResourceException e) {
             // 当缺失国际化键值时，返回带有特殊标记的 key 作为 fallback，以便于发现
             return "!" + key + "!";

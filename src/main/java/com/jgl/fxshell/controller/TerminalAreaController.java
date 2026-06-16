@@ -28,6 +28,8 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
 
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 import java.util.*;
 
 /**
@@ -38,7 +40,6 @@ public class TerminalAreaController {
     /**
      * 表示 BUNDLE 的字段。
      */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
     @FXML private StackPane rootPane;
     @FXML private VBox welcomeView;
@@ -376,7 +377,7 @@ public class TerminalAreaController {
         
         SshService sshService = new SshService();
         if (!sshService.connect(config)) {
-            tab.setContent(new Label(BUNDLE.getString("index.err.connection_failed") + config.getHost() + "\n" + BUNDLE.getString("index.err.check_network")));
+            tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
             addTabToFolder(folderName, tab);
             return;
         }
@@ -385,7 +386,7 @@ public class TerminalAreaController {
         SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
         
         sftpBrowser.setEditCallback((filename, content, saveFn) -> {
-            Tab editorTab = new Tab(BUNDLE.getString("index.tab.edit_prefix") + filename);
+            Tab editorTab = new Tab(I18nUtils.getString(I18nKeys.INDEX_TAB_EDIT_PREFIX) + filename);
             editorTab.getProperties().put("tabType", "editor");
             TextArea textArea = new TextArea(content);
             textArea.getStyleClass().add("editor-area");
@@ -394,7 +395,7 @@ public class TerminalAreaController {
             textArea.setOnKeyPressed(event -> {
                 if (event.getCode() == KeyCode.S && event.isShortcutDown()) {
                     saveFn.accept(textArea.getText());
-                    System.out.println(BUNDLE.getString("index.msg.save_requested"));
+                    System.out.println(I18nUtils.getString(I18nKeys.INDEX_MSG_SAVE_REQUESTED));
                     event.consume();
                 }
             });

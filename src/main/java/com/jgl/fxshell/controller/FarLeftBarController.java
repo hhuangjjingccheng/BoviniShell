@@ -14,7 +14,6 @@ import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.Region;
 
-import java.util.ResourceBundle;
 
 /**
  * 最左侧导航栏控制器。
@@ -22,7 +21,6 @@ import java.util.ResourceBundle;
  */
 public class FarLeftBarController {
     /** 绑定到国际化资源包，用于界面文字动态展示 */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     /**
      * 表示 mainController 的字段。
      */

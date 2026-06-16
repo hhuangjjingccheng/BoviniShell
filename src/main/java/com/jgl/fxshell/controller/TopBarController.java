@@ -27,6 +27,7 @@ import javafx.geometry.Side;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import com.jgl.fxshell.config.I18nKeys;
 import java.util.*;
 
 /**
@@ -38,7 +39,6 @@ public class TopBarController {
     /**
      * 表示 BUNDLE 的字段。
      */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     @FXML private MenuButton projectDropdown;
     @FXML private StackPane topBarIconColumn;
     @FXML private Button moreBtn;
@@ -73,7 +73,7 @@ public class TopBarController {
      */
     public void updateProjectDropdown(String currentFolder) {
         if (projectDropdown == null) return;
-        String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? BUNDLE.getString("index.folder.default") : currentFolder;
+        String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : currentFolder;
         
         projectDropdown.setText(displayCurrentFolder);
         String initials = generateInitials(displayCurrentFolder);
@@ -95,7 +95,7 @@ public class TopBarController {
         openIcon.setGraphic(SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/computer.svg"), "#4b89c9", 14.0));
         openIcon.getStyleClass().add("new-session-icon");
-        Label openLabel = new Label(I18nUtils.getString("topbar.new_session"));
+        Label openLabel = new Label(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
         HBox openBox = new HBox(openIcon, openLabel);
         openBox.setAlignment(Pos.CENTER_LEFT);
         MenuItem newSessionItem = new MenuItem();
@@ -108,7 +108,7 @@ public class TopBarController {
         // 2. 已打开的项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
         MenuItem openProjItem = new MenuItem();
-        Label openProjLabel = new Label(I18nUtils.getString("topbar.opened_projects"));
+        Label openProjLabel = new Label(I18nUtils.getString(I18nKeys.TOPBAR_OPENED_PROJECTS));
         openProjItem.setGraphic(openProjLabel);
         openProjItem.getStyleClass().add("idea-menu-header");
         openProjItem.setDisable(true);
@@ -122,7 +122,7 @@ public class TopBarController {
         // 3. 除去已打开的全部项目
         projectDropdown.getItems().add(new SeparatorMenuItem());
         MenuItem allProjItem = new MenuItem();
-        Label allProjLabel = new Label(I18nUtils.getString("topbar.all_projects"));
+        Label allProjLabel = new Label(I18nUtils.getString(I18nKeys.TOPBAR_ALL_PROJECTS));
         allProjItem.setGraphic(allProjLabel);
         allProjItem.getStyleClass().add("idea-menu-header");
         allProjItem.setDisable(true);
@@ -140,7 +140,7 @@ public class TopBarController {
     /**
      * 执行 createFolderMenuItem 相关的操作逻辑。*/
     private MenuItem createFolderMenuItem(String folder) {
-        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
         
         String initials = generateInitials(displayFolder);
         String bgColor = getBadgeColor(displayFolder);
@@ -218,7 +218,7 @@ public class TopBarController {
             if (mainController != null && mainController.getTerminalAreaController() != null) {
                 defaultFolder = mainController.getTerminalAreaController().getCurrentFolder();
             }
-            controller.setDialogStage(dialogStage, BUNDLE, defaultFolder);
+            controller.setDialogStage(dialogStage, I18nUtils.getBundle(), defaultFolder);
             
             dialogStage.showAndWait();
             
@@ -244,7 +244,7 @@ public class TopBarController {
     public void onSettingsClick() {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/more-menu.fxml"));
-            loader.setResources(BUNDLE);
+            loader.setResources(I18nUtils.getBundle());
             ContextMenu contextMenu = loader.load();
             
             MoreMenuController controller = loader.getController();

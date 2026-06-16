@@ -6,18 +6,18 @@ import com.jgl.fxshell.config.AppConstants;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
-import java.util.ResourceBundle;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 
 public class SettingsGeneralController {
 
     @FXML
     private ComboBox<String> langComboBox;
 
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     public void init() {
-        String zhLang = BUNDLE.getString("index.settings.lang.zh");
-        String enLang = BUNDLE.getString("index.settings.lang.en");
+        String zhLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_ZH);
+        String enLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_EN);
 
         langComboBox.getItems().addAll(zhLang, enLang);
         
@@ -36,9 +36,9 @@ public class SettingsGeneralController {
                     AppConfigManager.saveConfig(config);
                     
                     Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                    alert.setTitle(BUNDLE.getString("index.settings.title"));
+                    alert.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
                     alert.setHeaderText(null);
-                    alert.setContentText(BUNDLE.getString("index.settings.restart.msg"));
+                    alert.setContentText(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_MSG_RESTART));
                     alert.showAndWait();
                 }
             }

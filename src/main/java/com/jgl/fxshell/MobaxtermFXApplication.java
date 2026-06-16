@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.Locale;
 import java.util.Optional;
+import com.jgl.fxshell.config.I18nKeys;
 import java.util.ResourceBundle;
 
 /**
@@ -80,9 +81,9 @@ public class MobaxtermFXApplication extends Application {
 
         // 首次打开，提示用户选择语言
         Dialog<String> langDialog = new Dialog<>();
-        langDialog.setTitle(I18nUtils.getString("lang.dialog.title"));
+        langDialog.setTitle(I18nUtils.getString(I18nKeys.LANG_DIALOG_TITLE));
 
-        ButtonType okButtonType = new ButtonType(I18nUtils.getString("lang.dialog.ok"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType okButtonType = new ButtonType(I18nUtils.getString(I18nKeys.LANG_DIALOG_OK), ButtonBar.ButtonData.OK_DONE);
         langDialog.getDialogPane().getButtonTypes().add(okButtonType);
 
         try {
@@ -142,7 +143,7 @@ public class MobaxtermFXApplication extends Application {
      */
     public static Scene createMainScene() throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/main-layout.fxml"));
-        fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
+        fxmlLoader.setResources(I18nUtils.getBundle());
         Scene scene = new Scene(fxmlLoader.load(), 1000, 800);
         
         String[] cssFiles = {

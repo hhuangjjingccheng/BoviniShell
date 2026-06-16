@@ -16,6 +16,8 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 import java.util.*;
 
 /**
@@ -43,7 +45,6 @@ public class FolderTabBarController {
     /**
      * 表示 BUNDLE 的字段。
      */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     
 
 
@@ -134,7 +135,7 @@ public class FolderTabBarController {
                 
                 // 初始化控制器并注入国际化资源
                 CloseConfirmDialogController controller = loader.getController();
-                controller.setDialogStage(dialogStage, BUNDLE);
+                controller.setDialogStage(dialogStage, I18nUtils.getBundle());
                 
                 dialogStage.showAndWait(); // 阻塞等待用户操作
                 
@@ -263,7 +264,7 @@ public class FolderTabBarController {
         toggleGroup.getToggles().clear();
         
         for (String folder : activeFolders) {
-            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? BUNDLE.getString("index.folder.default") : folder;
+            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
             ToggleButton btn = new ToggleButton();
             btn.setUserData(folder);
             btn.setToggleGroup(toggleGroup);
@@ -312,12 +313,12 @@ public class FolderTabBarController {
             btn.setGraphic(graphicBox);
             
             ContextMenu contextMenu = new ContextMenu();
-            MenuItem closeItem = new MenuItem(BUNDLE.getString("index.tab.menu.close"));
+            MenuItem closeItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE));
             closeItem.setAccelerator(KeyCombination.keyCombination("Shortcut+W"));
-            MenuItem closeOtherItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_other"));
-            MenuItem closeAllItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_all"));
-            MenuItem closeLeftItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_left"));
-            MenuItem closeRightItem = new MenuItem(BUNDLE.getString("index.tab.menu.close_right"));
+            MenuItem closeOtherItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER));
+            MenuItem closeAllItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
+            MenuItem closeLeftItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_LEFT));
+            MenuItem closeRightItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
 
             closeItem.setOnAction(e -> handleFolderClose(folder));
             

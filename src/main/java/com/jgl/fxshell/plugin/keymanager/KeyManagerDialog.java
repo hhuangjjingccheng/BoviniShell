@@ -8,7 +8,8 @@ import javafx.scene.control.Dialog;
 import javafx.scene.layout.VBox;
 
 import java.io.IOException;
-import java.util.ResourceBundle;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 
 /**
  * 密钥管理对话框 (Key Manager Dialog)。
@@ -18,7 +19,6 @@ public class KeyManagerDialog {
     /**
      * message资源包，用于实现国际化
      */
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     /**
      * 显示密钥管理主对话框。
@@ -26,19 +26,19 @@ public class KeyManagerDialog {
     public static void show() {
         try {
             FXMLLoader loader = new FXMLLoader(KeyManagerDialog.class.getResource("/fxml/key-manager-dialog.fxml"));
-            loader.setResources(BUNDLE);
+            loader.setResources(I18nUtils.getBundle());
             VBox content = loader.load();
 
             Dialog<Void> dialog = new Dialog<>();
-            dialog.setTitle(BUNDLE.getString("keymanager.title"));
+            dialog.setTitle(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
 
-            ButtonType closeButtonType = new ButtonType(BUNDLE.getString("keymanager.btn.close"), ButtonBar.ButtonData.CANCEL_CLOSE);
+            ButtonType closeButtonType = new ButtonType(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE), ButtonBar.ButtonData.CANCEL_CLOSE);
             dialog.getDialogPane().getButtonTypes().add(closeButtonType);
 
             dialog.getDialogPane().setContent(content);
 
             KeyManagerDialogController controller = loader.getController();
-            controller.setEnvironment(BUNDLE);
+            controller.setEnvironment(I18nUtils.getBundle());
 
             dialog.showAndWait();
         } catch (IOException e) {

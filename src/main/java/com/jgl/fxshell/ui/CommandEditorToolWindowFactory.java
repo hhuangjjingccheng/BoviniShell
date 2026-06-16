@@ -1,5 +1,4 @@
 package com.jgl.fxshell.ui;
-import java.util.ResourceBundle;
 import com.jgl.fxshell.config.AppConstants;
 
 
@@ -7,6 +6,7 @@ import com.jgl.fxshell.controller.CommandEditorController;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 
+import com.jgl.fxshell.utils.I18nUtils;
 import java.io.IOException;
 
 public class CommandEditorToolWindowFactory implements ToolWindowFactory {
@@ -22,7 +22,7 @@ public class CommandEditorToolWindowFactory implements ToolWindowFactory {
                 if (component == null) {
                     try {
                         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/command-editor.fxml"));
-                        loader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME));
+                        loader.setResources(I18nUtils.getBundle());
                         component = loader.load();
                         controller = loader.getController();
                         controller.init();

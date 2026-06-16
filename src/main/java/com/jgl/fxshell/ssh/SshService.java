@@ -9,6 +9,7 @@ import org.apache.sshd.client.session.ClientSession;
 
 import java.io.IOException;
 import java.nio.file.Paths;
+import com.jgl.fxshell.config.I18nKeys;
 import java.time.Duration;
 
 /**
@@ -48,7 +49,7 @@ public class SshService {
                         .verify(Duration.ofSeconds(15))
                         .getSession();
             } catch (Exception e) {
-                System.err.println(I18nUtils.getString("ssh.err.network") + config.getHost() + ":" + config.getPort());
+                System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, e);
             }
             
@@ -60,7 +61,7 @@ public class SshService {
                         new org.apache.sshd.common.keyprovider.FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
-                    System.err.println(I18nUtils.getString("ssh.err.key") + config.getPrivateKeyPath());
+                    System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
                     throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
@@ -72,14 +73,14 @@ public class SshService {
             try {
                 session.auth().verify(Duration.ofSeconds(15));
             } catch (Exception e) {
-                System.err.println(I18nUtils.getString("ssh.err.auth"));
+                System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
                 throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
             }
             return true;
         } catch (AppException e) {
             throw e;
         } catch (Exception e) {
-            System.err.println(I18nUtils.getString("ssh.err.unknown") + e.getMessage());
+            System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
             throw new AppException(ErrorCode.UNKNOWN_ERROR, e);
         }
     }

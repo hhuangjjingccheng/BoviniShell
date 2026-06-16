@@ -17,7 +17,8 @@ import com.jgl.fxshell.utils.SvgUtils;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.ResourceBundle;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 
 /**
  * Controller for the main Settings dialog.
@@ -37,7 +38,6 @@ public class SettingsDialogController {
     @FXML
     private javafx.scene.layout.StackPane searchIconContainer;
 
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
     private final Map<String, Node> cachedPages = new HashMap<>();
 
     public void init() {
@@ -48,14 +48,14 @@ public class SettingsDialogController {
         // Initialize TreeView structure
         TreeItem<String> rootItem = new TreeItem<>("Root");
 
-        TreeItem<String> appearanceBehaviorItem = new TreeItem<>(BUNDLE.getString("settings.tree.appearanceBehavior"));
+        TreeItem<String> appearanceBehaviorItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR));
         appearanceBehaviorItem.setExpanded(true);
-        appearanceBehaviorItem.getChildren().add(new TreeItem<>(BUNDLE.getString("settings.tree.appearance")));
-        appearanceBehaviorItem.getChildren().add(new TreeItem<>(BUNDLE.getString("settings.tree.systemSettings")));
-        appearanceBehaviorItem.getChildren().add(new TreeItem<>(BUNDLE.getString("settings.tree.updates")));
+        appearanceBehaviorItem.getChildren().add(new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE)));
+        appearanceBehaviorItem.getChildren().add(new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEMSETTINGS)));
+        appearanceBehaviorItem.getChildren().add(new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_UPDATES)));
 
-        TreeItem<String> editorItem = new TreeItem<>(BUNDLE.getString("settings.tree.editor"));
-        TreeItem<String> pluginsItem = new TreeItem<>(BUNDLE.getString("settings.tree.plugins"));
+        TreeItem<String> editorItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR));
+        TreeItem<String> pluginsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
 
         rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem);
         menuTree.setRoot(rootItem);
@@ -93,11 +93,11 @@ public class SettingsDialogController {
     private void handleMenuSelection(TreeItem<String> item) {
         String itemName = item.getValue();
         
-        if (BUNDLE.getString("settings.tree.updates").equals(itemName)) {
+        if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_UPDATES).equals(itemName)) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle(BUNDLE.getString("more.menu.update.check.title"));
+            alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));
             alert.setHeaderText(null);
-            alert.setContentText(BUNDLE.getString("more.menu.update.check.content"));
+            alert.setContentText(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_CONTENT));
             alert.showAndWait();
             return;
         }
@@ -105,14 +105,14 @@ public class SettingsDialogController {
         String fxmlFile = "";
         String title = itemName;
 
-        if (BUNDLE.getString("settings.tree.appearance").equals(itemName)) {
+        if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE).equals(itemName)) {
             fxmlFile = "/fxml/settings-themes.fxml";
-        } else if (BUNDLE.getString("settings.tree.systemSettings").equals(itemName)) {
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEMSETTINGS).equals(itemName)) {
             fxmlFile = "/fxml/settings-general.fxml";
-        } else if (BUNDLE.getString("settings.tree.plugins").equals(itemName)) {
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS).equals(itemName)) {
             fxmlFile = "/fxml/settings-plugins.fxml";
-        } else if (BUNDLE.getString("settings.tree.appearanceBehavior").equals(itemName) || 
-                   BUNDLE.getString("settings.tree.editor").equals(itemName)) {
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
+                   I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {
             // IDEA often shows an overview page, but for now we can just clear or show a placeholder
             contentPane.getChildren().clear();
             contentTitle.setText(itemName);
@@ -130,7 +130,7 @@ public class SettingsDialogController {
             Node page = cachedPages.get(fxmlFile);
             if (page == null) {
                 FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlFile));
-                loader.setResources(BUNDLE);
+                loader.setResources(I18nUtils.getBundle());
                 page = loader.load();
                 
                 // Initialize controller if needed

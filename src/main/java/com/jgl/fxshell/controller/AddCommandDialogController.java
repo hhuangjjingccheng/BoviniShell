@@ -6,6 +6,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import com.jgl.fxshell.config.I18nKeys;
 import javafx.stage.Stage;
 
 /**
@@ -64,31 +65,31 @@ public class AddCommandDialogController {
      * 在文本框光标处插入参数 1 占位符 
      */
     @FXML
-    private void insertParam1() { insertParam(I18nUtils.getString("cmd.dialog.param1_val")); }
+    private void insertParam1() { insertParam(I18nUtils.getString(I18nKeys.CMD_DIALOG_PARAM1_VAL)); }
 
     /** 
      * 在文本框光标处插入参数 2 占位符 
      */
     @FXML
-    private void insertParam2() { insertParam(I18nUtils.getString("cmd.dialog.param2_val")); }
+    private void insertParam2() { insertParam(I18nUtils.getString(I18nKeys.CMD_DIALOG_PARAM2_VAL)); }
 
     /** 
      * 在文本框光标处插入参数 3 占位符 
      */
     @FXML
-    private void insertParam3() { insertParam(I18nUtils.getString("cmd.dialog.param3_val")); }
+    private void insertParam3() { insertParam(I18nUtils.getString(I18nKeys.CMD_DIALOG_PARAM3_VAL)); }
 
     /** 
      * 在文本框光标处插入参数 4 占位符 
      */
     @FXML
-    private void insertParam4() { insertParam(I18nUtils.getString("cmd.dialog.param4_val")); }
+    private void insertParam4() { insertParam(I18nUtils.getString(I18nKeys.CMD_DIALOG_PARAM4_VAL)); }
 
     /** 
      * 在文本框光标处插入参数 5 占位符 
      */
     @FXML
-    private void insertParam5() { insertParam(I18nUtils.getString("cmd.dialog.param5_val")); }
+    private void insertParam5() { insertParam(I18nUtils.getString(I18nKeys.CMD_DIALOG_PARAM5_VAL)); }
 
     /**
      * 在命令输入文本域的当前光标位置处插入指定的字符串参数。

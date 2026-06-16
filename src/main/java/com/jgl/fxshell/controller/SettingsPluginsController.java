@@ -6,11 +6,11 @@ import javafx.scene.control.ListView;
 import org.pf4j.PluginWrapper;
 import com.jgl.fxshell.config.AppConstants;
 import java.util.List;
-import java.util.ResourceBundle;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 
 public class SettingsPluginsController {
 
-    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     @FXML
     private ListView<String> pluginsListView;
@@ -19,7 +19,7 @@ public class SettingsPluginsController {
         List<PluginWrapper> plugins = AppContext.getPluginManager().getPlugins();
         
         if (plugins.isEmpty()) {
-            pluginsListView.getItems().add(BUNDLE.getString("settings.plugins.empty"));
+            pluginsListView.getItems().add(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_EMPTY));
         } else {
             for (PluginWrapper plugin : plugins) {
                 pluginsListView.getItems().add(
