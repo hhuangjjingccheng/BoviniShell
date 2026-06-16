@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -54,7 +56,7 @@ public class LocalDataManager {
      */
     public static <T> T loadData(String fileName, String templatePath, TypeToken<T> typeToken, Supplier<T> defaultVal) {
         return loadJsonData(fileName, templatePath, defaultVal, f -> {
-            try (java.io.FileReader fr = new java.io.FileReader(f)) {
+            try (FileReader fr = new FileReader(f)) {
                 return gson.fromJson(fr, typeToken.getType());
             }
         });
@@ -72,7 +74,7 @@ public class LocalDataManager {
      */
     public static <T> T loadData(String fileName, String templatePath, Class<T> clazz, Supplier<T> defaultVal) {
         return loadJsonData(fileName, templatePath, defaultVal, f -> {
-            try (java.io.FileReader fr = new java.io.FileReader(f)) {
+            try (FileReader fr = new FileReader(f)) {
                 return gson.fromJson(fr, clazz);
             }
         });
@@ -92,7 +94,7 @@ public class LocalDataManager {
                     log.warn("Failed to create directory: {}", dir.getAbsolutePath());
                 }
                 File file = new File(dir, fileName);
-                try (java.io.FileWriter fw = new java.io.FileWriter(file)) {
+                try (FileWriter fw = new FileWriter(file)) {
                     gson.toJson(data, fw);
                 }
             } catch (IOException e) {
