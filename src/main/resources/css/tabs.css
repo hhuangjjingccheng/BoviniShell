@@ -82,21 +82,26 @@
     -fx-alignment: center-left;
 }
 
-/* 悬停效果 */
-.custom-tab-button:hover {
+/* 悬停和点击效果 */
+.custom-tab-button:hover,
+.custom-tab-button:focused,
+.custom-tab-button:armed {
     -fx-background-color: #e4e4e4;
     -fx-background-insets: 0;
 }
 
 /* 自定义标签按钮（选中状态）*/
-.custom-tab-button:selected {
-    -fx-background-color: #ffffff;
+.custom-tab-button:selected,
+.custom-tab-button:selected:focused,
+.custom-tab-button:selected:hover,
+.custom-tab-button:selected:armed {
+    -fx-background-color: #d4d4d4; /* 置灰以凸显选中态 */
     -fx-background-insets: 0;
     -fx-border-color: transparent;
     -fx-border-width: 0;
     -fx-background-radius: 8;
     -fx-border-radius: 8;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 4, 0, 0, 1);
 }
 
 /* 数字标签（完美的圆，缩小版） */

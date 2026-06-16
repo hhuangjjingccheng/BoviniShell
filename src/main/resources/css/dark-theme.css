@@ -109,11 +109,16 @@
     -fx-text-fill: #80848E;
 }
 
-.custom-tab-button:hover {
+.custom-tab-button:hover,
+.custom-tab-button:focused,
+.custom-tab-button:armed {
     -fx-background-color: #2B2D30;
 }
 
-.custom-tab-button:selected {
+.custom-tab-button:selected,
+.custom-tab-button:selected:focused,
+.custom-tab-button:selected:hover,
+.custom-tab-button:selected:armed {
     -fx-background-color: #2B2D30;
     -fx-text-fill: #DFE1E5;
 }
