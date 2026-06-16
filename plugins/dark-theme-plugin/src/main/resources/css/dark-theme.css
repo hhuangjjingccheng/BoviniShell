@@ -1,17 +1,17 @@
 /* ========================================================================= */
-/* 暗色主题 (Dark Theme - New IDEA UI Style)                                   */
-/* 覆盖原有的硬编码亮色样式，无需修改原有业务逻辑即可实现平滑切换                */
+/* 暗色主题 (Dark Theme - New IDEA UI Style Plugin)                            */
+/* 基于 IntelliJ IDEA New UI 全新设计的暗色模式，极致视觉体验                */
 /* ========================================================================= */
 
 .root {
     /* SVG 图标颜色重写 */
     -fx-color-svg-icon-normal: #DFE1E5;
-    -fx-color-svg-icon-active: #589DF6;
+    -fx-color-svg-icon-active: #3574F0;
     -fx-color-svg-icon-dark: #DFE1E5;
     -fx-color-svg-icon-darker: #DFE1E5;
-    -fx-color-svg-icon-light: #80848E;
+    -fx-color-svg-icon-light: #86898E;
     
-    /* 徽章背景色重写 (暗色模式下降低亮度和饱和度，使其不刺眼) */
+    /* 徽章背景色重写 */
     -fx-color-badge-1: #498A49;
     -fx-color-badge-2: #A67329;
     -fx-color-badge-3: #3B8297;
@@ -22,12 +22,12 @@
     -fx-color-badge-8: #B0550B;
 
     /* 动态布局与文本颜色变量重写 */
-    -fx-color-border-default: #43454A;
+    -fx-color-border-default: #1E1F22;
     -fx-color-text-default: #DFE1E5;
-    -fx-color-text-muted: #80848E;
+    -fx-color-text-muted: #86898E;
     -fx-color-bg-muted: #1E1F22;
 
-    /* 全局背景和前景色变量 (方便组件复用) */
+    /* 全局背景和前景色变量 */
     -fx-base: #2B2D30;
     -fx-background: #2B2D30;
     -fx-control-inner-background: #1E1F22;
@@ -44,29 +44,52 @@
     -fx-text-fill: #DFE1E5;
 }
 
-.button, .combo-box, .text-field, .password-field, .text-area, .choice-box {
-    -fx-background-color: #393B40;
+.button {
+    -fx-background-color: #36393F;
     -fx-text-fill: #DFE1E5;
     -fx-border-color: #43454A;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
 }
 
-.button:hover, .combo-box:hover {
+.button:hover {
     -fx-background-color: #43454A;
 }
 
-.button:pressed, .combo-box:pressed {
+.button:pressed {
     -fx-background-color: #4C5052;
+}
+
+.combo-box, .choice-box {
+    -fx-background-color: #36393F;
+    -fx-text-fill: #DFE1E5;
+    -fx-border-color: #43454A;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.combo-box:hover {
+    -fx-background-color: #43454A;
+}
+
+.text-field, .password-field, .text-area {
+    -fx-background-color: #1E1F22;
+    -fx-text-fill: #DFE1E5;
+    -fx-border-color: #35373B;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
 }
 
 .text-field:focused, .password-field:focused, .text-area:focused {
     -fx-border-color: #3574F0;
-    -fx-background-color: #2B2D30;
+    -fx-background-color: #1E1F22;
 }
 
 /* ====== 树形控件与列表 ====== */
 .tree-view, .list-view, .table-view {
     -fx-background-color: #2B2D30;
     -fx-control-inner-background: #2B2D30;
+    -fx-border-color: #1E1F22;
 }
 
 .tree-cell, .list-cell, .table-cell {
@@ -83,7 +106,7 @@
     -fx-text-fill: #FFFFFF;
 }
 
-/* ====== 布局与面板 (layout.css 覆盖) ====== */
+/* ====== 布局与面板 ====== */
 .sidebar, .top-bar, .bottom-bar, .main-container, .main-window-bg {
     -fx-background-color: #2B2D30;
     -fx-border-color: #1E1F22;
@@ -98,7 +121,7 @@
     -fx-background-color: #1E1F22;
 }
 
-/* ====== 标签页 (tabs.css 覆盖) ====== */
+/* ====== 标签页 ====== */
 .terminal-tab-scroll {
     -fx-background-color: #1E1F22;
     -fx-border-color: #1E1F22;
@@ -106,7 +129,8 @@
 
 .custom-tab-button {
     -fx-background-color: transparent;
-    -fx-text-fill: #80848E;
+    -fx-text-fill: #86898E;
+    -fx-border-color: transparent transparent transparent transparent;
 }
 
 .custom-tab-button:hover,
@@ -121,13 +145,15 @@
 .custom-tab-button:selected:armed {
     -fx-background-color: #2B2D30;
     -fx-text-fill: #DFE1E5;
+    -fx-border-width: 3 0 0 0;
+    -fx-border-color: #3574F0 transparent transparent transparent;
 }
 
 .idea-folder-tab-bar {
     -fx-background-color: #1E1F22;
 }
 
-/* ====== 菜单项 (components.css 覆盖) ====== */
+/* ====== 菜单项 ====== */
 .idea-menu-item:hover, .idea-menu-item:focused {
     -fx-background-color: #2E436E;
 }
@@ -144,24 +170,25 @@
 
 /* ====== 通知与提示 ====== */
 .idea-notification {
-    -fx-background-color: #393B40;
-    -fx-border-color: #43454A;
+    -fx-background-color: #2B2D30;
+    -fx-border-color: #393B40;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 10, 0, 0, 4);
 }
 
 .idea-notification-title {
     -fx-text-fill: #DFE1E5;
+    -fx-font-weight: bold;
 }
 
 .idea-notification-message {
-    -fx-text-fill: #80848E;
+    -fx-text-fill: #86898E;
 }
 
 .info-box {
     -fx-background-color: #2B2D30;
-    -fx-border-color: #43454A;
+    -fx-border-color: #393B40;
 }
 
-/* 覆盖 .idea-menu-title 等写死的黑色 */
 .idea-menu-title {
     -fx-text-fill: #DFE1E5;
 }

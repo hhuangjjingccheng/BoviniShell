@@ -8,6 +8,8 @@ import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.exception.GlobalExceptionHandler;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.core.AppContext;
+import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
+import java.util.List;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -155,10 +157,17 @@ public class MobaxtermFXApplication extends Application {
         }
         
         AppConfig config = AppConfigManager.loadConfig();
-        if (AppConstants.THEME_DARK.equals(config.getTheme())) {
-            URL darkThemeUrl = MobaxtermFXApplication.class.getResource("/css/dark-theme.css");
-            if (darkThemeUrl != null) {
-                scene.getStylesheets().add(darkThemeUrl.toExternalForm());
+        
+        // Apply theme from plugins
+        List<ThemeExtensionPoint> themes = 
+            AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+        for (ThemeExtensionPoint theme : themes) {
+            if (theme.getThemeId().equals(config.getTheme())) {
+                URL themeUrl = theme.getStylesheetUrl();
+                if (themeUrl != null) {
+                    scene.getStylesheets().add(themeUrl.toExternalForm());
+                }
+                break;
             }
         }
         

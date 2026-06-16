@@ -4,6 +4,9 @@ import com.jgl.fxshell.MobaxtermFXApplication;
 import com.jgl.fxshell.config.*;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
+import com.jgl.fxshell.core.AppContext;
+import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
+import java.net.URL;
 import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -260,9 +263,27 @@ public class TopBarController {
             langComboBox.getSelectionModel().select(zhLang);
         }
 
+        Map<String, String> themeNameMap = new HashMap<>();
+        themeNameMap.put("Light", AppConstants.THEME_LIGHT);
+        
+        List<ThemeExtensionPoint> themePlugins = 
+            AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+        
+        for (ThemeExtensionPoint tp : themePlugins) {
+            themeNameMap.put(tp.getThemeName(), tp.getThemeId());
+        }
+
         ComboBox<String> themeComboBox = new ComboBox<>();
-        themeComboBox.getItems().addAll("Light", "Dark");
-        themeComboBox.getSelectionModel().select(AppConstants.THEME_DARK.equals(config.getTheme()) ? "Dark" : "Light");
+        themeComboBox.getItems().addAll(themeNameMap.keySet());
+        
+        String currentThemeName = "Light";
+        for (Map.Entry<String, String> entry : themeNameMap.entrySet()) {
+            if (entry.getValue().equals(config.getTheme())) {
+                currentThemeName = entry.getKey();
+                break;
+            }
+        }
+        themeComboBox.getSelectionModel().select(currentThemeName);
 
         grid.add(new Label(BUNDLE.getString("index.settings.label.language")), 0, 0);
         grid.add(langComboBox, 1, 0);
@@ -284,7 +305,10 @@ public class TopBarController {
             String theme = arr[1];
             
             String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
-            String newTheme = "Dark".equals(theme) ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+            String newThemeId = themeNameMap.get(theme);
+            if (newThemeId == null) {
+                newThemeId = AppConstants.THEME_LIGHT;
+            }
             
             boolean configChanged = false;
             boolean langChanged = false;
@@ -295,20 +319,30 @@ public class TopBarController {
                 configChanged = true;
             }
             
-            if (!newTheme.equals(config.getTheme())) {
-                config.setTheme(newTheme);
+            if (!newThemeId.equals(config.getTheme())) {
+                config.setTheme(newThemeId);
                 configChanged = true;
                 
                 // 实时无缝切换主题
                 Scene scene = projectDropdown.getScene();
                 if (scene != null) {
-                    String darkThemeUrl = getClass().getResource("/css/dark-theme.css").toExternalForm();
-                    if (AppConstants.THEME_DARK.equals(newTheme)) {
-                        if (!scene.getStylesheets().contains(darkThemeUrl)) {
-                            scene.getStylesheets().add(darkThemeUrl);
+                    // 先移除所有已知的插件主题 CSS
+                    for (ThemeExtensionPoint tp : themePlugins) {
+                        URL url = tp.getStylesheetUrl();
+                        if (url != null) {
+                            scene.getStylesheets().remove(url.toExternalForm());
                         }
-                    } else {
-                        scene.getStylesheets().remove(darkThemeUrl);
+                    }
+                    
+                    // 添加新选中的主题 CSS
+                    for (ThemeExtensionPoint tp : themePlugins) {
+                        if (tp.getThemeId().equals(newThemeId)) {
+                            URL url = tp.getStylesheetUrl();
+                            if (url != null) {
+                                scene.getStylesheets().add(url.toExternalForm());
+                            }
+                            break;
+                        }
                     }
                 }
             }
