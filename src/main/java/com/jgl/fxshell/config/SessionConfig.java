@@ -1,16 +1,14 @@
 package com.jgl.fxshell.config;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.UUID;
 
 /**
  * SSH 会话配置实体类。
  * 
  * 用于存储用户填写的 SSH 连接信息（主机、端口、用户名、密码等）。
- * 注解 @JsonIgnoreProperties(ignoreUnknown = true) 表示在解析 JSON 时，
- * 遇到实体类中没有的字段将直接忽略而不会报错，这有利于以后程序的版本升级。
+ * 对于旧配置或新增字段的兼容性，Gson 默认天生支持忽略未知字段。
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class SessionConfig {
     /** 唯一标识符 */
     private String id;

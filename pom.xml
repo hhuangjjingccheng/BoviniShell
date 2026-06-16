@@ -119,11 +119,11 @@
             <version>1.84</version>
         </dependency>
         
-        <!-- Jackson 数据绑定库，用于将 Java 对象 (如服务器连接信息、应用全局设置) 序列化/反序列化存取为本地的 JSON 文件 -->
+        <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>2.17.0</version>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.10.1</version>
         </dependency>
 
         <!-- PF4J 插件引擎 -->

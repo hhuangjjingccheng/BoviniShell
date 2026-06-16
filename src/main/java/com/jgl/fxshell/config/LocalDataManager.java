@@ -1,7 +1,8 @@
 package com.jgl.fxshell.config;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,7 +19,7 @@ import java.util.function.Supplier;
  */
 public class LocalDataManager {
     private static final Logger log = LoggerFactory.getLogger(LocalDataManager.class);
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private static final Object lock = new Object();
 
     @FunctionalInterface
@@ -42,17 +43,21 @@ public class LocalDataManager {
     }
 
     /**
-     * 加载 JSON 数据文件。支持使用 TypeReference 反序列化复杂的泛型对象（如 List<T>）。
+     * 加载 JSON 数据文件。支持使用 TypeToken 反序列化复杂的泛型对象（如 List<T>）。
      *
      * @param fileName     文件名 (如 "sessions.json")
      * @param templatePath 资源模板路径 (如 "/json/default_sessions.json")
-     * @param typeRef      Jackson 的 TypeReference
+     * @param typeToken    Gson 的 TypeToken
      * @param defaultVal   默认回调，在文件不存在且拷贝失败或解析失败时返回
      * @param <T>          返回类型
      * @return 解析后的对象
      */
-    public static <T> T loadData(String fileName, String templatePath, TypeReference<T> typeRef, Supplier<T> defaultVal) {
-        return loadJsonData(fileName, templatePath, defaultVal, f -> mapper.readValue(f, typeRef));
+    public static <T> T loadData(String fileName, String templatePath, TypeToken<T> typeToken, Supplier<T> defaultVal) {
+        return loadJsonData(fileName, templatePath, defaultVal, f -> {
+            try (java.io.FileReader fr = new java.io.FileReader(f)) {
+                return gson.fromJson(fr, typeToken.getType());
+            }
+        });
     }
 
     /**
@@ -60,13 +65,17 @@ public class LocalDataManager {
      *
      * @param fileName     文件名 (如 "app_config.json")
      * @param templatePath 资源模板路径 (如 "/json/default_app_config.json")
-     * @param clazz        Jackson 解析的目标类类型
+     * @param clazz        Gson 解析的目标类类型
      * @param defaultVal   默认回调，在文件不存在且拷贝失败或解析失败时返回
      * @param <T>          返回类型
      * @return 解析后的对象
      */
     public static <T> T loadData(String fileName, String templatePath, Class<T> clazz, Supplier<T> defaultVal) {
-        return loadJsonData(fileName, templatePath, defaultVal, f -> mapper.readValue(f, clazz));
+        return loadJsonData(fileName, templatePath, defaultVal, f -> {
+            try (java.io.FileReader fr = new java.io.FileReader(f)) {
+                return gson.fromJson(fr, clazz);
+            }
+        });
     }
 
     /**
@@ -83,7 +92,9 @@ public class LocalDataManager {
                     log.warn("Failed to create directory: {}", dir.getAbsolutePath());
                 }
                 File file = new File(dir, fileName);
-                mapper.writerWithDefaultPrettyPrinter().writeValue(file, data);
+                try (java.io.FileWriter fw = new java.io.FileWriter(file)) {
+                    gson.toJson(data, fw);
+                }
             } catch (IOException e) {
                 log.error("Failed to save local data: {}", fileName, e);
             }

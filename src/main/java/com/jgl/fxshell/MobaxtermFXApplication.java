@@ -40,13 +40,18 @@ public class MobaxtermFXApplication extends Application {
      */
     @Override
     public void start(Stage stage) throws IOException {
-        Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
-        
-        // 初始化依赖注入与插件引擎
-        AppContext.init();
-        
-        handleFirstTimeLanguageSetup();
-        initializeConfigAndLocale();
+        try {
+            Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
+            
+            // 初始化依赖注入与插件引擎
+            AppContext.init();
+            
+            handleFirstTimeLanguageSetup();
+            initializeConfigAndLocale();
+        } catch (Exception e) {
+            e.printStackTrace();
+            throw e;
+        }
 
         // Create the main scene using the helper method
         Scene scene = createMainScene();

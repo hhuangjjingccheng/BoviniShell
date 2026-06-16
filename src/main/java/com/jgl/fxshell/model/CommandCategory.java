@@ -16,7 +16,7 @@ public class CommandCategory {
     /**
      * 表示 commands 的字段。
      */
-    private ObservableList<CommandItem> commands;
+    private List<CommandItem> commands;
 
     /**
      * 构造一个新的 CommandCategory 实例。*/
@@ -46,14 +46,19 @@ public class CommandCategory {
     /**
      * 获取 Commands 的值。*/
     public ObservableList<CommandItem> getCommands() {
-        return commands;
+        if (commands == null) {
+            commands = FXCollections.observableArrayList();
+        } else if (!(commands instanceof ObservableList)) {
+            commands = FXCollections.observableArrayList(commands);
+        }
+        return (ObservableList<CommandItem>) commands;
     }
 
     /**
      * 设置 Commands 的值。*/
     public void setCommands(List<CommandItem> commands) {
         if (commands instanceof ObservableList) {
-            this.commands = (ObservableList<CommandItem>) commands;
+            this.commands = commands;
         } else {
             this.commands = FXCollections.observableArrayList(commands);
         }

@@ -52,13 +52,11 @@ public class KeyConfig {
         return name;
     }
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
     /**
      * 表示 selectedProperty 的字段。
      */
     private transient BooleanProperty selectedProperty;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
     /**
      * 获取表示该项是否被选中的布尔属性。
      * @return 选中状态属性

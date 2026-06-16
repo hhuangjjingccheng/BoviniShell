@@ -1,10 +1,8 @@
 package com.jgl.fxshell.config;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.reflect.TypeToken;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +25,7 @@ public class SessionManager {
         return LocalDataManager.loadData(
                 "sessions.json",
                 "/json/default_sessions.json",
-                new TypeReference<List<SessionConfig>>() {},
+                new TypeToken<List<SessionConfig>>() {},
                 ArrayList::new
         );
     }
