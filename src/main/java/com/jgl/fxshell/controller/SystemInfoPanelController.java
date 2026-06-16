@@ -205,7 +205,7 @@ public class SystemInfoPanelController {
      */
     public void stopMonitoring() {
         if (scheduler != null && !scheduler.isShutdown()) {
-            scheduler.shutdownNow();
+            scheduler.shutdown(); // Use shutdown() instead of shutdownNow() to prevent interrupting SSH thread
             scheduler = null;
         }
         Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));

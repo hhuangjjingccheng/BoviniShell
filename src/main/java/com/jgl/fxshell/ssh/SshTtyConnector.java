@@ -80,6 +80,7 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public void close() {
+        System.out.println("SshTtyConnector.close() called for " + name);
         if (channel != null) {
             try {
                 channel.close();

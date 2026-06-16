@@ -82,6 +82,8 @@ public class JediTerminalWidget extends StackPane {
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
                 jediTermWidget.requestFocusInWindow();
+                jediTermWidget.revalidate();
+                jediTermWidget.repaint();
             }
         });
     }
