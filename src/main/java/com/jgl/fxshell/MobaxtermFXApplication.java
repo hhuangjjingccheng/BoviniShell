@@ -3,6 +3,9 @@ package com.jgl.fxshell;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
 import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.exception.AppException;
+import com.jgl.fxshell.exception.ErrorCode;
+import com.jgl.fxshell.exception.GlobalExceptionHandler;
 import com.jgl.fxshell.utils.I18nUtils;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -33,6 +36,8 @@ public class MobaxtermFXApplication extends Application {
      */
     @Override
     public void start(Stage stage) throws IOException {
+        Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
+        
         handleFirstTimeLanguageSetup();
         initializeConfigAndLocale();
 
@@ -109,7 +114,7 @@ public class MobaxtermFXApplication extends Application {
             });
             AppConfigManager.saveConfig(newConfig);
         } catch (IOException e) {
-            e.printStackTrace();
+            throw new AppException(ErrorCode.FILE_IO_ERROR, e);
         }
     }
 

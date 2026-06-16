@@ -1,6 +1,8 @@
 package com.jgl.fxshell.ssh;
 
 import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.exception.AppException;
+import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import com.jgl.fxshell.utils.SvgUtils.SvgIconData;
@@ -564,7 +566,7 @@ public class SftpBrowserWidget extends VBox {
                 out.flush();
                 Platform.runLater(() -> System.out.println(BUNDLE.getString("sftp.msg.save_success") + remotePath));
             } catch (Exception e) {
-                e.printStackTrace();
+                throw new AppException(ErrorCode.SFTP_TRANSFER_ERROR, "Failed to upload file", e);
             }
         });
     }

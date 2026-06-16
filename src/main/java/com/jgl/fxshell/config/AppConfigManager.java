@@ -1,9 +1,6 @@
 package com.jgl.fxshell.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.io.File;
-import java.io.IOException;
 
 /**
  * 应用配置管理器，负责加载和保存应用程序的配置状态。

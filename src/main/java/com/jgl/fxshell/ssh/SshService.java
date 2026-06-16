@@ -1,6 +1,8 @@
 package com.jgl.fxshell.ssh;
 
 import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.exception.AppException;
+import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
@@ -47,8 +49,7 @@ public class SshService {
                         .getSession();
             } catch (Exception e) {
                 System.err.println(I18nUtils.getString("ssh.err.network") + config.getHost() + ":" + config.getPort());
-                e.printStackTrace();
-                return false;
+                throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, e);
             }
             
             // 第二步：根据配置选择鉴权方式
@@ -60,8 +61,7 @@ public class SshService {
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
                     System.err.println(I18nUtils.getString("ssh.err.key") + config.getPrivateKeyPath());
-                    e.printStackTrace();
-                    return false;
+                    throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
                 // 如果没有私钥且密码不为空，使用密码认证凭证
@@ -73,14 +73,14 @@ public class SshService {
                 session.auth().verify(Duration.ofSeconds(15));
             } catch (Exception e) {
                 System.err.println(I18nUtils.getString("ssh.err.auth"));
-                e.printStackTrace();
-                return false;
+                throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
             }
             return true;
+        } catch (AppException e) {
+            throw e;
         } catch (Exception e) {
             System.err.println(I18nUtils.getString("ssh.err.unknown") + e.getMessage());
-            e.printStackTrace();
-            return false;
+            throw new AppException(ErrorCode.UNKNOWN_ERROR, e);
         }
     }
 
@@ -119,14 +119,14 @@ public class SshService {
             try {
                 session.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                System.err.println("Failed to close session: " + e.getMessage());
             }
         }
         if (client != null && !client.isClosed()) {
             try {
                 client.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                System.err.println("Failed to close client: " + e.getMessage());
             }
         }
     }

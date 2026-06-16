@@ -2,6 +2,8 @@ package com.jgl.fxshell.ssh;
 
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.exception.AppException;
+import com.jgl.fxshell.exception.ErrorCode;
 import org.apache.sshd.client.channel.ChannelShell;
 
 import java.awt.*;
@@ -71,7 +73,7 @@ public class SshTtyConnector implements TtyConnector {
                 channel.open();
                 isConnected = true;
             } catch (Exception e) {
-                e.printStackTrace();
+                throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, "Failed to open shell channel", e);
             }
         }
     }
@@ -142,7 +144,8 @@ public class SshTtyConnector implements TtyConnector {
             try {
                 channel.sendWindowChange(termSize.width, termSize.height);
             } catch (IOException e) {
-                e.printStackTrace();
+                // Ignore window resize errors or log them
+                System.err.println("Failed to send window change: " + e.getMessage());
             }
         }
     }

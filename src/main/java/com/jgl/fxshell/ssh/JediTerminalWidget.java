@@ -165,7 +165,7 @@ public class JediTerminalWidget extends StackPane {
                 // 向远端发送命令，模拟用户敲击键盘
                 ttyConnector.write(command);
             } catch (Exception e) {
-                e.printStackTrace();
+                System.err.println("Failed to write to terminal: " + e.getMessage());
             }
         }
     }

@@ -21,6 +21,26 @@ public class LocalDataManager {
     private static final ObjectMapper mapper = new ObjectMapper();
     private static final Object lock = new Object();
 
+    @FunctionalInterface
+    private interface JsonReader<T> {
+        T read(File file) throws IOException;
+    }
+
+    private static <T> T loadJsonData(String fileName, String templatePath, Supplier<T> defaultVal, JsonReader<T> reader) {
+        File file = initAndGetFile(fileName, templatePath);
+        if (!file.exists()) {
+            return defaultVal.get();
+        }
+        synchronized (lock) {
+            try {
+                return reader.read(file);
+            } catch (IOException e) {
+                log.error("Failed to load local data: {}", fileName, e);
+                return defaultVal.get();
+            }
+        }
+    }
+
     /**
      * 加载 JSON 数据文件。支持使用 TypeReference 反序列化复杂的泛型对象（如 List<T>）。
      *
@@ -32,18 +52,7 @@ public class LocalDataManager {
      * @return 解析后的对象
      */
     public static <T> T loadData(String fileName, String templatePath, TypeReference<T> typeRef, Supplier<T> defaultVal) {
-        File file = initAndGetFile(fileName, templatePath);
-        if (file == null || !file.exists()) {
-            return defaultVal.get();
-        }
-        synchronized (lock) {
-            try {
-                return mapper.readValue(file, typeRef);
-            } catch (IOException e) {
-                log.error("Failed to load local data: {}", fileName, e);
-                return defaultVal.get();
-            }
-        }
+        return loadJsonData(fileName, templatePath, defaultVal, f -> mapper.readValue(f, typeRef));
     }
 
     /**
@@ -57,18 +66,7 @@ public class LocalDataManager {
      * @return 解析后的对象
      */
     public static <T> T loadData(String fileName, String templatePath, Class<T> clazz, Supplier<T> defaultVal) {
-        File file = initAndGetFile(fileName, templatePath);
-        if (file == null || !file.exists()) {
-            return defaultVal.get();
-        }
-        synchronized (lock) {
-            try {
-                return mapper.readValue(file, clazz);
-            } catch (IOException e) {
-                log.error("Failed to load local data: {}", fileName, e);
-                return defaultVal.get();
-            }
-        }
+        return loadJsonData(fileName, templatePath, defaultVal, f -> mapper.readValue(f, clazz));
     }
 
     /**
@@ -81,8 +79,8 @@ public class LocalDataManager {
         synchronized (lock) {
             try {
                 File dir = new File(AppConstants.APP_DATA_DIR);
-                if (!dir.exists()) {
-                    dir.mkdirs();
+                if (!dir.exists() && !dir.mkdirs()) {
+                    log.warn("Failed to create directory: {}", dir.getAbsolutePath());
                 }
                 File file = new File(dir, fileName);
                 mapper.writerWithDefaultPrettyPrinter().writeValue(file, data);
@@ -97,8 +95,8 @@ public class LocalDataManager {
      */
     private static File initAndGetFile(String fileName, String templatePath) {
         File dir = new File(AppConstants.APP_DATA_DIR);
-        if (!dir.exists()) {
-            dir.mkdirs();
+        if (!dir.exists() && !dir.mkdirs()) {
+            log.warn("Failed to create directory: {}", dir.getAbsolutePath());
         }
         File targetFile = new File(dir, fileName);
         if (!targetFile.exists() && templatePath != null) {
