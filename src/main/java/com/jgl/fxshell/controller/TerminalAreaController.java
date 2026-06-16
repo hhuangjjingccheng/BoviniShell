@@ -142,6 +142,9 @@ public class TerminalAreaController {
                     JediTerminalWidget widget = (JediTerminalWidget) newTab.getContent();
                     widget.requestFocus();
                     widget.requestFocusInSwing();
+                    
+                    com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SessionSwitchedEvent(
+                        widget.getSshService(), widget.getSessionConfig().getHost()));
                 }
                 
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
@@ -151,6 +154,7 @@ public class TerminalAreaController {
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
                     mainController.getFolderTabBarController().updateSubTabName(currentFolder, null);
                 }
+                com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SessionSwitchedEvent(null, null));
             }
         });
 

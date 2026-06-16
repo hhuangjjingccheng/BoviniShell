@@ -29,6 +29,20 @@ public class SystemInfoToolWindowFactory implements ToolWindowFactory {
                 }
                 return component;
             }
+
+            @Override
+            public void onShow() {
+                if (controller != null) {
+                    controller.onShow();
+                }
+            }
+
+            @Override
+            public void onHide() {
+                if (controller != null) {
+                    controller.onHide();
+                }
+            }
         };
     }
 

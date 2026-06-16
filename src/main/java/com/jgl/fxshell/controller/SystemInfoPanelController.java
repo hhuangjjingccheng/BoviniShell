@@ -119,10 +119,13 @@ public class SystemInfoPanelController {
         }
     }
 
+    private boolean isVisible = false;
+
     /**
      * 初始化系统信息面板，设置进程表格的列工厂及右键菜单等初始状态。
      */
     public void init() {
+        com.jgl.fxshell.core.EventBusManager.register(this);
         pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
         memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
@@ -174,8 +177,14 @@ public class SystemInfoPanelController {
         
         Platform.runLater(() -> {
             ipLabel.setText(ip != null ? ip : "-");
-            syncStatusDot.setFill(Color.GREEN);
+            if (sshService != null) {
+                syncStatusDot.setFill(Color.GREEN);
+            } else {
+                syncStatusDot.setFill(Color.GRAY);
+            }
         });
+
+        if (sshService == null) return;
 
         lastRxBytes = -1;
         lastTxBytes = -1;
@@ -200,6 +209,30 @@ public class SystemInfoPanelController {
             scheduler = null;
         }
         Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));
+    }
+
+    public void onShow() {
+        isVisible = true;
+        com.jgl.fxshell.core.event.SessionSwitchedEvent lastEvent = com.jgl.fxshell.core.event.SessionSwitchedEvent.getLastEvent();
+        if (lastEvent != null) {
+            this.currentSshService = lastEvent.getSshService();
+            this.currentIp = lastEvent.getIp();
+        }
+        startMonitoring(currentSshService, currentIp);
+    }
+
+    public void onHide() {
+        isVisible = false;
+        stopMonitoring();
+    }
+
+    @com.google.common.eventbus.Subscribe
+    public void onSessionSwitched(com.jgl.fxshell.core.event.SessionSwitchedEvent event) {
+        this.currentSshService = event.getSshService();
+        this.currentIp = event.getIp();
+        if (isVisible) {
+            startMonitoring(currentSshService, currentIp);
+        }
     }
 
     @FXML
