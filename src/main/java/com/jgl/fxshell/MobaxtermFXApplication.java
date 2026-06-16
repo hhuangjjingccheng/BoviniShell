@@ -7,6 +7,7 @@ import com.jgl.fxshell.exception.AppException;
 import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.exception.GlobalExceptionHandler;
 import com.jgl.fxshell.utils.I18nUtils;
+import com.jgl.fxshell.core.AppContext;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -38,6 +39,9 @@ public class MobaxtermFXApplication extends Application {
     public void start(Stage stage) throws IOException {
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
         
+        // 初始化依赖注入与插件引擎
+        AppContext.init();
+        
         handleFirstTimeLanguageSetup();
         initializeConfigAndLocale();
 
@@ -58,6 +62,7 @@ public class MobaxtermFXApplication extends Application {
     @Override
     public void stop() throws Exception {
         super.stop();
+        AppContext.shutdown();
         // 彻底关闭 JVM 进程
         System.exit(0);
     }

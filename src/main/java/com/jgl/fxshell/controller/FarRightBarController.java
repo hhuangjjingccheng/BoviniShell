@@ -84,14 +84,9 @@ public class FarRightBarController {
         KeyManagerDialog.show();
     }
 
-    /**
-     * 执行 openNotice 相关的操作逻辑。
-     */
     @FXML
     protected void openNotice() {
-        if (mainController != null) {
-            mainController.toggleNotificationPanel();
-        }
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("Notification"));
     }
 
     /**
@@ -99,8 +94,6 @@ public class FarRightBarController {
      */
     @FXML
     protected void openSystemInfo() {
-        if (mainController != null) {
-            mainController.toggleSystemInfoPanel();
-        }
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("SystemInfo"));
     }
 }

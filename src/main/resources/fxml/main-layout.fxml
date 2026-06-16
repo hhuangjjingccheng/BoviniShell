@@ -30,25 +30,24 @@
             
             <center>
                 <StackPane style="-fx-padding: 2 0 24 0;">
-                    <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为命令编辑器 -->
+                    <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为底部工具栏锚点 -->
                     <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.7">
-                        <fx:define>
-                            <fx:include fx:id="notificationPanel" source="notification-panel.fxml" />
-                            <fx:include fx:id="systemInfoPanel" source="system-info-panel.fxml" />
-                        </fx:define>
                         <SplitPane fx:id="horizontalSplitPane">
-                            <!-- 用于左右分割资源管理器和终端区域的 SplitPane -->
+                            <!-- 用于左右分割左侧锚点和终端区域的 SplitPane -->
                             <SplitPane fx:id="mainSplitPane" dividerPositions="0.2">
-                                <!-- 区域 4：资源管理器面板 (包含会话树和 SFTP 浏览器) -->
-                                <fx:include fx:id="explorerPanel" source="explorer-panel.fxml" />
+                                <!-- 左侧锚点 (资源管理器等) -->
+                                <StackPane fx:id="leftAnchor" />
                                 
-                                <!-- 区域 2 和 5：主终端区域 (负责 SSH 连接的交互与展示) -->
+                                <!-- 主终端区域 -->
                                 <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
                             </SplitPane>
+                            
+                            <!-- 右侧锚点 (通知、系统信息等) -->
+                            <StackPane fx:id="rightAnchor" visible="false" managed="false" />
                         </SplitPane>
                         
-                        <!-- 底部：命令编辑器 -->
-                        <fx:include fx:id="commandEditor" source="command-editor.fxml" />
+                        <!-- 底部锚点 (命令编辑器等) -->
+                        <StackPane fx:id="bottomAnchor" visible="false" managed="false" />
                     </SplitPane>
                 </StackPane>
             </center>

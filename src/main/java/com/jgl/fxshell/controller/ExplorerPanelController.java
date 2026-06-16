@@ -37,9 +37,9 @@ public class ExplorerPanelController {
 
     /**
      * 初始化左侧面板，绑定双击事件以打开会话。
-     * @param mainController 主控制器
      */
-    public void init(MainController mainController) {
+    public void init() {
+        com.jgl.fxshell.core.EventBusManager.register(this);
         
         Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
@@ -53,7 +53,7 @@ public class ExplorerPanelController {
                 TreeItem<SessionConfig> selectedItem = sessionTreeView.getSelectionModel().getSelectedItem();
                 // 确保选中的不是根节点本身（即文件夹节点不响应连接动作）
                 if (selectedItem != null && selectedItem != sessionTreeView.getRoot()) {
-                    mainController.openSession(selectedItem.getValue());
+                    com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.OpenSessionEvent(selectedItem.getValue()));
                 }
             }
         });
@@ -159,5 +159,24 @@ public class ExplorerPanelController {
                 if (currentSftpWidget != null) currentSftpWidget.downloadSelectedToDesktop();
             });
         }
+    }
+
+    @com.google.common.eventbus.Subscribe
+    public void onShowExplorerView(com.jgl.fxshell.core.event.ShowExplorerViewEvent event) {
+        if (event.getViewType() == com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SESSIONS) {
+            showSessionsView();
+        } else if (event.getViewType() == com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SFTP) {
+            showSftpView();
+        }
+    }
+
+    @com.google.common.eventbus.Subscribe
+    public void onMountSftp(com.jgl.fxshell.core.event.MountSftpEvent event) {
+        mountSftp(event.getSftpBrowserWidget());
+    }
+
+    @com.google.common.eventbus.Subscribe
+    public void onFolderSwitched(com.jgl.fxshell.core.event.FolderSwitchedEvent event) {
+        loadFolder(event.getFolderName());
     }
 }

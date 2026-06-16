@@ -159,7 +159,8 @@ public class TopBarController {
             projectDropdown.setGraphic(newBadge);
 
             mainController.switchFolder(folder);
-            mainController.getExplorerPanelController().showSessionsView();
+            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ShowExplorerViewEvent(
+                com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SESSIONS));
         });
         return folderItem;
     }

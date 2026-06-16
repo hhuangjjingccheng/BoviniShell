@@ -80,9 +80,6 @@ public class CommandEditorController {
     /** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
 
-    /** 持有对主控制器（MainController）的引用，用于组件间的通信调用 */
-    private MainController mainController;
-    
     /** 在内存中保存的所有的命令分类数据模型列表 */
     private ObservableList<CommandCategory> categories = FXCollections.observableArrayList();
     
@@ -93,11 +90,9 @@ public class CommandEditorController {
     private CommandCategory currentSelectedCategory;
 
     /**
-     * 基础初始化。传入主控制器引用。
-     * @param mainController 全局核心控制器
+     * 基础初始化。
      */
-    public void init(MainController mainController) {
-        this.mainController = mainController;
+    public void init() {
     }
 
     /**
@@ -495,13 +490,9 @@ public class CommandEditorController {
      * @param command 要发送执行的命令
      */
     private void sendToActiveTerminal(String command) {
-        if (mainController != null && mainController.getTerminalAreaController() != null) {
-            TabPane tabPane = mainController.getTerminalAreaController().getTerminalTabPane();
-            Tab activeTab = tabPane.getSelectionModel().getSelectedItem();
-            if (activeTab != null && activeTab.getContent() instanceof JediTerminalWidget) {
-                ((JediTerminalWidget) activeTab.getContent()).sendCommand(command);
-            }
-        }
+        com.jgl.fxshell.core.EventBusManager.post(
+            new com.jgl.fxshell.core.event.SendCommandEvent(command, com.jgl.fxshell.core.event.SendCommandEvent.Target.CURRENT_SESSION)
+        );
     }
 
     /**
@@ -509,14 +500,9 @@ public class CommandEditorController {
      * @param command 广播执行的命令
      */
     private void sendToAllTerminals(String command) {
-        if (mainController != null && mainController.getTerminalAreaController() != null) {
-            TabPane tabPane = mainController.getTerminalAreaController().getTerminalTabPane();
-            for (Tab tab : tabPane.getTabs()) {
-                if (tab.getContent() instanceof JediTerminalWidget) {
-                    ((JediTerminalWidget) tab.getContent()).sendCommand(command);
-                }
-            }
-        }
+        com.jgl.fxshell.core.EventBusManager.post(
+            new com.jgl.fxshell.core.event.SendCommandEvent(command, com.jgl.fxshell.core.event.SendCommandEvent.Target.ALL_SESSIONS)
+        );
     }
 
     /**
@@ -547,8 +533,9 @@ public class CommandEditorController {
      * @param visible 布尔值：是否展示
      */
     public void setCommandEditorVisible(boolean visible) {
-        if (mainController != null) {
-            mainController.toggleCommandEditorVisibility(visible);
+        // Just post a ToggleToolWindowEvent if we want to hide it
+        if (!visible) {
+            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("CommandEditor"));
         }
     }
 
@@ -557,12 +544,7 @@ public class CommandEditorController {
      * @return 存在于视图树中且已加载完则为 true，否则为 false
      */
     public boolean isCommandEditorVisible() {
-        if (mainController != null) {
-            // 检查 verticalSplitPane 是否包含我们的 rootPane
-            // 不过，为了简单起见，我们只需检查它是否有父节点即可
-            return rootPane != null && rootPane.getParent() != null;
-        }
-        return false;
+        return rootPane != null && rootPane.getParent() != null;
     }
 
     /**

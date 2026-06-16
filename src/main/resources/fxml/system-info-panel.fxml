@@ -15,7 +15,7 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.Circle?>
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.SystemInfoPanelController"
-      styleClass="system-info-panel" prefWidth="280" minWidth="200" maxWidth="400"
+      styleClass="system-info-panel" prefWidth="280" minWidth="200" maxWidth="800"
       BorderPane.alignment="CENTER" spacing="10">
     <padding>
         <Insets top="15" right="15" bottom="15" left="15"/>
@@ -64,27 +64,27 @@
 
         <Label text="CPU" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="0" GridPane.columnIndex="1">
-            <ProgressBar fx:id="cpuProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
+            <ProgressBar fx:id="cpuProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
             <Label fx:id="cpuPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
 
         <Label text="%sysinfo.memory" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="1" GridPane.columnIndex="1">
-            <ProgressBar fx:id="memProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
+            <ProgressBar fx:id="memProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
             <Label fx:id="memPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
         <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
 
         <Label text="%sysinfo.swap" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="2" GridPane.columnIndex="1">
-            <ProgressBar fx:id="swapProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
+            <ProgressBar fx:id="swapProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
             <Label fx:id="swapPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
         <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
 
         <Label text="%sysinfo.disk" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="3" GridPane.columnIndex="1">
-            <ProgressBar fx:id="diskProgress" progress="0" prefWidth="200" styleClass="system-progress-bar"/>
+            <ProgressBar fx:id="diskProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
             <Label fx:id="diskPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
         </StackPane>
         <Label fx:id="diskUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="3" GridPane.columnIndex="2"/>

@@ -71,9 +71,11 @@ public class FarLeftBarController {
      */
     @FXML
     protected void showSessionExplorer() {
-        if (mainController != null && mainController.getExplorerPanelController() != null) {
-            mainController.getExplorerPanelController().showSessionsView();
-        }
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ShowExplorerViewEvent(
+            com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SESSIONS));
+        
+        com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class)
+            .showToolWindow("Explorer");
     }
 
     /**
@@ -81,10 +83,7 @@ public class FarLeftBarController {
      */
     @FXML
     protected void toggleCommandEditor() {
-        if (mainController != null && mainController.getCommandEditorController() != null) {
-            boolean isVisible = mainController.getCommandEditorController().isCommandEditorVisible();
-            mainController.getCommandEditorController().setCommandEditorVisible(!isVisible);
-        }
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("CommandEditor"));
     }
 
 }

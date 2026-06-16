@@ -81,6 +81,7 @@ public class TerminalAreaController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
+        com.jgl.fxshell.core.EventBusManager.register(this);
         
         Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
@@ -99,9 +100,8 @@ public class TerminalAreaController {
             if (empty) {
                 List<Tab> currentTabs = folderTabsMap.get(currentFolder);
                 if (currentTabs == null || currentTabs.isEmpty()) {
-                    if (mainController.getExplorerPanelController() != null) {
-                        mainController.getExplorerPanelController().showSessionsView();
-                    }
+                    com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ShowExplorerViewEvent(
+                        com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SESSIONS));
                 }
             }
             
@@ -396,8 +396,8 @@ public class TerminalAreaController {
         });
         
         Runnable onDoubleClick = () -> {
-            mainController.getExplorerPanelController().mountSftp(sftpBrowser);
-            mainController.getExplorerPanelController().showSftpView();
+            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent(sftpBrowser));
+            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ShowExplorerViewEvent(com.jgl.fxshell.core.event.ShowExplorerViewEvent.ViewType.SFTP));
         };
         tab.getProperties().put("onDoubleClick", onDoubleClick);
         
@@ -479,7 +479,7 @@ public class TerminalAreaController {
         tab.setContextMenu(contextMenu);
         
         // 在初始化时将 sftpBrowser 传递给 ExplorerPanel
-        mainController.getExplorerPanelController().mountSftp(sftpBrowser);
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent(sftpBrowser));
         
         // 中央区域仅显示终端
         tab.setContent(terminal);
@@ -571,6 +571,22 @@ public class TerminalAreaController {
     /**
      * 提取当前所有已打开的 SSH 会话配置快照（包含所有文件夹中的标签页）。
      */
+    @com.google.common.eventbus.Subscribe
+    public void onSendCommand(com.jgl.fxshell.core.event.SendCommandEvent event) {
+        if (event.getTarget() == com.jgl.fxshell.core.event.SendCommandEvent.Target.CURRENT_SESSION) {
+            Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
+            if (activeTab != null && activeTab.getContent() instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
+                ((com.jgl.fxshell.ssh.JediTerminalWidget) activeTab.getContent()).sendCommand(event.getCommand());
+            }
+        } else if (event.getTarget() == com.jgl.fxshell.core.event.SendCommandEvent.Target.ALL_SESSIONS) {
+            for (Tab tab : terminalTabPane.getTabs()) {
+                if (tab.getContent() instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
+                    ((com.jgl.fxshell.ssh.JediTerminalWidget) tab.getContent()).sendCommand(event.getCommand());
+                }
+            }
+        }
+    }
+
     public List<SessionConfig> getActiveSessionsSnapshot() {
         List<SessionConfig> snapshots = new ArrayList<>();
         for (List<Tab> folderTabs : folderTabsMap.values()) {
@@ -581,5 +597,10 @@ public class TerminalAreaController {
             }
         }
         return snapshots;
+    }
+
+    @com.google.common.eventbus.Subscribe
+    public void onOpenSession(com.jgl.fxshell.core.event.OpenSessionEvent event) {
+        openTerminalTab(event.getSessionConfig());
     }
 }
