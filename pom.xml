@@ -203,15 +203,27 @@
                             <filters>
                                 <filter>
                                     <artifact>*:*</artifact>
+                                    <!--
+                                        排除各类冲突的元数据文件，避免打包 Fat JAR 时引发 warnings
+                                        - *.SF, *.DSA, *.RSA: 排除签名文件，防止运行打包后的 JAR 时抛出 SecurityException
+                                        - module-info.class: 解决 Java 9+ 模块系统冲突
+                                        - LICENSE, NOTICE, MANIFEST.MF: 忽略第三方库自带的声明和清单，使用统一的设定
+                                        - substrate/config/**: 解决不同平台 JavaFX 依赖中底层反射配置的重叠警告
+                                    -->
                                     <excludes>
                                         <exclude>META-INF/*.SF</exclude>
                                         <exclude>META-INF/*.DSA</exclude>
                                         <exclude>META-INF/*.RSA</exclude>
                                         <exclude>module-info.class</exclude>
-                                        <exclude>META-INF/versions/9/module-info.class</exclude>
+                                        <exclude>META-INF/versions/**/module-info.class</exclude>
                                         <exclude>META-INF/DEPENDENCIES</exclude>
                                         <exclude>META-INF/LICENSE</exclude>
+                                        <exclude>META-INF/LICENSE.txt</exclude>
                                         <exclude>META-INF/NOTICE</exclude>
+                                        <exclude>META-INF/NOTICE.txt</exclude>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/substrate/config/**</exclude>
+                                        <exclude>META-INF/versions/**/OSGI-INF/MANIFEST.MF</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
