@@ -57,6 +57,12 @@
             <version>3.70</version>
         </dependency>
 
+        <!-- YAML 解析库 -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>2.2</version>
+        </dependency>
         <!-- ControlsFX 库，为 JavaFX 提供了更多高级的第三方 UI 控件扩展 -->
 <!--        <dependency>-->
 <!--            <groupId>org.controlsfx</groupId>-->
@@ -105,12 +111,12 @@
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.78.1</version>
+            <version>1.84</version>
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.78.1</version>
+            <version>1.84</version>
         </dependency>
         
         <!-- Jackson 数据绑定库，用于将 Java 对象 (如服务器连接信息、应用全局设置) 序列化/反序列化存取为本地的 JSON 文件 -->
@@ -124,7 +130,7 @@
         <dependency>
             <groupId>org.pf4j</groupId>
             <artifactId>pf4j</artifactId>
-            <version>3.11.0</version>
+            <version>3.15.0</version>
         </dependency>
 
         <!-- Google Guice 轻量级依赖注入 -->
