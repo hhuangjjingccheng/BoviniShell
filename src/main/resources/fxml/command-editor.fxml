@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.*?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.Group?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.shape.*?>
-
-<SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.controller.CommandEditorController">
+<?import javafx.scene.shape.SVGPath?>
+<SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.CommandEditorController">
         
     <!-- 左侧区域：命令分类列表 -->
     <VBox fx:id="leftCardPanel" styleClass="card-panel">

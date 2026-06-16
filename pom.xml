@@ -5,9 +5,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.jgl</groupId>
-    <artifactId>MobaxtermFX</artifactId>
+    <artifactId>FXShell</artifactId>
     <version>1.0.0</version>
-    <name>MobaxtermFX</name>
+    <name>FXShell</name>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -141,7 +141,7 @@
                         <!-- Default configuration for running with: mvn clean javafx:run -->
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>com.jgl.mobaxtermfx/com.jgl.mobaxtermfx.MobaxtermFXApplication</mainClass>
+                            <mainClass>com.jgl.mobaxtermfx/com.jgl.fxshell.MobaxtermFXApplication</mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
                             <jlinkImageName>app</jlinkImageName>
@@ -165,7 +165,7 @@
                         <configuration>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.jgl.mobaxtermfx.Launcher</mainClass>
+                                    <mainClass>com.jgl.fxshell.Launcher</mainClass>
                                 </transformer>
                                 <!-- Required for merging SPIs (Service Provider Interfaces) used by Jackson/SSHD -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>

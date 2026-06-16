@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- SSH 密钥管理对话框界面 -->
-<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialogController 控制器 -->
+<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.fxshell.plugin.keymanager.KeyManagerDialogController 控制器 -->
+
+<?import com.jgl.fxshell.components.ExpandableSearchBox?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import com.jgl.mobaxtermfx.components.ExpandableSearchBox?>
-
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialogController" spacing="10" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;" prefWidth="550">
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.plugin.keymanager.KeyManagerDialogController" spacing="10" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;" prefWidth="550">
     <padding>
         <Insets top="10" right="10" bottom="10" left="10"/>
     </padding>

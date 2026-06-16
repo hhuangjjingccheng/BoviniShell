@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
-
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.controller.FarRightBarController"
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.FarRightBarController"
       style="-fx-background-color: transparent;" spacing="8">
     <padding>
         <Insets top="5" bottom="8"/>

@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.layout.Region?>
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.ToggleButton?>
-
 
 <!--
     布局策略：按钮通过控制器设置的最大宽度来拉伸填充 VBox 的宽度。
@@ -12,7 +7,12 @@
     可见的背景区域通过 CSS -fx-background-insets 缩小，
     这确保了无论实际容器宽度如何，图标都能完美居中。
 -->
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.mobaxtermfx.controller.FarLeftBarController"
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.FarLeftBarController"
       style="-fx-background-color: transparent;">
     <padding>
         <Insets top="5" bottom="8"/>

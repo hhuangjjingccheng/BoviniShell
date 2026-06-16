@@ -1,0 +1,133 @@
+package com.jgl.fxshell.ssh;
+
+import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.utils.I18nUtils;
+import org.apache.sshd.client.SshClient;
+import org.apache.sshd.client.session.ClientSession;
+
+import java.io.IOException;
+import java.nio.file.Paths;
+import java.time.Duration;
+
+/**
+ * 核心 SSH 服务类。
+ * 
+ * 封装了 Apache MINA SSHD 库，负责底层与目标服务器的网络连接、
+ * 密钥校验、密码认证以及 SFTP 和 PTY 终端通道的创建。
+ */
+public class SshService {
+    /** 底层 SSH 引擎实例 */
+    private final SshClient client;
+    /** 与目标服务器建立的会话连接上下文 */
+    private ClientSession session;
+
+    /**
+     * 构造函数，初始化并启动基础 SSH 客户端引擎。
+     */
+    public SshService() {
+        client = SshClient.setUpDefaultClient();
+        // 设置服务器密钥校验器：自动接受所有未知的服务器指纹（模拟终端中输入 yes 的行为）
+        // 这一步对于防止后台线程超时阻塞至关重要。
+        client.setServerKeyVerifier(org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier.INSTANCE);
+        client.start();
+    }
+
+    /**
+     * 根据传入的配置信息尝试连接并认证服务器。
+     * 
+     * @param config 包含连接目标及凭证的会话配置
+     * @return 如果连接且认证成功则返回 true，否则返回 false
+     */
+    public boolean connect(SessionConfig config) {
+        try {
+            // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
+            try {
+                session = client.connect(config.getUsername(), config.getHost(), config.getPort())
+                        .verify(Duration.ofSeconds(15))
+                        .getSession();
+            } catch (Exception e) {
+                System.err.println(I18nUtils.getString("ssh.err.network") + config.getHost() + ":" + config.getPort());
+                e.printStackTrace();
+                return false;
+            }
+            
+            // 第二步：根据配置选择鉴权方式
+            if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
+                // 优先使用私钥免密登录
+                try {
+                    org.apache.sshd.common.keyprovider.FileKeyPairProvider provider = 
+                        new org.apache.sshd.common.keyprovider.FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
+                    session.setKeyIdentityProvider(provider);
+                } catch (Exception e) {
+                    System.err.println(I18nUtils.getString("ssh.err.key") + config.getPrivateKeyPath());
+                    e.printStackTrace();
+                    return false;
+                }
+            } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
+                // 如果没有私钥且密码不为空，使用密码认证凭证
+                session.addPasswordIdentity(config.getPassword());
+            }
+            
+            // 第三步：向服务器发起认证请求并等待结果（超时时间15秒）
+            try {
+                session.auth().verify(Duration.ofSeconds(15));
+            } catch (Exception e) {
+                System.err.println(I18nUtils.getString("ssh.err.auth"));
+                e.printStackTrace();
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            System.err.println(I18nUtils.getString("ssh.err.unknown") + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * 获取当前处于活动状态的客户端会话实例。
+     */
+    public ClientSession getSession() {
+        return session;
+    }
+
+    /**
+     * 利用当前的 SSH 会话创建一个绑定的 SFTP 客户端，用于文件传输和文件树浏览。
+     */
+    public org.apache.sshd.sftp.client.SftpClient createSftpClient() throws IOException {
+        return org.apache.sshd.sftp.client.SftpClientFactory.instance().createSftpClient(session);
+    }
+
+    /**
+     * 同步执行一条远程 Bash 命令，并返回执行结果字符串。
+     * @param command 要执行的命令
+     * @return 远端执行的输出字符串
+     * @throws IOException 如果网络异常或命令执行失败
+     */
+    public String executeRemoteCommand(String command) throws IOException {
+        if (session == null || session.isClosed()) {
+            throw new IOException("SSH Session is not active.");
+        }
+        return session.executeRemoteCommand(command);
+    }
+
+    /**
+     * 安全断开连接并释放所有底层网络资源。
+     */
+    public void disconnect() {
+        if (session != null && !session.isClosed()) {
+            try {
+                session.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+        if (client != null && !client.isClosed()) {
+            try {
+                client.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+}

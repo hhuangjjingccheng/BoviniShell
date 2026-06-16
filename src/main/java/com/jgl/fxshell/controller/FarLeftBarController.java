@@ -1,0 +1,90 @@
+package com.jgl.fxshell.controller;
+
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.utils.SvgUtils;
+import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.Region;
+
+import java.util.ResourceBundle;
+
+/**
+ * 最左侧导航栏控制器。
+ * 负责应用级功能切换（如会话视图、设置弹窗等）。
+ */
+public class FarLeftBarController {
+    /** 绑定到国际化资源包，用于界面文字动态展示 */
+    private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
+    /**
+     * 表示 mainController 的字段。
+     */
+    private MainController mainController;
+
+    @FXML private ToggleButton folderBtn;
+    @FXML private ToggleButton scriptBtn;
+
+    /**
+     * 初始化控制器。
+     * @param mainController 主控制器，用于跨组件通讯
+     */
+    public void init(MainController mainController) {
+        this.mainController = mainController;
+
+        // 文件夹图标 — 使用带有 -fx-shape 的 Region 以实现完美的居中
+        if (folderBtn != null) {
+            Region folderIcon = new Region();
+            folderIcon.setMinSize(18, 14);
+            folderIcon.setPrefSize(18, 14);
+            folderIcon.setMaxSize(18, 14);
+            folderIcon.getStyleClass().add("far-left-folder-icon");
+            folderBtn.setGraphic(folderIcon);
+            folderBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            folderBtn.setMaxWidth(Double.MAX_VALUE); // 拉伸以填满父组件宽度
+            folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            folderBtn.setSelected(true);
+        }
+
+        // 脚本图标
+        if (scriptBtn != null) {
+            Node scriptIcon = SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 22.0);
+            scriptBtn.setGraphic(scriptIcon);
+            scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            scriptBtn.setMaxWidth(Double.MAX_VALUE);
+            scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        }
+
+    }
+    /**
+     * 加载当前配置的文件夹列表，并自动选中“默认”文件夹以展开主视图。
+     */
+    public void loadFolders() {
+        // 已废弃的方法，保持为空或移除。
+        // 为防止 MainController 调用，在此处留空。
+    }
+
+    /**
+     * 点击“会话(Sessions)”图标时触发。
+     * 作用是将主区域视图切换至会话浏览列表（默认页面）。
+     */
+    @FXML
+    protected void showSessionExplorer() {
+        if (mainController != null && mainController.getExplorerPanelController() != null) {
+            mainController.getExplorerPanelController().showSessionsView();
+        }
+    }
+
+    /**
+     * 切换底部命令编辑器的显示与隐藏
+     */
+    @FXML
+    protected void toggleCommandEditor() {
+        if (mainController != null && mainController.getCommandEditorController() != null) {
+            boolean isVisible = mainController.getCommandEditorController().isCommandEditorVisible();
+            mainController.getCommandEditorController().setCommandEditorVisible(!isVisible);
+        }
+    }
+
+}
