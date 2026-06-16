@@ -12,7 +12,7 @@ public class AppConstants {
     /** 默认的英文 (美国) 语言标识 */
     public static final String LANG_EN_US = "en_US";
     
-    /** 资源包 (ResourceBundle) 的基础名称，对应 resources 目录下的 properties 文件 */
+    /** resources 目录下的 properties 文件 */
     public static final String RESOURCE_BUNDLE_NAME = "messages";
     
     /** 默认的文件夹名称，作为应用的根目录分类 */

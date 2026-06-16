@@ -1,7 +1,6 @@
 package com.jgl.mobaxtermfx.plugin.keymanager;
 
 import com.jgl.mobaxtermfx.config.AppConstants;
-import com.jgl.mobaxtermfx.controller.MainController;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -17,17 +16,17 @@ import java.util.ResourceBundle;
  */
 public class KeyManagerDialog {
     /**
-     * 表示 BUNDLE 的字段。
+     * message资源包，用于实现国际化
      */
     private static final ResourceBundle BUNDLE = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
 
     /**
      * 显示密钥管理主对话框。
-     * @param mainController 主界面控制器
      */
-    public static void show(MainController mainController) {
+    public static void show() {
         try {
             FXMLLoader loader = new FXMLLoader(KeyManagerDialog.class.getResource("/fxml/key-manager-dialog.fxml"));
+            loader.setResources(BUNDLE);
             VBox content = loader.load();
 
             Dialog<Void> dialog = new Dialog<>();

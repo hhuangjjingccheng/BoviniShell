@@ -1,13 +1,10 @@
 package com.jgl.mobaxtermfx.controller;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-
 
 import com.jgl.mobaxtermfx.plugin.keymanager.KeyManagerDialog;
-
 import com.jgl.mobaxtermfx.utils.SvgUtils;
-
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
 
@@ -68,35 +65,39 @@ public class FarRightBarController {
         }
     }
 
-    @FXML
     /**
-     * 执行 onSettingsClick 相关的操作逻辑。*/
+     * 执行 onSettingsClick 相关的操作逻辑。
+     */
+    @FXML
     protected void onSettingsClick() {
         if (mainController != null && mainController.getTopBarController() != null) {
             mainController.getTopBarController().onSettingsClick();
         }
     }
 
-    @FXML
     /**
-     * 执行 openKeyManager 相关的操作逻辑。*/
+     * 执行 openKeyManager 相关的操作逻辑。
+     */
+    @FXML
     protected void openKeyManager() {
         // 我们将在此处打开密钥管理器对话框
-        KeyManagerDialog.show(mainController);
+        KeyManagerDialog.show();
     }
 
-    @FXML
     /**
-     * 执行 openNotice 相关的操作逻辑。*/
+     * 执行 openNotice 相关的操作逻辑。
+     */
+    @FXML
     protected void openNotice() {
         if (mainController != null) {
             mainController.toggleNotificationPanel();
         }
     }
-    
-    @FXML
+
     /**
-     * 执行 openSystemInfo 相关的操作逻辑。*/
+     * 执行 openSystemInfo 相关的操作逻辑。
+     */
+    @FXML
     protected void openSystemInfo() {
         if (mainController != null) {
             mainController.toggleSystemInfoPanel();
