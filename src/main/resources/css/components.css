@@ -139,6 +139,8 @@
 .combo-box-popup .list-cell {
     -fx-padding: 6 15 6 15;
     -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-background-insets: 2 6 2 6;
     -fx-text-fill: #333333;
 }
 
@@ -147,7 +149,9 @@
 .context-menu .menu-item:hover,
 .combo-box-popup .list-cell:filled:hover,
 .combo-box-popup .list-cell:filled:selected {
-    -fx-background-color: #f2f2f2;
+    -fx-background-color: #efefef;
+    -fx-background-radius: 6;
+    -fx-background-insets: 2 6 2 6;
     -fx-text-fill: #000000;
 }
 
