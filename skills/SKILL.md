@@ -67,6 +67,47 @@ description: >-
 
 ---
 
+## 4. Exception Handling Guidelines (异常处理规范)
+
+为了保证整个应用的代码质量、健壮性以及用户体验，必须严格遵守以下异常处理规范。
+
+### 核心架构说明
+
+当前的异常处理体系由以下几个核心组件构成：
+
+*   **`ErrorCode` (错误码枚举)**：定义了所有已知的业务错误类型（如 `SSH_CONNECTION_FAILED`, `FILE_IO_ERROR`）。
+*   **`AppException` (业务异常基类)**：项目中所有抛出的自定义异常都必须是此类的实例，它封装了 `ErrorCode` 和底层的堆栈信息。
+*   **`GlobalExceptionHandler` (全局兜底处理器)**：在 `MobaxtermFXApplication` 启动时注册的全局未捕获异常处理器。它会自动拦截任何漏网之鱼，并将其转化为 UI 弹窗。
+*   **`ExceptionAlertUtils` (异常弹窗工具)**：负责将异常（特别是未知 RuntimeException）展示为带有国际化标题和可折叠堆栈（StackTrace）的 JavaFX 优雅对话框。
+
+### 异常编写“三要三不要”原则
+
+#### 🔴 不要：
+1.  **绝对禁止使用 `e.printStackTrace()`**：打包后运行时没有控制台，错误信息会完全丢失。
+2.  **不要生吞异常（Swallow Exception）**：例如 `catch (Exception e) { }`。除非极其特殊的已知场景，否则必须处理或向上抛出。
+3.  **不要到处手动写 `new Alert()` 报底层错误**：UI 弹窗代码和业务逻辑会严重耦合。
+
+#### 🟢 要：
+1.  **要将无法处理的致命错误转化为 `AppException` 抛出**：
+    ```java
+    try {
+        session.connect();
+    } catch (JSchException e) {
+        throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, "连接服务器失败", e);
+    }
+    ```
+2.  **要在捕获并容忍异常的地方留下日志**：
+    ```java
+    try {
+        Files.delete(tempPath);
+    } catch (IOException e) {
+        log.warn("清理临时文件失败: {}", tempPath, e);
+    }
+    ```
+3.  **要优先在 `ErrorCode` 注册新错误类型**：保持错误码的统一收口。
+
+---
+
 ## Utility Scripts
 如果在接手遗留代码时发现大量全限定名，可以使用以下 Python 脚本自动清理（建议在项目根目录下运行）。
 这个脚本会自动扫描所有的 `.java` 文件，将全限定名替换为短类名，并在文件顶部自动追加 `import`。
@@ -133,7 +174,7 @@ print("FQN replacement complete.")
 
 ---
 
-## 4. Test Code Guidelines (测试代码规范)
+## 5. Test Code Guidelines (测试代码规范)
 
 在开发或排查问题时，如果需要编写临时测试代码（包括 Java 测试类、Shell 脚本等），必须严格遵守以下约定：
 

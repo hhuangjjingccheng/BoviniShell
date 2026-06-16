@@ -1,14 +1,15 @@
 package com.jgl.fxshell.exception;
 
+import com.jgl.fxshell.config.AppConstants;
 import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
 import javafx.scene.control.Alert;
-import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.Priority;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
+import java.io.IOException;
+import java.util.Locale;
+import java.util.ResourceBundle;
 
 /**
  * 异常弹窗工具类。
@@ -32,43 +33,38 @@ public class ExceptionAlertUtils {
     private static void showDialogInternal(Throwable t) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("System Error");
-        alert.setHeaderText("An unexpected error occurred.");
-        
-        String contentText = t.getMessage();
         if (t instanceof AppException) {
-            AppException appEx = (AppException) t;
-            // 可以在此处结合 I18nUtils 读取 messageKey
-            contentText = "[" + appEx.getErrorCode().getCode() + "] " + appEx.getMessage();
             alert.setHeaderText("Application Error");
+        } else {
+            alert.setHeaderText("An unexpected error occurred.");
         }
-        
-        alert.setContentText(contentText != null ? contentText : "Unknown Error");
 
-        // 创建可展开的详细堆栈信息面板
-        StringWriter sw = new StringWriter();
-        PrintWriter pw = new PrintWriter(sw);
-        t.printStackTrace(pw);
-        String exceptionText = sw.toString();
+        try {
+            FXMLLoader loader = new FXMLLoader(ExceptionAlertUtils.class.getResource("/fxml/exception-dialog.fxml"));
+            // Mock a ResourceBundle or use the real one if needed, we'll just try to use AppConstants.RESOURCE_BUNDLE_NAME
+            try {
+                loader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault()));
+            } catch (Exception ignored) {
+            }
+            
+            DialogPane fxmlDialogPane = loader.load();
+            ExceptionDialogController controller = loader.getController();
+            controller.setException(t);
 
-        Label label = new Label("The exception stacktrace was:");
+            // Inherit the button types from the custom DialogPane if any, or just use OK
+            fxmlDialogPane.getButtonTypes().addAll(ButtonType.OK);
+            
+            // Override the default DialogPane with our FXML-loaded one
+            // Set the header text and header node from the old dialog pane, as FXML dialog pane might override it
+            fxmlDialogPane.setHeaderText(alert.getHeaderText());
+            alert.setDialogPane(fxmlDialogPane);
 
-        TextArea textArea = new TextArea(exceptionText);
-        textArea.setEditable(false);
-        textArea.setWrapText(true);
-
-        textArea.setMaxWidth(Double.MAX_VALUE);
-        textArea.setMaxHeight(Double.MAX_VALUE);
-        GridPane.setVgrow(textArea, Priority.ALWAYS);
-        GridPane.setHgrow(textArea, Priority.ALWAYS);
-
-        GridPane expContent = new GridPane();
-        expContent.setMaxWidth(Double.MAX_VALUE);
-        expContent.add(label, 0, 0);
-        expContent.add(textArea, 0, 1);
-
-        // 将可展开内容加入 Alert
-        alert.getDialogPane().setExpandableContent(expContent);
+        } catch (IOException e) {
+            // Fallback to basic text if FXML loading fails
+            alert.setContentText(t.getMessage());
+        }
 
         alert.showAndWait();
     }
 }
+

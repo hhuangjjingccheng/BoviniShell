@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  异常弹窗的底层 DialogPane 视图结构。
+  绑定的 Controller: com.jgl.fxshell.exception.ExceptionDialogController
+  说明：
+  - content 区域：显示核心业务报错信息。
+  - expandableContent 区域：显示详细且可折叠的 StackTrace，方便开发者排查。
+-->
+
+<?import javafx.scene.control.DialogPane?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.VBox?>
+
+<DialogPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.jgl.fxshell.exception.ExceptionDialogController"
+            prefWidth="500.0">
+    <content>
+        <VBox spacing="10">
+            <Label fx:id="errorMessageLabel" wrapText="true" />
+        </VBox>
+    </content>
+    <expandableContent>
+        <VBox spacing="5" VBox.vgrow="ALWAYS">
+            <Label text="%exception.stacktrace.title" />
+            <TextArea fx:id="stackTraceArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS" prefHeight="200"/>
+        </VBox>
+    </expandableContent>
+</DialogPane>
