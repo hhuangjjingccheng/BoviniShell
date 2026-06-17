@@ -9,7 +9,7 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.jgl.fxshell.controller.AddCommandDialogController"
-      spacing="10" style="-fx-padding: 15px; -fx-background-color: #f5f5f5;">
+      spacing="10" style="-fx-padding: 15px; -fx-background-color: -fx-background;">
     
     <Label text="%cmd.dialog.name" />
     <TextField fx:id="nameField" prefWidth="400" />

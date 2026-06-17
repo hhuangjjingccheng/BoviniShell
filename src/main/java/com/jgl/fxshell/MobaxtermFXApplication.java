@@ -9,6 +9,7 @@ import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.exception.AppException;
 import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.exception.GlobalExceptionHandler;
+import com.jgl.fxshell.utils.ThemeUtils;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.core.AppContext;
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
@@ -158,31 +159,7 @@ public class MobaxtermFXApplication extends Application {
         fxmlLoader.setResources(I18nUtils.getBundle());
         Scene scene = new Scene(fxmlLoader.load(), 1000, 800);
         
-        String[] cssFiles = {
-            "base.css", "layout.css", "tabs.css", "sidebar.css", 
-            "components.css", "sftp.css", "notifications.css", "system-info.css"
-        };
-        for (String file : cssFiles) {
-            URL cssUrl = MobaxtermFXApplication.class.getResource("/css/" + file);
-            if (cssUrl != null) {
-                scene.getStylesheets().add(cssUrl.toExternalForm());
-            }
-        }
-        
-        AppConfig config = AppConfigManager.loadConfig();
-        
-        // 从插件应用主题
-        List<ThemeExtensionPoint> themes = 
-            AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
-        for (ThemeExtensionPoint theme : themes) {
-            if (theme.getThemeId().equals(config.getTheme())) {
-                URL themeUrl = theme.getStylesheetUrl();
-                if (themeUrl != null) {
-                    scene.getStylesheets().add(themeUrl.toExternalForm());
-                }
-                break;
-            }
-        }
+        ThemeUtils.applyCurrentTheme(scene);
         
         return scene;
     }

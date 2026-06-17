@@ -56,25 +56,29 @@ public class SettingsThemesController {
                     config.setTheme(newThemeId);
                     AppConfigManager.saveConfig(config);
                     
-                    // 实时无缝切换主题
-                    Scene scene = themeListView.getScene();
-                    if (scene != null) {
-                        // 先移除所有已知的插件主题 CSS
-                        for (ThemeExtensionPoint tp : themePlugins) {
-                            URL url = tp.getStylesheetUrl();
-                            if (url != null) {
-                                scene.getStylesheets().remove(url.toExternalForm());
-                            }
-                        }
-                        
-                        // 添加新选中的主题 CSS
-                        for (ThemeExtensionPoint tp : themePlugins) {
-                            if (tp.getThemeId().equals(newThemeId)) {
+                    // 实时无缝切换主题，应用到所有打开的窗口
+                    for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+                        Scene scene = window.getScene();
+                        if (scene != null) {
+                            // 先移除所有已知的插件主题 CSS
+                            for (ThemeExtensionPoint tp : themePlugins) {
                                 URL url = tp.getStylesheetUrl();
                                 if (url != null) {
-                                    scene.getStylesheets().add(url.toExternalForm());
+                                    scene.getStylesheets().remove(url.toExternalForm());
                                 }
-                                break;
+                            }
+                            
+                            // 添加新选中的主题 CSS
+                            for (ThemeExtensionPoint tp : themePlugins) {
+                                if (tp.getThemeId().equals(newThemeId)) {
+                                    URL url = tp.getStylesheetUrl();
+                                    if (url != null) {
+                                        if (!scene.getStylesheets().contains(url.toExternalForm())) {
+                                            scene.getStylesheets().add(url.toExternalForm());
+                                        }
+                                    }
+                                    break;
+                                }
                             }
                         }
                     }

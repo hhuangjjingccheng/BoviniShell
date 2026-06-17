@@ -99,6 +99,7 @@ public class FarRightBarController {
             }
             
             Scene scene = new Scene(page);
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(scene);
             dialogStage.setScene(scene);
             
             SettingsDialogController controller = loader.getController();
