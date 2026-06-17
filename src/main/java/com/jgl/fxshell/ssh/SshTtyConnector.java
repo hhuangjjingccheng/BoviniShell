@@ -1,4 +1,7 @@
 package com.jgl.fxshell.ssh;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.fxshell.config.SessionConfig;
@@ -15,7 +18,7 @@ import java.nio.charset.StandardCharsets;
  * TTY 连接器实现，负责桥接 JediTerm 终端模拟器和 JSch 的 SSH Shell 通道。
  */
 public class SshTtyConnector implements TtyConnector {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SshTtyConnector.class);
+    private static final Logger log = LoggerFactory.getLogger(SshTtyConnector.class);
 
 
     /**

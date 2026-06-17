@@ -1,4 +1,15 @@
 package com.jgl.fxshell.ssh;
+import com.jediterm.terminal.model.JediTerminal;
+import java.awt.Container;
+import com.jediterm.terminal.model.TerminalTextBuffer;
+import com.jediterm.terminal.TerminalDisplay;
+import java.awt.Component;
+import com.jediterm.terminal.model.StyleState;
+import org.slf4j.Logger;
+import java.awt.Dimension;
+import javax.swing.JScrollBar;
+import org.slf4j.LoggerFactory;
+
 
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
@@ -16,7 +27,7 @@ import javax.swing.*;
  * 使用 SwingNode 将 Swing 的终端组件无缝嵌入到 JavaFX 界面中。
  */
 public class JediTerminalWidget extends StackPane {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(JediTerminalWidget.class);
+    private static final Logger log = LoggerFactory.getLogger(JediTerminalWidget.class);
 
     /**
      * 表示 sshService 的字段。
@@ -97,11 +108,11 @@ public class JediTerminalWidget extends StackPane {
             // 创建 JediTerm 核心 UI 组件
             jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider()) {
                 @Override
-                protected com.jediterm.terminal.model.JediTerminal createTerminal(
-                        com.jediterm.terminal.TerminalDisplay display, 
-                        com.jediterm.terminal.model.TerminalTextBuffer textBuffer, 
-                        com.jediterm.terminal.model.StyleState styleState) {
-                    return new com.jediterm.terminal.model.JediTerminal(display, textBuffer, styleState) {
+                protected JediTerminal createTerminal(
+                        TerminalDisplay display, 
+                        TerminalTextBuffer textBuffer, 
+                        StyleState styleState) {
+                    return new JediTerminal(display, textBuffer, styleState) {
                         @Override
                         public void eraseInDisplay(int arg) {
                             if (arg == 2) { // \e[2J 真正的清除屏幕
@@ -136,13 +147,13 @@ public class JediTerminalWidget extends StackPane {
 
     /**
      * 执行 applyModenaScrollBar 相关的操作逻辑。*/
-    private void applyModenaScrollBar(java.awt.Component c) {
-        if (c instanceof javax.swing.JScrollBar) {
-            javax.swing.JScrollBar sb = (javax.swing.JScrollBar) c;
+    private void applyModenaScrollBar(Component c) {
+        if (c instanceof JScrollBar) {
+            JScrollBar sb = (JScrollBar) c;
             sb.setUI(new ModenaScrollBarUI());
-            sb.setPreferredSize(new java.awt.Dimension(16, 0));
-        } else if (c instanceof java.awt.Container) {
-            for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+            sb.setPreferredSize(new Dimension(16, 0));
+        } else if (c instanceof Container) {
+            for (Component child : ((Container) c).getComponents()) {
                 applyModenaScrollBar(child);
             }
         }

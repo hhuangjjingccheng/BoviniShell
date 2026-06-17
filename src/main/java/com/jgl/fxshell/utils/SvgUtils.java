@@ -6,7 +6,14 @@ import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +22,7 @@ import java.util.List;
  * SVG 工具类，用于解析本地 SVG 资源并生成 JavaFX 可渲染的矢量图标节点。
  */
 public class SvgUtils {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SvgUtils.class);
+    private static final Logger log = LoggerFactory.getLogger(SvgUtils.class);
 
 
     /**
@@ -79,13 +86,13 @@ public class SvgUtils {
                 return data;
             }
             
-            javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setValidating(false);
             factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-            javax.xml.parsers.DocumentBuilder builder = factory.newDocumentBuilder();
-            org.w3c.dom.Document document = builder.parse(is);
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            Document document = builder.parse(is);
             
-            org.w3c.dom.Element svgElement = document.getDocumentElement();
+            Element svgElement = document.getDocumentElement();
             String viewBox = svgElement.getAttribute("viewBox");
             if (viewBox != null && !viewBox.isEmpty()) {
                 String[] parts = viewBox.trim().split("\\s+");
@@ -117,7 +124,7 @@ public class SvgUtils {
      * 执行 parseNode 相关的操作逻辑。*/
     private static void parseNode(org.w3c.dom.Node node, SvgIconData data, String parentFill, String parentStroke, String parentStrokeWidth) {
         if (node.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE) {
-            org.w3c.dom.Element el = (org.w3c.dom.Element) node;
+            Element el = (Element) node;
             
             String fill = el.hasAttribute("fill") ? el.getAttribute("fill") : parentFill;
             String stroke = el.hasAttribute("stroke") ? el.getAttribute("stroke") : parentStroke;
@@ -159,7 +166,7 @@ public class SvgUtils {
                 }
             }
             
-            org.w3c.dom.NodeList children = el.getChildNodes();
+            NodeList children = el.getChildNodes();
             for (int i = 0; i < children.getLength(); i++) {
                 parseNode(children.item(i), data, fill, stroke, strokeWidth);
             }
@@ -175,9 +182,6 @@ public class SvgUtils {
     /**
      * 根据解析出的 SVG 数据，生成一个 JavaFX 节点用于在 UI 中展示该图标。
      * 支持自适应缩放并可动态设置图标的默认颜色。
-     * @param data 解析后的 SVG 数据对象
-     * @param defaultColor 若 SVG 没有指定 fill 时的默认填充色
-     * @param targetSize 图标的目标渲染尺寸（正方形边界的边长）
      * @return 包含矢量图形的 Node 节点
      */
     private static String getSvgCssClass(String color) {

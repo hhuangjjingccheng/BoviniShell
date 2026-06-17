@@ -1,4 +1,7 @@
 package com.jgl.fxshell.ssh;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.exception.AppException;
@@ -49,7 +52,7 @@ import java.util.function.Consumer;
  * 外部调用方式保持不变：new SftpBrowserWidget(sshService)
  */
 public class SftpBrowserWidget extends VBox {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SftpBrowserWidget.class);
+    private static final Logger log = LoggerFactory.getLogger(SftpBrowserWidget.class);
 
 
     /**

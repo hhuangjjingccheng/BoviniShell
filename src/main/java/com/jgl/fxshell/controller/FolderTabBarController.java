@@ -1,6 +1,8 @@
 package com.jgl.fxshell.controller;
 
 import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -14,11 +16,14 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import com.jgl.fxshell.config.I18nKeys;
-import com.jgl.fxshell.utils.I18nUtils;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 文件夹标签栏控制器 (Folder Tab Bar)。
@@ -26,7 +31,7 @@ import java.util.*;
  * 标签少时均分填满整行，标签多时可左右滚动。
  */
 public class FolderTabBarController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FolderTabBarController.class);
+    private static final Logger log = LoggerFactory.getLogger(FolderTabBarController.class);
 
     @FXML private ScrollPane tabScrollPane;
     @FXML private HBox tabContainer;
@@ -44,11 +49,6 @@ public class FolderTabBarController {
     
     /** 当前选中的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
-    /**
-     * 表示 BUNDLE 的字段。
-     */
-    
-
 
     /**
      * 初始化控制器。

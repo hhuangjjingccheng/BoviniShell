@@ -1,4 +1,6 @@
 package com.jgl.fxshell.keymanager;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+
 
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
@@ -29,7 +31,7 @@ public class KeyManagerService {
      */
     public static void generateEd25519Key(String comment, String filename) throws Exception {
         if (Security.getProvider("BC") == null) {
-            Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
+            Security.addProvider(new BouncyCastleProvider());
         }
         
         File sshDir = new File(SSH_DIR);
@@ -74,7 +76,7 @@ public class KeyManagerService {
      */
     public static void generateRSAKey(String comment, String filename) throws Exception {
         if (Security.getProvider("BC") == null) {
-            Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
+            Security.addProvider(new BouncyCastleProvider());
         }
         
         File sshDir = new File(SSH_DIR);

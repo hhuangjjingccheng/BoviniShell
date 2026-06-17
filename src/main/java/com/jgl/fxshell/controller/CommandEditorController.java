@@ -1,4 +1,7 @@
 package com.jgl.fxshell.controller;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import com.jgl.fxshell.components.ExpandableSearchBox;
 import com.jgl.fxshell.config.AppConfig;
@@ -46,7 +49,7 @@ import java.util.Optional;
  * 5. 支持对命令与分类右键菜单的管理（增删改查）。
  */
 public class CommandEditorController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CommandEditorController.class);
+    private static final Logger log = LoggerFactory.getLogger(CommandEditorController.class);
 
 
     /** 命令分类选项卡横向滚动的容器 */

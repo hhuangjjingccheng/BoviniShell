@@ -1,4 +1,8 @@
 package com.jgl.fxshell.controller;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.google.common.eventbus.Subscribe;
+
 import com.jgl.fxshell.core.event.SendCommandEvent;
 import com.jgl.fxshell.core.event.OpenSessionEvent;
 import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
@@ -37,7 +41,7 @@ import java.util.*;
  * 负责管理所有打开的 SSH 终端面板（Tabs）及其生命周期，并按照文件夹（Project）进行分组和切换显示。
  */
 public class TerminalAreaController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TerminalAreaController.class);
+    private static final Logger log = LoggerFactory.getLogger(TerminalAreaController.class);
 
     /**
      * 表示 BUNDLE 的字段。
@@ -585,7 +589,7 @@ public class TerminalAreaController {
     /**
      * 提取当前所有已打开的 SSH 会话配置快照（包含所有文件夹中的标签页）。
      */
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onSendCommand(SendCommandEvent event) {
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
@@ -613,7 +617,7 @@ public class TerminalAreaController {
         return snapshots;
     }
 
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onOpenSession(OpenSessionEvent event) {
         openTerminalTab(event.getSessionConfig());
     }

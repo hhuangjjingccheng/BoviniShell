@@ -1,4 +1,8 @@
 package com.jgl.fxshell.controller;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.google.common.eventbus.Subscribe;
+
 import com.jgl.fxshell.core.event.SessionSwitchedEvent;
 import com.jgl.fxshell.core.EventBusManager;
 
@@ -39,7 +43,7 @@ import java.util.stream.Collectors;
  * 4、自定义样式：在 styles.css 中加入了对应的色彩规则（比如橙色内存进度条、红色交换空间进度条），让它看上去和 FinalShell 一致。
  */
 public class SystemInfoPanelController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SystemInfoPanelController.class);
+    private static final Logger log = LoggerFactory.getLogger(SystemInfoPanelController.class);
 
 
     @FXML private Circle syncStatusDot;
@@ -230,7 +234,7 @@ public class SystemInfoPanelController {
         stopMonitoring();
     }
 
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onSessionSwitched(SessionSwitchedEvent event) {
         this.currentSshService = event.getSshService();
         this.currentIp = event.getIp();

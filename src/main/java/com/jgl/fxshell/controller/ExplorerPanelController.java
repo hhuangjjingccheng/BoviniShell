@@ -1,4 +1,6 @@
 package com.jgl.fxshell.controller;
+import com.google.common.eventbus.Subscribe;
+
 import com.jgl.fxshell.core.event.FolderSwitchedEvent;
 import com.jgl.fxshell.core.event.OpenSessionEvent;
 import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
@@ -167,7 +169,7 @@ public class ExplorerPanelController {
         }
     }
 
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onShowExplorerView(ShowExplorerViewEvent event) {
         if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
             showSessionsView();
@@ -176,12 +178,12 @@ public class ExplorerPanelController {
         }
     }
 
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onMountSftp(MountSftpEvent event) {
         mountSftp(event.getSftpBrowserWidget());
     }
 
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onFolderSwitched(FolderSwitchedEvent event) {
         loadFolder(event.getFolderName());
     }

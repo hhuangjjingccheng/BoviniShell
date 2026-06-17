@@ -1,4 +1,7 @@
 package com.jgl.fxshell.controller;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import com.jgl.fxshell.config.AppConstants;
 import javafx.fxml.FXML;
@@ -25,7 +28,7 @@ import com.jgl.fxshell.utils.I18nUtils;
  * Handles left navigation (TreeView) and dynamically loads right content.
  */
 public class SettingsDialogController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SettingsDialogController.class);
+    private static final Logger log = LoggerFactory.getLogger(SettingsDialogController.class);
 
 
     @FXML
@@ -38,13 +41,13 @@ public class SettingsDialogController {
     private Label contentTitle;
 
     @FXML
-    private javafx.scene.layout.StackPane searchIconContainer;
+    private StackPane searchIconContainer;
 
     private final Map<String, Node> cachedPages = new HashMap<>();
 
     public void init() {
         if (searchIconContainer != null) {
-            searchIconContainer.getChildren().add(com.jgl.fxshell.utils.SvgUtils.createSvgIconNode(com.jgl.fxshell.utils.SvgUtils.parseSvg("/icon/search.svg"), "#8c8c8c", 14.0));
+            searchIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#8c8c8c", 14.0));
         }
 
         // Initialize TreeView structure

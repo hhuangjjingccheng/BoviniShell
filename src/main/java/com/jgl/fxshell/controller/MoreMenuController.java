@@ -1,4 +1,7 @@
 package com.jgl.fxshell.controller;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import com.jgl.fxshell.config.AppConstants;
 import javafx.fxml.FXML;
@@ -15,7 +18,7 @@ import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
 
 public class MoreMenuController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MoreMenuController.class);
+    private static final Logger log = LoggerFactory.getLogger(MoreMenuController.class);
 
 
     private Runnable onSettingsClosedCallback;

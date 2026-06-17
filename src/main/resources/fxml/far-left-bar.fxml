@@ -21,7 +21,7 @@
     <!-- 文件夹资源管理器开关图标 -->
     <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
         <tooltip>
-            <javafx.scene.control.Tooltip text="Show Sessions Explorer" />
+            <Tooltip text="Show Sessions Explorer" />
         </tooltip>
     </ToggleButton>
 

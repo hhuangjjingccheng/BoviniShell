@@ -1,4 +1,7 @@
 package com.jgl.fxshell;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
@@ -32,7 +35,7 @@ import com.jgl.fxshell.config.I18nKeys;
  * 负责加载主界面布局文件并显示主窗口。
  */
 public class MobaxtermFXApplication extends Application {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MobaxtermFXApplication.class);
+    private static final Logger log = LoggerFactory.getLogger(MobaxtermFXApplication.class);
 
     
     /**

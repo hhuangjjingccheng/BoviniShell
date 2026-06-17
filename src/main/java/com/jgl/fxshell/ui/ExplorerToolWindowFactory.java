@@ -1,4 +1,7 @@
 package com.jgl.fxshell.ui;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.jgl.fxshell.config.AppConstants;
 
 
@@ -10,7 +13,7 @@ import com.jgl.fxshell.utils.I18nUtils;
 import java.io.IOException;
 
 public class ExplorerToolWindowFactory implements ToolWindowFactory {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ExplorerToolWindowFactory.class);
+    private static final Logger log = LoggerFactory.getLogger(ExplorerToolWindowFactory.class);
 
 
     @Override

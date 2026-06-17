@@ -1,20 +1,31 @@
 package com.jgl.fxshell.controller;
 
+import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.keymanager.KeyManagerDialog;
+import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.BorderPane;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
 
 /**
  * 最右侧工具栏控制器，负责处理快捷系统信息面板按钮等的事件交互。
  */
 public class FarRightBarController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FarRightBarController.class);
+    private static final Logger log = LoggerFactory.getLogger(FarRightBarController.class);
 
     
     /**
@@ -76,21 +87,21 @@ public class FarRightBarController {
     @FXML
     protected void onSettingsClick() {
         try {
-            javafx.fxml.FXMLLoader loader = new javafx.fxml.FXMLLoader(getClass().getResource("/fxml/settings-dialog.fxml"));
-            loader.setResources(com.jgl.fxshell.utils.I18nUtils.getBundle());
-            javafx.scene.layout.BorderPane page = loader.load();
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/settings-dialog.fxml"));
+            loader.setResources(I18nUtils.getBundle());
+            BorderPane page = loader.load();
             
-            javafx.stage.Stage dialogStage = new javafx.stage.Stage();
-            dialogStage.setTitle(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.INDEX_SETTINGS_TITLE));
-            dialogStage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            Stage dialogStage = new Stage();
+            dialogStage.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
+            dialogStage.initModality(Modality.WINDOW_MODAL);
             if (settingsBtn != null && settingsBtn.getScene() != null && settingsBtn.getScene().getWindow() != null) {
                 dialogStage.initOwner(settingsBtn.getScene().getWindow());
             }
             
-            javafx.scene.Scene scene = new javafx.scene.Scene(page);
+            Scene scene = new Scene(page);
             dialogStage.setScene(scene);
             
-            com.jgl.fxshell.controller.SettingsDialogController controller = loader.getController();
+            SettingsDialogController controller = loader.getController();
             controller.init();
             controller.selectMenu("System Settings"); // 默认选中系统设置
             
@@ -99,7 +110,7 @@ public class FarRightBarController {
             if (mainController != null) {
                 mainController.refreshData();
             }
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             log.error("Exception occurred: ", e);
         }
     }

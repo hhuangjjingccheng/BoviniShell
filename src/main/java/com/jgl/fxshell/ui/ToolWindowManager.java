@@ -1,4 +1,6 @@
 package com.jgl.fxshell.ui;
+import com.google.common.eventbus.Subscribe;
+
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.core.EventBusManager;
 import javafx.scene.control.SplitPane;
@@ -42,7 +44,7 @@ public class ToolWindowManager {
         EventBusManager.register(this);
     }
 
-    @com.google.common.eventbus.Subscribe
+    @Subscribe
     public void onToggleToolWindow(ToggleToolWindowEvent event) {
         toggleToolWindow(event.getToolWindowId());
     }

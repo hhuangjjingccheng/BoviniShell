@@ -1,4 +1,12 @@
 package com.jgl.fxshell.ssh;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.apache.sshd.sftp.client.SftpClientFactory;
+import org.apache.sshd.sftp.client.SftpClient;
+import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
+import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
+
 
 import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.exception.AppException;
@@ -19,7 +27,7 @@ import java.time.Duration;
  * 密钥校验、密码认证以及 SFTP 和 PTY 终端通道的创建。
  */
 public class SshService {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SshService.class);
+    private static final Logger log = LoggerFactory.getLogger(SshService.class);
 
     /** 底层 SSH 引擎实例 */
     private final SshClient client;
@@ -33,7 +41,7 @@ public class SshService {
         client = SshClient.setUpDefaultClient();
         // 设置服务器密钥校验器：自动接受所有未知的服务器指纹（模拟终端中输入 yes 的行为）
         // 这一步对于防止后台线程超时阻塞至关重要。
-        client.setServerKeyVerifier(org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier.INSTANCE);
+        client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
         client.start();
     }
 
@@ -59,8 +67,8 @@ public class SshService {
             if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
                 // 优先使用私钥免密登录
                 try {
-                    org.apache.sshd.common.keyprovider.FileKeyPairProvider provider = 
-                        new org.apache.sshd.common.keyprovider.FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
+                    FileKeyPairProvider provider = 
+                        new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
                     log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
@@ -97,8 +105,8 @@ public class SshService {
     /**
      * 利用当前的 SSH 会话创建一个绑定的 SFTP 客户端，用于文件传输和文件树浏览。
      */
-    public org.apache.sshd.sftp.client.SftpClient createSftpClient() throws IOException {
-        return org.apache.sshd.sftp.client.SftpClientFactory.instance().createSftpClient(session);
+    public SftpClient createSftpClient() throws IOException {
+        return SftpClientFactory.instance().createSftpClient(session);
     }
 
     /**
