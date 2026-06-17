@@ -1,5 +1,9 @@
 package com.jgl.fxshell.model;
 
+/**
+ * 插件数据模型。
+ * 统一封装了本地已安装插件与云端市场插件的通用属性，供设置面板中的列表与详情页渲染使用。
+ */
 public class PluginItem {
     private String id;
     private String name;

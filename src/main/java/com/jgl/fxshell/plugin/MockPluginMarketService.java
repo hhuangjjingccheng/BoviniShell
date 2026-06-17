@@ -5,8 +5,17 @@ import com.jgl.fxshell.model.PluginItem;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 虚拟的插件市场服务。
+ * 用于在后台真实接口开发完毕前，在设置界面中模拟显示云端的插件列表及其详细信息。
+ */
 public class MockPluginMarketService {
 
+    /**
+     * 获取所有可用的模拟市场插件列表。
+     *
+     * @return 包含模拟市场插件数据的列表
+     */
     public static List<PluginItem> getMarketPlugins() {
         List<PluginItem> plugins = new ArrayList<>();
         

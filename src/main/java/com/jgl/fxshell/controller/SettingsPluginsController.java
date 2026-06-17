@@ -14,11 +14,19 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import org.pf4j.PluginWrapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * 插件设置面板的控制器。
+ * 负责管理本地已安装插件以及云端市场插件的浏览、搜索与状态切换。
+ */
 public class SettingsPluginsController {
+
+    private static final Logger log = LoggerFactory.getLogger(SettingsPluginsController.class);
 
     @FXML private ToggleButton marketplaceTab;
     @FXML private ToggleButton installedTab;
@@ -132,6 +140,7 @@ public class SettingsPluginsController {
                 detailIcon.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/app.svg"), "#CCCCCC", 48.0));
             }
         } catch (Exception e) {
+            log.warn("渲染插件详情图标失败, 插件名称: {}", item.getName(), e);
             detailIcon.setGraphic(null);
         }
         
