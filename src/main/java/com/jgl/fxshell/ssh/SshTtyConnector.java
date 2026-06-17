@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
  * TTY 连接器实现，负责桥接 JediTerm 终端模拟器和 JSch 的 SSH Shell 通道。
  */
 public class SshTtyConnector implements TtyConnector {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SshTtyConnector.class);
+
 
     /**
      * 表示 sshService 的字段。
@@ -80,7 +82,7 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public void close() {
-        System.out.println("SshTtyConnector.close() called for " + name);
+        log.info("SshTtyConnector.close() called for " + name);
         if (channel != null) {
             try {
                 channel.close();
@@ -146,7 +148,7 @@ public class SshTtyConnector implements TtyConnector {
                 channel.sendWindowChange(termSize.width, termSize.height);
             } catch (IOException e) {
                 // Ignore window resize errors or log them
-                System.err.println("Failed to send window change: " + e.getMessage());
+                log.error("Failed to send window change: " + e.getMessage());
             }
         }
     }

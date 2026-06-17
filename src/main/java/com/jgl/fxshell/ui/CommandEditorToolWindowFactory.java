@@ -10,6 +10,8 @@ import com.jgl.fxshell.utils.I18nUtils;
 import java.io.IOException;
 
 public class CommandEditorToolWindowFactory implements ToolWindowFactory {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CommandEditorToolWindowFactory.class);
+
 
     @Override
     public ToolWindow createToolWindow() {
@@ -27,7 +29,7 @@ public class CommandEditorToolWindowFactory implements ToolWindowFactory {
                         controller = loader.getController();
                         controller.init();
                     } catch (IOException e) {
-                        e.printStackTrace();
+                        log.error("Exception occurred: ", e);
                     }
                 }
                 return component;

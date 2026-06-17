@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
  * 4、自定义样式：在 styles.css 中加入了对应的色彩规则（比如橙色内存进度条、红色交换空间进度条），让它看上去和 FinalShell 一致。
  */
 public class SystemInfoPanelController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SystemInfoPanelController.class);
+
 
     @FXML private Circle syncStatusDot;
     @FXML private Label ipLabel;
@@ -114,10 +116,10 @@ public class SystemInfoPanelController {
                     systemInfoScript = reader.lines().collect(Collectors.joining("\n"));
                 }
             } else {
-                System.err.println("Could not find script: /scripts/fetch_system_info.sh");
+                log.error("Could not find script: /scripts/fetch_system_info.sh");
             }
         } catch (Exception e) {
-            System.err.println("Error loading system info script: " + e.getMessage());
+            log.error("Error loading system info script: " + e.getMessage());
         }
     }
 
@@ -157,7 +159,7 @@ public class SystemInfoPanelController {
                             // 立即刷新一下面板
                             fetchSystemInfo();
                         } catch (Exception ex) {
-                            System.err.println("Failed to kill process: " + ex.getMessage());
+                            log.error("Failed to kill process: " + ex.getMessage());
                         }
                     }
                 });
@@ -258,7 +260,7 @@ public class SystemInfoPanelController {
             String result = currentSshService.executeRemoteCommand(systemInfoScript);
             parseAndUpdateUI(result);
         } catch (Exception e) {
-            System.err.println("Failed to fetch system info: " + e.getMessage());
+            log.error("Failed to fetch system info: " + e.getMessage());
             Platform.runLater(() -> syncStatusDot.setFill(Color.RED));
         }
     }
@@ -384,7 +386,7 @@ public class SystemInfoPanelController {
 
                 syncStatusDot.setFill(Color.GREEN);
             } catch (Exception e) {
-                System.err.println("Parse error: " + e.getMessage());
+                log.error("Parse error: " + e.getMessage());
             }
         });
     }

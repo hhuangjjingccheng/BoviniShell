@@ -15,6 +15,8 @@ import java.io.IOException;
  * 负责展示已导入的 SSH 密钥列表，提供导入、移除、复制公钥以及生成新密钥等功能。
  */
 public class KeyManagerDialog {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KeyManagerDialog.class);
+
     /**
      * 显示密钥管理主对话框。
      */
@@ -37,7 +39,7 @@ public class KeyManagerDialog {
 
             dialog.showAndWait();
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 }

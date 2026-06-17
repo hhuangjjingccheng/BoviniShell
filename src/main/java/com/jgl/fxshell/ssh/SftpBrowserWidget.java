@@ -49,6 +49,8 @@ import java.util.function.Consumer;
  * 外部调用方式保持不变：new SftpBrowserWidget(sshService)
  */
 public class SftpBrowserWidget extends VBox {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SftpBrowserWidget.class);
+
 
     /**
      * 表示 sftpClient 的字段。
@@ -323,7 +325,7 @@ public class SftpBrowserWidget extends VBox {
                 ClipboardContent content = new ClipboardContent();
                 content.putString(pathField.getText());
                 clipboard.setContent(content);
-                System.out.println("Copied to clipboard: " + pathField.getText());
+                log.info("Copied to clipboard: " + pathField.getText());
             }
         });
 
@@ -491,7 +493,7 @@ public class SftpBrowserWidget extends VBox {
                 }
                 Platform.runLater(() -> loadDirectory(currentPath)); 
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage()));
             }
         });
     }
@@ -513,9 +515,9 @@ public class SftpBrowserWidget extends VBox {
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
                 }
-                Platform.runLater(() -> System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS) + localFile.getAbsolutePath()));
+                Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS) + localFile.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAILED) + e.getMessage()));
             }
         });
     }
@@ -548,7 +550,7 @@ public class SftpBrowserWidget extends VBox {
                     }
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_READ_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_READ_FAILED) + e.getMessage()));
             }
         });
     }
@@ -563,7 +565,7 @@ public class SftpBrowserWidget extends VBox {
             try (OutputStream out = sftpClient.write(remotePath)) {
                 out.write(content.getBytes("UTF-8"));
                 out.flush();
-                Platform.runLater(() -> System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath));
+                Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath));
             } catch (Exception e) {
                 throw new AppException(ErrorCode.SFTP_TRANSFER_ERROR, "Failed to upload file", e);
             }
@@ -628,11 +630,11 @@ public class SftpBrowserWidget extends VBox {
                 String targetPath = currentPath + "/" + folderName;
                 sftpClient.mkdir(targetPath);
                 Platform.runLater(() -> {
-                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -649,11 +651,11 @@ public class SftpBrowserWidget extends VBox {
                 // 利用 sftpClient.write 获取一个空流立刻关闭即可创建出零字节的空白文件
                 sftpClient.write(targetPath).close();
                 Platform.runLater(() -> {
-                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -669,11 +671,11 @@ public class SftpBrowserWidget extends VBox {
             try {
                 sftpClient.rename(currentPath + "/" + oldName, currentPath + "/" + newName);
                 Platform.runLater(() -> {
-                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -694,11 +696,11 @@ public class SftpBrowserWidget extends VBox {
                 // 发送 setStat 指令覆盖权限
                 sftpClient.setStat(currentPath + "/" + fileName, attrs);
                 Platform.runLater(() -> {
-                    System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
     }
@@ -799,7 +801,7 @@ public class SftpBrowserWidget extends VBox {
                     Platform.runLater(() -> loadDirectory(currentPath));
                 }
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println("Upload folder failed: " + e.getMessage()));
+                Platform.runLater(() -> log.error("Upload folder failed: " + e.getMessage()));
             }
         });
     }
@@ -861,9 +863,9 @@ public class SftpBrowserWidget extends VBox {
                         downloadFileSync(entry.getFilename(), currentPath, downloadDir);
                     }
                 }
-                Platform.runLater(() -> System.out.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
+                Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> System.err.println(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
             }
         });
     }

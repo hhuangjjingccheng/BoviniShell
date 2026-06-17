@@ -1,5 +1,7 @@
 package com.jgl.fxshell;
 
+import java.io.File;
+import com.jgl.fxshell.config.AppConstants;
 import javafx.application.Application;
 
 /**
@@ -14,6 +16,9 @@ public class Launcher {
     /**
      * 执行 main 相关的操作逻辑。*/
     public static void main(String[] args) {
+        // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
+        System.setProperty("fxshell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
+
         // 启动实际的 JavaFX 应用程序
         Application.launch(MobaxtermFXApplication.class, args);
     }

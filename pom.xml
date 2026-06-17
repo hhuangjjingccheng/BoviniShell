@@ -126,6 +126,13 @@
             <version>2.10.1</version>
         </dependency>
 
+        <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>1.5.32</version>
+        </dependency>
+
         <!-- PF4J 插件引擎 -->
         <dependency>
             <groupId>org.pf4j</groupId>

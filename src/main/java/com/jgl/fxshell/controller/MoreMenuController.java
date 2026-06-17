@@ -15,6 +15,8 @@ import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
 
 public class MoreMenuController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MoreMenuController.class);
+
 
     private Runnable onSettingsClosedCallback;
     private Window ownerWindow;
@@ -84,7 +86,7 @@ public class MoreMenuController {
                 onSettingsClosedCallback.run();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 }

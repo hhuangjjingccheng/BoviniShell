@@ -37,6 +37,8 @@ import java.util.*;
  * 负责管理所有打开的 SSH 终端面板（Tabs）及其生命周期，并按照文件夹（Project）进行分组和切换显示。
  */
 public class TerminalAreaController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TerminalAreaController.class);
+
     /**
      * 表示 BUNDLE 的字段。
      */
@@ -395,7 +397,7 @@ public class TerminalAreaController {
             textArea.setOnKeyPressed(event -> {
                 if (event.getCode() == KeyCode.S && event.isShortcutDown()) {
                     saveFn.accept(textArea.getText());
-                    System.out.println(I18nUtils.getString(I18nKeys.INDEX_MSG_SAVE_REQUESTED));
+                    log.info(I18nUtils.getString(I18nKeys.INDEX_MSG_SAVE_REQUESTED));
                     event.consume();
                 }
             });

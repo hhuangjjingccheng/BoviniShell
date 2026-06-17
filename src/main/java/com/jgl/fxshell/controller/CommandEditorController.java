@@ -46,6 +46,8 @@ import java.util.Optional;
  * 5. 支持对命令与分类右键菜单的管理（增删改查）。
  */
 public class CommandEditorController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CommandEditorController.class);
+
 
     /** 命令分类选项卡横向滚动的容器 */
     @FXML private ScrollPane categoryScrollPane;
@@ -457,7 +459,7 @@ public class CommandEditorController {
                 refreshCommands();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 

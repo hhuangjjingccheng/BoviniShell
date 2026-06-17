@@ -25,6 +25,8 @@ import com.jgl.fxshell.utils.I18nUtils;
  * Handles left navigation (TreeView) and dynamically loads right content.
  */
 public class SettingsDialogController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SettingsDialogController.class);
+
 
     @FXML
     private TreeView<String> menuTree;
@@ -149,7 +151,7 @@ public class SettingsDialogController {
             contentPane.getChildren().clear();
             contentPane.getChildren().add(page);
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 

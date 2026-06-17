@@ -14,6 +14,8 @@ import javafx.scene.control.ToggleButton;
  * 最右侧工具栏控制器，负责处理快捷系统信息面板按钮等的事件交互。
  */
 public class FarRightBarController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FarRightBarController.class);
+
     
     /**
      * 表示 mainController 的字段。
@@ -98,7 +100,7 @@ public class FarRightBarController {
                 mainController.refreshData();
             }
         } catch (java.io.IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 

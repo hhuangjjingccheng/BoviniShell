@@ -15,6 +15,8 @@ import java.util.List;
  * SVG 工具类，用于解析本地 SVG 资源并生成 JavaFX 可渲染的矢量图标节点。
  */
 public class SvgUtils {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SvgUtils.class);
+
 
     /**
      * SvgIconData 类
@@ -73,7 +75,7 @@ public class SvgUtils {
         SvgIconData data = new SvgIconData();
         try (InputStream is = SvgUtils.class.getResourceAsStream(resourcePath)) {
             if (is == null) {
-                System.err.println("Cannot find SVG resource: " + resourcePath);
+                log.error("Cannot find SVG resource: " + resourcePath);
                 return data;
             }
             
@@ -106,7 +108,7 @@ public class SvgUtils {
             parseNode(svgElement, data, null, null, null);
             
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
         return data;
     }

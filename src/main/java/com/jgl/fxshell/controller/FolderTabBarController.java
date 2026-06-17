@@ -26,6 +26,8 @@ import java.util.*;
  * 标签少时均分填满整行，标签多时可左右滚动。
  */
 public class FolderTabBarController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FolderTabBarController.class);
+
     @FXML private ScrollPane tabScrollPane;
     @FXML private HBox tabContainer;
     
@@ -150,7 +152,7 @@ public class FolderTabBarController {
                     }
                 }
             } catch (IOException e) {
-                e.printStackTrace();
+                log.error("Exception occurred: ", e);
             }
             return;
         }

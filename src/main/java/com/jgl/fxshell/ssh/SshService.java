@@ -19,6 +19,8 @@ import java.time.Duration;
  * 密钥校验、密码认证以及 SFTP 和 PTY 终端通道的创建。
  */
 public class SshService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SshService.class);
+
     /** 底层 SSH 引擎实例 */
     private final SshClient client;
     /** 与目标服务器建立的会话连接上下文 */
@@ -49,7 +51,7 @@ public class SshService {
                         .verify(Duration.ofSeconds(15))
                         .getSession();
             } catch (Exception e) {
-                System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
+                log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, e);
             }
             
@@ -61,7 +63,7 @@ public class SshService {
                         new org.apache.sshd.common.keyprovider.FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
-                    System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
+                    log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
                     throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
@@ -73,14 +75,14 @@ public class SshService {
             try {
                 session.auth().verify(Duration.ofSeconds(15));
             } catch (Exception e) {
-                System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
+                log.error(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
                 throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
             }
             return true;
         } catch (AppException e) {
             throw e;
         } catch (Exception e) {
-            System.err.println(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
+            log.error(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
             throw new AppException(ErrorCode.UNKNOWN_ERROR, e);
         }
     }
@@ -120,14 +122,14 @@ public class SshService {
             try {
                 session.close();
             } catch (IOException e) {
-                System.err.println("Failed to close session: " + e.getMessage());
+                log.error("Failed to close session: " + e.getMessage());
             }
         }
         if (client != null && !client.isClosed()) {
             try {
                 client.close();
             } catch (IOException e) {
-                System.err.println("Failed to close client: " + e.getMessage());
+                log.error("Failed to close client: " + e.getMessage());
             }
         }
     }

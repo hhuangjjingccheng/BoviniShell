@@ -32,6 +32,8 @@ import com.jgl.fxshell.config.I18nKeys;
  * 负责加载主界面布局文件并显示主窗口。
  */
 public class MobaxtermFXApplication extends Application {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MobaxtermFXApplication.class);
+
     
     /**
      * JavaFX 生命周期的入口点
@@ -48,7 +50,7 @@ public class MobaxtermFXApplication extends Application {
             handleFirstTimeLanguageSetup();
             initializeConfigAndLocale();
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
             throw e;
         }
 

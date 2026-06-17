@@ -16,6 +16,8 @@ import javax.swing.*;
  * 使用 SwingNode 将 Swing 的终端组件无缝嵌入到 JavaFX 界面中。
  */
 public class JediTerminalWidget extends StackPane {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(JediTerminalWidget.class);
+
     /**
      * 表示 sshService 的字段。
      */
@@ -167,7 +169,7 @@ public class JediTerminalWidget extends StackPane {
                 // 向远端发送命令，模拟用户敲击键盘
                 ttyConnector.write(command);
             } catch (Exception e) {
-                System.err.println("Failed to write to terminal: " + e.getMessage());
+                log.error("Failed to write to terminal: " + e.getMessage());
             }
         }
     }

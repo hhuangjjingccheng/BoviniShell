@@ -36,6 +36,8 @@ import java.util.*;
  */
 
 public class TopBarController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TopBarController.class);
+
     /**
      * 表示 BUNDLE 的字段。
      */
@@ -232,7 +234,7 @@ public class TopBarController {
                 }
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 
@@ -259,7 +261,7 @@ public class TopBarController {
                 contextMenu.show(moreBtn, Side.BOTTOM, 0, 0);
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Exception occurred: ", e);
         }
     }
 }
