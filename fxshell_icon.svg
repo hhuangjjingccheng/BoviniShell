@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="gradTopLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00C6FF"/>
+      <stop offset="100%" stop-color="#0072FF"/>
+    </linearGradient>
+    <linearGradient id="gradBottomRight" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8E2DE2"/>
+      <stop offset="100%" stop-color="#4A00E0"/>
+    </linearGradient>
+    <clipPath id="sq-clip">
+      <rect width="256" height="256" rx="58"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base colored squircle -->
+  <rect width="256" height="256" rx="58" fill="url(#gradTopLeft)"/>
+  
+  <!-- Faceted style color overlay -->
+  <path d="M 0 150 L 256 -20 L 256 256 L -20 256 Z" fill="url(#gradBottomRight)" opacity="0.9" clip-path="url(#sq-clip)"/>
+
+  <!-- Center Black Square -->
+  <rect x="46" y="46" width="164" height="164" fill="#000000"/>
+
+  <!-- 'FS' Text -->
+  <text x="74" y="152" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="86" font-weight="900" fill="#ffffff" letter-spacing="-2" text-anchor="start">FS</text>
+
+  <!-- Terminal Underscore -->
+  <rect x="74" y="174" width="46" height="12" fill="#ffffff"/>
+</svg>
