@@ -7,13 +7,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.function.Supplier;
+
+import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonIOException;
 
 /**
  * 本地数据存储通用管理器。
@@ -24,11 +30,33 @@ public class LocalDataManager {
     private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private static final Object lock = new Object();
 
+    /**
+     * 定义一个读取 JSON 文件的功能接口。
+     *
+     * @param <T> 返回的数据类型
+     */
     @FunctionalInterface
     private interface JsonReader<T> {
+        /**
+         * 从文件中读取数据。
+         *
+         * @param file 目标文件
+         * @return 读取解析后的数据对象
+         * @throws IOException 如果读取过程中发生 I/O 错误
+         */
         T read(File file) throws IOException;
     }
 
+    /**
+     * 内部通用的 JSON 数据读取逻辑。
+     *
+     * @param fileName     文件名
+     * @param templatePath 资源模板路径
+     * @param defaultVal   当文件不存在或读取失败时的默认返回值
+     * @param reader       具体的读取实现
+     * @param <T>          泛型类型
+     * @return 解析后的数据对象
+     */
     private static <T> T loadJsonData(String fileName, String templatePath, Supplier<T> defaultVal, JsonReader<T> reader) {
         File file = initAndGetFile(fileName, templatePath);
         if (!file.exists()) {
@@ -56,8 +84,11 @@ public class LocalDataManager {
      */
     public static <T> T loadData(String fileName, String templatePath, TypeToken<T> typeToken, Supplier<T> defaultVal) {
         return loadJsonData(fileName, templatePath, defaultVal, f -> {
-            try (FileReader fr = new FileReader(f)) {
-                return gson.fromJson(fr, typeToken.getType());
+            try (InputStreamReader isr = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
+                return gson.fromJson(isr, typeToken.getType());
+            } catch (JsonSyntaxException | JsonIOException e) {
+                log.error("JSON parsing error in file: {}", fileName, e);
+                return defaultVal.get();
             }
         });
     }
@@ -74,8 +105,11 @@ public class LocalDataManager {
      */
     public static <T> T loadData(String fileName, String templatePath, Class<T> clazz, Supplier<T> defaultVal) {
         return loadJsonData(fileName, templatePath, defaultVal, f -> {
-            try (FileReader fr = new FileReader(f)) {
-                return gson.fromJson(fr, clazz);
+            try (InputStreamReader isr = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
+                return gson.fromJson(isr, clazz);
+            } catch (JsonSyntaxException | JsonIOException e) {
+                log.error("JSON parsing error in file: {}", fileName, e);
+                return defaultVal.get();
             }
         });
     }
@@ -94,8 +128,8 @@ public class LocalDataManager {
                     log.warn("Failed to create directory: {}", dir.getAbsolutePath());
                 }
                 File file = new File(dir, fileName);
-                try (FileWriter fw = new FileWriter(file)) {
-                    gson.toJson(data, fw);
+                try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+                    gson.toJson(data, osw);
                 }
             } catch (IOException e) {
                 log.error("Failed to save local data: {}", fileName, e);
@@ -105,6 +139,10 @@ public class LocalDataManager {
 
     /**
      * 初始化环境，并尝试将默认模板拷贝到用户数据目录。
+     *
+     * @param fileName     目标文件名
+     * @param templatePath 模板资源在 Classpath 中的路径
+     * @return 最终在本地数据目录下对应的文件对象
      */
     private static File initAndGetFile(String fileName, String templatePath) {
         File dir = new File(AppConstants.APP_DATA_DIR);

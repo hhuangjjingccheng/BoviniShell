@@ -26,7 +26,6 @@ import java.net.URL;
 import java.util.Locale;
 import java.util.Optional;
 import com.jgl.fxshell.config.I18nKeys;
-import java.util.ResourceBundle;
 
 /**
  * JavaFX 应用程序的实际主类，继承自 Application。
@@ -93,15 +92,14 @@ public class MobaxtermFXApplication extends Application {
 
         try {
             FXMLLoader fxmlLoader = new FXMLLoader(MobaxtermFXApplication.class.getResource("/fxml/language-dialog.fxml"));
-            fxmlLoader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault()));
+            fxmlLoader.setResources(I18nUtils.getBundle());
             VBox dialogContent = fxmlLoader.load();
             
             @SuppressWarnings("unchecked")
             ComboBox<String> langComboBox = (ComboBox<String>) fxmlLoader.getNamespace().get("langComboBox");
             
-            ResourceBundle tempBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault());
-            String zhLang = tempBundle.getString("index.settings.lang.zh");
-            String enLang = tempBundle.getString("index.settings.lang.en");
+            String zhLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_ZH);
+            String enLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_EN);
 
             langComboBox.getItems().addAll(zhLang, enLang);
             if (Locale.getDefault().getLanguage().equals("zh")) {
@@ -120,7 +118,11 @@ public class MobaxtermFXApplication extends Application {
             });
 
             Optional<String> result = langDialog.showAndWait();
-            AppConfig newConfig = new AppConfig();
+            
+            // 重要：必须先 loadConfig，这样能触发 LocalDataManager 拷贝 default_app_config.json 模板！
+            // 如果直接 new AppConfig() 然后 save，会把磁盘上的配置文件覆盖成空模板。
+            AppConfig newConfig = AppConfigManager.loadConfig();
+            
             result.ifPresent(lang -> {
                 String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
                 newConfig.setLanguage(newLang);
