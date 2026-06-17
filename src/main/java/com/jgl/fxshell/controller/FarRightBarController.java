@@ -2,7 +2,7 @@ package com.jgl.fxshell.controller;
 
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
-import com.jgl.fxshell.plugin.keymanager.KeyManagerDialog;
+import com.jgl.fxshell.keymanager.KeyManagerDialog;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
 import javafx.scene.Node;

@@ -1,4 +1,4 @@
-package com.jgl.fxshell.plugin.keymanager;
+package com.jgl.fxshell.keymanager;
 
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;

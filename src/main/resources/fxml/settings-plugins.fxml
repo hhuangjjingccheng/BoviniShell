@@ -1,16 +1,64 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ListView?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 
-<VBox prefHeight="400.0" prefWidth="500.0" spacing="15.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.SettingsPluginsController">
-    <padding>
-        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-    </padding>
+<VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
     
-    <Label text="%settings.tree.plugins" />
-    
-    <ListView fx:id="pluginsListView" prefHeight="300.0" prefWidth="200.0" />
+    <!-- Top Tab Area -->
+    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="plugin-tabs-container">
+        <padding>
+            <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
+        </padding>
+        <ToggleButton fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button"/>
+        <ToggleButton fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button"/>
+        <Region HBox.hgrow="ALWAYS" />
+    </HBox>
+
+    <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.4" styleClass="plugin-split-pane">
+        
+        <!-- Left Side: Search & List -->
+        <VBox styleClass="plugin-left-pane">
+            <HBox alignment="CENTER_LEFT" styleClass="plugin-search-container">
+                <padding>
+                    <Insets bottom="5.0" left="10.0" right="10.0" top="5.0" />
+                </padding>
+                <TextField fx:id="searchField" promptText="%settings.plugins.search.prompt" HBox.hgrow="ALWAYS" styleClass="plugin-search-field"/>
+            </HBox>
+            
+            <ListView fx:id="pluginsListView" VBox.vgrow="ALWAYS" styleClass="plugin-list-view" />
+        </VBox>
+
+        <!-- Right Side: Details Pane -->
+        <VBox fx:id="detailPane" styleClass="plugin-detail-pane" spacing="15">
+            <padding>
+                <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+            </padding>
+            
+            <!-- Empty State -->
+            <Label fx:id="emptyDetailLabel" text="%settings.plugins.desc.empty" styleClass="plugin-detail-empty" alignment="CENTER" maxWidth="Infinity" maxHeight="Infinity" VBox.vgrow="ALWAYS"/>
+            
+            <!-- Detail Header -->
+            <VBox fx:id="detailContent" spacing="15" VBox.vgrow="ALWAYS">
+                <HBox spacing="15" alignment="TOP_LEFT">
+                    <Label fx:id="detailIcon" styleClass="plugin-detail-icon"/>
+                    <VBox spacing="5" HBox.hgrow="ALWAYS">
+                        <Label fx:id="detailName" styleClass="plugin-detail-name" wrapText="true"/>
+                        <HBox spacing="10">
+                            <Label fx:id="detailVendor" styleClass="plugin-detail-vendor"/>
+                            <Label fx:id="detailVersion" styleClass="plugin-detail-version"/>
+                        </HBox>
+                    </VBox>
+                    <Button fx:id="actionBtn" styleClass="plugin-action-button"/>
+                </HBox>
+                
+                <Separator />
+                
+                <!-- Detail Body -->
+                <ScrollPane VBox.vgrow="ALWAYS" fitToWidth="true" styleClass="plugin-detail-scroll">
+                    <Label fx:id="detailDesc" styleClass="plugin-detail-desc" wrapText="true"/>
+                </ScrollPane>
+            </VBox>
+        </VBox>
+    </SplitPane>
 </VBox>

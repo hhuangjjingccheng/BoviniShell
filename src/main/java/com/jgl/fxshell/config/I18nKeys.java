@@ -213,5 +213,16 @@ public interface I18nKeys {
     String TOPBAR_NEW_SESSION = "topbar.new_session";
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
+    String SETTINGS_PLUGINS_BTN_DISABLE = "settings.plugins.btn.disable";
+    String SETTINGS_PLUGINS_BTN_ENABLE = "settings.plugins.btn.enable";
+    String SETTINGS_PLUGINS_BTN_INSTALL = "settings.plugins.btn.install";
+    String SETTINGS_PLUGINS_BTN_INSTALLED = "settings.plugins.btn.installed";
+    String SETTINGS_PLUGINS_BTN_UNINSTALL = "settings.plugins.btn.uninstall";
+    String SETTINGS_PLUGINS_DESC_EMPTY = "settings.plugins.desc.empty";
+    String SETTINGS_PLUGINS_SEARCH_PROMPT = "settings.plugins.search.prompt";
+    String SETTINGS_PLUGINS_TAB_INSTALLED = "settings.plugins.tab.installed";
+    String SETTINGS_PLUGINS_TAB_MARKETPLACE = "settings.plugins.tab.marketplace";
+    String SETTINGS_PLUGINS_VENDOR = "settings.plugins.vendor";
+    String SETTINGS_PLUGINS_VERSION = "settings.plugins.version";
 }
 

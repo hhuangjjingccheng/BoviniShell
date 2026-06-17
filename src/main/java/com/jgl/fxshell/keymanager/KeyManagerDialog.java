@@ -1,6 +1,7 @@
-package com.jgl.fxshell.plugin.keymanager;
+package com.jgl.fxshell.keymanager;
 
-import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.utils.I18nUtils;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -8,18 +9,12 @@ import javafx.scene.control.Dialog;
 import javafx.scene.layout.VBox;
 
 import java.io.IOException;
-import com.jgl.fxshell.config.I18nKeys;
-import com.jgl.fxshell.utils.I18nUtils;
 
 /**
  * 密钥管理对话框 (Key Manager Dialog)。
  * 负责展示已导入的 SSH 密钥列表，提供导入、移除、复制公钥以及生成新密钥等功能。
  */
 public class KeyManagerDialog {
-    /**
-     * message资源包，用于实现国际化
-     */
-
     /**
      * 显示密钥管理主对话框。
      */

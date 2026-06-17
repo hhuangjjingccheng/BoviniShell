@@ -1,4 +1,4 @@
-package com.jgl.fxshell.plugin.keymanager;
+package com.jgl.fxshell.keymanager;
 
 import com.jgl.fxshell.components.ExpandableSearchBox;
 import com.jgl.fxshell.config.AppConfig;

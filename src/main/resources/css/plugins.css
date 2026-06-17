@@ -1,0 +1,129 @@
+/* Generic layout styles that respect the current theme */
+
+.plugin-tabs-container {
+    -fx-border-color: transparent transparent -fx-box-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.plugin-tab-button {
+    -fx-background-color: transparent;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+    -fx-padding: 5 10;
+    -fx-opacity: 0.7;
+}
+
+.plugin-tab-button:selected {
+    -fx-opacity: 1.0;
+    -fx-border-color: transparent transparent #5482cc transparent;
+    -fx-border-width: 0 0 2 0;
+}
+
+.plugin-split-pane {
+    -fx-background-color: transparent;
+}
+
+.plugin-left-pane {
+    -fx-background-color: transparent;
+}
+
+.plugin-search-container {
+    -fx-border-color: transparent transparent -fx-box-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.plugin-search-field {
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 5 8;
+}
+
+.plugin-list-view {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.plugin-list-view .list-cell {
+    -fx-padding: 8 10;
+    -fx-border-color: transparent transparent -fx-box-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-text-base-color;
+}
+
+.plugin-list-view .list-cell:selected {
+    -fx-background-color: -fx-selection-bar;
+    -fx-text-fill: -fx-selection-bar-text;
+}
+
+.plugin-list-name {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: inherit;
+}
+
+.plugin-list-desc {
+    -fx-font-size: 12px;
+    -fx-opacity: 0.7;
+}
+
+.plugin-list-view .list-cell:selected .plugin-list-desc {
+    -fx-opacity: 0.9;
+}
+
+.plugin-detail-pane {
+    -fx-background-color: transparent;
+}
+
+.plugin-detail-empty {
+    -fx-font-size: 14px;
+    -fx-opacity: 0.6;
+}
+
+.plugin-detail-name {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.plugin-detail-vendor, .plugin-detail-version {
+    -fx-font-size: 12px;
+    -fx-opacity: 0.7;
+}
+
+.plugin-detail-desc {
+    -fx-font-size: 13px;
+    -fx-line-spacing: 4px;
+    -fx-opacity: 0.85;
+}
+
+.plugin-detail-scroll {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.plugin-detail-scroll .viewport {
+    -fx-background-color: transparent;
+}
+
+.plugin-action-button {
+    -fx-font-size: 13px;
+    -fx-padding: 5 15;
+    -fx-cursor: hand;
+}
+
+.plugin-install-btn {
+    -fx-background-color: #3592c4;
+    -fx-text-fill: white;
+}
+
+.plugin-install-btn:hover {
+    -fx-background-color: #45a2d4;
+}
+
+.plugin-disable-btn {
+    /* Uses default button styling */
+}
+
+.plugin-enable-btn {
+    /* Uses default button styling */
+}
