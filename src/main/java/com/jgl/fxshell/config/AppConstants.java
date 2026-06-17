@@ -34,8 +34,8 @@ public class AppConstants {
     
     /**
      * 根据不同的操作系统，决定合适的数据存储目录。
-     * Mac: ~/Library/Application Support/FXShell
-     * Windows/Linux: ~/.fxshell
+     * Mac 路径: ~/Library/Application Support/FXShell
+     * Windows/Linux 路径: ~/.fxshell
      */
     private static String determineAppDataDir() {
         String os = System.getProperty("os.name").toLowerCase();

@@ -191,7 +191,7 @@ public class SvgUtils {
         if ("#333333".equalsIgnoreCase(color)) return "svg-icon-darker";
         if ("#999999".equalsIgnoreCase(color) || "#666666".equalsIgnoreCase(color)) return "svg-icon-light";
         if (color != null && color.startsWith("-fx-color-")) {
-            return color.substring(4); // e.g., "-fx-color-svg-icon-active" -> "color-svg-icon-active"
+            return color.substring(4); // 例如: "-fx-color-svg-icon-active" -> "color-svg-icon-active"
         }
         return null;
     }
@@ -233,9 +233,9 @@ public class SvgUtils {
                 if (!"none".equals(strokeColor)) {
                     String mappedStrokeClass = getSvgCssClass(strokeColor);
                     if (mappedStrokeClass != null) {
-                        // For stroke, we assume the class name mapping logic would be similar if we add it,
-                        // but since the classes we defined in base.css are -fx-fill, we need to map stroke specific classes
-                        // actually we added svg-icon-stroke-* in base.css!
+                        // 对于描边颜色（stroke），如果需要的话，我们假设类名映射逻辑应该是相似的，
+                        // 但由于我们在 base.css 中定义的类主要是针对 -fx-fill，因此我们需要映射特定于描边的类
+                        // 实际上我们已经在 base.css 中添加了 svg-icon-stroke-*！
                         p.getStyleClass().add(mappedStrokeClass.replace("svg-icon-", "svg-icon-stroke-"));
                     } else {
                         try {

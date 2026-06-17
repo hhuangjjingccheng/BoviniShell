@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * ActionManager manages the registration and retrieval of actions.
+ * ActionManager 负责管理 Action 的注册和检索。
  */
 @Singleton
 public class ActionManager {

@@ -57,7 +57,7 @@ public class MobaxtermFXApplication extends Application {
             throw e;
         }
 
-        // Create the main scene using the helper method
+        // 使用辅助方法创建主场景
         Scene scene = createMainScene();
         
         // 在较新的 macOS 系统中，原生窗口标题默认靠左显示（紧贴红黄绿按钮）。
@@ -171,7 +171,7 @@ public class MobaxtermFXApplication extends Application {
         
         AppConfig config = AppConfigManager.loadConfig();
         
-        // Apply theme from plugins
+        // 从插件应用主题
         List<ThemeExtensionPoint> themes = 
             AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
         for (ThemeExtensionPoint theme : themes) {

@@ -213,7 +213,7 @@ public class SystemInfoPanelController {
      */
     public void stopMonitoring() {
         if (scheduler != null && !scheduler.isShutdown()) {
-            scheduler.shutdown(); // Use shutdown() instead of shutdownNow() to prevent interrupting SSH thread
+            scheduler.shutdown();            // 使用 shutdown() 而不是 shutdownNow() 来防止中断 SSH 线程
             scheduler = null;
         }
         Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));
@@ -277,7 +277,7 @@ public class SystemInfoPanelController {
 
         Platform.runLater(() -> {
             try {
-                // 0. OS 
+                // 0. 操作系统
                 String osName = parts[0].trim();
                 if (!osName.isEmpty()) {
                     osLabel.setText(osName);

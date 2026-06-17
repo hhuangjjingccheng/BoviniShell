@@ -161,7 +161,7 @@ public class TopBarController {
         
         MenuItem folderItem = new MenuItem();
         folderItem.setGraphic(projectBox);
-        // MenuItem defaults to hideOnClick=true
+        // MenuItem 默认为 hideOnClick=true
         folderItem.getStyleClass().add("idea-menu-item");
         
         folderItem.setOnAction(e -> {

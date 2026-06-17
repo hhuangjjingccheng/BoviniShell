@@ -3,21 +3,21 @@ package com.jgl.fxshell.action;
 import javafx.event.ActionEvent;
 
 /**
- * Base interface for all actions in the application.
+ * 应用程序中所有 Action 的基础接口。
  */
 public interface AnAction {
     /**
-     * Executes the action.
+     * 执行该 Action。
      */
     void actionPerformed(ActionEvent event);
 
     /**
-     * Returns the name/label of the action.
+     * 返回该 Action 的名称/标签。
      */
     String getName();
 
     /**
-     * Determines if the action is currently enabled.
+     * 判断该 Action 当前是否处于启用状态。
      */
     default boolean isEnabled() {
         return true;

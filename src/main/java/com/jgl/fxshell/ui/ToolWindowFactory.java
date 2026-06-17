@@ -1,21 +1,21 @@
 package com.jgl.fxshell.ui;
 
 /**
- * Factory for creating tool windows. Can be implemented by plugins.
+ * 用于创建工具窗口的工厂。可以通过插件来实现。
  */
 public interface ToolWindowFactory {
     /**
-     * Creates the tool window instance.
+     * 创建工具窗口实例。
      */
     ToolWindow createToolWindow();
 
     /**
-     * The ID of the tool window.
+     * 工具窗口的 ID。
      */
     String getId();
 
     /**
-     * Determines which anchor point this tool window should dock to (e.g. LEFT, RIGHT, BOTTOM).
+     * 确定该工具窗口应停靠到哪个锚点（例如左、右、底部）。
      */
     ToolWindowAnchor getAnchor();
 }

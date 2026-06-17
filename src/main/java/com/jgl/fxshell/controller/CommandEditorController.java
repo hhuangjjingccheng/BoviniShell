@@ -541,7 +541,7 @@ public class CommandEditorController {
      * @param visible 布尔值：是否展示
      */
     public void setCommandEditorVisible(boolean visible) {
-        // Just post a ToggleToolWindowEvent if we want to hide it
+        // 如果想要隐藏，只需发送 ToggleToolWindowEvent
         if (!visible) {
             EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
         }

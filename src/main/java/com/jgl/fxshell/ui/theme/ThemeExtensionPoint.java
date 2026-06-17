@@ -4,24 +4,24 @@ import org.pf4j.ExtensionPoint;
 import java.net.URL;
 
 /**
- * Extension point for providing UI themes via plugins.
+ * 通过插件提供 UI 主题的扩展点。
  */
 public interface ThemeExtensionPoint extends ExtensionPoint {
     /**
-     * Unique identifier for the theme (e.g., "dark", "dracula", "github-light").
-     * This will be stored in the AppConfig when selected.
+     * 主题的唯一标识符（例如“dark”、“dracula”、“github-light”）。
+     * 选择后，这将存储在 AppConfig 中。
      */
     String getThemeId();
 
     /**
-     * Display name for the theme (e.g., "Dark Theme").
-     * This will be shown in the UI settings dropdown.
+     * 主题的显示名称（例如“深色主题”）。
+     * 这将显示在 UI 设置下拉列表中。
      */
     String getThemeName();
 
     /**
-     * URL to the JavaFX CSS stylesheet for this theme.
-     * Can be loaded using getClass().getResource("/your-theme.css").
+     * 该主题的 JavaFX CSS 样式表的 URL。
+     * 可以使用 getClass().getResource("/your-theme.css") 加载。
      */
     URL getStylesheetUrl();
 }

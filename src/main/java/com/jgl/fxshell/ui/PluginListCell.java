@@ -57,7 +57,7 @@ public class PluginListCell extends ListCell<PluginItem> {
             setText(null);
         } else {
             nameLabel.setText(item.getName());
-            // Shorten description for list
+            // 缩短列表的描述
             String desc = item.getDescription();
             if (desc != null && desc.length() > 60) {
                 desc = desc.substring(0, 60) + "...";

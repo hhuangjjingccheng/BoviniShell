@@ -4,7 +4,7 @@ import com.google.common.eventbus.EventBus;
 import com.google.inject.Singleton;
 
 /**
- * Global EventBus manager to replace tight coupling between controllers.
+ * 全局 EventBus 管理器，用于替代控制器之间的紧耦合。
  */
 @Singleton
 public class EventBusManager {
@@ -15,21 +15,21 @@ public class EventBusManager {
     }
 
     /**
-     * Post an event to the EventBus.
+     * 向 EventBus 发布事件。
      */
     public static void post(Object event) {
         AppContext.getService(EventBusManager.class).eventBus.post(event);
     }
 
     /**
-     * Register a listener to the EventBus.
+     * 向 EventBus 注册监听器。
      */
     public static void register(Object listener) {
         AppContext.getService(EventBusManager.class).eventBus.register(listener);
     }
 
     /**
-     * Unregister a listener from the EventBus.
+     * 从 EventBus 注销监听器。
      */
     public static void unregister(Object listener) {
         AppContext.getService(EventBusManager.class).eventBus.unregister(listener);

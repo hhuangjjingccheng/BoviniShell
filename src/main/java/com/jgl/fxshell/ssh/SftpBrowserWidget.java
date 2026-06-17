@@ -739,15 +739,15 @@ public class SftpBrowserWidget extends VBox {
     private String formatPermissions(int perms, boolean isDir) {
         StringBuilder sb = new StringBuilder();
         sb.append(isDir ? 'd' : '-');
-        sb.append((perms & 0400) != 0 ? 'r' : '-'); // Owner Read
-        sb.append((perms & 0200) != 0 ? 'w' : '-'); // Owner Write
-        sb.append((perms & 0100) != 0 ? 'x' : '-'); // Owner eXecute
-        sb.append((perms & 0040) != 0 ? 'r' : '-'); // Group Read
-        sb.append((perms & 0020) != 0 ? 'w' : '-'); // Group Write
-        sb.append((perms & 0010) != 0 ? 'x' : '-'); // Group eXecute
-        sb.append((perms & 0004) != 0 ? 'r' : '-'); // Others Read
-        sb.append((perms & 0002) != 0 ? 'w' : '-'); // Others Write
-        sb.append((perms & 0001) != 0 ? 'x' : '-'); // Others eXecute
+        sb.append((perms & 0400) != 0 ? 'r' : '-'); // 所有者 读取
+        sb.append((perms & 0200) != 0 ? 'w' : '-'); // 所有者 写入
+        sb.append((perms & 0100) != 0 ? 'x' : '-'); // 所有者 可执行
+        sb.append((perms & 0040) != 0 ? 'r' : '-'); // 组 读取
+        sb.append((perms & 0020) != 0 ? 'w' : '-'); // 组 写入
+        sb.append((perms & 0010) != 0 ? 'x' : '-'); // 组 可执行
+        sb.append((perms & 0004) != 0 ? 'r' : '-'); // 其他人 读取
+        sb.append((perms & 0002) != 0 ? 'w' : '-'); // 其他人 写入
+        sb.append((perms & 0001) != 0 ? 'x' : '-'); // 其他人 可执行
         return sb.toString();
     }
 

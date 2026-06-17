@@ -10,7 +10,7 @@ public class PluginItem {
     private String version;
     private String vendor;
     private String description;
-    private String iconPath; // SVG path
+    private String iconPath; // SVG 路径
     private boolean installed;
     private boolean enabled;
     private boolean isMock;
@@ -27,7 +27,7 @@ public class PluginItem {
         this.isMock = isMock;
     }
 
-    // Getters and Setters
+    // Getter 和 Setter
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     

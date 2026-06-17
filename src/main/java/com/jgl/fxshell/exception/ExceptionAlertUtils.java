@@ -41,7 +41,7 @@ public class ExceptionAlertUtils {
 
         try {
             FXMLLoader loader = new FXMLLoader(ExceptionAlertUtils.class.getResource("/fxml/exception-dialog.fxml"));
-            // Mock a ResourceBundle or use the real one if needed, we'll just try to use AppConstants.RESOURCE_BUNDLE_NAME
+            // Mock 一个 ResourceBundle 或在需要时使用真实的，我们只需尝试使用 AppConstants.RESOURCE_BUNDLE_NAME
             try {
                 loader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault()));
             } catch (Exception ignored) {
@@ -51,16 +51,16 @@ public class ExceptionAlertUtils {
             ExceptionDialogController controller = loader.getController();
             controller.setException(t);
 
-            // Inherit the button types from the custom DialogPane if any, or just use OK
+            // 如果有的话，从自定义 DialogPane 继承按钮类型，或者直接使用 OK
             fxmlDialogPane.getButtonTypes().addAll(ButtonType.OK);
             
-            // Override the default DialogPane with our FXML-loaded one
-            // Set the header text and header node from the old dialog pane, as FXML dialog pane might override it
+            // 用我们 FXML 加载的 DialogPane 覆盖默认的 DialogPane
+            // 从旧的 dialog pane 设置头部文本和头部节点，因为 FXML dialog pane 可能会覆盖它
             fxmlDialogPane.setHeaderText(alert.getHeaderText());
             alert.setDialogPane(fxmlDialogPane);
 
         } catch (IOException e) {
-            // Fallback to basic text if FXML loading fails
+            // 如果 FXML 加载失败，回退到基础文本
             alert.setContentText(t.getMessage());
         }
 

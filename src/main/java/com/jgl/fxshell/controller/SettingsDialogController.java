@@ -24,8 +24,8 @@ import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
 
 /**
- * Controller for the main Settings dialog.
- * Handles left navigation (TreeView) and dynamically loads right content.
+ * 主设置对话框的控制器。
+ * 处理左侧导航 (TreeView) 并动态加载右侧内容。
  */
 public class SettingsDialogController {
     private static final Logger log = LoggerFactory.getLogger(SettingsDialogController.class);
@@ -50,7 +50,7 @@ public class SettingsDialogController {
             searchIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#8c8c8c", 14.0));
         }
 
-        // Initialize TreeView structure
+        // 初始化 TreeView 结构
         TreeItem<String> rootItem = new TreeItem<>("Root");
 
         TreeItem<String> appearanceBehaviorItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR));
@@ -65,7 +65,7 @@ public class SettingsDialogController {
         rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem);
         menuTree.setRoot(rootItem);
 
-        // Customize TreeCell to adjust styling if needed (basic string representation by default)
+        // 如有需要自定义 TreeCell 样式（默认使用基础字符串显示）
         
         menuTree.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
@@ -73,9 +73,9 @@ public class SettingsDialogController {
             }
         });
         
-        // Select Appearance & Behavior -> Appearance by default
-        // We defer this selection in case the caller wants to select a specific menu.
-        // It will be selected if nothing is selected yet.
+        // 默认选中 外观与行为 -> 外观
+        // 我们推迟此项选择，以防调用者想要选择特定的菜单。
+        // 如果还没有选中任何项，它将被选中。
     }
 
     public void selectMenu(String itemName) {
@@ -118,7 +118,7 @@ public class SettingsDialogController {
             fxmlFile = "/fxml/settings-plugins.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
                    I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {
-            // IDEA often shows an overview page, but for now we can just clear or show a placeholder
+            // IDEA 通常显示概览页，但目前我们可以先清空或显示占位符
             contentPane.getChildren().clear();
             contentTitle.setText(itemName);
             return;
@@ -138,7 +138,7 @@ public class SettingsDialogController {
                 loader.setResources(I18nUtils.getBundle());
                 page = loader.load();
                 
-                // Initialize controller if needed
+                // 如有需要，初始化控制器
                 Object controller = loader.getController();
                 if (controller instanceof SettingsGeneralController) {
                     ((SettingsGeneralController) controller).init();
@@ -165,8 +165,8 @@ public class SettingsDialogController {
 
     @FXML
     public void onApply() {
-        // Changes are currently applied immediately upon selection in sub-controllers.
-        // We could implement explicit apply logic here in the future.
+        // 目前在子控制器中选择时，更改会立即应用。
+        // 将来我们可以在此处实现显式的应用逻辑。
     }
 
     @FXML

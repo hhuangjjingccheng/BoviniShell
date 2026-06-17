@@ -6,17 +6,17 @@ import org.pf4j.DefaultPluginManager;
 import org.pf4j.PluginManager;
 
 /**
- * Global application context holding the Guice Injector and PF4J PluginManager.
+ * 包含 Guice 注入器和 PF4J 插件管理器的全局应用上下文。
  */
 public class AppContext {
     private static Injector injector;
     private static PluginManager pluginManager;
 
     public static void init() {
-        // Initialize Guice
+        // 初始化 Guice
         injector = Guice.createInjector(new AppModule());
         
-        // Initialize PF4J Plugin Manager
+        // 初始化 PF4J 插件管理器
         pluginManager = new DefaultPluginManager();
         pluginManager.loadPlugins();
         pluginManager.startPlugins();

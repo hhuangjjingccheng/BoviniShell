@@ -58,10 +58,10 @@ public class SettingsPluginsController {
         filteredPlugins = new FilteredList<>(allPlugins, p -> true);
         pluginsListView.setItems(filteredPlugins);
         
-        // Listeners
+        // 监听器
         tabGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal == null) {
-                oldVal.setSelected(true); // Prevent unselecting both
+                oldVal.setSelected(true); // 防止两者都未被选中
                 return;
             }
             loadData();
@@ -71,7 +71,7 @@ public class SettingsPluginsController {
         
         pluginsListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> showDetail(newVal));
         
-        // Initial State
+        // 初始状态
         clearDetail();
         installedTab.setSelected(true);
     }

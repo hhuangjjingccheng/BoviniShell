@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Manages tool windows and docks them to appropriate anchor panes.
+ * 管理工具窗口并将其停靠到适当的锚定窗格。
  */
 @Singleton
 public class ToolWindowManager {
@@ -70,7 +70,7 @@ public class ToolWindowManager {
         ToolWindowFactory factory = factories.get(id);
         Pane targetAnchor = getAnchorPane(factory.getAnchor());
         
-        // Hide other windows on the same anchor
+        // 隐藏同一锚点上的其他窗口
         for (String otherId : new ArrayList<>(factories.keySet())) {
             if (!otherId.equals(id)) {
                 ToolWindowFactory otherFactory = factories.get(otherId);

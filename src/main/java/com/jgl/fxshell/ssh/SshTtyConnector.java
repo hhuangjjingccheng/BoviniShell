@@ -150,7 +150,7 @@ public class SshTtyConnector implements TtyConnector {
             try {
                 channel.sendWindowChange(termSize.width, termSize.height);
             } catch (IOException e) {
-                // Ignore window resize errors or log them
+                // 忽略窗口调整大小的错误或记录日志
                 log.error("Failed to send window change: " + e.getMessage());
             }
         }

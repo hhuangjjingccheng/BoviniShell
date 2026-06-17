@@ -38,7 +38,7 @@ public class MainController {
     @FXML private VBox farRightBar;
     @FXML private FarRightBarController farRightBarController;
     
-    // Anchors for ToolWindowManager
+    // ToolWindowManager 的锚点
     @FXML private StackPane leftAnchor;
     @FXML private StackPane rightAnchor;
     @FXML private StackPane bottomAnchor;
@@ -58,17 +58,17 @@ public class MainController {
     public void initialize() {
         sidebarToggleGroup = new ToggleGroup();
         
-        // Initialize ToolWindowManager from AppContext
+        // 从 AppContext 初始化 ToolWindowManager
         toolWindowManager = AppContext.getService(ToolWindowManager.class);
         toolWindowManager.setAnchors(leftAnchor, mainSplitPane, 
                                      rightAnchor, horizontalSplitPane, 
                                      bottomAnchor, verticalSplitPane);
         
-        // Remove hidden anchors from SplitPane to fix JavaFX quirk where managed=false doesn't hide the divider
+        // 从 SplitPane 移除隐藏的锚点，修复 JavaFX 中 managed=false 无法隐藏分割线的怪异行为
         horizontalSplitPane.getItems().remove(rightAnchor);
         verticalSplitPane.getItems().remove(bottomAnchor);
         
-        // Register core tool windows
+        // 注册核心工具窗口
         toolWindowManager.registerToolWindow(new ExplorerToolWindowFactory());
         toolWindowManager.registerToolWindow(new NotificationToolWindowFactory());
         toolWindowManager.registerToolWindow(new SystemInfoToolWindowFactory());
@@ -80,7 +80,7 @@ public class MainController {
         if (terminalAreaController != null) terminalAreaController.init(this);
         if (farRightBarController != null) farRightBarController.init(this);
 
-        // Show default tool windows
+        // 显示默认的工具窗口
         toolWindowManager.showToolWindow("Explorer");
 
         if (terminalAreaController != null) {
@@ -146,9 +146,9 @@ public class MainController {
         return folderTabBarController;
     }
 
-    // Toggle panels using ToolWindowManager
+    // 使用 ToolWindowManager 切换面板
     public void toggleCommandEditorVisibility(boolean visible) {
-        // To be implemented as ToolWindow "commandEditor"
+        // 将作为 ToolWindow "commandEditor" 来实现
     }
 
     public void toggleNotificationPanel() {
