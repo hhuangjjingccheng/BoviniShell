@@ -4,6 +4,7 @@ import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
+import com.jgl.fxshell.utils.ThemeUtils;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -133,6 +134,7 @@ public class FolderTabBarController {
                 }
                 
                 Scene scene = new Scene(page);
+                ThemeUtils.applyCurrentTheme(scene);
                 dialogStage.setScene(scene);
                 
                 // 初始化控制器并注入国际化资源

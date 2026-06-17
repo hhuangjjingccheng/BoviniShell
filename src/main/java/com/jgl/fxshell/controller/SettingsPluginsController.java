@@ -17,8 +17,20 @@ import org.pf4j.PluginWrapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import javafx.stage.FileChooser;
+import javafx.scene.Scene;
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.AppConfig;
+import com.jgl.fxshell.config.AppConfigManager;
+import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
 
 /**
  * 插件设置面板的控制器。
@@ -30,6 +42,7 @@ public class SettingsPluginsController {
 
     @FXML private ToggleButton marketplaceTab;
     @FXML private ToggleButton installedTab;
+    @FXML private Button installDiskBtn;
     @FXML private TextField searchField;
     @FXML private ListView<PluginItem> pluginsListView;
     
@@ -43,6 +56,7 @@ public class SettingsPluginsController {
     @FXML private Label detailVersion;
     @FXML private Label detailDesc;
     @FXML private Button actionBtn;
+    @FXML private Button uninstallBtn;
 
     private final ObservableList<PluginItem> allPlugins = FXCollections.observableArrayList();
     private FilteredList<PluginItem> filteredPlugins;
@@ -53,7 +67,7 @@ public class SettingsPluginsController {
         marketplaceTab.setToggleGroup(tabGroup);
         installedTab.setToggleGroup(tabGroup);
         
-        pluginsListView.setCellFactory(listView -> new PluginListCell());
+        pluginsListView.setCellFactory(listView -> new PluginListCell(this::handlePluginToggle));
         
         filteredPlugins = new FilteredList<>(allPlugins, p -> true);
         pluginsListView.setItems(filteredPlugins);
@@ -91,7 +105,7 @@ public class SettingsPluginsController {
                     pw.getDescriptor().getPluginDescription(),
                     null,
                     true,
-                    true,
+                    pw.getPluginState() != org.pf4j.PluginState.DISABLED,
                     false
             )).collect(Collectors.toList());
             allPlugins.addAll(items);
@@ -147,9 +161,32 @@ public class SettingsPluginsController {
         setupActionButton(item);
     }
     
+    private void handlePluginToggle(PluginItem item) {
+        boolean willEnable = !item.isEnabled();
+        if (willEnable) {
+            AppContext.getPluginManager().enablePlugin(item.getId());
+            AppContext.getPluginManager().startPlugin(item.getId());
+        } else {
+            AppContext.getPluginManager().disablePlugin(item.getId());
+            AppContext.getPluginManager().stopPlugin(item.getId());
+        }
+        item.setEnabled(willEnable);
+        if (pluginsListView.getSelectionModel().getSelectedItem() == item) {
+            setupActionButton(item);
+        }
+    }
+
     private void setupActionButton(PluginItem item) {
         actionBtn.setOnAction(null);
+        if (uninstallBtn != null) {
+            uninstallBtn.setOnAction(null);
+        }
+        
         if (!item.isInstalled()) {
+            if (uninstallBtn != null) {
+                uninstallBtn.setVisible(false);
+                uninstallBtn.setManaged(false);
+            }
             actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
             actionBtn.getStyleClass().setAll("button", "plugin-action-button", "plugin-install-btn");
             actionBtn.setOnAction(e -> {
@@ -159,20 +196,37 @@ public class SettingsPluginsController {
                 pluginsListView.refresh();
             });
         } else {
+            if (uninstallBtn != null) {
+                uninstallBtn.setVisible(true);
+                uninstallBtn.setManaged(true);
+                uninstallBtn.setOnAction(e -> {
+                    try {
+                        boolean deleted = AppContext.getPluginManager().deletePlugin(item.getId());
+                        if (deleted) {
+                            allPlugins.remove(item);
+                            clearDetail();
+                            pluginsListView.refresh();
+                        } else {
+                            log.warn("Failed to delete plugin: {}", item.getId());
+                        }
+                    } catch (Exception ex) {
+                        log.error("Error uninstalling plugin", ex);
+                    }
+                });
+            }
+            
             if (item.isEnabled()) {
                 actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_DISABLE));
                 actionBtn.getStyleClass().setAll("button", "plugin-action-button", "plugin-disable-btn");
                 actionBtn.setOnAction(e -> {
-                    item.setEnabled(false);
-                    setupActionButton(item);
+                    handlePluginToggle(item);
                     pluginsListView.refresh();
                 });
             } else {
                 actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_ENABLE));
                 actionBtn.getStyleClass().setAll("button", "plugin-action-button", "plugin-enable-btn");
                 actionBtn.setOnAction(e -> {
-                    item.setEnabled(true);
-                    setupActionButton(item);
+                    handlePluginToggle(item);
                     pluginsListView.refresh();
                 });
             }
@@ -184,5 +238,54 @@ public class SettingsPluginsController {
         detailContent.setManaged(false);
         emptyDetailLabel.setVisible(true);
         emptyDetailLabel.setManaged(true);
+    }
+    
+    @FXML
+    private void handleInstallFromDisk() {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL_FROM_DISK));
+        fileChooser.getExtensionFilters().addAll(
+            new FileChooser.ExtensionFilter("Plugin Archives", "*.jar", "*.zip"),
+            new FileChooser.ExtensionFilter("All Files", "*.*")
+        );
+        
+        File selectedFile = fileChooser.showOpenDialog(marketplaceTab.getScene().getWindow());
+        if (selectedFile != null) {
+            try {
+                Path pluginsDir = Paths.get(AppConstants.PLUGINS_DIR);
+                if (!Files.exists(pluginsDir)) {
+                    Files.createDirectories(pluginsDir);
+                }
+                
+                Path targetPath = pluginsDir.resolve(selectedFile.getName());
+                Files.copy(selectedFile.toPath(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+                
+                String pluginId = AppContext.installPlugin(targetPath);
+                if (pluginId != null) {
+                    log.info("成功安装插件: {}", pluginId);
+                    installedTab.setSelected(true);
+                    loadData();
+                    
+                    // 如果安装的是主题插件，立即自动应用以提升体验
+                    List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class, pluginId);
+                    if (!themes.isEmpty()) {
+                        ThemeExtensionPoint tp = themes.get(0);
+                        AppConfig config = AppConfigManager.loadConfig();
+                        config.setTheme(tp.getThemeId());
+                        AppConfigManager.saveConfig(config);
+                        
+                        Scene scene = marketplaceTab.getScene();
+                        if (scene != null && tp.getStylesheetUrl() != null) {
+                            scene.getStylesheets().add(tp.getStylesheetUrl().toExternalForm());
+                            log.info("已自动应用新安装的主题: {}", tp.getThemeName());
+                        }
+                    }
+                } else {
+                    log.warn("无法加载插件，可能缺少 plugin.properties 描述文件: {}", selectedFile.getName());
+                }
+            } catch (Exception e) {
+                log.error("安装插件失败", e);
+            }
+        }
     }
 }

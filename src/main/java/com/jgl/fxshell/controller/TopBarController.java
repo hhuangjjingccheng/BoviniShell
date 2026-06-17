@@ -28,6 +28,8 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.geometry.Side;
 import javafx.stage.Stage;
+import javafx.scene.shape.Circle;
+import com.jgl.fxshell.utils.ThemeUtils;
 
 import java.io.IOException;
 import com.jgl.fxshell.config.I18nKeys;
@@ -216,6 +218,7 @@ public class TopBarController {
             }
             
             Scene scene = new Scene(page);
+            ThemeUtils.applyCurrentTheme(scene);
             dialogStage.setScene(scene);
             
             NewSessionDialogController controller = loader.getController();

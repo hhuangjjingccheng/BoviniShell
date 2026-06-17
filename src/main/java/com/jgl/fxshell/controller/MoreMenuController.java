@@ -14,6 +14,7 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.io.IOException;
+import com.jgl.fxshell.utils.ThemeUtils;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
 
@@ -75,6 +76,7 @@ public class MoreMenuController {
             }
             
             Scene scene = new Scene(page);
+            ThemeUtils.applyCurrentTheme(scene);
             dialogStage.setScene(scene);
             
             SettingsDialogController controller = loader.getController();

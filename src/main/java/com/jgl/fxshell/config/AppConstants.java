@@ -32,6 +32,9 @@ public class AppConstants {
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();
     
+    /** 插件存放目录 */
+    public static final String PLUGINS_DIR = APP_DATA_DIR + File.separator + "plugins";
+    
     /**
      * 根据不同的操作系统，决定合适的数据存储目录。
      * Mac 路径: ~/Library/Application Support/FXShell

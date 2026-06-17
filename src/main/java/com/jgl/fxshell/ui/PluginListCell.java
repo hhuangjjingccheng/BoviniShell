@@ -8,6 +8,8 @@ import javafx.scene.control.ListCell;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.Region;
+import javafx.scene.control.CheckBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,9 +25,12 @@ public class PluginListCell extends ListCell<PluginItem> {
     private final Label iconLabel;
     private final Label nameLabel;
     private final Label descLabel;
+    private final CheckBox enableCheckBox;
+    private java.util.function.Consumer<PluginItem> onToggleEnable;
 
-    public PluginListCell() {
+    public PluginListCell(java.util.function.Consumer<PluginItem> onToggleEnable) {
         super();
+        this.onToggleEnable = onToggleEnable;
         
         iconLabel = new Label();
         iconLabel.setPrefSize(32, 32);
@@ -41,9 +46,21 @@ public class PluginListCell extends ListCell<PluginItem> {
         descLabel.setMaxWidth(Double.MAX_VALUE);
         
         VBox textBox = new VBox(2, nameLabel, descLabel);
-        HBox.setHgrow(textBox, Priority.ALWAYS);
         
-        root = new HBox(10, iconLabel, textBox);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        
+        enableCheckBox = new CheckBox();
+        enableCheckBox.getStyleClass().add("plugin-enable-checkbox");
+        enableCheckBox.setOnAction(e -> {
+            PluginItem currentItem = getItem();
+            if (currentItem != null && onToggleEnable != null) {
+                // Notifying controller to handle toggle logic
+                onToggleEnable.accept(currentItem);
+            }
+        });
+        
+        root = new HBox(10, iconLabel, textBox, spacer, enableCheckBox);
         root.setAlignment(Pos.CENTER_LEFT);
         root.getStyleClass().add("plugin-list-cell-root");
     }
@@ -73,6 +90,15 @@ public class PluginListCell extends ListCell<PluginItem> {
             } catch (Exception e) {
                 log.warn("渲染插件列表图标失败, 插件名称: {}", item.getName(), e);
                 iconLabel.setGraphic(null);
+            }
+            
+            if (item.isInstalled() && !item.isMock()) {
+                enableCheckBox.setVisible(true);
+                enableCheckBox.setManaged(true);
+                enableCheckBox.setSelected(item.isEnabled());
+            } else {
+                enableCheckBox.setVisible(false);
+                enableCheckBox.setManaged(false);
             }
             
             setGraphic(root);

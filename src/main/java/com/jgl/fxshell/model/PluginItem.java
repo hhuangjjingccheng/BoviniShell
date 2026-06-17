@@ -12,7 +12,7 @@ public class PluginItem {
     private String description;
     private String iconPath; // SVG 路径
     private boolean installed;
-    private boolean enabled;
+    private javafx.beans.property.BooleanProperty enabledProperty = new javafx.beans.property.SimpleBooleanProperty();
     private boolean isMock;
 
     public PluginItem(String id, String name, String version, String vendor, String description, String iconPath, boolean installed, boolean enabled, boolean isMock) {
@@ -23,7 +23,7 @@ public class PluginItem {
         this.description = description;
         this.iconPath = iconPath;
         this.installed = installed;
-        this.enabled = enabled;
+        this.enabledProperty.set(enabled);
         this.isMock = isMock;
     }
 
@@ -49,8 +49,9 @@ public class PluginItem {
     public boolean isInstalled() { return installed; }
     public void setInstalled(boolean installed) { this.installed = installed; }
     
-    public boolean isEnabled() { return enabled; }
-    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public boolean isEnabled() { return enabledProperty.get(); }
+    public void setEnabled(boolean enabled) { this.enabledProperty.set(enabled); }
+    public javafx.beans.property.BooleanProperty enabledProperty() { return enabledProperty; }
     
     public boolean isMock() { return isMock; }
     public void setMock(boolean mock) { isMock = mock; }

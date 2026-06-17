@@ -30,6 +30,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import com.jgl.fxshell.utils.ThemeUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -447,6 +448,7 @@ public class CommandEditorController {
             dialogStage.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_COMMAND_TITLE));
             dialogStage.initModality(Modality.WINDOW_MODAL);
             Scene scene = new Scene(page);
+            ThemeUtils.applyCurrentTheme(scene);
             dialogStage.setScene(scene);
             
             AddCommandDialogController controller = loader.getController();

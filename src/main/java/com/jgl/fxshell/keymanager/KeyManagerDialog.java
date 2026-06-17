@@ -10,6 +10,7 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.layout.VBox;
+import com.jgl.fxshell.utils.ThemeUtils;
 
 import java.io.IOException;
 
@@ -39,6 +40,8 @@ public class KeyManagerDialog {
 
             KeyManagerDialogController controller = loader.getController();
             controller.setEnvironment(I18nUtils.getBundle());
+
+            ThemeUtils.applyCurrentTheme(dialog.getDialogPane());
 
             dialog.showAndWait();
         } catch (IOException e) {
