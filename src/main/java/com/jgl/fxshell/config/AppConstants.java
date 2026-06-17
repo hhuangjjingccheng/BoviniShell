@@ -29,8 +29,23 @@ public class AppConstants {
     /** 暗色主题标识 */
     public static final String THEME_DARK = "dark";
     
-    /** 应用数据存放的根目录：~/.fxshell */
-    public static final String APP_DATA_DIR = System.getProperty("user.home") + File.separator + ".fxshell";
+    /** 应用数据存放的根目录 */
+    public static final String APP_DATA_DIR = determineAppDataDir();
+    
+    /**
+     * 根据不同的操作系统，决定合适的数据存储目录。
+     * Mac: ~/Library/Application Support/FXShell
+     * Windows/Linux: ~/.fxshell
+     */
+    private static String determineAppDataDir() {
+        String os = System.getProperty("os.name").toLowerCase();
+        String userHome = System.getProperty("user.home");
+        if (os.contains("mac")) {
+            return userHome + "/Library/Application Support/FXShell";
+        } else {
+            return userHome + File.separator + ".fxshell";
+        }
+    }
     
     // 私有化构造方法，防止被实例化
     /**

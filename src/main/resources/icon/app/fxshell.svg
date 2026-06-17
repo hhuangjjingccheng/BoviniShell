@@ -9,23 +9,28 @@
       <stop offset="100%" stop-color="#4A00E0"/>
     </linearGradient>
     <clipPath id="sq-clip">
-      <rect width="256" height="256" rx="58"/>
+      <!-- Added padding: squircle is 216x216 centered in 256x256 -->
+      <rect x="20" y="20" width="216" height="216" rx="50"/>
     </clipPath>
+    <!-- Simple drop shadow for macOS dock style -->
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.3"/>
+    </filter>
   </defs>
 
-  <!-- Base colored squircle -->
-  <rect width="256" height="256" rx="58" fill="url(#gradTopLeft)"/>
+  <!-- Base colored squircle with shadow -->
+  <rect x="20" y="20" width="216" height="216" rx="50" fill="url(#gradTopLeft)" filter="url(#shadow)"/>
   
   <!-- Faceted style color overlay -->
-  <path d="M 0 150 L 256 -20 L 256 256 L -20 256 Z" fill="url(#gradBottomRight)" opacity="0.9" clip-path="url(#sq-clip)"/>
+  <path d="M 20 128 L 236 0 L 236 236 L 0 236 Z" fill="url(#gradBottomRight)" opacity="0.9" clip-path="url(#sq-clip)"/>
 
   <!-- Center Black Square -->
-  <rect x="46" y="46" width="164" height="164" fill="#000000"/>
+  <rect x="59" y="59" width="138" height="138" fill="#000000"/>
 
-  <!-- 'F' and 'S' Text (Split for independent adjustment) -->
-  <text x="68" y="130" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="86" font-weight="900" fill="#ffffff" text-anchor="start">F</text>
-  <text x="118" y="128" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="86" font-weight="900" fill="#ffffff" text-anchor="start">S</text>
+  <!-- 'F' and 'S' Text -->
+  <text x="82" y="145" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="74" font-weight="900" fill="#ffffff" text-anchor="start">F</text>
+  <text x="127" y="145" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="74" font-weight="900" fill="#ffffff" text-anchor="start">S</text>
 
   <!-- Terminal Underscore -->
-  <rect x="72" y="174" width="46" height="12" fill="#ffffff"/>
+  <rect x="82" y="167" width="38" height="10" fill="#ffffff"/>
 </svg>
