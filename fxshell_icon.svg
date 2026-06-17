@@ -22,9 +22,10 @@
   <!-- Center Black Square -->
   <rect x="46" y="46" width="164" height="164" fill="#000000"/>
 
-  <!-- 'FS' Text -->
-  <text x="68" y="140" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="86" font-weight="900" fill="#ffffff" letter-spacing="-2" text-anchor="start">FS</text>
+  <!-- 'F' and 'S' Text (Split for independent adjustment) -->
+  <text x="68" y="130" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="86" font-weight="900" fill="#ffffff" text-anchor="start">F</text>
+  <text x="118" y="128" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="86" font-weight="900" fill="#ffffff" text-anchor="start">S</text>
 
   <!-- Terminal Underscore -->
-  <rect x="70" y="174" width="46" height="12" fill="#ffffff"/>
+  <rect x="72" y="174" width="46" height="12" fill="#ffffff"/>
 </svg>
