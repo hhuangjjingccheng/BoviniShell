@@ -23,6 +23,7 @@ jpackage \
   --type pkg \
   --dest target/pkg \
   --input target/jpackage-input \
+  --icon src/main/resources/icon/app/fxshell.icns \
   --name "FXShell" \
   --main-jar FXShell-1.0.0-fat.jar \
   --main-class com.jgl.fxshell.Launcher \
