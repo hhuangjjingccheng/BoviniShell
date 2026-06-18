@@ -6,7 +6,7 @@
 
 <ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.MoreMenuController">
     <items>
-        <MenuItem fx:id="updateItem" text="%more.menu.update" style="-fx-text-fill: #007AFF; -fx-font-weight: bold;" onAction="#onUpdateClick"/>
+        <MenuItem fx:id="updateItem" text="%more.menu.update" styleClass="update-menu-item" onAction="#onUpdateClick"/>
         <SeparatorMenuItem />
         <MenuItem text="%more.menu.settings" onAction="#onSettingsClick"/>
         <MenuItem text="%more.menu.plugins" onAction="#onPluginsClick"/>
