@@ -58,6 +58,7 @@ public class SettingsThemesController implements ISettingsPage {
                     config.setTheme(newThemeId);
                     // 实时无缝切换主题预览，应用到所有打开的窗口
                     ThemeUtils.switchThemeGlobal(newThemeId);
+                    dirty.set(!newThemeId.equals(AppConfigManager.loadConfig().getTheme()));
                 }
             }
         });
@@ -66,10 +67,19 @@ public class SettingsThemesController implements ISettingsPage {
     @Override
     public void applyChanges() {
         // Theme previews are already applied visually, config is saved by SettingsDialogController
+        dirty.set(false);
     }
 
     @Override
     public void cancelChanges() {
         // SettingsDialogController handles reverting the theme
+        dirty.set(false);
+    }
+    
+    private final javafx.beans.property.BooleanProperty dirty = new javafx.beans.property.SimpleBooleanProperty(false);
+    
+    @Override
+    public javafx.beans.property.BooleanProperty dirtyProperty() {
+        return dirty;
     }
 }

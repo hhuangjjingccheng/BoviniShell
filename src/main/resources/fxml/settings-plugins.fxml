@@ -18,7 +18,11 @@
         <ToggleButton fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button"/>
         <ToggleButton fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button"/>
         <Region HBox.hgrow="ALWAYS" />
-        <Button fx:id="installDiskBtn" text="%settings.plugins.btn.install_from_disk" styleClass="plugin-action-button" onAction="#handleInstallFromDisk"/>
+        <Button fx:id="installDiskBtn" text="⚙" styleClass="plugin-action-button, plugin-gear-btn" onAction="#handleInstallFromDisk">
+            <tooltip>
+                <Tooltip text="%settings.plugins.btn.install_from_disk"/>
+            </tooltip>
+        </Button>
     </HBox>
 
     <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.4" styleClass="plugin-split-pane">
@@ -47,18 +51,23 @@
             <!-- Detail Header -->
             <VBox fx:id="detailContent" spacing="15" VBox.vgrow="ALWAYS">
                 <HBox spacing="15" alignment="TOP_LEFT">
-                    <Label fx:id="detailIcon" styleClass="plugin-detail-icon"/>
-                    <VBox spacing="5" HBox.hgrow="ALWAYS">
+                    <VBox spacing="8" HBox.hgrow="ALWAYS">
                         <Label fx:id="detailName" styleClass="plugin-detail-name" wrapText="true"/>
-                        <HBox spacing="10">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
                             <Label fx:id="detailVendor" styleClass="plugin-detail-vendor"/>
-                            <Label fx:id="detailVersion" styleClass="plugin-detail-version"/>
+                            <Hyperlink text="Plugin homepage ↗" styleClass="plugin-homepage-link"/>
+                        </HBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT" style="-fx-padding: 5 0 0 0;">
+                            <SplitMenuButton fx:id="actionMenuBtn" styleClass="plugin-action-split-btn"/>
+                            <Label fx:id="detailVersion" styleClass="plugin-detail-version" style="-fx-padding: 0 0 0 5;"/>
                         </HBox>
                     </VBox>
-                    <HBox spacing="10" alignment="CENTER_LEFT">
-                        <Button fx:id="actionBtn" styleClass="plugin-action-button"/>
-                        <Button fx:id="uninstallBtn" styleClass="plugin-action-button, plugin-uninstall-btn" text="%settings.plugins.btn.uninstall"/>
-                    </HBox>
+                </HBox>
+                
+                <!-- Fake Tabs -->
+                <HBox spacing="15" styleClass="plugin-detail-tabs">
+                    <Label text="Overview" styleClass="plugin-detail-tab, selected-tab" minWidth="-Infinity"/>
+                    <Label text="Reviews" styleClass="plugin-detail-tab" minWidth="-Infinity"/>
                 </HBox>
                 
                 <Separator />

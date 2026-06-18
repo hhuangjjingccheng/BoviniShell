@@ -14,6 +14,7 @@ public class PluginItem {
     private boolean installed;
     private javafx.beans.property.BooleanProperty enabledProperty = new javafx.beans.property.SimpleBooleanProperty();
     private boolean isMock;
+    private boolean uninstallPending;
 
     public PluginItem(String id, String name, String version, String vendor, String description, String iconPath, boolean installed, boolean enabled, boolean isMock) {
         this.id = id;
@@ -25,6 +26,7 @@ public class PluginItem {
         this.installed = installed;
         this.enabledProperty.set(enabled);
         this.isMock = isMock;
+        this.uninstallPending = false;
     }
 
     // Getter 和 Setter
@@ -55,4 +57,7 @@ public class PluginItem {
     
     public boolean isMock() { return isMock; }
     public void setMock(boolean mock) { isMock = mock; }
+    
+    public boolean isUninstallPending() { return uninstallPending; }
+    public void setUninstallPending(boolean pending) { this.uninstallPending = pending; }
 }

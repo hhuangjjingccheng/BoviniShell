@@ -16,4 +16,9 @@ public interface ISettingsPage {
      * 当用户点击“取消”时调用，用于清空未提交的更改并恢复到初始状态。
      */
     void cancelChanges();
+    
+    /**
+     * 返回该页面的 dirty 状态属性，用于控制 Apply 按钮的可用性。
+     */
+    javafx.beans.property.BooleanProperty dirtyProperty();
 }

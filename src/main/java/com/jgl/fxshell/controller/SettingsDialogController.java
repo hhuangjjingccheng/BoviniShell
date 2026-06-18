@@ -8,6 +8,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
@@ -45,6 +46,9 @@ public class SettingsDialogController {
 
     @FXML
     private StackPane searchIconContainer;
+
+    @FXML
+    private Button btnApply;
 
     private final Map<String, Node> cachedPages = new HashMap<>();
     private final Map<String, ISettingsPage> cachedControllers = new HashMap<>();
@@ -155,7 +159,9 @@ public class SettingsDialogController {
                 }
                 
                 if (controller instanceof ISettingsPage) {
-                    cachedControllers.put(fxmlFile, (ISettingsPage) controller);
+                    ISettingsPage pageController = (ISettingsPage) controller;
+                    cachedControllers.put(fxmlFile, pageController);
+                    pageController.dirtyProperty().addListener((obs, oldVal, newVal) -> updateApplyButtonState());
                 }
                 
                 cachedPages.put(fxmlFile, page);
@@ -166,6 +172,18 @@ public class SettingsDialogController {
         } catch (IOException e) {
             log.error("Exception occurred: ", e);
         }
+    }
+
+    private void updateApplyButtonState() {
+        if (btnApply == null) return;
+        boolean anyDirty = false;
+        for (ISettingsPage page : cachedControllers.values()) {
+            if (page.dirtyProperty().get()) {
+                anyDirty = true;
+                break;
+            }
+        }
+        btnApply.setDisable(!anyDirty);
     }
 
     @FXML

@@ -35,6 +35,7 @@ public class SettingsGeneralController implements ISettingsPage {
         langComboBox.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null && !newVal.equals(oldVal)) {
                 pendingLangCode = newVal.contains("English") || newVal.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
+                dirty.set(!pendingLangCode.equals(originalLangCode));
             }
         });
     }
@@ -54,6 +55,8 @@ public class SettingsGeneralController implements ISettingsPage {
             alert.setHeaderText(null);
             alert.setContentText(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_MSG_RESTART));
             alert.showAndWait();
+            
+            dirty.set(false);
         }
     }
 
@@ -68,5 +71,13 @@ public class SettingsGeneralController implements ISettingsPage {
         } else {
             langComboBox.getSelectionModel().select(zhLang);
         }
+        dirty.set(false);
+    }
+    
+    private final javafx.beans.property.BooleanProperty dirty = new javafx.beans.property.SimpleBooleanProperty(false);
+    
+    @Override
+    public javafx.beans.property.BooleanProperty dirtyProperty() {
+        return dirty;
     }
 }

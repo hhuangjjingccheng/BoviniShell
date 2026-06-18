@@ -76,7 +76,7 @@
             <Region HBox.hgrow="ALWAYS" />
             <HBox spacing="10.0">
                 <Button cancelButton="true" onAction="#onCancel" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.cancel" />
-                <Button onAction="#onApply" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.apply" />
+                <Button fx:id="btnApply" disable="true" onAction="#onApply" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.apply" />
                 <Button defaultButton="true" onAction="#onOk" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.ok" />
             </HBox>
         </HBox>

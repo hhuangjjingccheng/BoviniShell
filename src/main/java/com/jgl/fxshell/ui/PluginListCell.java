@@ -24,7 +24,7 @@ public class PluginListCell extends ListCell<PluginItem> {
     private final HBox root;
     private final Label iconLabel;
     private final Label nameLabel;
-    private final Label descLabel;
+    private final Label vendorVersionLabel;
     private final CheckBox enableCheckBox;
     private java.util.function.Consumer<PluginItem> onToggleEnable;
 
@@ -41,11 +41,11 @@ public class PluginListCell extends ListCell<PluginItem> {
         nameLabel = new Label();
         nameLabel.getStyleClass().add("plugin-list-name");
         
-        descLabel = new Label();
-        descLabel.getStyleClass().add("plugin-list-desc");
-        descLabel.setMaxWidth(Double.MAX_VALUE);
+        vendorVersionLabel = new Label();
+        vendorVersionLabel.getStyleClass().add("plugin-list-meta");
+        vendorVersionLabel.setMaxWidth(Double.MAX_VALUE);
         
-        VBox textBox = new VBox(2, nameLabel, descLabel);
+        VBox textBox = new VBox(2, nameLabel, vendorVersionLabel);
         
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -74,12 +74,15 @@ public class PluginListCell extends ListCell<PluginItem> {
             setText(null);
         } else {
             nameLabel.setText(item.getName());
-            // 缩短列表的描述
-            String desc = item.getDescription();
-            if (desc != null && desc.length() > 60) {
-                desc = desc.substring(0, 60) + "...";
+            
+            // Format version and vendor like IDEA: "2026.1.0520  Gerry"
+            String vText = "";
+            if (item.getVersion() != null) vText += item.getVersion();
+            if (item.getVendor() != null && !item.getVendor().isEmpty()) {
+                if (!vText.isEmpty()) vText += "  ";
+                vText += item.getVendor();
             }
-            descLabel.setText(desc);
+            vendorVersionLabel.setText(vText);
             
             try {
                 if (item.getIconPath() != null && !item.getIconPath().isEmpty()) {
@@ -92,13 +95,21 @@ public class PluginListCell extends ListCell<PluginItem> {
                 iconLabel.setGraphic(null);
             }
             
-            if (item.isInstalled() && !item.isMock()) {
+            if (item.isInstalled() && !item.isMock() && !item.isUninstallPending()) {
                 enableCheckBox.setVisible(true);
                 enableCheckBox.setManaged(true);
                 enableCheckBox.setSelected(item.isEnabled());
             } else {
                 enableCheckBox.setVisible(false);
                 enableCheckBox.setManaged(false);
+            }
+            
+            if (item.isUninstallPending()) {
+                nameLabel.getStyleClass().add("strikethrough");
+                vendorVersionLabel.getStyleClass().add("strikethrough");
+            } else {
+                nameLabel.getStyleClass().remove("strikethrough");
+                vendorVersionLabel.getStyleClass().remove("strikethrough");
             }
             
             setGraphic(root);

@@ -54,13 +54,11 @@ public class SettingsPluginsController implements ISettingsPage {
     @FXML private Label emptyDetailLabel;
     @FXML private VBox detailContent;
     
-    @FXML private Label detailIcon;
     @FXML private Label detailName;
     @FXML private Label detailVendor;
     @FXML private Label detailVersion;
     @FXML private Label detailDesc;
-    @FXML private Button actionBtn;
-    @FXML private Button uninstallBtn;
+    @FXML private SplitMenuButton actionMenuBtn;
 
     private final ObservableList<PluginItem> allPlugins = FXCollections.observableArrayList();
     private FilteredList<PluginItem> filteredPlugins;
@@ -166,17 +164,6 @@ public class SettingsPluginsController implements ISettingsPage {
         detailVersion.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_VERSION) + item.getVersion());
         detailDesc.setText(item.getDescription());
         
-        try {
-            if (item.getIconPath() != null && !item.getIconPath().isEmpty()) {
-                detailIcon.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg(item.getIconPath()), "#CCCCCC", 48.0));
-            } else {
-                detailIcon.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/app.svg"), "#CCCCCC", 48.0));
-            }
-        } catch (Exception e) {
-            log.warn("渲染插件详情图标失败, 插件名称: {}", item.getName(), e);
-            detailIcon.setGraphic(null);
-        }
-        
         setupActionButton(item);
     }
     
@@ -190,6 +177,7 @@ public class SettingsPluginsController implements ISettingsPage {
             pendingDisables.add(item.getId());
         }
         item.setEnabled(willEnable);
+        updateDirtyState();
         
         if (pluginsListView.getSelectionModel().getSelectedItem() == item) {
             setupActionButton(item);
@@ -197,55 +185,79 @@ public class SettingsPluginsController implements ISettingsPage {
     }
 
     private void setupActionButton(PluginItem item) {
-        actionBtn.setOnAction(null);
-        if (uninstallBtn != null) {
-            uninstallBtn.setOnAction(null);
+        actionMenuBtn.setOnAction(null);
+        actionMenuBtn.getItems().clear();
+        
+        if (item.isUninstallPending()) {
+            actionMenuBtn.setText("Restart to Uninstall");
+            actionMenuBtn.setDisable(true);
+            return;
         }
         
+        actionMenuBtn.setDisable(false);
+        
         if (!item.isInstalled()) {
-            if (uninstallBtn != null) {
-                uninstallBtn.setVisible(false);
-                uninstallBtn.setManaged(false);
-            }
-            actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
-            actionBtn.getStyleClass().setAll("button", "plugin-action-button", "plugin-install-btn");
-            actionBtn.setOnAction(e -> {
+            actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
+            actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-install-btn");
+            actionMenuBtn.setOnAction(e -> {
                 item.setInstalled(true);
                 item.setEnabled(true);
                 setupActionButton(item);
                 pluginsListView.refresh();
             });
         } else {
-            if (uninstallBtn != null) {
-                uninstallBtn.setVisible(true);
-                uninstallBtn.setManaged(true);
-                uninstallBtn.setOnAction(e -> {
-                    pendingUninstalls.add(item.getId());
-                    pendingEnables.remove(item.getId());
-                    pendingDisables.remove(item.getId());
-                    pendingInstalls.remove(item.getId());
-                    allPlugins.remove(item);
-                    clearDetail();
-                    pluginsListView.refresh();
-                });
-            }
+            MenuItem uninstallItem = new MenuItem(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_UNINSTALL));
+            uninstallItem.setOnAction(e -> handleUninstall(item));
+            actionMenuBtn.getItems().add(uninstallItem);
             
             if (item.isEnabled()) {
-                actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_DISABLE));
-                actionBtn.getStyleClass().setAll("button", "plugin-action-button", "plugin-disable-btn");
-                actionBtn.setOnAction(e -> {
+                actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_DISABLE));
+                actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-disable-btn");
+                actionMenuBtn.setOnAction(e -> {
                     handlePluginToggle(item);
                     pluginsListView.refresh();
                 });
             } else {
-                actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_ENABLE));
-                actionBtn.getStyleClass().setAll("button", "plugin-action-button", "plugin-enable-btn");
-                actionBtn.setOnAction(e -> {
+                actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_ENABLE));
+                actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-enable-btn");
+                actionMenuBtn.setOnAction(e -> {
                     handlePluginToggle(item);
                     pluginsListView.refresh();
                 });
             }
         }
+    }
+
+    private void handleUninstall(PluginItem item) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle("Uninstall Plugin?");
+        alert.setHeaderText(null);
+        alert.setContentText("Are you sure you want to uninstall the plugin '" + item.getName() + "'?");
+        
+        if (pluginsListView != null && pluginsListView.getScene() != null) {
+            alert.getDialogPane().getStylesheets().addAll(pluginsListView.getScene().getStylesheets());
+        }
+        
+        ButtonType btnYes = new ButtonType("Yes", ButtonBar.ButtonData.OK_DONE);
+        ButtonType btnNo = new ButtonType("No", ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(btnNo, btnYes);
+        
+        alert.showAndWait().ifPresent(type -> {
+            if (type == btnYes) {
+                pendingUninstalls.add(item.getId());
+                pendingEnables.remove(item.getId());
+                pendingDisables.remove(item.getId());
+                pendingInstalls.remove(item.getId());
+                
+                item.setUninstallPending(true);
+                updateDirtyState();
+                
+                if (pluginsListView.getSelectionModel().getSelectedItem() == item) {
+                    setupActionButton(item);
+                }
+                pluginsListView.refresh();
+            }
+        });
     }
 
     private void clearDetail() {
@@ -307,6 +319,7 @@ public class SettingsPluginsController implements ISettingsPage {
                     pendingEnables.add(pluginId);
                     pendingDisables.remove(pluginId);
                     pendingUninstalls.remove(pluginId);
+                    updateDirtyState();
                     
                     installedTab.setSelected(true);
                     loadData();
@@ -366,6 +379,7 @@ public class SettingsPluginsController implements ISettingsPage {
         pendingUninstalls.clear();
         pendingEnables.clear();
         pendingDisables.clear();
+        updateDirtyState();
         
         loadData();
     }
@@ -385,7 +399,19 @@ public class SettingsPluginsController implements ISettingsPage {
         pendingUninstalls.clear();
         pendingEnables.clear();
         pendingDisables.clear();
+        updateDirtyState();
         
         loadData();
+    }
+    
+    private final javafx.beans.property.BooleanProperty dirty = new javafx.beans.property.SimpleBooleanProperty(false);
+    
+    private void updateDirtyState() {
+        dirty.set(!pendingEnables.isEmpty() || !pendingDisables.isEmpty() || !pendingInstalls.isEmpty() || !pendingUninstalls.isEmpty());
+    }
+
+    @Override
+    public javafx.beans.property.BooleanProperty dirtyProperty() {
+        return dirty;
     }
 }
