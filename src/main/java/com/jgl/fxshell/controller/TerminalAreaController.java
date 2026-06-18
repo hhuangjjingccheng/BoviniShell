@@ -235,9 +235,9 @@ public class TerminalAreaController {
         btn.setToggleGroup(tabToggleGroup);
         btn.getStyleClass().add("custom-tab-button");
         
-        // 让按钮自动扩展填满可用空间（IDEA 风格）
+        // 让按钮自动扩展填满可用空间（IDEA 风格），并允许缩小到一定宽度以触发滚动
         btn.setMaxWidth(Double.MAX_VALUE);
-        btn.setMinWidth(Region.USE_PREF_SIZE);
+        btn.setMinWidth(120);
         HBox.setHgrow(btn, Priority.ALWAYS);
         
         HBox graphic = new HBox(5);
@@ -245,6 +245,9 @@ public class TerminalAreaController {
         
         Label numLabel = null;
         Object tabType = tab.getProperties().get("tabType");
+        Label textLabel = new Label(tab.getText());
+        textLabel.setMinWidth(0); // 允许文本缩小并显示省略号
+        HBox.setHgrow(textLabel, Priority.ALWAYS);
         if ("terminal".equals(tabType)) {
             String num = (String) tab.getProperties().get("tabNumber");
             numLabel = new Label(num != null ? num : "");
@@ -253,11 +256,11 @@ public class TerminalAreaController {
             Node iconNode = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
                 
-            Label textLabel = new Label(tab.getText());
             graphic.getChildren().addAll(iconNode, textLabel);
         } else {
-            graphic.getChildren().add(new Label(tab.getText()));
+            graphic.getChildren().add(textLabel);
         }
+        graphic.setMinWidth(0);
         
         Label closeBtn = new Label();
         Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0);
