@@ -23,7 +23,7 @@
 }
 
 .common-dropdown:hover {
-    -fx-background-color: -fx-hover-base;
+    -fx-background-color: -fx-bg-hover;
 }
 
 /* 当被点击/展示时，使其背景变白，文字变蓝，就像文件夹标签一样 */
@@ -71,10 +71,10 @@
     -fx-text-fill: #555555;
 }
 .cmd-editor-btn:hover {
-    -fx-background-color: -fx-hover-base;
+    -fx-background-color: -fx-bg-hover;
 }
 .cmd-editor-btn:pressed, .cmd-editor-btn:selected {
-    -fx-background-color: -fx-pressed-base;
+    -fx-background-color: -fx-bg-pressed;
 }
 
 /* 扁平化的操作按钮（底部工具栏） */
@@ -88,10 +88,10 @@
     -fx-border-width: 0;
 }
 .flat-action-btn:hover {
-    -fx-background-color: -fx-hover-base;
+    -fx-background-color: -fx-bg-hover;
 }
 .flat-action-btn:pressed, .flat-action-btn:showing, .flat-action-btn:selected {
-    -fx-background-color: -fx-pressed-base;
+    -fx-background-color: -fx-bg-pressed;
 }
 
 /* 保持标签及列表单元格文字颜色继承 */
@@ -118,7 +118,7 @@
 }
 /* 当悬停在箭头上时，背景加深 */
 .flat-action-btn > .arrow-button:hover {
-    -fx-background-color: -fx-pressed-base;
+    -fx-background-color: -fx-bg-pressed;
 }
 
 /* --- 通用上下文菜单和下拉弹出框 --- */
