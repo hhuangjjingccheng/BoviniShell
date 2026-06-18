@@ -56,6 +56,12 @@
     -fx-color-text-muted: #555555;
     -fx-color-bg-muted: #f0f8ff;
     
+    /* IDEA 风格交互反馈色板 */
+    -fx-hover-base: rgba(0, 0, 0, 0.06);
+    -fx-pressed-base: rgba(0, 0, 0, 0.12);
+    -fx-selection-bg: #3574F0;
+    -fx-selection-text: #FFFFFF;
+    
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
 }

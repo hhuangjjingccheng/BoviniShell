@@ -83,10 +83,7 @@ public class TopBarController {
         String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : currentFolder;
         
         projectDropdown.setText(displayCurrentFolder);
-        String initials = generateInitials(displayCurrentFolder);
-        String bgColor = getBadgeColor(displayCurrentFolder);
-        Label badge = new Label(initials);
-        badge.getStyleClass().addAll("idea-menu-badge", bgColor);
+        Label badge = com.jgl.fxshell.utils.MenuUtils.createProjectBadge(currentFolder);
         projectDropdown.setGraphic(badge);
     }
 
@@ -98,18 +95,9 @@ public class TopBarController {
         projectDropdown.getItems().clear();
 
         // 1. 新建会话
-        Label openIcon = new Label(); 
-        openIcon.setGraphic(SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/computer.svg"), "#4b89c9", 14.0));
-        openIcon.getStyleClass().add("new-session-icon");
-        Label openLabel = new Label(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
-        HBox openBox = new HBox(openIcon, openLabel);
-        openBox.setAlignment(Pos.CENTER_LEFT);
-        MenuItem newSessionItem = new MenuItem();
-        newSessionItem.setGraphic(openBox);
-        newSessionItem.setOnAction(e -> onNewSessionClick());
+        Node openIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/computer.svg"), "#4b89c9", 14.0);
+        MenuItem newSessionItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION), openIcon, this::onNewSessionClick);
         newSessionItem.getStyleClass().add("idea-menu-item-new-session");
-
         projectDropdown.getItems().addAll(newSessionItem);
 
         // 2. 已打开的项目
@@ -147,57 +135,16 @@ public class TopBarController {
     /**
      * 执行 createFolderMenuItem 相关的操作逻辑。*/
     private MenuItem createFolderMenuItem(String folder) {
-        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
-        
-        String initials = generateInitials(displayFolder);
-        String bgColor = getBadgeColor(displayFolder);
-
-        Label badge = new Label(initials);
-        badge.getStyleClass().addAll("idea-menu-badge", bgColor);
-
-        Label titleLabel = new Label(displayFolder);
-        titleLabel.getStyleClass().add("idea-menu-title");
-
-        HBox projectBox = new HBox(12, badge, titleLabel);
-        projectBox.setAlignment(Pos.CENTER_LEFT);
-        
-        MenuItem folderItem = new MenuItem();
-        folderItem.setGraphic(projectBox);
-        // MenuItem 默认为 hideOnClick=true
-        folderItem.getStyleClass().add("idea-menu-item");
-        
-        folderItem.setOnAction(e -> {
+        return com.jgl.fxshell.utils.MenuUtils.createProjectMenuItem(folder, () -> {
+            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
             projectDropdown.setText(displayFolder);
-            Label newBadge = new Label(initials);
-            newBadge.getStyleClass().addAll("idea-menu-badge", bgColor);
+            Label newBadge = com.jgl.fxshell.utils.MenuUtils.createProjectBadge(folder);
             projectDropdown.setGraphic(newBadge);
 
             mainController.switchFolder(folder);
             EventBusManager.post(new ShowExplorerViewEvent(
                 ShowExplorerViewEvent.ViewType.SESSIONS));
         });
-        return folderItem;
-    }
-
-    /**
-     * 执行 generateInitials 相关的操作逻辑。*/
-    private String generateInitials(String name) {
-        if (name == null || name.isEmpty()) return "P";
-        String[] parts = name.split("[\\s-_]+");
-        if (parts.length >= 2) {
-            return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
-        } else if (name.length() >= 2) {
-            return name.substring(0, 2).toUpperCase();
-        }
-        return name.substring(0, 1).toUpperCase();
-    }
-
-    /**
-     * 获取 BadgeColor 的值。返回 CSS 变量名。*/
-    private String getBadgeColor(String name) {
-        String[] classes = {"idea-badge-1", "idea-badge-2", "idea-badge-3", "idea-badge-4", "idea-badge-5", "idea-badge-6", "idea-badge-7", "idea-badge-8"};
-        int hash = Math.abs(name.hashCode());
-        return classes[hash % classes.length];
     }
 
 

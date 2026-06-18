@@ -23,7 +23,7 @@
 }
 
 .common-dropdown:hover {
-    -fx-background-color: rgba(0, 0, 0, 0.05); /* 轻微悬停效果 */
+    -fx-background-color: -fx-hover-base;
 }
 
 /* 当被点击/展示时，使其背景变白，文字变蓝，就像文件夹标签一样 */
@@ -63,7 +63,7 @@
 /* 命令编辑器按钮（标签与子项） */
 .cmd-editor-btn {
     -fx-background-color: transparent;
-    -fx-background-radius: 8;
+    -fx-background-radius: 6;
     -fx-background-insets: 0;
     -fx-padding: 5 8 5 8;
     -fx-cursor: hand;
@@ -71,12 +71,10 @@
     -fx-text-fill: #555555;
 }
 .cmd-editor-btn:hover {
-    -fx-background-color: #d5d5d5;
-    -fx-text-fill: #000000;
+    -fx-background-color: -fx-hover-base;
 }
 .cmd-editor-btn:pressed, .cmd-editor-btn:selected {
-    -fx-background-color: #5a97d6;
-    -fx-text-fill: #ffffff;
+    -fx-background-color: -fx-pressed-base;
 }
 
 /* 扁平化的操作按钮（底部工具栏） */
@@ -90,12 +88,10 @@
     -fx-border-width: 0;
 }
 .flat-action-btn:hover {
-    -fx-background-color: #d5d5d5;
-    -fx-text-fill: #000000;
+    -fx-background-color: -fx-hover-base;
 }
 .flat-action-btn:pressed, .flat-action-btn:showing, .flat-action-btn:selected {
-    -fx-background-color: #428ddb;
-    -fx-text-fill: #ffffff;
+    -fx-background-color: -fx-pressed-base;
 }
 
 /* 保持标签及列表单元格文字颜色继承 */
@@ -107,20 +103,22 @@
     -fx-background-color: transparent;
 }
 
-/* 扁平操作按钮下拉箭头样式及其悬停状态 */
+/* 扁平操作按钮下拉箭头样式及其悬停状态 (Split Button) */
 .flat-action-btn > .arrow-button {
     -fx-background-color: transparent;
-    -fx-padding: 0 4 0 4;
+    -fx-padding: 0 6 0 6;
 }
 .flat-action-btn > .arrow-button > .arrow {
     -fx-background-color: #555555;
 }
-.flat-action-btn:hover > .arrow-button > .arrow {
-    -fx-background-color: #000000;
+/* 当悬停在主按钮上时，显现微弱的分割线 */
+.flat-action-btn:hover > .arrow-button {
+    -fx-border-color: rgba(0, 0, 0, 0.1);
+    -fx-border-width: 0 0 0 1;
 }
-.flat-action-btn:pressed > .arrow-button > .arrow, 
-.flat-action-btn:showing > .arrow-button > .arrow {
-    -fx-background-color: #ffffff;
+/* 当悬停在箭头上时，背景加深 */
+.flat-action-btn > .arrow-button:hover {
+    -fx-background-color: -fx-pressed-base;
 }
 
 /* --- 通用上下文菜单和下拉弹出框 --- */
@@ -144,20 +142,20 @@
     -fx-text-fill: #333333;
 }
 
-/* 悬停及获取焦点时字体颜色 */
+/* 悬停及获取焦点时字体颜色 (IDEA Floating Selection Style) */
 .context-menu .menu-item:focused,
 .context-menu .menu-item:hover,
 .combo-box-popup .list-cell:filled:hover,
 .combo-box-popup .list-cell:filled:selected {
-    -fx-background-color: #efefef;
+    -fx-background-color: -fx-selection-bg;
     -fx-background-radius: 6;
     -fx-background-insets: 2 6 2 6;
-    -fx-text-fill: #000000;
+    -fx-text-fill: -fx-selection-text;
 }
 
 .context-menu .menu-item:focused > .label,
 .context-menu .menu-item:hover > .label {
-    -fx-text-fill: #000000;
+    -fx-text-fill: -fx-selection-text;
 }
 
 /* 上下文菜单分隔线 */

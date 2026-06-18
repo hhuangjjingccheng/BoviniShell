@@ -77,14 +77,16 @@ public class CommandEditorController {
     /** 用于展示待发送命令内容的输入编辑文本域 */
     @FXML private TextArea commandTextArea;
     
-    /** 选择发送目标的下拉框（当前会话 / 全部会话） */
-    @FXML private ComboBox<String> sendTargetComboBox;
+    /** 选择发送目标的下拉菜单（当前会话 / 全部会话） */
+    @FXML private MenuButton sendTargetMenuBtn;
     
-    /** “发送后清空文本框”复选菜单项 */
-    @FXML private CheckMenuItem clearAfterSendCheck;
+    /** 选项下拉菜单 */
+    @FXML private MenuButton optionsMenuBtn;
     
-    /** “发送时在末尾附加回车符(\r)”复选菜单项 */
-    @FXML private CheckMenuItem addCRCheck;
+    // 状态记录
+    private boolean clearAfterSend = true;
+    private boolean addCR = true;
+    private String currentSendTarget;
     
     /** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
@@ -117,8 +119,17 @@ public class CommandEditorController {
         applyRoundedClip(rightCardPanel, 16);
         
         // 初始化发送目标下拉选项
-        sendTargetComboBox.getItems().addAll(I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION), I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS));
-        sendTargetComboBox.getSelectionModel().selectFirst();
+        List<String> targets = java.util.Arrays.asList(
+            I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION),
+            I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
+        );
+        currentSendTarget = targets.get(0);
+        com.jgl.fxshell.utils.MenuUtils.setupSelectableMenu(sendTargetMenuBtn, targets, currentSendTarget, selected -> {
+            currentSendTarget = selected;
+        });
+
+        // 初始化选项菜单
+        setupOptionsMenu();
         
         // 初始化搜索框栏
         setupSearchContainer();
@@ -145,16 +156,10 @@ public class CommandEditorController {
             }
         });
 
-        // 监听命令编辑框和附加回车勾选框，实时更新当前命令对象并保存
+        // 监听命令编辑框实时更新当前命令对象并保存
         commandTextArea.textProperty().addListener((obs, oldVal, newVal) -> {
             if (currentSelectedCommand != null && newVal != null) {
                 currentSelectedCommand.setCommandText(newVal);
-                saveCategories();
-            }
-        });
-        addCRCheck.selectedProperty().addListener((obs, oldVal, newVal) -> {
-            if (currentSelectedCommand != null) {
-                currentSelectedCommand.setAppendCr(newVal);
                 saveCategories();
             }
         });
@@ -364,7 +369,8 @@ public class CommandEditorController {
                 }
                 currentSelectedCommand = cmd;
                 commandTextArea.setText(cmd.getCommandText());
-                addCRCheck.setSelected(cmd.isAppendCr());
+                addCR = cmd.isAppendCr();
+                setupOptionsMenu(); // 更新菜单中的勾选状态
             });
             commandFlowPane.getChildren().add(cmdBtn);
         }
@@ -469,6 +475,35 @@ public class CommandEditorController {
     }
 
     /**
+     * 动态构建选项菜单
+     */
+    private void setupOptionsMenu() {
+        optionsMenuBtn.getItems().clear();
+        
+        javafx.scene.control.MenuItem shortcutItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_SHORTCUT), null, null);
+        shortcutItem.setDisable(true);
+        optionsMenuBtn.getItems().add(shortcutItem);
+        
+        optionsMenuBtn.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+
+        javafx.scene.control.MenuItem clearItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND) + (clearAfterSend ? " (√)" : ""), null, () -> {
+            clearAfterSend = !clearAfterSend;
+            setupOptionsMenu(); // 重新渲染刷新勾选状态
+        });
+        optionsMenuBtn.getItems().add(clearItem);
+
+        javafx.scene.control.MenuItem crItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR) + (addCR ? " (√)" : ""), null, () -> {
+            addCR = !addCR;
+            if (currentSelectedCommand != null) {
+                currentSelectedCommand.setAppendCr(addCR);
+                saveCategories();
+            }
+            setupOptionsMenu(); // 重新渲染刷新勾选状态
+        });
+        optionsMenuBtn.getItems().add(crItem);
+    }
+
+    /**
      * 将编辑框里的当前命令发送至选定目标终端中执行。
      */
     @FXML
@@ -477,20 +512,19 @@ public class CommandEditorController {
         if (command.isEmpty()) return;
         
         // 若勾选了附加换行，且字符串尚未以后置回车结尾，则追加回车
-        if (addCRCheck.isSelected() && !command.endsWith("\r")) {
+        if (addCR && !command.endsWith("\r")) {
             command += "\r";
         }
         
         // 根据用户的选择，分派到对应的派发器去运行
-        String target = sendTargetComboBox.getValue();
-        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(target)) {
+        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(currentSendTarget)) {
             sendToActiveTerminal(command);
-        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(target)) {
+        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(currentSendTarget)) {
             sendToAllTerminals(command);
         }
         
         // 自动清理
-        if (clearAfterSendCheck.isSelected()) {
+        if (clearAfterSend) {
             commandTextArea.clear();
         }
     }
