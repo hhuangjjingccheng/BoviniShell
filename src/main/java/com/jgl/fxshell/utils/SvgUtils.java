@@ -18,11 +18,39 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.jgl.fxshell.core.AppContext;
+import com.jgl.fxshell.ui.icon.IconExtensionPoint;
+import org.pf4j.PluginManager;
+
 /**
  * SVG 工具类，用于解析本地 SVG 资源并生成 JavaFX 可渲染的矢量图标节点。
  */
 public class SvgUtils {
     private static final Logger log = LoggerFactory.getLogger(SvgUtils.class);
+
+    /**
+     * 解析指定资源路径下的 SVG 文件流，支持通过插件扩展。
+     */
+    private static InputStream getSvgStream(String resourcePath) {
+        // 尝试从插件管理器加载（由于静态工具类可能在极早期被调用，安全判断）
+        try {
+            PluginManager pm = AppContext.getPluginManager();
+            if (pm != null) {
+                List<IconExtensionPoint> iconExtensions = pm.getExtensions(IconExtensionPoint.class);
+                for (IconExtensionPoint extension : iconExtensions) {
+                    InputStream is = extension.getIconStream(resourcePath);
+                    if (is != null) {
+                        return is;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to load SVG from plugins: {}", e.getMessage());
+        }
+        
+        // 插件不存在覆盖或未启动时，回退到默认机制
+        return SvgUtils.class.getResourceAsStream(resourcePath);
+    }
 
 
     /**
@@ -80,7 +108,7 @@ public class SvgUtils {
      */
     public static SvgIconData parseSvg(String resourcePath) {
         SvgIconData data = new SvgIconData();
-        try (InputStream is = SvgUtils.class.getResourceAsStream(resourcePath)) {
+        try (InputStream is = getSvgStream(resourcePath)) {
             if (is == null) {
                 log.error("Cannot find SVG resource: " + resourcePath);
                 return data;

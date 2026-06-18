@@ -33,10 +33,10 @@
     <!-- 占位符，将下面的图标推至底部 -->
     <Region VBox.vgrow="ALWAYS" />
 
-    <!-- 设置图标 -->
-    <Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">
-        <VBox.margin>
-            <Insets bottom="16"/>
-        </VBox.margin>
-    </Button>
+<!--    &lt;!&ndash; 设置图标 &ndash;&gt;-->
+<!--    <Button fx:id="settingsBtn" styleClass="sidebar-btn" onAction="#onSettingsClick">-->
+<!--        <VBox.margin>-->
+<!--            <Insets bottom="16"/>-->
+<!--        </VBox.margin>-->
+<!--    </Button>-->
 </VBox>

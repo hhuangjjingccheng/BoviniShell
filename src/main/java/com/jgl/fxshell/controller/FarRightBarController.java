@@ -36,7 +36,6 @@ public class FarRightBarController {
     @FXML private ToggleButton keyManagerBtn;
     @FXML private ToggleButton noticeBtn;
     @FXML private ToggleButton systemInfoBtn;
-    @FXML private Button settingsBtn;
 
     /**
      * 初始化控制器。
@@ -69,50 +68,6 @@ public class FarRightBarController {
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
             systemInfoBtn.setToggleGroup(mainController.getSidebarToggleGroup());
-        }
-
-        if (settingsBtn != null) {
-            SvgUtils.SvgIconData settingsIconData = SvgUtils.parseSvg("/icon/setting.svg");
-            Node settingsIcon = SvgUtils.createSvgIconNode(settingsIconData, "#546E7A", 22);
-            settingsBtn.setGraphic(settingsIcon);
-            settingsBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            settingsBtn.setMaxWidth(Double.MAX_VALUE);
-        }
-    }
-
-    /**
-     * 执行 onSettingsClick 相关的操作逻辑。
-     * 直接弹出设置面板。
-     */
-    @FXML
-    protected void onSettingsClick() {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/settings-dialog.fxml"));
-            loader.setResources(I18nUtils.getBundle());
-            BorderPane page = loader.load();
-            
-            Stage dialogStage = new Stage();
-            dialogStage.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
-            dialogStage.initModality(Modality.WINDOW_MODAL);
-            if (settingsBtn != null && settingsBtn.getScene() != null && settingsBtn.getScene().getWindow() != null) {
-                dialogStage.initOwner(settingsBtn.getScene().getWindow());
-            }
-            
-            Scene scene = new Scene(page);
-            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(scene);
-            dialogStage.setScene(scene);
-            
-            SettingsDialogController controller = loader.getController();
-            controller.init();
-            controller.selectMenu("System Settings"); // 默认选中系统设置
-            
-            dialogStage.showAndWait();
-            
-            if (mainController != null) {
-                mainController.refreshData();
-            }
-        } catch (IOException e) {
-            log.error("Exception occurred: ", e);
         }
     }
 
