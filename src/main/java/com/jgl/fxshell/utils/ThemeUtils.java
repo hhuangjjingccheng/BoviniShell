@@ -9,11 +9,15 @@ import javafx.scene.control.DialogPane;
 
 import java.net.URL;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 
 /**
  * 主题工具类，用于统一向 Scene 或 DialogPane 注入基础样式和当前选中的主题样式。
  */
 public class ThemeUtils {
+
+    private static final Set<String> appliedThemeStylesheets = new HashSet<>();
 
     private static final String[] BASE_CSS_FILES = {
         "base.css", "layout.css", "tabs.css", "sidebar.css", 
@@ -60,10 +64,54 @@ public class ThemeUtils {
         for (ThemeExtensionPoint theme : themes) {
             if (theme.getThemeId().equals(config.getTheme())) {
                 URL themeUrl = theme.getStylesheetUrl();
-                if (themeUrl != null && !stylesheets.contains(themeUrl.toExternalForm())) {
-                    stylesheets.add(themeUrl.toExternalForm());
+                if (themeUrl != null) {
+                    String urlStr = themeUrl.toExternalForm();
+                    if (!stylesheets.contains(urlStr)) {
+                        stylesheets.add(urlStr);
+                    }
+                    appliedThemeStylesheets.add(urlStr);
                 }
                 break;
+            }
+        }
+    }
+
+    /**
+     * 全局动态切换主题，应用到当前所有打开的窗口。
+     * 移除所有已知的主题 CSS，并应用指定的新主题。
+     */
+    public static void switchThemeGlobal(String newThemeId) {
+        if (AppContext.getPluginManager() == null) return;
+        List<ThemeExtensionPoint> themePlugins = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+        
+        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+            Scene scene = window.getScene();
+            if (scene != null) {
+                // 移除之前应用过的所有主题
+                scene.getStylesheets().removeAll(appliedThemeStylesheets);
+                
+                // 同时也尝试移除当前可用插件提供的主题（防御性移除）
+                for (ThemeExtensionPoint tp : themePlugins) {
+                    URL url = tp.getStylesheetUrl();
+                    if (url != null) {
+                        scene.getStylesheets().remove(url.toExternalForm());
+                    }
+                }
+                
+                // 添加新主题
+                for (ThemeExtensionPoint tp : themePlugins) {
+                    if (tp.getThemeId().equals(newThemeId)) {
+                        URL url = tp.getStylesheetUrl();
+                        if (url != null) {
+                            String urlStr = url.toExternalForm();
+                            if (!scene.getStylesheets().contains(urlStr)) {
+                                scene.getStylesheets().add(urlStr);
+                            }
+                            appliedThemeStylesheets.add(urlStr);
+                        }
+                        break;
+                    }
+                }
             }
         }
     }

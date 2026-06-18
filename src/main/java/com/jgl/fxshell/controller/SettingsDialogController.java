@@ -22,6 +22,9 @@ import java.util.HashMap;
 import java.util.Map;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
+import com.jgl.fxshell.config.AppConfig;
+import com.jgl.fxshell.config.AppConfigManager;
+import com.jgl.fxshell.utils.ThemeUtils;
 
 /**
  * 主设置对话框的控制器。
@@ -44,8 +47,11 @@ public class SettingsDialogController {
     private StackPane searchIconContainer;
 
     private final Map<String, Node> cachedPages = new HashMap<>();
+    private final Map<String, ISettingsPage> cachedControllers = new HashMap<>();
+    private String originalThemeId;
 
     public void init() {
+        originalThemeId = AppConfigManager.loadConfig().getTheme();
         if (searchIconContainer != null) {
             searchIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#8c8c8c", 14.0));
         }
@@ -148,6 +154,10 @@ public class SettingsDialogController {
                     ((SettingsPluginsController) controller).init();
                 }
                 
+                if (controller instanceof ISettingsPage) {
+                    cachedControllers.put(fxmlFile, (ISettingsPage) controller);
+                }
+                
                 cachedPages.put(fxmlFile, page);
             }
 
@@ -160,13 +170,31 @@ public class SettingsDialogController {
 
     @FXML
     public void onCancel() {
+        for (ISettingsPage page : cachedControllers.values()) {
+            page.cancelChanges();
+        }
+        
+        // Revert to original theme if it was changed
+        AppConfig config = AppConfigManager.loadConfig();
+        if (!originalThemeId.equals(config.getTheme())) {
+            config.setTheme(originalThemeId);
+            AppConfigManager.saveConfig(config);
+            ThemeUtils.switchThemeGlobal(originalThemeId);
+        }
         closeDialog();
     }
 
     @FXML
     public void onApply() {
-        // 目前在子控制器中选择时，更改会立即应用。
-        // 将来我们可以在此处实现显式的应用逻辑。
+        for (ISettingsPage page : cachedControllers.values()) {
+            page.applyChanges();
+        }
+        
+        AppConfig config = AppConfigManager.loadConfig();
+        AppConfigManager.saveConfig(config);
+        
+        // 更新 originalThemeId 为当前保存的，这样再次点击取消时就不会回退了
+        originalThemeId = config.getTheme();
     }
 
     @FXML

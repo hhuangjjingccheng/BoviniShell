@@ -9,7 +9,10 @@ import javafx.scene.control.ComboBox;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
 
-public class SettingsGeneralController {
+public class SettingsGeneralController implements ISettingsPage {
+
+    private String pendingLangCode;
+    private String originalLangCode;
 
     @FXML
     private ComboBox<String> langComboBox;
@@ -22,7 +25,8 @@ public class SettingsGeneralController {
         langComboBox.getItems().addAll(zhLang, enLang);
         
         AppConfig config = AppConfigManager.loadConfig();
-        if (AppConstants.LANG_EN_US.equals(config.getLanguage()) || "en".equals(config.getLanguage())) {
+        originalLangCode = config.getLanguage();
+        if (AppConstants.LANG_EN_US.equals(originalLangCode) || "en".equals(originalLangCode)) {
             langComboBox.getSelectionModel().select(enLang);
         } else {
             langComboBox.getSelectionModel().select(zhLang);
@@ -30,18 +34,39 @@ public class SettingsGeneralController {
 
         langComboBox.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null && !newVal.equals(oldVal)) {
-                String newLang = newVal.contains("English") || newVal.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
-                if (!newLang.equals(config.getLanguage())) {
-                    config.setLanguage(newLang);
-                    AppConfigManager.saveConfig(config);
-                    
-                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                    alert.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
-                    alert.setHeaderText(null);
-                    alert.setContentText(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_MSG_RESTART));
-                    alert.showAndWait();
-                }
+                pendingLangCode = newVal.contains("English") || newVal.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
             }
         });
+    }
+
+    @Override
+    public void applyChanges() {
+        if (pendingLangCode != null && !pendingLangCode.equals(originalLangCode)) {
+            AppConfig config = AppConfigManager.loadConfig();
+            config.setLanguage(pendingLangCode);
+            // SettingsDialogController will save the config
+            
+            originalLangCode = pendingLangCode;
+            pendingLangCode = null;
+            
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
+            alert.setHeaderText(null);
+            alert.setContentText(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_MSG_RESTART));
+            alert.showAndWait();
+        }
+    }
+
+    @Override
+    public void cancelChanges() {
+        pendingLangCode = null;
+        String zhLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_ZH);
+        String enLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_EN);
+        
+        if (AppConstants.LANG_EN_US.equals(originalLangCode) || "en".equals(originalLangCode)) {
+            langComboBox.getSelectionModel().select(enLang);
+        } else {
+            langComboBox.getSelectionModel().select(zhLang);
+        }
     }
 }

@@ -14,8 +14,9 @@ import java.util.List;
 import java.util.Map;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.utils.I18nUtils;
+import com.jgl.fxshell.utils.ThemeUtils;
 
-public class SettingsThemesController {
+public class SettingsThemesController implements ISettingsPage {
 
 
     @FXML
@@ -53,37 +54,22 @@ public class SettingsThemesController {
                 }
                 
                 if (!newThemeId.equals(config.getTheme())) {
+                    String oldThemeId = config.getTheme();
                     config.setTheme(newThemeId);
-                    AppConfigManager.saveConfig(config);
-                    
-                    // 实时无缝切换主题，应用到所有打开的窗口
-                    for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
-                        Scene scene = window.getScene();
-                        if (scene != null) {
-                            // 先移除所有已知的插件主题 CSS
-                            for (ThemeExtensionPoint tp : themePlugins) {
-                                URL url = tp.getStylesheetUrl();
-                                if (url != null) {
-                                    scene.getStylesheets().remove(url.toExternalForm());
-                                }
-                            }
-                            
-                            // 添加新选中的主题 CSS
-                            for (ThemeExtensionPoint tp : themePlugins) {
-                                if (tp.getThemeId().equals(newThemeId)) {
-                                    URL url = tp.getStylesheetUrl();
-                                    if (url != null) {
-                                        if (!scene.getStylesheets().contains(url.toExternalForm())) {
-                                            scene.getStylesheets().add(url.toExternalForm());
-                                        }
-                                    }
-                                    break;
-                                }
-                            }
-                        }
-                    }
+                    // 实时无缝切换主题预览，应用到所有打开的窗口
+                    ThemeUtils.switchThemeGlobal(newThemeId);
                 }
             }
         });
+    }
+
+    @Override
+    public void applyChanges() {
+        // Theme previews are already applied visually, config is saved by SettingsDialogController
+    }
+
+    @Override
+    public void cancelChanges() {
+        // SettingsDialogController handles reverting the theme
     }
 }

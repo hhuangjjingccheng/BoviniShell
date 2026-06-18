@@ -23,6 +23,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.stream.Collectors;
 
 import javafx.stage.FileChooser;
@@ -31,12 +34,13 @@ import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
+import com.jgl.fxshell.utils.ThemeUtils;
 
 /**
  * 插件设置面板的控制器。
  * 负责管理本地已安装插件以及云端市场插件的浏览、搜索与状态切换。
  */
-public class SettingsPluginsController {
+public class SettingsPluginsController implements ISettingsPage {
 
     private static final Logger log = LoggerFactory.getLogger(SettingsPluginsController.class);
 
@@ -61,6 +65,12 @@ public class SettingsPluginsController {
     private final ObservableList<PluginItem> allPlugins = FXCollections.observableArrayList();
     private FilteredList<PluginItem> filteredPlugins;
     private ToggleGroup tabGroup;
+    
+    // Pending actions
+    private final List<String> pendingInstalls = new ArrayList<>();
+    private final Set<String> pendingUninstalls = new HashSet<>();
+    private final Set<String> pendingEnables = new HashSet<>();
+    private final Set<String> pendingDisables = new HashSet<>();
 
     public void init() {
         tabGroup = new ToggleGroup();
@@ -97,17 +107,26 @@ public class SettingsPluginsController {
         
         if (installedTab.isSelected()) {
             List<PluginWrapper> localPlugins = AppContext.getPluginManager().getPlugins();
-            List<PluginItem> items = localPlugins.stream().map(pw -> new PluginItem(
-                    pw.getPluginId(),
-                    pw.getDescriptor().getPluginId(),
-                    pw.getDescriptor().getVersion().toString(),
-                    pw.getDescriptor().getProvider(),
-                    pw.getDescriptor().getPluginDescription(),
-                    null,
-                    true,
-                    pw.getPluginState() != org.pf4j.PluginState.DISABLED,
-                    false
-            )).collect(Collectors.toList());
+            List<PluginItem> items = localPlugins.stream()
+                .filter(pw -> !pendingUninstalls.contains(pw.getPluginId()))
+                .map(pw -> {
+                    String id = pw.getPluginId();
+                    boolean isEnabled = pw.getPluginState() != org.pf4j.PluginState.DISABLED;
+                    if (pendingEnables.contains(id)) isEnabled = true;
+                    if (pendingDisables.contains(id)) isEnabled = false;
+                    
+                    return new PluginItem(
+                        id,
+                        pw.getDescriptor().getPluginId(),
+                        pw.getDescriptor().getVersion().toString(),
+                        pw.getDescriptor().getProvider(),
+                        pw.getDescriptor().getPluginDescription(),
+                        null,
+                        true,
+                        isEnabled,
+                        false
+                    );
+                }).collect(Collectors.toList());
             allPlugins.addAll(items);
         } else {
             allPlugins.addAll(MockPluginMarketService.getMarketPlugins());
@@ -164,13 +183,14 @@ public class SettingsPluginsController {
     private void handlePluginToggle(PluginItem item) {
         boolean willEnable = !item.isEnabled();
         if (willEnable) {
-            AppContext.getPluginManager().enablePlugin(item.getId());
-            AppContext.getPluginManager().startPlugin(item.getId());
+            pendingDisables.remove(item.getId());
+            pendingEnables.add(item.getId());
         } else {
-            AppContext.getPluginManager().disablePlugin(item.getId());
-            AppContext.getPluginManager().stopPlugin(item.getId());
+            pendingEnables.remove(item.getId());
+            pendingDisables.add(item.getId());
         }
         item.setEnabled(willEnable);
+        
         if (pluginsListView.getSelectionModel().getSelectedItem() == item) {
             setupActionButton(item);
         }
@@ -200,18 +220,13 @@ public class SettingsPluginsController {
                 uninstallBtn.setVisible(true);
                 uninstallBtn.setManaged(true);
                 uninstallBtn.setOnAction(e -> {
-                    try {
-                        boolean deleted = AppContext.getPluginManager().deletePlugin(item.getId());
-                        if (deleted) {
-                            allPlugins.remove(item);
-                            clearDetail();
-                            pluginsListView.refresh();
-                        } else {
-                            log.warn("Failed to delete plugin: {}", item.getId());
-                        }
-                    } catch (Exception ex) {
-                        log.error("Error uninstalling plugin", ex);
-                    }
+                    pendingUninstalls.add(item.getId());
+                    pendingEnables.remove(item.getId());
+                    pendingDisables.remove(item.getId());
+                    pendingInstalls.remove(item.getId());
+                    allPlugins.remove(item);
+                    clearDetail();
+                    pluginsListView.refresh();
                 });
             }
             
@@ -240,6 +255,31 @@ public class SettingsPluginsController {
         emptyDetailLabel.setManaged(true);
     }
     
+    private void verifyAndFallbackTheme() {
+        AppConfig config = AppConfigManager.loadConfig();
+        String currentTheme = config.getTheme();
+        
+        if (AppConstants.THEME_LIGHT.equals(currentTheme)) {
+            return;
+        }
+        
+        boolean themeExists = false;
+        List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+        for (ThemeExtensionPoint tp : themes) {
+            if (tp.getThemeId().equals(currentTheme)) {
+                themeExists = true;
+                break;
+            }
+        }
+        
+        if (!themeExists) {
+            config.setTheme(AppConstants.THEME_LIGHT);
+            AppConfigManager.saveConfig(config);
+            ThemeUtils.switchThemeGlobal(AppConstants.THEME_LIGHT);
+            log.info("Active theme plugin disabled or uninstalled, falling back to original THEME_LIGHT");
+        }
+    }
+    
     @FXML
     private void handleInstallFromDisk() {
         FileChooser fileChooser = new FileChooser();
@@ -263,23 +303,13 @@ public class SettingsPluginsController {
                 String pluginId = AppContext.installPlugin(targetPath);
                 if (pluginId != null) {
                     log.info("成功安装插件: {}", pluginId);
+                    pendingInstalls.add(pluginId);
+                    pendingEnables.add(pluginId);
+                    pendingDisables.remove(pluginId);
+                    pendingUninstalls.remove(pluginId);
+                    
                     installedTab.setSelected(true);
                     loadData();
-                    
-                    // 如果安装的是主题插件，立即自动应用以提升体验
-                    List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class, pluginId);
-                    if (!themes.isEmpty()) {
-                        ThemeExtensionPoint tp = themes.get(0);
-                        AppConfig config = AppConfigManager.loadConfig();
-                        config.setTheme(tp.getThemeId());
-                        AppConfigManager.saveConfig(config);
-                        
-                        Scene scene = marketplaceTab.getScene();
-                        if (scene != null && tp.getStylesheetUrl() != null) {
-                            scene.getStylesheets().add(tp.getStylesheetUrl().toExternalForm());
-                            log.info("已自动应用新安装的主题: {}", tp.getThemeName());
-                        }
-                    }
                 } else {
                     log.warn("无法加载插件，可能缺少 plugin.properties 描述文件: {}", selectedFile.getName());
                 }
@@ -287,5 +317,75 @@ public class SettingsPluginsController {
                 log.error("安装插件失败", e);
             }
         }
+    }
+
+    @Override
+    public void applyChanges() {
+        boolean themeChanged = false;
+        
+        // 1. Process uninstalls
+        for (String id : pendingUninstalls) {
+            try {
+                AppContext.getPluginManager().deletePlugin(id);
+            } catch (Exception e) {
+                log.error("Failed to delete plugin: {}", id, e);
+            }
+        }
+        
+        // 2. Process disables
+        for (String id : pendingDisables) {
+            AppContext.getPluginManager().disablePlugin(id);
+            AppContext.getPluginManager().stopPlugin(id);
+        }
+        
+        // 3. Process enables (and newly installed which are also marked for enable)
+        for (String id : pendingEnables) {
+            AppContext.getPluginManager().enablePlugin(id);
+            AppContext.getPluginManager().startPlugin(id);
+            
+            // Check if it's a theme plugin
+            List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class, id);
+            if (!themes.isEmpty()) {
+                ThemeExtensionPoint tp = themes.get(0);
+                AppConfig config = AppConfigManager.loadConfig();
+                config.setTheme(tp.getThemeId());
+                AppConfigManager.saveConfig(config);
+                ThemeUtils.switchThemeGlobal(tp.getThemeId());
+                log.info("已自动应用新启用的主题: {}", tp.getThemeName());
+                themeChanged = true;
+            }
+        }
+        
+        // 4. Verify Theme fallback
+        if (!themeChanged) {
+            verifyAndFallbackTheme();
+        }
+        
+        // 5. Clear queues
+        pendingInstalls.clear();
+        pendingUninstalls.clear();
+        pendingEnables.clear();
+        pendingDisables.clear();
+        
+        loadData();
+    }
+
+    @Override
+    public void cancelChanges() {
+        // If we installed new plugins but canceled, we should delete them
+        for (String id : pendingInstalls) {
+            try {
+                AppContext.getPluginManager().deletePlugin(id);
+            } catch (Exception e) {
+                log.error("Failed to delete newly installed plugin on cancel: {}", id, e);
+            }
+        }
+        
+        pendingInstalls.clear();
+        pendingUninstalls.clear();
+        pendingEnables.clear();
+        pendingDisables.clear();
+        
+        loadData();
     }
 }
