@@ -45,6 +45,20 @@ public class KeyManagerDialogController {
     @FXML private Button generateBtn;
     @FXML private Button copyPubBtn;
     @FXML private Button removeBtn;
+    @FXML private Button closeBtn;
+
+    private javafx.stage.Stage dialogStage;
+
+    public void setDialogStage(javafx.stage.Stage dialogStage) {
+        this.dialogStage = dialogStage;
+    }
+
+    @FXML
+    private void handleClose(ActionEvent event) {
+        if (dialogStage != null) {
+            dialogStage.close();
+        }
+    }
 
     /**
      * 表示 bundle 的字段。

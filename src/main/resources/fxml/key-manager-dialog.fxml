@@ -41,5 +41,7 @@
         <Button fx:id="generateBtn"/>
         <Button fx:id="copyPubBtn"/>
         <Button fx:id="removeBtn"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="closeBtn" text="%keymanager.btn.close" onAction="#handleClose"/>
     </HBox>
 </VBox>

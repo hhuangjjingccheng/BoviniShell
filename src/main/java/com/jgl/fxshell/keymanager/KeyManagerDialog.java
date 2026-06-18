@@ -23,27 +23,31 @@ public class KeyManagerDialog {
 
     /**
      * 显示密钥管理主对话框。
+     * @param owner 所属窗口
      */
-    public static void show() {
+    public static void show(javafx.stage.Window owner) {
         try {
             FXMLLoader loader = new FXMLLoader(KeyManagerDialog.class.getResource("/fxml/key-manager-dialog.fxml"));
             loader.setResources(I18nUtils.getBundle());
             VBox content = loader.load();
 
-            Dialog<Void> dialog = new Dialog<>();
-            dialog.setTitle(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
+            javafx.stage.Stage dialogStage = new javafx.stage.Stage();
+            if (owner != null) {
+                dialogStage.initOwner(owner);
+            }
+            dialogStage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            dialogStage.setTitle(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
 
-            ButtonType closeButtonType = new ButtonType(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE), ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialog.getDialogPane().getButtonTypes().add(closeButtonType);
-
-            dialog.getDialogPane().setContent(content);
+            javafx.scene.Scene scene = new javafx.scene.Scene(content);
+            ThemeUtils.applyCurrentTheme(scene);
+            dialogStage.setScene(scene);
 
             KeyManagerDialogController controller = loader.getController();
             controller.setEnvironment(I18nUtils.getBundle());
+            // Need to pass the stage to the controller so it can close it, or we handle it inside
+            controller.setDialogStage(dialogStage);
 
-            ThemeUtils.applyCurrentTheme(dialog.getDialogPane());
-
-            dialog.showAndWait();
+            dialogStage.showAndWait();
         } catch (IOException e) {
             log.error("Exception occurred: ", e);
         }

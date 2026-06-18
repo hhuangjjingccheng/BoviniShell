@@ -76,8 +76,11 @@ public class FarRightBarController {
      */
     @FXML
     protected void openKeyManager() {
-        // 我们将在此处打开密钥管理器对话框
-        KeyManagerDialog.show();
+        javafx.stage.Window owner = null;
+        if (keyManagerBtn != null && keyManagerBtn.getScene() != null) {
+            owner = keyManagerBtn.getScene().getWindow();
+        }
+        KeyManagerDialog.show(owner);
     }
 
     @FXML
