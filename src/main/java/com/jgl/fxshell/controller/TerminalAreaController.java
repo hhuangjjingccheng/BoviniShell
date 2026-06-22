@@ -593,6 +593,23 @@ public class TerminalAreaController {
         return null;
     }
 
+    @Subscribe
+    public void onCheckSession(CheckSessionEvent event) {
+        if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
+            Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
+            event.setHasSession(activeTab != null && activeTab.getContent() instanceof JediTerminalWidget);
+        } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
+            boolean hasSession = false;
+            for (Tab tab : terminalTabPane.getTabs()) {
+                if (tab.getContent() instanceof JediTerminalWidget) {
+                    hasSession = true;
+                    break;
+                }
+            }
+            event.setHasSession(hasSession);
+        }
+    }
+
     /**
      * 提取当前所有已打开的 SSH 会话配置快照（包含所有文件夹中的标签页）。
      */

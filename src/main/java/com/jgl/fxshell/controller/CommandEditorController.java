@@ -8,6 +8,7 @@ import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.CheckSessionEvent;
 import com.jgl.fxshell.core.event.SendCommandEvent;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.model.CommandCategory;
@@ -503,6 +504,57 @@ public class CommandEditorController {
         optionsMenuBtn.getItems().add(crItem);
     }
 
+    private boolean checkHasTargetSession() {
+        SendCommandEvent.Target target = I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(currentSendTarget) 
+            ? SendCommandEvent.Target.CURRENT_SESSION 
+            : SendCommandEvent.Target.ALL_SESSIONS;
+        CheckSessionEvent event = new CheckSessionEvent(target);
+        EventBusManager.post(event);
+        if (!event.isHasSession()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_NO_TARGET_SESSION));
+            alert.setHeaderText(null);
+            alert.setContentText(I18nUtils.getString(I18nKeys.CMDEDITOR_NO_TARGET_SESSION));
+            ThemeUtils.applyCurrentTheme(alert.getDialogPane().getScene());
+            alert.showAndWait();
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 将编辑框里的命令按行拆分，逐行发送至选定目标终端中执行。
+     */
+    @FXML
+    private void handleSendLineByLineAction() {
+        String commandText = commandTextArea.getText();
+        if (commandText.isEmpty()) return;
+        
+        if (!checkHasTargetSession()) {
+            return;
+        }
+        
+        String[] lines = commandText.split("\\r?\\n");
+        for (String line : lines) {
+            String command = line;
+            if (command.trim().isEmpty()) continue;
+            
+            if (addCR && !command.endsWith("\r")) {
+                command += "\r";
+            }
+            
+            if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(currentSendTarget)) {
+                sendToActiveTerminal(command);
+            } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(currentSendTarget)) {
+                sendToAllTerminals(command);
+            }
+        }
+        
+        if (clearAfterSend) {
+            commandTextArea.clear();
+        }
+    }
+
     /**
      * 将编辑框里的当前命令发送至选定目标终端中执行。
      */
@@ -510,6 +562,10 @@ public class CommandEditorController {
     private void handleSendAction() {
         String command = commandTextArea.getText();
         if (command.isEmpty()) return;
+        
+        if (!checkHasTargetSession()) {
+            return;
+        }
         
         // 若勾选了附加换行，且字符串尚未以后置回车结尾，则追加回车
         if (addCR && !command.endsWith("\r")) {

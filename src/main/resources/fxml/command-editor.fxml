@@ -46,6 +46,7 @@
         <HBox alignment="CENTER_RIGHT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
             <!-- 右侧区域：发送动作组 -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
+                <Button onAction="#handleSendLineByLineAction" text="%cmdeditor.send_line_by_line" styleClass="flat-action-btn" />
                 <MenuButton fx:id="optionsMenuBtn" styleClass="common-dropdown" text="%cmdeditor.options">
                     <!-- 菜单项由 Controller 动态生成以保证样式统一 -->
                 </MenuButton>
