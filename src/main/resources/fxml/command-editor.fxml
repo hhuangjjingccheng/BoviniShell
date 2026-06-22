@@ -43,10 +43,17 @@
         
         <!-- 底部工具栏：包含发送选项和操作按钮 -->
         <!-- 添加背景圆角以匹配外部 card-panel 的底部圆角 -->
-        <HBox alignment="CENTER_RIGHT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
+        <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
+            <!-- 左侧区域：保存到文件按钮 -->
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Button onAction="#handleSaveToFileAction" text="%cmdeditor.save_to_file" styleClass="flat-action-btn" />
+            </HBox>
+            
+            <Region HBox.hgrow="ALWAYS" />
+            
             <!-- 右侧区域：发送动作组 -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
-                <Button onAction="#handleSendLineByLineAction" text="%cmdeditor.send_line_by_line" styleClass="flat-action-btn" />
+                <ToggleButton fx:id="sendModeToggleBtn" styleClass="cmd-editor-btn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-cursor: hand;"/>
                 <MenuButton fx:id="optionsMenuBtn" styleClass="common-dropdown" text="%cmdeditor.options">
                     <!-- 菜单项由 Controller 动态生成以保证样式统一 -->
                 </MenuButton>

@@ -78,6 +78,9 @@ public class CommandEditorController {
     /** 用于展示待发送命令内容的输入编辑文本域 */
     @FXML private TextArea commandTextArea;
     
+    /** 切换发送模式（左侧脚本 vs 手动输入）的开关按钮 */
+    @FXML private ToggleButton sendModeToggleBtn;
+    
     /** 选择发送目标的下拉菜单（当前会话 / 全部会话） */
     @FXML private MenuButton sendTargetMenuBtn;
     
@@ -88,6 +91,7 @@ public class CommandEditorController {
     private boolean clearAfterSend = true;
     private boolean addCR = true;
     private String currentSendTarget;
+    private boolean isManualMode = false;
     
     /** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
@@ -157,11 +161,26 @@ public class CommandEditorController {
             }
         });
 
-        // 监听命令编辑框实时更新当前命令对象并保存
+        // 初始化切换按钮图标
+        javafx.scene.Node switchLeftIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), "#7a7a7a", 18);
+        javafx.scene.Node switchRightIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-right-rounded.svg"), "#7a7a7a", 18);
+        sendModeToggleBtn.setGraphic(switchLeftIcon);
+        
+        sendModeToggleBtn.setOnAction(e -> {
+            isManualMode = sendModeToggleBtn.isSelected();
+            sendModeToggleBtn.setGraphic(isManualMode ? switchRightIcon : switchLeftIcon);
+            
+            if (!isManualMode && currentSelectedCommand != null) {
+                commandTextArea.setText(currentSelectedCommand.getCommandText());
+            } else if (isManualMode) {
+                commandTextArea.clear();
+            }
+        });
+
+        // 监听命令编辑框实时更新当前命令对象的内存模型
         commandTextArea.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (currentSelectedCommand != null && newVal != null) {
+            if (!isManualMode && currentSelectedCommand != null && newVal != null) {
                 currentSelectedCommand.setCommandText(newVal);
-                saveCategories();
             }
         });
 
@@ -369,6 +388,18 @@ public class CommandEditorController {
                     cmdBtn.setSelected(true);
                 }
                 currentSelectedCommand = cmd;
+                
+                // 自动切换为脚本模式（如果有的话）
+                if (isManualMode) {
+                    sendModeToggleBtn.setSelected(false);
+                    isManualMode = false;
+                    try {
+                        sendModeToggleBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), "#7a7a7a", 18));
+                    } catch (Exception ex) {
+                        log.warn("Failed to load icon", ex);
+                    }
+                }
+                
                 commandTextArea.setText(cmd.getCommandText());
                 addCR = cmd.isAppendCr();
                 setupOptionsMenu(); // 更新菜单中的勾选状态
@@ -522,36 +553,22 @@ public class CommandEditorController {
         return true;
     }
 
+
+
     /**
-     * 将编辑框里的命令按行拆分，逐行发送至选定目标终端中执行。
+     * 将命令编辑框中的内容持久化保存到左侧所选中的脚本对象中。
      */
     @FXML
-    private void handleSendLineByLineAction() {
-        String commandText = commandTextArea.getText();
-        if (commandText.isEmpty()) return;
-        
-        if (!checkHasTargetSession()) {
-            return;
-        }
-        
-        String[] lines = commandText.split("\\r?\\n");
-        for (String line : lines) {
-            String command = line;
-            if (command.trim().isEmpty()) continue;
-            
-            if (addCR && !command.endsWith("\r")) {
-                command += "\r";
+    private void handleSaveToFileAction() {
+        if (currentSelectedCommand != null) {
+            // 在手动输入模式下，文本不会自动同步到内存对象，因此在点击保存时需要主动写入
+            if (isManualMode) {
+                currentSelectedCommand.setCommandText(commandTextArea.getText());
             }
-            
-            if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(currentSendTarget)) {
-                sendToActiveTerminal(command);
-            } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(currentSendTarget)) {
-                sendToAllTerminals(command);
-            }
-        }
-        
-        if (clearAfterSend) {
-            commandTextArea.clear();
+            saveCategories();
+        } else {
+            // 若当前未选中任何脚本，调出新增弹窗
+            openAddCommandDialog();
         }
     }
 
@@ -579,8 +596,8 @@ public class CommandEditorController {
             sendToAllTerminals(command);
         }
         
-        // 自动清理
-        if (clearAfterSend) {
+        // 自动清理（仅在手动输入模式下生效，避免清空已保存的脚本内容）
+        if (isManualMode && clearAfterSend) {
             commandTextArea.clear();
         }
     }

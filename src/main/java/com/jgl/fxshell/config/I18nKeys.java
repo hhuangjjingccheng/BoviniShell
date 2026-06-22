@@ -23,9 +23,9 @@ public interface I18nKeys {
     String CMDEDITOR_PROMPT_FOLDER_NAME = "cmdeditor.prompt.folder_name";
     String CMDEDITOR_PROMPT_NEW_FOLDER_NAME = "cmdeditor.prompt.new_folder_name";
     String CMDEDITOR_RENAME = "cmdeditor.rename";
+    String CMDEDITOR_SAVE_TO_FILE = "cmdeditor.save_to_file";
     String CMDEDITOR_SEARCH_FOLDER = "cmdeditor.search_folder";
     String CMDEDITOR_SEND = "cmdeditor.send";
-    String CMDEDITOR_SEND_LINE_BY_LINE = "cmdeditor.send_line_by_line";
     String CMDEDITOR_SEND_SHORTCUT = "cmdeditor.send_shortcut";
     String CMDEDITOR_SEND_TO = "cmdeditor.send_to";
     String CMDEDITOR_TEST = "cmdeditor.test";
