@@ -147,15 +147,15 @@
 .context-menu .menu-item:hover,
 .combo-box-popup .list-cell:filled:hover,
 .combo-box-popup .list-cell:filled:selected {
-    -fx-background-color: -fx-selection-bg;
+    -fx-background-color: -fx-bg-hover;
     -fx-background-radius: 6;
     -fx-background-insets: 2 6 2 6;
-    -fx-text-fill: -fx-selection-text;
+    -fx-text-fill: #333333;
 }
 
 .context-menu .menu-item:focused > .label,
 .context-menu .menu-item:hover > .label {
-    -fx-text-fill: -fx-selection-text;
+    -fx-text-fill: #333333;
 }
 
 /* 特殊菜单项（如更新提醒）*/
