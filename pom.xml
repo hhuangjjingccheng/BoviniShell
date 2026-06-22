@@ -219,7 +219,19 @@
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <shadedArtifactAttached>true</shadedArtifactAttached>
                             <shadedClassifierName>fat</shadedClassifierName>
+                            <!--
+                                BouncyCastle 是签名 JAR，shade 合并会破坏签名导致
+                                JCE 无法认证 Provider (NoSuchProviderException: JCE cannot authenticate the provider BC)
+                                BC JAR 在打包脚本中作为独立签名 JAR 单独复制到 jpackage-input 目录
+                                注意：<excludes> 标签对多版本JAR(MR-JAR)无效，必须用 <filter> 排除全部文件
+                            -->
                             <filters>
+                                <filter>
+                                    <artifact>org.bouncycastle:*</artifact>
+                                    <excludes>
+                                        <exclude>**</exclude>
+                                    </excludes>
+                                </filter>
                                 <filter>
                                     <artifact>*:*</artifact>
                                     <!--
