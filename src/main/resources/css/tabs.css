@@ -113,10 +113,12 @@
 .tab-number-label {
     -fx-background-color: transparent;
     -fx-text-fill: #7a7a7a;
-    -fx-font-size: 10px;
+    -fx-font-size: 12px;
     -fx-font-weight: bold;
     -fx-alignment: center;
     -fx-padding: 0;
+    -fx-translate-y: -0.5;
+    -fx-translate-x: -0.5;
 }
 
 /* 当 tab 选中时，数字和 SVG 空心圆加深颜色 */

@@ -250,7 +250,7 @@ public class TerminalAreaController {
             Label numText = new Label(num != null ? num : "");
             numText.getStyleClass().add("tab-number-label");
             
-            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), "#7a7a7a", 16.0);
+            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), "#7a7a7a", 20.0);
             
             StackPane stackPane = new StackPane(circleIcon, numText);
             stackPane.setAlignment(Pos.CENTER);
