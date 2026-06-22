@@ -104,19 +104,27 @@
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 4, 0, 0, 1);
 }
 
-/* 数字标签（完美的圆，缩小版） */
-.tab-number-label {
-    -fx-background-color: #555555;
-    -fx-text-fill: white;
-    -fx-font-size: 9px;
-    -fx-font-weight: bold;
-    -fx-min-width: 14px;
-    -fx-min-height: 14px;
-    -fx-max-width: 14px;
-    -fx-max-height: 14px;
+/* 数字标签容器和文本（使用 SVG 空心圆） */
+.tab-number-container {
     -fx-alignment: center;
-    -fx-background-radius: 7px;
     -fx-padding: 0;
+}
+
+.tab-number-label {
+    -fx-background-color: transparent;
+    -fx-text-fill: #7a7a7a;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-padding: 0;
+}
+
+/* 当 tab 选中时，数字和 SVG 空心圆加深颜色 */
+.custom-tab-button:selected .tab-number-label {
+    -fx-text-fill: -fx-text-base-color;
+}
+.custom-tab-button:selected .tab-number-container .svg-icon-normal {
+    -fx-fill: -fx-text-base-color;
 }
 
 /* 自定义标签关闭按钮 */

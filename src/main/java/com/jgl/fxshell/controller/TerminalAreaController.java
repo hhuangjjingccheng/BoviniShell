@@ -1,21 +1,15 @@
 package com.jgl.fxshell.controller;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
 import com.google.common.eventbus.Subscribe;
-
-import com.jgl.fxshell.core.event.SendCommandEvent;
-import com.jgl.fxshell.core.event.OpenSessionEvent;
-import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
-import com.jgl.fxshell.core.event.SessionSwitchedEvent;
-import com.jgl.fxshell.core.EventBusManager;
-import com.jgl.fxshell.core.event.MountSftpEvent;
-
-
 import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.*;
 import com.jgl.fxshell.ssh.JediTerminalWidget;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
 import com.jgl.fxshell.ssh.SshService;
+import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -31,10 +25,13 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import com.jgl.fxshell.config.I18nKeys;
-import com.jgl.fxshell.utils.I18nUtils;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 终端主区域控制器 (Terminal Area)。
@@ -243,15 +240,22 @@ public class TerminalAreaController {
         HBox graphic = new HBox(5);
         graphic.setAlignment(Pos.CENTER);
         
-        Label numLabel = null;
+        Node numNode = null;
         Object tabType = tab.getProperties().get("tabType");
         Label textLabel = new Label(tab.getText());
         textLabel.setMinWidth(0); // 允许文本缩小并显示省略号
         HBox.setHgrow(textLabel, Priority.ALWAYS);
         if ("terminal".equals(tabType)) {
             String num = (String) tab.getProperties().get("tabNumber");
-            numLabel = new Label(num != null ? num : "");
-            numLabel.getStyleClass().add("tab-number-label");
+            Label numText = new Label(num != null ? num : "");
+            numText.getStyleClass().add("tab-number-label");
+            
+            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), "#7a7a7a", 16.0);
+            
+            StackPane stackPane = new StackPane(circleIcon, numText);
+            stackPane.setAlignment(Pos.CENTER);
+            stackPane.getStyleClass().add("tab-number-container");
+            numNode = stackPane;
             
             Node iconNode = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
@@ -284,8 +288,8 @@ public class TerminalAreaController {
         Region spacer2 = new Region();
         HBox.setHgrow(spacer2, Priority.ALWAYS);
         
-        if (numLabel != null) {
-            content.getChildren().addAll(numLabel, spacer1, graphic, spacer2, closeBtn);
+        if (numNode != null) {
+            content.getChildren().addAll(numNode, spacer1, graphic, spacer2, closeBtn);
         } else {
             content.getChildren().addAll(spacer1, graphic, spacer2, closeBtn);
         }
