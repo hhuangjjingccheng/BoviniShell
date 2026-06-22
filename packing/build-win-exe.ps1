@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # FXShell Windows 打包脚本 - 生成独立 .exe 应用（自包含 JRE）
 # 使用 JDK 21 内置的 jpackage 工具 + Inno Setup
 # ============================================================
@@ -8,8 +8,8 @@ $ErrorActionPreference = "Stop"
 # 切换到项目根目录
 Set-Location "$PSScriptRoot\.."
 
-Write-Host "=== 1. 开始构建包含所有依赖的 Fat JAR ===" -ForegroundColor Cyan
-.\mvnw.cmd clean package -DskipTests
+Write-Host "=== 1. 开始构建项目并收集依赖 JAR 包 ===" -ForegroundColor Cyan
+.\mvnw.cmd clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Maven 构建失败！" -ForegroundColor Red
     exit 1
@@ -23,11 +23,10 @@ if (Test-Path "target\pkg") {
 }
 New-Item -ItemType Directory -Force -Path "target\pkg" | Out-Null
 
-if (Test-Path "target\jpackage-input") {
-    Remove-Item -Recurse -Force "target\jpackage-input"
+if (Test-Path "target\jpackage-input\FXShell-1.0.0-fat.jar") {
+    Remove-Item -Force "target\jpackage-input\FXShell-1.0.0-fat.jar"
 }
-New-Item -ItemType Directory -Force -Path "target\jpackage-input" | Out-Null
-Copy-Item "target\FXShell-1.0.0-fat.jar" "target\jpackage-input\"
+Copy-Item "target\FXShell-1.0.0.jar" "target\jpackage-input\"
 
 $iconPath = "src\main\resources\icon\app\fxshell.ico"
 $iconArg = @()
@@ -44,8 +43,9 @@ jpackage @iconArg `
     --dest target/pkg `
     --input target/jpackage-input `
     --name "FXShell" `
-    --main-jar FXShell-1.0.0-fat.jar `
+    --main-jar FXShell-1.0.0.jar `
     --main-class com.jgl.fxshell.Launcher `
+    --add-modules java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata `
     --app-version 1.0.0 `
     --vendor "JGL" `
     --description "FXShell - SSH/SFTP Terminal Client"

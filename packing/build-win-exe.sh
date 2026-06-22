@@ -6,8 +6,8 @@
 # 切换到项目根目录，以便脚本可以在任何地方运行
 cd "$(dirname "$0")/.." || exit 1
 
-echo "=== 1. 开始构建包含所有依赖的超级 JAR 包 (Fat JAR) ==="
-powershell.exe -Command "./mvnw.cmd clean package -DskipTests"
+echo "=== 1. 开始构建项目并收集依赖 JAR 包 ==="
+powershell.exe -Command "./mvnw.cmd clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests"
 if [ $? -ne 0 ]; then
     echo "Maven 构建失败！"
     exit 1
@@ -27,17 +27,14 @@ else
 fi
 
 # 运行 jpackage 生成独立应用目录（含 .exe 启动器 + 精简 JRE）
-# --type app-image : 生成自包含应用目录，可直接运行或压缩分发
-#   若安装了 Inno Setup，后续步骤会自动生成 setup.exe 安装包
 powershell.exe -Command "
     if (Test-Path 'target\pkg') { Remove-Item -Recurse -Force 'target\pkg' }
     New-Item -ItemType Directory -Force -Path 'target\pkg' | Out-Null
 
-    if (Test-Path 'target\jpackage-input') { Remove-Item -Recurse -Force 'target\jpackage-input' }
-    New-Item -ItemType Directory -Force -Path 'target\jpackage-input' | Out-Null
-    Copy-Item 'target\FXShell-1.0.0-fat.jar' 'target\jpackage-input\'
+    if (Test-Path 'target\jpackage-input\FXShell-1.0.0-fat.jar') { Remove-Item -Force 'target\jpackage-input\FXShell-1.0.0-fat.jar' }
+    Copy-Item 'target\FXShell-1.0.0.jar' 'target\jpackage-input\'
 
-    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name FXShell --main-jar FXShell-1.0.0-fat.jar --main-class com.jgl.fxshell.Launcher --app-version 1.0.0 --vendor JGL --description 'FXShell - SSH/SFTP Terminal Client'
+    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name FXShell --main-jar FXShell-1.0.0.jar --main-class com.jgl.fxshell.Launcher --add-modules java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata --app-version 1.0.0 --vendor JGL --description 'FXShell - SSH/SFTP Terminal Client'
 "
 
 if [ $? -ne 0 ]; then
