@@ -13,7 +13,12 @@ import org.slf4j.LoggerFactory;
 
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
+import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.exception.AppException;
+import com.jgl.fxshell.exception.ErrorCode;
+import com.jgl.fxshell.exception.ExceptionAlertUtils;
+import com.jgl.fxshell.utils.I18nUtils;
 import javafx.application.Platform;
 import javafx.embed.swing.SwingNode;
 import javafx.scene.input.MouseEvent;
@@ -181,6 +186,9 @@ public class JediTerminalWidget extends StackPane {
                 ttyConnector.write(command);
             } catch (Exception e) {
                 log.error("Failed to write to terminal: " + e.getMessage());
+                String errorMsg = String.format(I18nUtils.getString(I18nKeys.TERMINAL_WRITE_ERROR_CONTENT), e.getMessage());
+                AppException appException = new AppException(ErrorCode.SSH_CONNECTION_FAILED, errorMsg, e);
+                ExceptionAlertUtils.showErrorDialog(appException);
             }
         }
     }

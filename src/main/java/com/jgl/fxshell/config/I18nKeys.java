@@ -154,6 +154,7 @@ public interface I18nKeys {
     String SETTINGS_SEARCH_PROMPT = "settings.search.prompt";
     String SETTINGS_THEMES_LIGHT = "settings.themes.light";
     String SETTINGS_THEMES_SELECT = "settings.themes.select";
+    String SETTINGS_THEMES_SYNC_OS = "settings.themes.sync_os";
     String SETTINGS_TREE_APPEARANCE = "settings.tree.appearance";
     String SETTINGS_TREE_APPEARANCEBEHAVIOR = "settings.tree.appearanceBehavior";
     String SETTINGS_TREE_EDITOR = "settings.tree.editor";
@@ -221,6 +222,8 @@ public interface I18nKeys {
     String SYSINFO_TITLE = "sysinfo.title";
     String SYSINFO_UP = "sysinfo.up";
     String SYSINFO_UPTIME = "sysinfo.uptime";
+    String TERMINAL_WRITE_ERROR_CONTENT = "terminal.write_error.content";
+    String TERMINAL_WRITE_ERROR_TITLE = "terminal.write_error.title";
     String TOPBAR_ALL_PROJECTS = "topbar.all_projects";
     String TOPBAR_DEFAULT = "topbar.default";
     String TOPBAR_MORE = "topbar.more";
