@@ -275,9 +275,8 @@ public class FolderTabBarController {
             
             btn.getStyleClass().add("folder-tab-btn");
             
-            StackPane graphicBox = new StackPane();
-            // 绑定最小宽度，使内容填满 ToggleButton 内部区域（减去 padding）
-            graphicBox.minWidthProperty().bind(btn.widthProperty().subtract(36));
+            HBox graphicBox = new HBox(8);
+            graphicBox.setAlignment(Pos.CENTER);
             
             HBox textBox = new HBox(4);
             textBox.setAlignment(Pos.CENTER);
@@ -290,7 +289,6 @@ public class FolderTabBarController {
             subTabLabel.textFillProperty().bind(btn.textFillProperty());
             
             textBox.getChildren().addAll(folderLabel, iconLabel, subTabLabel);
-            StackPane.setAlignment(textBox, Pos.CENTER);
             
             btn.getProperties().put("iconLabel", iconLabel);
             btn.getProperties().put("subTabLabel", subTabLabel);
@@ -300,7 +298,6 @@ public class FolderTabBarController {
             closeBtn.setGraphic(closeIcon);
             closeBtn.setOpacity(0.0);
             closeBtn.setCursor(Cursor.HAND);
-            StackPane.setAlignment(closeBtn, Pos.CENTER_LEFT);
             
             btn.hoverProperty().addListener((obs, old, isHover) -> {
                 closeBtn.setOpacity(isHover ? 1.0 : 0.0);
@@ -313,7 +310,7 @@ public class FolderTabBarController {
                 handleFolderClose(folder);
             });
             
-            graphicBox.getChildren().addAll(textBox, closeBtn);
+            graphicBox.getChildren().addAll(closeBtn, textBox);
             btn.setGraphic(graphicBox);
             
             ContextMenu contextMenu = new ContextMenu();
