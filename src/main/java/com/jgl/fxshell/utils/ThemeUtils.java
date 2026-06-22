@@ -3,6 +3,7 @@ package com.jgl.fxshell.utils;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
 import com.jgl.fxshell.core.AppContext;
+import com.jgl.fxshell.ui.MacThemeHelper;
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
 import javafx.scene.Scene;
 import javafx.scene.control.DialogPane;
@@ -112,6 +113,16 @@ public class ThemeUtils {
                         break;
                     }
                 }
+            }
+        }
+        
+        // 动态切换 macOS 原生标题栏颜色
+        if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+            AppConfig currentConfig = AppConfigManager.loadConfig();
+            if (currentConfig.isSyncOsTheme()) {
+                MacThemeHelper.setAppearance(null);
+            } else {
+                MacThemeHelper.setAppearance(newThemeId != null && newThemeId.toLowerCase().contains("dark"));
             }
         }
     }

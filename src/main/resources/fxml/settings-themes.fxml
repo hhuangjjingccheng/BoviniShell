@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox prefHeight="400.0" prefWidth="500.0" spacing="15.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.SettingsThemesController">
@@ -12,5 +13,7 @@
     
     <Label text="%settings.themes.select" />
     
-    <ListView fx:id="themeListView" prefHeight="300.0" prefWidth="200.0" />
+    <ListView fx:id="themeListView" prefHeight="250.0" prefWidth="200.0" />
+
+    <CheckBox fx:id="syncOsThemeCheckBox" text="%settings.themes.sync_os" />
 </VBox>

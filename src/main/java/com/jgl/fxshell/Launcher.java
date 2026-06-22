@@ -13,9 +13,11 @@ import javafx.application.Application;
  * 因此我们需要一个不继承 Application 的普通的 main 方法类作为启动入口，然后再通过它间接调用真正的 JavaFX 主类。
  */
 public class Launcher {
+
     /**
      * 执行 main 相关的操作逻辑。*/
     public static void main(String[] args) {
+        // 正常启动流程
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("fxshell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
 

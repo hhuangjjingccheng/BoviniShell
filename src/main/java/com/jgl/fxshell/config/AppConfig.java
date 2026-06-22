@@ -56,6 +56,29 @@ public class AppConfig {
     }
 
     /**
+     * 是否同步系统主配色的开关。
+     * 如果为 true，则 macOS 标题栏等原生外观会跟随系统深色/浅色模式。
+     * 默认值为 false，即强制使用应用内选择的主题。
+     */
+    private boolean syncOsTheme = false;
+
+    /**
+     * 获取是否同步系统主配色。
+     * @return boolean
+     */
+    public boolean isSyncOsTheme() {
+        return syncOsTheme;
+    }
+
+    /**
+     * 设置是否同步系统主配色。
+     * @param syncOsTheme boolean
+     */
+    public void setSyncOsTheme(boolean syncOsTheme) {
+        this.syncOsTheme = syncOsTheme;
+    }
+
+    /**
      * 会话所归属的文件夹列表。
      */
     private List<String> folders = new ArrayList<>();

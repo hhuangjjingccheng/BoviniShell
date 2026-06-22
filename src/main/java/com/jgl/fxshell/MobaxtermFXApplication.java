@@ -9,6 +9,7 @@ import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.exception.AppException;
 import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.exception.GlobalExceptionHandler;
+import com.jgl.fxshell.ui.MacThemeHelper;
 import com.jgl.fxshell.utils.ThemeUtils;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.core.AppContext;
@@ -64,6 +65,18 @@ public class MobaxtermFXApplication extends Application {
         // 在较新的 macOS 系统中，原生窗口标题默认靠左显示（紧贴红黄绿按钮）。
         // JavaFX 原生不支持强制居中系统标题，可以采用空格占位的方式将其从视觉上推到中间。
         stage.setTitle("FXShell");
+        
+        // 应用 macOS 原生标题栏颜色
+        if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+            boolean syncOsTheme = AppConfigManager.loadConfig().isSyncOsTheme();
+            if (syncOsTheme) {
+                MacThemeHelper.setAppearance(null);
+            } else {
+                String themeName = AppConfigManager.loadConfig().getTheme();
+                MacThemeHelper.setAppearance(themeName != null && themeName.toLowerCase().contains("dark"));
+            }
+        }
+        
         stage.setScene(scene);
         stage.show();
     }
