@@ -25,18 +25,18 @@
 }
 
 /* 文件夹标签栏（顶层） */
-.folder-tab-scroll, .folder-tab-scroll:focused, .folder-tab-scroll:hover {
-    -fx-background-color: #ececec;
-    -fx-background-insets: 0;
-    -fx-padding: 0;
+.folder-tab-scroll {
+    -fx-background-color: #ececec !important;
+    -fx-background-insets: 0 !important;
+    -fx-padding: 0 !important;
     -fx-pref-height: 32px;
     -fx-min-height: 32px;
     -fx-max-height: 32px;
 }
 
 /* 保持文件夹标签视口透明 */
-.folder-tab-scroll > .viewport, .folder-tab-scroll:focused > .viewport {
-    -fx-background-color: transparent;
+.folder-tab-scroll > .viewport {
+    -fx-background-color: transparent !important;
 }
 
 /* 文件夹标签容器 */
@@ -46,21 +46,21 @@
 }
 
 /* 终端标签栏（内层） */
-.terminal-tab-scroll, .terminal-tab-scroll:focused, .terminal-tab-scroll:hover {
-    -fx-background-color: #ececec;
-    -fx-background-radius: 8 8 0 0;
-    -fx-background-insets: 0;
-    -fx-padding: 0;
-    -fx-border-color: #e0e0e0;
-    -fx-border-width: 0 0 1 0;
+.terminal-tab-scroll {
+    -fx-background-color: #ececec !important;
+    -fx-background-radius: 8 8 0 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-padding: 0 !important;
+    -fx-border-color: #e0e0e0 !important;
+    -fx-border-width: 0 0 1 0 !important;
     -fx-pref-height: 40px;
     -fx-min-height: 40px;
     -fx-max-height: 40px;
 }
 
 /* 保持终端标签视口透明 */
-.terminal-tab-scroll > .viewport, .terminal-tab-scroll:focused > .viewport {
-    -fx-background-color: transparent;
+.terminal-tab-scroll > .viewport {
+    -fx-background-color: transparent !important;
 }
 
 /* 终端标签容器 */
@@ -71,6 +71,8 @@
 
 /* 自定义标签按钮（未选中）- IDEA 风格悬浮胶囊 */
 .custom-tab-button {
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 8;
@@ -84,24 +86,20 @@
 
 /* 悬停和点击效果 */
 .custom-tab-button:hover,
-.custom-tab-button:focused,
 .custom-tab-button:armed {
     -fx-background-color: -fx-bg-hover;
     -fx-background-insets: 0;
 }
 
 /* 自定义标签按钮（选中状态）*/
-.custom-tab-button:selected,
-.custom-tab-button:selected:focused,
-.custom-tab-button:selected:hover,
-.custom-tab-button:selected:armed {
-    -fx-background-color: #d4d4d4; /* 置灰以凸显选中态 */
-    -fx-background-insets: 0;
-    -fx-border-color: transparent;
-    -fx-border-width: 0;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 4, 0, 0, 1);
+.custom-tab-button:selected {
+    -fx-background-color: #d4d4d4 !important; /* 置灰以凸显选中态 */
+    -fx-background-insets: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-radius: 8 !important;
+    -fx-border-radius: 8 !important;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 4, 0, 0, 1) !important;
 }
 
 /* 数字标签容器和文本（使用 SVG 空心圆） */
