@@ -22,6 +22,11 @@
     -fx-padding: 5px;
 }
 
+/* 按钮悬停简介（Tooltip）零延迟 */
+.tooltip {
+    -fx-show-delay: 0ms;
+}
+
 /* 欢迎页标题标签样式 */
 .welcome-title-label {
     -fx-font-size: 20px;
