@@ -4,8 +4,8 @@
 # 切换到项目根目录，以便脚本可以在任何地方运行
 cd "$(dirname "$0")/.." || exit 1
 
-echo "=== 1. 开始构建包含所有依赖的超级 JAR 包 (Fat JAR) ==="
-./mvnw clean package -DskipTests
+echo "=== 1. 开始构建项目并收集依赖 JAR 包 ==="
+./mvnw clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests
 
 echo ""
 echo "=== 2. 使用 JPackage 构建 macOS 原生 pkg 安装包 ==="
@@ -13,10 +13,8 @@ echo "=== 2. 使用 JPackage 构建 macOS 原生 pkg 安装包 ==="
 rm -rf target/pkg
 mkdir -p target/pkg
 
-# 准备 jpackage 的输入目录，避免把整个 target 文件夹打包进去
-rm -rf target/jpackage-input
-mkdir -p target/jpackage-input
-cp target/FXShell-1.0.0-fat.jar target/jpackage-input/
+# 将主程序 jar 也放入 input 目录
+cp target/FXShell-1.0.0.jar target/jpackage-input/
 
 # 运行 jpackage
 jpackage \
@@ -25,8 +23,9 @@ jpackage \
   --input target/jpackage-input \
   --icon src/main/resources/icon/app/fxshell.icns \
   --name "FXShell" \
-  --main-jar FXShell-1.0.0-fat.jar \
+  --main-jar FXShell-1.0.0.jar \
   --main-class com.jgl.fxshell.Launcher \
+  --add-modules java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata \
   --mac-package-name "FXShell" \
   --app-version 1.0.0 \
   --vendor "JGL"
