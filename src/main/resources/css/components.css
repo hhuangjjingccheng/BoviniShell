@@ -27,7 +27,8 @@
 }
 
 /* 当被点击/展示时，使其背景变白，文字变蓝，就像文件夹标签一样 */
-.common-dropdown:showing, .common-dropdown:pressed, .common-dropdown:focused {
+.common-dropdown:showing, 
+.common-dropdown:pressed {
     -fx-background-color: #ffffff;
     -fx-text-fill: #3b88d8;
     -fx-font-weight: bold;
