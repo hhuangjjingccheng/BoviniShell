@@ -64,7 +64,7 @@
 /* 单个通知项的容器 */
 .notification-item {
     -fx-background-color: transparent;
-    -fx-border-color: #e0e0e0;
+    -fx-border-color: -fx-color-border-default;
     -fx-border-width: 0 0 1 0;
     -fx-padding: 0 0 10 0;
 }

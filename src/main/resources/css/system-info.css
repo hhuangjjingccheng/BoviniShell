@@ -5,7 +5,7 @@
 /* 系统信息面板主容器 */
 .system-info-panel {
     -fx-background-color: #fafafa;
-    -fx-border-color: #e0e0e0;
+    -fx-border-color: -fx-color-border-default;
     -fx-border-width: 1px;
 }
 
@@ -35,14 +35,14 @@
 /* 系统信息数据表格样式 */
 .system-table {
     -fx-background-color: white;
-    -fx-border-color: #e0e0e0;
+    -fx-border-color: -fx-color-border-default;
     -fx-font-size: 11px;
 }
 
 /* 系统监控表格列标题行背景 */
 .system-table .column-header-background {
     -fx-background-color: #f5f5f5;
-    -fx-border-color: #e0e0e0;
+    -fx-border-color: -fx-color-border-default;
     -fx-border-width: 0 0 1px 0;
 }
 

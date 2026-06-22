@@ -50,16 +50,16 @@
     -fx-color-badge-7: #20c997;
     -fx-color-badge-8: #fd7e14;
     
-    /* 动态布局与文本颜色变量 */
-    -fx-color-border-default: #e0e0e0;
-    -fx-color-text-default: #000000;
-    -fx-color-text-muted: #555555;
-    -fx-color-bg-muted: #f0f8ff;
+    /* 动态布局与文本颜色变量 (IDEA Light Theme) */
+    -fx-color-border-default: #ebecf0;
+    -fx-color-text-default: #1d1d1f;
+    -fx-color-text-muted: #6c707e;
+    -fx-color-bg-muted: #f7f8fa;
     
     /* IDEA 风格交互反馈色板 */
-    -fx-bg-hover: rgba(0, 0, 0, 0.06);
+    -fx-bg-hover: #eaecf0;
     -fx-bg-pressed: rgba(0, 0, 0, 0.12);
-    -fx-selection-bg: #555555;
+    -fx-selection-bg: #3574F0;
     -fx-selection-text: #FFFFFF;
     
     -fx-focus-color: transparent;
@@ -68,7 +68,7 @@
 
 /* 主窗口背景 */
 .main-window-bg {
-    -fx-background-color: #ececec;
+    -fx-background-color: #f7f8fa;
 }
 
 /* SplitPane 的分割线作为间隙 */
@@ -193,11 +193,15 @@
 .custom-tab-button:armed,
 .folder-tab-btn:pressed,
 .cmd-editor-btn:pressed,
-.cmd-editor-btn:selected,
 .flat-action-btn:pressed,
 .flat-action-btn:showing,
+.sidebar-btn:pressed {
+    -fx-background-color: -fx-bg-pressed;
+}
+
+/* 3. 特殊选中状态 (Selected for custom buttons) */
+.cmd-editor-btn:selected,
 .flat-action-btn:selected,
-.sidebar-btn:pressed,
 .sidebar-btn:selected {
     -fx-background-color: -fx-bg-pressed;
 }

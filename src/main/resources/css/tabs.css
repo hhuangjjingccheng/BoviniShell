@@ -26,7 +26,7 @@
 
 /* 文件夹标签栏（顶层） */
 .folder-tab-scroll {
-    -fx-background-color: #ececec !important;
+    -fx-background-color: -fx-color-bg-muted !important;
     -fx-background-insets: 0 !important;
     -fx-padding: 0 !important;
     -fx-pref-height: 32px;
@@ -47,11 +47,11 @@
 
 /* 终端标签栏（内层） */
 .terminal-tab-scroll {
-    -fx-background-color: #ececec !important;
+    -fx-background-color: -fx-color-bg-muted !important;
     -fx-background-radius: 8 8 0 0 !important;
     -fx-background-insets: 0 !important;
     -fx-padding: 0 !important;
-    -fx-border-color: #e0e0e0 !important;
+    -fx-border-color: -fx-color-border-default !important;
     -fx-border-width: 0 0 1 0 !important;
     -fx-pref-height: 40px;
     -fx-min-height: 40px;
@@ -85,15 +85,15 @@
 }
 
 /* 自定义标签按钮背景颜色的悬停和点击效果已被提取至 base.css 统一管理 */
-/* 自定义标签按钮（选中状态）*/
+/* 自定义标签按钮（选中状态）- IDEA 风格浅色胶囊 */
 .custom-tab-button:selected {
-    -fx-background-color: #d4d4d4 !important; /* 置灰以凸显选中态 */
+    -fx-background-color: #ffffff !important;
     -fx-background-insets: 0 !important;
-    -fx-border-color: transparent !important;
-    -fx-border-width: 0 !important;
-    -fx-background-radius: 8 !important;
-    -fx-border-radius: 8 !important;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 4, 0, 0, 1) !important;
+    -fx-border-color: #e6e6e6 !important;
+    -fx-border-width: 1 !important;
+    -fx-background-radius: 6 !important;
+    -fx-border-radius: 6 !important;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 1) !important;
 }
 
 /* 数字标签容器和文本（使用 SVG 空心圆） */
@@ -163,6 +163,6 @@
 /* 文件夹标签按钮选中样式 */
 .folder-tab-btn:selected {
     -fx-background-color: #ffffff;
-    -fx-text-fill: #000000;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
+    -fx-text-fill: #1d1d1f;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 1);
 }
