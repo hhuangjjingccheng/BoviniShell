@@ -59,7 +59,7 @@
     /* IDEA 风格交互反馈色板 */
     -fx-bg-hover: rgba(0, 0, 0, 0.06);
     -fx-bg-pressed: rgba(0, 0, 0, 0.12);
-    -fx-selection-bg: #3574F0;
+    -fx-selection-bg: #555555;
     -fx-selection-text: #FFFFFF;
     
     -fx-focus-color: transparent;
@@ -99,9 +99,8 @@
 .tree-cell, .list-cell, .table-cell {
     -fx-text-fill: -fx-text-base-color;
 }
-/* 悬停时的单元格背景 */
+/* 悬停时的单元格圆角和内边距 (颜色已统一提取) */
 .tree-cell:filled:hover, .list-cell:filled:hover, .table-row-cell:filled:hover {
-    -fx-background-color: -fx-bg-hover;
     -fx-background-radius: 6;
     -fx-background-insets: 2 6 2 6;
 }
@@ -166,6 +165,43 @@
 }
 
 /* SVG Icon CSS Classes to avoid inline CSS warnings */
+.font-icon-svg {
+    -fx-fill: -fx-color-svg-icon-normal;
+}
+
+/* ========================================================================= */
+/* 统一的交互反馈效果 (公共 Hover 与 Pressed 效果，供后续统一改动和维护)      */
+/* ========================================================================= */
+
+/* 1. 统一鼠标悬停效果 (Hover) */
+.tree-cell:filled:hover, 
+.list-cell:filled:hover, 
+.table-row-cell:filled:hover,
+.custom-tab-button:hover,
+.folder-tab-btn:hover,
+.cmd-editor-btn:hover,
+.flat-action-btn:hover,
+.sidebar-btn:hover {
+    -fx-background-color: -fx-bg-hover;
+}
+
+/* 2. 统一鼠标点击按压效果 (Pressed/Armed/Selected) */
+.tree-cell:filled:pressed, 
+.list-cell:filled:pressed, 
+.table-row-cell:filled:pressed,
+.custom-tab-button:pressed,
+.custom-tab-button:armed,
+.folder-tab-btn:pressed,
+.cmd-editor-btn:pressed,
+.cmd-editor-btn:selected,
+.flat-action-btn:pressed,
+.flat-action-btn:showing,
+.flat-action-btn:selected,
+.sidebar-btn:pressed,
+.sidebar-btn:selected {
+    -fx-background-color: -fx-bg-pressed;
+}
+
 .svg-icon-normal { -fx-fill: -fx-color-svg-icon-normal; }
 .svg-icon-active { -fx-fill: -fx-color-svg-icon-active; }
 .svg-icon-dark { -fx-fill: -fx-color-svg-icon-dark; }

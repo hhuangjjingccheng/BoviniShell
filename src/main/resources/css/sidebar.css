@@ -16,28 +16,8 @@
     -fx-content-display: graphic-only;
 }
 
-/* 侧边栏按钮悬停状态 */
-.sidebar-btn:hover {
-    -fx-background-color: -fx-bg-hover;
-    -fx-background-insets: 0 4 0 4;
-    -fx-background-radius: 6;
-}
+/* 侧边栏按钮悬停与选中状态的背景色已统一提取至 base.css 管理 */
 
-/* 侧边栏按钮选中状态 */
-.sidebar-btn:selected {
-    -fx-background-color: -fx-bg-pressed;
-    -fx-background-insets: 0 4 0 4;
-    -fx-background-radius: 6;
-}
-
-/* 侧边栏按钮按下状态 */
-.sidebar-btn:pressed {
-    -fx-background-color: -fx-bg-pressed;
-    -fx-background-insets: 0 4 0 4;
-    -fx-background-radius: 6;
-}
-
-/* 新建会话独有样式，保持原样 */
 .context-menu .menu-item.idea-menu-item-new-session {
     -fx-padding: 6 20 6 21 !important; /* 15 + 6 offset */
 }
