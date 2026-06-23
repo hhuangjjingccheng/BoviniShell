@@ -389,8 +389,16 @@ public class TerminalAreaController {
         tab.getProperties().put("tabType", "terminal");
         
         SshService sshService = new SshService();
-        if (!sshService.connect(config)) {
-            tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
+        try {
+            if (!sshService.connect(config)) {
+                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
+                addTabToFolder(folderName, tab);
+                return;
+            }
+        } catch (Exception e) {
+            log.error("Failed to connect to SSH server", e);
+            com.jgl.fxshell.exception.ExceptionAlertUtils.showErrorDialog(e);
+            tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost() + "\n" + e.getMessage()));
             addTabToFolder(folderName, tab);
             return;
         }

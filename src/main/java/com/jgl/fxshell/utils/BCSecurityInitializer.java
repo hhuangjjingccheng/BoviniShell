@@ -48,7 +48,7 @@ public final class BCSecurityInitializer {
         }
 
         // 2. 反射绕过 JCE 签名验证
-        bypassJceVerification(bcProvider);
+//        bypassJceVerification(bcProvider);
     }
 
     /**
