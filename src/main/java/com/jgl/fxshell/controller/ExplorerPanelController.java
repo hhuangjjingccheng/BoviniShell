@@ -22,6 +22,10 @@ import javafx.scene.control.TreeView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.control.Label;
+import javafx.geometry.Pos;
 import javafx.scene.shape.Rectangle;
 
 import java.util.List;
@@ -66,13 +70,55 @@ public class ExplorerPanelController {
             }
         });
         
-        // 仅加载一次终端图标
+        // 仅加载一次图标
         SvgUtils.SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
+        SvgUtils.SvgIconData editIconData = SvgUtils.parseSvg("/icon/boxicons--edit.svg");
         
         initSftpButtons();
         
-        // 自定义 CellFactory 以显示图标和会话名称
+        // 自定义 CellFactory 以显示图标、会话名称和悬浮编辑按钮
         sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {
+            private final HBox hbox = new HBox();
+            private final Label nameLabel = new Label();
+            private final Button editBtn = new Button();
+            
+            {
+                hbox.setAlignment(Pos.CENTER_LEFT);
+                hbox.setSpacing(5);
+                
+                Node editIcon = SvgUtils.createSvgIconNode(editIconData, "#666666", 14.0);
+                editBtn.setGraphic(editIcon);
+                editBtn.getStyleClass().add("icon-button");
+                editBtn.setStyle("-fx-background-color: transparent; -fx-padding: 0 5 0 0; -fx-cursor: hand;");
+                editBtn.setVisible(false);
+                
+                Region spacer = new Region();
+                HBox.setHgrow(spacer, Priority.ALWAYS);
+                
+                nameLabel.textFillProperty().bind(this.textFillProperty()); // 保持选中时的字体颜色变化
+                
+                hbox.getChildren().addAll(nameLabel, spacer, editBtn);
+                
+                // 悬停时显示编辑按钮
+                this.hoverProperty().addListener((obs, oldVal, isHover) -> {
+                    if (getItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
+                        editBtn.setVisible(isHover);
+                    } else {
+                        editBtn.setVisible(false);
+                    }
+                });
+                
+                // 点击编辑按钮的事件（防止双击传递给节点）
+                editBtn.setOnAction(e -> {
+                    SessionConfig config = getItem();
+                    if (config != null) {
+                        // 发送编辑会话事件或打开编辑对话框
+                        // TODO: 补充具体的编辑逻辑
+                    }
+                    e.consume();
+                });
+            }
+
             @Override
             protected void updateItem(SessionConfig item, boolean empty) {
                 super.updateItem(item, empty);
@@ -80,12 +126,22 @@ public class ExplorerPanelController {
                     setText(null);
                     setGraphic(null);
                 } else {
-                    setText(item.getName());
-                    // 仅为实际的服务器节点显示图标（根文件夹节点除外）
                     if (getTreeItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
-                        Node icon = SvgUtils.createSvgIconNode(terminalIconData, "#000000"); // 默认为黑色
-                        setGraphic(icon);
+                        setText(null); // 使用 HBox 内的 Label 显示名称
+                        nameLabel.setText(item.getName());
+                        
+                        // 动态更新终端图标
+                        Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, "#000000");
+                        if (hbox.getChildren().size() == 3) {
+                            hbox.getChildren().add(0, terminalIcon);
+                        } else {
+                            hbox.getChildren().set(0, terminalIcon);
+                        }
+                        
+                        setGraphic(hbox);
                     } else {
+                        // 根文件夹节点
+                        setText(item.getName());
                         setGraphic(null);
                     }
                 }

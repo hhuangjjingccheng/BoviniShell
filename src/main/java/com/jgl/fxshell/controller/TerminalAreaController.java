@@ -22,6 +22,7 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.jgl.fxshell.config.I18nKeys;
 
 /**
  * 终端主区域控制器 (Terminal Area)。
@@ -388,6 +390,8 @@ public class TerminalAreaController {
         tab.getProperties().put("tabNumber", String.valueOf(count));
         tab.getProperties().put("tabType", "terminal");
         
+        setupTabContextMenu(tab, config, folderName);
+        
         SshService sshService = new SshService();
         try {
             if (!sshService.connect(config)) {
@@ -434,83 +438,7 @@ public class TerminalAreaController {
         };
         tab.getProperties().put("onDoubleClick", onDoubleClick);
         
-        // --- 右键菜单 ---
-        ContextMenu contextMenu = new ContextMenu();
-        
-        MenuItem duplicateItem = new MenuItem("Duplicate Tab");
-        
-        MenuItem closeItem = new MenuItem("Close");
-        closeItem.setAccelerator(KeyCombination.keyCombination("Shortcut+W"));
-        
-        MenuItem closeOtherItem = new MenuItem("Close Other Tabs");
-        MenuItem closeAllItem = new MenuItem("Close All Tabs");
-        MenuItem closeUnmodifiedItem = new MenuItem("Close Unmodified Tabs");
-        MenuItem closeLeftItem = new MenuItem("Close Tabs to the Left");
-        MenuItem closeRightItem = new MenuItem("Close Tabs to the Right");
-        
-        duplicateItem.setOnAction(e -> {
-            openTerminalTab(config); 
-        });
-        
-        closeItem.setOnAction(e -> {
-            terminalTabPane.getTabs().remove(tab);
-            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
-        });
-        
-        closeOtherItem.setOnAction(e -> {
-            List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
-            for (Tab t : folderTabs) {
-                if (t != tab) {
-                    terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                }
-            }
-        });
-        
-        closeAllItem.setOnAction(e -> {
-            List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
-            for (Tab t : folderTabs) {
-                terminalTabPane.getTabs().remove(t);
-                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-            }
-        });
-        
-        closeLeftItem.setOnAction(e -> {
-            List<Tab> folderTabs = folderTabsMap.getOrDefault(folderName, new ArrayList<>());
-            int index = folderTabs.indexOf(tab);
-            if (index > 0) {
-                List<Tab> toClose = new ArrayList<>(folderTabs.subList(0, index));
-                for (Tab t : toClose) {
-                    terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                }
-            }
-        });
-        
-        closeRightItem.setOnAction(e -> {
-            List<Tab> folderTabs = folderTabsMap.getOrDefault(folderName, new ArrayList<>());
-            int index = folderTabs.indexOf(tab);
-            if (index >= 0 && index < folderTabs.size() - 1) {
-                List<Tab> toClose = new ArrayList<>(folderTabs.subList(index + 1, folderTabs.size()));
-                for (Tab t : toClose) {
-                    terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                }
-            }
-        });
-        
-        contextMenu.getItems().addAll(
-            duplicateItem, 
-            new SeparatorMenuItem(), 
-            closeItem, 
-            closeOtherItem, 
-            closeAllItem, 
-            closeUnmodifiedItem, 
-            closeLeftItem, 
-            closeRightItem
-        );
-        tab.setContextMenu(contextMenu);
-        
+
         // 在初始化时将 sftpBrowser 传递给 ExplorerPanel
         EventBusManager.post(new MountSftpEvent(sftpBrowser));
         
@@ -652,5 +580,83 @@ public class TerminalAreaController {
     @Subscribe
     public void onOpenSession(OpenSessionEvent event) {
         openTerminalTab(event.getSessionConfig());
+    }
+
+    private void setupTabContextMenu(Tab tab, SessionConfig config, String folderName) {
+        ContextMenu contextMenu = new ContextMenu();
+        
+        MenuItem duplicateItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_DUPLICATE));
+        
+        MenuItem closeItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE));
+        closeItem.setAccelerator(new KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN));
+        
+        MenuItem closeOtherItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER));
+        MenuItem closeAllItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
+        MenuItem closeUnmodifiedItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_UNMODIFIED));
+        MenuItem closeLeftItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_LEFT));
+        MenuItem closeRightItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
+        
+        duplicateItem.setOnAction(e -> {
+            openTerminalTab(config); 
+        });
+        
+        closeItem.setOnAction(e -> {
+            terminalTabPane.getTabs().remove(tab);
+            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
+        });
+        
+        closeOtherItem.setOnAction(e -> {
+            List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
+            for (Tab t : folderTabs) {
+                if (t != tab) {
+                    terminalTabPane.getTabs().remove(t);
+                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                }
+            }
+        });
+        
+        closeAllItem.setOnAction(e -> {
+            List<Tab> folderTabs = new ArrayList<>(folderTabsMap.getOrDefault(folderName, new ArrayList<>()));
+            for (Tab t : folderTabs) {
+                terminalTabPane.getTabs().remove(t);
+                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+            }
+        });
+        
+        closeLeftItem.setOnAction(e -> {
+            List<Tab> folderTabs = folderTabsMap.getOrDefault(folderName, new ArrayList<>());
+            int index = folderTabs.indexOf(tab);
+            if (index > 0) {
+                List<Tab> toClose = new ArrayList<>(folderTabs.subList(0, index));
+                for (Tab t : toClose) {
+                    terminalTabPane.getTabs().remove(t);
+                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                }
+            }
+        });
+        
+        closeRightItem.setOnAction(e -> {
+            List<Tab> folderTabs = folderTabsMap.getOrDefault(folderName, new ArrayList<>());
+            int index = folderTabs.indexOf(tab);
+            if (index >= 0 && index < folderTabs.size() - 1) {
+                List<Tab> toClose = new ArrayList<>(folderTabs.subList(index + 1, folderTabs.size()));
+                for (Tab t : toClose) {
+                    terminalTabPane.getTabs().remove(t);
+                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                }
+            }
+        });
+        
+        contextMenu.getItems().addAll(
+            duplicateItem, 
+            new SeparatorMenuItem(), 
+            closeItem, 
+            closeOtherItem, 
+            closeAllItem, 
+            closeUnmodifiedItem, 
+            closeLeftItem, 
+            closeRightItem
+        );
+        tab.setContextMenu(contextMenu);
     }
 }
