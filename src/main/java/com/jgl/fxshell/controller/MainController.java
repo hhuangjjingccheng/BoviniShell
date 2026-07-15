@@ -1,7 +1,18 @@
 package com.jgl.fxshell.controller;
+
+import com.google.common.eventbus.Subscribe;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.ui.ToolWindowManager;
 import com.jgl.fxshell.core.event.FolderSwitchedEvent;
+import com.jgl.fxshell.core.event.EditSessionEvent;
+import com.jgl.fxshell.config.SessionManager;
+import com.jgl.fxshell.utils.ThemeUtils;
+import com.jgl.fxshell.utils.I18nUtils;
+import javafx.fxml.FXMLLoader;
+import javafx.stage.Stage;
+import javafx.stage.Modality;
+import javafx.scene.Scene;
+import java.io.IOException;
 
 
 import com.jgl.fxshell.config.AppConfig;
@@ -56,6 +67,7 @@ public class MainController {
 
     @FXML
     public void initialize() {
+        EventBusManager.register(this);
         sidebarToggleGroup = new ToggleGroup();
         
         // 从 AppContext 初始化 ToolWindowManager
@@ -166,6 +178,52 @@ public class MainController {
         } else {
             toolWindowManager.hideToolWindow("Notification");
             toolWindowManager.showToolWindow("SystemInfo");
+        }
+    }
+
+    @Subscribe
+    public void onEditSession(EditSessionEvent event) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));
+            VBox page = loader.load();
+            
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.WINDOW_MODAL);
+            if (topBar.getScene() != null && topBar.getScene().getWindow() != null) {
+                dialogStage.initOwner(topBar.getScene().getWindow());
+            }
+            
+            Scene scene = new Scene(page);
+            ThemeUtils.applyCurrentTheme(scene);
+            dialogStage.setScene(scene);
+            
+            NewSessionDialogController controller = loader.getController();
+            String defaultFolder = AppConstants.DEFAULT_FOLDER;
+            if (terminalAreaController != null) {
+                defaultFolder = terminalAreaController.getCurrentFolder();
+            }
+            controller.setDialogStage(dialogStage, I18nUtils.getBundle(), defaultFolder);
+            
+            // 填充现有数据
+            controller.initData(event.getSessionConfig());
+            
+            dialogStage.showAndWait();
+            
+            SessionConfig result = controller.getResult();
+            if (result != null) {
+                List<SessionConfig> sessions = SessionManager.loadSessions();
+                // 查找并替换现有的 SessionConfig
+                for (int i = 0; i < sessions.size(); i++) {
+                    if (sessions.get(i).getId().equals(result.getId())) {
+                        sessions.set(i, result);
+                        break;
+                    }
+                }
+                SessionManager.saveSessions(sessions);
+                refreshData();
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
         }
     }
 }

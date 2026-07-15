@@ -23,6 +23,12 @@ public class NewSessionDialogController {
     @FXML private Label userLabel;
     @FXML private Label passLabel;
     @FXML private Label keyLabel;
+    
+    @FXML private Label hostRegionLabel;
+    @FXML private Label authRegionLabel;
+    @FXML private Label authMethodLabel;
+    @FXML private RadioButton authTypePasswordBtn;
+    @FXML private RadioButton authTypeKeyBtn;
 
     @FXML private ComboBox<String> folderBox;
     @FXML private Button newFolderBtn;
@@ -58,6 +64,11 @@ public class NewSessionDialogController {
      * 表示 isNameManuallyModified 的字段。
      */
     private boolean isNameManuallyModified = false;
+    
+    /**
+     * 当前正在编辑的会话ID，如果为新建，则为null。
+     */
+    private String editingSessionId = null;
 
     /**
      * FXML 加载后自动初始化的 UI 交互逻辑。
@@ -70,6 +81,18 @@ public class NewSessionDialogController {
                 nameField.setText(newVal);
             }
         });
+
+        // 认证方式单选逻辑
+        ToggleGroup authTypeGroup = new ToggleGroup();
+        authTypePasswordBtn.setToggleGroup(authTypeGroup);
+        authTypeKeyBtn.setToggleGroup(authTypeGroup);
+        
+        authTypePasswordBtn.setSelected(true);
+        
+        passField.disableProperty().bind(authTypeKeyBtn.selectedProperty());
+        keyDropdown.disableProperty().bind(authTypePasswordBtn.selectedProperty());
+        keyField.disableProperty().bind(authTypePasswordBtn.selectedProperty());
+        browseBtn.disableProperty().bind(authTypePasswordBtn.selectedProperty());
 
         // 初始化新建文件夹按钮图标
         newFolderBtn.setGraphic(SvgUtils.createSvgIconNode(
@@ -148,6 +171,12 @@ public class NewSessionDialogController {
             userLabel.setText(bundle.getString("index.dialog.label.username"));
             passLabel.setText(bundle.getString("index.dialog.label.password"));
             keyLabel.setText(bundle.getString("index.dialog.label.private_key"));
+            
+            hostRegionLabel.setText(bundle.getString("index.dialog.region.host"));
+            authRegionLabel.setText(bundle.getString("index.dialog.region.auth"));
+            authMethodLabel.setText(bundle.getString("index.dialog.label.auth_method"));
+            authTypePasswordBtn.setText(bundle.getString("index.dialog.auth.password"));
+            authTypeKeyBtn.setText(bundle.getString("index.dialog.auth.public_key"));
 
             hostField.setPromptText(bundle.getString("index.dialog.prompt.host"));
             nameField.setPromptText(bundle.getString("index.dialog.prompt.name"));
@@ -209,6 +238,37 @@ public class NewSessionDialogController {
     }
 
     /**
+     * 初始化对话框，填充已有会话数据（用于编辑会话）。
+     *
+     * @param session 待编辑的会话配置
+     */
+    public void initData(SessionConfig session) {
+        if (session == null) return;
+        
+        this.editingSessionId = session.getId();
+        folderBox.getSelectionModel().select(session.getFolderName());
+        nameField.setText(session.getName());
+        hostField.setText(session.getHost());
+        portField.setText(String.valueOf(session.getPort()));
+        userField.setText(session.getUsername() != null ? session.getUsername() : "");
+        passField.setText(session.getPassword() != null ? session.getPassword() : "");
+        
+        if (session.getPrivateKeyPath() != null && !session.getPrivateKeyPath().isEmpty()) {
+            authTypeKeyBtn.setSelected(true);
+            keyField.setText(session.getPrivateKeyPath());
+            AppConfigManager.loadConfig().getImportedKeys().stream()
+                .filter(k -> k.getPath().equals(session.getPrivateKeyPath()))
+                .findFirst()
+                .ifPresent(k -> keyDropdown.getSelectionModel().select(k));
+        } else {
+            authTypePasswordBtn.setSelected(true);
+        }
+        
+        // 编辑现有会话时，不自动同步主机名到会话名
+        isNameManuallyModified = true;
+    }
+
+    /**
      * 获取最终配置的用户参数。
      *
      * @return 构建好的 SessionConfig，如果点击了取消则返回 null
@@ -223,6 +283,9 @@ public class NewSessionDialogController {
     @FXML
     private void handleSave() {
         SessionConfig config = new SessionConfig();
+        if (editingSessionId != null) {
+            config.setId(editingSessionId);
+        }
         config.setFolderName(folderBox.getValue());
         config.setName(nameField.getText());
         config.setHost(hostField.getText());
@@ -232,9 +295,14 @@ public class NewSessionDialogController {
             config.setPort(AppConstants.DEFAULT_SSH_PORT);
         }
         config.setUsername(userField.getText());
-        config.setPassword(passField.getText());
-        if (!keyField.getText().isEmpty()) {
-            config.setPrivateKeyPath(keyField.getText());
+        if (authTypePasswordBtn.isSelected()) {
+            config.setPassword(passField.getText());
+            config.setPrivateKeyPath(null);
+        } else {
+            config.setPassword(null);
+            if (!keyField.getText().isEmpty()) {
+                config.setPrivateKeyPath(keyField.getText());
+            }
         }
         this.result = config;
         dialogStage.close();

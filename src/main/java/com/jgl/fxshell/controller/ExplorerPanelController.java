@@ -6,6 +6,7 @@ import com.jgl.fxshell.core.event.OpenSessionEvent;
 import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.MountSftpEvent;
+import com.jgl.fxshell.core.event.EditSessionEvent;
 
 
 import com.jgl.fxshell.config.AppConstants;
@@ -112,8 +113,7 @@ public class ExplorerPanelController {
                 editBtn.setOnAction(e -> {
                     SessionConfig config = getItem();
                     if (config != null) {
-                        // 发送编辑会话事件或打开编辑对话框
-                        // TODO: 补充具体的编辑逻辑
+                        EventBusManager.post(new EditSessionEvent(config));
                     }
                     e.consume();
                 });

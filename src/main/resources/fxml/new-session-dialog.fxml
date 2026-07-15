@@ -10,50 +10,73 @@
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
 
-    <!-- 表单区域：采用 GridPane 进行对齐排版 -->
-    <GridPane hgap="10" vgap="10">
-        <columnConstraints>
-            <ColumnConstraints minWidth="100"/>
-            <ColumnConstraints hgrow="ALWAYS"/>
-        </columnConstraints>
+    <!-- 区域一（主机） -->
+    <VBox spacing="10">
+        <Label fx:id="hostRegionLabel" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+        <GridPane hgap="10" vgap="10">
+            <columnConstraints>
+                <ColumnConstraints minWidth="100"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
 
-        <!-- 文件夹选择 -->
-        <Label text="Folder:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-        <HBox spacing="5" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
-            <ComboBox fx:id="folderBox" prefWidth="150"/>
-            <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
-            <TextField fx:id="newFolderField" visible="false" managed="false"/>
-            <Button fx:id="confirmNewFolderBtn" styleClass="add-folder-btn" visible="false" managed="false"/>
-        </HBox>
+            <!-- 文件夹选择 -->
+            <Label text="Folder:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <HBox spacing="5" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
+                <ComboBox fx:id="folderBox" prefWidth="150"/>
+                <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
+                <TextField fx:id="newFolderField" visible="false" managed="false"/>
+                <Button fx:id="confirmNewFolderBtn" styleClass="add-folder-btn" visible="false" managed="false"/>
+            </HBox>
 
-        <!-- 主机名 (IP) -->
-        <Label fx:id="hostLabel" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-        <TextField fx:id="hostField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            <!-- 主机名 (IP) -->
+            <Label fx:id="hostLabel" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField fx:id="hostField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-        <!-- 会话名 -->
-        <Label fx:id="nameLabel" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-        <TextField fx:id="nameField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+            <!-- 会话名 -->
+            <Label fx:id="nameLabel" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField fx:id="nameField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-        <!-- 端口 -->
-        <Label fx:id="portLabel" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-        <TextField fx:id="portField" text="22" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            <!-- 端口 -->
+            <Label fx:id="portLabel" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <TextField fx:id="portField" text="22" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+        </GridPane>
+    </VBox>
 
-        <!-- 用户名 -->
-        <Label fx:id="userLabel" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-        <TextField fx:id="userField" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+    <Separator />
 
-        <!-- 密码 -->
-        <Label fx:id="passLabel" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-        <PasswordField fx:id="passField" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+    <!-- 区域二（认证） -->
+    <VBox spacing="10">
+        <Label fx:id="authRegionLabel" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+        <GridPane hgap="10" vgap="10">
+            <columnConstraints>
+                <ColumnConstraints minWidth="100"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
 
-        <!-- 私钥 -->
-        <Label fx:id="keyLabel" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-        <HBox spacing="5" GridPane.rowIndex="6" GridPane.columnIndex="1">
-            <ComboBox fx:id="keyDropdown" prefWidth="150"/>
-            <TextField fx:id="keyField" HBox.hgrow="ALWAYS"/>
-            <Button fx:id="browseBtn" />
-        </HBox>
-    </GridPane>
+            <!-- 认证方式 -->
+            <Label fx:id="authMethodLabel" text="Auth Method:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <HBox spacing="15" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
+                <RadioButton fx:id="authTypePasswordBtn" text="Password" />
+                <RadioButton fx:id="authTypeKeyBtn" text="Public Key" />
+            </HBox>
+
+            <!-- 用户名 -->
+            <Label fx:id="userLabel" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField fx:id="userField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+            <!-- 密码 -->
+            <Label fx:id="passLabel" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <PasswordField fx:id="passField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+            <!-- 私钥 -->
+            <Label fx:id="keyLabel" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <HBox spacing="5" GridPane.rowIndex="3" GridPane.columnIndex="1">
+                <ComboBox fx:id="keyDropdown" prefWidth="150"/>
+                <TextField fx:id="keyField" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="browseBtn" />
+            </HBox>
+        </GridPane>
+    </VBox>
 
     <Region VBox.vgrow="ALWAYS"/>
 

@@ -47,9 +47,12 @@ public interface I18nKeys {
     String CMD_DIALOG_PARAM5 = "cmd.dialog.param5";
     String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
     String EXCEPTION_STACKTRACE_TITLE = "exception.stacktrace.title";
+    String INDEX_DIALOG_AUTH_PASSWORD = "index.dialog.auth.password";
+    String INDEX_DIALOG_AUTH_PUBLIC_KEY = "index.dialog.auth.public_key";
     String INDEX_DIALOG_BTN_BROWSE = "index.dialog.btn.browse";
     String INDEX_DIALOG_BTN_SAVE = "index.dialog.btn.save";
     String INDEX_DIALOG_HEADER = "index.dialog.header";
+    String INDEX_DIALOG_LABEL_AUTH_METHOD = "index.dialog.label.auth_method";
     String INDEX_DIALOG_LABEL_HOST = "index.dialog.label.host";
     String INDEX_DIALOG_LABEL_PASSWORD = "index.dialog.label.password";
     String INDEX_DIALOG_LABEL_PORT = "index.dialog.label.port";
@@ -64,6 +67,8 @@ public interface I18nKeys {
     String INDEX_DIALOG_PROMPT_PASSWORD = "index.dialog.prompt.password";
     String INDEX_DIALOG_PROMPT_PRIVATE_KEY = "index.dialog.prompt.private_key";
     String INDEX_DIALOG_PROMPT_USERNAME = "index.dialog.prompt.username";
+    String INDEX_DIALOG_REGION_AUTH = "index.dialog.region.auth";
+    String INDEX_DIALOG_REGION_HOST = "index.dialog.region.host";
     String INDEX_DIALOG_TITLE = "index.dialog.title";
     String INDEX_ERR_CHECK_NETWORK = "index.err.check_network";
     String INDEX_ERR_CONNECTION_FAILED = "index.err.connection_failed";
