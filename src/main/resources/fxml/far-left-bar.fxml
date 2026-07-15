@@ -13,7 +13,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.FarLeftBarController"
-      style="-fx-background-color: transparent;">
+      style="-fx-background-color: transparent;" spacing="8">
     <padding>
         <Insets top="5" bottom="8"/>
     </padding>
