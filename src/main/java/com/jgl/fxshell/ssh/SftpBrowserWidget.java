@@ -453,14 +453,15 @@ public class SftpBrowserWidget extends VBox {
         permissionItem.setOnAction(e -> {
             SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
             if (selected != null) {
-                // 仅提取后三位八进制核心权限码（例如 0755，过滤掉上层的模式码）
                 int perms = selected.getAttributes().getPermissions() & 0777;
-                String octal = Integer.toOctalString(perms);
-                TextInputDialog dialog = new TextInputDialog(octal);
-                dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_PERMISSION));
-                dialog.setHeaderText(null);
-                dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERMISSION));
-                dialog.showAndWait().ifPresent(newPermsStr -> changePermissions(selected.getFilename(), newPermsStr));
+                boolean isDir = selected.getAttributes().isDirectory();
+                
+                com.jgl.fxshell.ui.dialog.PermissionDialog dialog = new com.jgl.fxshell.ui.dialog.PermissionDialog(
+                        getScene().getWindow(), selected.getFilename(), perms, isDir);
+                        
+                dialog.showAndWait().ifPresent(result -> {
+                    changePermissions(selected.getFilename(), result, isDir);
+                });
             }
         });
 
@@ -704,20 +705,22 @@ public class SftpBrowserWidget extends VBox {
     }
 
     /**
-     * 更改远端文件的安全属性与执行权限。
-     * @param fileName 目标文件名
-     * @param octalPerms 用户输入的有效八进制权限字符串 (例如 "0755" 或 "644")
+     * 内部修改远端文件权限的方法
      */
-    private void changePermissions(String fileName, String octalPerms) {
+    private void changePermissions(String fileName, com.jgl.fxshell.ui.dialog.PermissionDialog.PermissionResult result, boolean isDirectory) {
         if (sftpClient == null) return;
         sftpExecutor.execute(() -> {
             try {
-                // 以 8 进制进行字符串解析转换
-                int perms = Integer.parseInt(octalPerms, 8);
-                SftpClient.Attributes attrs = new SftpClient.Attributes();
-                attrs.setPermissions(perms);
-                // 发送 setStat 指令覆盖权限
-                sftpClient.setStat(currentPath + "/" + fileName, attrs);
+                String fullPath = currentPath.endsWith("/") ? currentPath + fileName : currentPath + "/" + fileName;
+                
+                if (result.recursive && isDirectory) {
+                    applyPermissionsRecursively(fullPath, result.permissions, result.targetFlag);
+                } else {
+                    SftpClient.Attributes attrs = new SftpClient.Attributes();
+                    attrs.setPermissions(result.permissions);
+                    sftpClient.setStat(fullPath, attrs);
+                }
+                
                 Platform.runLater(() -> {
                     log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     loadDirectory(currentPath);
@@ -726,6 +729,44 @@ public class SftpBrowserWidget extends VBox {
                 Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
+    }
+
+    private void applyPermissionsRecursively(String basePath, int perms, int targetFlag) throws java.io.IOException {
+        // targetFlag: 0=all, 1=files, 2=dirs
+        
+        // 1. Apply to base folder itself if appropriate
+        if (targetFlag == 0 || targetFlag == 2) {
+            SftpClient.Attributes attrs = new SftpClient.Attributes();
+            attrs.setPermissions(perms);
+            try {
+                sftpClient.setStat(basePath, attrs);
+            } catch(Exception e) {
+                // ignore permission denied on some files to continue process
+            }
+        }
+        
+        Iterable<SftpClient.DirEntry> entries = sftpClient.readDir(basePath);
+        for (SftpClient.DirEntry entry : entries) {
+            String name = entry.getFilename();
+            if (name.equals(".") || name.equals("..")) continue;
+            
+            boolean isDir = entry.getAttributes().isDirectory();
+            String fullPath = basePath.endsWith("/") ? basePath + name : basePath + "/" + name;
+            
+            if (isDir) {
+                 applyPermissionsRecursively(fullPath, perms, targetFlag);
+            } else {
+                 if (targetFlag == 0 || targetFlag == 1) {
+                     SftpClient.Attributes attrs = new SftpClient.Attributes();
+                     attrs.setPermissions(perms);
+                     try {
+                         sftpClient.setStat(fullPath, attrs);
+                     } catch (Exception e) {
+                         // continue on error
+                     }
+                 }
+            }
+        }
     }
 
     // =========================================================================

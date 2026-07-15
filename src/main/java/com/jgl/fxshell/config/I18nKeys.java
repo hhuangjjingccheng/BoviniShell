@@ -235,5 +235,17 @@ public interface I18nKeys {
     String TOPBAR_NEW_SESSION = "topbar.new_session";
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
+    
+    String SFTP_DIALOG_PERM_TITLE = "sftp.dialog.perm.title";
+    String SFTP_DIALOG_PERM_OWNER = "sftp.dialog.perm.owner";
+    String SFTP_DIALOG_PERM_GROUP = "sftp.dialog.perm.group";
+    String SFTP_DIALOG_PERM_OTHER = "sftp.dialog.perm.other";
+    String SFTP_DIALOG_PERM_READ = "sftp.dialog.perm.read";
+    String SFTP_DIALOG_PERM_WRITE = "sftp.dialog.perm.write";
+    String SFTP_DIALOG_PERM_EXECUTE = "sftp.dialog.perm.execute";
+    String SFTP_DIALOG_PERM_RECURSIVE = "sftp.dialog.perm.recursive";
+    String SFTP_DIALOG_PERM_APPLY_ALL = "sftp.dialog.perm.apply_all";
+    String SFTP_DIALOG_PERM_APPLY_FILE = "sftp.dialog.perm.apply_file";
+    String SFTP_DIALOG_PERM_APPLY_DIR = "sftp.dialog.perm.apply_dir";
 }
 
