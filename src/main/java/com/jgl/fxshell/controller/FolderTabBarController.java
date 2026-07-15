@@ -310,7 +310,13 @@ public class FolderTabBarController {
                 handleFolderClose(folder);
             });
             
-            graphicBox.getChildren().addAll(closeBtn, textBox);
+            javafx.scene.layout.Region spacer1 = new javafx.scene.layout.Region();
+            javafx.scene.layout.HBox.setHgrow(spacer1, javafx.scene.layout.Priority.ALWAYS);
+            
+            javafx.scene.layout.Region spacer2 = new javafx.scene.layout.Region();
+            javafx.scene.layout.HBox.setHgrow(spacer2, javafx.scene.layout.Priority.ALWAYS);
+            
+            graphicBox.getChildren().addAll(closeBtn, spacer1, textBox, spacer2);
             btn.setGraphic(graphicBox);
             
             ContextMenu contextMenu = new ContextMenu();

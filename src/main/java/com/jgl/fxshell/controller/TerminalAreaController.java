@@ -296,9 +296,9 @@ public class TerminalAreaController {
         HBox.setHgrow(spacer2, Priority.ALWAYS);
         
         if (numNode != null) {
-            content.getChildren().addAll(numNode, spacer1, graphic, spacer2, closeBtn);
+            content.getChildren().addAll(closeBtn, spacer1, graphic, spacer2, numNode);
         } else {
-            content.getChildren().addAll(spacer1, graphic, spacer2, closeBtn);
+            content.getChildren().addAll(closeBtn, spacer1, graphic, spacer2);
         }
         content.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(content, Priority.ALWAYS);
