@@ -24,6 +24,13 @@
             <Tooltip text="Show Sessions Explorer" />
         </tooltip>
     </ToggleButton>
+    
+    <!-- SFTP资源管理器开关图标 -->
+    <ToggleButton fx:id="sftpBtn" styleClass="sidebar-btn" onAction="#showSftpExplorer">
+        <tooltip>
+            <Tooltip text="Show SFTP Browser" />
+        </tooltip>
+    </ToggleButton>
 
     <!-- 占位符，将下方的按钮推至底部 -->
     <Region VBox.vgrow="ALWAYS" />

@@ -160,6 +160,11 @@ public class TerminalAreaController {
                         widget.getSshService(), widget.getSessionConfig().getHost()));
                 }
                 
+                Object sftpObj = newTab.getProperties().get("sftpBrowser");
+                if (sftpObj instanceof com.jgl.fxshell.ssh.SftpBrowserWidget) {
+                    EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent((com.jgl.fxshell.ssh.SftpBrowserWidget) sftpObj));
+                }
+                
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
                     mainController.getFolderTabBarController().updateSubTabName(currentFolder, newTab.getText());
                 }
@@ -302,9 +307,10 @@ public class TerminalAreaController {
         
         Runnable onDoubleClick = (Runnable) tab.getProperties().get("onDoubleClick");
         if (onDoubleClick != null) {
-            btn.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && event.getButton() == MouseButton.PRIMARY) {
+            btn.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, event -> {
+                if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
                     onDoubleClick.run();
+                    event.consume();
                 }
             });
         }
@@ -435,10 +441,11 @@ public class TerminalAreaController {
         Runnable onDoubleClick = () -> {
             EventBusManager.post(new MountSftpEvent(sftpBrowser));
             EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SFTP));
+            com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class).showToolWindow("Explorer");
         };
         tab.getProperties().put("onDoubleClick", onDoubleClick);
+        tab.getProperties().put("sftpBrowser", sftpBrowser);
         
-
         // 在初始化时将 sftpBrowser 传递给 ExplorerPanel
         EventBusManager.post(new MountSftpEvent(sftpBrowser));
         
@@ -586,6 +593,11 @@ public class TerminalAreaController {
         ContextMenu contextMenu = new ContextMenu();
         
         MenuItem duplicateItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_DUPLICATE));
+        MenuItem sftpItem = new MenuItem("Open SFTP");
+        sftpItem.setOnAction(e -> {
+            Runnable r = (Runnable) tab.getProperties().get("onDoubleClick");
+            if (r != null) r.run();
+        });
         
         MenuItem closeItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE));
         closeItem.setAccelerator(new KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN));
@@ -649,6 +661,7 @@ public class TerminalAreaController {
         
         contextMenu.getItems().addAll(
             duplicateItem, 
+            sftpItem,
             new SeparatorMenuItem(), 
             closeItem, 
             closeOtherItem, 

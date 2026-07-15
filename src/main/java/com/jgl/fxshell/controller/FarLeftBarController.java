@@ -27,6 +27,7 @@ public class FarLeftBarController {
     private MainController mainController;
 
     @FXML private ToggleButton folderBtn;
+    @FXML private ToggleButton sftpBtn;
     @FXML private ToggleButton scriptBtn;
 
     /**
@@ -49,6 +50,16 @@ public class FarLeftBarController {
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
         }
+        
+        // SFTP 图标
+        if (sftpBtn != null) {
+            Node sftpIcon = SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/server.svg"), "#7a7a7a", 18.0);
+            sftpBtn.setGraphic(sftpIcon);
+            sftpBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            sftpBtn.setMaxWidth(Double.MAX_VALUE);
+            sftpBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+        }
 
         // 脚本图标
         if (scriptBtn != null) {
@@ -60,6 +71,7 @@ public class FarLeftBarController {
             scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
         }
 
+        EventBusManager.register(this);
     }
     /**
      * 加载当前配置的文件夹列表，并自动选中“默认”文件夹以展开主视图。
@@ -75,11 +87,30 @@ public class FarLeftBarController {
      */
     @FXML
     protected void showSessionExplorer() {
-        EventBusManager.post(new ShowExplorerViewEvent(
-            ShowExplorerViewEvent.ViewType.SESSIONS));
-        
-        AppContext.getService(ToolWindowManager.class)
-            .showToolWindow("Explorer");
+        if (folderBtn.isSelected()) {
+            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
+            AppContext.getService(ToolWindowManager.class)
+                .showToolWindow("Explorer");
+        } else {
+            AppContext.getService(ToolWindowManager.class)
+                .hideToolWindow("Explorer");
+        }
+    }
+
+    /**
+     * 点击“SFTP”图标时触发。
+     * 作用是将主区域视图切换至 SFTP 文件浏览器。
+     */
+    @FXML
+    protected void showSftpExplorer() {
+        if (sftpBtn.isSelected()) {
+            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SFTP));
+            AppContext.getService(ToolWindowManager.class)
+                .showToolWindow("Explorer");
+        } else {
+            AppContext.getService(ToolWindowManager.class)
+                .hideToolWindow("Explorer");
+        }
     }
 
     /**
@@ -90,4 +121,16 @@ public class FarLeftBarController {
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
+    @com.google.common.eventbus.Subscribe
+    public void onShowExplorerView(ShowExplorerViewEvent event) {
+        if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
+            if (folderBtn != null && !folderBtn.isSelected()) {
+                folderBtn.setSelected(true);
+            }
+        } else if (event.getViewType() == ShowExplorerViewEvent.ViewType.SFTP) {
+            if (sftpBtn != null && !sftpBtn.isSelected()) {
+                sftpBtn.setSelected(true);
+            }
+        }
+    }
 }
