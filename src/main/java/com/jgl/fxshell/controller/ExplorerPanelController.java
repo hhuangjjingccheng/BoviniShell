@@ -82,23 +82,26 @@ public class ExplorerPanelController {
             private final HBox hbox = new HBox();
             private final Label nameLabel = new Label();
             private final Button editBtn = new Button();
+            private final Region spacer1 = new Region();
+            private final Region spacer2 = new Region();
             
             {
-                hbox.setAlignment(Pos.CENTER_LEFT);
+                hbox.setAlignment(Pos.CENTER);
                 hbox.setSpacing(5);
                 
                 Node editIcon = SvgUtils.createSvgIconNode(editIconData, "#666666", 14.0);
                 editBtn.setGraphic(editIcon);
                 editBtn.getStyleClass().add("icon-button");
-                editBtn.setStyle("-fx-background-color: transparent; -fx-padding: 0 5 0 0; -fx-cursor: hand;");
+                // 增加右侧 padding 使其往左移动（左右对称）
+                editBtn.setStyle("-fx-background-color: transparent; -fx-padding: 0 12 0 0; -fx-cursor: hand;");
                 editBtn.setVisible(false);
                 
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
+                HBox.setHgrow(spacer1, Priority.ALWAYS);
+                HBox.setHgrow(spacer2, Priority.ALWAYS);
                 
                 nameLabel.textFillProperty().bind(this.textFillProperty()); // 保持选中时的字体颜色变化
                 
-                hbox.getChildren().addAll(nameLabel, spacer, editBtn);
+                hbox.getChildren().addAll(spacer1, nameLabel, spacer2, editBtn);
                 
                 // 悬停时显示编辑按钮
                 this.hoverProperty().addListener((obs, oldVal, isHover) -> {
@@ -132,15 +135,34 @@ public class ExplorerPanelController {
                         
                         // 动态更新终端图标
                         Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, "#000000");
-                        if (hbox.getChildren().size() == 3) {
+                        // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称
+                        HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -4));
+                        
+                        if (hbox.getChildren().size() == 4) {
                             hbox.getChildren().add(0, terminalIcon);
                         } else {
                             hbox.getChildren().set(0, terminalIcon);
                         }
                         
+                        // 消除默认的展开箭头占位，使得图标可以完全靠左
+                        Node dNode = getDisclosureNode();
+                        if (dNode != null) {
+                            dNode.setVisible(false);
+                            dNode.setManaged(false);
+                        }
+                        
+                        // 移除树形结构的默认层级缩进
+                        setStyle("-fx-indent: 0;");
+                        
                         setGraphic(hbox);
                     } else {
                         // 根文件夹节点
+                        Node dNode = getDisclosureNode();
+                        if (dNode != null) {
+                            dNode.setVisible(true);
+                            dNode.setManaged(true);
+                        }
+                        setStyle(""); // 恢复默认样式
                         setText(item.getName());
                         setGraphic(null);
                     }
