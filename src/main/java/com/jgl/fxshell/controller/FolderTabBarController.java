@@ -296,6 +296,7 @@ public class FolderTabBarController {
             Label closeBtn = new Label();
             Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
             closeBtn.setGraphic(closeIcon);
+            closeBtn.getStyleClass().add("custom-tab-close-btn");
             closeBtn.setOpacity(0.0);
             closeBtn.setCursor(Cursor.HAND);
             

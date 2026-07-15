@@ -140,6 +140,9 @@
     -fx-background-color: #ff4d4f;
     -fx-text-fill: white;
 }
+.custom-tab-close-btn:hover .svg-icon-normal {
+    -fx-fill: white;
+}
 
 /* 文件夹标签按钮基础样式 */
 .folder-tab-btn {
