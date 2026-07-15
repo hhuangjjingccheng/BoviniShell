@@ -118,14 +118,14 @@
 .tree-cell:filled:selected, .list-cell:filled:selected {
     -fx-background-color: -fx-selection-bg !important;
     -fx-text-fill: -fx-selection-text !important;
-    -fx-background-radius: 6;
-    -fx-background-insets: 2 6 2 6;
+    -fx-background-radius: 6 !important;
+    -fx-background-insets: 2 6 2 6 !important;
 }
 .table-row-cell:filled:selected, .table-cell:selected {
     -fx-background-color: -fx-selection-bg !important;
     -fx-text-fill: -fx-selection-text !important;
-    -fx-background-radius: 0;
-    -fx-background-insets: 2 0 2 0;
+    -fx-background-radius: 0 !important;
+    -fx-background-insets: 2 0 2 0 !important;
 }
 
 /* 强制所有箭头使用自定义的 SVG 图标，并统一为黑色。 */

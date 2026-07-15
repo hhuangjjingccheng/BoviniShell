@@ -309,12 +309,19 @@ public class SftpBrowserWidget extends VBox {
         backBtn.setOnAction(e -> {
             try {
                 String parentPath = "/";
-                if (currentPath != null && !currentPath.equals("/")) {
-                    int lastSlash = currentPath.lastIndexOf('/');
-                    if (lastSlash > 0) {
-                        parentPath = currentPath.substring(0, lastSlash);
-                    } else if (lastSlash == 0) {
-                        parentPath = "/";
+                if (currentPath != null) {
+                    String temp = currentPath;
+                    // 处理部分服务端返回的绝对路径自带末尾斜杠的问题
+                    while (temp.endsWith("/") && temp.length() > 1) {
+                        temp = temp.substring(0, temp.length() - 1);
+                    }
+                    if (!temp.equals("/")) {
+                        int lastSlash = temp.lastIndexOf('/');
+                        if (lastSlash > 0) {
+                            parentPath = temp.substring(0, lastSlash);
+                        } else if (lastSlash == 0) {
+                            parentPath = "/";
+                        }
                     }
                 }
                 loadDirectory(parentPath);
@@ -369,7 +376,7 @@ public class SftpBrowserWidget extends VBox {
             newFileItem.setVisible(!hasSelection);
             
             // 实体文件/文件夹右键：展示具有针对性的操作项
-            downloadItem.setVisible(hasSelection && !selected.getAttributes().isDirectory());
+            downloadItem.setVisible(hasSelection);
             editItem.setVisible(hasSelection && !selected.getAttributes().isDirectory());
             renameItem.setVisible(hasSelection);
             permissionItem.setVisible(hasSelection);
@@ -395,15 +402,28 @@ public class SftpBrowserWidget extends VBox {
             dialog.showAndWait().ifPresent(this::createFile);
         });
 
-        // 下载文件操作
+        // 下载文件/文件夹操作
         downloadItem.setOnAction(e -> {
-            SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
-            if (selected != null && !selected.getAttributes().isDirectory()) {
+            List<SftpClient.DirEntry> selectedItems = new ArrayList<>(fileTable.getSelectionModel().getSelectedItems());
+            if (!selectedItems.isEmpty()) {
                 DirectoryChooser chooser = new DirectoryChooser();
                 chooser.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_SAVE_DIR));
                 File dir = chooser.showDialog(this.getScene().getWindow());
                 if (dir != null) {
-                    downloadFile(selected.getFilename(), dir);
+                    sftpExecutor.execute(() -> {
+                        try {
+                            for (SftpClient.DirEntry entry : selectedItems) {
+                                if (entry.getAttributes().isDirectory()) {
+                                    downloadFolderSync(entry.getFilename(), currentPath, dir);
+                                } else {
+                                    downloadFileSync(entry.getFilename(), currentPath, dir);
+                                }
+                            }
+                            Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath()));
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage()));
+                        }
+                    });
                 }
             }
         });
