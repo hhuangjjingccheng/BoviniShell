@@ -128,7 +128,7 @@ public class SftpBrowserWidget extends VBox {
      * 由于本类只负责 SFTP 逻辑，真实的文本编辑器 UI 通常由外部主窗体接管。
      */
     public interface FileEditCallback {
-        void onEditRequested(String filename, String content, Consumer<String> saveFn);
+        void onEditRequested(String filename, String content, java.util.function.Function<String, java.util.concurrent.CompletableFuture<Void>> saveFn);
     }
 
     /**
@@ -565,11 +565,12 @@ public class SftpBrowserWidget extends VBox {
                 buffer.flush();
                 // 暂时强制使用 UTF-8 进行文件文本解析
                 String content = new String(buffer.toByteArray(), "UTF-8");
+                log.info("SftpBrowserWidget requestEdit: read file {} size: {} bytes", filename, content.length());
 
                 Platform.runLater(() -> {
                     if (editCallback != null) {
                         editCallback.onEditRequested(filename, content, newContent -> {
-                            saveFile(remotePath, newContent);
+                            return saveFile(remotePath, newContent);
                         });
                     }
                 });
@@ -584,16 +585,24 @@ public class SftpBrowserWidget extends VBox {
      * @param remotePath 远端文件完整目标路径
      * @param content 修改后需要保存的内容字符串
      */
-    private void saveFile(String remotePath, String content) {
+    private java.util.concurrent.CompletableFuture<Void> saveFile(String remotePath, String content) {
+        java.util.concurrent.CompletableFuture<Void> future = new java.util.concurrent.CompletableFuture<>();
         sftpExecutor.execute(() -> {
             try (OutputStream out = sftpClient.write(remotePath)) {
                 out.write(content.getBytes("UTF-8"));
                 out.flush();
-                Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath));
+                Platform.runLater(() -> {
+                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath);
+                    future.complete(null);
+                });
             } catch (Exception e) {
+                Platform.runLater(() -> {
+                    future.completeExceptionally(e);
+                });
                 throw new AppException(ErrorCode.SFTP_TRANSFER_ERROR, "Failed to upload file", e);
             }
         });
+        return future;
     }
 
     /**

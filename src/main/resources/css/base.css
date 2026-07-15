@@ -12,8 +12,22 @@
 
 /* 命令编辑器区域样式 */
 .editor-area {
+    -fx-control-inner-background: white;
     -fx-font-family: "Consolas", monospace;
+    -fx-text-fill: black;
     -fx-font-size: 14px;
+    -fx-background-insets: 0;
+}
+
+/* 行号区域样式 */
+.line-number-area {
+    -fx-control-inner-background: #f8f8f8;
+    -fx-font-family: "Consolas", monospace;
+    -fx-text-fill: #999999;
+    -fx-font-size: 14px;
+    -fx-background-insets: 0;
+    -fx-border-width: 0 1 0 0;
+    -fx-border-color: #e0e0e0;
 }
 
 /* 树形列表（文件树等）表头标签样式 */
