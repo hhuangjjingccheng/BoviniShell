@@ -69,6 +69,11 @@
     
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
+    
+    /* 彻底覆盖 JavaFX 底层 Modena 主题的选择条颜色变量，防止任何组件产生青色渗色 */
+    -fx-selection-bar: -fx-selection-bg;
+    -fx-selection-bar-non-focused: -fx-selection-bg;
+    -fx-selection-bar-text: -fx-selection-text;
 }
 
 /* 主窗口背景 */
@@ -114,18 +119,19 @@
     -fx-background-insets: 2 0 2 0;
 }
 
-/* 为选中的单元格强制使用蓝色高对比背景和现代圆角选择框 */
-.tree-cell:filled:selected, .list-cell:filled:selected {
-    -fx-background-color: -fx-selection-bg !important;
-    -fx-text-fill: -fx-selection-text !important;
-    -fx-background-radius: 6 !important;
-    -fx-background-insets: 2 6 2 6 !important;
+/* 为选中的单元格设置现代圆角与无边框（颜色由 .root 的 -fx-selection-bar 等全局变量接管，符合 JavaFX 最佳实践，避免 !important 污染） */
+.tree-view .tree-cell:filled:selected,
+.list-view .list-cell:filled:selected {
+    -fx-background-radius: 6;
+    -fx-background-insets: 2 6 2 6;
 }
-.table-row-cell:filled:selected, .table-cell:selected {
-    -fx-background-color: -fx-selection-bg !important;
-    -fx-text-fill: -fx-selection-text !important;
-    -fx-background-radius: 0 !important;
-    -fx-background-insets: 2 0 2 0 !important;
+
+.table-row-cell:filled:selected,
+.table-view:focused .table-row-cell:filled:focused:selected,
+.table-cell:selected {
+    -fx-background-radius: 0;
+    -fx-background-insets: 2 0 2 0;
+    -fx-table-cell-border-color: transparent;
 }
 
 /* 强制所有箭头使用自定义的 SVG 图标，并统一为黑色。 */
