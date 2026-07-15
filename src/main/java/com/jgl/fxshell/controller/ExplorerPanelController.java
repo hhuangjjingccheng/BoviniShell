@@ -42,7 +42,6 @@ public class ExplorerPanelController {
     @FXML private TreeView<SessionConfig> sessionTreeView;
     @FXML private VBox sftpContainer;
     
-    @FXML private Button sftpBackBtn;
     @FXML private Button sftpRefreshBtn;
     @FXML private Button sftpUploadBtn;
     @FXML private Button sftpDownloadBtn;
@@ -210,10 +209,6 @@ public class ExplorerPanelController {
     /**
      * 执行 initSftpButtons 相关的操作逻辑。*/
     private void initSftpButtons() {
-        if (sftpBackBtn != null) {
-            sftpBackBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), "#7a7a7a", 16));
-            sftpBackBtn.setOnAction(e -> showSessionsView());
-        }
         if (sftpRefreshBtn != null) {
             sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), "#7a7a7a", 16));
             sftpRefreshBtn.setOnAction(e -> {
