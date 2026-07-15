@@ -283,9 +283,27 @@ public class SftpBrowserWidget extends VBox {
         fileTable.setRowFactory(tv -> {
             TableRow<SftpClient.DirEntry> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
-                // 如果右击的是空行，则清除当前的行焦点
-                if (event.getButton() == MouseButton.SECONDARY && row.isEmpty()) {
-                    fileTable.getSelectionModel().clearSelection();
+                if (row.isEmpty()) {
+                    // 如果右击的是空行，则清除当前的行焦点
+                    if (event.getButton() == MouseButton.SECONDARY) {
+                        fileTable.getSelectionModel().clearSelection();
+                    }
+                    return;
+                }
+                
+                // 处理鼠标双击操作：根据选中目标是文件还是目录进行分发
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
+                    SftpClient.DirEntry selected = row.getItem();
+                    if (selected != null) {
+                        if (selected.getAttributes().isDirectory()) {
+                            // 进入下一级目录
+                            String separator = currentPath.endsWith("/") ? "" : "/";
+                            loadDirectory(currentPath + separator + selected.getFilename());
+                        } else {
+                            // 试图读取文件编辑
+                            requestEdit(selected.getFilename());
+                        }
+                    }
                 }
             });
             return row;
@@ -467,21 +485,7 @@ public class SftpBrowserWidget extends VBox {
 
         // ======================= 5. 绑定表格主核心交互事件 =======================
         
-        fileTable.setOnMouseClicked(event -> {
-            // 处理鼠标双击操作：根据选中目标是文件还是目录进行分发
-            if (event.getClickCount() == 2) {
-                SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
-                if (selected != null) {
-                    if (selected.getAttributes().isDirectory()) {
-                        // 进入下一级目录
-                        loadDirectory(currentPath + "/" + selected.getFilename());
-                    } else {
-                        // 试图读取文件编辑
-                        requestEdit(selected.getFilename());
-                    }
-                }
-            }
-        });
+        // 原有的双击事件已转移到 setRowFactory 中，以便更精确地只响应有效数据行的点击操作
 
         // 表格行选择变化时同步路径框的内容（给路径追加被选中的文件名）
         fileTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -623,6 +627,10 @@ public class SftpBrowserWidget extends VBox {
 
                 Platform.runLater(() -> {
                     fileTable.getItems().clear();
+                    fileTable.getSelectionModel().clearSelection();
+                    if (fileTable.getFocusModel() != null) {
+                        fileTable.getFocusModel().focus(-1);
+                    }
                     pathField.setText(currentPath);
 
                     List<SftpClient.DirEntry> entryList = new ArrayList<>();

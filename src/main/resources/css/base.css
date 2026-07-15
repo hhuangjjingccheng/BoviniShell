@@ -134,18 +134,32 @@
 }
 
 /* 为选中的单元格设置现代圆角与无边框（颜色由 .root 的 -fx-selection-bar 等全局变量接管，符合 JavaFX 最佳实践，避免 !important 污染） */
-.tree-view .tree-cell:filled:selected,
-.list-view .list-cell:filled:selected {
+.tree-view:focused .tree-cell:filled:focused:selected,
+.tree-view:focused .tree-cell:filled:selected,
+.tree-cell:filled:focused:selected,
+.tree-cell:filled:selected,
+.list-view:focused .list-cell:filled:focused:selected,
+.list-view:focused .list-cell:filled:selected,
+.list-cell:filled:focused:selected,
+.list-cell:filled:selected {
     -fx-background-radius: 6;
     -fx-background-insets: 2 6 2 6;
+    -fx-background: transparent;
+    -fx-background-color: -fx-bg-hover;
+    -fx-text-fill: -fx-color-text-default;
 }
 
-.table-row-cell:filled:selected,
 .table-view:focused .table-row-cell:filled:focused:selected,
+.table-view:focused .table-row-cell:filled:selected,
+.table-row-cell:filled:focused:selected,
+.table-row-cell:filled:selected,
 .table-cell:selected {
     -fx-background-radius: 0;
     -fx-background-insets: 2 0 2 0;
     -fx-table-cell-border-color: transparent;
+    -fx-background: transparent;
+    -fx-background-color: -fx-bg-hover;
+    -fx-text-fill: -fx-color-text-default;
 }
 
 /* 强制所有箭头使用自定义的 SVG 图标，并统一为黑色。 */
@@ -187,10 +201,18 @@
 
 /* 移除单元格和行在获取焦点时的内部虚线或边框 */
 .table-row-cell:focused,
-.table-cell:focused {
-    -fx-focus-color: transparent;
-    -fx-faint-focus-color: transparent;
+.table-cell:focused,
+.tree-cell:focused,
+.list-cell:focused {
+    -fx-background-color: transparent;
     -fx-background-insets: 0;
+}
+
+/* 移除默认的斑马纹交替背景，使表格整体背景统一 */
+.table-row-cell,
+.tree-cell,
+.list-cell {
+    -fx-background-color: transparent;
 }
 
 /* 移除文本域和输入框的默认焦点高亮（特别是多行文本域的亮蓝色边框） */
