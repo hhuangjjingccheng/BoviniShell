@@ -105,17 +105,27 @@
     -fx-text-fill: -fx-text-base-color;
 }
 /* 悬停时的单元格圆角和内边距 (颜色已统一提取) */
-.tree-cell:filled:hover, .list-cell:filled:hover, .table-row-cell:filled:hover {
+.tree-cell:filled:hover, .list-cell:filled:hover {
     -fx-background-radius: 6;
     -fx-background-insets: 2 6 2 6;
 }
+.table-row-cell:filled:hover {
+    -fx-background-radius: 0;
+    -fx-background-insets: 2 0 2 0;
+}
 
 /* 为选中的单元格强制使用蓝色高对比背景和现代圆角选择框 */
-.tree-cell:filled:selected, .list-cell:filled:selected, .table-row-cell:filled:selected, .table-cell:selected {
+.tree-cell:filled:selected, .list-cell:filled:selected {
     -fx-background-color: -fx-selection-bg !important;
     -fx-text-fill: -fx-selection-text !important;
     -fx-background-radius: 6;
     -fx-background-insets: 2 6 2 6;
+}
+.table-row-cell:filled:selected, .table-cell:selected {
+    -fx-background-color: -fx-selection-bg !important;
+    -fx-text-fill: -fx-selection-text !important;
+    -fx-background-radius: 0;
+    -fx-background-insets: 2 0 2 0;
 }
 
 /* 强制所有箭头使用自定义的 SVG 图标，并统一为黑色。 */
