@@ -399,6 +399,22 @@ public class FolderTabBarController {
                 }
             });
             
+            if (!tabContainer.getChildren().isEmpty()) {
+                Region separator = new Region();
+                separator.getStyleClass().add("folder-tab-separator");
+                // 移除外边距，使其高度与标签栏一致
+                HBox.setMargin(separator, new javafx.geometry.Insets(2, 0, 2, 0));
+                
+                Node lastNode = tabContainer.getChildren().get(tabContainer.getChildren().size() - 1);
+                if (lastNode instanceof ToggleButton) {
+                    ToggleButton prevBtn = (ToggleButton) lastNode;
+                    separator.opacityProperty().bind(
+                        javafx.beans.binding.Bindings.when(prevBtn.selectedProperty().or(btn.selectedProperty())).then(0.0).otherwise(1.0)
+                    );
+                }
+                tabContainer.getChildren().add(separator);
+            }
+            
             tabContainer.getChildren().add(btn);
         }
     }

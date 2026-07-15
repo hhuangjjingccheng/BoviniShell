@@ -144,6 +144,13 @@
     -fx-fill: white;
 }
 
+/* 文件夹标签分隔线 */
+.folder-tab-separator {
+    -fx-background-color: #a0a0a0;
+    -fx-min-width: 1px;
+    -fx-max-width: 1px;
+}
+
 /* 文件夹标签按钮基础样式 */
 .folder-tab-btn {
     -fx-background-radius: 8;
