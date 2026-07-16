@@ -342,15 +342,38 @@ public class CommandEditorController {
             filterTabs(null);
         });
 
-        // 按回车时：选择最佳匹配，然后进行完全重建以干净地重置状态
+        // 按回车时：选择最佳匹配，然后进行完全重建以干净地重置状态，并滚动到对应位置
         searchBox.setOnCommit(query -> {
             if (query != null && !query.isEmpty()) {
                 String q = query.toLowerCase();
                 for (CommandCategory cat : categories) {
                     if (cat.getName().toLowerCase().contains(q)) {
                         currentSelectedCategory = cat;
-                        refreshCommands();
-                        break;
+                        refreshTabs(null);
+                        
+                        // 确保布局完成，否则 bounds 可能是旧的或 0
+                        javafx.application.Platform.runLater(() -> {
+                            javafx.application.Platform.runLater(() -> {
+                                categoryTabContainer.applyCss();
+                                categoryTabContainer.layout();
+                                categoryScrollPane.applyCss();
+                                categoryScrollPane.layout();
+                                
+                                double width = categoryTabContainer.getBoundsInLocal().getWidth();
+                                double viewportWidth = categoryScrollPane.getViewportBounds().getWidth();
+                                if (width > viewportWidth) {
+                                    for (javafx.scene.Node node : categoryTabContainer.getChildren()) {
+                                        if (node.getUserData() == currentSelectedCategory) {
+                                            double x = node.getBoundsInParent().getMinX();
+                                            double hval = x / (width - viewportWidth);
+                                            categoryScrollPane.setHvalue(Math.max(0, Math.min(1, hval)));
+                                            break;
+                                        }
+                                    }
+                                }
+                            });
+                        });
+                        return;
                     }
                 }
             }
