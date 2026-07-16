@@ -316,6 +316,32 @@ public class SftpBrowserWidget extends VBox {
                 loadDirectory(newPath.trim());
             }
         });
+
+        // 支持触控板或鼠标滚轮在路径框中横向滑动（通过移动光标实现原生滑动效果）
+        pathField.setOnScroll(e -> {
+            double delta = e.getDeltaX();
+            // 兼容某些鼠标垂直滚轮的横向滚动习惯
+            if (Math.abs(e.getDeltaY()) > Math.abs(delta)) {
+                delta = e.getDeltaY();
+            }
+            if (delta == 0) return;
+
+            int currentPos = pathField.getCaretPosition();
+            int step = Math.max(1, (int) Math.abs(delta / 10));
+            int newPos;
+            
+            // delta > 0 表示向左滑（内容向右移动，意味着查看左侧内容），光标左移
+            if (delta > 0) {
+                newPos = Math.max(0, currentPos - step);
+            } else {
+                newPos = Math.min(pathField.getText() == null ? 0 : pathField.getText().length(), currentPos + step);
+            }
+            
+            if (newPos != currentPos) {
+                pathField.positionCaret(newPos);
+                e.consume();
+            }
+        });
         // 绑定按钮的长宽一致，使其在自适应高度时保持正方形
         backBtn.prefWidthProperty().bind(backBtn.heightProperty());
         backBtn.minWidthProperty().bind(backBtn.heightProperty());
@@ -488,9 +514,14 @@ public class SftpBrowserWidget extends VBox {
         fileTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 String separator = currentPath.endsWith("/") ? "" : "/";
-                pathField.setText(currentPath + separator + newVal.getFilename());
+                String newText = currentPath + separator + newVal.getFilename();
+                pathField.setText(newText);
+                pathField.positionCaret(newText.length());
             } else {
                 pathField.setText(currentPath);
+                if (currentPath != null) {
+                    pathField.positionCaret(currentPath.length());
+                }
             }
         });
     }
@@ -629,6 +660,9 @@ public class SftpBrowserWidget extends VBox {
                         fileTable.getFocusModel().focus(-1);
                     }
                     pathField.setText(currentPath);
+                    if (currentPath != null) {
+                        pathField.positionCaret(currentPath.length());
+                    }
 
                     List<SftpClient.DirEntry> entryList = new ArrayList<>();
                     for (SftpClient.DirEntry entry : entries) {
