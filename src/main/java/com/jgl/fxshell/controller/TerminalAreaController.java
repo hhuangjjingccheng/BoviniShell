@@ -454,7 +454,10 @@ public class TerminalAreaController {
                 if (lines != currentLines || lineNumbers.getText().isEmpty()) {
                     StringBuilder sb = new StringBuilder();
                     for (int i = 1; i <= lines; i++) {
-                        sb.append(i).append("\n");
+                        sb.append(i);
+                        if (i < lines) {
+                            sb.append("\n");
+                        }
                     }
                     
                     javafx.scene.control.ScrollPane sp1 = (javafx.scene.control.ScrollPane) textArea.lookup(".scroll-pane");
