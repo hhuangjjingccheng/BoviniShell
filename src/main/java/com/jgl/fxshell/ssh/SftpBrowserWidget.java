@@ -628,20 +628,28 @@ public class SftpBrowserWidget extends VBox {
                 com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask(I18nUtils.getString(I18nKeys.SFTP_UPLOAD_FILE) + "...", totalSize);
                 progressManager.registerTask(task);
                 
-                for (File file : selectedFiles) {
-                    if (task.isCancelled()) break;
-                    try {
+                try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                    java.util.concurrent.Semaphore semaphore = new java.util.concurrent.Semaphore(5);
+                    for (File file : selectedFiles) {
+                        if (task.isCancelled()) break;
+                        
                         if (file.isDirectory()) {
-                            uploadFolderSync(file, currentPath, task);
+                            uploadFolderSync(file, currentPath, task, executor, semaphore);
                         } else {
-                            uploadFileSync(file, currentPath, task);
-                        }
-                    } catch (Exception e) {
-                        if ("Cancelled".equals(e.getMessage())) {
-                            Platform.runLater(() -> log.info("Upload cancelled for: " + file.getName()));
-                            break;
-                        } else {
-                            throw e;
+                            executor.submit(() -> {
+                                try {
+                                    semaphore.acquire();
+                                    try {
+                                        uploadFileSync(file, currentPath, task);
+                                    } finally {
+                                        semaphore.release();
+                                    }
+                                } catch (Exception e) {
+                                    if (!"Cancelled".equals(e.getMessage())) {
+                                        Platform.runLater(() -> log.error(e.getMessage()));
+                                    }
+                                }
+                            });
                         }
                     }
                 }
@@ -702,8 +710,9 @@ public class SftpBrowserWidget extends VBox {
         Platform.runLater(() -> parentTask.getSubTasks().add(task));
 
         String remotePath = remoteDir + "/" + localFile.getName();
-        try (InputStream in = new FileInputStream(localFile);
-             OutputStream out = sftpClient.write(remotePath)) {
+        try (SftpClient localSftpClient = sshService.createSftpClient();
+             InputStream in = new FileInputStream(localFile);
+             OutputStream out = localSftpClient.write(remotePath)) {
             byte[] buffer = new byte[8192];
             int read;
             while ((read = in.read(buffer)) != -1) {
@@ -1111,7 +1120,7 @@ public class SftpBrowserWidget extends VBox {
     
     /**
      * 执行 uploadFolderSync 相关的操作逻辑。*/
-    private void uploadFolderSync(File localFolder, String remoteBaseDir, com.jgl.fxshell.core.progress.ProgressTask task) throws Exception {
+    private void uploadFolderSync(File localFolder, String remoteBaseDir, com.jgl.fxshell.core.progress.ProgressTask task, java.util.concurrent.ExecutorService executor, java.util.concurrent.Semaphore semaphore) throws Exception {
         if (task.isCancelled()) throw new RuntimeException("Cancelled");
         String newRemoteDir = remoteBaseDir + "/" + localFolder.getName();
         try {
@@ -1122,9 +1131,22 @@ public class SftpBrowserWidget extends VBox {
         if (children != null) {
             for (File child : children) {
                 if (child.isDirectory()) {
-                    uploadFolderSync(child, newRemoteDir, task);
+                    uploadFolderSync(child, newRemoteDir, task, executor, semaphore);
                 } else {
-                    uploadFileSync(child, newRemoteDir, task);
+                    executor.submit(() -> {
+                        try {
+                            semaphore.acquire();
+                            try {
+                                uploadFileSync(child, newRemoteDir, task);
+                            } finally {
+                                semaphore.release();
+                            }
+                        } catch (Exception e) {
+                            if (!"Cancelled".equals(e.getMessage())) {
+                                Platform.runLater(() -> log.error(e.getMessage()));
+                            }
+                        }
+                    });
                 }
             }
         }
