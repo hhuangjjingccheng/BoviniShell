@@ -14,9 +14,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.StackPane;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
@@ -43,7 +40,7 @@ public class FarRightBarController {
     @FXML private ToggleButton noticeBtn;
     @FXML private ToggleButton systemInfoBtn;
 
-    private Circle noticeRedDot;
+    private SvgUtils.SvgIconData noticeIconData;
 
     /**
      * 初始化控制器。
@@ -62,25 +59,18 @@ public class FarRightBarController {
         }
 
         if (noticeBtn != null) {
-            SvgUtils.SvgIconData noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
+            noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
             Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
             
-            noticeRedDot = new Circle(4, Color.web("#f44336"));
-            noticeRedDot.setManaged(false);
-            noticeRedDot.setTranslateX(7);
-            noticeRedDot.setTranslateY(-7);
-            noticeRedDot.setVisible(false);
-            
-            StackPane stack = new StackPane(noticeIcon, noticeRedDot);
-            
-            noticeBtn.setGraphic(stack);
+            noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
             noticeBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 if (newVal) {
-                    noticeRedDot.setVisible(false);
+                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
+                    noticeBtn.setGraphic(readIcon);
                 }
             });
         }
@@ -122,8 +112,11 @@ public class FarRightBarController {
     
     @Subscribe
     public void onNewNotification(NewNotificationEvent event) {
-        if (noticeRedDot != null && !noticeBtn.isSelected()) {
-            Platform.runLater(() -> noticeRedDot.setVisible(true));
+        if (noticeBtn != null && !noticeBtn.isSelected()) {
+            Platform.runLater(() -> {
+                Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FF0000", 22);
+                noticeBtn.setGraphic(unreadIcon);
+            });
         }
     }
 }
