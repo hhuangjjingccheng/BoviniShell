@@ -15,7 +15,7 @@
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.FarLeftBarController"
       style="-fx-background-color: transparent;" spacing="8">
     <padding>
-        <Insets top="5" bottom="8"/>
+        <Insets top="5" bottom="0"/>
     </padding>
 
     <!-- 文件夹资源管理器开关图标 -->
@@ -36,9 +36,5 @@
     <Region VBox.vgrow="ALWAYS" />
 
     <!-- 底部：脚本管理/其他功能 -->
-    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor">
-        <VBox.margin>
-            <Insets bottom="16"/>
-        </VBox.margin>
-    </ToggleButton>
+    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor" />
 </VBox>
