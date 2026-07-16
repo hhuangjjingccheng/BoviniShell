@@ -16,6 +16,9 @@ public class ProgressTask {
     
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private Runnable onCancelAction;
+    
+    private final javafx.collections.ObservableList<ProgressTask> subTasks = javafx.collections.FXCollections.observableArrayList();
+    private ProgressTask parentTask;
 
     public enum TaskStatus {
         RUNNING, DONE, FAILED, CANCELLED
@@ -28,6 +31,10 @@ public class ProgressTask {
     }
 
     public String getTaskId() { return taskId; }
+    
+    public javafx.collections.ObservableList<ProgressTask> getSubTasks() { return subTasks; }
+    public void setParentTask(ProgressTask parent) { this.parentTask = parent; }
+    public ProgressTask getParentTask() { return parentTask; }
     
     public String getTitle() { return title.get(); }
     public StringProperty titleProperty() { return title; }
@@ -61,6 +68,9 @@ public class ProgressTask {
                 currentBytes.set(newTotal);
                 progress.set((double) newTotal / totalBytes.get());
             });
+        }
+        if (parentTask != null) {
+            parentTask.addProgress(bytesAdded);
         }
     }
 

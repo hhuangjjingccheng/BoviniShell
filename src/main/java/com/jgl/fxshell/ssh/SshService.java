@@ -42,6 +42,10 @@ public class SshService {
         // 设置服务器密钥校验器：自动接受所有未知的服务器指纹（模拟终端中输入 yes 的行为）
         // 这一步对于防止后台线程超时阻塞至关重要。
         client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+        // 禁用默认的密钥提供者（不读取 ~/.ssh/id_rsa 等本地密钥，避免不选择密钥登录时报错）
+        client.setKeyIdentityProvider(org.apache.sshd.common.keyprovider.KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
+        // 禁用默认的 HostConfig 解析（不读取 ~/.ssh/config）
+        client.setHostConfigEntryResolver(org.apache.sshd.client.config.hosts.HostConfigEntryResolver.EMPTY);
         client.start();
     }
 

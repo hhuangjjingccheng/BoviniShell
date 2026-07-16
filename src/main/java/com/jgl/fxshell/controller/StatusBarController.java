@@ -72,26 +72,59 @@ public class StatusBarController {
             progressPopup = new Popup();
             progressPopup.setAutoHide(true);
             
-            VBox content = new VBox(10);
-            content.setStyle("-fx-background-color: #2b2d30; -fx-padding: 10; -fx-border-color: #3b3d40; -fx-border-radius: 4; -fx-background-radius: 4;");
-            content.setPrefWidth(300);
-            content.setMaxHeight(300);
+            VBox popupRoot = new VBox(5);
+            popupRoot.setStyle("-fx-background-color: #2b2d30; -fx-padding: 10; -fx-border-color: #3b3d40; -fx-border-radius: 4; -fx-background-radius: 4;");
+            popupRoot.setPrefWidth(300);
+            popupRoot.setMaxHeight(300);
+
+            HBox headerBox = new HBox();
+            headerBox.setAlignment(Pos.CENTER_LEFT);
+            Label closeBtn = new Label();
+            Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
+            closeBtn.setGraphic(closeIcon);
+            closeBtn.getStyleClass().add("custom-tab-close-btn");
+            closeBtn.setCursor(javafx.scene.Cursor.HAND);
+            closeBtn.setOnMouseClicked(e -> progressPopup.hide());
+            headerBox.getChildren().add(closeBtn);
             
+            VBox content = new VBox(10);
             ScrollPane scrollPane = new ScrollPane(content);
             scrollPane.setFitToWidth(true);
             scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
             
-            ProgressManager.getInstance().getActiveTasks().addListener((ListChangeListener<ProgressTask>) c -> updatePopupContent(content));
+            javafx.scene.layout.VBox.setVgrow(scrollPane, javafx.scene.layout.Priority.ALWAYS);
+            popupRoot.getChildren().addAll(headerBox, scrollPane);
+            
+            ProgressManager.getInstance().getActiveTasks().addListener((ListChangeListener<ProgressTask>) c -> {
+                while (c.next()) {
+                    if (c.wasAdded()) {
+                        for (ProgressTask pt : c.getAddedSubList()) {
+                            pt.getSubTasks().addListener((ListChangeListener<ProgressTask>) subC -> updatePopupContent(content));
+                        }
+                    }
+                }
+                updatePopupContent(content);
+            });
+            
+            for (ProgressTask pt : ProgressManager.getInstance().getActiveTasks()) {
+                pt.getSubTasks().addListener((ListChangeListener<ProgressTask>) subC -> updatePopupContent(content));
+            }
             
             updatePopupContent(content);
             
-            progressPopup.getContent().add(scrollPane);
+            progressPopup.getContent().add(popupRoot);
         }
         
         if (!progressPopup.isShowing()) {
-            javafx.geometry.Point2D point = progressContainer.localToScreen(0, 0);
-            progressPopup.show(progressContainer.getScene().getWindow(), point.getX() - 200, point.getY() - 100);
-            updatePopupContent((VBox) ((ScrollPane) progressPopup.getContent().get(0)).getContent());
+            javafx.scene.Node root = progressContainer.getParent();
+            javafx.geometry.Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
+            double popupX = rootBounds.getMaxX() - 300; // Popup width is 300
+            double popupY = rootBounds.getMinY() - 300; // Show above status bar
+            progressPopup.show(progressContainer.getScene().getWindow(), popupX, popupY);
+            
+            VBox popupRoot = (VBox) progressPopup.getContent().get(0);
+            ScrollPane scrollPane = (ScrollPane) popupRoot.getChildren().get(1);
+            updatePopupContent((VBox) scrollPane.getContent());
         } else {
             progressPopup.hide();
         }
@@ -108,38 +141,53 @@ public class StatusBarController {
             }
             
             for (ProgressTask task : ProgressManager.getInstance().getActiveTasks()) {
-                HBox taskBox = new HBox(8);
-                taskBox.setAlignment(Pos.CENTER_LEFT);
-                
-                VBox infoBox = new VBox(4);
-                Label titleLabel = new Label();
-                titleLabel.textProperty().bind(task.titleProperty());
-                titleLabel.setStyle("-fx-text-fill: #dddddd;");
-                
-                ProgressBar pb = new ProgressBar();
-                pb.progressProperty().bind(task.progressProperty());
-                pb.setPrefWidth(240);
-                pb.getStyleClass().add("status-progress-bar");
-                
-                infoBox.getChildren().addAll(titleLabel, pb);
-                
-                Label statusLabel = new Label();
-                statusLabel.setStyle("-fx-text-fill: #999999; -fx-font-size: 10px;");
-                statusLabel.textProperty().bind(Bindings.createStringBinding(() -> {
-                    return task.getStatus().name();
-                }, task.statusProperty()));
-                
-                Label cancelBtn = new Label();
-                Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0);
-                cancelBtn.setGraphic(cancelIcon);
-                cancelBtn.setCursor(javafx.scene.Cursor.HAND);
-                cancelBtn.setOnMouseClicked(e -> task.cancel());
-                cancelBtn.visibleProperty().bind(Bindings.createBooleanBinding(() -> task.getStatus() == ProgressTask.TaskStatus.RUNNING, task.statusProperty()));
-                
-                taskBox.getChildren().addAll(infoBox, cancelBtn);
-                content.getChildren().add(taskBox);
+                if (task.getSubTasks().isEmpty()) {
+                    content.getChildren().add(createTaskBox(task));
+                } else {
+                    for (ProgressTask subTask : task.getSubTasks()) {
+                        content.getChildren().add(createTaskBox(subTask));
+                    }
+                }
             }
         });
+    }
+
+    private Node createTaskBox(ProgressTask task) {
+        HBox taskBox = new HBox(8);
+        taskBox.setAlignment(Pos.CENTER_LEFT);
+        
+        VBox infoBox = new VBox(4);
+        Label titleLabel = new Label();
+        titleLabel.textProperty().bind(task.titleProperty());
+        titleLabel.setStyle("-fx-text-fill: #dddddd;");
+        
+        ProgressBar pb = new ProgressBar();
+        pb.progressProperty().bind(task.progressProperty());
+        pb.setPrefWidth(240);
+        pb.getStyleClass().add("status-progress-bar");
+        
+        infoBox.getChildren().addAll(titleLabel, pb);
+        
+        Label statusLabel = new Label();
+        statusLabel.setStyle("-fx-text-fill: #999999; -fx-font-size: 10px;");
+        statusLabel.textProperty().bind(Bindings.createStringBinding(() -> {
+            return task.getStatus().name();
+        }, task.statusProperty()));
+                
+        Label cancelBtn = new Label();
+        Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0);
+        cancelBtn.setGraphic(cancelIcon);
+        cancelBtn.setCursor(javafx.scene.Cursor.HAND);
+        cancelBtn.setOnMouseClicked(e -> {
+            task.cancel();
+            if (task.getParentTask() != null) {
+                task.getParentTask().cancel();
+            }
+        });
+        cancelBtn.visibleProperty().bind(Bindings.createBooleanBinding(() -> task.getStatus() == ProgressTask.TaskStatus.RUNNING, task.statusProperty()));
+        
+        taskBox.getChildren().addAll(infoBox, statusLabel, cancelBtn);
+        return taskBox;
     }
 
     @Subscribe
