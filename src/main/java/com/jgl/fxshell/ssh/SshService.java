@@ -4,7 +4,7 @@ import org.slf4j.LoggerFactory;
 
 import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.apache.sshd.sftp.client.SftpClient;
-import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
+// Removed AcceptAllServerKeyVerifier import
 import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
 
 
@@ -40,8 +40,9 @@ public class SshService {
     public SshService() {
         client = SshClient.setUpDefaultClient();
         // 设置服务器密钥校验器：自动接受所有未知的服务器指纹（模拟终端中输入 yes 的行为）
-        // 这一步对于防止后台线程超时阻塞至关重要。
-        client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+        // 这里使用 lambda 表达式直接返回 true，代替 AcceptAllServerKeyVerifier.INSTANCE，
+        // 以消除其自带的 WARN 级别 "presented unverified EC key" 烦人日志。
+        client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
         // 禁用默认的密钥提供者（不读取 ~/.ssh/id_rsa 等本地密钥，避免不选择密钥登录时报错）
         client.setKeyIdentityProvider(org.apache.sshd.common.keyprovider.KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
         // 禁用默认的 HostConfig 解析（不读取 ~/.ssh/config）
