@@ -134,6 +134,9 @@ public class StatusBarController {
         Platform.runLater(() -> {
             content.getChildren().clear();
             if (ProgressManager.getInstance().getActiveTasks().isEmpty()) {
+                if (progressPopup != null && progressPopup.isShowing()) {
+                    progressPopup.hide();
+                }
                 Label emptyLabel = new Label("No active tasks");
                 emptyLabel.setStyle("-fx-text-fill: #999999;");
                 content.getChildren().add(emptyLabel);

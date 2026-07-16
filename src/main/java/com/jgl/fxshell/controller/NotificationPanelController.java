@@ -7,6 +7,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import com.jgl.fxshell.config.NotificationManager;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.NewNotificationEvent;
+import com.google.common.eventbus.Subscribe;
+import javafx.application.Platform;
+import java.util.List;
 
 /**
  * 通知中心面板的控制器，负责动态构建和展示后台发送过来的事件通知。
@@ -22,7 +28,19 @@ public class NotificationPanelController {
     /**
      * 执行 init 相关的操作逻辑。*/
     public void init() {
-        // 如果需要可在此初始化
+        EventBusManager.register(this);
+        List<NotificationItem> history = NotificationManager.getNotifications();
+        // 倒序添加，因为 addNotification 是插在最顶部，这样保证最新的一直在最顶部
+        for (int i = history.size() - 1; i >= 0; i--) {
+            addNotification(history.get(i));
+        }
+    }
+
+    @Subscribe
+    public void onNewNotification(NewNotificationEvent event) {
+        Platform.runLater(() -> {
+            addNotification(event.getItem());
+        });
     }
 
     @FXML
@@ -30,6 +48,7 @@ public class NotificationPanelController {
      * 执行 clearAll 相关的操作逻辑。*/
     protected void clearAll() {
         notificationList.getChildren().clear();
+        NotificationManager.clearAll();
     }
 
     /**

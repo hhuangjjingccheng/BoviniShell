@@ -28,11 +28,15 @@ public class NotificationItem {
     /**
      * 表示 action 的字段。
      */
-    private Runnable action;
+    private transient Runnable action;
     /**
      * 表示 type 的字段。
      */
     private NotificationType type;
+
+    public NotificationItem() {
+        // Default constructor for Gson
+    }
 
     /**
      * 构造一个新的 NotificationItem 实例。*/
@@ -74,7 +78,10 @@ public class NotificationItem {
      * 获取 Type 的值。*/
     public NotificationType getType() { return type; }
 
+    public void setTitle(String title) { this.title = title; }
     public void setSubtitle(String subtitle) { this.subtitle = subtitle; }
+    public void setTime(String time) { this.time = time; }
     public void setActionText(String actionText) { this.actionText = actionText; }
     public void setAction(Runnable action) { this.action = action; }
+    public void setType(NotificationType type) { this.type = type; }
 }

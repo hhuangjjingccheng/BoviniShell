@@ -501,11 +501,18 @@ public class SftpBrowserWidget extends VBox {
                             
                             if (!task.isCancelled()) {
                                 task.complete();
-                                Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath()));
+                                String names = selectedItems.stream().map(org.apache.sshd.sftp.client.SftpClient.DirEntry::getFilename).collect(java.util.stream.Collectors.joining(", "));
+                                Platform.runLater(() -> {
+                                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath());
+                                    com.jgl.fxshell.config.NotificationManager.addInfo("Download Success", "Downloaded: " + names + " to " + dir.getName());
+                                });
                             }
                         } catch (Exception ex) {
                             if (!"Cancelled".equals(ex.getMessage())) {
-                                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage()));
+                                Platform.runLater(() -> {
+                                    log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage());
+                                    com.jgl.fxshell.config.NotificationManager.addError("Download Failed", ex.getMessage());
+                                });
                             }
                         }
                     });
@@ -561,9 +568,15 @@ public class SftpBrowserWidget extends VBox {
                                 } else {
                                     sftpClient.remove(targetPath);
                                 }
-                                Platform.runLater(this::refresh);
+                                Platform.runLater(() -> {
+                                    this.refresh();
+                                    com.jgl.fxshell.config.NotificationManager.addInfo("Delete Success", "Deleted: " + filename);
+                                });
                             } catch (Exception ex) {
-                                Platform.runLater(() -> log.error("Delete failed: " + ex.getMessage()));
+                                Platform.runLater(() -> {
+                                    log.error("Delete failed: " + ex.getMessage());
+                                    com.jgl.fxshell.config.NotificationManager.addError("Delete Failed", ex.getMessage());
+                                });
                             }
                         });
                     }
@@ -655,10 +668,15 @@ public class SftpBrowserWidget extends VBox {
                 }
                 if (!task.isCancelled()) {
                     task.complete();
+                    String names = selectedFiles.stream().map(File::getName).collect(java.util.stream.Collectors.joining(", "));
+                    Platform.runLater(() -> com.jgl.fxshell.config.NotificationManager.addInfo("Upload Success", "Uploaded: " + names));
                 }
                 Platform.runLater(this::refresh);
             } catch (Exception e) {
-                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage()));
+                Platform.runLater(() -> {
+                    log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage());
+                    com.jgl.fxshell.config.NotificationManager.addError("Upload Failed", e.getMessage());
+                });
             }
         });
     }
@@ -1266,11 +1284,18 @@ public class SftpBrowserWidget extends VBox {
                 
                 if (!task.isCancelled()) {
                     task.complete();
-                    Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
+                    String names = selectedItems.stream().map(org.apache.sshd.sftp.client.SftpClient.DirEntry::getFilename).collect(java.util.stream.Collectors.joining(", "));
+                    Platform.runLater(() -> {
+                        log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
+                        com.jgl.fxshell.config.NotificationManager.addInfo("Download Success", "Downloaded: " + names + " to FXDownload");
+                    });
                 }
             } catch (Exception e) {
                 if (!"Cancelled".equals(e.getMessage())) {
-                    Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                    Platform.runLater(() -> {
+                        log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage());
+                        com.jgl.fxshell.config.NotificationManager.addError("Download Failed", e.getMessage());
+                    });
                 }
             }
         });
