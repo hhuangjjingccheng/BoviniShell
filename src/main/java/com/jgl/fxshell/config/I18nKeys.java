@@ -177,6 +177,10 @@ public interface I18nKeys {
     String SFTP_LIST_PARENT_DIR_PREFIX = "sftp.list.parent_dir_prefix";
     String SFTP_LIST_PARENT_DIR_SUFFIX = "sftp.list.parent_dir_suffix";
     String SFTP_MENU_DOWNLOAD = "sftp.menu.download";
+    String SFTP_MENU_DELETE = "sftp.menu.delete";
+    String SFTP_DIALOG_DELETE_TITLE = "sftp.dialog.delete.title";
+    String SFTP_DIALOG_DELETE_HEADER = "sftp.dialog.delete.header";
+    String SFTP_DIALOG_DELETE_CONTENT = "sftp.dialog.delete.content";
     String SFTP_MENU_EDIT = "sftp.menu.edit";
     String SFTP_MENU_NEW_FILE = "sftp.menu.new_file";
     String SFTP_MENU_NEW_FOLDER = "sftp.menu.new_folder";

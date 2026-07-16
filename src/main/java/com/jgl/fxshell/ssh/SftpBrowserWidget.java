@@ -120,6 +120,7 @@ public class SftpBrowserWidget extends VBox {
     @FXML private MenuItem downloadItem;
     @FXML private MenuItem editItem;
     @FXML private MenuItem renameItem;
+    @FXML private MenuItem deleteItem;
     @FXML private MenuItem permissionItem;
 
 
@@ -301,7 +302,7 @@ public class SftpBrowserWidget extends VBox {
                             loadDirectory(currentPath + separator + selected.getFilename());
                         } else {
                             // 试图读取文件编辑
-                            requestEdit(selected.getFilename());
+                            requestEdit(selected);
                         }
                     }
                 }
@@ -399,10 +400,7 @@ public class SftpBrowserWidget extends VBox {
             boolean success = false;
             if (db.hasFiles()) {
                 success = true;
-                // 遍历拖入的每一个本地文件并进行上传处理
-                for (File file : db.getFiles()) {
-                    uploadFile(file);
-                }
+                handleUpload(db.getFiles());
             }
             event.setDropCompleted(success);
             event.consume();
@@ -423,6 +421,7 @@ public class SftpBrowserWidget extends VBox {
             downloadItem.setVisible(hasSelection);
             editItem.setVisible(hasSelection && !selected.getAttributes().isDirectory());
             renameItem.setVisible(hasSelection);
+            deleteItem.setVisible(hasSelection);
             permissionItem.setVisible(hasSelection);
             
             menuSeparator.setVisible(hasSelection);
@@ -454,18 +453,34 @@ public class SftpBrowserWidget extends VBox {
                 chooser.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_SAVE_DIR));
                 File dir = chooser.showDialog(this.getScene().getWindow());
                 if (dir != null) {
+                    com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
                     sftpExecutor.execute(() -> {
                         try {
                             for (SftpClient.DirEntry entry : selectedItems) {
-                                if (entry.getAttributes().isDirectory()) {
-                                    downloadFolderSync(entry.getFilename(), currentPath, dir);
-                                } else {
-                                    downloadFileSync(entry.getFilename(), currentPath, dir);
+                                long size = entry.getAttributes().isDirectory() ? 0 : entry.getAttributes().getSize();
+                                com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask("Downloading " + entry.getFilename(), size);
+                                progressManager.registerTask(task);
+                                try {
+                                    if (entry.getAttributes().isDirectory()) {
+                                        downloadFolderSync(entry.getFilename(), currentPath, dir, task);
+                                    } else {
+                                        downloadFileSync(entry.getFilename(), currentPath, dir, task);
+                                    }
+                                    task.complete();
+                                } catch (Exception ex2) {
+                                    task.fail();
+                                    if ("Cancelled".equals(ex2.getMessage())) {
+                                        Platform.runLater(() -> log.info("Download cancelled for: " + entry.getFilename()));
+                                    } else {
+                                        throw ex2;
+                                    }
                                 }
                             }
                             Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath()));
                         } catch (Exception ex) {
-                            Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage()));
+                            if (!"Cancelled".equals(ex.getMessage())) {
+                                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage()));
+                            }
                         }
                     });
                 }
@@ -476,7 +491,7 @@ public class SftpBrowserWidget extends VBox {
         editItem.setOnAction(e -> {
             SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
             if (selected != null && !selected.getAttributes().isDirectory()) {
-                requestEdit(selected.getFilename());
+                requestEdit(selected);
             }
         });
 
@@ -490,6 +505,43 @@ public class SftpBrowserWidget extends VBox {
                 dialog.setHeaderText(null);
                 dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_RENAME));
                 dialog.showAndWait().ifPresent(newName -> renameFile(selected.getFilename(), newName));
+            }
+        });
+
+        // 删除操作
+        deleteItem.setOnAction(e -> {
+            SftpClient.DirEntry selected = fileTable.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                String filename = selected.getFilename();
+                boolean isDir = selected.getAttributes().isDirectory();
+                String tempPath = currentPath + (currentPath.endsWith("/") ? "" : "/") + filename;
+                if (currentPath.equals("/")) {
+                    tempPath = "/" + filename;
+                }
+                final String targetPath = tempPath;
+                String cmd = isDir ? ("rm -rf \"" + targetPath + "\"") : ("rm \"" + targetPath + "\"");
+                
+                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+                confirm.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_TITLE));
+                confirm.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_HEADER));
+                confirm.setContentText(String.format(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_CONTENT), cmd));
+                
+                confirm.showAndWait().ifPresent(response -> {
+                    if (response == ButtonType.OK) {
+                        sftpExecutor.execute(() -> {
+                            try {
+                                if (isDir) {
+                                    deleteFolderRecursive(targetPath);
+                                } else {
+                                    sftpClient.remove(targetPath);
+                                }
+                                Platform.runLater(this::refresh);
+                            } catch (Exception ex) {
+                                Platform.runLater(() -> log.error("Delete failed: " + ex.getMessage()));
+                            }
+                        });
+                    }
+                });
             }
         });
 
@@ -532,56 +584,77 @@ public class SftpBrowserWidget extends VBox {
 
     }
 
-        // 监听 pathField 文本变化，实时更新底部的面包屑导航
-    // 核心业务与网络 IO 方法
-    // 【重要安全提示】：涉及远端网络 I/O 的操作一律采用新建 Thread 后台运行，
-    // 以防止阻塞 JavaFX 的 UI 渲染主线程。操作完成后如需修改 UI，必须包装在 Platform.runLater 中。
-    // =========================================================================
+    private void handleUpload(List<File> selectedFiles) {
+        if (selectedFiles == null || selectedFiles.isEmpty()) return;
 
-    /**
-     * 上传本地文件到远端当前目录。
-     * @param localFile 要上传的本地实体文件对象
-     */
-    private void uploadFile(File localFile) {
-        if (sftpClient == null) return;
-        String remotePath = currentPath + "/" + localFile.getName();
+        com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
+        
         sftpExecutor.execute(() -> {
-            try (InputStream in = new FileInputStream(localFile);
-                 OutputStream out = sftpClient.write(remotePath)) {
-                byte[] buffer = new byte[8192]; // 8K 缓冲区上传提速
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
+            try {
+                for (File file : selectedFiles) {
+                    long totalBytes = file.length();
+                    if (file.isDirectory()) {
+                        totalBytes = calculateLocalFolderSize(file);
+                    }
+                    
+                    com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask("Uploading " + file.getName(), totalBytes);
+                    progressManager.registerTask(task);
+                    
+                    try {
+                        if (file.isDirectory()) {
+                            uploadFolderSync(file, currentPath, task);
+                        } else {
+                            uploadFileSync(file, currentPath, task);
+                        }
+                        task.complete();
+                    } catch (Exception e) {
+                        task.fail();
+                        if ("Cancelled".equals(e.getMessage())) {
+                            Platform.runLater(() -> log.info("Upload cancelled for: " + file.getName()));
+                        } else {
+                            throw e;
+                        }
+                    }
                 }
-                Platform.runLater(() -> loadDirectory(currentPath)); 
+                Platform.runLater(this::refresh);
             } catch (Exception e) {
                 Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage()));
             }
         });
     }
 
-    /**
-     * 从远端当前目录下下载文件到本地目录。
-     * @param filename 远端源文件名
-     * @param localDir 保存的本地目标文件夹
-     */
-    private void downloadFile(String filename, File localDir) {
-        if (sftpClient == null) return;
-        String remotePath = currentPath + "/" + filename;
-        File localFile = new File(localDir, filename);
-        sftpExecutor.execute(() -> {
-            try (InputStream in = sftpClient.read(remotePath);
-                 OutputStream out = new FileOutputStream(localFile)) {
-                byte[] buffer = new byte[8192]; // 8K 缓冲下载
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
+    private long calculateLocalFolderSize(File directory) {
+        long length = 0;
+        File[] files = directory.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (file.isFile()) {
+                    length += file.length();
+                } else {
+                    length += calculateLocalFolderSize(file);
                 }
-                Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS) + localFile.getAbsolutePath()));
-            } catch (Exception e) {
-                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAILED) + e.getMessage()));
             }
-        });
+        }
+        return length;
+    }
+
+    /**
+     * 上传本地文件到远端当前目录。
+     * @param localFile 要上传的本地实体文件对象
+     */
+    private void uploadFileSync(File localFile, String remoteDir, com.jgl.fxshell.core.progress.ProgressTask task) throws Exception {
+        if (task.isCancelled()) throw new RuntimeException("Cancelled");
+        String remotePath = remoteDir + "/" + localFile.getName();
+        try (InputStream in = new FileInputStream(localFile);
+             OutputStream out = sftpClient.write(remotePath)) {
+            byte[] buffer = new byte[8192]; // 8K 缓冲区上传提速
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                if (task.isCancelled()) throw new RuntimeException("Cancelled");
+                out.write(buffer, 0, read);
+                task.addProgress(read);
+            }
+        }
     }
 
     /**
@@ -589,22 +662,32 @@ public class SftpBrowserWidget extends VBox {
      * 编辑结束后依靠闭包里的 saveFn 再将内容刷回远端。
      * @param filename 需读取的远端文件名
      */
-    private void requestEdit(String filename) {
+    private void requestEdit(SftpClient.DirEntry selected) {
         if (sftpClient == null) return;
+        String filename = selected.getFilename();
         String remotePath = currentPath + "/" + filename;
+        long totalBytes = selected.getAttributes().getSize();
+        
+        com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
+        com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask("Loading " + filename, totalBytes);
+        progressManager.registerTask(task);
+        
         sftpExecutor.execute(() -> {
             try (InputStream in = sftpClient.read(remotePath)) {
                 ByteArrayOutputStream buffer = new ByteArrayOutputStream();
                 int nRead;
                 byte[] data = new byte[8192];
                 while ((nRead = in.read(data, 0, data.length)) != -1) {
+                    if (task.isCancelled()) throw new RuntimeException("Cancelled");
                     buffer.write(data, 0, nRead);
+                    task.addProgress(nRead);
                 }
                 buffer.flush();
                 // 暂时强制使用 UTF-8 进行文件文本解析
                 String content = new String(buffer.toByteArray(), "UTF-8");
                 log.info("SftpBrowserWidget requestEdit: read file {} size: {} bytes", filename, content.length());
 
+                task.complete();
                 Platform.runLater(() -> {
                     if (editCallback != null) {
                         editCallback.onEditRequested(filename, content, newContent -> {
@@ -613,7 +696,10 @@ public class SftpBrowserWidget extends VBox {
                     }
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_READ_FAILED) + e.getMessage()));
+                task.fail();
+                if (!"Cancelled".equals(e.getMessage())) {
+                    Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_READ_FAILED) + e.getMessage()));
+                }
             }
         });
     }
@@ -625,15 +711,40 @@ public class SftpBrowserWidget extends VBox {
      */
     private java.util.concurrent.CompletableFuture<Void> saveFile(String remotePath, String content) {
         java.util.concurrent.CompletableFuture<Void> future = new java.util.concurrent.CompletableFuture<>();
+        
+        String filename = remotePath.substring(remotePath.lastIndexOf('/') + 1);
+        byte[] contentBytes;
+        try {
+            contentBytes = content.getBytes("UTF-8");
+        } catch (Exception e) {
+            future.completeExceptionally(e);
+            return future;
+        }
+        
+        com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
+        com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask("Saving " + filename, contentBytes.length);
+        progressManager.registerTask(task);
+        
         sftpExecutor.execute(() -> {
             try (OutputStream out = sftpClient.write(remotePath)) {
-                out.write(content.getBytes("UTF-8"));
+                // Chunk the write to show progress
+                int offset = 0;
+                int chunkSize = 8192;
+                while (offset < contentBytes.length) {
+                    if (task.isCancelled()) throw new RuntimeException("Cancelled");
+                    int length = Math.min(chunkSize, contentBytes.length - offset);
+                    out.write(contentBytes, offset, length);
+                    offset += length;
+                    task.addProgress(length);
+                }
                 out.flush();
+                task.complete();
                 Platform.runLater(() -> {
                     log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath);
                     future.complete(null);
                 });
             } catch (Exception e) {
+                task.fail();
                 Platform.runLater(() -> {
                     future.completeExceptionally(e);
                 });
@@ -716,6 +827,33 @@ public class SftpBrowserWidget extends VBox {
                 Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
             }
         });
+    }
+
+    /**
+     * 递归删除远端文件夹。
+     * @param remotePath 目标路径
+     * @throws Exception 若删除失败
+     */
+    private void deleteFolderRecursive(String remotePath) throws Exception {
+        Iterable<SftpClient.DirEntry> entries = sftpClient.readDir(remotePath);
+        for (SftpClient.DirEntry entry : entries) {
+            String childName = entry.getFilename();
+            if (".".equals(childName) || "..".equals(childName)) {
+                continue;
+            }
+            String childPath = remotePath + "/" + childName;
+            if (entry.getAttributes().isDirectory()) {
+                deleteFolderRecursive(childPath);
+            } else {
+                sftpClient.remove(childPath);
+            }
+        }
+        try {
+            sftpClient.rmdir(remotePath); 
+        } catch (Exception e) {
+            log.warn("Failed to rmdir {}, falling back to remove: {}", remotePath, e.getMessage());
+            sftpClient.remove(remotePath);
+        }
     }
 
     /**
@@ -890,9 +1028,7 @@ public class SftpBrowserWidget extends VBox {
             FileChooser fc = new FileChooser();
             List<File> files = fc.showOpenMultipleDialog(this.getScene().getWindow());
             if (files != null) {
-                for (File file : files) {
-                    uploadFile(file);
-                }
+                handleUpload(files);
             }
         });
         
@@ -901,7 +1037,7 @@ public class SftpBrowserWidget extends VBox {
             DirectoryChooser dc = new DirectoryChooser();
             File dir = dc.showDialog(this.getScene().getWindow());
             if (dir != null) {
-                uploadFolder(dir, currentPath);
+                handleUpload(java.util.Collections.singletonList(dir));
             }
         });
         
@@ -910,54 +1046,27 @@ public class SftpBrowserWidget extends VBox {
     }
     
     /**
-     * 执行 uploadFolder 相关的操作逻辑。*/
-    private void uploadFolder(File localDir, String remoteBaseDir) {
-        if (sftpClient == null) return;
-        sftpExecutor.execute(() -> {
-            try {
-                uploadFolderSync(localDir, remoteBaseDir);
-                if (remoteBaseDir.equals(currentPath)) {
-                    Platform.runLater(() -> loadDirectory(currentPath));
-                }
-            } catch (Exception e) {
-                Platform.runLater(() -> log.error("Upload folder failed: " + e.getMessage()));
-            }
-        });
-    }
-    
-    /**
      * 执行 uploadFolderSync 相关的操作逻辑。*/
-    private void uploadFolderSync(File localDir, String remoteBaseDir) throws Exception {
-        String newRemoteDir = remoteBaseDir + "/" + localDir.getName();
+    private void uploadFolderSync(File localFolder, String remoteBaseDir, com.jgl.fxshell.core.progress.ProgressTask task) throws Exception {
+        if (task.isCancelled()) throw new RuntimeException("Cancelled");
+        String newRemoteDir = remoteBaseDir + "/" + localFolder.getName();
         try {
             sftpClient.mkdir(newRemoteDir);
         } catch (Exception ignored) {} // 如果已存在则忽略
         
-        File[] children = localDir.listFiles();
+        File[] children = localFolder.listFiles();
         if (children != null) {
             for (File child : children) {
                 if (child.isDirectory()) {
-                    uploadFolderSync(child, newRemoteDir);
+                    uploadFolderSync(child, newRemoteDir, task);
                 } else {
-                    uploadFileSync(child, newRemoteDir);
+                    uploadFileSync(child, newRemoteDir, task);
                 }
             }
         }
     }
     
-    /**
-     * 执行 uploadFileSync 相关的操作逻辑。*/
-    private void uploadFileSync(File localFile, String remoteDir) throws Exception {
-        String remotePath = remoteDir + "/" + localFile.getName();
-        try (InputStream in = new FileInputStream(localFile);
-             OutputStream out = sftpClient.write(remotePath)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                out.write(buffer, 0, read);
-            }
-        }
-    }
+
     
     /**
      * 将当前表格中选中的远程文件/文件夹下载至本地操作系统的桌面路径。
@@ -998,12 +1107,20 @@ public class SftpBrowserWidget extends VBox {
             final String finalFolderName = folderName;
             final String finalRemoteBaseDir = remoteBaseDir;
             
+            com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
+            com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask("Downloading " + finalFolderName, 0); // Indeterminate for remote folders
+            progressManager.registerTask(task);
+            
             sftpExecutor.execute(() -> {
                 try {
-                    downloadFolderSync(finalFolderName, finalRemoteBaseDir, downloadDir);
+                    downloadFolderSync(finalFolderName, finalRemoteBaseDir, downloadDir, task);
+                    task.complete();
                     Platform.runLater(() -> log.info(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
                 } catch (Exception e) {
-                    Platform.runLater(() -> log.error(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                    task.fail();
+                    if (!"Cancelled".equals(e.getMessage())) {
+                        Platform.runLater(() -> log.error(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                    }
                 }
             });
             return;
@@ -1015,25 +1132,42 @@ public class SftpBrowserWidget extends VBox {
             downloadDir.mkdirs();
         }
 
+        com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
         sftpExecutor.execute(() -> {
             try {
                 for (SftpClient.DirEntry entry : selectedItems) {
-                    if (entry.getAttributes().isDirectory()) {
-                        downloadFolderSync(entry.getFilename(), currentPath, downloadDir);
-                    } else {
-                        downloadFileSync(entry.getFilename(), currentPath, downloadDir);
+                    long size = entry.getAttributes().isDirectory() ? 0 : entry.getAttributes().getSize();
+                    com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask("Downloading " + entry.getFilename(), size);
+                    progressManager.registerTask(task);
+                    try {
+                        if (entry.getAttributes().isDirectory()) {
+                            downloadFolderSync(entry.getFilename(), currentPath, downloadDir, task);
+                        } else {
+                            downloadFileSync(entry.getFilename(), currentPath, downloadDir, task);
+                        }
+                        task.complete();
+                    } catch (Exception e) {
+                        task.fail();
+                        if ("Cancelled".equals(e.getMessage())) {
+                            Platform.runLater(() -> log.info("Download cancelled for: " + entry.getFilename()));
+                        } else {
+                            throw e;
+                        }
                     }
                 }
                 Platform.runLater(() -> log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
             } catch (Exception e) {
-                Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                if (!"Cancelled".equals(e.getMessage())) {
+                    Platform.runLater(() -> log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                }
             }
         });
     }
 
     /**
      * 执行 downloadFolderSync 相关的操作逻辑。*/
-    private void downloadFolderSync(String folderName, String remoteBaseDir, File localBaseDir) throws Exception {
+    private void downloadFolderSync(String folderName, String remoteBaseDir, File localBaseDir, com.jgl.fxshell.core.progress.ProgressTask task) throws Exception {
+        if (task.isCancelled()) throw new RuntimeException("Cancelled");
         String remotePath = remoteBaseDir + "/" + folderName;
         File localDir = new File(localBaseDir, folderName);
         if (!localDir.exists()) {
@@ -1045,16 +1179,17 @@ public class SftpBrowserWidget extends VBox {
             if (".".equals(childName) || "..".equals(childName)) continue;
             
             if (child.getAttributes().isDirectory()) {
-                downloadFolderSync(childName, remotePath, localDir);
+                downloadFolderSync(childName, remotePath, localDir, task);
             } else {
-                downloadFileSync(childName, remotePath, localDir);
+                downloadFileSync(childName, remotePath, localDir, task);
             }
         }
     }
     
     /**
      * 执行 downloadFileSync 相关的操作逻辑。*/
-    private void downloadFileSync(String filename, String remoteBaseDir, File localBaseDir) throws Exception {
+    private void downloadFileSync(String filename, String remoteBaseDir, File localBaseDir, com.jgl.fxshell.core.progress.ProgressTask task) throws Exception {
+        if (task.isCancelled()) throw new RuntimeException("Cancelled");
         String remotePath = remoteBaseDir + "/" + filename;
         File localFile = new File(localBaseDir, filename);
         try (InputStream in = sftpClient.read(remotePath);
@@ -1062,7 +1197,9 @@ public class SftpBrowserWidget extends VBox {
             byte[] buffer = new byte[8192];
             int read;
             while ((read = in.read(buffer)) != -1) {
+                if (task.isCancelled()) throw new RuntimeException("Cancelled");
                 out.write(buffer, 0, read);
+                task.addProgress(read);
             }
         }
     }

@@ -42,6 +42,7 @@
                     <MenuItem fx:id="downloadItem" text="%sftp.menu.download"/>
                     <MenuItem fx:id="editItem" text="%sftp.menu.edit"/>
                     <MenuItem fx:id="renameItem" text="%sftp.menu.rename"/>
+                    <MenuItem fx:id="deleteItem" text="%sftp.menu.delete"/>
                     <MenuItem fx:id="permissionItem" text="%sftp.menu.permission"/>
                 </items>
             </ContextMenu>

@@ -5,4 +5,9 @@
     <ScrollPane fx:id="breadcrumbScroll" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;">
         <HBox fx:id="breadcrumbBox" spacing="4" alignment="CENTER_LEFT" />
     </ScrollPane>
+    <javafx.scene.layout.Region HBox.hgrow="ALWAYS"/>
+    <HBox fx:id="progressContainer" alignment="CENTER_RIGHT" spacing="5" visible="false" managed="false" styleClass="status-progress-container">
+        <javafx.scene.control.Label fx:id="progressTitleLabel" style="-fx-text-fill: #999999; -fx-font-size: 11px;" />
+        <javafx.scene.control.ProgressBar fx:id="mainProgressBar" prefWidth="80" prefHeight="4" styleClass="status-progress-bar" />
+    </HBox>
 </HBox>
