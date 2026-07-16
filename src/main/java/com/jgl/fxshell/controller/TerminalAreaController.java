@@ -78,7 +78,12 @@ public class TerminalAreaController {
     /** 监听当前激活标签的文本变化 */
     private final ChangeListener<String> activeTabTextListener = (obs, oldText, newText) -> {
         if (mainController != null && mainController.getFolderTabBarController() != null) {
-            mainController.getFolderTabBarController().updateSubTabName(currentFolder, newText);
+            Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
+            if (activeTab != null) {
+                String srvName = (String) activeTab.getProperties().get("serverName");
+                String folderText = (srvName != null && !srvName.isEmpty()) ? srvName : newText;
+                mainController.getFolderTabBarController().updateSubTabName(currentFolder, folderText);
+            }
         }
     };
 
@@ -166,7 +171,9 @@ public class TerminalAreaController {
                 }
                 
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
-                    mainController.getFolderTabBarController().updateSubTabName(currentFolder, newTab.getText());
+                    String srvName = (String) newTab.getProperties().get("serverName");
+                    String folderText = (srvName != null && !srvName.isEmpty()) ? srvName : newTab.getText();
+                    mainController.getFolderTabBarController().updateSubTabName(currentFolder, folderText);
                 }
             } else {
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
@@ -268,6 +275,15 @@ public class TerminalAreaController {
                 SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
                 
             graphic.getChildren().addAll(iconNode, textLabel);
+        } else if ("editor".equals(tabType)) {
+            String srvName = (String) tab.getProperties().get("serverName");
+            if (srvName != null && !srvName.isEmpty()) {
+                Label serverLabel = new Label(srvName);
+                Node sepIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/mage--tag-minus-fill.svg"), "#7a7a7a", 12.0);
+                graphic.getChildren().addAll(serverLabel, sepIcon, textLabel);
+            } else {
+                graphic.getChildren().add(textLabel);
+            }
         } else {
             graphic.getChildren().add(textLabel);
         }
@@ -395,6 +411,7 @@ public class TerminalAreaController {
         Tab tab = new Tab(config.getName());
         tab.getProperties().put("tabNumber", String.valueOf(count));
         tab.getProperties().put("tabType", "terminal");
+        tab.getProperties().put("serverName", config.getName());
         
         setupTabContextMenu(tab, config, folderName);
         
@@ -417,8 +434,10 @@ public class TerminalAreaController {
         SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
         
         sftpBrowser.setEditCallback((filename, content, saveFn) -> {
-            Tab editorTab = new Tab(I18nUtils.getString(I18nKeys.INDEX_TAB_EDIT_PREFIX) + filename);
+            Tab editorTab = new Tab(filename); // Just the filename as text
             editorTab.getProperties().put("tabType", "editor");
+            editorTab.getProperties().put("serverName", config.getName());
+            
             TextArea textArea = new TextArea(content);
             textArea.getStyleClass().add("editor-area");
             textArea.setWrapText(false);
