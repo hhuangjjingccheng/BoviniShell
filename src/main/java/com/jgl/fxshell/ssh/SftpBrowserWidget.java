@@ -1,9 +1,6 @@
 package com.jgl.fxshell.ssh;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-
-import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.exception.AppException;
 import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.utils.I18nUtils;
@@ -24,6 +21,8 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
 import org.apache.sshd.sftp.client.SftpClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.*;
 import java.net.URL;
@@ -34,8 +33,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import com.jgl.fxshell.config.I18nKeys;
-import java.util.function.Consumer;
 
 /**
  * SFTP 文件浏览器 UI 组件（FXML 版本）。
@@ -311,7 +308,7 @@ public class SftpBrowserWidget extends VBox {
 
         // ======================= 2. 绑定核心按钮与输入框事件 =======================
         
-        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#555555", 14.0));
+        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#555555", 18));
         
         pathField.setOnAction(e -> {
             String newPath = pathField.getText();
