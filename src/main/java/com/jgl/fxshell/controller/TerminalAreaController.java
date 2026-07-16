@@ -698,6 +698,13 @@ public class TerminalAreaController {
             if (r != null) r.run();
         });
         
+        MenuItem reconnectItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_RECONNECT));
+        reconnectItem.setOnAction(e -> {
+            terminalTabPane.getTabs().remove(tab);
+            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
+            openTerminalTab(config);
+        });
+        
         MenuItem closeItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE));
         closeItem.setAccelerator(new KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN));
         
@@ -761,6 +768,7 @@ public class TerminalAreaController {
         contextMenu.getItems().addAll(
             duplicateItem, 
             sftpItem,
+            reconnectItem,
             new SeparatorMenuItem(), 
             closeItem, 
             closeOtherItem, 

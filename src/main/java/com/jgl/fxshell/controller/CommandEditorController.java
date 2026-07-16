@@ -404,6 +404,26 @@ public class CommandEditorController {
                 addCR = cmd.isAppendCr();
                 setupOptionsMenu(); // 更新菜单中的勾选状态
             });
+            
+            // 双击执行当前脚本（发送到当前激活的终端）
+            cmdBtn.setOnMouseClicked(event -> {
+                if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.getClickCount() == 2) {
+                    String command = cmd.getCommandText();
+                    if (command == null || command.isEmpty()) return;
+                    
+                    if (!checkHasTargetSession()) {
+                        return;
+                    }
+                    
+                    if (cmd.isAppendCr() && !command.endsWith("\r")) {
+                        command += "\r";
+                    }
+                    
+                    sendToActiveTerminal(command);
+                    event.consume();
+                }
+            });
+            
             commandFlowPane.getChildren().add(cmdBtn);
         }
     }

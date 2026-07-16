@@ -100,6 +100,7 @@ public interface I18nKeys {
     String INDEX_TAB_MENU_CLOSE_RIGHT = "index.tab.menu.close_right";
     String INDEX_TAB_MENU_CLOSE_UNMODIFIED = "index.tab.menu.close_unmodified";
     String INDEX_TAB_MENU_DUPLICATE = "index.tab.menu.duplicate";
+    String INDEX_TAB_MENU_RECONNECT = "index.tab.menu.reconnect";
     String INDEX_TAB_TOOLTIP_PROJECT = "index.tab.tooltip.project";
     String INDEX_WELCOME_DESC = "index.welcome.desc";
     String INDEX_WELCOME_TITLE = "index.welcome.title";
