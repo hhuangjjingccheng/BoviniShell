@@ -228,10 +228,15 @@ public class ExplorerPanelController {
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         this.currentSftpWidget = sftpWidget;
         sftpContainer.getChildren().clear();
-        VBox.setVgrow(sftpWidget, Priority.ALWAYS);
-        sftpContainer.getChildren().add(sftpWidget);
-        if (sftpWidget != null && sftpWidget.getCurrentPath() != null) {
-            EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(sftpWidget.getCurrentPath(), sftpWidget));
+        if (sftpWidget != null) {
+            VBox.setVgrow(sftpWidget, Priority.ALWAYS);
+            sftpContainer.getChildren().add(sftpWidget);
+            if (sftpWidget.getCurrentPath() != null) {
+                EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(sftpWidget.getCurrentPath(), sftpWidget));
+            }
+        } else {
+            showSessionsView();
+            EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(null, null));
         }
     }
     

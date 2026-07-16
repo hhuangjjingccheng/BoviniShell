@@ -180,6 +180,7 @@ public class TerminalAreaController {
                     mainController.getFolderTabBarController().updateSubTabName(currentFolder, null);
                 }
                 EventBusManager.post(new SessionSwitchedEvent(null, null));
+                EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent(null));
             }
         });
 
@@ -437,6 +438,7 @@ public class TerminalAreaController {
             Tab editorTab = new Tab(filename); // Just the filename as text
             editorTab.getProperties().put("tabType", "editor");
             editorTab.getProperties().put("serverName", config.getName());
+            editorTab.getProperties().put("sftpBrowser", sftpBrowser);
             
             TextArea textArea = new TextArea(content);
             textArea.getStyleClass().add("editor-area");
@@ -536,6 +538,22 @@ public class TerminalAreaController {
         tab.setOnClosed(e -> {
             terminal.close();
             sftpBrowser.shutdown(); // 强制清理 SFTP 线程池，防止内存泄漏
+            
+            // 联动关闭由于该 SFTP 会话衍生出来的所有编辑器 Tab
+            java.util.List<Tab> tabsToClose = new ArrayList<>();
+            for (java.util.List<Tab> folderTabs : folderTabsMap.values()) {
+                for (Tab t : folderTabs) {
+                    if ("editor".equals(t.getProperties().get("tabType")) && 
+                        sftpBrowser.equals(t.getProperties().get("sftpBrowser"))) {
+                        tabsToClose.add(t);
+                    }
+                }
+            }
+            
+            for (Tab t : tabsToClose) {
+                terminalTabPane.getTabs().remove(t);
+                removeTabFromFolder(folderName, t);
+            }
             
             // 清理缓存，防止计数器 Map 无限膨胀
             String configName = config.getName();
