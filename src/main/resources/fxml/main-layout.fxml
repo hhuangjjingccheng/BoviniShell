@@ -29,7 +29,7 @@
             </right>
             
             <center>
-                <StackPane style="-fx-padding: 2 0 24 0;">
+                <StackPane style="-fx-padding: 2 0 0 0;">
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为底部工具栏锚点 -->
                     <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.7">
                         <SplitPane fx:id="horizontalSplitPane">
@@ -53,4 +53,7 @@
             </center>
         </BorderPane>
     </center>
+    <bottom>
+        <fx:include fx:id="statusBar" source="status-bar.fxml" />
+    </bottom>
 </BorderPane>

@@ -202,6 +202,7 @@ public class ExplorerPanelController {
         sftpView.setManaged(false);
         sessionsView.setVisible(true);
         sessionsView.setManaged(true);
+        EventBusManager.post(new com.jgl.fxshell.core.event.ClearStatusBarEvent());
     }
     
     /**
@@ -212,6 +213,9 @@ public class ExplorerPanelController {
         sessionsView.setManaged(false);
         sftpView.setVisible(true);
         sftpView.setManaged(true);
+        if (currentSftpWidget != null && currentSftpWidget.getCurrentPath() != null) {
+            EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(currentSftpWidget.getCurrentPath(), currentSftpWidget));
+        }
     }
     
     /**
@@ -226,6 +230,9 @@ public class ExplorerPanelController {
         sftpContainer.getChildren().clear();
         VBox.setVgrow(sftpWidget, Priority.ALWAYS);
         sftpContainer.getChildren().add(sftpWidget);
+        if (sftpWidget != null && sftpWidget.getCurrentPath() != null) {
+            EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(sftpWidget.getCurrentPath(), sftpWidget));
+        }
     }
     
     /**

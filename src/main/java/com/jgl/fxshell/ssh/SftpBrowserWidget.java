@@ -15,6 +15,7 @@ import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.DirectoryChooser;
@@ -60,6 +61,7 @@ public class SftpBrowserWidget extends VBox {
      * 表示 currentPath 的字段。
      */
     private String currentPath = ".";
+    public String getCurrentPath() { return currentPath; }
     /**
      * 表示 editCallback 的字段。
      */
@@ -119,6 +121,7 @@ public class SftpBrowserWidget extends VBox {
     @FXML private MenuItem editItem;
     @FXML private MenuItem renameItem;
     @FXML private MenuItem permissionItem;
+
 
     /**
      * 文件编辑回调接口。
@@ -517,16 +520,19 @@ public class SftpBrowserWidget extends VBox {
                 String newText = currentPath + separator + newVal.getFilename();
                 pathField.setText(newText);
                 pathField.positionCaret(newText.length());
+                com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(newText, SftpBrowserWidget.this));
             } else {
                 pathField.setText(currentPath);
                 if (currentPath != null) {
                     pathField.positionCaret(currentPath.length());
+                    com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
                 }
             }
         });
+
     }
 
-    // =========================================================================
+        // 监听 pathField 文本变化，实时更新底部的面包屑导航
     // 核心业务与网络 IO 方法
     // 【重要安全提示】：涉及远端网络 I/O 的操作一律采用新建 Thread 后台运行，
     // 以防止阻塞 JavaFX 的 UI 渲染主线程。操作完成后如需修改 UI，必须包装在 Platform.runLater 中。
@@ -644,7 +650,7 @@ public class SftpBrowserWidget extends VBox {
      * 
      * @param path 要加载的远端目录相对/绝对路径
      */
-    private void loadDirectory(String path) {
+    public void loadDirectory(String path) {
         if (sftpClient == null) return;
 
         sftpExecutor.execute(() -> {
@@ -662,6 +668,7 @@ public class SftpBrowserWidget extends VBox {
                     pathField.setText(currentPath);
                     if (currentPath != null) {
                         pathField.positionCaret(currentPath.length());
+                        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
                     }
 
                     List<SftpClient.DirEntry> entryList = new ArrayList<>();

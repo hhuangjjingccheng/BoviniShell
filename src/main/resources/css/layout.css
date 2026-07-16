@@ -59,3 +59,19 @@
     -fx-border-width: 1;
     -fx-border-color: #1e1f22;
 }
+
+/* 底部状态栏面包屑样式 */
+.breadcrumb-label {
+    -fx-text-fill: -fx-color-text-default;
+    -fx-padding: 0 4;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+.breadcrumb-label:hover {
+    -fx-text-fill: -fx-color-accent;
+    -fx-underline: true;
+}
+.breadcrumb-separator {
+    -fx-text-fill: -fx-color-text-muted;
+    -fx-padding: 0 2;
+}
