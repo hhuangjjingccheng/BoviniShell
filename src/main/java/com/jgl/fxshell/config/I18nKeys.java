@@ -182,6 +182,9 @@ public interface I18nKeys {
     String SFTP_MENU_NEW_FOLDER = "sftp.menu.new_folder";
     String SFTP_MENU_PERMISSION = "sftp.menu.permission";
     String SFTP_MENU_RENAME = "sftp.menu.rename";
+    String SFTP_MSG_DOWNLOAD_CURRENT_DIR_CONTENT = "sftp.msg.download_current_dir_content";
+    String SFTP_MSG_DOWNLOAD_CURRENT_DIR_HEADER = "sftp.msg.download_current_dir_header";
+    String SFTP_MSG_DOWNLOAD_CURRENT_DIR_TITLE = "sftp.msg.download_current_dir_title";
     String SFTP_MSG_DOWNLOAD_FAILED = "sftp.msg.download_failed";
     String SFTP_MSG_DOWNLOAD_FAIL_PREFIX = "sftp.msg.download_fail_prefix";
     String SFTP_MSG_DOWNLOAD_SUCCESS = "sftp.msg.download_success";

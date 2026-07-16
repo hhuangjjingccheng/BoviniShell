@@ -965,7 +965,49 @@ public class SftpBrowserWidget extends VBox {
     public void downloadSelectedToDesktop() {
         if (sftpClient == null) return;
         List<SftpClient.DirEntry> selectedItems = new ArrayList<>(fileTable.getSelectionModel().getSelectedItems());
-        if (selectedItems.isEmpty()) return;
+        if (selectedItems.isEmpty()) {
+            if (currentPath == null || currentPath.isEmpty() || currentPath.equals("/")) {
+                 return; 
+            }
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+            alert.setTitle(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_TITLE));
+            alert.setHeaderText(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_HEADER));
+            alert.setContentText(java.text.MessageFormat.format(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_CONTENT), currentPath));
+            java.util.Optional<javafx.scene.control.ButtonType> result = alert.showAndWait();
+            if (!result.isPresent() || result.get() != javafx.scene.control.ButtonType.OK) {
+                return;
+            }
+            
+            File desktopDir = new File(System.getProperty("user.home"), "Desktop");
+            File downloadDir = new File(desktopDir, "FXDownload");
+            if (!downloadDir.exists()) {
+                downloadDir.mkdirs();
+            }
+            
+            String folderName = "";
+            String remoteBaseDir = "";
+            int lastSlash = currentPath.lastIndexOf('/');
+            if (lastSlash >= 0) {
+                folderName = currentPath.substring(lastSlash + 1);
+                remoteBaseDir = lastSlash == 0 ? "/" : currentPath.substring(0, lastSlash);
+            } else {
+                folderName = currentPath;
+                remoteBaseDir = "/";
+            }
+            
+            final String finalFolderName = folderName;
+            final String finalRemoteBaseDir = remoteBaseDir;
+            
+            sftpExecutor.execute(() -> {
+                try {
+                    downloadFolderSync(finalFolderName, finalRemoteBaseDir, downloadDir);
+                    Platform.runLater(() -> log.info(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
+                } catch (Exception e) {
+                    Platform.runLater(() -> log.error(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+                }
+            });
+            return;
+        }
 
         File desktopDir = new File(System.getProperty("user.home"), "Desktop");
         File downloadDir = new File(desktopDir, "FXDownload");
