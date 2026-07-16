@@ -423,7 +423,70 @@ public class CommandEditorController {
                     event.consume();
                 }
             });
+            // 添加右键菜单：编辑、重命名、删除
+            ContextMenu cmdContextMenu = new ContextMenu();
+            MenuItem editItem = new MenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_EDIT));
+            MenuItem renameItem = new MenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME));
+            MenuItem deleteItem = new MenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE));
             
+            editItem.setOnAction(e -> {
+                try {
+                    FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/add-command-dialog.fxml"));
+                    loader.setResources(I18nUtils.getBundle());
+                    javafx.scene.layout.VBox page = loader.load();
+                    
+                    Stage dialogStage = new Stage();
+                    dialogStage.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME)); // 可以复用这个Title或者写死，其实重命名也不完全对，就叫编辑吧
+                    dialogStage.setTitle("编辑命令");
+                    dialogStage.initModality(Modality.WINDOW_MODAL);
+                    Scene scene = new Scene(page);
+                    ThemeUtils.applyCurrentTheme(scene);
+                    dialogStage.setScene(scene);
+                    
+                    AddCommandDialogController controller = loader.getController();
+                    controller.setDialogStage(dialogStage);
+                    controller.initData(cmd);
+                    
+                    dialogStage.showAndWait();
+                    
+                    if (controller.isOkClicked()) {
+                        CommandItem updatedItem = controller.getCommandItem();
+                        cmd.setName(updatedItem.getName());
+                        cmd.setCommandText(updatedItem.getCommandText());
+                        cmd.setAppendCr(updatedItem.isAppendCr());
+                        saveCategories();
+                        refreshCommands();
+                    }
+                } catch (IOException ex) {
+                    log.error("Exception occurred: ", ex);
+                }
+            });
+            
+            renameItem.setOnAction(e -> {
+                javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(cmd.getName());
+                dialog.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME));
+                dialog.setHeaderText("请输入新的命令名称");
+                ThemeUtils.applyCurrentTheme(dialog.getDialogPane().getScene());
+                dialog.showAndWait().ifPresent(name -> {
+                    cmd.setName(name);
+                    saveCategories();
+                    refreshCommands();
+                });
+            });
+            
+            deleteItem.setOnAction(e -> {
+                currentSelectedCategory.getCommands().remove(cmd);
+                if (currentSelectedCommand == cmd) {
+                    currentSelectedCommand = null;
+                    commandTextArea.clear();
+                }
+                saveCategories();
+                refreshCommands();
+            });
+            
+            cmdContextMenu.getItems().addAll(editItem, renameItem, new SeparatorMenuItem(), deleteItem);
+            cmdBtn.setContextMenu(cmdContextMenu);
+
             commandFlowPane.getChildren().add(cmdBtn);
         }
     }
@@ -500,6 +563,7 @@ public class CommandEditorController {
         
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/add-command-dialog.fxml"));
+            loader.setResources(I18nUtils.getBundle());
             VBox page = loader.load();
             
             Stage dialogStage = new Stage();

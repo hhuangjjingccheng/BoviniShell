@@ -61,6 +61,18 @@ public class AddCommandDialogController {
         return commandItem;
     }
 
+    /**
+     * 编辑模式下，初始化已有的命令数据到对话框中。
+     * @param item 要编辑的命令对象
+     */
+    public void initData(CommandItem item) {
+        if (item != null) {
+            nameField.setText(item.getName());
+            commandArea.setText(item.getCommandText());
+            appendCrCheck.setSelected(item.isAppendCr());
+        }
+    }
+
     /** 
      * 在文本框光标处插入参数 1 占位符 
      */
