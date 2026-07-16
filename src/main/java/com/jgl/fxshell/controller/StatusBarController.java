@@ -4,6 +4,7 @@ import com.google.common.eventbus.Subscribe;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.SftpPathChangeEvent;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
+import com.jgl.fxshell.utils.SvgUtils;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
@@ -80,9 +81,10 @@ public class StatusBarController {
             
             breadcrumbBox.getChildren().add(partLabel);
 
-            // Add separator (>) except for the last element, and skip it for the root dot
+            // Add separator (SVG arrow) except for the last element, and skip it for the root dot
             if (i < parts.length - 1 && !(i == 0 && part.isEmpty())) {
-                Label separator = new Label(">");
+                Label separator = new Label();
+                separator.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow.svg"), "#999999", 8));
                 separator.getStyleClass().add("breadcrumb-separator");
                 breadcrumbBox.getChildren().add(separator);
             }
