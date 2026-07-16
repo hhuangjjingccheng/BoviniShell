@@ -245,6 +245,9 @@ public class NewSessionDialogController {
     public void initData(SessionConfig session) {
         if (session == null) return;
         
+        // 编辑现有会话时，不自动同步主机名到会话名
+        isNameManuallyModified = true;
+        
         this.editingSessionId = session.getId();
         folderBox.getSelectionModel().select(session.getFolderName());
         nameField.setText(session.getName());
@@ -263,9 +266,6 @@ public class NewSessionDialogController {
         } else {
             authTypePasswordBtn.setSelected(true);
         }
-        
-        // 编辑现有会话时，不自动同步主机名到会话名
-        isNameManuallyModified = true;
     }
 
     /**

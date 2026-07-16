@@ -47,6 +47,9 @@ public interface I18nKeys {
     String CMD_DIALOG_PARAM5 = "cmd.dialog.param5";
     String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
     String EXCEPTION_STACKTRACE_TITLE = "exception.stacktrace.title";
+    String EXPLORER_MENU_CONNECT = "explorer.menu.connect";
+    String EXPLORER_MENU_EDIT = "explorer.menu.edit";
+    String EXPLORER_MENU_RENAME = "explorer.menu.rename";
     String INDEX_DIALOG_AUTH_PASSWORD = "index.dialog.auth.password";
     String INDEX_DIALOG_AUTH_PUBLIC_KEY = "index.dialog.auth.public_key";
     String INDEX_DIALOG_BTN_BROWSE = "index.dialog.btn.browse";
@@ -169,18 +172,29 @@ public interface I18nKeys {
     String SFTP_BTN_UP = "sftp.btn.up";
     String SFTP_COL_OWNER = "sftp.col.owner";
     String SFTP_COL_TYPE = "sftp.col.type";
+    String SFTP_DIALOG_DELETE_CONTENT = "sftp.dialog.delete.content";
+    String SFTP_DIALOG_DELETE_HEADER = "sftp.dialog.delete.header";
+    String SFTP_DIALOG_DELETE_TITLE = "sftp.dialog.delete.title";
     String SFTP_DIALOG_NEW_FILE = "sftp.dialog.new_file";
     String SFTP_DIALOG_NEW_FOLDER = "sftp.dialog.new_folder";
     String SFTP_DIALOG_PERMISSION = "sftp.dialog.permission";
+    String SFTP_DIALOG_PERM_APPLY_ALL = "sftp.dialog.perm.apply_all";
+    String SFTP_DIALOG_PERM_APPLY_DIR = "sftp.dialog.perm.apply_dir";
+    String SFTP_DIALOG_PERM_APPLY_FILE = "sftp.dialog.perm.apply_file";
+    String SFTP_DIALOG_PERM_EXECUTE = "sftp.dialog.perm.execute";
+    String SFTP_DIALOG_PERM_GROUP = "sftp.dialog.perm.group";
+    String SFTP_DIALOG_PERM_OTHER = "sftp.dialog.perm.other";
+    String SFTP_DIALOG_PERM_OWNER = "sftp.dialog.perm.owner";
+    String SFTP_DIALOG_PERM_READ = "sftp.dialog.perm.read";
+    String SFTP_DIALOG_PERM_RECURSIVE = "sftp.dialog.perm.recursive";
+    String SFTP_DIALOG_PERM_TITLE = "sftp.dialog.perm.title";
+    String SFTP_DIALOG_PERM_WRITE = "sftp.dialog.perm.write";
     String SFTP_DIALOG_RENAME = "sftp.dialog.rename";
     String SFTP_DIALOG_SAVE_DIR = "sftp.dialog.save_dir";
     String SFTP_LIST_PARENT_DIR_PREFIX = "sftp.list.parent_dir_prefix";
     String SFTP_LIST_PARENT_DIR_SUFFIX = "sftp.list.parent_dir_suffix";
-    String SFTP_MENU_DOWNLOAD = "sftp.menu.download";
     String SFTP_MENU_DELETE = "sftp.menu.delete";
-    String SFTP_DIALOG_DELETE_TITLE = "sftp.dialog.delete.title";
-    String SFTP_DIALOG_DELETE_HEADER = "sftp.dialog.delete.header";
-    String SFTP_DIALOG_DELETE_CONTENT = "sftp.dialog.delete.content";
+    String SFTP_MENU_DOWNLOAD = "sftp.menu.download";
     String SFTP_MENU_EDIT = "sftp.menu.edit";
     String SFTP_MENU_NEW_FILE = "sftp.menu.new_file";
     String SFTP_MENU_NEW_FOLDER = "sftp.menu.new_folder";
@@ -242,17 +256,5 @@ public interface I18nKeys {
     String TOPBAR_NEW_SESSION = "topbar.new_session";
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
-    
-    String SFTP_DIALOG_PERM_TITLE = "sftp.dialog.perm.title";
-    String SFTP_DIALOG_PERM_OWNER = "sftp.dialog.perm.owner";
-    String SFTP_DIALOG_PERM_GROUP = "sftp.dialog.perm.group";
-    String SFTP_DIALOG_PERM_OTHER = "sftp.dialog.perm.other";
-    String SFTP_DIALOG_PERM_READ = "sftp.dialog.perm.read";
-    String SFTP_DIALOG_PERM_WRITE = "sftp.dialog.perm.write";
-    String SFTP_DIALOG_PERM_EXECUTE = "sftp.dialog.perm.execute";
-    String SFTP_DIALOG_PERM_RECURSIVE = "sftp.dialog.perm.recursive";
-    String SFTP_DIALOG_PERM_APPLY_ALL = "sftp.dialog.perm.apply_all";
-    String SFTP_DIALOG_PERM_APPLY_FILE = "sftp.dialog.perm.apply_file";
-    String SFTP_DIALOG_PERM_APPLY_DIR = "sftp.dialog.perm.apply_dir";
 }
 

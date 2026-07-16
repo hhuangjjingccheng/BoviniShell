@@ -12,6 +12,7 @@ import com.jgl.fxshell.core.event.EditSessionEvent;
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.config.SessionManager;
+import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
@@ -20,6 +21,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -84,6 +87,7 @@ public class ExplorerPanelController {
             private final Button editBtn = new Button();
             private final Region spacer1 = new Region();
             private final Region spacer2 = new Region();
+            private final ContextMenu contextMenu = new ContextMenu();
             
             {
                 hbox.setAlignment(Pos.CENTER);
@@ -120,6 +124,49 @@ public class ExplorerPanelController {
                     }
                     e.consume();
                 });
+                
+                // Context Menu setup
+                MenuItem connectItem = new MenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_CONNECT));
+                connectItem.setOnAction(e -> {
+                    SessionConfig config = getItem();
+                    if (config != null) {
+                        EventBusManager.post(new OpenSessionEvent(config));
+                    }
+                });
+                
+                MenuItem editItem = new MenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_EDIT));
+                editItem.setOnAction(e -> {
+                    SessionConfig config = getItem();
+                    if (config != null) {
+                        EventBusManager.post(new EditSessionEvent(config));
+                    }
+                });
+                
+                MenuItem renameItem = new MenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_RENAME));
+                renameItem.setOnAction(e -> {
+                    SessionConfig config = getItem();
+                    if (config != null) {
+                        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(config.getName());
+                        dialog.setTitle(I18nUtils.getString(I18nKeys.EXPLORER_MENU_RENAME));
+                        dialog.setHeaderText(null);
+                        dialog.showAndWait().ifPresent(newName -> {
+                            if (!newName.trim().isEmpty() && !newName.equals(config.getName())) {
+                                config.setName(newName.trim());
+                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                for (int i = 0; i < sessions.size(); i++) {
+                                    if (sessions.get(i).getId() != null && sessions.get(i).getId().equals(config.getId())) {
+                                        sessions.get(i).setName(newName.trim());
+                                        break;
+                                    }
+                                }
+                                SessionManager.saveSessions(sessions);
+                                nameLabel.setText(newName.trim());
+                            }
+                        });
+                    }
+                });
+                
+                contextMenu.getItems().addAll(connectItem, editItem, renameItem);
             }
 
             @Override
@@ -154,6 +201,7 @@ public class ExplorerPanelController {
                         // 移除树形结构的默认层级缩进
                         setStyle("-fx-indent: 0;");
                         
+                        setContextMenu(contextMenu);
                         setGraphic(hbox);
                     } else {
                         // 根文件夹节点
@@ -164,6 +212,7 @@ public class ExplorerPanelController {
                         }
                         setStyle(""); // 恢复默认样式
                         setText(item.getName());
+                        setContextMenu(null);
                         setGraphic(null);
                     }
                 }
