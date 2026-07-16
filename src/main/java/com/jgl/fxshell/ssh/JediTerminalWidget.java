@@ -54,15 +54,18 @@ public class JediTerminalWidget extends StackPane {
      * 表示 ttyConnector 的字段。
      */
     private SshTtyConnector ttyConnector;
-
+    
+    private boolean isImeComposing = false;
+    
     /**
      * 构造一个新的 JediTerminalWidget 实例。*/
     public JediTerminalWidget(SessionConfig config, SshService sshService) {
         this.config = config;
         this.sshService = sshService;
         this.swingNode = new SwingNode();
-        // 将 SwingNode 填满当前 StackPane
-        this.getChildren().add(swingNode);
+        
+        // 仅将 swingNode 放入容器中，因为我们现在让 JediTerm 原生渲染拼音
+        this.getChildren().addAll(swingNode);
 
         // ==== 核心修复：允许 JavaFX 容器获取键盘焦点 ====
         // StackPane 默认是不可获取焦点的，如果不设置为 true，键盘事件永远进不来
@@ -77,19 +80,111 @@ public class JediTerminalWidget extends StackPane {
             requestFocusInSwing();
         });
         
-        // 当组件被加入到场景中时，自动尝试获取焦点
-        this.sceneProperty().addListener((obs, oldScene, newScene) -> {
-            if (newScene != null) {
-                Platform.runLater(() -> {
-                    this.requestFocus();
-                    swingNode.requestFocus();
-                    requestFocusInSwing();
-                });
+        // ==== 修复中文输入法 (IME) 原生按键泄漏问题 ====
+        // 当 JediTerminalWidget (StackPane) 获得焦点时，如果它不实现 InputMethodRequests，
+        // 操作系统（特别是 macOS）会认为该组件不支持内联输入法。
+        // 导致的结果是：系统会回退到底层模式，直接将拼音字母作为 KeyEvent 发送给程序，
+        // 从而引发终端收到 "ceshi测试" 这种既有拼音又有中文的冗余输入。
+        // 解决方法：重写 getInputMethodRequests 并返回自定义实现，主动声明我们支持 IME，
+        // 配合 EventFilter 拦截遗漏的 KEY_TYPED 事件。
+        
+        this.swingNode.addEventFilter(javafx.scene.input.KeyEvent.ANY, event -> {
+            if (isImeComposing && event.getEventType() == javafx.scene.input.KeyEvent.KEY_TYPED) {
+                // 如果处于输入法组合状态，拦截由于 JDK Bug 导致的重复 KEY_TYPED 事件
+                event.consume();
             }
+        });
+
+        this.swingNode.setOnInputMethodTextChanged(event -> {
+            StringBuilder sb = new StringBuilder();
+            if (event.getComposed() != null) {
+                for (javafx.scene.input.InputMethodTextRun run : event.getComposed()) {
+                    sb.append(run.getText());
+                }
+            }
+            String composedStr = sb.toString();
+            String committed = event.getCommitted();
+            
+            boolean hasCommitted = (committed != null && !committed.isEmpty());
+            if (!composedStr.isEmpty()) {
+                isImeComposing = true;
+            } else if (!hasCommitted) {
+                isImeComposing = false; // 用户按 ESC 取消打字
+            }
+            if (hasCommitted) {
+                isImeComposing = false;
+            }
+
+            // --- 核心修复：将 JavaFX IME 事件无缝桥接到底层的 JediTerm ---
+            String fullText = (committed == null ? "" : committed) + composedStr;
+            int commitCount = (committed == null ? 0 : committed.length());
+
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (jediTermWidget != null && jediTermWidget.getTerminalPanel() != null) {
+                    java.awt.Component target = jediTermWidget.getTerminalPanel();
+                    
+                    java.text.AttributedCharacterIterator iterator = null;
+                    if (!fullText.isEmpty()) {
+                        java.text.AttributedString as = new java.text.AttributedString(fullText);
+                        iterator = as.getIterator();
+                    }
+
+                    java.awt.event.InputMethodEvent awtEvent = new java.awt.event.InputMethodEvent(
+                            target,
+                            java.awt.event.InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                            System.currentTimeMillis(),
+                            iterator,
+                            commitCount,
+                            java.awt.font.TextHitInfo.leading(commitCount),
+                            null
+                    );
+                    target.dispatchEvent(awtEvent);
+                }
+            });
         });
 
         // 初始化 Swing 组件必须在 AWT 的事件调度线程 (EDT) 中进行
         createAndSetSwingContent();
+
+        // 声明支持内联 IME 以防止 macOS 发送冗余的 raw key events
+        // 关键点：必须设置在 swingNode 上，因为它是实际拥有焦点的 Node！
+        this.swingNode.setInputMethodRequests(new javafx.scene.input.InputMethodRequests() {
+            @Override
+            public javafx.geometry.Point2D getTextLocation(int offset) {
+                // 1. 尝试直接从底层 JediTerm 获取精确的像素级光标坐标（屏幕绝对坐标）
+                if (jediTermWidget != null && jediTermWidget.getTerminalPanel() != null) {
+                    java.awt.im.InputMethodRequests awtRequests = jediTermWidget.getTerminalPanel().getInputMethodRequests();
+                    if (awtRequests != null) {
+                        java.awt.Rectangle rect = awtRequests.getTextLocation(java.awt.font.TextHitInfo.leading(offset));
+                        if (rect != null) {
+                            // 返回光标所在行的底部偏下位置（加 5 像素缓冲），完美满足“根据当前输入行的下一行”的需求
+                            return new javafx.geometry.Point2D(rect.x, rect.y + rect.height + 5);
+                        }
+                    }
+                }
+                
+                // 2. 兜底坐标：如果由于某种原因获取失败，放在终端底部
+                javafx.geometry.Bounds bounds = swingNode.localToScreen(swingNode.getBoundsInLocal());
+                if (bounds != null) {
+                    return new javafx.geometry.Point2D(bounds.getMinX() + 20, bounds.getMaxY() - 30);
+                }
+                return new javafx.geometry.Point2D(100, 100);
+            }
+
+            @Override
+            public int getLocationOffset(int x, int y) {
+                return 0;
+            }
+
+            @Override
+            public void cancelLatestCommittedText() {
+            }
+
+            @Override
+            public String getSelectedText() {
+                return "";
+            }
+        });
     }
 
     /**
