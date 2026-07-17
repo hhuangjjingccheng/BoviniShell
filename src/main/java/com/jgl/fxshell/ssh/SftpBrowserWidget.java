@@ -672,7 +672,16 @@ public class SftpBrowserWidget extends VBox {
             progressManager.registerTask(task);
             
             sftpService.downloadFiles(java.util.Collections.singletonList(currentDirItem), remoteBaseDir, downloadDir, task).thenRun(() -> {
-                Platform.runLater(() -> log.info(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
+                Platform.runLater(() -> {
+                    task.complete();
+                    log.info(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
+                });
+            }).exceptionally(e -> {
+                Platform.runLater(() -> {
+                    task.fail();
+                    log.error("Download Failed: " + e.getMessage());
+                });
+                return null;
             });
             return;
         }
@@ -683,9 +692,15 @@ public class SftpBrowserWidget extends VBox {
         progressManager.registerTask(task);
 
         sftpService.downloadFiles(selectedItems, currentPath, downloadDir, task).thenRun(() -> {
-            Platform.runLater(() -> log.info(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath()));
+            Platform.runLater(() -> {
+                task.complete();
+                log.info(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
+            });
         }).exceptionally(e -> {
-            Platform.runLater(() -> log.error(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage()));
+            Platform.runLater(() -> {
+                task.fail();
+                log.error(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage());
+            });
             return null;
         });
     }

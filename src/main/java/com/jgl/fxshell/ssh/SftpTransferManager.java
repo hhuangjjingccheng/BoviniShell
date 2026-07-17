@@ -49,12 +49,14 @@ public class SftpTransferManager {
         
         sftpService.uploadFiles(selectedFiles, widget.getCurrentPath(), task).thenRun(() -> {
             Platform.runLater(() -> {
+                task.complete();
                 String names = selectedFiles.stream().map(File::getName).collect(Collectors.joining(", "));
                 NotificationManager.addInfo("Upload Success", "Uploaded: " + names);
                 widget.refresh();
             });
         }).exceptionally(e -> {
             Platform.runLater(() -> {
+                task.fail();
                 log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage());
                 NotificationManager.addError("Upload Failed", e.getMessage());
             });
