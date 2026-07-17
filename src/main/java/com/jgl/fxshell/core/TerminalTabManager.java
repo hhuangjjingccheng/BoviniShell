@@ -103,7 +103,10 @@ public class TerminalTabManager {
             Label numText = new Label(num != null ? num : "");
             numText.getStyleClass().add("tab-number-label");
             
-            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS, 20.0);
+            com.jgl.fxshell.ssh.SshService sshService = (com.jgl.fxshell.ssh.SshService) tab.getProperties().get("sshService");
+            boolean isConnected = (sshService != null && sshService.getSession() != null && sshService.getSession().isOpen());
+            String color = isConnected ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
+            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), color, 20.0);
             
             StackPane stackPane = new StackPane(circleIcon, numText);
             stackPane.setAlignment(Pos.CENTER);

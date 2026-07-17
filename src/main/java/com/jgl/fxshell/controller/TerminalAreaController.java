@@ -222,27 +222,28 @@ public class TerminalAreaController {
         String serverName = event.getConfig().getName();
         boolean hasOpenEditor = false;
         
-        for (Map.Entry<Tab, ToggleButton> entry : tabManager.getTabToButtonMap().entrySet()) {
-            Tab tab = entry.getKey();
-            SshService tabSshService = (SshService) tab.getProperties().get("sshService");
-            
-            // Only update if it's the exact same SSH connection that disconnected
-            if (tabSshService == event.getSshService()) {
-                String tabType = (String) tab.getProperties().get("tabType");
-                log.info("Matched tab of type: " + tabType + " for server: " + serverName);
-                if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_TERMINAL.equals(tabType)) {
-                    StackPane stackPane = (StackPane) tab.getProperties().get("numStackPane");
-                    if (stackPane != null) {
-                        String color = event.getStatus() == SshSessionStatusEvent.Status.CONNECTED ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
-                        Platform.runLater(() -> {
-                            Node newCircle = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), color, 20.0);
-                            if (stackPane.getChildren().size() > 0) {
-                                stackPane.getChildren().set(0, newCircle);
-                            }
-                        });
+        for (java.util.List<Tab> folderTabs : model.getFolderTabsMap().values()) {
+            for (Tab tab : folderTabs) {
+                SshService tabSshService = (SshService) tab.getProperties().get("sshService");
+                
+                // Only update if it's the exact same SSH connection that disconnected
+                if (tabSshService == event.getSshService()) {
+                    String tabType = (String) tab.getProperties().get("tabType");
+                    log.info("Matched tab of type: " + tabType + " for server: " + serverName);
+                    if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_TERMINAL.equals(tabType)) {
+                        StackPane stackPane = (StackPane) tab.getProperties().get("numStackPane");
+                        if (stackPane != null) {
+                            String color = event.getStatus() == SshSessionStatusEvent.Status.CONNECTED ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
+                            Platform.runLater(() -> {
+                                Node newCircle = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), color, 20.0);
+                                if (stackPane.getChildren().size() > 0) {
+                                    stackPane.getChildren().set(0, newCircle);
+                                }
+                            });
+                        }
+                    } else if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_EDITOR.equals(tabType)) {
+                        hasOpenEditor = true;
                     }
-                } else if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_EDITOR.equals(tabType)) {
-                    hasOpenEditor = true;
                 }
             }
         }
