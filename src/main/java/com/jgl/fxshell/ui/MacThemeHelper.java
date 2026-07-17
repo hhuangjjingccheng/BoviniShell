@@ -1,5 +1,8 @@
 package com.jgl.fxshell.ui;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -10,6 +13,7 @@ import com.sun.jna.Pointer;
  * 从而覆盖 macOS 系统全局的深色/浅色模式，让标题栏和菜单匹配应用的内部主题。
  */
 public class MacThemeHelper {
+    private static final Logger log = LoggerFactory.getLogger(MacThemeHelper.class);
 
     // 将 JNA 接口封装在内部类中，确保在非 Mac 平台上绝不会加载此类，避免 UnsatisfiedLinkError
     private static class MacFoundation {
@@ -73,8 +77,7 @@ public class MacThemeHelper {
             f.objc_msgSend(nsApp, setAppearanceSel, appearance);
             
         } catch (Throwable t) {
-            System.err.println("通过 JNA 设置 macOS 外观失败: " + t.getMessage());
-            t.printStackTrace();
+            log.error("通过 JNA 设置 macOS 外观失败: {}", t.getMessage(), t);
         }
     }
 }

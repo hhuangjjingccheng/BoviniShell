@@ -89,24 +89,11 @@ public class CommandEditorController {
     @FXML private MenuButton optionsMenuBtn;
     
     // 状态记录
-    private boolean clearAfterSend = true;
-    private boolean addCR = true;
-    private String currentSendTarget;
-    private boolean isManualMode = false;
-    
-    /** 本组件绑定的 FXML 根级 SplitPane 容器 */
+    private final com.jgl.fxshell.model.CommandEditorModel model = new com.jgl.fxshell.model.CommandEditorModel();
+    private final com.jgl.fxshell.core.CommandService commandService = new com.jgl.fxshell.core.CommandService();
+/** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
-
-    /** 在内存中保存的所有的命令分类数据模型列表 */
-    private ObservableList<CommandCategory> categories = FXCollections.observableArrayList();
-    
-    /** 记录当前用户最后点击选中的命令项 */
-    private CommandItem currentSelectedCommand;
-    
-    /** 记录当前用户处于激活状态的命令分类 */
-    private CommandCategory currentSelectedCategory;
-
-    /**
+/**
      * 基础初始化。
      */
     public void init() {
@@ -129,9 +116,9 @@ public class CommandEditorController {
             I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION),
             I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
         );
-        currentSendTarget = targets.get(0);
-        com.jgl.fxshell.utils.MenuUtils.setupSelectableMenu(sendTargetMenuBtn, targets, currentSendTarget, selected -> {
-            currentSendTarget = selected;
+        model.setCurrentSendTarget(targets.get(0));
+        com.jgl.fxshell.utils.MenuUtils.setupSelectableMenu(sendTargetMenuBtn, targets, model.getCurrentSendTarget(), selected -> {
+            model.setCurrentSendTarget(selected);
         });
 
         // 初始化选项菜单
@@ -168,37 +155,29 @@ public class CommandEditorController {
         sendModeToggleBtn.setGraphic(switchLeftIcon);
         
         sendModeToggleBtn.setOnAction(e -> {
-            isManualMode = sendModeToggleBtn.isSelected();
-            sendModeToggleBtn.setGraphic(isManualMode ? switchRightIcon : switchLeftIcon);
+            model.setManualMode(sendModeToggleBtn.isSelected());
+            sendModeToggleBtn.setGraphic(model.isManualMode() ? switchRightIcon : switchLeftIcon);
             
-            if (!isManualMode && currentSelectedCommand != null) {
-                commandTextArea.setText(currentSelectedCommand.getCommandText());
-            } else if (isManualMode) {
+            if (!model.isManualMode() && model.getCurrentCommand() != null) {
+                commandTextArea.setText(model.getCurrentCommand().getCommandText());
+            } else if (model.isManualMode()) {
                 commandTextArea.clear();
             }
         });
 
         // 监听命令编辑框实时更新当前命令对象的内存模型
         commandTextArea.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!isManualMode && currentSelectedCommand != null && newVal != null) {
-                currentSelectedCommand.setCommandText(newVal);
+            if (!model.isManualMode() && model.getCurrentCommand() != null && newVal != null) {
+                model.getCurrentCommand().setCommandText(newVal);
             }
         });
 
         // 加载持久化配置
-        AppConfig config = AppConfigManager.loadConfig();
-        if (config.getCommandCategories() != null && !config.getCommandCategories().isEmpty()) {
-            categories.setAll(config.getCommandCategories());
-        } else {
-            // 如果为空，初始化默认数据
-            CommandCategory defaultCat = new CommandCategory(I18nUtils.getString(I18nKeys.CMDEDITOR_DEFAULT_CATEGORY));
-            defaultCat.getCommands().add(new CommandItem(I18nUtils.getString(I18nKeys.CMDEDITOR_TEST), "clear", true));
-            categories.add(defaultCat);
-            saveCategories();
-        }
+        model.setCategories(commandService.loadCategories());
 
-        if (!categories.isEmpty()) {
-            currentSelectedCategory = categories.get(0);
+
+        if (!model.getCategories().isEmpty()) {
+            model.setCurrentCategory(model.getCategories().get(0));
         }
 
         refreshTabs();
@@ -208,9 +187,7 @@ public class CommandEditorController {
     /**
      * 执行 saveCategories 相关的操作逻辑。*/
     private void saveCategories() {
-        AppConfig config = AppConfigManager.loadConfig();
-        config.setCommandCategories(new ArrayList<>(categories));
-        AppConfigManager.saveConfig(config);
+        commandService.saveCategories(new ArrayList<>(model.getCategories()));
     }
     
     /**
@@ -230,7 +207,7 @@ public class CommandEditorController {
         ToggleGroup tabToggleGroup = new ToggleGroup();
 
         // 当存在搜索词时，将匹配的分类名排到前面
-        List<CommandCategory> displayOrder = new ArrayList<>(categories);
+        List<CommandCategory> displayOrder = new ArrayList<>(model.getCategories());
         if (searchQuery != null && !searchQuery.isEmpty()) {
             String query = searchQuery.toLowerCase();
             displayOrder.sort((a, b) -> {
@@ -257,7 +234,7 @@ public class CommandEditorController {
             }
 
             // 若是当前选中的类别则立刻设置为激活状态并加载该类别下的按钮
-            boolean isSelected = (cat == currentSelectedCategory);
+            boolean isSelected = (cat == model.getCurrentCategory());
             if (isSelected) {
                 btn.setSelected(true);
                 refreshCommands();
@@ -267,7 +244,7 @@ public class CommandEditorController {
                 if (!btn.isSelected()) {
                     btn.setSelected(true);
                 } else {
-                    currentSelectedCategory = cat;
+                    model.setCurrentCategory(cat);
                     refreshCommands();
                 }
             });
@@ -294,7 +271,7 @@ public class CommandEditorController {
         if (searchQuery == null || searchQuery.isEmpty()) {
             // 恢复原始顺序和完全不透明度，并滚动回起点
             List<Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
-            nodes.sort(Comparator.comparingInt(n -> categories.indexOf(n.getUserData())));
+            nodes.sort(Comparator.comparingInt(n -> model.getCategories().indexOf(n.getUserData())));
             nodes.forEach(n -> n.setOpacity(1.0));
             categoryTabContainer.getChildren().setAll(nodes);
             categoryScrollPane.setHvalue(0);
@@ -347,9 +324,9 @@ public class CommandEditorController {
         searchBox.setOnCommit(query -> {
             if (query != null && !query.isEmpty()) {
                 String q = query.toLowerCase();
-                for (CommandCategory cat : categories) {
+                for (CommandCategory cat : model.getCategories()) {
                     if (cat.getName().toLowerCase().contains(q)) {
-                        currentSelectedCategory = cat;
+                        model.setCurrentCategory(cat);
                         refreshTabs(null);
                         
                         // 确保布局完成，否则 bounds 可能是旧的或 0
@@ -364,7 +341,7 @@ public class CommandEditorController {
                                 double viewportWidth = categoryScrollPane.getViewportBounds().getWidth();
                                 if (width > viewportWidth) {
                                     for (javafx.scene.Node node : categoryTabContainer.getChildren()) {
-                                        if (node.getUserData() == currentSelectedCategory) {
+                                        if (node.getUserData() == model.getCurrentCategory()) {
                                             double x = node.getBoundsInParent().getMinX();
                                             double hval = x / (width - viewportWidth);
                                             categoryScrollPane.setHvalue(Math.max(0, Math.min(1, hval)));
@@ -385,14 +362,14 @@ public class CommandEditorController {
     }
     
     /**
-     * 根据当前所选中的类别（currentSelectedCategory），重新生成该类别下的所有命令按钮。
+     * 根据当前所选中的类别（model.getCurrentCategory()），重新生成该类别下的所有命令按钮。
      */
     private void refreshCommands() {
         commandFlowPane.getChildren().clear();
         ToggleGroup commandToggleGroup = new ToggleGroup();
-        if (currentSelectedCategory == null) return;
+        if (model.getCurrentCategory() == null) return;
         
-        for (CommandItem cmd : currentSelectedCategory.getCommands()) {
+        for (CommandItem cmd : model.getCurrentCategory().getCommands()) {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
             Node shellIcon = SvgUtils.createSvgIconNode(
                     SvgUtils.parseSvg("/icon/file-type-shell.svg"));
@@ -402,7 +379,7 @@ public class CommandEditorController {
             cmdBtn.getStyleClass().add("cmd-editor-btn");
             cmdBtn.setMinWidth(Region.USE_PREF_SIZE);
             
-            if (cmd == currentSelectedCommand) {
+            if (cmd == model.getCurrentCommand()) {
                 cmdBtn.setSelected(true);
             }
             
@@ -411,12 +388,12 @@ public class CommandEditorController {
                 if (!cmdBtn.isSelected()) {
                     cmdBtn.setSelected(true);
                 }
-                currentSelectedCommand = cmd;
+                model.setCurrentCommand(cmd);
                 
                 // 自动切换为脚本模式（如果有的话）
-                if (isManualMode) {
+                if (model.isManualMode()) {
                     sendModeToggleBtn.setSelected(false);
-                    isManualMode = false;
+                    model.setManualMode(false);
                     try {
                         sendModeToggleBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18));
                     } catch (Exception ex) {
@@ -425,7 +402,7 @@ public class CommandEditorController {
                 }
                 
                 commandTextArea.setText(cmd.getCommandText());
-                addCR = cmd.isAppendCr();
+                model.setAddCR(cmd.isAppendCr());
                 setupOptionsMenu(); // 更新菜单中的勾选状态
             });
             
@@ -499,9 +476,9 @@ public class CommandEditorController {
             });
             
             deleteItem.setOnAction(e -> {
-                currentSelectedCategory.getCommands().remove(cmd);
-                if (currentSelectedCommand == cmd) {
-                    currentSelectedCommand = null;
+                model.getCurrentCategory().getCommands().remove(cmd);
+                if (model.getCurrentCommand() == cmd) {
+                    model.setCurrentCommand(null);
                     commandTextArea.clear();
                 }
                 saveCategories();
@@ -533,8 +510,8 @@ public class CommandEditorController {
             Optional<String> result = dialog.showAndWait();
             result.ifPresent(name -> {
                 CommandCategory newCat = new CommandCategory(name);
-                categories.add(newCat);
-                currentSelectedCategory = newCat;
+                model.getCategories().add(newCat);
+                model.setCurrentCategory(newCat);
                 saveCategories();
                 refreshTabs();
             });
@@ -542,13 +519,13 @@ public class CommandEditorController {
         
         // 处理“重命名当前分类”事件
         renameItem.setOnAction(e -> {
-            if (currentSelectedCategory != null) {
-                TextInputDialog dialog = new TextInputDialog(currentSelectedCategory.getName());
+            if (model.getCurrentCategory() != null) {
+                TextInputDialog dialog = new TextInputDialog(model.getCurrentCategory().getName());
                 dialog.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME));
                 dialog.setHeaderText(I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_NEW_FOLDER_NAME));
                 Optional<String> result = dialog.showAndWait();
                 result.ifPresent(name -> {
-                    currentSelectedCategory.setName(name);
+                    model.getCurrentCategory().setName(name);
                     saveCategories();
                     refreshTabs();
                 });
@@ -557,12 +534,12 @@ public class CommandEditorController {
         
         // 处理“删除当前分类”事件
         deleteItem.setOnAction(e -> {
-            if (currentSelectedCategory != null) {
-                categories.remove(currentSelectedCategory);
-                if (!categories.isEmpty()) {
-                    currentSelectedCategory = categories.get(0);
+            if (model.getCurrentCategory() != null) {
+                model.getCategories().remove(model.getCurrentCategory());
+                if (!model.getCategories().isEmpty()) {
+                    model.setCurrentCategory(model.getCategories().get(0));
                 } else {
-                    currentSelectedCategory = null;
+                    model.setCurrentCategory(null);
                 }
                 saveCategories();
                 refreshTabs();
@@ -583,7 +560,7 @@ public class CommandEditorController {
      * 调出并打开添加新命令项的专属窗口对话框 (AddCommandDialogController)。
      */
     private void openAddCommandDialog() {
-        if (currentSelectedCategory == null) return;
+        if (model.getCurrentCategory() == null) return;
         
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/add-command-dialog.fxml"));
@@ -605,7 +582,7 @@ public class CommandEditorController {
             // 如果用户最终通过弹窗点击了确认保存
             if (controller.isOkClicked()) {
                 CommandItem newItem = controller.getCommandItem();
-                currentSelectedCategory.getCommands().add(newItem);
+                model.getCurrentCategory().getCommands().add(newItem);
                 saveCategories();
                 refreshCommands();
             }
@@ -626,16 +603,16 @@ public class CommandEditorController {
         
         optionsMenuBtn.getItems().add(new javafx.scene.control.SeparatorMenuItem());
 
-        javafx.scene.control.MenuItem clearItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND) + (clearAfterSend ? " (√)" : ""), null, () -> {
-            clearAfterSend = !clearAfterSend;
+        javafx.scene.control.MenuItem clearItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND) + (model.isClearAfterSend() ? " (√)" : ""), null, () -> {
+            model.setClearAfterSend(!model.isClearAfterSend());
             setupOptionsMenu(); // 重新渲染刷新勾选状态
         });
         optionsMenuBtn.getItems().add(clearItem);
 
-        javafx.scene.control.MenuItem crItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR) + (addCR ? " (√)" : ""), null, () -> {
-            addCR = !addCR;
-            if (currentSelectedCommand != null) {
-                currentSelectedCommand.setAppendCr(addCR);
+        javafx.scene.control.MenuItem crItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR) + (model.isAddCR() ? " (√)" : ""), null, () -> {
+            model.setAddCR(!model.isAddCR());
+            if (model.getCurrentCommand() != null) {
+                model.getCurrentCommand().setAppendCr(model.isAddCR());
                 saveCategories();
             }
             setupOptionsMenu(); // 重新渲染刷新勾选状态
@@ -644,7 +621,7 @@ public class CommandEditorController {
     }
 
     private boolean checkHasTargetSession() {
-        SendCommandEvent.Target target = I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(currentSendTarget) 
+        SendCommandEvent.Target target = I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(model.getCurrentSendTarget()) 
             ? SendCommandEvent.Target.CURRENT_SESSION 
             : SendCommandEvent.Target.ALL_SESSIONS;
         CheckSessionEvent event = new CheckSessionEvent(target);
@@ -668,10 +645,10 @@ public class CommandEditorController {
      */
     @FXML
     private void handleSaveToFileAction() {
-        if (currentSelectedCommand != null) {
+        if (model.getCurrentCommand() != null) {
             // 在手动输入模式下，文本不会自动同步到内存对象，因此在点击保存时需要主动写入
-            if (isManualMode) {
-                currentSelectedCommand.setCommandText(commandTextArea.getText());
+            if (model.isManualMode()) {
+                model.getCurrentCommand().setCommandText(commandTextArea.getText());
             }
             saveCategories();
         } else {
@@ -693,19 +670,19 @@ public class CommandEditorController {
         }
         
         // 若勾选了附加换行，且字符串尚未以后置回车结尾，则追加回车
-        if (addCR && !command.endsWith("\r")) {
+        if (model.isAddCR() && !command.endsWith("\r")) {
             command += "\r";
         }
         
         // 根据用户的选择，分派到对应的派发器去运行
-        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(currentSendTarget)) {
+        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(model.getCurrentSendTarget())) {
             sendToActiveTerminal(command);
-        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(currentSendTarget)) {
+        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(model.getCurrentSendTarget())) {
             sendToAllTerminals(command);
         }
         
         // 自动清理（仅在手动输入模式下生效，避免清空已保存的脚本内容）
-        if (isManualMode && clearAfterSend) {
+        if (model.isManualMode() && model.isClearAfterSend()) {
             commandTextArea.clear();
         }
     }

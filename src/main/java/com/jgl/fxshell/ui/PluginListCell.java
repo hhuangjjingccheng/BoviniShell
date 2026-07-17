@@ -86,9 +86,9 @@ public class PluginListCell extends ListCell<PluginItem> {
             
             try {
                 if (item.getIconPath() != null && !item.getIconPath().isEmpty()) {
-                    iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg(item.getIconPath()), "#CCCCCC", 24.0));
+                    iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg(item.getIconPath()), com.jgl.fxshell.config.AppConstants.COLOR_BORDER, 24.0));
                 } else {
-                    iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/app.svg"), "#CCCCCC", 24.0));
+                    iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/app.svg"), com.jgl.fxshell.config.AppConstants.COLOR_BORDER, 24.0));
                 }
             } catch (Exception e) {
                 log.warn("渲染插件列表图标失败, 插件名称: {}", item.getName(), e);

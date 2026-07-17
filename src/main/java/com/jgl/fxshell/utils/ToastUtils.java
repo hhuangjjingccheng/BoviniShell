@@ -25,21 +25,21 @@ public class ToastUtils {
             popup.setHideOnEscape(true);
             
             HBox contentBox = new HBox(8);
-            contentBox.setStyle("-fx-background-color: rgba(0, 0, 0, 0.75); -fx-padding: 10px 20px; -fx-background-radius: 8px; -fx-alignment: center;");
+            contentBox.getStyleClass().add("toast-container");
             
             SVGPath icon = new SVGPath();
             if (isSuccess) {
                 // Checkmark icon
                 icon.setContent("M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z");
-                icon.setFill(Color.web("#4CAF50")); // Green
+                icon.setFill(Color.web(com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS)); // Green
             } else {
                 // Error icon
                 icon.setContent("M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z");
-                icon.setFill(Color.web("#F44336")); // Red
+                icon.setFill(Color.web(com.jgl.fxshell.config.AppConstants.COLOR_ERROR)); // Red
             }
             
             Label label = new Label(message);
-            label.setStyle("-fx-text-fill: white; -fx-font-size: 15px; -fx-font-weight: bold;");
+            label.getStyleClass().add("toast-label");
             
             contentBox.getChildren().addAll(icon, label);
             popup.getContent().add(contentBox);

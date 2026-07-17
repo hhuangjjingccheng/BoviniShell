@@ -48,6 +48,7 @@ public interface I18nKeys {
     String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
     String EXCEPTION_STACKTRACE_TITLE = "exception.stacktrace.title";
     String EXPLORER_MENU_CONNECT = "explorer.menu.connect";
+    String EXPLORER_MENU_CONNECT_ALL = "explorer.menu.connectAll";
     String EXPLORER_MENU_EDIT = "explorer.menu.edit";
     String EXPLORER_MENU_RENAME = "explorer.menu.rename";
     String INDEX_DIALOG_AUTH_PASSWORD = "index.dialog.auth.password";

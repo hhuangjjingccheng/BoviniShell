@@ -96,7 +96,7 @@ public class TopBarController {
         projectDropdown.getItems().clear();
 
         // 1. 新建会话
-        Node openIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/computer.svg"), "#4b89c9", 14.0);
+        Node openIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/computer.svg"), com.jgl.fxshell.config.AppConstants.COLOR_ACTIVE, 14.0);
         MenuItem newSessionItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION), openIcon, this::onNewSessionClick);
         newSessionItem.getStyleClass().add("idea-menu-item-new-session");
         projectDropdown.getItems().addAll(newSessionItem);

@@ -33,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MainController.class);
+
     @FXML private HBox topBar;
     @FXML private TopBarController topBarController;
     
@@ -221,7 +223,7 @@ public class MainController {
                 refreshData();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Error occurred in MainController", e);
         }
     }
 }
