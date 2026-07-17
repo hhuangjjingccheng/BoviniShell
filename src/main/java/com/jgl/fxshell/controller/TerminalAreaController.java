@@ -265,12 +265,15 @@ public class TerminalAreaController {
             Label numText = new Label(num != null ? num : "");
             numText.getStyleClass().add("tab-number-label");
             
-            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), "#7a7a7a", 20.0);
+            Node circleIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), "#00C853", 20.0);
             
             StackPane stackPane = new StackPane(circleIcon, numText);
             stackPane.setAlignment(Pos.CENTER);
             stackPane.getStyleClass().add("tab-number-container");
             numNode = stackPane;
+            
+            tab.getProperties().put("numStackPane", stackPane);
+            tab.getProperties().put("numText", numText);
             
             Node iconNode = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/terminal.svg"), "#555555");
@@ -347,6 +350,50 @@ public class TerminalAreaController {
         return btn;
     }
     
+    @Subscribe
+    public void onSshSessionStatusChanged(SshSessionStatusEvent event) {
+        log.info("TerminalAreaController onSshSessionStatusChanged received event: " + event.getStatus() + " for server: " + event.getConfig().getName());
+        String serverName = event.getConfig().getName();
+        boolean hasOpenEditor = false;
+        
+        for (Map.Entry<Tab, ToggleButton> entry : tabToButtonMap.entrySet()) {
+            Tab tab = entry.getKey();
+            SshService tabSshService = (SshService) tab.getProperties().get("sshService");
+            
+            // Only update if it's the exact same SSH connection that disconnected
+            if (tabSshService == event.getSshService()) {
+                String tabType = (String) tab.getProperties().get("tabType");
+                log.info("Matched tab of type: " + tabType + " for server: " + serverName);
+                if ("terminal".equals(tabType)) {
+                    StackPane stackPane = (StackPane) tab.getProperties().get("numStackPane");
+                    if (stackPane != null) {
+                        String color = event.getStatus() == SshSessionStatusEvent.Status.CONNECTED ? "#00C853" : "#FF0000";
+                        Platform.runLater(() -> {
+                            Node newCircle = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), color, 20.0);
+                            if (stackPane.getChildren().size() > 0) {
+                                stackPane.getChildren().set(0, newCircle);
+                            }
+                        });
+                    }
+                } else if ("editor".equals(tabType)) {
+                    hasOpenEditor = true;
+                }
+            }
+        }
+        
+        log.info("TerminalAreaController processing disconnected status, hasOpenEditor=" + hasOpenEditor);
+        if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
+            String title = "连接已断开";
+            String subtitle = "服务器 [" + serverName + "] 已断开连接。";
+            if (hasOpenEditor) {
+                subtitle += "注意：检测到有处于编辑中的文件被中断，请注意数据丢失风险。";
+            }
+            final String finalSubtitle = subtitle;
+            log.info("Posting notification for disconnect: " + finalSubtitle);
+            Platform.runLater(() -> com.jgl.fxshell.config.NotificationManager.addError(title, finalSubtitle));
+        }
+    }
+
     /**
      * 关闭所有终端，彻底清理资源。
      * 通常在系统退出或重启界面时调用。
@@ -417,6 +464,8 @@ public class TerminalAreaController {
         setupTabContextMenu(tab, config, folderName);
         
         SshService sshService = new SshService();
+        tab.getProperties().put("sshService", sshService);
+        
         try {
             if (!sshService.connect(config)) {
                 tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
@@ -439,6 +488,7 @@ public class TerminalAreaController {
             editorTab.getProperties().put("tabType", "editor");
             editorTab.getProperties().put("serverName", config.getName());
             editorTab.getProperties().put("sftpBrowser", sftpBrowser);
+            editorTab.getProperties().put("sshService", sshService);
             
             TextArea textArea = new TextArea(content);
             textArea.getStyleClass().add("editor-area");

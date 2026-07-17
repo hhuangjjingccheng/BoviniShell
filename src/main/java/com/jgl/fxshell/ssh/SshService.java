@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import com.jgl.fxshell.config.I18nKeys;
 import java.time.Duration;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.SshSessionStatusEvent;
 
 /**
  * 核心 SSH 服务类。
@@ -33,6 +35,8 @@ public class SshService {
     private final SshClient client;
     /** 与目标服务器建立的会话连接上下文 */
     private ClientSession session;
+    
+    private volatile boolean manualDisconnect = false;
 
     /**
      * 构造函数，初始化并启动基础 SSH 客户端引擎。
@@ -56,13 +60,18 @@ public class SshService {
      * @param config 包含连接目标及凭证的会话配置
      * @return 如果连接且认证成功则返回 true，否则返回 false
      */
-    public boolean connect(SessionConfig config) {
+    public boolean connect(SessionConfig config) throws AppException {
         try {
+            // 设置心跳以感知网络断开 (每5秒发一次)
+            org.apache.sshd.core.CoreModuleProperties.HEARTBEAT_INTERVAL.set(client, Duration.ofSeconds(5));
+            // 设置心跳回复超时时间为10秒，如果在超时时间内没有收到响应，则认为连接已断开
+            org.apache.sshd.core.CoreModuleProperties.HEARTBEAT_REPLY_WAIT.set(client, Duration.ofSeconds(10));
+
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
             try {
                 session = client.connect(config.getUsername(), config.getHost(), config.getPort())
-                        .verify(Duration.ofSeconds(15))
-                        .getSession();
+                            .verify(Duration.ofSeconds(15))
+                            .getSession();
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, e);
@@ -91,6 +100,24 @@ public class SshService {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
                 throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
             }
+            
+            final SessionConfig currentConfig = config;
+            session.addSessionListener(new org.apache.sshd.common.session.SessionListener() {
+                @Override
+                public void sessionClosed(org.apache.sshd.common.session.Session s) {
+                    if (!manualDisconnect) {
+                        EventBusManager.post(new SshSessionStatusEvent(currentConfig, SshSessionStatusEvent.Status.DISCONNECTED, SshService.this));
+                    }
+                }
+                
+                @Override
+                public void sessionException(org.apache.sshd.common.session.Session s, Throwable t) {
+                    EventBusManager.post(new SshSessionStatusEvent(currentConfig, SshSessionStatusEvent.Status.DISCONNECTED, SshService.this));
+                }
+            });
+            
+            EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, this));
+            
             return true;
         } catch (AppException e) {
             throw e;
@@ -131,6 +158,7 @@ public class SshService {
      * 安全断开连接并释放所有底层网络资源。
      */
     public void disconnect() {
+        manualDisconnect = true;
         if (session != null && !session.isClosed()) {
             try {
                 session.close();
