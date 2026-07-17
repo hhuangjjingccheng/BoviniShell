@@ -74,6 +74,7 @@ public class TerminalAreaController {
     /** 当前激活的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
     private final com.jgl.fxshell.model.TerminalModel model = new com.jgl.fxshell.model.TerminalModel();
     private com.jgl.fxshell.core.TerminalTabManager tabManager;
+    private com.jgl.fxshell.core.TerminalSessionManager sessionManager;
 
     /** 监听当前激活标签的文本变化 */
     private final ChangeListener<String> activeTabTextListener = (obs, oldText, newText) -> {
@@ -100,6 +101,7 @@ public class TerminalAreaController {
     public void init(MainController mainController) {
         this.mainController = mainController;
         this.tabManager = new com.jgl.fxshell.core.TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);
+        this.sessionManager = new com.jgl.fxshell.core.TerminalSessionManager(model, terminalTabPane, mainController);
         EventBusManager.subscribe(CheckSessionEvent.class, this::onCheckSession);
         EventBusManager.subscribe(SendCommandEvent.class, this::onSendCommand);
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
@@ -265,30 +267,16 @@ public class TerminalAreaController {
      * 关闭所有终端，彻底清理资源。
      * 通常在系统退出或重启界面时调用。
      */
-    public void closeAllTerminals() {
-        for (List<Tab> tabs : model.getFolderTabsMap().values()) {
-            for (Tab t : tabs) {
-                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-            }
-        }
-        model.getFolderTabsMap().clear();
-        terminalTabPane.getTabs().clear();
+        public void closeAllTerminals() {
+        sessionManager.closeAllTerminals();
     }
 
     /**
      * 关闭指定文件夹下的所有终端会话
      * @param folderName 文件夹名称
      */
-    public void closeFolderTerminals(String folderName) {
-        List<Tab> folderTabs = new ArrayList<>(model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>()));
-        for (Tab t : folderTabs) {
-            terminalTabPane.getTabs().remove(t);
-            if (t.getOnClosed() != null) {
-                t.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
-            } else {
-                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-            }
-        }
+        public void closeFolderTerminals(String folderName) {
+        sessionManager.closeFolderTerminals(folderName);
     }
     
     /**
@@ -296,118 +284,16 @@ public class TerminalAreaController {
      * 隐藏其他文件夹下的终端，恢复该文件夹下的终端。
      * @param folderName 目标文件夹名称
      */
-    public void switchFolder(String folderName) {
-        model.setCurrentFolder(folderName);
-        terminalTabPane.getTabs().clear();
-        
-        List<Tab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs != null && !folderTabs.isEmpty()) {
-            terminalTabPane.getTabs().addAll(folderTabs);
-            // 可选择选中最后一次激活的标签或第一个标签
-            terminalTabPane.getSelectionModel().select(folderTabs.get(0));
-        }
+        public void switchFolder(String folderName) {
+        sessionManager.switchFolder(folderName);
     }
 
     /**
      * 打开一个新的 SSH 终端 Tab，并自动进行分组挂载与 SFTP 挂载。
      * @param config 会话配置参数
      */
-    public void openTerminalTab(SessionConfig config) {
-        String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
-        
-        // 确保将此文件夹添加到顶部标签栏中
-        if (mainController.getFolderTabBarController() != null) {
-            mainController.getFolderTabBarController().addActiveFolder(folderName);
-        }
-
-        int count = model.getSessionCounts().getOrDefault(config.getName(), 0) + 1;
-        model.getSessionCounts().put(config.getName(), count);
-        
-        Tab tab = new Tab(config.getName());
-        tab.getProperties().put("tabNumber", String.valueOf(count));
-        tab.getProperties().put("tabType", com.jgl.fxshell.config.AppConstants.TAB_TYPE_TERMINAL);
-        tab.getProperties().put("serverName", config.getName());
-        
-        setupTabContextMenu(tab, config, folderName);
-        
-        SshService sshService = new SshService();
-        tab.getProperties().put("sshService", sshService);
-        
-        try {
-            if (!sshService.connect(config)) {
-                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
-                addTabToFolder(folderName, tab);
-                return;
-            }
-        } catch (Exception e) {
-            log.error("Failed to connect to SSH server", e);
-            com.jgl.fxshell.exception.ExceptionAlertUtils.showErrorDialog(e);
-            tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost() + "\n" + e.getMessage()));
-            addTabToFolder(folderName, tab);
-            return;
-        }
-
-        JediTerminalWidget terminal = new JediTerminalWidget(config, sshService);
-        SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
-        
-        sftpBrowser.setEditCallback((filename, content, saveFn) -> {
-            Tab editorTab = com.jgl.fxshell.core.TerminalEditorFactory.createEditorTab(
-                config.getName(), filename, content, sftpBrowser, sshService, saveFn,
-                () -> {}
-            );
-            editorTab.setOnClosed(e -> removeTabFromFolder(model.getCurrentFolder(), editorTab));
-            addTabToFolder(model.getCurrentFolder(), editorTab);
-        });
-        
-        Runnable onDoubleClick = () -> {
-            EventBusManager.post(new MountSftpEvent(sftpBrowser));
-            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SFTP));
-            com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class).showToolWindow("Explorer");
-        };
-        tab.getProperties().put("onDoubleClick", onDoubleClick);
-        tab.getProperties().put("sftpBrowser", sftpBrowser);
-        
-        // 在初始化时将 sftpBrowser 传递给 ExplorerPanel
-        EventBusManager.post(new MountSftpEvent(sftpBrowser));
-        
-        // 中央区域仅显示终端
-        tab.setContent(terminal);
-        
-        tab.setOnClosed(e -> {
-            terminal.close();
-            sftpBrowser.shutdown(); // 强制清理 SFTP 线程池，防止内存泄漏
-            
-            // 联动关闭由于该 SFTP 会话衍生出来的所有编辑器 Tab
-            java.util.List<Tab> tabsToClose = new ArrayList<>();
-            for (java.util.List<Tab> folderTabs : model.getFolderTabsMap().values()) {
-                for (Tab t : folderTabs) {
-                    if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_EDITOR.equals(t.getProperties().get("tabType")) && 
-                        sftpBrowser.equals(t.getProperties().get("sftpBrowser"))) {
-                        tabsToClose.add(t);
-                    }
-                }
-            }
-            
-            for (Tab t : tabsToClose) {
-                terminalTabPane.getTabs().remove(t);
-                removeTabFromFolder(folderName, t);
-            }
-            
-            // 清理缓存，防止计数器 Map 无限膨胀
-            String configName = config.getName();
-            if (model.getSessionCounts().containsKey(configName)) {
-                int newCount = model.getSessionCounts().get(configName) - 1;
-                if (newCount <= 0) {
-                    model.getSessionCounts().remove(configName);
-                } else {
-                    model.getSessionCounts().put(configName, newCount);
-                }
-            }
-            
-            removeTabFromFolder(folderName, tab);
-        });
-        
-        addTabToFolder(folderName, tab);
+        public void openTerminalTab(SessionConfig config) {
+        sessionManager.openTerminalTab(config);
     }
     
     /**
@@ -415,18 +301,7 @@ public class TerminalAreaController {
      * @param folderName 目标文件夹
      * @param tab 要挂载的终端/编辑器面板
      */
-    private void addTabToFolder(String folderName, Tab tab) {
-        model.getFolderTabsMap().computeIfAbsent(folderName, k -> new ArrayList<>()).add(tab);
-        
-        // 如果当前位于此文件夹，则立即显示标签页
-        if (folderName.equals(model.getCurrentFolder())) {
-            terminalTabPane.getTabs().add(tab);
-            terminalTabPane.getSelectionModel().select(tab);
-        } else {
-            // 否则自动切换到此文件夹
-            mainController.switchFolder(folderName);
-        }
-    }
+    
     
     /**
      * 从指定的文件夹缓存中移除 Tab。
@@ -434,20 +309,7 @@ public class TerminalAreaController {
      * @param folderName 文件夹名称
      * @param tab 待移除的面板
      */
-    private void removeTabFromFolder(String folderName, Tab tab) {
-        List<Tab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs != null) {
-            folderTabs.remove(tab);
-            
-            // 如果我们在查看该文件夹时关闭了标签页，
-            // JavaFX TabPane 会自动处理从 UI 中移除它的操作，
-            // 但是我们必须检查此时该文件夹是否已完全为空
-            if (folderTabs.isEmpty()) {
-                model.getFolderTabsMap().remove(folderName);
-                mainController.closeFolderIfEmpty(folderName);
-            }
-        }
-    }
+    
 
     /**
      * 获取当前处于活动状态的 SSH 服务对象。
@@ -523,95 +385,5 @@ public class TerminalAreaController {
         openTerminalTab(event.getSessionConfig());
     }
 
-    private void setupTabContextMenu(Tab tab, SessionConfig config, String folderName) {
-        ContextMenu contextMenu = new ContextMenu();
-        
-        MenuItem duplicateItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_DUPLICATE));
-        MenuItem sftpItem = new MenuItem("Open SFTP");
-        sftpItem.setOnAction(e -> {
-            Runnable r = (Runnable) tab.getProperties().get("onDoubleClick");
-            if (r != null) r.run();
-        });
-        
-        MenuItem reconnectItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_RECONNECT));
-        reconnectItem.setOnAction(e -> {
-            terminalTabPane.getTabs().remove(tab);
-            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
-            openTerminalTab(config);
-        });
-        
-        MenuItem closeItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE));
-        closeItem.setAccelerator(new KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN));
-        
-        MenuItem closeOtherItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER));
-        MenuItem closeAllItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
-        MenuItem closeUnmodifiedItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_UNMODIFIED));
-        MenuItem closeLeftItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_LEFT));
-        MenuItem closeRightItem = new MenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
-        
-        duplicateItem.setOnAction(e -> {
-            openTerminalTab(config); 
-        });
-        
-        closeItem.setOnAction(e -> {
-            terminalTabPane.getTabs().remove(tab);
-            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
-        });
-        
-        closeOtherItem.setOnAction(e -> {
-            List<Tab> folderTabs = new ArrayList<>(model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>()));
-            for (Tab t : folderTabs) {
-                if (t != tab) {
-                    terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                }
-            }
-        });
-        
-        closeAllItem.setOnAction(e -> {
-            List<Tab> folderTabs = new ArrayList<>(model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>()));
-            for (Tab t : folderTabs) {
-                terminalTabPane.getTabs().remove(t);
-                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-            }
-        });
-        
-        closeLeftItem.setOnAction(e -> {
-            List<Tab> folderTabs = model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>());
-            int index = folderTabs.indexOf(tab);
-            if (index > 0) {
-                List<Tab> toClose = new ArrayList<>(folderTabs.subList(0, index));
-                for (Tab t : toClose) {
-                    terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                }
-            }
-        });
-        
-        closeRightItem.setOnAction(e -> {
-            List<Tab> folderTabs = model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>());
-            int index = folderTabs.indexOf(tab);
-            if (index >= 0 && index < folderTabs.size() - 1) {
-                List<Tab> toClose = new ArrayList<>(folderTabs.subList(index + 1, folderTabs.size()));
-                for (Tab t : toClose) {
-                    terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-                }
-            }
-        });
-        
-        contextMenu.getItems().addAll(
-            duplicateItem, 
-            sftpItem,
-            reconnectItem,
-            new SeparatorMenuItem(), 
-            closeItem, 
-            closeOtherItem, 
-            closeAllItem, 
-            closeUnmodifiedItem, 
-            closeLeftItem, 
-            closeRightItem
-        );
-        tab.setContextMenu(contextMenu);
-    }
+    
 }

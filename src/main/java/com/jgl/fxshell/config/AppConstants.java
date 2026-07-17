@@ -61,10 +61,11 @@ public class AppConstants {
     /** 编辑器标签页标识 */
     public static final String TAB_TYPE_EDITOR = "editor";
 
-    public static final int SIZE_ICON_DEFAULT = 22;
-    
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();
+
+    /** SSH 配置相关 */
+    public static final String SSH_CONFIG_DIR = APP_DATA_DIR + File.separator + ".ssh";
     
     /** 插件存放目录 */
     public static final String PLUGINS_DIR = APP_DATA_DIR + File.separator + "plugins";

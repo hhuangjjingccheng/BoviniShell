@@ -14,7 +14,7 @@ import javafx.scene.shape.SVGPath;
 public class SvgIconBuilder {
     private final SvgIconData data;
     private String defaultColor = AppConstants.COLOR_ICON_NORMAL;
-    private double targetSize = AppConstants.SIZE_ICON_DEFAULT;
+    private double targetSize = com.jgl.fxshell.config.AppConfigManager.loadConfig().getSvgSize();
 
     private SvgIconBuilder(SvgIconData data) {
         this.data = data;

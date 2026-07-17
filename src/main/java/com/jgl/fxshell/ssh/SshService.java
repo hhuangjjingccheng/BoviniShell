@@ -62,16 +62,14 @@ public class SshService {
      */
     public boolean connect(SessionConfig config) throws AppException {
         try {
-            // 设置心跳以感知网络断开 (每5秒发一次)
-            org.apache.sshd.core.CoreModuleProperties.HEARTBEAT_INTERVAL.set(client, Duration.ofSeconds(5));
-            // 设置心跳回复超时时间为10秒，如果在超时时间内没有收到响应，则认为连接已断开
-            org.apache.sshd.core.CoreModuleProperties.HEARTBEAT_REPLY_WAIT.set(client, Duration.ofSeconds(10));
-
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
             try {
                 session = client.connect(config.getUsername(), config.getHost(), config.getPort())
                             .verify(Duration.ofSeconds(15))
                             .getSession();
+                            
+                // 设置心跳以感知网络断开 (每5秒发一次)
+                session.setSessionHeartbeat(org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.IGNORE, Duration.ofSeconds(5));
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, e);

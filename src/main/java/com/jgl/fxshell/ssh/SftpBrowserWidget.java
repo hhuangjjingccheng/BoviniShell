@@ -57,6 +57,8 @@ public class SftpBrowserWidget extends VBox {
      * 表示 sftpClient 的字段。
      */
     private SftpService sftpService;
+    private SftpTransferManager transferManager = new SftpTransferManager(this);
+    public SftpService getSftpService() { return sftpService; }
     /**
      * 表示 sshService 的字段。
      */
@@ -71,23 +73,7 @@ public class SftpBrowserWidget extends VBox {
      */
     private FileEditCallback editCallback;
     
-    // 缓存解析后的 SVG 图标数据，避免列表渲染时发生重复的耗时 IO 操纵
-    /**
-     * 表示 folderIconData 的字段。
-     */
-    private final SvgIconData folderIconData;
-    /**
-     * 表示 fileIconData 的字段。
-     */
-    private final SvgIconData fileIconData;
-    /**
-     * 表示 jarIconData 的字段。
-     */
-    private final SvgIconData jarIconData;
-    /**
-     * 表示 yamlIconData 的字段。
-     */
-    private final SvgIconData yamlIconData;
+
     
     // 全局国际化资源包，用于根据系统语言环境动态加载字符串资源（中/英）
     /**
@@ -148,11 +134,7 @@ public class SftpBrowserWidget extends VBox {
      */
     public SftpBrowserWidget(SshService sshService) {
         this.sshService = sshService;
-        // 1. 预加载并解析所有 SVG 资源
-        this.folderIconData = SvgUtils.parseSvg("/icon/folder.svg");
-        this.fileIconData = SvgUtils.parseSvg("/icon/file.svg");
-        this.jarIconData = SvgUtils.parseSvg("/icon/jar.svg");
-        this.yamlIconData = SvgUtils.parseSvg("/icon/yaml.svg");
+
 
         // 2. 加载 FXML 布局（fx:root 模式）
         try {
@@ -208,26 +190,8 @@ public class SftpBrowserWidget extends VBox {
                 } else {
                     setText(item.getFilename());
                     boolean isDir = item.isDirectory();
-                    
-                    // 根据文件扩展名或类型选择对应的图标与回退颜色
-                    SvgIconData iconData;
-                    String defaultColor;
-                    if (isDir) {
-                        iconData = folderIconData;
-                        defaultColor = "#EAC54F"; // 经典文件夹黄色
-                    } else if (item.getFilename().toLowerCase().endsWith(".jar")) {
-                        iconData = jarIconData;
-                        defaultColor = "#909090"; // jar.svg 自带多色彩，这里仅用作底线保障
-                    } else if (item.getFilename().toLowerCase().endsWith(".yaml") || item.getFilename().toLowerCase().endsWith(".yml")) {
-                        iconData = yamlIconData;
-                        defaultColor = "#FF4753"; // yaml 文件专属粉红底色 (R:255, G:71, B:83)
-                    } else {
-                        iconData = fileIconData;
-                        defaultColor = "#909090"; // 普通文件灰色
-                    }
-                    
-                    // 利用 SVG 绘制工厂构建 Node 赋值给 Graphic 节点
-                    setGraphic(SvgUtils.createSvgIconNode(iconData, defaultColor));
+                    // 利用 SftpFileFormatter 获取构建好的 Icon Node 赋值给 Graphic 节点
+                    setGraphic(SftpFileFormatter.getIconForFile(item));
                     
                     // 动态悬浮提示：仅当文件名被截断时，展示 Tooltip
                     setOnMouseEntered(e -> {
@@ -256,21 +220,20 @@ public class SftpBrowserWidget extends VBox {
         sizeCol.setCellValueFactory(cd -> {
             SftpFileItem item = cd.getValue();
             if (item.isDirectory()) return new SimpleStringProperty("");
-            return new SimpleStringProperty(formatSize(item.getSize()));
+            return new SimpleStringProperty(SftpFileFormatter.formatSize(item.getSize()));
         });
 
         // 格式化修改时间：转化为易读的 yyyy-MM-dd HH:mm:ss
         timeCol.setCellValueFactory(cd -> {
             Long time = cd.getValue().getModifyTimeMillis();
             if (time == null || time == 0) return new SimpleStringProperty("");
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-            return new SimpleStringProperty(sdf.format(new Date(time)));
+            return new SimpleStringProperty(SftpFileFormatter.formatModifiedTime(time));
         });
 
         // 格式化权限为 Linux 标准格式字符串，如 rwxr-xr-x 或 drwxr-xr-x
         permCol.setCellValueFactory(cd -> {
             int perms = cd.getValue().getPermissions();
-            return new SimpleStringProperty(formatPermissions(perms, cd.getValue().isDirectory()));
+            return new SimpleStringProperty(SftpFileFormatter.formatPermissions(perms, cd.getValue().isDirectory()));
         });
 
         // 格式化用户/用户组
@@ -401,157 +364,19 @@ public class SftpBrowserWidget extends VBox {
             boolean success = false;
             if (db.hasFiles()) {
                 success = true;
-                handleUpload(db.getFiles());
+                transferManager.handleUpload(db.getFiles());
             }
             event.setDropCompleted(success);
             event.consume();
         });
 
         // ======================= 4. 绑定右键菜单事件 =======================
-        
-        // 动态控制右键菜单项的可见性：根据是否选中了具体的行、选中行是否是文件夹来进行动态过滤
-        contextMenu.setOnShowing(e -> {
-            SftpFileItem selected = fileTable.getSelectionModel().getSelectedItem();
-            boolean hasSelection = selected != null;
-            
-            // 空白处右键：仅展示纯功能性选项
-            newFolderItem.setVisible(!hasSelection);
-            newFileItem.setVisible(!hasSelection);
-            
-            // 实体文件/文件夹右键：展示具有针对性的操作项
-            downloadItem.setVisible(hasSelection);
-            editItem.setVisible(hasSelection && !selected.isDirectory());
-            renameItem.setVisible(hasSelection);
-            deleteItem.setVisible(hasSelection);
-            permissionItem.setVisible(hasSelection);
-            
-            menuSeparator.setVisible(hasSelection);
-        });
-
-        // 新建文件夹操作
-        newFolderItem.setOnAction(e -> {
-            TextInputDialog dialog = new TextInputDialog();
-            dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER));
-            dialog.setHeaderText(null);
-            dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FOLDER));
-            dialog.showAndWait().ifPresent(this::createFolder);
-        });
-
-        // 新建文件操作
-        newFileItem.setOnAction(e -> {
-            TextInputDialog dialog = new TextInputDialog();
-            dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE));
-            dialog.setHeaderText(null);
-            dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FILE));
-            dialog.showAndWait().ifPresent(this::createFile);
-        });
-
-        // 下载文件/文件夹操作
-        downloadItem.setOnAction(e -> {
-            if (sftpService == null) return;
-            List<SftpFileItem> selectedItems = new ArrayList<>(fileTable.getSelectionModel().getSelectedItems());
-            if (!selectedItems.isEmpty()) {
-                DirectoryChooser chooser = new DirectoryChooser();
-                chooser.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_SAVE_DIR));
-                File dir = chooser.showDialog(this.getScene().getWindow());
-                if (dir != null) {
-                    com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
-                    long totalSize = selectedItems.stream().mapToLong(SftpFileItem::getSize).sum();
-                    com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD) + "...", totalSize);
-                    progressManager.registerTask(task);
-                    
-                    sftpService.downloadFiles(selectedItems, currentPath, dir, task).thenRun(() -> {
-                        Platform.runLater(() -> {
-                            String names = selectedItems.stream().map(SftpFileItem::getFilename).collect(java.util.stream.Collectors.joining(", "));
-                            log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath());
-                            com.jgl.fxshell.config.NotificationManager.addInfo("Download Success", "Downloaded: " + names + " to " + dir.getName());
-                        });
-                    }).exceptionally(ex -> {
-                        Platform.runLater(() -> {
-                            log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage());
-                            com.jgl.fxshell.config.NotificationManager.addError("Download Failed", ex.getMessage());
-                        });
-                        return null;
-                    });
-                }
-            }
-        });
-
-        // 编辑文件操作（调起上层注册的 Callback）
-        editItem.setOnAction(e -> {
-            SftpFileItem selected = fileTable.getSelectionModel().getSelectedItem();
-            if (selected != null && !selected.isDirectory()) {
-                requestEdit(selected);
-            }
-        });
-
-        // 重命名操作
-        renameItem.setOnAction(e -> {
-            SftpFileItem selected = fileTable.getSelectionModel().getSelectedItem();
-            if (selected != null) {
-                // 回显当前的文件名以方便局部修改
-                TextInputDialog dialog = new TextInputDialog(selected.getFilename());
-                dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_RENAME));
-                dialog.setHeaderText(null);
-                dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_RENAME));
-                dialog.showAndWait().ifPresent(newName -> renameFile(selected.getFilename(), newName));
-            }
-        });
-
-        // 删除操作
-        deleteItem.setOnAction(e -> {
-            SftpFileItem selected = fileTable.getSelectionModel().getSelectedItem();
-            if (selected != null) {
-                String filename = selected.getFilename();
-                boolean isDir = selected.isDirectory();
-                String tempPath = currentPath + (currentPath.endsWith("/") ? "" : "/") + filename;
-                if (currentPath.equals("/")) {
-                    tempPath = "/" + filename;
-                }
-                final String targetPath = tempPath;
-                String cmd = isDir ? ("rm -rf \"" + targetPath + "\"") : ("rm \"" + targetPath + "\"");
-                
-                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-                confirm.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_TITLE));
-                confirm.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_HEADER));
-                confirm.setContentText(String.format(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_CONTENT), cmd));
-                
-                confirm.showAndWait().ifPresent(response -> {
-                    if (response == ButtonType.OK) {
-                        if (sftpService != null) {
-                            sftpService.delete(targetPath).thenRun(() -> {
-                                Platform.runLater(() -> {
-                                    this.refresh();
-                                    com.jgl.fxshell.config.NotificationManager.addInfo("Delete Success", "Deleted: " + filename);
-                                });
-                            }).exceptionally(ex -> {
-                                Platform.runLater(() -> {
-                                    log.error("Delete failed: " + ex.getMessage());
-                                    com.jgl.fxshell.config.NotificationManager.addError("Delete Failed", ex.getMessage());
-                                });
-                                return null;
-                            });
-                        }
-                    }
-                });
-            }
-        });
-
-        // 修改权限操作
-        permissionItem.setOnAction(e -> {
-            SftpFileItem selected = fileTable.getSelectionModel().getSelectedItem();
-            if (selected != null) {
-                int perms = selected.getPermissions() & 0777;
-                boolean isDir = selected.isDirectory();
-                
-                com.jgl.fxshell.ui.dialog.PermissionDialog dialog = new com.jgl.fxshell.ui.dialog.PermissionDialog(
-                        getScene().getWindow(), selected.getFilename(), perms, isDir);
-                        
-                dialog.showAndWait().ifPresent(result -> {
-                    changePermissions(selected.getFilename(), result, isDir);
-                });
-            }
-        });
+        new SftpContextMenuHandler(this).bindContextMenuEvents(
+                contextMenu, fileTable,
+                newFolderItem, newFileItem, menuSeparator,
+                downloadItem, editItem, renameItem,
+                deleteItem, permissionItem
+        );
 
         // ======================= 5. 绑定表格主核心交互事件 =======================
         
@@ -576,51 +401,6 @@ public class SftpBrowserWidget extends VBox {
 
     }
 
-    private void handleUpload(List<File> selectedFiles) {
-        if (selectedFiles == null || selectedFiles.isEmpty()) return;
-        if (sftpService == null) return;
-        
-        com.jgl.fxshell.core.progress.ProgressManager progressManager = com.jgl.fxshell.core.progress.ProgressManager.getInstance();
-        long totalSize = 0;
-        for (File file : selectedFiles) {
-            if (file.isDirectory()) {
-                totalSize += calculateLocalFolderSize(file); // assuming calculateLocalFolderSize is still there
-            } else {
-                totalSize += file.length();
-            }
-        }
-        com.jgl.fxshell.core.progress.ProgressTask task = new com.jgl.fxshell.core.progress.ProgressTask(I18nUtils.getString(I18nKeys.SFTP_UPLOAD_FILE) + "...", totalSize);
-        progressManager.registerTask(task);
-        
-        sftpService.uploadFiles(selectedFiles, currentPath, task).thenRun(() -> {
-            Platform.runLater(() -> {
-                String names = selectedFiles.stream().map(File::getName).collect(java.util.stream.Collectors.joining(", "));
-                com.jgl.fxshell.config.NotificationManager.addInfo("Upload Success", "Uploaded: " + names);
-                refresh();
-            });
-        }).exceptionally(e -> {
-            Platform.runLater(() -> {
-                log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOAD_FAILED) + e.getMessage());
-                com.jgl.fxshell.config.NotificationManager.addError("Upload Failed", e.getMessage());
-            });
-            return null;
-        });
-    }
-
-    private long calculateLocalFolderSize(File directory) {
-        long length = 0;
-        File[] files = directory.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                if (file.isFile()) {
-                    length += file.length();
-                } else {
-                    length += calculateLocalFolderSize(file);
-                }
-            }
-        }
-        return length;
-    }
 
 
 
@@ -635,7 +415,7 @@ public class SftpBrowserWidget extends VBox {
      * 编辑结束后依靠闭包里的 saveFn 再将内容刷回远端。
      * @param filename 需读取的远端文件名
      */
-    private void requestEdit(SftpFileItem selected) {
+    public void requestEdit(SftpFileItem selected) {
         if (sftpService == null) return;
         String filename = selected.getFilename();
         String remotePath = currentPath + "/" + filename;
@@ -727,7 +507,7 @@ public class SftpBrowserWidget extends VBox {
      * 远端创建新文件夹。
      * @param folderName 文件夹名称
      */
-    private void createFolder(String folderName) {
+    public void createFolder(String folderName) {
         if (sftpService == null) return;
         String targetPath = currentPath + "/" + folderName;
         sftpService.mkdir(targetPath).thenRun(() -> {
@@ -752,7 +532,7 @@ public class SftpBrowserWidget extends VBox {
      * 远端创建新的空白文件。
      * @param fileName 新文件名称
      */
-    private void createFile(String fileName) {
+    public void createFile(String fileName) {
         if (sftpService == null) return;
         String targetPath = currentPath + "/" + fileName;
         sftpService.writeTextFile(targetPath, "").thenRun(() -> {
@@ -771,7 +551,7 @@ public class SftpBrowserWidget extends VBox {
      * @param oldName 原始短名称
      * @param newName 新鲜出炉的短名称
      */
-    private void renameFile(String oldName, String newName) {
+    public void renameFile(String oldName, String newName) {
         if (sftpService == null) return;
         sftpService.rename(currentPath + "/" + oldName, currentPath + "/" + newName).thenRun(() -> {
             Platform.runLater(() -> {
@@ -787,7 +567,7 @@ public class SftpBrowserWidget extends VBox {
     /**
      * 内部修改远端文件权限的方法
      */
-    private void changePermissions(String fileName, com.jgl.fxshell.ui.dialog.PermissionDialog.PermissionResult result, boolean isDirectory) {
+    public void changePermissions(String fileName, com.jgl.fxshell.ui.dialog.PermissionDialog.PermissionResult result, boolean isDirectory) {
         if (sftpService == null) return;
         String fullPath = currentPath.endsWith("/") ? currentPath + fileName : currentPath + "/" + fileName;
         
@@ -813,39 +593,7 @@ public class SftpBrowserWidget extends VBox {
      */
 
 
-    /**
-     * 将计算机偏底层的长整型字节数 (B)，转换为用户易于理解的文件大小单位组合格式（包含小数点格式化）。
-     * (B -> KB -> MB -> GB -> TB)
-     */
-    private String formatSize(long size) {
-        if (size < 1024) return size + " B";
-        // 巧妙利用前导零数目计算 1024 的几次幂层级下标
-        int z = (63 - Long.numberOfLeadingZeros(size)) / 10;
-        return String.format("%.1f %sB", (double)size / (1L << (z * 10)), " KMGTPE".charAt(z));
-    }
 
-    /**
-     * 通过位运算解构法，将远端主机的整型 UNIX 文件访问权限值，
-     * 还原拼接为极其直观的 Linux 常规权限表现格式，例如：rwxr-xr-x 或 drwxr-xr-x。
-     * 
-     * @param perms SSH 传回的底层权限十进制映射整数
-     * @param isDir 供位段拼接判断，是否将其第一位标记为 d 代表文件夹
-     * @return 还原后的九位长度经典权限字符串
-     */
-    private String formatPermissions(int perms, boolean isDir) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(isDir ? 'd' : '-');
-        sb.append((perms & 0400) != 0 ? 'r' : '-'); // 所有者 读取
-        sb.append((perms & 0200) != 0 ? 'w' : '-'); // 所有者 写入
-        sb.append((perms & 0100) != 0 ? 'x' : '-'); // 所有者 可执行
-        sb.append((perms & 0040) != 0 ? 'r' : '-'); // 组 读取
-        sb.append((perms & 0020) != 0 ? 'w' : '-'); // 组 写入
-        sb.append((perms & 0010) != 0 ? 'x' : '-'); // 组 可执行
-        sb.append((perms & 0004) != 0 ? 'r' : '-'); // 其他人 读取
-        sb.append((perms & 0002) != 0 ? 'w' : '-'); // 其他人 写入
-        sb.append((perms & 0001) != 0 ? 'x' : '-'); // 其他人 可执行
-        return sb.toString();
-    }
 
     // =========================================================================
     // 顶栏按钮交互逻辑
@@ -870,7 +618,7 @@ public class SftpBrowserWidget extends VBox {
             FileChooser fc = new FileChooser();
             List<File> files = fc.showOpenMultipleDialog(this.getScene().getWindow());
             if (files != null) {
-                handleUpload(files);
+                transferManager.handleUpload(files);
             }
         });
         
@@ -879,7 +627,7 @@ public class SftpBrowserWidget extends VBox {
             DirectoryChooser dc = new DirectoryChooser();
             File dir = dc.showDialog(this.getScene().getWindow());
             if (dir != null) {
-                handleUpload(java.util.Collections.singletonList(dir));
+                transferManager.handleUpload(java.util.Collections.singletonList(dir));
             }
         });
         

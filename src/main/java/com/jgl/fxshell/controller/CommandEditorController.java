@@ -91,6 +91,7 @@ public class CommandEditorController {
     // 状态记录
     private final com.jgl.fxshell.model.CommandEditorModel model = new com.jgl.fxshell.model.CommandEditorModel();
     private final com.jgl.fxshell.core.CommandService commandService = new com.jgl.fxshell.core.CommandService();
+    private CommandStorageManager storageManager;
 /** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
 /**
@@ -125,7 +126,7 @@ public class CommandEditorController {
         setupOptionsMenu();
         
         // 初始化搜索框栏
-        setupSearchContainer();
+        new CommandSearchHelper(this, model, categoryTabContainer, categoryScrollPane).setupSearchContainer(searchContainer);
 
         // 监听文本域里的组合键：当按下快捷键 Enter 时执行发送
         commandTextArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -174,6 +175,7 @@ public class CommandEditorController {
 
         // 加载持久化配置
         model.setCategories(commandService.loadCategories());
+        storageManager = new CommandStorageManager(model, commandService, this::refreshTabs, this::refreshCommands);
 
 
         if (!model.getCategories().isEmpty()) {
@@ -186,14 +188,12 @@ public class CommandEditorController {
 
     /**
      * 执行 saveCategories 相关的操作逻辑。*/
-    private void saveCategories() {
-        commandService.saveCategories(new ArrayList<>(model.getCategories()));
-    }
+    
     
     /**
      * 无参刷新分类选项卡：全量重新渲染。
      */
-    private void refreshTabs() {
+    public void refreshTabs() {
         refreshTabs(null);
     }
 
@@ -202,7 +202,7 @@ public class CommandEditorController {
      * 仅在非实时搜索模式下调用，以避免中断输入法（IME）的组合输入。
      * @param searchQuery 用于对选项卡进行排序的搜索词，可为 null
      */
-    private void refreshTabs(String searchQuery) {
+    public void refreshTabs(String searchQuery) {
         categoryTabContainer.getChildren().clear();
         ToggleGroup tabToggleGroup = new ToggleGroup();
 
@@ -265,101 +265,6 @@ public class CommandEditorController {
      * </ul>
      * @param searchQuery 搜索关键词
      */
-    private void filterTabs(String searchQuery) {
-        if (categoryTabContainer.getChildren().isEmpty()) return;
-
-        if (searchQuery == null || searchQuery.isEmpty()) {
-            // 恢复原始顺序和完全不透明度，并滚动回起点
-            List<Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
-            nodes.sort(Comparator.comparingInt(n -> model.getCategories().indexOf(n.getUserData())));
-            nodes.forEach(n -> n.setOpacity(1.0));
-            categoryTabContainer.getChildren().setAll(nodes);
-            categoryScrollPane.setHvalue(0);
-            return;
-        }
-
-        String query = searchQuery.toLowerCase();
-        List<Node> nodes = new ArrayList<>(categoryTabContainer.getChildren());
-
-        // 分区：匹配的在前面，不匹配的在后面
-        nodes.sort((a, b) -> {
-            boolean aMatch = ((CommandCategory) a.getUserData()).getName().toLowerCase().contains(query);
-            boolean bMatch = ((CommandCategory) b.getUserData()).getName().toLowerCase().contains(query);
-            if (aMatch && !bMatch) return -1;
-            if (!aMatch && bMatch) return 1;
-            return 0;
-        });
-
-        // 更新不透明度
-        nodes.forEach(n -> {
-            boolean matches = ((CommandCategory) n.getUserData()).getName().toLowerCase().contains(query);
-            n.setOpacity(matches ? 1.0 : 0.4);
-        });
-
-        categoryTabContainer.getChildren().setAll(nodes);
-        // 滚动到开头，使匹配的文件夹（现在在前排）立即显示出来
-        categoryScrollPane.setHvalue(0);
-    }
-    
-    /**
-     * 初始化左上方的搜索框逻辑并将其装入对应的 HBox 容器中。
-     */
-    private void setupSearchContainer() {
-        searchContainer.getChildren().clear();
-        ExpandableSearchBox searchBox = new ExpandableSearchBox();
-        searchBox.setPromptText(I18nUtils.getString(I18nKeys.CMDEDITOR_SEARCH_FOLDER));
-
-        // 实时搜索期间使用轻量级的 filterTabs —— 此举不会重建场景图，
-        // 从而永远不会打断 macOS 输入法的输入组合。
-        searchBox.setOnSearch(query -> {
-            filterTabs(query);
-        });
-
-        // 取消时：在不重建场景图的情况下恢复原始顺序
-        searchBox.setOnCancel(() -> {
-            filterTabs(null);
-        });
-
-        // 按回车时：选择最佳匹配，然后进行完全重建以干净地重置状态，并滚动到对应位置
-        searchBox.setOnCommit(query -> {
-            if (query != null && !query.isEmpty()) {
-                String q = query.toLowerCase();
-                for (CommandCategory cat : model.getCategories()) {
-                    if (cat.getName().toLowerCase().contains(q)) {
-                        model.setCurrentCategory(cat);
-                        refreshTabs(null);
-                        
-                        // 确保布局完成，否则 bounds 可能是旧的或 0
-                        javafx.application.Platform.runLater(() -> {
-                            javafx.application.Platform.runLater(() -> {
-                                categoryTabContainer.applyCss();
-                                categoryTabContainer.layout();
-                                categoryScrollPane.applyCss();
-                                categoryScrollPane.layout();
-                                
-                                double width = categoryTabContainer.getBoundsInLocal().getWidth();
-                                double viewportWidth = categoryScrollPane.getViewportBounds().getWidth();
-                                if (width > viewportWidth) {
-                                    for (javafx.scene.Node node : categoryTabContainer.getChildren()) {
-                                        if (node.getUserData() == model.getCurrentCategory()) {
-                                            double x = node.getBoundsInParent().getMinX();
-                                            double hval = x / (width - viewportWidth);
-                                            categoryScrollPane.setHvalue(Math.max(0, Math.min(1, hval)));
-                                            break;
-                                        }
-                                    }
-                                }
-                            });
-                        });
-                        return;
-                    }
-                }
-            }
-            filterTabs(null);
-        });
-
-        searchContainer.getChildren().add(searchBox);
-    }
     
     /**
      * 根据当前所选中的类别（model.getCurrentCategory()），重新生成该类别下的所有命令按钮。
@@ -452,11 +357,7 @@ public class CommandEditorController {
                     
                     if (controller.isOkClicked()) {
                         CommandItem updatedItem = controller.getCommandItem();
-                        cmd.setName(updatedItem.getName());
-                        cmd.setCommandText(updatedItem.getCommandText());
-                        cmd.setAppendCr(updatedItem.isAppendCr());
-                        saveCategories();
-                        refreshCommands();
+                        storageManager.updateCommand(cmd, updatedItem);
                     }
                 } catch (IOException ex) {
                     log.error("Exception occurred: ", ex);
@@ -469,20 +370,17 @@ public class CommandEditorController {
                 dialog.setHeaderText("请输入新的命令名称");
                 ThemeUtils.applyCurrentTheme(dialog.getDialogPane().getScene());
                 dialog.showAndWait().ifPresent(name -> {
-                    cmd.setName(name);
-                    saveCategories();
-                    refreshCommands();
+                    CommandItem updated = new CommandItem(name, cmd.getCommandText(), cmd.isAppendCr());
+                    storageManager.updateCommand(cmd, updated);
                 });
             });
             
             deleteItem.setOnAction(e -> {
-                model.getCurrentCategory().getCommands().remove(cmd);
                 if (model.getCurrentCommand() == cmd) {
                     model.setCurrentCommand(null);
                     commandTextArea.clear();
                 }
-                saveCategories();
-                refreshCommands();
+                storageManager.deleteCommand(cmd);
             });
             
             cmdContextMenu.getItems().addAll(editItem, renameItem, new SeparatorMenuItem(), deleteItem);
@@ -509,11 +407,7 @@ public class CommandEditorController {
             dialog.setHeaderText(I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_FOLDER_NAME));
             Optional<String> result = dialog.showAndWait();
             result.ifPresent(name -> {
-                CommandCategory newCat = new CommandCategory(name);
-                model.getCategories().add(newCat);
-                model.setCurrentCategory(newCat);
-                saveCategories();
-                refreshTabs();
+                storageManager.addCategory(name);
             });
         });
         
@@ -525,25 +419,14 @@ public class CommandEditorController {
                 dialog.setHeaderText(I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_NEW_FOLDER_NAME));
                 Optional<String> result = dialog.showAndWait();
                 result.ifPresent(name -> {
-                    model.getCurrentCategory().setName(name);
-                    saveCategories();
-                    refreshTabs();
+                    storageManager.renameCategory(name);
                 });
             }
         });
         
         // 处理“删除当前分类”事件
         deleteItem.setOnAction(e -> {
-            if (model.getCurrentCategory() != null) {
-                model.getCategories().remove(model.getCurrentCategory());
-                if (!model.getCategories().isEmpty()) {
-                    model.setCurrentCategory(model.getCategories().get(0));
-                } else {
-                    model.setCurrentCategory(null);
-                }
-                saveCategories();
-                refreshTabs();
-            }
+            storageManager.deleteCurrentCategory();
         });
         
         // 处理“添加新命令”弹窗事件
@@ -582,9 +465,7 @@ public class CommandEditorController {
             // 如果用户最终通过弹窗点击了确认保存
             if (controller.isOkClicked()) {
                 CommandItem newItem = controller.getCommandItem();
-                model.getCurrentCategory().getCommands().add(newItem);
-                saveCategories();
-                refreshCommands();
+                storageManager.addCommand(newItem);
             }
         } catch (IOException e) {
             log.error("Exception occurred: ", e);
@@ -612,8 +493,8 @@ public class CommandEditorController {
         javafx.scene.control.MenuItem crItem = com.jgl.fxshell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR) + (model.isAddCR() ? " (√)" : ""), null, () -> {
             model.setAddCR(!model.isAddCR());
             if (model.getCurrentCommand() != null) {
-                model.getCurrentCommand().setAppendCr(model.isAddCR());
-                saveCategories();
+                CommandItem updated = new CommandItem(model.getCurrentCommand().getName(), model.getCurrentCommand().getCommandText(), model.isAddCR());
+                storageManager.updateCommand(model.getCurrentCommand(), updated);
             }
             setupOptionsMenu(); // 重新渲染刷新勾选状态
         });
@@ -648,9 +529,11 @@ public class CommandEditorController {
         if (model.getCurrentCommand() != null) {
             // 在手动输入模式下，文本不会自动同步到内存对象，因此在点击保存时需要主动写入
             if (model.isManualMode()) {
-                model.getCurrentCommand().setCommandText(commandTextArea.getText());
+                CommandItem updated = new CommandItem(model.getCurrentCommand().getName(), commandTextArea.getText(), model.getCurrentCommand().isAppendCr());
+                storageManager.updateCommand(model.getCurrentCommand(), updated);
+            } else {
+                storageManager.save();
             }
-            saveCategories();
         } else {
             // 若当前未选中任何脚本，调出新增弹窗
             openAddCommandDialog();

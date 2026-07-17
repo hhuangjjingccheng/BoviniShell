@@ -215,12 +215,17 @@ public class JediTerminalWidget extends StackPane {
                     return new JediTerminal(display, textBuffer, styleState) {
                         @Override
                         public void eraseInDisplay(int arg) {
-                            if (arg == 2) { // \e[2J 真正的清除屏幕
+                            if (arg == 2 || (arg == 0 && getCursorX() <= 1 && getCursorY() <= 1)) { 
+                                // \e[2J 真正的清除屏幕, 或者 \e[H\e[J (光标在顶部并清除下方内容)
                                 // 在清屏前，将当前屏幕内容推入滚动区，这符合现代终端（如 iTerm2/Terminal）的优化行为
                                 textBuffer.moveScreenLinesToHistory();
                             }
+                            if (arg == 3) {
+                                // 忽略 \e[3J 请求，强制保留历史记录。
+                                // 这解决了部分服务端 clear/clear -x 依然会发送 \e[3J 导致滚动条丢失的问题
+                                return;
+                            }
                             // 严格按照 Xterm Control Sequences 规范执行
-                            // 包括 arg == 3 (\e[3J) 时清除滚动区 (Erase Saved Lines)
                             super.eraseInDisplay(arg);
                         }
                     };

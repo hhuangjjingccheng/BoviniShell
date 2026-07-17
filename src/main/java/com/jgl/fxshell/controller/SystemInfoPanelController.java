@@ -81,10 +81,11 @@ public class SystemInfoPanelController {
      * 表示 currentSshService 的字段。
      */
     private SshService currentSshService;
+    private SystemMonitorService monitorService = new SystemMonitorService();
     /**
      * 表示 scheduler 的字段。
      */
-    private ScheduledExecutorService scheduler;
+    
     /**
      * 表示 currentIp 的字段。
      */
@@ -94,37 +95,23 @@ public class SystemInfoPanelController {
     /**
      * 表示 lastRxBytes 的字段。
      */
-    private long lastRxBytes = -1;
+    
     /**
      * 表示 lastTxBytes 的字段。
      */
-    private long lastTxBytes = -1;
+    
     /**
      * 表示 lastNetTime 的字段。
      */
-    private long lastNetTime = -1;
+    
 
     /**
      * 表示 BUNDLE 的字段。
      */
-    /**
-     * 表示 systemInfoScript 的字段。
-     */
-    private static String systemInfoScript = "";
+    
+    
 
-    static {
-        try (InputStream is = SystemInfoPanelController.class.getResourceAsStream("/scripts/fetch_system_info.sh")) {
-            if (is != null) {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    systemInfoScript = reader.lines().collect(Collectors.joining("\n"));
-                }
-            } else {
-                log.error("Could not find script: /scripts/fetch_system_info.sh");
-            }
-        } catch (Exception e) {
-            log.error("Error loading system info script: " + e.getMessage());
-        }
-    }
+
 
     private boolean isVisible = false;
 
@@ -160,7 +147,7 @@ public class SystemInfoPanelController {
                         try {
                             currentSshService.executeRemoteCommand("kill -9 " + selected.getPid());
                             // 立即刷新一下面板
-                            fetchSystemInfo();
+                            monitorService.fetchSystemInfo();
                         } catch (Exception ex) {
                             log.error("Failed to kill process: " + ex.getMessage());
                         }
@@ -177,7 +164,7 @@ public class SystemInfoPanelController {
      * @param sshService 提供 SSH 连接执行命令的服务实例
      * @param ip 当前远端服务器的 IP 地址，用于在面板上显示
      */
-    public void startMonitoring(SshService sshService, String ip) {
+        public void startMonitoring(SshService sshService, String ip) {
         stopMonitoring();
         this.currentSshService = sshService;
         this.currentIp = ip;
@@ -193,28 +180,14 @@ public class SystemInfoPanelController {
 
         if (sshService == null) return;
 
-        lastRxBytes = -1;
-        lastTxBytes = -1;
-        lastNetTime = -1;
-
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "SystemInfo-Monitor");
-            t.setDaemon(true);
-            return t;
-        });
-
-        // 每 3 秒运行一次
-        scheduler.scheduleAtFixedRate(this::fetchSystemInfo, 0, 3, TimeUnit.SECONDS);
+        monitorService.startMonitoring(sshService, this::updateUI, this::handleError);
     }
 
     /**
      * 停止监控轮询，清理执行器资源并恢复 UI 状态（红点断开）。
      */
-    public void stopMonitoring() {
-        if (scheduler != null && !scheduler.isShutdown()) {
-            scheduler.shutdown();            // 使用 shutdown() 而不是 shutdownNow() 来防止中断 SSH 线程
-            scheduler = null;
-        }
+        public void stopMonitoring() {
+        monitorService.stopMonitoring();
         Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));
     }
 
@@ -253,154 +226,40 @@ public class SystemInfoPanelController {
         }
     }
 
-    /**
-     * 执行 fetchSystemInfo 相关的操作逻辑。*/
-    private void fetchSystemInfo() {
-        if (currentSshService == null || systemInfoScript.isEmpty()) return;
-        try {
-            // 执行事先从 resources/scripts/fetch_system_info.sh 加载好的组合脚本
-            String result = currentSshService.executeRemoteCommand(systemInfoScript);
-            parseAndUpdateUI(result);
-        } catch (Exception e) {
-            log.error("Failed to fetch system info: " + e.getMessage());
-            Platform.runLater(() -> syncStatusDot.setFill(Color.RED));
-        }
-    }
-
-    /**
-     * 执行 parseAndUpdateUI 相关的操作逻辑。*/
-    private void parseAndUpdateUI(String rawOutput) {
-        String[] parts = rawOutput.split("---", -1);
-        if (parts.length < 8) return;
-
+    
+    private void updateUI(SystemMonitorData data) {
         Platform.runLater(() -> {
             try {
-                // 0. 操作系统
-                String osName = parts[0].trim();
-                if (!osName.isEmpty()) {
-                    osLabel.setText(osName);
+                if (data.getOsName() != null) osLabel.setText(data.getOsName());
+                if (data.getUptimeSec() > 0) uptimeLabel.setText(formatUptime(data.getUptimeSec()));
+                if (data.getLoad() != null) loadLabel.setText(data.getLoad());
+                
+                updateProgress(memProgress, memPercentLabel, memUsageLabel, data.getMemUsed(), data.getMemTotal(), true);
+                updateProgress(swapProgress, swapPercentLabel, swapUsageLabel, data.getSwapUsed(), data.getSwapTotal(), true);
+                updateProgress(diskProgress, diskPercentLabel, diskUsageLabel, data.getDiskUsed(), data.getDiskTotal(), false);
+                
+                if (data.getCpuPct() >= 0) {
+                    updateProgressOnly(cpuProgress, cpuPercentLabel, data.getCpuPct());
                 }
-
-                // 1. 运行时间
-                String[] uptimeTokens = parts[1].trim().split("\\s+");
-                if (uptimeTokens.length > 0) {
-                    try {
-                        double uptimeSec = Double.parseDouble(uptimeTokens[0]);
-                        uptimeLabel.setText(formatUptime(uptimeSec));
-                    } catch (NumberFormatException ignored) {}
+                
+                if (data.getProcesses() != null) {
+                    processTable.setItems(FXCollections.observableArrayList(data.getProcesses()));
                 }
-
-                // 2. 负载
-                String[] loadTokens = parts[2].trim().split("\\s+");
-                if (loadTokens.length >= 3) {
-                    loadLabel.setText(loadTokens[0] + " " + loadTokens[1] + " " + loadTokens[2]);
-                }
-
-                // 3. 空闲情况 (Mem/Swap)
-                String[] freeLines = parts[3].trim().split("\\n");
-                for (String line : freeLines) {
-                    String[] tokens = line.trim().split("\\s+");
-                    if (tokens.length >= 3) {
-                        if (tokens[0].startsWith("Mem")) {
-                            long total = Long.parseLong(tokens[1]);
-                            long used = Long.parseLong(tokens[2]);
-                            updateProgress(memProgress, memPercentLabel, memUsageLabel, used, total, true);
-                        } else if (tokens[0].startsWith("Swap")) {
-                            long total = Long.parseLong(tokens[1]);
-                            long used = Long.parseLong(tokens[2]);
-                            updateProgress(swapProgress, swapPercentLabel, swapUsageLabel, used, total, true);
-                        }
-                    }
-                }
-
-                // 4. CPU 状态
-                String[] cpuTokens = parts[4].trim().split("\\s+");
-                if (cpuTokens.length >= 8) {
-                    long user = Long.parseLong(cpuTokens[1]);
-                    long nice = Long.parseLong(cpuTokens[2]);
-                    long system = Long.parseLong(cpuTokens[3]);
-                    long idle = Long.parseLong(cpuTokens[4]);
-                    long iowait = Long.parseLong(cpuTokens[5]);
-                    long irq = Long.parseLong(cpuTokens[6]);
-                    long softirq = Long.parseLong(cpuTokens[7]);
-
-                    long idleAll = idle + iowait;
-                    long systemAll = system + irq + softirq;
-                    long virtualAll = 0; 
-                    long total = user + nice + systemAll + idleAll + virtualAll;
-                    long used = total - idleAll;
-
-                    if (lastCpuTotal > 0) {
-                        long totalDiff = total - lastCpuTotal;
-                        long usedDiff = used - lastCpuUsed;
-                        if (totalDiff > 0) {
-                            double pct = (double) usedDiff / totalDiff;
-                            updateProgressOnly(cpuProgress, cpuPercentLabel, pct);
-                        }
-                    }
-                    lastCpuTotal = total;
-                    lastCpuUsed = used;
-                }
-
-                // 5. 磁盘状态 (/)
-                String[] diskTokens = parts[5].trim().split("\\s+");
-                if (diskTokens.length >= 2) {
-                    try {
-                        long total = Long.parseLong(diskTokens[0]);
-                        long used = Long.parseLong(diskTokens[1]);
-                        updateProgress(diskProgress, diskPercentLabel, diskUsageLabel, used, total, false);
-                    } catch (NumberFormatException ignored) {}
-                }
-
-                // 6. 进程
-                String[] psLines = parts[6].trim().split("\\n");
-                ObservableList<ProcessInfo> psList = FXCollections.observableArrayList();
-                for (String line : psLines) {
-                    if (line.trim().isEmpty()) continue;
-                    String[] tokens = line.trim().split("\\s+", 5);
-                    if (tokens.length >= 5) {
-                        psList.add(new ProcessInfo(tokens[0], tokens[1], tokens[2] + "%", tokens[3] + "%", tokens[4]));
-                    }
-                }
-                processTable.setItems(psList);
-
-                // 7. 网络
-                String[] netLines = parts[7].trim().split("\\n");
-                if (netLines.length >= 2) {
-                    try {
-                        long rxBytes = Long.parseLong(netLines[0].trim());
-                        long txBytes = Long.parseLong(netLines[1].trim());
-                        long now = System.currentTimeMillis();
-
-                        if (lastRxBytes >= 0 && lastNetTime > 0) {
-                            double seconds = (now - lastNetTime) / 1000.0;
-                            long rxSpeed = (long) ((rxBytes - lastRxBytes) / seconds);
-                            long txSpeed = (long) ((txBytes - lastTxBytes) / seconds);
-                            downloadSpeedLabel.setText(formatSize(rxSpeed) + "/s");
-                            uploadSpeedLabel.setText(formatSize(txSpeed) + "/s");
-                        }
-
-                        lastRxBytes = rxBytes;
-                        lastTxBytes = txBytes;
-                        lastNetTime = now;
-                    } catch (NumberFormatException ignored) {}
-                }
-
+                
+                downloadSpeedLabel.setText(formatSize(data.getRxSpeed()) + "/s");
+                uploadSpeedLabel.setText(formatSize(data.getTxSpeed()) + "/s");
+                
                 syncStatusDot.setFill(Color.GREEN);
             } catch (Exception e) {
-                log.error("Parse error: " + e.getMessage());
+                log.error("Error updating UI: " + e.getMessage());
             }
         });
     }
 
-    /**
-     * 表示 lastCpuTotal 的字段。
-     */
-    private long lastCpuTotal = -1;
-    /**
-     * 表示 lastCpuUsed 的字段。
-     */
-    private long lastCpuUsed = -1;
+    private void handleError(Exception e) {
+        log.error("Failed to fetch system info: " + e.getMessage());
+        Platform.runLater(() -> syncStatusDot.setFill(Color.RED));
+    }
 
     /**
      * 执行 formatUptime 相关的操作逻辑。*/

@@ -58,6 +58,24 @@ public class AppConfig {
     /**
      * 是否同步系统主配色的开关。
      * 如果为 true，则 macOS 标题栏等原生外观会跟随系统深色/浅色模式。
+     */
+    private boolean syncSystemTheme = true;
+
+    /**
+     * 全局 SVG 图标尺寸。
+     * 原属于 application.yml，现统一纳入 JSON 配置管理。
+     */
+    private int svgSize = 22;
+
+    public int getSvgSize() {
+        return svgSize;
+    }
+
+    public void setSvgSize(int svgSize) {
+        this.svgSize = svgSize;
+    }
+
+    /**
      * 默认值为 false，即强制使用应用内选择的主题。
      */
     private boolean syncOsTheme = false;
