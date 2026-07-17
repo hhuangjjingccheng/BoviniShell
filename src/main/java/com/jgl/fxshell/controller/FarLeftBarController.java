@@ -1,5 +1,6 @@
 package com.jgl.fxshell.controller;
 
+import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.core.AppContext;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
@@ -52,7 +53,7 @@ public class FarLeftBarController {
         // SFTP 图标
         if (sftpBtn != null) {
             Node sftpIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/sftp.svg"), "#7a7a7a");
+                SvgUtils.parseSvg("/icon/sftp.svg"), AppConstants.COLOR_ICON_NORMAL);
             sftpBtn.setGraphic(sftpIcon);
             sftpBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             sftpBtn.setMaxWidth(Double.MAX_VALUE);
@@ -62,7 +63,7 @@ public class FarLeftBarController {
         // 脚本图标
         if (scriptBtn != null) {
             Node scriptIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#7a7a7a", 22.0);
+                SvgUtils.parseSvg("/icon/folder-and-script.svg"), AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             scriptBtn.setMaxWidth(Double.MAX_VALUE);

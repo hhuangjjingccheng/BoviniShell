@@ -294,19 +294,19 @@ public class ExplorerPanelController {
      * 执行 initSftpButtons 相关的操作逻辑。*/
     private void initSftpButtons() {
         if (sftpRefreshBtn != null) {
-            sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), "#7a7a7a", 16));
+            sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), AppConstants.COLOR_ICON_NORMAL, 16));
             sftpRefreshBtn.setOnAction(e -> {
                 if (currentSftpWidget != null) currentSftpWidget.refresh();
             });
         }
         if (sftpUploadBtn != null) {
-            sftpUploadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/upload.svg"), "#7a7a7a", 16));
+            sftpUploadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/upload.svg"), AppConstants.COLOR_ICON_NORMAL, 16));
             sftpUploadBtn.setOnAction(e -> {
                 if (currentSftpWidget != null) currentSftpWidget.uploadAction(sftpUploadBtn);
             });
         }
         if (sftpDownloadBtn != null) {
-            sftpDownloadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/download.svg"), "#7a7a7a", 16));
+            sftpDownloadBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/download.svg"), AppConstants.COLOR_ICON_NORMAL, 16));
             sftpDownloadBtn.setOnAction(e -> {
                 if (currentSftpWidget != null) currentSftpWidget.downloadSelectedToDesktop();
             });

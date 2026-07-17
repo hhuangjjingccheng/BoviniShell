@@ -155,31 +155,5 @@ public class AppConfig {
         this.commandCategories = commandCategories;
     }
 
-    /**
-     * 全局 SVG 图标颜色（十六进制字符串）。
-     * 原属于 application.yml，现统一纳入 JSON 配置管理。
-     */
-    private String svgColor = "#546E7A";
 
-    public String getSvgColor() {
-        return svgColor;
-    }
-
-    public void setSvgColor(String svgColor) {
-        this.svgColor = svgColor;
-    }
-
-    /**
-     * 全局 SVG 图标尺寸。
-     * 原属于 application.yml，现统一纳入 JSON 配置管理。
-     */
-    private int svgSize = 22;
-
-    public int getSvgSize() {
-        return svgSize;
-    }
-
-    public void setSvgSize(int svgSize) {
-        this.svgSize = svgSize;
-    }
 }

@@ -3,6 +3,7 @@ package com.jgl.fxshell.components;
 import com.jgl.fxshell.utils.I18nUtils;
 
 
+import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.utils.SvgUtils;
 
 import javafx.animation.PauseTransition;
@@ -97,7 +98,7 @@ public class ExpandableSearchBox extends HBox {
         searchField = null;
         searchBtn = new Button();
         searchBtn.setGraphic(SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/search.svg"), "#7a7a7a", 14.0));
+                SvgUtils.parseSvg("/icon/search.svg"), AppConstants.COLOR_ICON_NORMAL, 14.0));
         searchBtn.getStyleClass().add("search-icon-btn");
         searchBtn.setMinWidth(Region.USE_PREF_SIZE);
         searchBtn.setOnAction(e -> expandToTextField());

@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import com.jgl.fxshell.components.ExpandableSearchBox;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
+import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.CheckSessionEvent;
@@ -162,8 +163,8 @@ public class CommandEditorController {
         });
 
         // 初始化切换按钮图标
-        javafx.scene.Node switchLeftIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), "#7a7a7a", 18);
-        javafx.scene.Node switchRightIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-right-rounded.svg"), "#7a7a7a", 18);
+        javafx.scene.Node switchLeftIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18);
+        javafx.scene.Node switchRightIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-right-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18);
         sendModeToggleBtn.setGraphic(switchLeftIcon);
         
         sendModeToggleBtn.setOnAction(e -> {
@@ -244,7 +245,7 @@ public class CommandEditorController {
         for (CommandCategory cat : displayOrder) {
             ToggleButton btn = new ToggleButton(cat.getName());
             btn.setGraphic(SvgUtils.createSvgIconNode(
-                    SvgUtils.parseSvg("/icon/folder.svg"), "#7a7a7a"));
+                    SvgUtils.parseSvg("/icon/folder.svg"), AppConstants.COLOR_ICON_NORMAL));
             btn.setUserData(cat);
             btn.setToggleGroup(tabToggleGroup);
             btn.getStyleClass().add("cmd-editor-btn");
@@ -394,7 +395,7 @@ public class CommandEditorController {
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
             Node shellIcon = SvgUtils.createSvgIconNode(
-                    SvgUtils.parseSvg("/icon/file-type-shell.svg"), "#7a7a7a", 22);
+                    SvgUtils.parseSvg("/icon/file-type-shell.svg"), AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
             cmdBtn.setGraphic(shellIcon);
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);
@@ -417,7 +418,7 @@ public class CommandEditorController {
                     sendModeToggleBtn.setSelected(false);
                     isManualMode = false;
                     try {
-                        sendModeToggleBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), "#7a7a7a", 18));
+                        sendModeToggleBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18));
                     } catch (Exception ex) {
                         log.warn("Failed to load icon", ex);
                     }

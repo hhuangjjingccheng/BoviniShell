@@ -65,7 +65,7 @@ public class TopBarController {
 
         if (moreBtn != null) {
             SvgUtils.SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
-            Node icon = SvgUtils.createSvgIconNode(iconData, "#7a7a7a", 18);
+            Node icon = SvgUtils.createSvgIconNode(iconData, AppConstants.COLOR_ICON_NORMAL, 18);
             moreBtn.setGraphic(icon);
         }
 

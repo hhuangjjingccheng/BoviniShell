@@ -222,7 +222,7 @@ public class FolderTabBarController {
                         Label iconLabel = (Label) iconLabelObj;
                         Label subTabLabel = (Label) subTabLabelObj;
                         if (subTabName != null && !subTabName.isEmpty()) {
-                            iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/mage--tag-minus-fill.svg"), "#7a7a7a", 12.0));
+                            iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/mage--tag-minus-fill.svg"), AppConstants.COLOR_ICON_NORMAL, 12.0));
                             subTabLabel.setText(subTabName);
                         } else {
                             iconLabel.setGraphic(null);
@@ -294,7 +294,7 @@ public class FolderTabBarController {
             btn.getProperties().put("subTabLabel", subTabLabel);
             
             Label closeBtn = new Label();
-            Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
+            Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 12.0);
             closeBtn.setGraphic(closeIcon);
             closeBtn.getStyleClass().add("custom-tab-close-btn");
             closeBtn.setOpacity(0.0);

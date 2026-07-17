@@ -1,5 +1,6 @@
 package com.jgl.fxshell.controller;
 
+import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.NewNotificationEvent;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
@@ -17,13 +18,7 @@ import org.slf4j.LoggerFactory;
  */
 public class FarRightBarController {
     private static final Logger log = LoggerFactory.getLogger(FarRightBarController.class);
-
-
-    /**
-     * 表示 mainController 的字段。
-     */
-    private MainController mainController;
-
+    
     @FXML private ToggleButton keyManagerBtn;
     @FXML private ToggleButton noticeBtn;
     @FXML private ToggleButton systemInfoBtn;
@@ -36,10 +31,9 @@ public class FarRightBarController {
      */
     public void init(MainController mainController) {
         EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
-        this.mainController = mainController;
         if (keyManagerBtn != null) {
             SvgUtils.SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
-            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#7a7a7a", 22);
+            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
@@ -48,7 +42,7 @@ public class FarRightBarController {
 
         if (noticeBtn != null) {
             noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
-            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
+            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
             
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -57,7 +51,7 @@ public class FarRightBarController {
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 if (newVal) {
-                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, "#7a7a7a", 22);
+                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
                     noticeBtn.setGraphic(readIcon);
                 }
             });
@@ -65,7 +59,7 @@ public class FarRightBarController {
         
         if (systemInfoBtn != null) {
             SvgUtils.SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
-            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#7a7a7a", 22);
+            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
@@ -100,7 +94,7 @@ public class FarRightBarController {
     
     public void onNewNotification(NewNotificationEvent event) {
         if (noticeBtn != null && !noticeBtn.isSelected()) {
-            Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FF0000", 22);
+            Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FF0000", AppConstants.SIZE_ICON_DEFAULT);
             noticeBtn.setGraphic(unreadIcon);
         }
     }

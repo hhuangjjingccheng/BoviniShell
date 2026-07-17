@@ -285,7 +285,7 @@ public class TerminalAreaController {
             String srvName = (String) tab.getProperties().get("serverName");
             if (srvName != null && !srvName.isEmpty()) {
                 Label serverLabel = new Label(srvName);
-                Node sepIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/mage--tag-minus-fill.svg"), "#7a7a7a", 12.0);
+                Node sepIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/mage--tag-minus-fill.svg"), AppConstants.COLOR_ICON_NORMAL, 12.0);
                 graphic.getChildren().addAll(serverLabel, sepIcon, textLabel);
             } else {
                 graphic.getChildren().add(textLabel);

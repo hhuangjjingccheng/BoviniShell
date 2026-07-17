@@ -1,5 +1,6 @@
 package com.jgl.fxshell.controller;
 
+import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.SftpPathChangeEvent;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
@@ -80,7 +81,7 @@ public class StatusBarController {
             HBox headerBox = new HBox();
             headerBox.setAlignment(Pos.CENTER_LEFT);
             Label closeBtn = new Label();
-            Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#7a7a7a", 12.0);
+            Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 12.0);
             closeBtn.setGraphic(closeIcon);
             closeBtn.getStyleClass().add("custom-tab-close-btn");
             closeBtn.setCursor(javafx.scene.Cursor.HAND);

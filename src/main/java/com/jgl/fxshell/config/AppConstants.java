@@ -26,8 +26,11 @@ public class AppConstants {
     /** 浅色主题标识 */
     public static final String THEME_LIGHT = "light";
     
-    /** 暗色主题标识 */
-    public static final String THEME_DARK = "dark";
+    /** 默认的 SVG 图标常规颜色 */
+    public static final String COLOR_ICON_NORMAL = "#7a7a7a";
+    
+    /** 默认的 SVG 图标尺寸 */
+    public static final int SIZE_ICON_DEFAULT = 22;
     
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();

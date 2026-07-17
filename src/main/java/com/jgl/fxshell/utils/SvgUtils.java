@@ -1,11 +1,15 @@
 package com.jgl.fxshell.utils;
 
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.core.AppContext;
+import com.jgl.fxshell.ui.icon.IconExtensionPoint;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
+import org.pf4j.PluginManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -17,10 +21,6 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.jgl.fxshell.core.AppContext;
-import com.jgl.fxshell.ui.icon.IconExtensionPoint;
-import org.pf4j.PluginManager;
 
 /**
  * SVG 工具类，用于解析本地 SVG 资源并生成 JavaFX 可渲染的矢量图标节点。
@@ -213,7 +213,7 @@ public class SvgUtils {
      * @return 包含矢量图形的 Node 节点
      */
     private static String getSvgCssClass(String color) {
-        if ("#7a7a7a".equalsIgnoreCase(color)) return "svg-icon-normal";
+        if (AppConstants.COLOR_ICON_NORMAL.equalsIgnoreCase(color)) return "svg-icon-normal";
         if ("#4b89c9".equalsIgnoreCase(color)) return "svg-icon-active";
         if ("#555555".equalsIgnoreCase(color)) return "svg-icon-dark";
         if ("#333333".equalsIgnoreCase(color)) return "svg-icon-darker";
