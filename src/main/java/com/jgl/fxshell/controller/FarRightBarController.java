@@ -33,7 +33,7 @@ public class FarRightBarController {
         EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
         if (keyManagerBtn != null) {
             SvgUtils.SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
-            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
@@ -42,7 +42,7 @@ public class FarRightBarController {
 
         if (noticeBtn != null) {
             noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
-            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData);
             
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -51,7 +51,7 @@ public class FarRightBarController {
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 if (newVal) {
-                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData);
                     noticeBtn.setGraphic(readIcon);
                 }
             });
@@ -59,7 +59,7 @@ public class FarRightBarController {
         
         if (systemInfoBtn != null) {
             SvgUtils.SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
-            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);

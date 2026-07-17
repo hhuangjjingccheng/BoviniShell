@@ -395,7 +395,7 @@ public class CommandEditorController {
         for (CommandItem cmd : currentSelectedCategory.getCommands()) {
             ToggleButton cmdBtn = new ToggleButton(cmd.getName());
             Node shellIcon = SvgUtils.createSvgIconNode(
-                    SvgUtils.parseSvg("/icon/file-type-shell.svg"), AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+                    SvgUtils.parseSvg("/icon/file-type-shell.svg"));
             cmdBtn.setGraphic(shellIcon);
             cmdBtn.setGraphicTextGap(5);
             cmdBtn.setToggleGroup(commandToggleGroup);

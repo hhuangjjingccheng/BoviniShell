@@ -201,11 +201,7 @@ public class SvgUtils {
         }
     }
 
-    /**
-     * 执行 createSvgIconNode 相关的操作逻辑。*/
-    public static Node createSvgIconNode(SvgIconData data, String defaultColor) {
-        return createSvgIconNode(data, defaultColor, 16.0);
-    }
+
 
     /**
      * 根据解析出的 SVG 数据，生成一个 JavaFX 节点用于在 UI 中展示该图标。
@@ -229,7 +225,7 @@ public class SvgUtils {
         for (SvgPathData pathData : data.paths) {
             SVGPath p = new SVGPath();
             p.setContent(pathData.d);
-            
+
             StringBuilder styleBuilder = new StringBuilder();
 
             if ("none".equals(pathData.fill)) {
@@ -252,7 +248,7 @@ public class SvgUtils {
                     }
                 }
             }
-            
+
             if (pathData.stroke != null && !pathData.stroke.isEmpty()) {
                 String strokeColor = pathData.stroke;
                 if ("currentColor".equals(pathData.stroke)) {
@@ -284,7 +280,7 @@ public class SvgUtils {
 
             group.getChildren().add(p);
         }
-        
+
         // 添加一个不可见的矩形以强制对齐 viewBox 的尺寸
         // 解析并生成任何 SVG 的时候，都会在底下额外画一个与 viewBox 尺寸完全一致的完全透明的长方形。
         // 这样一来，无论里面的图标偏向哪边、占多大，JavaFX 缩放时都能够强制以原始画布（比如 256x256）的长宽边界作为基础来进行等比缩放和绝对居中。
@@ -298,15 +294,30 @@ public class SvgUtils {
         double scale = targetSize / originalWidth;
         group.setScaleX(scale);
         group.setScaleY(scale);
-        
+
         Pane wrapper = new Pane(group);
         wrapper.setPrefSize(targetSize, targetSize);
         wrapper.setMinSize(targetSize, targetSize);
         wrapper.setMaxSize(targetSize, targetSize);
-        
+
         group.layoutXProperty().bind(wrapper.widthProperty().subtract(originalWidth).divide(2));
         group.layoutYProperty().bind(wrapper.heightProperty().subtract(originalHeight).divide(2));
-        
+
         return wrapper;
+    }
+
+    public static Node createSvgIconNode(SvgIconData data) {
+        return createSvgIconNode(data, AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+    }
+
+    /**
+     * 执行 createSvgIconNode 相关的操作逻辑。*/
+    public static Node createSvgIconNode(SvgIconData data, String defaultColor) {
+        return createSvgIconNode(data, defaultColor, 16.0);
+    }
+
+
+    public static Node createSvgIconNode(SvgIconData data, double targetSize) {
+        return createSvgIconNode(data, AppConstants.COLOR_ICON_NORMAL, targetSize);
     }
 }

@@ -63,7 +63,7 @@ public class FarLeftBarController {
         // 脚本图标
         if (scriptBtn != null) {
             Node scriptIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/folder-and-script.svg"), AppConstants.COLOR_ICON_NORMAL, AppConstants.SIZE_ICON_DEFAULT);
+                SvgUtils.parseSvg("/icon/folder-and-script.svg"));
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             scriptBtn.setMaxWidth(Double.MAX_VALUE);
