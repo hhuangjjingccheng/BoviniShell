@@ -5,6 +5,7 @@ import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.NewNotificationEvent;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.keymanager.KeyManagerDialog;
+import com.jgl.fxshell.ui.icon.SvgIconData;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -23,7 +24,7 @@ public class FarRightBarController {
     @FXML private ToggleButton noticeBtn;
     @FXML private ToggleButton systemInfoBtn;
 
-    private SvgUtils.SvgIconData noticeIconData;
+    private SvgIconData noticeIconData;
 
     /**
      * 初始化控制器。
@@ -32,7 +33,7 @@ public class FarRightBarController {
     public void init(MainController mainController) {
         EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
         if (keyManagerBtn != null) {
-            SvgUtils.SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
+            SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
             Node keyIcon = SvgUtils.createSvgIconNode(keyIconData);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -58,7 +59,7 @@ public class FarRightBarController {
         }
         
         if (systemInfoBtn != null) {
-            SvgUtils.SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
+            SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
             Node sysIcon = SvgUtils.createSvgIconNode(sysIconData);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);

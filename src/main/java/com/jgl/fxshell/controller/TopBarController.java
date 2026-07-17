@@ -9,6 +9,7 @@ import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.MobaxtermFXApplication;
 import com.jgl.fxshell.config.*;
 import com.jgl.fxshell.utils.I18nUtils;
+import com.jgl.fxshell.ui.icon.SvgIconData;
 import com.jgl.fxshell.utils.SvgUtils;
 import com.jgl.fxshell.core.AppContext;
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
@@ -64,7 +65,7 @@ public class TopBarController {
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
 
         if (moreBtn != null) {
-            SvgUtils.SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
+            SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
             Node icon = SvgUtils.createSvgIconNode(iconData, AppConstants.COLOR_ICON_NORMAL, 18);
             moreBtn.setGraphic(icon);
         }

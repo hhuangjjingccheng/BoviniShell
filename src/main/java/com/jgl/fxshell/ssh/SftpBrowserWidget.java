@@ -5,7 +5,7 @@ import com.jgl.fxshell.exception.AppException;
 import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
-import com.jgl.fxshell.utils.SvgUtils.SvgIconData;
+import com.jgl.fxshell.ui.icon.SvgIconData;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;

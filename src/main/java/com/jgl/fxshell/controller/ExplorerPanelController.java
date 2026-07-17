@@ -13,6 +13,7 @@ import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.config.SessionManager;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
+import com.jgl.fxshell.ui.icon.SvgIconData;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -76,8 +77,8 @@ public class ExplorerPanelController {
         });
         
         // 仅加载一次图标
-        SvgUtils.SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
-        SvgUtils.SvgIconData editIconData = SvgUtils.parseSvg("/icon/boxicons--edit.svg");
+        SvgIconData terminalIconData = SvgUtils.parseSvg("/icon/terminal.svg");
+        SvgIconData editIconData = SvgUtils.parseSvg("/icon/boxicons--edit.svg");
         
         initSftpButtons();
         
