@@ -11,6 +11,18 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- ==================== 版本统一管理 ==================== -->
+        <javafx.version>21.0.6</javafx.version>
+        <jediterm.version>3.70</jediterm.version>
+        <sshd.version>2.12.1</sshd.version>
+        <bouncycastle.version>1.84</bouncycastle.version>
+        <snakeyaml.version>2.2</snakeyaml.version>
+        <gson.version>2.10.1</gson.version>
+        <jna.version>5.14.0</jna.version>
+        <logback.version>1.5.32</logback.version>
+        <pf4j.version>3.15.0</pf4j.version>
+        <guice.version>7.0.0</guice.version>
+        <guava.version>33.2.1-jre</guava.version>
         <junit.version>5.12.1</junit.version>
     </properties>
 
@@ -33,40 +45,33 @@
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
-            <version>21.0.6</version>
+            <version>${javafx.version}</version>
         </dependency>
         
         <!-- JavaFX FXML 解析库，用于加载并解析基于 XML 声明的界面布局文件 (.fxml) -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
-            <version>21.0.6</version>
+            <version>${javafx.version}</version>
         </dependency>
         
         <!-- JavaFX Swing 模块，用于通过 SwingNode 包装 JediTerm 的 Swing 组件 -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-swing</artifactId>
-            <version>21.0.6</version>
+            <version>${javafx.version}</version>
         </dependency>
 
         <!-- JetBrains JediTerm 核心和 UI 渲染引擎 (工业级终端模拟器) -->
         <dependency>
             <groupId>org.jetbrains.jediterm</groupId>
             <artifactId>jediterm-core</artifactId>
-            <version>3.70</version>
+            <version>${jediterm.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jetbrains.jediterm</groupId>
             <artifactId>jediterm-ui</artifactId>
-            <version>3.70</version>
-        </dependency>
-
-        <!-- YAML 解析库 -->
-        <dependency>
-            <groupId>org.yaml</groupId>
-            <artifactId>snakeyaml</artifactId>
-            <version>2.2</version>
+            <version>${jediterm.version}</version>
         </dependency>
         <!-- ControlsFX 库，为 JavaFX 提供了更多高级的第三方 UI 控件扩展 -->
 <!--        <dependency>-->
@@ -82,6 +87,80 @@
 <!--            <version>12.3.1</version>-->
 <!--        </dependency>-->
 
+        <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-core</artifactId>
+            <version>${sshd.version}</version>
+        </dependency>
+        
+        <!-- Apache MINA SSHD 的 SFTP 模块，用于基于 SSH 协议实现安全的文件上传、下载和远程目录管理 -->
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-sftp</artifactId>
+            <version>${sshd.version}</version>
+        </dependency>
+
+        <!--
+            [已移除] net.i2p.crypto:eddsa:0.3.0
+            原因：Java 21 已原生内置 EdDSA (JEP 339)，BouncyCastle 1.84 也完整覆盖 Ed25519。
+            该库已停止维护(最后更新2020年)，且项目中无任何直接引用，属于冗余依赖。
+        -->
+
+        <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
+        
+        <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>${gson.version}</version>
+        </dependency>
+
+        <!-- JNA：Java Native Access，用于调用 macOS 原生 API (如标题栏适配) -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+            <version>${jna.version}</version>
+        </dependency>
+
+        <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>${logback.version}</version>
+        </dependency>
+
+        <!-- PF4J 轻量级插件引擎，提供主题、图标、语言等扩展点 -->
+        <dependency>
+            <groupId>org.pf4j</groupId>
+            <artifactId>pf4j</artifactId>
+            <version>${pf4j.version}</version>
+        </dependency>
+
+        <!-- Google Guice 轻量级依赖注入 (IoC 容器) -->
+        <dependency>
+            <groupId>com.google.inject</groupId>
+            <artifactId>guice</artifactId>
+            <version>${guice.version}</version>
+        </dependency>
+
+        <!-- Google Guava 核心工具库，提供 EventBus 事件总线等基础设施 -->
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+            <version>${guava.version}</version>
+        </dependency>
+
         <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -89,87 +168,13 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
-        
+
         <!-- JUnit 5 测试引擎，用于在构建或 IDE 环境中执行编写好的测试用例 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-engine</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
-        </dependency>
-
-        <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
-        <dependency>
-            <groupId>org.apache.sshd</groupId>
-            <artifactId>sshd-core</artifactId>
-            <version>2.12.1</version>
-        </dependency>
-        
-        <!-- Apache MINA SSHD 的 SFTP 模块，用于基于 SSH 协议实现安全的文件上传、下载和远程目录管理 -->
-        <dependency>
-            <groupId>org.apache.sshd</groupId>
-            <artifactId>sshd-sftp</artifactId>
-            <version>2.12.1</version>
-        </dependency>
-
-        <dependency>
-            <groupId>net.i2p.crypto</groupId>
-            <artifactId>eddsa</artifactId>
-            <version>0.3.0</version>
-        </dependency>
-
-        <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.84</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.84</version>
-        </dependency>
-        
-        <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
-        <dependency>
-            <groupId>com.google.code.gson</groupId>
-            <artifactId>gson</artifactId>
-            <version>2.10.1</version>
-        </dependency>
-
-        <!-- JNA for native OS integration (e.g. macOS title bar) -->
-        <dependency>
-            <groupId>net.java.dev.jna</groupId>
-            <artifactId>jna</artifactId>
-            <version>5.14.0</version>
-        </dependency>
-
-        <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->
-        <dependency>
-            <groupId>ch.qos.logback</groupId>
-            <artifactId>logback-classic</artifactId>
-            <version>1.5.32</version>
-        </dependency>
-
-        <!-- PF4J 插件引擎 -->
-        <dependency>
-            <groupId>org.pf4j</groupId>
-            <artifactId>pf4j</artifactId>
-            <version>3.15.0</version>
-        </dependency>
-
-        <!-- Google Guice 轻量级依赖注入 -->
-        <dependency>
-            <groupId>com.google.inject</groupId>
-            <artifactId>guice</artifactId>
-            <version>7.0.0</version>
-        </dependency>
-
-        <!-- Google Guava 提供 EventBus 等工具 -->
-        <dependency>
-            <groupId>com.google.guava</groupId>
-            <artifactId>guava</artifactId>
-            <version>33.2.1-jre</version>
         </dependency>
     </dependencies>
 
