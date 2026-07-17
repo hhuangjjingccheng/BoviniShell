@@ -10,8 +10,6 @@ import javafx.scene.layout.VBox;
 import com.jgl.fxshell.config.NotificationManager;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.NewNotificationEvent;
-import com.google.common.eventbus.Subscribe;
-import javafx.application.Platform;
 import java.util.List;
 
 /**
@@ -28,7 +26,7 @@ public class NotificationPanelController {
     /**
      * 执行 init 相关的操作逻辑。*/
     public void init() {
-        EventBusManager.register(this);
+        EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
         List<NotificationItem> history = NotificationManager.getNotifications();
         // 倒序添加，因为 addNotification 是插在最顶部，这样保证最新的一直在最顶部
         for (int i = history.size() - 1; i >= 0; i--) {
@@ -36,11 +34,8 @@ public class NotificationPanelController {
         }
     }
 
-    @Subscribe
     public void onNewNotification(NewNotificationEvent event) {
-        Platform.runLater(() -> {
-            addNotification(event.getItem());
-        });
+        addNotification(event.getItem());
     }
 
     @FXML

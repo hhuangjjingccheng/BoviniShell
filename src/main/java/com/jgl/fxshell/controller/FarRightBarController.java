@@ -1,28 +1,16 @@
 package com.jgl.fxshell.controller;
 
-import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.NewNotificationEvent;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.keymanager.KeyManagerDialog;
-import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
-import javafx.scene.Scene;
-import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.layout.BorderPane;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.io.IOException;
-import com.google.common.eventbus.Subscribe;
-import com.jgl.fxshell.core.event.NewNotificationEvent;
-import javafx.application.Platform;
 
 /**
  * 最右侧工具栏控制器，负责处理快捷系统信息面板按钮等的事件交互。
@@ -30,7 +18,7 @@ import javafx.application.Platform;
 public class FarRightBarController {
     private static final Logger log = LoggerFactory.getLogger(FarRightBarController.class);
 
-    
+
     /**
      * 表示 mainController 的字段。
      */
@@ -47,7 +35,7 @@ public class FarRightBarController {
      * @param mainController 绑定的主界面控制器
      */
     public void init(MainController mainController) {
-        EventBusManager.register(this);
+        EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
         this.mainController = mainController;
         if (keyManagerBtn != null) {
             SvgUtils.SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
@@ -110,13 +98,10 @@ public class FarRightBarController {
         EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
     }
     
-    @Subscribe
     public void onNewNotification(NewNotificationEvent event) {
         if (noticeBtn != null && !noticeBtn.isSelected()) {
-            Platform.runLater(() -> {
-                Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FF0000", 22);
-                noticeBtn.setGraphic(unreadIcon);
-            });
+            Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FF0000", 22);
+            noticeBtn.setGraphic(unreadIcon);
         }
     }
 }

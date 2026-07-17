@@ -1,6 +1,5 @@
 package com.jgl.fxshell.controller;
 
-import com.google.common.eventbus.Subscribe;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.SftpPathChangeEvent;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
@@ -32,7 +31,8 @@ public class StatusBarController {
 
     @FXML
     public void initialize() {
-        EventBusManager.register(this);
+        EventBusManager.subscribe(SftpPathChangeEvent.class, this::onSftpPathChange);
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.ClearStatusBarEvent.class, this::onClearStatusBar);
         // Add scroll listener for trackpad horizontal scrolling
         breadcrumbScroll.setOnScroll(event -> {
             if (event.getDeltaX() != 0) {
@@ -193,18 +193,12 @@ public class StatusBarController {
         return taskBox;
     }
 
-    @Subscribe
     public void onSftpPathChange(SftpPathChangeEvent event) {
-        Platform.runLater(() -> {
-            updateBreadcrumbs(event.getPath(), event.getWidget());
-        });
+        updateBreadcrumbs(event.getPath(), event.getWidget());
     }
 
-    @Subscribe
     public void onClearStatusBar(com.jgl.fxshell.core.event.ClearStatusBarEvent event) {
-        Platform.runLater(() -> {
-            breadcrumbBox.getChildren().clear();
-        });
+        breadcrumbBox.getChildren().clear();
     }
 
     private void updateBreadcrumbs(String path, SftpBrowserWidget widget) {

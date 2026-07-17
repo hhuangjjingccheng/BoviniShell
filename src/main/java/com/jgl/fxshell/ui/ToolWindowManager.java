@@ -1,5 +1,4 @@
 package com.jgl.fxshell.ui;
-import com.google.common.eventbus.Subscribe;
 
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 import com.jgl.fxshell.core.EventBusManager;
@@ -41,10 +40,9 @@ public class ToolWindowManager {
         this.rightAnchorParent = rightParent;
         this.bottomAnchorParent = bottomParent;
         
-        EventBusManager.register(this);
+        EventBusManager.subscribe(ToggleToolWindowEvent.class, this::onToggleToolWindow);
     }
 
-    @Subscribe
     public void onToggleToolWindow(ToggleToolWindowEvent event) {
         toggleToolWindow(event.getToolWindowId());
     }

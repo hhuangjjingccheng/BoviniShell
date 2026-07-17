@@ -1,7 +1,6 @@
 package com.jgl.fxshell.controller;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.google.common.eventbus.Subscribe;
 
 import com.jgl.fxshell.core.event.SessionSwitchedEvent;
 import com.jgl.fxshell.core.EventBusManager;
@@ -133,7 +132,7 @@ public class SystemInfoPanelController {
      * 初始化系统信息面板，设置进程表格的列工厂及右键菜单等初始状态。
      */
     public void init() {
-        EventBusManager.register(this);
+        EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
         pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
         memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
@@ -234,7 +233,6 @@ public class SystemInfoPanelController {
         stopMonitoring();
     }
 
-    @Subscribe
     public void onSessionSwitched(SessionSwitchedEvent event) {
         this.currentSshService = event.getSshService();
         this.currentIp = event.getIp();

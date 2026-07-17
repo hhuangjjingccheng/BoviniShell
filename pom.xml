@@ -14,7 +14,7 @@
         <!-- ==================== 版本统一管理 ==================== -->
         <javafx.version>21.0.6</javafx.version>
         <jediterm.version>3.70</jediterm.version>
-        <sshd.version>2.12.1</sshd.version>
+        <sshd.version>2.14.0</sshd.version>
         <bouncycastle.version>1.84</bouncycastle.version>
         <snakeyaml.version>2.2</snakeyaml.version>
         <gson.version>2.10.1</gson.version>
@@ -22,7 +22,7 @@
         <logback.version>1.5.32</logback.version>
         <pf4j.version>3.15.0</pf4j.version>
         <guice.version>7.0.0</guice.version>
-        <guava.version>33.2.1-jre</guava.version>
+
         <junit.version>5.12.1</junit.version>
     </properties>
 
@@ -154,12 +154,7 @@
             <version>${guice.version}</version>
         </dependency>
 
-        <!-- Google Guava 核心工具库，提供 EventBus 事件总线等基础设施 -->
-        <dependency>
-            <groupId>com.google.guava</groupId>
-            <artifactId>guava</artifactId>
-            <version>${guava.version}</version>
-        </dependency>
+
 
         <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->
         <dependency>

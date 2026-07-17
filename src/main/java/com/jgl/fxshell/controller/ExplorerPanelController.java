@@ -1,5 +1,4 @@
 package com.jgl.fxshell.controller;
-import com.google.common.eventbus.Subscribe;
 
 import com.jgl.fxshell.core.event.FolderSwitchedEvent;
 import com.jgl.fxshell.core.event.OpenSessionEvent;
@@ -55,7 +54,9 @@ public class ExplorerPanelController {
      * 初始化左侧面板，绑定双击事件以打开会话。
      */
     public void init() {
-        EventBusManager.register(this);
+        EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
+        EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
+        EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
         
         Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
@@ -312,7 +313,6 @@ public class ExplorerPanelController {
         }
     }
 
-    @Subscribe
     public void onShowExplorerView(ShowExplorerViewEvent event) {
         if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
             showSessionsView();
@@ -321,12 +321,10 @@ public class ExplorerPanelController {
         }
     }
 
-    @Subscribe
     public void onMountSftp(MountSftpEvent event) {
         mountSftp(event.getSftpBrowserWidget());
     }
 
-    @Subscribe
     public void onFolderSwitched(FolderSwitchedEvent event) {
         loadFolder(event.getFolderName());
     }

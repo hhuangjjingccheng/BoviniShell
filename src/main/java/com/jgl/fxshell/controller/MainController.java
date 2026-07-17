@@ -1,6 +1,5 @@
 package com.jgl.fxshell.controller;
 
-import com.google.common.eventbus.Subscribe;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.ui.ToolWindowManager;
 import com.jgl.fxshell.core.event.FolderSwitchedEvent;
@@ -67,7 +66,7 @@ public class MainController {
 
     @FXML
     public void initialize() {
-        EventBusManager.register(this);
+        EventBusManager.subscribe(EditSessionEvent.class, this::onEditSession);
         sidebarToggleGroup = new ToggleGroup();
         
         // 从 AppContext 初始化 ToolWindowManager
@@ -181,7 +180,6 @@ public class MainController {
         }
     }
 
-    @Subscribe
     public void onEditSession(EditSessionEvent event) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));

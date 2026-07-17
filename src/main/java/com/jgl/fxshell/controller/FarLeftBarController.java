@@ -69,7 +69,7 @@ public class FarLeftBarController {
             scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
         }
 
-        EventBusManager.register(this);
+        EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
     }
     /**
      * 加载当前配置的文件夹列表，并自动选中“默认”文件夹以展开主视图。
@@ -119,7 +119,6 @@ public class FarLeftBarController {
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
-    @com.google.common.eventbus.Subscribe
     public void onShowExplorerView(ShowExplorerViewEvent event) {
         if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
             if (folderBtn != null && !folderBtn.isSelected()) {

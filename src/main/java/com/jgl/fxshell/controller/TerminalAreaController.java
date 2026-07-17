@@ -1,6 +1,5 @@
 package com.jgl.fxshell.controller;
 
-import com.google.common.eventbus.Subscribe;
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.config.SessionConfig;
@@ -99,7 +98,10 @@ public class TerminalAreaController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
-        EventBusManager.register(this);
+        EventBusManager.subscribe(CheckSessionEvent.class, this::onCheckSession);
+        EventBusManager.subscribe(SendCommandEvent.class, this::onSendCommand);
+        EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
+        EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
         
         Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
@@ -350,7 +352,6 @@ public class TerminalAreaController {
         return btn;
     }
     
-    @Subscribe
     public void onSshSessionStatusChanged(SshSessionStatusEvent event) {
         log.info("TerminalAreaController onSshSessionStatusChanged received event: " + event.getStatus() + " for server: " + event.getConfig().getName());
         String serverName = event.getConfig().getName();
@@ -685,7 +686,6 @@ public class TerminalAreaController {
         return null;
     }
 
-    @Subscribe
     public void onCheckSession(CheckSessionEvent event) {
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
@@ -705,7 +705,6 @@ public class TerminalAreaController {
     /**
      * 提取当前所有已打开的 SSH 会话配置快照（包含所有文件夹中的标签页）。
      */
-    @Subscribe
     public void onSendCommand(SendCommandEvent event) {
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
@@ -733,7 +732,6 @@ public class TerminalAreaController {
         return snapshots;
     }
 
-    @Subscribe
     public void onOpenSession(OpenSessionEvent event) {
         openTerminalTab(event.getSessionConfig());
     }
