@@ -282,6 +282,15 @@ public class SftpBrowserWidget extends VBox {
             SftpClient.DirEntry item = cd.getValue();
             String user = item.getAttributes().getOwner();
             String group = item.getAttributes().getGroup();
+            
+            // SFTP v3 等版本中可能无法直接获取 string 类型的 owner，我们从 longFilename 中解析（例如：-rw-r--r-- 1 root root 123 Jan 1 a.txt）
+            if ((user == null || user.isEmpty()) && item.getLongFilename() != null) {
+                String[] parts = item.getLongFilename().split("\\s+");
+                if (parts.length > 4) {
+                    user = parts[2];
+                    group = parts[3];
+                }
+            }
             return new SimpleStringProperty((user != null ? user : "-") + " / " + (group != null ? group : "-"));
         });
 
