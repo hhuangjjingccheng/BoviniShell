@@ -132,19 +132,116 @@ public class TopBarController {
         }
     }
 
-    /**
-     * 执行 createFolderMenuItem 相关的操作逻辑。*/
     private MenuItem createFolderMenuItem(String folder) {
-        return com.jgl.fxshell.utils.MenuUtils.createProjectMenuItem(folder, () -> {
-            String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
-            projectDropdown.setText(displayFolder);
-            Label newBadge = com.jgl.fxshell.utils.MenuUtils.createProjectBadge(folder);
-            projectDropdown.setGraphic(newBadge);
+        String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
+        Label badge = com.jgl.fxshell.utils.MenuUtils.createProjectBadge(folder);
+        Label titleLabel = new Label(displayFolder);
+        titleLabel.getStyleClass().add("idea-menu-title");
 
-            mainController.switchFolder(folder);
-            EventBusManager.post(new ShowExplorerViewEvent(
-                ShowExplorerViewEvent.ViewType.SESSIONS));
+        HBox projectBox = new HBox(12, badge, titleLabel);
+        projectBox.setAlignment(Pos.CENTER_LEFT);
+
+        // 使用 CustomMenuItem 并设置 hideOnClick = false 以阻止右键点击时菜单消失
+        javafx.scene.control.CustomMenuItem customMenuItem = new javafx.scene.control.CustomMenuItem(projectBox, false);
+        customMenuItem.getStyleClass().add("idea-menu-item");
+
+        projectBox.setOnMouseClicked(e -> {
+            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                projectDropdown.setText(displayFolder);
+                Label newBadge = com.jgl.fxshell.utils.MenuUtils.createProjectBadge(folder);
+                projectDropdown.setGraphic(newBadge);
+
+                mainController.switchFolder(folder);
+                EventBusManager.post(new ShowExplorerViewEvent(
+                    ShowExplorerViewEvent.ViewType.SESSIONS));
+                
+                projectDropdown.hide(); // 左键点击后手动隐藏下拉菜单
+            } else if (e.getButton() == javafx.scene.input.MouseButton.SECONDARY) {
+                ContextMenu contextMenu = new ContextMenu();
+                
+                MenuItem connectItem = new MenuItem("连接");
+                connectItem.setOnAction(connectEvent -> {
+                    projectDropdown.hide();
+                    java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                    for (SessionConfig sc : sessions) {
+                        if (folder.equals(sc.getFolderName())) {
+                            mainController.getTerminalAreaController().openTerminalTab(sc);
+                        }
+                    }
+                });
+                contextMenu.getItems().add(connectItem);
+
+                if (!AppConstants.DEFAULT_FOLDER.equals(folder)) {
+                    MenuItem renameItem = new MenuItem("重命名");
+                    MenuItem deleteItem = new MenuItem("删除");
+
+                    renameItem.setOnAction(renameEvent -> {
+                        projectDropdown.hide(); // 弹出对话框前先隐藏菜单
+                        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(folder);
+                        dialog.setTitle("重命名文件夹");
+                        dialog.setHeaderText(null);
+                        dialog.setContentText("请输入新的文件夹名称：");
+                        dialog.showAndWait().ifPresent(newName -> {
+                            if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
+                                AppConfig config = AppConfigManager.loadConfig();
+                                if (config.getFolders().contains(newName)) {
+                                    com.jgl.fxshell.config.NotificationManager.addError("重命名失败", "文件夹名称已存在");
+                                    return;
+                                }
+                                config.getFolders().set(config.getFolders().indexOf(folder), newName);
+                                AppConfigManager.saveConfig(config);
+                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                for (SessionConfig sc : sessions) {
+                                    if (folder.equals(sc.getFolderName())) {
+                                        sc.setFolderName(newName);
+                                    }
+                                }
+                                SessionManager.saveSessions(sessions);
+                                
+                                if (folder.equals(mainController.getTerminalAreaController().getCurrentFolder())) {
+                                    mainController.switchFolder(newName);
+                                }
+                                mainController.refreshData();
+                            }
+                        });
+                    });
+
+                    deleteItem.setOnAction(deleteEvent -> {
+                        projectDropdown.hide(); // 弹出对话框前先隐藏菜单
+                        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                        alert.setTitle("删除文件夹");
+                        alert.setHeaderText(null);
+                        alert.setContentText("确定要删除文件夹 [" + folder + "] 吗？(会话将被移至默认文件夹)");
+                        alert.showAndWait().ifPresent(response -> {
+                            if (response == javafx.scene.control.ButtonType.OK) {
+                                AppConfig config = AppConfigManager.loadConfig();
+                                config.getFolders().remove(folder);
+                                AppConfigManager.saveConfig(config);
+                                
+                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                for (SessionConfig sc : sessions) {
+                                    if (folder.equals(sc.getFolderName())) {
+                                        sc.setFolderName(AppConstants.DEFAULT_FOLDER);
+                                    }
+                                }
+                                SessionManager.saveSessions(sessions);
+                                
+                                if (folder.equals(mainController.getTerminalAreaController().getCurrentFolder())) {
+                                    mainController.switchFolder(AppConstants.DEFAULT_FOLDER);
+                                }
+                                mainController.refreshData();
+                            }
+                        });
+                    });
+
+                    contextMenu.getItems().addAll(renameItem, deleteItem);
+                }
+                
+                contextMenu.show(projectBox, e.getScreenX(), e.getScreenY());
+            }
         });
+
+        return customMenuItem;
     }
 
 
