@@ -255,3 +255,73 @@
     -fx-padding: 4;
     -fx-cursor: hand;
 }
+
+/* Status Bar Progress Popup */
+.progress-popup-root {
+    -fx-background-color: #2b2d30;
+    -fx-padding: 10;
+    -fx-border-color: #3b3d40;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.progress-popup-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.progress-popup-empty-label {
+    -fx-text-fill: #999999;
+}
+
+.progress-task-title {
+    -fx-text-fill: #dddddd;
+}
+
+.progress-task-status {
+    -fx-text-fill: #999999;
+    -fx-font-size: 10px;
+}
+
+.breadcrumb-root-label {
+    -fx-padding: 0 0 0 4;
+}
+
+/* Toast Notification */
+.toast-container {
+    -fx-background-color: rgba(0, 0, 0, 0.75);
+    -fx-padding: 10px 20px;
+    -fx-background-radius: 8px;
+    -fx-alignment: center;
+}
+
+.toast-label {
+    -fx-text-fill: white;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+/* Permission Dialog */
+.permission-dialog-name {
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 5 0;
+    -fx-font-size: 14px;
+}
+
+.permission-dialog-recursive {
+    -fx-border-color: #cccccc;
+    -fx-border-width: 1;
+    -fx-padding: 10;
+    -fx-background-color: transparent;
+}
+
+.permission-dialog-pane {
+    -fx-padding: 0;
+}
+
+/* Explorer Edit Button */
+.explorer-edit-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 12 0 0;
+    -fx-cursor: hand;
+}

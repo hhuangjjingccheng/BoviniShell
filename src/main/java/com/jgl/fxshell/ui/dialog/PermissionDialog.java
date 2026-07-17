@@ -55,7 +55,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
         content.setPadding(new Insets(10, 20, 10, 20));
 
         Label nameLabel = new Label(filename);
-        nameLabel.setStyle("-fx-font-weight: bold; -fx-padding: 0 0 5 0; -fx-font-size: 14px;");
+        nameLabel.getStyleClass().add("permission-dialog-name");
         content.getChildren().add(nameLabel);
 
         // helper to create a checkbox group
@@ -76,7 +76,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
 
         // recursive section
         VBox recursiveBox = new VBox(10);
-        recursiveBox.setStyle("-fx-border-color: #cccccc; -fx-border-width: 1; -fx-padding: 10; -fx-background-color: transparent;");
+        recursiveBox.getStyleClass().add("permission-dialog-recursive");
 
         recursiveCheck = new CheckBox(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERM_RECURSIVE));
 
@@ -132,7 +132,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
         box.setPadding(new Insets(8, 10, 8, 10));
         TitledPane pane = new TitledPane(title, box);
         pane.setCollapsible(false);
-        pane.setStyle("-fx-padding: 0;");
+        pane.getStyleClass().add("permission-dialog-pane");
         return pane;
     }
 

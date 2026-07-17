@@ -99,7 +99,7 @@ public class ExplorerPanelController {
                 editBtn.setGraphic(editIcon);
                 editBtn.getStyleClass().add("icon-button");
                 // 增加右侧 padding 使其往左移动（左右对称）
-                editBtn.setStyle("-fx-background-color: transparent; -fx-padding: 0 12 0 0; -fx-cursor: hand;");
+                editBtn.getStyleClass().add("explorer-edit-button");
                 editBtn.setVisible(false);
                 
                 HBox.setHgrow(spacer1, Priority.ALWAYS);
@@ -214,7 +214,19 @@ public class ExplorerPanelController {
                         }
                         setStyle(""); // 恢复默认样式
                         setText(item.getName());
-                        setContextMenu(null);
+                        
+                        ContextMenu folderMenu = new ContextMenu();
+                        MenuItem connectAllItem = new MenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_CONNECT_ALL));
+                        connectAllItem.setOnAction(e -> {
+                            for (TreeItem<SessionConfig> child : getTreeItem().getChildren()) {
+                                SessionConfig config = child.getValue();
+                                if (config != null) {
+                                    EventBusManager.post(new OpenSessionEvent(config));
+                                }
+                            }
+                        });
+                        folderMenu.getItems().add(connectAllItem);
+                        setContextMenu(folderMenu);
                         setGraphic(null);
                     }
                 }

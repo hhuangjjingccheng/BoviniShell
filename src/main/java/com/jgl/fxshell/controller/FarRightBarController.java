@@ -95,7 +95,7 @@ public class FarRightBarController {
     
     public void onNewNotification(NewNotificationEvent event) {
         if (noticeBtn != null && !noticeBtn.isSelected()) {
-            Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FF0000", AppConstants.SIZE_ICON_DEFAULT);
+            Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, com.jgl.fxshell.config.AppConstants.COLOR_DANGER, AppConstants.SIZE_ICON_DEFAULT);
             noticeBtn.setGraphic(unreadIcon);
         }
     }

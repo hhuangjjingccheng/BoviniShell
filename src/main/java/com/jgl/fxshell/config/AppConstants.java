@@ -29,7 +29,38 @@ public class AppConstants {
     /** 默认的 SVG 图标常规颜色 */
     public static final String COLOR_ICON_NORMAL = "#7a7a7a";
     
+    /** 成功/连接状态（绿色） */
+    public static final String COLOR_SUCCESS = "#00C853";
+    
+    /** 危险/断开状态（正红色） */
+    public static final String COLOR_DANGER = "#FF0000";
+    
+    /** 错误/警告提示（柔和红） */
+    public static final String COLOR_ERROR = "#F44336";
+    
+    /** 次要文本/辅助图标（灰色） */
+    public static final String COLOR_MUTED = "#999999";
+    
+    /** 深灰色辅助图标 */
+    public static final String COLOR_ICON_DARK = "#555555";
+    
+    /** 较暗的灰色辅助图标 */
+    public static final String COLOR_ICON_DARKER = "#333333";
+    
+    /** 边框/底色/分隔线 */
+    public static final String COLOR_BORDER = "#CCCCCC";
+    
+    /** 激活状态的主题蓝 */
+    public static final String COLOR_ACTIVE = "#4b89c9";
+    
     /** 默认的 SVG 图标尺寸 */
+
+    /** 终端标签页标识 */
+    public static final String TAB_TYPE_TERMINAL = "terminal";
+    
+    /** 编辑器标签页标识 */
+    public static final String TAB_TYPE_EDITOR = "editor";
+
     public static final int SIZE_ICON_DEFAULT = 22;
     
     /** 应用数据存放的根目录 */

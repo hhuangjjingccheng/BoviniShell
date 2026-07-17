@@ -74,7 +74,7 @@ public class StatusBarController {
             progressPopup.setAutoHide(true);
             
             VBox popupRoot = new VBox(5);
-            popupRoot.setStyle("-fx-background-color: #2b2d30; -fx-padding: 10; -fx-border-color: #3b3d40; -fx-border-radius: 4; -fx-background-radius: 4;");
+            popupRoot.getStyleClass().add("progress-popup-root");
             popupRoot.setPrefWidth(300);
             popupRoot.setMaxHeight(300);
 
@@ -91,7 +91,7 @@ public class StatusBarController {
             VBox content = new VBox(10);
             ScrollPane scrollPane = new ScrollPane(content);
             scrollPane.setFitToWidth(true);
-            scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+            scrollPane.getStyleClass().add("progress-popup-scroll");
             
             javafx.scene.layout.VBox.setVgrow(scrollPane, javafx.scene.layout.Priority.ALWAYS);
             popupRoot.getChildren().addAll(headerBox, scrollPane);
@@ -139,7 +139,7 @@ public class StatusBarController {
                     progressPopup.hide();
                 }
                 Label emptyLabel = new Label("No active tasks");
-                emptyLabel.setStyle("-fx-text-fill: #999999;");
+                emptyLabel.getStyleClass().add("progress-popup-empty-label");
                 content.getChildren().add(emptyLabel);
                 return;
             }
@@ -163,7 +163,7 @@ public class StatusBarController {
         VBox infoBox = new VBox(4);
         Label titleLabel = new Label();
         titleLabel.textProperty().bind(task.titleProperty());
-        titleLabel.setStyle("-fx-text-fill: #dddddd;");
+        titleLabel.getStyleClass().add("progress-task-title");
         
         ProgressBar pb = new ProgressBar();
         pb.progressProperty().bind(task.progressProperty());
@@ -173,13 +173,13 @@ public class StatusBarController {
         infoBox.getChildren().addAll(titleLabel, pb);
         
         Label statusLabel = new Label();
-        statusLabel.setStyle("-fx-text-fill: #999999; -fx-font-size: 10px;");
+        statusLabel.getStyleClass().add("progress-task-status");
         statusLabel.textProperty().bind(Bindings.createStringBinding(() -> {
             return task.getStatus().name();
         }, task.statusProperty()));
                 
         Label cancelBtn = new Label();
-        Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0);
+        Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), com.jgl.fxshell.config.AppConstants.COLOR_MUTED, 12.0);
         cancelBtn.setGraphic(cancelIcon);
         cancelBtn.setCursor(javafx.scene.Cursor.HAND);
         cancelBtn.setOnMouseClicked(e -> {
@@ -229,7 +229,7 @@ public class StatusBarController {
             
             // If this is the root dot, reduce right spacing to half
             if (part.isEmpty() && i == 0) {
-                partLabel.setStyle("-fx-padding: 0 0 0 4;");
+                partLabel.getStyleClass().add("breadcrumb-root-label");
                 HBox.setMargin(partLabel, new javafx.geometry.Insets(0, -2, 0, 0));
             }
             
@@ -243,7 +243,7 @@ public class StatusBarController {
             // Add separator (SVG arrow) except for the last element, and skip it for the root dot
             if (i < parts.length - 1 && !(i == 0 && part.isEmpty())) {
                 Label separator = new Label();
-                separator.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow.svg"), "#999999", 8));
+                separator.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow.svg"), com.jgl.fxshell.config.AppConstants.COLOR_MUTED, 8));
                 separator.getStyleClass().add("breadcrumb-separator");
                 breadcrumbBox.getChildren().add(separator);
             }

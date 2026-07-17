@@ -118,10 +118,10 @@ public class SvgIconBuilder {
 
     private String getSvgCssClass(String color) {
         if (AppConstants.COLOR_ICON_NORMAL.equalsIgnoreCase(color)) return "svg-icon-normal";
-        if ("#4b89c9".equalsIgnoreCase(color)) return "svg-icon-active";
-        if ("#555555".equalsIgnoreCase(color)) return "svg-icon-dark";
-        if ("#333333".equalsIgnoreCase(color)) return "svg-icon-darker";
-        if ("#999999".equalsIgnoreCase(color) || "#666666".equalsIgnoreCase(color)) return "svg-icon-light";
+        if (com.jgl.fxshell.config.AppConstants.COLOR_ACTIVE.equalsIgnoreCase(color)) return "svg-icon-active";
+        if (com.jgl.fxshell.config.AppConstants.COLOR_ICON_DARK.equalsIgnoreCase(color)) return "svg-icon-dark";
+        if (com.jgl.fxshell.config.AppConstants.COLOR_ICON_DARKER.equalsIgnoreCase(color)) return "svg-icon-darker";
+        if (com.jgl.fxshell.config.AppConstants.COLOR_MUTED.equalsIgnoreCase(color) || "#666666".equalsIgnoreCase(color)) return "svg-icon-light";
         if (color != null && color.startsWith("-fx-color-")) {
             return color.substring(4);
         }
