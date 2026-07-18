@@ -61,13 +61,18 @@ public class TerminalSessionManager {
     }
 
     public void switchFolder(String folderName) {
-        model.setCurrentFolder(folderName);
-        terminalTabPane.getTabs().clear();
-        
-        List<Tab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs != null && !folderTabs.isEmpty()) {
-            terminalTabPane.getTabs().addAll(folderTabs);
-            terminalTabPane.getSelectionModel().select(folderTabs.get(0));
+        model.setSwitchingFolder(true);
+        try {
+            model.setCurrentFolder(folderName);
+            terminalTabPane.getTabs().clear();
+            
+            List<Tab> folderTabs = model.getFolderTabsMap().get(folderName);
+            if (folderTabs != null && !folderTabs.isEmpty()) {
+                terminalTabPane.getTabs().addAll(folderTabs);
+                terminalTabPane.getSelectionModel().select(folderTabs.get(0));
+            }
+        } finally {
+            model.setSwitchingFolder(false);
         }
     }
 

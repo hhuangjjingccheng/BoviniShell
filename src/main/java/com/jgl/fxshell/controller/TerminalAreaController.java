@@ -180,7 +180,9 @@ public class TerminalAreaController {
                     mainController.getFolderTabBarController().updateSubTabName(model.getCurrentFolder(), null);
                 }
                 EventBusManager.post(new SessionSwitchedEvent(null, null));
-                EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent(null));
+                if (!model.isSwitchingFolder()) {
+                    EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent(null));
+                }
             }
         });
 

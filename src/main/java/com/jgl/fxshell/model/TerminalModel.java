@@ -23,6 +23,16 @@ public class TerminalModel {
     /** 当前激活的文件夹 */
     private final StringProperty currentFolder = new SimpleStringProperty(AppConstants.DEFAULT_FOLDER);
 
+    private boolean switchingFolder = false;
+
+    public boolean isSwitchingFolder() {
+        return switchingFolder;
+    }
+
+    public void setSwitchingFolder(boolean switchingFolder) {
+        this.switchingFolder = switchingFolder;
+    }
+
     public Map<String, Integer> getSessionCounts() {
         return sessionCounts;
     }
