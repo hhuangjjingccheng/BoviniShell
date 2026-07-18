@@ -42,7 +42,7 @@
             <VBox fx:id="historyOverlay" visible="false" alignment="BOTTOM_CENTER" StackPane.alignment="BOTTOM_CENTER"
                   styleClass="history-overlay" 
                   style="-fx-background-color: rgba(245, 245, 245, 0.85); -fx-background-radius: 8; -fx-border-color: rgba(0,0,0,0.15); -fx-border-radius: 8; -fx-border-width: 1; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.2), 15, 0, 0, 5);"
-                  maxWidth="600">
+                  maxWidth="600" maxHeight="-Infinity">
                 <StackPane.margin>
                     <javafx.geometry.Insets left="20" right="20" bottom="10" />
                 </StackPane.margin>
