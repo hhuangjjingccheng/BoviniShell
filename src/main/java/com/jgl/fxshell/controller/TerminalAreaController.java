@@ -461,7 +461,7 @@ public class TerminalAreaController {
                 }
             } else {
                 try {
-                    reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), "#a9b7c6", 16));
+                    reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), "#666666", 16));
                 } catch (Exception e) {}
             }
         });
@@ -470,12 +470,12 @@ public class TerminalAreaController {
     private void initBottomBar() {
         if (terminalBottomBar == null) return;
         
-        historyMenu.setStyle("-fx-base: #3c3f41; -fx-control-inner-background: #3c3f41; -fx-background-color: #3c3f41; -fx-text-fill: #a9b7c6;");
+        historyMenu.setStyle("-fx-base: #ffffff; -fx-control-inner-background: rgba(255,255,255,0.95); -fx-background-color: rgba(255,255,255,0.95); -fx-text-fill: #333333; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5); -fx-background-radius: 8; -fx-padding: 4;");
         
         try {
             reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS, 16));
-            searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#a9b7c6", 16));
-            Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#a9b7c6", 16);
+            searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#666666", 16));
+            Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#666666", 16);
             arrowUp.setRotate(180);
             toggleBottomBarBtn.setGraphic(arrowUp);
         } catch (Exception e) {
