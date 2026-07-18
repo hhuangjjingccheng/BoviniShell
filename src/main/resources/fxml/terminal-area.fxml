@@ -65,7 +65,7 @@
                   StackPane.alignment="BOTTOM_CENTER" maxHeight="-Infinity"
                   style="-fx-padding: 5 10 5 10; -fx-background-color: rgba(255, 255, 255, 0.95); -fx-border-color: rgba(0,0,0,0.1); -fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5);">
                 <StackPane.margin>
-                    <javafx.geometry.Insets bottom="15" left="15" right="15" />
+                    <javafx.geometry.Insets bottom="8" left="15" right="15" />
                 </StackPane.margin>
                 <TextField fx:id="commandInputField" HBox.hgrow="ALWAYS" promptText="命令输入 (Enter发送, 上下键历史)" 
                            style="-fx-background-color: rgba(0,0,0,0.05); -fx-background-radius: 4; -fx-text-fill: #333333; -fx-prompt-text-fill: #999999; -fx-padding: 4 8;" />
