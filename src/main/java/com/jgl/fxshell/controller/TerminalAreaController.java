@@ -453,16 +453,29 @@ public class TerminalAreaController {
         Platform.runLater(() -> {
             JediTerminalWidget widget = getActiveTerminalWidget();
             if (widget != null) {
-                String color = widget.isConnected() ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
+                boolean isConnected = widget.isConnected();
+                String color = isConnected ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
                 try {
                     reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), color, 16));
                 } catch (Exception e) {
                     log.warn("Failed to update reconnectBtn icon", e);
                 }
+                searchBtn.setDisable(!isConnected);
+                historyBtn.setDisable(!isConnected);
+                commandInputField.setDisable(!isConnected);
+                if (!isConnected && searchOverlay != null && searchOverlay.isVisible()) {
+                    searchOverlay.setVisible(false);
+                }
             } else {
                 try {
                     reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), "#666666", 16));
                 } catch (Exception e) {}
+                searchBtn.setDisable(true);
+                historyBtn.setDisable(true);
+                commandInputField.setDisable(true);
+                if (searchOverlay != null && searchOverlay.isVisible()) {
+                    searchOverlay.setVisible(false);
+                }
             }
         });
     }
