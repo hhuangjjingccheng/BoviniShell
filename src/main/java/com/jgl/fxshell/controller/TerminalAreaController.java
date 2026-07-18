@@ -66,6 +66,11 @@ public class TerminalAreaController {
     @FXML private Button searchPrevBtn;
     @FXML private Button searchNextBtn;
     @FXML private Button searchCloseBtn;
+
+    @FXML private VBox historyOverlay;
+    @FXML private ListView<String> historyListView;
+    @FXML private Button clearHistoryBtn;
+    @FXML private TextField historySearchField;
     
     private final javafx.collections.ObservableList<String> commandHistory = javafx.collections.FXCollections.observableArrayList();
     private int historyIndex = -1;
@@ -121,6 +126,8 @@ public class TerminalAreaController {
         System.out.println("TerminalAreaController initialized.");
         initBottomBar();
         initSearchOverlay();
+        initHistoryOverlay();
+
         loadHistory();
     }
     
@@ -466,6 +473,9 @@ public class TerminalAreaController {
                 if (!isConnected && searchOverlay != null && searchOverlay.isVisible()) {
                     searchOverlay.setVisible(false);
                 }
+                if (!isConnected && historyOverlay != null && historyOverlay.isVisible()) {
+                    historyOverlay.setVisible(false);
+                }
             } else {
                 try {
                     reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), "#666666", 16));
@@ -475,6 +485,9 @@ public class TerminalAreaController {
                 commandInputField.setDisable(true);
                 if (searchOverlay != null && searchOverlay.isVisible()) {
                     searchOverlay.setVisible(false);
+                }
+                if (historyOverlay != null && historyOverlay.isVisible()) {
+                    historyOverlay.setVisible(false);
                 }
             }
         });
@@ -530,34 +543,11 @@ public class TerminalAreaController {
         });
 
         historyBtn.setOnAction(e -> {
-            historyMenu.getItems().clear();
-            if (commandHistory.isEmpty()) {
-                MenuItem emptyItem = new MenuItem("无历史记录");
-                emptyItem.setDisable(true);
-                historyMenu.getItems().add(emptyItem);
+            if (historyOverlay.isVisible()) {
+                historyOverlay.setVisible(false);
             } else {
-                for (int i = commandHistory.size() - 1; i >= 0; i--) {
-                    String cmd = commandHistory.get(i);
-                    MenuItem item = new MenuItem(cmd);
-                    item.setStyle("-fx-text-fill: #a9b7c6;");
-                    item.setOnAction(evt -> {
-                        commandInputField.setText(cmd);
-                        commandInputField.requestFocus();
-                        commandInputField.positionCaret(cmd.length());
-                    });
-                    historyMenu.getItems().add(item);
-                }
-                historyMenu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
-                MenuItem clearItem = new MenuItem("清除历史记录");
-                clearItem.setStyle("-fx-text-fill: #ff5555;");
-                clearItem.setOnAction(evt -> {
-                    commandHistory.clear();
-                    historyIndex = 0;
-                    saveHistory();
-                });
-                historyMenu.getItems().add(clearItem);
+                showHistoryOverlay();
             }
-            historyMenu.show(historyBtn, javafx.geometry.Side.TOP, 0, 0);
         });
 
         reconnectBtn.setOnAction(e -> {
@@ -612,6 +602,139 @@ public class TerminalAreaController {
                 widget.requestFocus();
             }
         });
+    }
+
+    private void initHistoryOverlay() {
+        if (historyOverlay == null) return;
+        
+        historyListView.setCellFactory(lv -> {
+            ListCell<String> cell = new ListCell<String>() {
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    if (empty || item == null) {
+                        setText(null);
+                        setStyle("-fx-background-color: transparent;");
+                    } else {
+                        setText(item);
+                        if (isSelected()) {
+                            setStyle("-fx-text-fill: #333333; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #dcdcdc;");
+                        } else {
+                            setStyle("-fx-text-fill: #555555; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
+                        }
+                    }
+                }
+            };
+            cell.selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
+                if (isNowSelected) {
+                    cell.setStyle("-fx-text-fill: #333333; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #dcdcdc;");
+                } else {
+                    cell.setStyle("-fx-text-fill: #555555; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
+                }
+            });
+            cell.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+                if (!cell.isSelected() && !cell.isEmpty()) {
+                    if (isNowHovered) {
+                        cell.setStyle("-fx-text-fill: #333333; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #ebebeb;");
+                    } else {
+                        cell.setStyle("-fx-text-fill: #555555; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
+                    }
+                }
+            });
+            return cell;
+        });
+
+        historyListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null) {
+                commandInputField.setText(newVal);
+                commandInputField.positionCaret(newVal.length());
+            }
+        });
+
+        historyListView.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER || e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                historyOverlay.setVisible(false);
+                commandInputField.requestFocus();
+            }
+        });
+
+        historyListView.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 1 || e.getClickCount() == 2) {
+                String selected = historyListView.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    commandInputField.setText(selected);
+                    commandInputField.positionCaret(selected.length());
+                }
+                if (e.getClickCount() == 2) {
+                    historyOverlay.setVisible(false);
+                    commandInputField.requestFocus();
+                }
+            }
+        });
+
+        clearHistoryBtn.setOnAction(e -> {
+            commandHistory.clear();
+            historyListView.getItems().clear();
+            historyIndex = 0;
+            saveHistory();
+            commandInputField.clear();
+            historyOverlay.setVisible(false);
+        });
+
+        historySearchField.textProperty().addListener((obs, oldV, newV) -> updateHistoryListView());
+        
+        historySearchField.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.DOWN || e.getCode() == javafx.scene.input.KeyCode.UP) {
+                historyListView.requestFocus();
+                if (historyListView.getSelectionModel().getSelectedIndex() < 0 && !historyListView.getItems().isEmpty()) {
+                    historyListView.getSelectionModel().select(0);
+                }
+            } else if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                String selected = historyListView.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    commandInputField.setText(selected);
+                    commandInputField.positionCaret(selected.length());
+                }
+                historyOverlay.setVisible(false);
+                commandInputField.requestFocus();
+            } else if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                historyOverlay.setVisible(false);
+                commandInputField.requestFocus();
+            }
+        });
+    }
+
+    private void updateHistoryListView() {
+        if (historyListView == null || historySearchField == null) return;
+        String filter = historySearchField.getText();
+        if (filter == null) filter = "";
+        filter = filter.trim().toLowerCase();
+        
+        historyListView.getItems().clear();
+        for (int i = commandHistory.size() - 1; i >= 0; i--) {
+            String cmd = commandHistory.get(i);
+            if (filter.isEmpty() || cmd.toLowerCase().contains(filter)) {
+                historyListView.getItems().add(cmd);
+            }
+        }
+        
+        int itemCount = historyListView.getItems().size();
+        double targetHeight = Math.max(0, Math.min(300, itemCount * 34 + 2));
+        historyListView.setPrefHeight(targetHeight);
+        historyListView.setMinHeight(targetHeight);
+        historyListView.setMaxHeight(targetHeight);
+
+        if (!historyListView.getItems().isEmpty()) {
+            historyListView.getSelectionModel().select(0);
+        }
+    }
+
+    private void showHistoryOverlay() {
+        if (historyOverlay == null) return;
+        historySearchField.clear();
+        updateHistoryListView();
+        historyOverlay.setVisible(true);
+        historySearchField.requestFocus();
     }
 
     private void performSearch() {
