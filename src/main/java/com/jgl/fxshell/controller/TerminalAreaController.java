@@ -62,7 +62,7 @@ public class TerminalAreaController {
     @FXML private HBox searchOverlay;
     @FXML private TextField searchField;
     @FXML private Label searchResultLabel;
-    @FXML private ToggleButton searchIgnoreCaseBtn;
+    @FXML private ToggleButton searchMatchCaseBtn;
     @FXML private Button searchPrevBtn;
     @FXML private Button searchNextBtn;
     @FXML private Button searchCloseBtn;
@@ -607,22 +607,22 @@ public class TerminalAreaController {
         try {
             javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16);
             javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
-            searchIgnoreCaseBtn.setGraphic(searchIgnoreCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
-            if (searchIgnoreCaseBtn.isSelected()) {
-                searchIgnoreCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+            searchMatchCaseBtn.setGraphic(searchMatchCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
+            if (searchMatchCaseBtn.isSelected()) {
+                searchMatchCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
             } else {
-                searchIgnoreCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+                searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
             }
         } catch (Exception e) {}
 
-        searchIgnoreCaseBtn.selectedProperty().addListener((obs, oldV, newV) -> {
+        searchMatchCaseBtn.selectedProperty().addListener((obs, oldV, newV) -> {
             try {
                 if (newV) {
-                    searchIgnoreCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
-                    searchIgnoreCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
+                    searchMatchCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
                 } else {
-                    searchIgnoreCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16));
-                    searchIgnoreCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16));
+                    searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
                 }
             } catch (Exception e) {}
             performSearch();
@@ -793,7 +793,7 @@ public class TerminalAreaController {
                 widget.clearSearch();
                 searchResultLabel.setText("0/0");
             } else {
-                updateSearchResult(widget.findTextInTerminal(text, searchIgnoreCaseBtn.isSelected()));
+                updateSearchResult(widget.findTextInTerminal(text, !searchMatchCaseBtn.isSelected()));
             }
         }
     }
