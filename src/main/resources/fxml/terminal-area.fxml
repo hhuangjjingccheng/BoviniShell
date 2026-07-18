@@ -68,9 +68,14 @@
             <TextField fx:id="commandInputField" HBox.hgrow="ALWAYS" promptText="命令输入 (Enter发送, 上下键历史)" 
                        style="-fx-background-color: rgba(0,0,0,0.05); -fx-background-radius: 4; -fx-text-fill: #333333; -fx-prompt-text-fill: #999999; -fx-padding: 4 8;" />
             <Button fx:id="historyBtn" text="历史" styleClass="icon-button" style="-fx-text-fill: #555555; -fx-background-color: transparent; -fx-cursor: hand;" />
-            <Button fx:id="reconnectBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand;" />
-            <Button fx:id="searchBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand;" />
-            <Button fx:id="toggleBottomBarBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand;" />
+            <HBox alignment="CENTER" spacing="0">
+                <HBox.margin>
+                    <javafx.geometry.Insets left="4" />
+                </HBox.margin>
+                <Button fx:id="reconnectBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-alignment: center;" />
+                <Button fx:id="searchBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-alignment: center;" />
+                <Button fx:id="toggleBottomBarBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-alignment: center;" />
+            </HBox>
         </HBox>
     </VBox>
 </StackPane>
