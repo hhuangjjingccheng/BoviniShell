@@ -656,9 +656,25 @@ public class TerminalAreaController {
     private void initHistoryOverlay() {
         if (historyOverlay == null) return;
         
+        historyListView.setFixedCellSize(34.0);
         historyListView.setCellFactory(lv -> {
             ListCell<String> cell = new ListCell<String>() {
                 private javafx.scene.text.TextFlow textFlow = new javafx.scene.text.TextFlow();
+                private ContextMenu contextMenu;
+                
+                {
+                    contextMenu = new ContextMenu();
+                    MenuItem deleteItem = new MenuItem("删除");
+                    deleteItem.setOnAction(e -> {
+                        String itemToRemove = getItem();
+                        if (itemToRemove != null) {
+                            commandHistory.remove(itemToRemove);
+                            saveHistory();
+                            updateHistoryListView();
+                        }
+                    });
+                    contextMenu.getItems().add(deleteItem);
+                }
 
                 @Override
                 protected void updateItem(String item, boolean empty) {
@@ -667,7 +683,9 @@ public class TerminalAreaController {
                         setGraphic(null);
                         setText(null);
                         setStyle("-fx-background-color: transparent;");
+                        setContextMenu(null);
                     } else {
+                        setContextMenu(contextMenu);
                         setText(null);
                         textFlow.getChildren().clear();
                         
@@ -783,7 +801,7 @@ public class TerminalAreaController {
         });
 
         historyListView.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 1 || e.getClickCount() == 2) {
+            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && (e.getClickCount() == 1 || e.getClickCount() == 2)) {
                 String selectedItem = historyListView.getSelectionModel().getSelectedItem();
                 if (selectedItem != null) {
                     String toInsert = selectedItem;
@@ -850,7 +868,8 @@ public class TerminalAreaController {
         }
         
         int itemCount = historyListView.getItems().size();
-        double targetHeight = Math.max(0, Math.min(300, itemCount * 34 + 2));
+        int displayCount = Math.min(10, itemCount);
+        double targetHeight = Math.max(0, displayCount * 34.0 + 2.0);
         historyListView.setPrefHeight(targetHeight);
         historyListView.setMinHeight(targetHeight);
         historyListView.setMaxHeight(targetHeight);
