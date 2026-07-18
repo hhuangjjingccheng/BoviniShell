@@ -32,7 +32,7 @@
                 <TextField fx:id="searchField" promptText="查找..." HBox.hgrow="ALWAYS" 
                            style="-fx-background-color: rgba(0,0,0,0.04); -fx-background-radius: 4; -fx-text-fill: #333333; -fx-pref-width: 130; -fx-padding: 4 8;" />
                 <Label fx:id="searchResultLabel" text="0/0" style="-fx-text-fill: #888888; -fx-font-size: 12px;" />
-                <CheckBox fx:id="searchIgnoreCaseCheck" text="忽略大小写" selected="true" style="-fx-text-fill: #555555; -fx-font-size: 12px;" />
+                <ToggleButton fx:id="searchIgnoreCaseBtn" selected="true" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 2 6;" />
                 <Button fx:id="searchPrevBtn" text="↑" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #666666; -fx-font-weight: bold; -fx-cursor: hand;" />
                 <Button fx:id="searchNextBtn" text="↓" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #666666; -fx-font-weight: bold; -fx-cursor: hand;" />
                 <Button fx:id="searchCloseBtn" text="✕" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #e74c3c; -fx-font-weight: bold; -fx-cursor: hand;" />

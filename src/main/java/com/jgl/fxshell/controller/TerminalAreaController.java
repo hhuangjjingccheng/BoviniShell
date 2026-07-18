@@ -62,7 +62,7 @@ public class TerminalAreaController {
     @FXML private HBox searchOverlay;
     @FXML private TextField searchField;
     @FXML private Label searchResultLabel;
-    @FXML private CheckBox searchIgnoreCaseCheck;
+    @FXML private ToggleButton searchIgnoreCaseBtn;
     @FXML private Button searchPrevBtn;
     @FXML private Button searchNextBtn;
     @FXML private Button searchCloseBtn;
@@ -129,6 +129,32 @@ public class TerminalAreaController {
         initHistoryOverlay();
 
         loadHistory();
+
+        // 监听整个 rootPane 的鼠标点击事件，用于实现点击 historyOverlay 外部关闭面板
+        rootPane.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
+            if (historyOverlay != null && historyOverlay.isVisible()) {
+                javafx.scene.Node target = (javafx.scene.Node) event.getTarget();
+                boolean insideOverlay = false;
+                boolean insideBtn = false;
+                javafx.scene.Node current = target;
+                while (current != null) {
+                    if (current == historyOverlay) {
+                        insideOverlay = true;
+                        break;
+                    }
+                    if (current == historyBtn) {
+                        insideBtn = true;
+                        break;
+                    }
+                    current = current.getParent();
+                }
+                
+                if (!insideOverlay && !insideBtn) {
+                    historyOverlay.setVisible(false);
+                    commandInputField.clear();
+                }
+            }
+        });
     }
     
     public void init(MainController mainController) {
@@ -578,7 +604,29 @@ public class TerminalAreaController {
     private void initSearchOverlay() {
         if (searchOverlay == null) return;
         searchField.textProperty().addListener((obs, oldV, newV) -> performSearch());
-        searchIgnoreCaseCheck.selectedProperty().addListener((obs, oldV, newV) -> performSearch());
+        try {
+            javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16);
+            javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
+            searchIgnoreCaseBtn.setGraphic(searchIgnoreCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
+            if (searchIgnoreCaseBtn.isSelected()) {
+                searchIgnoreCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+            } else {
+                searchIgnoreCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+            }
+        } catch (Exception e) {}
+
+        searchIgnoreCaseBtn.selectedProperty().addListener((obs, oldV, newV) -> {
+            try {
+                if (newV) {
+                    searchIgnoreCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
+                    searchIgnoreCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+                } else {
+                    searchIgnoreCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16));
+                    searchIgnoreCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-padding: 2 6; -fx-cursor: hand;");
+                }
+            } catch (Exception e) {}
+            performSearch();
+        });
         
         searchNextBtn.setOnAction(e -> {
             JediTerminalWidget widget = getActiveTerminalWidget();
@@ -745,7 +793,7 @@ public class TerminalAreaController {
                 widget.clearSearch();
                 searchResultLabel.setText("0/0");
             } else {
-                updateSearchResult(widget.findTextInTerminal(text, searchIgnoreCaseCheck.isSelected()));
+                updateSearchResult(widget.findTextInTerminal(text, searchIgnoreCaseBtn.isSelected()));
             }
         }
     }
