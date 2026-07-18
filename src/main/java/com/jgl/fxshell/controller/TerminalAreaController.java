@@ -51,6 +51,24 @@ public class TerminalAreaController {
     @FXML private VBox terminalAreaView;
     @FXML private ScrollPane customTabScrollPane;
     @FXML private HBox customTabContainer;
+    @FXML private HBox terminalBottomBar;
+    @FXML private TextField commandInputField;
+    @FXML private Button historyBtn;
+    @FXML private Button optionsBtn;
+    @FXML private Button reconnectBtn;
+    @FXML private Button searchBtn;
+    @FXML private Button toggleBottomBarBtn;
+
+    @FXML private HBox searchOverlay;
+    @FXML private TextField searchField;
+    @FXML private Label searchResultLabel;
+    @FXML private CheckBox searchIgnoreCaseCheck;
+    @FXML private Button searchPrevBtn;
+    @FXML private Button searchNextBtn;
+    @FXML private Button searchCloseBtn;
+    
+    private final javafx.collections.ObservableList<String> commandHistory = javafx.collections.FXCollections.observableArrayList();
+    private int historyIndex = -1;
     
     /**
      * 表示 tabToggleGroup 的字段。
@@ -98,6 +116,14 @@ public class TerminalAreaController {
      * 初始化终端区域控制器，绑定 TabPane 的变化监听器。
      * @param mainController 主控制器实例
      */
+    public void initialize() {
+        // 设置底部状态栏为空的区域，后续可以在此添加状态信息
+        System.out.println("TerminalAreaController initialized.");
+        initBottomBar();
+        initSearchOverlay();
+        loadHistory();
+    }
+    
     public void init(MainController mainController) {
         this.mainController = mainController;
         this.tabManager = new com.jgl.fxshell.core.TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);
@@ -106,6 +132,7 @@ public class TerminalAreaController {
         EventBusManager.subscribe(SendCommandEvent.class, this::onSendCommand);
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
         EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
+        EventBusManager.subscribe(com.jgl.fxshell.event.CommandExecutedEvent.class, this::onCommandExecuted);
         
         Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
@@ -154,7 +181,10 @@ public class TerminalAreaController {
                     btn.setSelected(true);
                     tabManager.scrollToButton(btn);
                 }
-                
+            }
+            updateReconnectButtonState();
+            
+            if (newTab != null) {
                 // 给终端组件赋予焦点
                 if (newTab.getContent() instanceof JediTerminalWidget) {
                     JediTerminalWidget widget = (JediTerminalWidget) newTab.getContent();
@@ -235,6 +265,13 @@ public class TerminalAreaController {
                     String tabType = (String) tab.getProperties().get("tabType");
                     log.info("Matched tab of type: " + tabType + " for server: " + serverName);
                     if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_TERMINAL.equals(tabType)) {
+                        if (tab.getContent() instanceof JediTerminalWidget) {
+                            if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
+                                ((JediTerminalWidget) tab.getContent()).printDisconnectMessage();
+                            } else if (event.getStatus() == SshSessionStatusEvent.Status.CONNECTED) {
+                                ((JediTerminalWidget) tab.getContent()).removeDisconnectMessage();
+                            }
+                        }
                         StackPane stackPane = (StackPane) tab.getProperties().get("numStackPane");
                         if (stackPane != null) {
                             String color = event.getStatus() == SshSessionStatusEvent.Status.CONNECTED ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
@@ -251,6 +288,8 @@ public class TerminalAreaController {
                 }
             }
         }
+        
+        updateReconnectButtonState();
         
         log.info("TerminalAreaController processing disconnected status, hasOpenEditor=" + hasOpenEditor);
         if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
@@ -383,9 +422,236 @@ public class TerminalAreaController {
         return snapshots;
     }
 
-    public void onOpenSession(OpenSessionEvent event) {
+    private void onCommandExecuted(com.jgl.fxshell.event.CommandExecutedEvent event) {
+        String cmd = event.getCommand();
+        if (cmd != null && cmd.trim().length() > 0) {
+            javafx.application.Platform.runLater(() -> {
+                commandHistory.remove(cmd);
+                commandHistory.add(cmd);
+                historyIndex = commandHistory.size();
+                saveHistory();
+            });
+        }
+    }
+
+    private void onOpenSession(OpenSessionEvent event) {
         openTerminalTab(event.getSessionConfig());
     }
 
-    
+    private JediTerminalWidget getActiveTerminalWidget() {
+        Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
+        if (activeTab != null && activeTab.getContent() instanceof JediTerminalWidget) {
+            return (JediTerminalWidget) activeTab.getContent();
+        }
+        return null;
+    }
+
+    private final ContextMenu historyMenu = new ContextMenu();
+
+    private void updateReconnectButtonState() {
+        if (terminalBottomBar == null) return;
+        Platform.runLater(() -> {
+            JediTerminalWidget widget = getActiveTerminalWidget();
+            if (widget != null) {
+                String color = widget.isConnected() ? com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS : com.jgl.fxshell.config.AppConstants.COLOR_DANGER;
+                try {
+                    reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), color, 16));
+                } catch (Exception e) {
+                    log.warn("Failed to update reconnectBtn icon", e);
+                }
+            } else {
+                try {
+                    reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), "#a9b7c6", 16));
+                } catch (Exception e) {}
+            }
+        });
+    }
+
+    private void initBottomBar() {
+        if (terminalBottomBar == null) return;
+        
+        historyMenu.setStyle("-fx-base: #3c3f41; -fx-control-inner-background: #3c3f41; -fx-background-color: #3c3f41; -fx-text-fill: #a9b7c6;");
+        
+        try {
+            reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS, 16));
+            searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#a9b7c6", 16));
+            Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#a9b7c6", 16);
+            arrowUp.setRotate(180);
+            toggleBottomBarBtn.setGraphic(arrowUp);
+        } catch (Exception e) {
+            log.warn("Failed to load icons for bottom bar", e);
+        }
+
+        commandInputField.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                String cmd = commandInputField.getText();
+                if (cmd != null && !cmd.trim().isEmpty()) {
+                    JediTerminalWidget widget = getActiveTerminalWidget();
+                    if (widget != null) {
+                        if (cmd.trim().length() > 0) {
+                            commandHistory.remove(cmd);
+                            commandHistory.add(cmd);
+                            historyIndex = commandHistory.size();
+                            saveHistory();
+                        }
+                        widget.sendCommand(cmd + "\n");
+                        commandInputField.clear();
+                    }
+                }
+            } else if (event.getCode() == KeyCode.UP) {
+                if (!commandHistory.isEmpty() && historyIndex > 0) {
+                    historyIndex--;
+                    commandInputField.setText(commandHistory.get(historyIndex));
+                    commandInputField.positionCaret(commandInputField.getText().length());
+                }
+            } else if (event.getCode() == KeyCode.DOWN) {
+                if (!commandHistory.isEmpty() && historyIndex < commandHistory.size() - 1) {
+                    historyIndex++;
+                    commandInputField.setText(commandHistory.get(historyIndex));
+                    commandInputField.positionCaret(commandInputField.getText().length());
+                } else {
+                    historyIndex = commandHistory.size();
+                    commandInputField.clear();
+                }
+            }
+        });
+
+        historyBtn.setOnAction(e -> {
+            historyMenu.getItems().clear();
+            if (commandHistory.isEmpty()) {
+                MenuItem emptyItem = new MenuItem("无历史记录");
+                emptyItem.setDisable(true);
+                historyMenu.getItems().add(emptyItem);
+            } else {
+                for (int i = commandHistory.size() - 1; i >= 0; i--) {
+                    String cmd = commandHistory.get(i);
+                    MenuItem item = new MenuItem(cmd);
+                    item.setStyle("-fx-text-fill: #a9b7c6;");
+                    item.setOnAction(evt -> {
+                        commandInputField.setText(cmd);
+                        commandInputField.requestFocus();
+                        commandInputField.positionCaret(cmd.length());
+                    });
+                    historyMenu.getItems().add(item);
+                }
+                historyMenu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+                MenuItem clearItem = new MenuItem("清除历史记录");
+                clearItem.setStyle("-fx-text-fill: #ff5555;");
+                clearItem.setOnAction(evt -> {
+                    commandHistory.clear();
+                    historyIndex = 0;
+                    saveHistory();
+                });
+                historyMenu.getItems().add(clearItem);
+            }
+            historyMenu.show(historyBtn, javafx.geometry.Side.TOP, 0, 0);
+        });
+
+        reconnectBtn.setOnAction(e -> {
+            JediTerminalWidget widget = getActiveTerminalWidget();
+            if (widget != null) {
+                if (widget.isConnected()) {
+                    widget.disconnect();
+                } else {
+                    widget.reconnect();
+                }
+                updateReconnectButtonState();
+            }
+        });
+
+        toggleBottomBarBtn.setOnAction(e -> {
+            EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
+        });
+
+        searchBtn.setOnAction(e -> {
+            JediTerminalWidget widget = getActiveTerminalWidget();
+            if (widget != null) {
+                searchOverlay.setVisible(true);
+                searchField.requestFocus();
+            }
+        });
+    }
+
+    private void initSearchOverlay() {
+        if (searchOverlay == null) return;
+        searchField.textProperty().addListener((obs, oldV, newV) -> performSearch());
+        searchIgnoreCaseCheck.selectedProperty().addListener((obs, oldV, newV) -> performSearch());
+        
+        searchNextBtn.setOnAction(e -> {
+            JediTerminalWidget widget = getActiveTerminalWidget();
+            if (widget != null) {
+                updateSearchResult(widget.findNext());
+            }
+        });
+        
+        searchPrevBtn.setOnAction(e -> {
+            JediTerminalWidget widget = getActiveTerminalWidget();
+            if (widget != null) {
+                updateSearchResult(widget.findPrev());
+            }
+        });
+        
+        searchCloseBtn.setOnAction(e -> {
+            searchOverlay.setVisible(false);
+            JediTerminalWidget widget = getActiveTerminalWidget();
+            if (widget != null) {
+                widget.clearSearch();
+                widget.requestFocus();
+            }
+        });
+    }
+
+    private void performSearch() {
+        JediTerminalWidget widget = getActiveTerminalWidget();
+        if (widget != null) {
+            String text = searchField.getText();
+            if (text == null || text.isEmpty()) {
+                widget.clearSearch();
+                searchResultLabel.setText("0/0");
+            } else {
+                updateSearchResult(widget.findTextInTerminal(text, searchIgnoreCaseCheck.isSelected()));
+            }
+        }
+    }
+
+    private void updateSearchResult(com.jediterm.terminal.SubstringFinder.FindResult result) {
+        if (result != null && !result.getItems().isEmpty()) {
+            com.jediterm.terminal.SubstringFinder.FindResult.FindItem item = result.selectedItem();
+            searchResultLabel.setText((item.getIndex()) + " of " + result.getItems().size());
+        } else {
+            searchResultLabel.setText("0/0");
+        }
+    }
+
+    private java.nio.file.Path getHistoryFilePath() {
+        String userHome = System.getProperty("user.home");
+        java.io.File dir = new java.io.File(userHome, ".fxshell");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return java.nio.file.Paths.get(dir.getAbsolutePath(), "history.txt");
+    }
+
+    private void loadHistory() {
+        java.nio.file.Path path = getHistoryFilePath();
+        if (java.nio.file.Files.exists(path)) {
+            try {
+                java.util.List<String> lines = java.nio.file.Files.readAllLines(path);
+                commandHistory.addAll(lines);
+                historyIndex = commandHistory.size();
+            } catch (java.io.IOException e) {
+                log.error("Failed to load history", e);
+            }
+        }
+    }
+
+    private void saveHistory() {
+        java.nio.file.Path path = getHistoryFilePath();
+        try {
+            java.nio.file.Files.write(path, commandHistory);
+        } catch (java.io.IOException e) {
+            log.error("Failed to save history", e);
+        }
+    }
+
 }

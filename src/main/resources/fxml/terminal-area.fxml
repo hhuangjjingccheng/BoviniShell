@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.TerminalAreaController" styleClass="terminal-panel-card">
     <!-- 欢迎屏幕，用于在未连接任何会话时给用户的初始引导界面 -->
@@ -20,5 +18,34 @@
         
         <!-- 原生 TabPane (其原生头部已被 CSS 隐藏，用于承载终端视图) -->
         <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" VBox.vgrow="ALWAYS" styleClass="headless-tab-pane" />
+
+        <!-- 底部快捷工具栏 -->
+        <HBox fx:id="terminalBottomBar" alignment="CENTER_LEFT" spacing="5" styleClass="terminal-bottom-bar"
+              style="-fx-padding: 2 5 2 5; -fx-background-color: #2b2b2b; -fx-border-color: #1e1e1e; -fx-border-width: 1 0 0 0;">
+            <TextField fx:id="commandInputField" HBox.hgrow="ALWAYS" promptText="命令输入 (Enter发送, 上下键历史)" 
+                       style="-fx-background-color: #3c3f41; -fx-text-fill: #a9b7c6; -fx-prompt-text-fill: #808080;" />
+            <Button fx:id="historyBtn" text="历史" styleClass="icon-button" style="-fx-text-fill: #a9b7c6; -fx-background-color: transparent;" />
+<!--            <Button fx:id="optionsBtn" text="选项" styleClass="icon-button" style="-fx-text-fill: #a9b7c6; -fx-background-color: transparent;" />-->
+            <Button fx:id="reconnectBtn" styleClass="icon-button" style="-fx-background-color: transparent;" />
+            <Button fx:id="searchBtn" styleClass="icon-button" style="-fx-background-color: transparent;" />
+            <Button fx:id="toggleBottomBarBtn" styleClass="icon-button" style="-fx-background-color: transparent;" />
+        </HBox>
     </VBox>
+
+    <!-- 悬浮在右上角的 JavaFX 原生搜索框 (半透明，支持中文) -->
+    <HBox fx:id="searchOverlay" visible="false" alignment="CENTER" spacing="5" StackPane.alignment="TOP_RIGHT"
+          styleClass="search-overlay" 
+          style="-fx-background-color: rgba(43, 43, 43, 0.85); -fx-background-radius: 5; -fx-padding: 5 10; -fx-border-color: #555; -fx-border-radius: 5; -fx-border-width: 1;"
+          maxWidth="350" maxHeight="35">
+        <StackPane.margin>
+            <javafx.geometry.Insets top="10" right="15" />
+        </StackPane.margin>
+        <TextField fx:id="searchField" promptText="查找..." HBox.hgrow="ALWAYS" 
+                   style="-fx-background-color: #3c3f41; -fx-text-fill: #a9b7c6; -fx-pref-width: 120;" />
+        <Label fx:id="searchResultLabel" text="0/0" style="-fx-text-fill: #888;" />
+        <CheckBox fx:id="searchIgnoreCaseCheck" text="忽略大小写" selected="true" style="-fx-text-fill: #a9b7c6;" />
+        <Button fx:id="searchPrevBtn" text="↑" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #a9b7c6; -fx-font-weight: bold;" />
+        <Button fx:id="searchNextBtn" text="↓" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #a9b7c6; -fx-font-weight: bold;" />
+        <Button fx:id="searchCloseBtn" text="✕" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #ff6b6b; -fx-font-weight: bold;" />
+    </HBox>
 </StackPane>

@@ -57,6 +57,8 @@ public class JediTerminalWidget extends StackPane {
     
     private boolean isImeComposing = false;
     
+    private javafx.scene.control.Label disconnectOverlay;
+
     /**
      * 构造一个新的 JediTerminalWidget 实例。*/
     public JediTerminalWidget(SessionConfig config, SshService sshService) {
@@ -271,6 +273,144 @@ public class JediTerminalWidget extends StackPane {
         }
         if (jediTermWidget != null) {
             jediTermWidget.close();
+        }
+    }
+
+    public boolean isConnected() {
+        return sshService != null && sshService.getSession() != null && sshService.getSession().isOpen();
+    }
+
+    public void printDisconnectMessage() {
+        if (jediTermWidget != null && jediTermWidget.getTerminal() != null) {
+            try {
+                jediTermWidget.getTerminal().newLine();
+                jediTermWidget.getTerminal().carriageReturn();
+                jediTermWidget.getTerminal().writeUnwrappedString("========== 连接断开 ==========");
+                jediTermWidget.getTerminal().newLine();
+                jediTermWidget.getTerminal().carriageReturn();
+                if (jediTermWidget.getTerminalPanel() != null) {
+                    jediTermWidget.getTerminalPanel().repaint();
+                }
+            } catch (Exception e) {
+                log.warn("Failed to print disconnect message", e);
+            }
+        }
+        
+        javafx.application.Platform.runLater(() -> {
+            if (disconnectOverlay == null) {
+                disconnectOverlay = new javafx.scene.control.Label("连接断开");
+                disconnectOverlay.setStyle("-fx-text-fill: #ff5555; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-color: rgba(30,30,30,0.8); -fx-padding: 5px 10px; -fx-background-radius: 4px;");
+                StackPane.setAlignment(disconnectOverlay, javafx.geometry.Pos.TOP_RIGHT);
+                StackPane.setMargin(disconnectOverlay, new javafx.geometry.Insets(20, 40, 20, 20));
+            }
+            if (!this.getChildren().contains(disconnectOverlay)) {
+                this.getChildren().add(disconnectOverlay);
+            }
+        });
+    }
+
+    public void removeDisconnectMessage() {
+        javafx.application.Platform.runLater(() -> {
+            if (disconnectOverlay != null) {
+                this.getChildren().remove(disconnectOverlay);
+            }
+        });
+    }
+
+    public void disconnect() {
+        if (sshService != null) {
+            sshService.disconnect();
+            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SshSessionStatusEvent(config, com.jgl.fxshell.core.event.SshSessionStatusEvent.Status.DISCONNECTED, sshService));
+        }
+    }
+
+    /**
+     * 重新连接终端
+     */
+    public void reconnect() {
+        new Thread(() -> {
+            if (ttyConnector != null) {
+                try { ttyConnector.close(); } catch (Exception e) {}
+            }
+            if (sshService != null) {
+                sshService.disconnect();
+                try {
+                    if (sshService.connect(config)) {
+                        Platform.runLater(() -> {
+                            ttyConnector = new SshTtyConnector(config, sshService);
+                            jediTermWidget.setTtyConnector(ttyConnector);
+                            jediTermWidget.start();
+                            jediTermWidget.requestFocusInWindow();
+                        });
+                    } else {
+                        log.error("Failed to reconnect SSH session");
+                    }
+                } catch (Exception e) {
+                    log.error("Error during reconnect", e);
+                }
+            }
+        }).start();
+    }
+
+    public com.jediterm.terminal.SubstringFinder.FindResult findTextInTerminal(String text, boolean ignoreCase) {
+        if (jediTermWidget != null) {
+            try {
+                java.lang.reflect.Method m = Class.forName("com.jediterm.terminal.ui.TerminalSearchUtil")
+                        .getDeclaredMethod("searchInTerminalTextBuffer", com.jediterm.terminal.model.TerminalTextBuffer.class, String.class, boolean.class);
+                m.setAccessible(true);
+                com.jediterm.terminal.SubstringFinder.FindResult results = 
+                    (com.jediterm.terminal.SubstringFinder.FindResult) m.invoke(null, jediTermWidget.getTerminalTextBuffer(), text, ignoreCase);
+                
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    jediTermWidget.getTerminalPanel().setFindResult(results);
+                    jediTermWidget.repaint();
+                });
+                return results;
+            } catch (Exception e) {
+                log.error("Failed to search in terminal", e);
+            }
+        }
+        return null;
+    }
+
+    public com.jediterm.terminal.SubstringFinder.FindResult findNext() {
+        if (jediTermWidget != null) {
+            final com.jediterm.terminal.SubstringFinder.FindResult[] res = new com.jediterm.terminal.SubstringFinder.FindResult[1];
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    res[0] = jediTermWidget.getTerminalPanel().selectNextFindResultItem();
+                    jediTermWidget.repaint();
+                });
+            } catch (Exception e) {
+                log.error("Error in findNext", e);
+            }
+            return res[0];
+        }
+        return null;
+    }
+
+    public com.jediterm.terminal.SubstringFinder.FindResult findPrev() {
+        if (jediTermWidget != null) {
+            final com.jediterm.terminal.SubstringFinder.FindResult[] res = new com.jediterm.terminal.SubstringFinder.FindResult[1];
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    res[0] = jediTermWidget.getTerminalPanel().selectPrevFindResultItem();
+                    jediTermWidget.repaint();
+                });
+            } catch (Exception e) {
+                log.error("Error in findPrev", e);
+            }
+            return res[0];
+        }
+        return null;
+    }
+
+    public void clearSearch() {
+        if (jediTermWidget != null) {
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                jediTermWidget.getTerminalPanel().setFindResult(null);
+                jediTermWidget.repaint();
+            });
         }
     }
 

@@ -111,11 +111,41 @@ public class SshTtyConnector implements TtyConnector {
         return -1;
     }
 
+    private final StringBuilder commandBuf = new StringBuilder();
+
     @Override
     public void write(byte[] bytes) throws IOException {
         if (writer != null) {
             writer.write(bytes);
             writer.flush();
+            interceptCommand(new String(bytes, StandardCharsets.UTF_8));
+        }
+    }
+
+    private void interceptCommand(String str) {
+        if (str.equals("\r") || str.equals("\n") || str.equals("\r\n")) {
+            String cmd = commandBuf.toString().trim();
+            if (!cmd.isEmpty()) {
+                com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.event.CommandExecutedEvent(cmd));
+            }
+            commandBuf.setLength(0);
+        } else if (str.equals("\b") || str.equals("\u007F")) {
+            if (commandBuf.length() > 0) {
+                commandBuf.setLength(commandBuf.length() - 1);
+            }
+        } else if (str.equals("\u0003") || str.equals("\u0015")) { // Ctrl+C or Ctrl+U
+            commandBuf.setLength(0);
+        } else if (str.equals("\u0017")) { // Ctrl+W
+            int lastSpace = commandBuf.lastIndexOf(" ");
+            if (lastSpace >= 0) {
+                commandBuf.setLength(lastSpace);
+            } else {
+                commandBuf.setLength(0);
+            }
+        } else if (str.length() == 1 && str.charAt(0) >= 32 && str.charAt(0) < 127) {
+            commandBuf.append(str);
+        } else if (str.length() > 1 && !str.contains("\033")) {
+            commandBuf.append(str);
         }
     }
 

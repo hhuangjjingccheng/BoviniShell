@@ -32,7 +32,7 @@ public class SshService {
     private static final Logger log = LoggerFactory.getLogger(SshService.class);
 
     /** 底层 SSH 引擎实例 */
-    private final SshClient client;
+    private SshClient client;
     /** 与目标服务器建立的会话连接上下文 */
     private ClientSession session;
     
@@ -42,16 +42,19 @@ public class SshService {
      * 构造函数，初始化并启动基础 SSH 客户端引擎。
      */
     public SshService() {
-        client = SshClient.setUpDefaultClient();
-        // 设置服务器密钥校验器：自动接受所有未知的服务器指纹（模拟终端中输入 yes 的行为）
-        // 这里使用 lambda 表达式直接返回 true，代替 AcceptAllServerKeyVerifier.INSTANCE，
-        // 以消除其自带的 WARN 级别 "presented unverified EC key" 烦人日志。
-        client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
-        // 禁用默认的密钥提供者（不读取 ~/.ssh/id_rsa 等本地密钥，避免不选择密钥登录时报错）
-        client.setKeyIdentityProvider(org.apache.sshd.common.keyprovider.KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
-        // 禁用默认的 HostConfig 解析（不读取 ~/.ssh/config）
-        client.setHostConfigEntryResolver(org.apache.sshd.client.config.hosts.HostConfigEntryResolver.EMPTY);
-        client.start();
+        ensureClientStarted();
+    }
+
+    private void ensureClientStarted() {
+        if (client == null || client.isClosed()) {
+            client = SshClient.setUpDefaultClient();
+            client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
+            client.setKeyIdentityProvider(org.apache.sshd.common.keyprovider.KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
+            client.setHostConfigEntryResolver(org.apache.sshd.client.config.hosts.HostConfigEntryResolver.EMPTY);
+            client.start();
+        } else if (!client.isStarted()) {
+            client.start();
+        }
     }
 
     /**
@@ -61,6 +64,7 @@ public class SshService {
      * @return 如果连接且认证成功则返回 true，否则返回 false
      */
     public boolean connect(SessionConfig config) throws AppException {
+        ensureClientStarted();
         try {
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
             try {
