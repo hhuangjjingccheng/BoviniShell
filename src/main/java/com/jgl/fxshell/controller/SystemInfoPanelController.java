@@ -124,10 +124,23 @@ public class SystemInfoPanelController {
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
         memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
         cpuCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCpu()));
+        cpuCol.setCellFactory(createPercentageColorCellFactory());
         cmdCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCmd()));
 
         // 移除限制，允许水平滚动
         processTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+
+        // 动态绑定 cmdCol 宽度，使其填满剩余空间，但最小为250，这样就能消除右侧的空白列，同时在窗口变窄时允许水平滚动
+        cmdCol.prefWidthProperty().bind(
+            javafx.beans.binding.Bindings.max(250.0, 
+                processTable.widthProperty()
+                    .subtract(pidCol.widthProperty())
+                    .subtract(userCol.widthProperty())
+                    .subtract(memCol.widthProperty())
+                    .subtract(cpuCol.widthProperty())
+                    .subtract(2) // 减去边框等细微偏差
+            )
+        );
 
         // 添加右键菜单：结束进程
         ContextMenu contextMenu = new ContextMenu();
@@ -157,6 +170,34 @@ public class SystemInfoPanelController {
         });
         contextMenu.getItems().add(killItem);
         processTable.setContextMenu(contextMenu);
+    }
+
+    /**
+     * 通用的带颜色预警的百分比列单元格工厂。
+     */
+    private javafx.util.Callback<TableColumn<ProcessInfo, String>, TableCell<ProcessInfo, String>> createPercentageColorCellFactory() {
+        return column -> new TableCell<ProcessInfo, String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().removeAll("cell-green", "cell-red");
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item);
+                    try {
+                        double pct = Double.parseDouble(item.replace("%", ""));
+                        if (pct >= 60.0) {
+                            getStyleClass().add("cell-red");
+                        } else {
+                            getStyleClass().add("cell-green");
+                        }
+                    } catch (NumberFormatException e) {
+                        // ignore
+                    }
+                }
+            }
+        };
     }
 
     /**

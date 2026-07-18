@@ -52,3 +52,29 @@
 .system-table .table-row-cell {
     -fx-cell-size: 20px;
 }
+
+/* 表格自定义颜色列 */
+.cell-green {
+    -fx-background-color: #5cb85c;
+    -fx-text-fill: white;
+    -fx-alignment: CENTER;
+}
+.cell-red {
+    -fx-background-color: #d9534f;
+    -fx-text-fill: white;
+    -fx-alignment: CENTER;
+}
+
+/* 增强选中行的样式，并确保自定义颜色的单元格也能体现选中状态 */
+.system-table .table-row-cell:selected {
+    -fx-background-color: #0078d7;
+}
+.system-table .table-row-cell:selected .text {
+    -fx-fill: white;
+}
+.system-table .table-row-cell:selected .cell-green {
+    -fx-background-color: derive(#5cb85c, -20%);
+}
+.system-table .table-row-cell:selected .cell-red {
+    -fx-background-color: derive(#d9534f, -20%);
+}

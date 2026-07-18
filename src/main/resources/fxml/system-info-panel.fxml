@@ -120,11 +120,11 @@
     <!-- Process Table -->
     <TableView fx:id="processTable" prefHeight="200" VBox.vgrow="ALWAYS" styleClass="system-table">
         <columns>
+            <TableColumn fx:id="cmdCol" text="%sysinfo.command" prefWidth="250"/>
             <TableColumn fx:id="pidCol" text="PID" prefWidth="50" style="-fx-alignment: CENTER;"/>
             <TableColumn fx:id="userCol" text="USER" prefWidth="50" style="-fx-alignment: CENTER;"/>
             <TableColumn fx:id="memCol" text="%sysinfo.memory" prefWidth="50" style="-fx-alignment: CENTER;"/>
-            <TableColumn fx:id="cpuCol" text="CPU" prefWidth="50" style="-fx-alignment: CENTER; -fx-background-color: #d9534f; -fx-text-fill: white;"/>
-            <TableColumn fx:id="cmdCol" text="%sysinfo.command" prefWidth="250"/>
+            <TableColumn fx:id="cpuCol" text="CPU" prefWidth="50" style="-fx-alignment: CENTER;"/>
         </columns>
     </TableView>
 
