@@ -66,15 +66,24 @@
 }
 
 /* 增强选中行的样式，并确保自定义颜色的单元格也能体现选中状态 */
-.system-table .table-row-cell:selected {
-    -fx-background-color: #0078d7;
+.system-table .table-row-cell:selected,
+.system-table .table-row-cell:filled:selected,
+.system-table .table-row-cell:odd:selected,
+.system-table .table-row-cell:even:selected {
+    -fx-background-color: #0078d7 !important;
+    -fx-background-insets: 0;
 }
-.system-table .table-row-cell:selected .text {
-    -fx-fill: white;
+.system-table .table-row-cell:selected .table-cell,
+.system-table .table-row-cell:filled:selected .table-cell,
+.system-table .table-row-cell:odd:selected .table-cell,
+.system-table .table-row-cell:even:selected .table-cell {
+    -fx-text-fill: white !important;
 }
-.system-table .table-row-cell:selected .cell-green {
-    -fx-background-color: derive(#5cb85c, -20%);
+.system-table .table-row-cell:selected .cell-green,
+.system-table .table-row-cell:filled:selected .cell-green {
+    -fx-background-color: derive(#5cb85c, -20%) !important;
 }
-.system-table .table-row-cell:selected .cell-red {
-    -fx-background-color: derive(#d9534f, -20%);
+.system-table .table-row-cell:selected .cell-red,
+.system-table .table-row-cell:filled:selected .cell-red {
+    -fx-background-color: derive(#d9534f, -20%) !important;
 }

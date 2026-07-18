@@ -284,7 +284,19 @@ public class SystemInfoPanelController {
                 }
                 
                 if (data.getProcesses() != null) {
+                    ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
+                    String selectedPid = selected != null ? selected.getPid() : null;
+
                     processTable.setItems(FXCollections.observableArrayList(data.getProcesses()));
+
+                    if (selectedPid != null) {
+                        for (ProcessInfo p : processTable.getItems()) {
+                            if (selectedPid.equals(p.getPid())) {
+                                processTable.getSelectionModel().select(p);
+                                break;
+                            }
+                        }
+                    }
                 }
                 
                 downloadSpeedLabel.setText(formatSize(data.getRxSpeed()) + "/s");
