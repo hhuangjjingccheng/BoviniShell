@@ -126,8 +126,8 @@ public class SystemInfoPanelController {
         cpuCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCpu()));
         cmdCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCmd()));
 
-        // 尽可能限制表格宽度，避免出现水平滚动条
-        processTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        // 移除限制，允许水平滚动
+        processTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // 添加右键菜单：结束进程
         ContextMenu contextMenu = new ContextMenu();
@@ -277,7 +277,7 @@ public class SystemInfoPanelController {
      * 执行 updateProgressOnly 相关的操作逻辑。*/
     private void updateProgressOnly(ProgressBar bar, Label pctLabel, double pct) {
         bar.setProgress(pct);
-        pctLabel.setText(String.format("%.1f%%", pct * 100));
+        pctLabel.setText(formatNumber(pct * 100) + "%");
         applyProgressColor(bar, pct);
     }
 
@@ -286,16 +286,27 @@ public class SystemInfoPanelController {
     private void updateProgress(ProgressBar bar, Label pctLabel, Label usageLabel, long used, long total, boolean isMB) {
         if (total == 0) {
             updateProgressOnly(bar, pctLabel, 0);
-            usageLabel.setText("0/0");
+            usageLabel.setText("0 / 0");
             return;
         }
         double pct = (double) used / total;
         updateProgressOnly(bar, pctLabel, pct);
         
         if (isMB) {
-            usageLabel.setText(formatSizeMB(used) + " / " + formatSizeMB(total));
+            if (total < 1024) {
+                usageLabel.setText(used + " MB / " + total + " MB");
+            } else {
+                usageLabel.setText(formatNumber(used / 1024.0) + " GB / " + formatNumber(total / 1024.0) + " GB");
+            }
         } else {
-            usageLabel.setText(formatSize(used) + " / " + formatSize(total));
+            if (total < 1024) {
+                usageLabel.setText(used + " B / " + total + " B");
+            } else {
+                int z = (63 - Long.numberOfLeadingZeros(total)) / 10;
+                double divisor = (double) (1L << (z * 10));
+                String unit = " KMGTPE".charAt(z) + "B";
+                usageLabel.setText(formatNumber(used / divisor) + " " + unit + " / " + formatNumber(total / divisor) + " " + unit);
+            }
         }
     }
 
@@ -303,10 +314,8 @@ public class SystemInfoPanelController {
      * 执行 applyProgressColor 相关的操作逻辑。*/
     private void applyProgressColor(ProgressBar bar, double pct) {
         bar.getStyleClass().removeAll("progress-green", "progress-yellow", "progress-red");
-        if (pct >= 0.85) {
+        if (pct >= 0.60) {
             bar.getStyleClass().add("progress-red");
-        } else if (pct >= 0.60) {
-            bar.getStyleClass().add("progress-yellow");
         } else {
             bar.getStyleClass().add("progress-green");
         }
@@ -316,7 +325,7 @@ public class SystemInfoPanelController {
      * 执行 formatSizeMB 相关的操作逻辑。*/
     private String formatSizeMB(long mb) {
         if (mb < 1024) return mb + " MB";
-        return String.format("%.1f GB", mb / 1024.0);
+        return formatNumber(mb / 1024.0) + " GB";
     }
     
     /**
@@ -324,7 +333,22 @@ public class SystemInfoPanelController {
     private String formatSize(long bytes) {
         if (bytes < 1024) return bytes + " B";
         int z = (63 - Long.numberOfLeadingZeros(bytes)) / 10;
-        return String.format("%.1f %sB", (double)bytes / (1L << (z * 10)), " KMGTPE".charAt(z));
+        return formatNumber((double)bytes / (1L << (z * 10))) + " " + " KMGTPE".charAt(z) + "B";
+    }
+
+    private String formatNumber(double value) {
+        double rounded = roundHalfUp(value, 1);
+        if (rounded == (long) rounded) {
+            return String.valueOf((long) rounded);
+        }
+        return String.format("%.1f", rounded);
+    }
+
+    private double roundHalfUp(double value, int places) {
+        if (places < 0) throw new IllegalArgumentException();
+        java.math.BigDecimal bd = java.math.BigDecimal.valueOf(value);
+        bd = bd.setScale(places, java.math.RoundingMode.HALF_UP);
+        return bd.doubleValue();
     }
 
     /**

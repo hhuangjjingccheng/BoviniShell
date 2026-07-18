@@ -59,35 +59,62 @@
         <columnConstraints>
             <ColumnConstraints minWidth="35"/>
             <ColumnConstraints hgrow="ALWAYS"/>
-            <ColumnConstraints minWidth="40" halignment="RIGHT"/>
         </columnConstraints>
 
         <Label text="CPU" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="0" GridPane.columnIndex="1">
             <ProgressBar fx:id="cpuProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
-            <Label fx:id="cpuPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
+            <Label fx:id="cpuPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: #333333;" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets left="8"/>
+                </StackPane.margin>
+            </Label>
         </StackPane>
 
         <Label text="%sysinfo.memory" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="1" GridPane.columnIndex="1">
             <ProgressBar fx:id="memProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
-            <Label fx:id="memPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
+            <Label fx:id="memPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: #333333;" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets left="8"/>
+                </StackPane.margin>
+            </Label>
+            <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: #555555;" StackPane.alignment="CENTER_RIGHT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets right="8"/>
+                </StackPane.margin>
+            </Label>
         </StackPane>
-        <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
 
         <Label text="%sysinfo.swap" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="2" GridPane.columnIndex="1">
             <ProgressBar fx:id="swapProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
-            <Label fx:id="swapPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
+            <Label fx:id="swapPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: #333333;" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets left="8"/>
+                </StackPane.margin>
+            </Label>
+            <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: #555555;" StackPane.alignment="CENTER_RIGHT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets right="8"/>
+                </StackPane.margin>
+            </Label>
         </StackPane>
-        <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
 
         <Label text="%sysinfo.disk" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
         <StackPane GridPane.rowIndex="3" GridPane.columnIndex="1">
             <ProgressBar fx:id="diskProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
-            <Label fx:id="diskPercentLabel" text="0%" style="-fx-font-size: 10px;"/>
+            <Label fx:id="diskPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: #333333;" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets left="8"/>
+                </StackPane.margin>
+            </Label>
+            <Label fx:id="diskUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: #555555;" StackPane.alignment="CENTER_RIGHT">
+                <StackPane.margin>
+                    <javafx.geometry.Insets right="8"/>
+                </StackPane.margin>
+            </Label>
         </StackPane>
-        <Label fx:id="diskUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-muted;" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
     </GridPane>
 
     <!-- Process Table -->
@@ -97,7 +124,7 @@
             <TableColumn fx:id="userCol" text="USER" prefWidth="50" style="-fx-alignment: CENTER;"/>
             <TableColumn fx:id="memCol" text="%sysinfo.memory" prefWidth="50" style="-fx-alignment: CENTER;"/>
             <TableColumn fx:id="cpuCol" text="CPU" prefWidth="50" style="-fx-alignment: CENTER; -fx-background-color: #d9534f; -fx-text-fill: white;"/>
-            <TableColumn fx:id="cmdCol" text="%sysinfo.command" prefWidth="120"/>
+            <TableColumn fx:id="cmdCol" text="%sysinfo.command" prefWidth="250"/>
         </columns>
     </TableView>
 

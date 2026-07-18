@@ -11,20 +11,22 @@
 
 /* 系统监控进度条样式 */
 .system-progress-bar {
-    -fx-accent: #5bc0de;
-    -fx-control-inner-background: #e6e6e6;
-    -fx-border-color: transparent;
-    -fx-background-color: #e6e6e6;
-    -fx-background-radius: 4px;
-    -fx-border-radius: 4px;
+    -fx-pref-height: 16px;
     -fx-padding: 0;
+}
+
+.system-progress-bar .track {
+    -fx-background-color: #e6e6e6;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 0;
 }
 
 /* 系统监控进度条填充层 */
 .system-progress-bar .bar {
     -fx-background-color: -fx-accent;
-    -fx-background-radius: 4px;
-    -fx-padding: 3px;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
 }
 
 /* 动态进度条颜色预警 */
