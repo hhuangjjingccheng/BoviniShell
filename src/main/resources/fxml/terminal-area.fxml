@@ -22,7 +22,7 @@
             <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" styleClass="headless-tab-pane" />
 
             <!-- 悬浮在右上角的 JavaFX 原生搜索框 (半透明，支持中文) -->
-            <HBox fx:id="searchOverlay" visible="false" alignment="CENTER" spacing="8" StackPane.alignment="TOP_RIGHT"
+            <HBox fx:id="searchOverlay" visible="false" alignment="CENTER" spacing="4" StackPane.alignment="TOP_RIGHT"
                   styleClass="search-overlay" 
                   style="-fx-background-color: rgba(255, 255, 255, 0.95); -fx-background-radius: 0 0 0 8; -fx-padding: 6 12; -fx-border-color: rgba(0,0,0,0.1); -fx-border-width: 0 0 1 1; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5);"
                   maxWidth="380" maxHeight="40">
@@ -31,11 +31,11 @@
                 </StackPane.margin>
                 <TextField fx:id="searchField" promptText="查找..." HBox.hgrow="ALWAYS" 
                            style="-fx-background-color: rgba(0,0,0,0.04); -fx-background-radius: 4; -fx-text-fill: #333333; -fx-pref-width: 130; -fx-padding: 4 8;" />
-                <Label fx:id="searchResultLabel" text="0/0" style="-fx-text-fill: #888888; -fx-font-size: 12px;" />
-                <ToggleButton fx:id="searchMatchCaseBtn" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 2 6;" />
-                <Button fx:id="searchPrevBtn" text="↑" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #666666; -fx-font-weight: bold; -fx-cursor: hand;" />
-                <Button fx:id="searchNextBtn" text="↓" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #666666; -fx-font-weight: bold; -fx-cursor: hand;" />
-                <Button fx:id="searchCloseBtn" text="✕" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #e74c3c; -fx-font-weight: bold; -fx-cursor: hand;" />
+                <Label fx:id="searchResultLabel" text="0/0" style="-fx-text-fill: #888888; -fx-font-size: 12px; -fx-padding: 0 4 0 4;" />
+                <ToggleButton fx:id="searchMatchCaseBtn" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
+                <Button fx:id="searchPrevBtn" text="↑" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #666666; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
+                <Button fx:id="searchNextBtn" text="↓" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #666666; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
+                <Button fx:id="searchCloseBtn" text="✕" styleClass="icon-button" style="-fx-background-color: transparent; -fx-text-fill: #e74c3c; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
             </HBox>
 
             <!-- 历史记录悬浮层 -->
