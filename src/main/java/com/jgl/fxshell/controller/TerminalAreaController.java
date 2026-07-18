@@ -74,6 +74,7 @@ public class TerminalAreaController {
     
     private final javafx.collections.ObservableList<String> commandHistory = javafx.collections.FXCollections.observableArrayList();
     private int historyIndex = -1;
+    private int historySelectedFieldIndex = -1;
     
     /**
      * 表示 tabToggleGroup 的字段。
@@ -657,63 +658,145 @@ public class TerminalAreaController {
         
         historyListView.setCellFactory(lv -> {
             ListCell<String> cell = new ListCell<String>() {
+                private javafx.scene.text.TextFlow textFlow = new javafx.scene.text.TextFlow();
+
                 @Override
                 protected void updateItem(String item, boolean empty) {
                     super.updateItem(item, empty);
                     if (empty || item == null) {
+                        setGraphic(null);
                         setText(null);
                         setStyle("-fx-background-color: transparent;");
                     } else {
-                        setText(item);
-                        if (isSelected()) {
-                            setStyle("-fx-text-fill: #333333; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #dcdcdc;");
+                        setText(null);
+                        textFlow.getChildren().clear();
+                        
+                        java.util.List<String> tokens = new java.util.ArrayList<>();
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(item);
+                        while (m.find()) {
+                            tokens.add(m.group());
+                        }
+                        
+                        boolean isSelectedRow = isSelected();
+                        for (int i = 0; i < tokens.size(); i++) {
+                            String token = tokens.get(i);
+                            javafx.scene.text.Text t = new javafx.scene.text.Text(token);
+                            if (token.trim().isEmpty()) {
+                                t.setFill(javafx.scene.paint.Color.web(isSelectedRow ? "#333333" : "#555555"));
+                            } else {
+                                if (isSelectedRow && i == historySelectedFieldIndex) {
+                                    t.setFill(javafx.scene.paint.Color.GREEN);
+                                    t.setStyle("-fx-font-weight: bold;");
+                                } else {
+                                    t.setFill(javafx.scene.paint.Color.web(isSelectedRow ? "#333333" : "#555555"));
+                                }
+                            }
+                            textFlow.getChildren().add(t);
+                        }
+                        setGraphic(textFlow);
+                        
+                        if (isSelectedRow) {
+                            setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #dcdcdc;");
                         } else {
-                            setStyle("-fx-text-fill: #555555; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
+                            setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
                         }
                     }
                 }
             };
-            cell.selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
-                if (isNowSelected) {
-                    cell.setStyle("-fx-text-fill: #333333; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #dcdcdc;");
-                } else {
-                    cell.setStyle("-fx-text-fill: #555555; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
-                }
-            });
             cell.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
-                if (!cell.isSelected() && !cell.isEmpty()) {
-                    if (isNowHovered) {
-                        cell.setStyle("-fx-text-fill: #333333; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #ebebeb;");
-                    } else {
-                        cell.setStyle("-fx-text-fill: #555555; -fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
-                    }
+                if (isNowHovered && !cell.isEmpty()) {
+                    historyListView.getSelectionModel().select(cell.getIndex());
+                    historyListView.requestFocus();
                 }
             });
             return cell;
         });
 
         historyListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
-                commandInputField.setText(newVal);
-                commandInputField.positionCaret(newVal.length());
-            }
+            historySelectedFieldIndex = -1;
+            historyListView.refresh();
         });
 
         historyListView.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER || e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+            String selectedItem = historyListView.getSelectionModel().getSelectedItem();
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                if (selectedItem != null) {
+                    String toInsert = selectedItem;
+                    if (historySelectedFieldIndex >= 0) {
+                        java.util.List<String> tokens = new java.util.ArrayList<>();
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                        while (m.find()) tokens.add(m.group());
+                        if (historySelectedFieldIndex < tokens.size()) {
+                            toInsert = tokens.get(historySelectedFieldIndex);
+                        }
+                    }
+                    commandInputField.setText(toInsert);
+                    commandInputField.positionCaret(toInsert.length());
+                    historyOverlay.setVisible(false);
+                    commandInputField.requestFocus();
+                }
+                e.consume();
+            } else if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
                 historyOverlay.setVisible(false);
                 commandInputField.requestFocus();
+                e.consume();
+            } else if (e.getCode() == javafx.scene.input.KeyCode.LEFT) {
+                if (selectedItem != null) {
+                    java.util.List<String> tokens = new java.util.ArrayList<>();
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                    while (m.find()) tokens.add(m.group());
+                    
+                    int nextIndex = historySelectedFieldIndex;
+                    if (nextIndex == -1) nextIndex = tokens.size();
+                    do {
+                        nextIndex--;
+                    } while (nextIndex >= 0 && tokens.get(nextIndex).trim().isEmpty());
+                    
+                    if (nextIndex >= 0) {
+                        historySelectedFieldIndex = nextIndex;
+                    } else {
+                        historySelectedFieldIndex = -1;
+                    }
+                    historyListView.refresh();
+                }
+                e.consume();
+            } else if (e.getCode() == javafx.scene.input.KeyCode.RIGHT) {
+                if (selectedItem != null) {
+                    java.util.List<String> tokens = new java.util.ArrayList<>();
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                    while (m.find()) tokens.add(m.group());
+                    
+                    int nextIndex = historySelectedFieldIndex;
+                    do {
+                        nextIndex++;
+                    } while (nextIndex < tokens.size() && tokens.get(nextIndex).trim().isEmpty());
+                    
+                    if (nextIndex < tokens.size()) {
+                        historySelectedFieldIndex = nextIndex;
+                    } else {
+                        historySelectedFieldIndex = -1;
+                    }
+                    historyListView.refresh();
+                }
+                e.consume();
             }
         });
 
         historyListView.setOnMouseClicked(e -> {
             if (e.getClickCount() == 1 || e.getClickCount() == 2) {
-                String selected = historyListView.getSelectionModel().getSelectedItem();
-                if (selected != null) {
-                    commandInputField.setText(selected);
-                    commandInputField.positionCaret(selected.length());
-                }
-                if (e.getClickCount() == 2) {
+                String selectedItem = historyListView.getSelectionModel().getSelectedItem();
+                if (selectedItem != null) {
+                    String toInsert = selectedItem;
+                    if (historySelectedFieldIndex >= 0) {
+                        java.util.List<String> tokens = new java.util.ArrayList<>();
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                        while (m.find()) tokens.add(m.group());
+                        if (historySelectedFieldIndex < tokens.size()) {
+                            toInsert = tokens.get(historySelectedFieldIndex);
+                        }
+                    }
+                    commandInputField.setText(toInsert);
+                    commandInputField.positionCaret(toInsert.length());
                     historyOverlay.setVisible(false);
                     commandInputField.requestFocus();
                 }
