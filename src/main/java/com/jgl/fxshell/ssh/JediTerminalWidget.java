@@ -220,12 +220,10 @@ public class JediTerminalWidget extends StackPane {
                                 // 在清屏前，将当前屏幕内容推入滚动区，这符合现代终端（如 iTerm2/Terminal）的优化行为
                                 textBuffer.moveScreenLinesToHistory();
                             }
-                            if (arg == 3) {
-                                // 忽略 \e[3J 请求，强制保留历史记录。
-                                // 这解决了部分服务端 clear/clear -x 依然会发送 \e[3J 导致滚动条丢失的问题
-                                return;
-                            }
-                            // 严格按照 Xterm Control Sequences 规范执行
+                            // 不再屏蔽 arg == 3 (\e[3J)
+                            // 标准规范下：
+                            // clear -x 发送 \e[2J，会被上方拦截并将屏幕推入历史
+                            // clear 发送 \e[2J 然后发送 \e[3J，上方将屏幕推入历史后，下方 super.eraseInDisplay(3) 会清空整个历史记录
                             super.eraseInDisplay(arg);
                         }
                     };
