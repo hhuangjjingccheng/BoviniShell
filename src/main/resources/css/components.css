@@ -50,7 +50,7 @@
     -fx-padding: 0 4 0 4;
 }
 
-/* 扁平化的文本域样式 */
+/* 扁平化的文本域样式（完全透明无边框） */
 .flat-text-area,
 .flat-text-area .scroll-pane,
 .flat-text-area .scroll-pane .viewport,
@@ -58,6 +58,27 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 0;
+    -fx-padding: 0;
+}
+
+/* 带边框的极简文本域（去除内部阴影灰线） */
+.bordered-text-area {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 5;
+}
+.bordered-text-area:focused {
+    -fx-border-color: #5bc0de;
+}
+.bordered-text-area .scroll-pane,
+.bordered-text-area .scroll-pane .viewport,
+.bordered-text-area .scroll-pane .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
     -fx-padding: 0;
 }
 

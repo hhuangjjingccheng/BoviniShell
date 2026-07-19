@@ -33,7 +33,7 @@
 
     <!-- 公钥展示区域 -->
     <Label fx:id="publicKeyLabel"/>
-    <TextArea fx:id="pubKeyArea" editable="false" wrapText="true" prefRowCount="4"/>
+    <TextArea fx:id="pubKeyArea" editable="false" wrapText="true" prefRowCount="4" styleClass="bordered-text-area"/>
 
     <!-- 底部操作按钮 -->
     <HBox spacing="10">
