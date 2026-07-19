@@ -285,7 +285,7 @@ public class JediTerminalWidget extends StackPane {
         if (c instanceof JScrollBar) {
             JScrollBar sb = (JScrollBar) c;
             sb.setUI(new ModenaScrollBarUI());
-            sb.setPreferredSize(new Dimension(16, 0));
+            sb.setPreferredSize(new Dimension(6, 0));
             sb.setOpaque(true); // 让 ScrollBar 能够绘制我们指定的背景色
             sb.setBackground(bgColor);
         } else if (c instanceof JScrollPane) {

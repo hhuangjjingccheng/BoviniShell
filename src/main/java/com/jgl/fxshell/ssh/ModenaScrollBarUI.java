@@ -65,18 +65,16 @@ public class ModenaScrollBarUI extends BasicScrollBarUI {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.translate(thumbBounds.x, thumbBounds.y);
 
-        int margin = 3;
+        int margin = 1;
         int width = thumbBounds.width - margin * 2;
         int height = thumbBounds.height - margin * 2;
-        int arc = 8;
+        int arc = 4;
 
         if (scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-            width = width / 3;
             height = height / 2;
             width = Math.max(width, 2);
             height = Math.max(height, 10); // 最小滑块高度
         } else {
-            height = height / 3;
             width = width / 2;
             height = Math.max(height, 2);
             width = Math.max(width, 10); // 最小滑块宽度
