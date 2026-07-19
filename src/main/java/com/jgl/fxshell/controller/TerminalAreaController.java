@@ -926,6 +926,13 @@ public class TerminalAreaController {
         }
     }
 
+    private java.nio.file.Path getHistoryFilePath() {
+        java.io.File dir = new java.io.File(com.jgl.fxshell.config.AppConstants.APP_DATA_DIR);
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return java.nio.file.Paths.get(dir.getAbsolutePath(), "history.txt");
+    }
 
 
 }
