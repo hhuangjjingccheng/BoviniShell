@@ -458,3 +458,15 @@
 .flat-btn-primary:pressed {
     -fx-background-color: #31b0d5;
 }
+/* ========================================================================= */
+/* 统一 Tooltip 样式 (IDE风格) */
+/* ========================================================================= */
+.tooltip {
+    -fx-background-color: #3C3F41; /* 暗色背景 */
+    -fx-text-fill: #FFFFFF; /* 白色文字 */
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-padding: 6px 12px;
+    -fx-font-size: 12px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 8, 0, 0, 3);
+}

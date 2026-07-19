@@ -11,8 +11,11 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleButton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.jgl.fxshell.utils.TooltipUtils;
+import javafx.geometry.Pos;
 
 /**
  * 最右侧工具栏控制器，负责处理快捷系统信息面板按钮等的事件交互。
@@ -39,6 +42,7 @@ public class FarRightBarController {
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
             keyManagerBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            TooltipUtils.setupSidebarTooltip(keyManagerBtn, keyManagerBtn.getTooltip(), Pos.CENTER_LEFT);
         }
 
         if (noticeBtn != null) {
@@ -49,6 +53,7 @@ public class FarRightBarController {
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMaxWidth(Double.MAX_VALUE);
             noticeBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            TooltipUtils.setupSidebarTooltip(noticeBtn, noticeBtn.getTooltip(), Pos.CENTER_LEFT);
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 if (newVal) {
@@ -65,6 +70,7 @@ public class FarRightBarController {
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
             systemInfoBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            TooltipUtils.setupSidebarTooltip(systemInfoBtn, systemInfoBtn.getTooltip(), Pos.CENTER_LEFT);
         }
     }
 

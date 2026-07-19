@@ -12,6 +12,8 @@ import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.Region;
+import com.jgl.fxshell.utils.TooltipUtils;
+import javafx.geometry.Pos;
 
 
 /**
@@ -48,6 +50,7 @@ public class FarLeftBarController {
             folderBtn.setMaxWidth(Double.MAX_VALUE); // 拉伸以填满父组件宽度
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
+            TooltipUtils.setupSidebarTooltip(folderBtn, folderBtn.getTooltip(), Pos.CENTER_RIGHT);
         }
         
         // SFTP 图标
@@ -58,6 +61,7 @@ public class FarLeftBarController {
             sftpBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             sftpBtn.setMaxWidth(Double.MAX_VALUE);
             sftpBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            TooltipUtils.setupSidebarTooltip(sftpBtn, sftpBtn.getTooltip(), Pos.CENTER_RIGHT);
         }
 
         // 脚本图标
@@ -68,6 +72,7 @@ public class FarLeftBarController {
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             scriptBtn.setMaxWidth(Double.MAX_VALUE);
             scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            TooltipUtils.setupSidebarTooltip(scriptBtn, scriptBtn.getTooltip(), Pos.CENTER_RIGHT);
         }
 
         EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);

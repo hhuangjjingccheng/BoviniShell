@@ -35,5 +35,9 @@
     <Region VBox.vgrow="ALWAYS" />
 
     <!-- 底部：脚本管理/其他功能 -->
-    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor" />
+    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor">
+        <tooltip>
+            <Tooltip text="脚本/命令片段" />
+        </tooltip>
+    </ToggleButton>
 </VBox>
