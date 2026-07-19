@@ -22,7 +22,7 @@
             <!-- 文件夹选择 -->
             <Label text="Folder:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
             <HBox spacing="5" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
-                <ComboBox fx:id="folderBox" prefWidth="150"/>
+                <ComboBox fx:id="folderBox" prefWidth="150" styleClass="flat-combo-box"/>
                 <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
                 <TextField fx:id="newFolderField" visible="false" managed="false"/>
                 <Button fx:id="confirmNewFolderBtn" styleClass="add-folder-btn" visible="false" managed="false"/>
@@ -71,7 +71,7 @@
             <!-- 私钥 -->
             <Label fx:id="keyLabel" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
             <HBox spacing="5" GridPane.rowIndex="3" GridPane.columnIndex="1">
-                <ComboBox fx:id="keyDropdown" prefWidth="150"/>
+                <ComboBox fx:id="keyDropdown" prefWidth="150" styleClass="flat-combo-box"/>
                 <TextField fx:id="keyField" HBox.hgrow="ALWAYS"/>
                 <Button fx:id="browseBtn" />
             </HBox>

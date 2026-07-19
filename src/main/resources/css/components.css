@@ -220,10 +220,72 @@
     -fx-background-color: rgba(120, 120, 120, 0.8);
 }
 
-/* 新建文件夹按钮样式 */
+/* 新建文件夹按钮样式 - 极简扁平风 */
 .add-folder-btn {
     -fx-font-weight: bold;
     -fx-cursor: hand;
+    -fx-background-color: transparent;
+    -fx-border-color: #dcdcdc;
+    -fx-border-radius: 4;
+    -fx-padding: 3 8;
+    -fx-text-fill: #333333;
+}
+.add-folder-btn:hover {
+    -fx-background-color: rgba(0,0,0,0.05);
+}
+
+/* 扁平化 ComboBox 样式（与 TextField 统一） */
+.flat-combo-box, 
+.flat-combo-box:focused, 
+.flat-combo-box:showing {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 0;
+    -fx-effect: none;
+}
+.flat-combo-box:hover {
+    -fx-border-color: #bbbbbb;
+}
+.flat-combo-box:focused, 
+.flat-combo-box:showing {
+    -fx-border-color: #5bc0de; /* 现代的焦点亮蓝色边框，代替沉重的内阴影 */
+}
+.flat-combo-box > .list-cell,
+.flat-combo-box > .list-cell:filled,
+.flat-combo-box > .list-cell:filled:hover,
+.flat-combo-box > .list-cell:filled:selected {
+    -fx-background-color: transparent;
+    -fx-text-fill: #333333;
+    -fx-padding: 4 8;
+}
+.flat-combo-box > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 8 0 0;
+}
+.flat-combo-box > .arrow-button > .arrow {
+    -fx-background-color: #666666;
+}
+.flat-combo-box .list-view {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dcdcdc;
+    -fx-border-radius: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 4);
+}
+.flat-combo-box .list-view .list-cell {
+    -fx-padding: 6 10;
+    -fx-text-fill: #333333;
+    -fx-background-color: transparent;
+}
+.flat-combo-box .list-view .list-cell:filled:hover {
+    -fx-background-color: #f0f0f0;
+}
+.flat-combo-box .list-view .list-cell:filled:selected {
+    -fx-background-color: #e0e0e0;
+    -fx-text-fill: #000000;
 }
 
 /* 顶部菜单新建文件夹图标样式 */
