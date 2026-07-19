@@ -12,21 +12,21 @@
     <!-- 通知图标 -->
     <ToggleButton fx:id="noticeBtn" styleClass="sidebar-btn" onAction="#openNotice">
         <tooltip>
-            <Tooltip text="Notifications"/>
+            <Tooltip text="通知"/>
         </tooltip>
     </ToggleButton>
 
     <!-- 密钥管理器图标 -->
     <ToggleButton fx:id="keyManagerBtn" styleClass="sidebar-btn" onAction="#openKeyManager">
         <tooltip>
-            <Tooltip text="Key Manager"/>
+            <Tooltip text="密钥管理器"/>
         </tooltip>
     </ToggleButton>
 
     <!-- 系统信息图标 -->
     <ToggleButton fx:id="systemInfoBtn" styleClass="sidebar-btn" onAction="#openSystemInfo">
         <tooltip>
-            <Tooltip text="System Info"/>
+            <Tooltip text="系统信息"/>
         </tooltip>
     </ToggleButton>
 

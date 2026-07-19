@@ -421,8 +421,8 @@
 
 .flat-btn {
     -fx-background-insets: 0;
-    -fx-background-radius: 4;
-    -fx-border-radius: 4;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-padding: 6 15;
     -fx-font-size: 13px;
     -fx-cursor: hand;

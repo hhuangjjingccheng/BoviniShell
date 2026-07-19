@@ -8,8 +8,7 @@
     这确保了无论实际容器宽度如何，图标都能完美居中。
 -->
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.ToggleButton?>
-<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.control.*?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.FarLeftBarController"
@@ -21,14 +20,14 @@
     <!-- 文件夹资源管理器开关图标 -->
     <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
         <tooltip>
-            <Tooltip text="Show Sessions Explorer" />
+            <Tooltip text="资源管理器" />
         </tooltip>
     </ToggleButton>
     
     <!-- SFTP资源管理器开关图标 -->
     <ToggleButton fx:id="sftpBtn" styleClass="sidebar-btn" onAction="#showSftpExplorer">
         <tooltip>
-            <Tooltip text="Show SFTP Browser" />
+            <Tooltip text="SFTP资源管理器" />
         </tooltip>
     </ToggleButton>
 
