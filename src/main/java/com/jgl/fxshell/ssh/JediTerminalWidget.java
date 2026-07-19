@@ -212,7 +212,7 @@ public class JediTerminalWidget extends StackPane {
                 @Override
                 public java.awt.Font getTerminalFont() {
                     String os = System.getProperty("os.name").toLowerCase();
-                    String fontName = os.contains("win") ? "Consolas" : (os.contains("mac") ? "Menlo" : "Monospaced");
+                    String fontName = os.contains("win") ? java.awt.Font.MONOSPACED : (os.contains("mac") ? "Menlo" : java.awt.Font.MONOSPACED);
                     return new java.awt.Font(fontName, java.awt.Font.PLAIN, (int) getTerminalFontSize());
                 }
                 

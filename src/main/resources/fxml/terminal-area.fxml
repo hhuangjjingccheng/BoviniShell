@@ -65,12 +65,12 @@
             <!-- 历史记录悬浮层 -->
             <VBox fx:id="historyOverlay" visible="false" alignment="BOTTOM_CENTER" StackPane.alignment="BOTTOM_CENTER"
                   styleClass="history-overlay" 
-                  style="-fx-background-color: rgba(245, 245, 245, 0.85); -fx-background-radius: 8; -fx-border-color: rgba(0,0,0,0.15); -fx-border-radius: 8; -fx-border-width: 1; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.2), 15, 0, 0, 5);"
+                  style="-fx-background-color: rgba(255, 255, 255, 0.95); -fx-background-radius: 8; -fx-border-color: rgba(0,0,0,0.1); -fx-border-radius: 8; -fx-border-width: 1; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5);"
                   maxWidth="600" maxHeight="-Infinity">
                 <StackPane.margin>
-                    <javafx.geometry.Insets left="20" right="20" bottom="55" />
+                    <javafx.geometry.Insets left="20" right="20" bottom="48" />
                 </StackPane.margin>
-                <ListView fx:id="historyListView" VBox.vgrow="ALWAYS" styleClass="flat-list-view" style="-fx-background-color: transparent; -fx-control-inner-background: transparent; -fx-padding: 0; -fx-background-insets: 0;" />
+                <ListView fx:id="historyListView" VBox.vgrow="ALWAYS" styleClass="flat-list-view" style="-fx-background-color: transparent; -fx-control-inner-background: transparent; -fx-padding: 0; -fx-background-insets: 0; -fx-border-color: transparent; -fx-border-width: 0;" />
                 <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-padding: 5 10 5 10; -fx-background-color: transparent; -fx-border-color: rgba(0,0,0,0.1); -fx-border-width: 1 0 0 0;">
                     <Label text="按左右方向键选择字段" style="-fx-text-fill: #333333; -fx-font-size: 12px;" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
                     <Button fx:id="clearHistoryBtn" text="清空列表" styleClass="icon-button" style="-fx-background-color: rgba(255,255,255,0.8); -fx-border-color: #dcdcdc; -fx-border-radius: 4; -fx-padding: 4 12; -fx-text-fill: #333333; -fx-cursor: hand; -fx-font-size: 12px;" />
