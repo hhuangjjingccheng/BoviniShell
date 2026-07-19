@@ -20,6 +20,9 @@ public class Launcher {
     public static void main(String[] args) {
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("fxshell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
+        
+        // 强制开启 JavaFX 高分屏 (High-DPI) 支持，解决在 Windows 下界面和字体模糊的问题
+        System.setProperty("prism.allowhidpi", "true");
 
         // 初始化 BouncyCastle 并绕过 JCE 签名验证（必须在任何 SSH/加密操作之前）
         BCSecurityInitializer.init();

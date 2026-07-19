@@ -65,7 +65,7 @@ public class AppConstants {
     public static final String APP_DATA_DIR = determineAppDataDir();
 
     /** SSH 配置相关 */
-    public static final String SSH_CONFIG_DIR = APP_DATA_DIR + File.separator + ".ssh";
+    public static final String SSH_CONFIG_DIR = java.nio.file.Paths.get(System.getProperty("user.home"), ".ssh").toString();
     
     /** 插件存放目录 */
     public static final String PLUGINS_DIR = APP_DATA_DIR + File.separator + "plugins";
@@ -79,9 +79,9 @@ public class AppConstants {
         String os = System.getProperty("os.name").toLowerCase();
         String userHome = System.getProperty("user.home");
         if (os.contains("mac")) {
-            return userHome + "/Library/Application Support/FXShell";
+            return java.nio.file.Paths.get(userHome, "Library", "Application Support", "FXShell").toString();
         } else {
-            return userHome + File.separator + ".fxshell";
+            return java.nio.file.Paths.get(userHome, ".fxshell").toString();
         }
     }
     

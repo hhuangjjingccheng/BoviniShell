@@ -310,7 +310,7 @@ public class KeyManagerDialogController {
                 }
 
                 AppConfig config = AppConfigManager.loadConfig();
-                String sshDir = System.getProperty("user.home") + File.separator + ".ssh";
+                String sshDir = com.jgl.fxshell.config.AppConstants.SSH_CONFIG_DIR;
                 config.getImportedKeys().add(new KeyConfig(filename, new File(sshDir, filename).getAbsolutePath()));
                 AppConfigManager.saveConfig(config);
 

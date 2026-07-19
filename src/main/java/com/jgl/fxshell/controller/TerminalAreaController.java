@@ -910,8 +910,7 @@ public class TerminalAreaController {
     }
 
     private java.nio.file.Path getHistoryFilePath() {
-        String userHome = System.getProperty("user.home");
-        java.io.File dir = new java.io.File(userHome, ".fxshell");
+        java.io.File dir = new java.io.File(com.jgl.fxshell.config.AppConstants.APP_DATA_DIR);
         if (!dir.exists()) {
             dir.mkdirs();
         }

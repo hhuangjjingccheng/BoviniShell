@@ -19,7 +19,7 @@ import java.security.Security;
 public class KeyManagerService {
     
     /** 用户根目录下的 .ssh 文件夹路径，作为默认的密钥生成落地目录 */
-    private static final String SSH_DIR = System.getProperty("user.home") + File.separator + ".ssh";
+    private static final String SSH_DIR = com.jgl.fxshell.config.AppConstants.SSH_CONFIG_DIR;
 
     /**
      * 生成 Ed25519 类型的 SSH 密钥对。
