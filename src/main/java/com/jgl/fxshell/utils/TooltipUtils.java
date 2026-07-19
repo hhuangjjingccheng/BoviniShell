@@ -29,20 +29,19 @@ public class TooltipUtils {
             
             double x = 0;
             double y = bounds.getMinY() + (bounds.getHeight() / 2);
-            // 按钮样式 (-fx-background-insets: 0 4 0 4) 有 4px 的不可见边距。
-            // 为了让 Tooltip 与可见的灰色背景保持 1px 的缝隙，
-            // offset = -4 (抵消内边距) + 1 (目标间隙) = -3
-            double offset = -3; 
+            // JavaFX Tooltip 的 width 包含了 dropshadow 产生的透明边界（约 8-10px）。
+            // gap 设为 -12 可以抵消透明边界，并深入按钮边界产生重叠效果。
+            double gap = -3;
             
             if (position == Pos.CENTER_RIGHT) {
-                // 显示在右侧
-                x = bounds.getMaxX() + offset;
+                // 可见右边缘 = getMaxX() - 4
+                x = bounds.getMaxX() - 4 + gap;
             } else if (position == Pos.CENTER_LEFT) {
-                // 显示在左侧（大概估算宽度，OnShown 中修正精确定位）
-                x = bounds.getMinX() - 80 - offset; 
+                // 可见左边缘 = getMinX() + 4。因为是在 showing 阶段无法准确获取宽度，这里进行粗略估算。
+                x = bounds.getMinX() + 4 - 80 - gap; 
             } else if (position == Pos.BOTTOM_CENTER) {
                 x = bounds.getMinX() + (bounds.getWidth() / 2);
-                y = bounds.getMaxY() + offset;
+                y = bounds.getMaxY() + gap;
             }
             
             tooltip.setX(x);
@@ -59,21 +58,22 @@ public class TooltipUtils {
             Bounds bounds = control.localToScreen(control.getBoundsInLocal());
             if (bounds == null) return;
             
-            double offset = -3; // 与按钮的间距 (修正 background-insets)
+            double gap = -3; // 抵消透明阴影边界，实现视觉重叠
             
             if (position == Pos.CENTER_RIGHT) {
-                double x = bounds.getMaxX() + offset;
+                double x = bounds.getMaxX() - 4 + gap;
                 double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
                 tooltip.setX(x);
                 tooltip.setY(y);
             } else if (position == Pos.CENTER_LEFT) {
-                double x = bounds.getMinX() - tooltip.getWidth() - offset;
+                // 可见左边缘 = getMinX() + 4
+                double x = bounds.getMinX() + 4 - tooltip.getWidth() - gap;
                 double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
                 tooltip.setX(x);
                 tooltip.setY(y);
             } else if (position == Pos.BOTTOM_CENTER) {
                 double x = bounds.getMinX() + (bounds.getWidth() / 2) - (tooltip.getWidth() / 2);
-                double y = bounds.getMaxY() + offset;
+                double y = bounds.getMaxY() + gap;
                 tooltip.setX(x);
                 tooltip.setY(y);
             }
