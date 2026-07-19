@@ -295,3 +295,46 @@
 .svg-icon-stroke-dark { -fx-stroke: -fx-color-svg-icon-dark; }
 .svg-icon-stroke-darker { -fx-stroke: -fx-color-svg-icon-darker; }
 .svg-icon-stroke-light { -fx-stroke: -fx-color-svg-icon-light; }
+
+/* ========================================================================= */
+/* 统一的扁平化复选框 (CheckBox)                                               */
+/* ========================================================================= */
+.check-box .box {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+
+.check-box:hover .box {
+    -fx-border-color: #bbbbbb;
+}
+
+/* 覆盖 selected 状态，让 box 保持白底蓝边，而不是默认的整块蓝色 */
+.check-box:selected .box {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #5bc0de;
+}
+
+/* 覆盖 selected 状态下勾选符号的颜色 */
+.check-box:selected .mark {
+    -fx-background-color: #5bc0de;
+}
+
+/* 覆盖 indeterminate (半选/全选部分) 状态 */
+.check-box:indeterminate .box {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #5bc0de;
+}
+
+.check-box:indeterminate .mark {
+    -fx-background-color: #5bc0de;
+}
+
+/* 防止列表或表格行被选中时强行改变内部 check-box 的颜色 */
+.table-row-cell:selected .check-box .box,
+.table-row-cell:selected .check-box:selected .box {
+    -fx-background-color: #ffffff;
+}

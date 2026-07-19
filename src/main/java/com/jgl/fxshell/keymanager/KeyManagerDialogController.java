@@ -8,6 +8,7 @@ import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -75,6 +76,16 @@ public class KeyManagerDialogController {
     public void initialize() {
         keyTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
+        CheckBox selectAllCheckBox = new CheckBox();
+        selectCol.setGraphic(selectAllCheckBox);
+        
+        selectAllCheckBox.setOnAction(e -> {
+            boolean selected = selectAllCheckBox.isSelected();
+            for (KeyConfig item : items) {
+                item.selectedProperty().set(selected);
+            }
+        });
+
         selectCol.setCellValueFactory(data -> data.getValue().selectedProperty());
         selectCol.setCellFactory(CheckBoxTableCell.forTableColumn(selectCol));
 
@@ -83,6 +94,50 @@ public class KeyManagerDialogController {
 
         items = FXCollections.observableArrayList(param -> new Observable[]{param.selectedProperty()});
         keyTableView.setItems(items);
+
+        keyTableView.setRowFactory(tv -> {
+            TableRow<KeyConfig> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (!row.isEmpty() && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                    // Check if the click was directly on the CheckBox to avoid double-toggling
+                    javafx.scene.Node target = (javafx.scene.Node) event.getTarget();
+                    boolean clickedOnCheckBox = false;
+                    while (target != null && target != row) {
+                        if (target instanceof CheckBox) {
+                            clickedOnCheckBox = true;
+                            break;
+                        }
+                        target = target.getParent();
+                    }
+                    if (!clickedOnCheckBox) {
+                        KeyConfig item = row.getItem();
+                        item.selectedProperty().set(!item.selectedProperty().get());
+                    }
+                }
+            });
+            return row;
+        });
+
+        items.addListener((ListChangeListener.Change<? extends KeyConfig> c) -> {
+            if (items.isEmpty()) {
+                selectAllCheckBox.setSelected(false);
+                selectAllCheckBox.setIndeterminate(false);
+                return;
+            }
+            int selectedCount = 0;
+            for (KeyConfig item : items) {
+                if (item.selectedProperty().get()) selectedCount++;
+            }
+            if (selectedCount == 0) {
+                selectAllCheckBox.setSelected(false);
+                selectAllCheckBox.setIndeterminate(false);
+            } else if (selectedCount == items.size()) {
+                selectAllCheckBox.setSelected(true);
+                selectAllCheckBox.setIndeterminate(false);
+            } else {
+                selectAllCheckBox.setIndeterminate(true);
+            }
+        });
 
         // 监听选中项变化，动态显示公钥内容
         keyTableView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
