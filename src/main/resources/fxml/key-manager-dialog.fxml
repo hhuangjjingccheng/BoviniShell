@@ -37,11 +37,11 @@
 
     <!-- 底部操作按钮 -->
     <HBox spacing="10">
-        <Button fx:id="importBtn"/>
-        <Button fx:id="generateBtn"/>
-        <Button fx:id="copyPubBtn"/>
-        <Button fx:id="removeBtn"/>
+        <Button fx:id="importBtn" styleClass="flat-btn, flat-btn-secondary"/>
+        <Button fx:id="generateBtn" styleClass="flat-btn, flat-btn-secondary"/>
+        <Button fx:id="copyPubBtn" styleClass="flat-btn, flat-btn-secondary"/>
+        <Button fx:id="removeBtn" styleClass="flat-btn, flat-btn-secondary"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="closeBtn" text="%keymanager.btn.close" onAction="#handleClose"/>
+        <Button fx:id="closeBtn" text="%keymanager.btn.close" onAction="#handleClose" styleClass="flat-btn, flat-btn-secondary"/>
     </HBox>
 </VBox>
