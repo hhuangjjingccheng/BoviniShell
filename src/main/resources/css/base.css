@@ -215,10 +215,31 @@
     -fx-background-color: transparent;
 }
 
-/* 移除文本域和输入框的默认焦点高亮（特别是多行文本域的亮蓝色边框） */
-.text-area, .text-input {
-    -fx-focus-color: transparent;
-    -fx-faint-focus-color: transparent;
+/* ========================================================================= */
+/* 统一的扁平化输入框与下拉框基类样式 (TextField, PasswordField, TextArea)    */
+/* 彻底摒弃 Modena 默认的内外阴影层叠和多重背景叠加机制，从底层重写        */
+/* ========================================================================= */
+.text-input {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 4 8;
+    -fx-text-fill: #333333;
+    -fx-prompt-text-fill: #999999;
+    -fx-effect: none;
+}
+
+.text-input:hover {
+    -fx-border-color: #bbbbbb;
+}
+
+.text-input:focused {
+    -fx-border-color: #5bc0de;
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
 }
 
 /* SVG Icon CSS Classes to avoid inline CSS warnings */
