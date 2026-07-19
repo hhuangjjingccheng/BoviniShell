@@ -887,6 +887,23 @@ public class TerminalAreaController {
         historySearchField.requestFocus();
     }
 
+    private void loadHistory() {
+        java.util.List<String> lines = com.jgl.fxshell.config.LocalDataManager.loadData(
+            "command_history.json",
+            null,
+            new com.google.gson.reflect.TypeToken<java.util.List<String>>() {},
+            java.util.ArrayList::new
+        );
+        if (lines != null) {
+            commandHistory.addAll(lines);
+            historyIndex = commandHistory.size();
+        }
+    }
+
+    private void saveHistory() {
+        com.jgl.fxshell.config.LocalDataManager.saveData("command_history.json", new java.util.ArrayList<>(commandHistory));
+    }
+
     private void performSearch() {
         JediTerminalWidget widget = getActiveTerminalWidget();
         if (widget != null) {
@@ -909,35 +926,6 @@ public class TerminalAreaController {
         }
     }
 
-    private java.nio.file.Path getHistoryFilePath() {
-        String userHome = System.getProperty("user.home");
-        java.io.File dir = new java.io.File(userHome, ".fxshell");
-        if (!dir.exists()) {
-            dir.mkdirs();
-        }
-        return java.nio.file.Paths.get(dir.getAbsolutePath(), "history.txt");
-    }
 
-    private void loadHistory() {
-        java.nio.file.Path path = getHistoryFilePath();
-        if (java.nio.file.Files.exists(path)) {
-            try {
-                java.util.List<String> lines = java.nio.file.Files.readAllLines(path);
-                commandHistory.addAll(lines);
-                historyIndex = commandHistory.size();
-            } catch (java.io.IOException e) {
-                log.error("Failed to load history", e);
-            }
-        }
-    }
-
-    private void saveHistory() {
-        java.nio.file.Path path = getHistoryFilePath();
-        try {
-            java.nio.file.Files.write(path, commandHistory);
-        } catch (java.io.IOException e) {
-            log.error("Failed to save history", e);
-        }
-    }
 
 }

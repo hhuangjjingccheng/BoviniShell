@@ -249,6 +249,12 @@ public class JediTerminalWidget extends StackPane {
             
             // 将终端的后端连接器设置为我们的桥接器
             jediTermWidget.setTtyConnector(ttyConnector);
+            
+            // 核心修复：防止 Windows High-DPI 缩放下 JavaFX 初始布局时给出极小的 bounds (如高度变为 2 行)，
+            // 导致 JediTerm 内部的 CyclicBufferLinesStorage 初始化容量过小（发生 IndexOutOfBoundsException）
+            jediTermWidget.setMinimumSize(new Dimension(400, 300));
+            jediTermWidget.setPreferredSize(new Dimension(800, 600));
+            
             jediTermWidget.start();
 
             // 将 Swing 组件挂载到 JavaFX 的 SwingNode 上
