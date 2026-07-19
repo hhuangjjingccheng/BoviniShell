@@ -73,7 +73,7 @@
             <HBox spacing="5" GridPane.rowIndex="3" GridPane.columnIndex="1">
                 <ComboBox fx:id="keyDropdown" prefWidth="150" styleClass="flat-combo-box"/>
                 <TextField fx:id="keyField" HBox.hgrow="ALWAYS"/>
-                <Button fx:id="browseBtn" />
+                <Button fx:id="browseBtn" styleClass="flat-btn, flat-btn-secondary"/>
             </HBox>
         </GridPane>
     </VBox>
@@ -82,7 +82,7 @@
 
     <!-- 底部操作按钮区域 -->
     <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 10 0 0 0;">
-        <Button fx:id="cancelBtn" onAction="#handleCancel"/>
-        <Button fx:id="saveBtn" onAction="#handleSave" style="-fx-base: #5bc0de; -fx-text-fill: white;"/>
+        <Button fx:id="cancelBtn" onAction="#handleCancel" styleClass="flat-btn, flat-btn-secondary"/>
+        <Button fx:id="saveBtn" onAction="#handleSave" styleClass="flat-btn, flat-btn-primary"/>
     </HBox>
 </VBox>

@@ -387,3 +387,53 @@
     -fx-padding: 0 12 0 0;
     -fx-cursor: hand;
 }
+.explorer-edit-button:hover {
+    -fx-background-color: #f0f0f0;
+}
+.explorer-edit-button .font-icon-svg {
+    -fx-fill: #666666;
+}
+
+/* ========================================================================= */
+/* 极简纯平风按钮 (Flat Buttons)                                                */
+/* ========================================================================= */
+
+.flat-btn {
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 6 15;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+    -fx-effect: none;
+}
+
+/* 次要按钮 (如取消、浏览) */
+.flat-btn-secondary {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1;
+    -fx-text-fill: #333333;
+}
+.flat-btn-secondary:hover {
+    -fx-background-color: #f5f5f5;
+    -fx-border-color: #bbbbbb;
+}
+.flat-btn-secondary:pressed {
+    -fx-background-color: #e8e8e8;
+}
+
+/* 主要按钮 (如保存并添加) */
+.flat-btn-primary {
+    -fx-background-color: #5bc0de;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+.flat-btn-primary:hover {
+    -fx-background-color: #46b8da;
+}
+.flat-btn-primary:pressed {
+    -fx-background-color: #31b0d5;
+}
