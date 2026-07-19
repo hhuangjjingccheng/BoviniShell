@@ -123,29 +123,39 @@ public class SshTtyConnector implements TtyConnector {
     }
 
     private void interceptCommand(String str) {
-        if (str.equals("\r") || str.equals("\n") || str.equals("\r\n")) {
-            String cmd = commandBuf.toString().trim();
-            if (!cmd.isEmpty()) {
-                com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.event.CommandExecutedEvent(cmd));
-            }
+        if (str == null || str.isEmpty()) return;
+
+        // 如果包含转义字符 (Escape, ASCII 27)，说明用户按了方向键等控制键，
+        // 此时命令行可能已经发生了编辑/翻页，我们无法准确跟踪当前行状态，必须清空 buffer
+        if (str.contains("\u001B") || str.contains("\033")) {
             commandBuf.setLength(0);
-        } else if (str.equals("\b") || str.equals("\u007F")) {
-            if (commandBuf.length() > 0) {
-                commandBuf.setLength(commandBuf.length() - 1);
-            }
-        } else if (str.equals("\u0003") || str.equals("\u0015")) { // Ctrl+C or Ctrl+U
-            commandBuf.setLength(0);
-        } else if (str.equals("\u0017")) { // Ctrl+W
-            int lastSpace = commandBuf.lastIndexOf(" ");
-            if (lastSpace >= 0) {
-                commandBuf.setLength(lastSpace);
-            } else {
+            return;
+        }
+
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (c == '\r' || c == '\n') {
+                String cmd = commandBuf.toString().trim();
+                if (!cmd.isEmpty()) {
+                    com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.event.CommandExecutedEvent(cmd));
+                }
                 commandBuf.setLength(0);
+            } else if (c == '\b' || c == '\u007F') { // Backspace or Delete
+                if (commandBuf.length() > 0) {
+                    commandBuf.setLength(commandBuf.length() - 1);
+                }
+            } else if (c == '\u0003' || c == '\u0015') { // Ctrl+C or Ctrl+U
+                commandBuf.setLength(0);
+            } else if (c == '\u0017') { // Ctrl+W
+                int lastSpace = commandBuf.lastIndexOf(" ");
+                if (lastSpace >= 0) {
+                    commandBuf.setLength(lastSpace);
+                } else {
+                    commandBuf.setLength(0);
+                }
+            } else if (c >= 32) { // 允许所有可打印字符，包括中文 (c >= 32)
+                commandBuf.append(c);
             }
-        } else if (str.length() == 1 && str.charAt(0) >= 32 && str.charAt(0) < 127) {
-            commandBuf.append(str);
-        } else if (str.length() > 1 && !str.contains("\033")) {
-            commandBuf.append(str);
         }
     }
 
