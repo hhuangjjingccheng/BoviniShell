@@ -208,7 +208,19 @@ public class JediTerminalWidget extends StackPane {
     private void createAndSetSwingContent() {
         SwingUtilities.invokeLater(() -> {
             // 创建 JediTerm 核心 UI 组件
-            jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider()) {
+            jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider() {
+                @Override
+                public java.awt.Font getTerminalFont() {
+                    String os = System.getProperty("os.name").toLowerCase();
+                    String fontName = os.contains("win") ? "Consolas" : (os.contains("mac") ? "Menlo" : "Monospaced");
+                    return new java.awt.Font(fontName, java.awt.Font.PLAIN, (int) getTerminalFontSize());
+                }
+                
+                @Override
+                public float getTerminalFontSize() {
+                    return 14f;
+                }
+            }) {
                 @Override
                 protected JediTerminal createTerminal(
                         TerminalDisplay display, 
@@ -253,11 +265,38 @@ public class JediTerminalWidget extends StackPane {
     /**
      * 执行 applyModenaScrollBar 相关的操作逻辑。*/
     private void applyModenaScrollBar(Component c) {
+        boolean isDark = false;
+        try {
+            String theme = com.jgl.fxshell.config.AppConfigManager.loadConfig().getTheme();
+            if (theme != null && theme.toLowerCase().contains("dark")) {
+                isDark = true;
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+        java.awt.Color bgColor = isDark ? new java.awt.Color(43, 43, 43) : java.awt.Color.WHITE;
+        
         if (c instanceof JScrollBar) {
             JScrollBar sb = (JScrollBar) c;
             sb.setUI(new ModenaScrollBarUI());
             sb.setPreferredSize(new Dimension(16, 0));
+            sb.setOpaque(true); // 让 ScrollBar 能够绘制我们指定的背景色
+            sb.setBackground(bgColor);
+        } else if (c instanceof JScrollPane) {
+            JScrollPane sp = (JScrollPane) c;
+            sp.setOpaque(true);
+            sp.setBackground(bgColor);
+            sp.getViewport().setOpaque(true);
+            sp.getViewport().setBackground(bgColor);
+            sp.setBorder(BorderFactory.createEmptyBorder()); // 移除可能的边框
+            for (Component child : sp.getComponents()) {
+                applyModenaScrollBar(child);
+            }
         } else if (c instanceof Container) {
+            if (c instanceof JPanel) {
+                ((JPanel) c).setOpaque(true);
+                c.setBackground(bgColor);
+            }
             for (Component child : ((Container) c).getComponents()) {
                 applyModenaScrollBar(child);
             }

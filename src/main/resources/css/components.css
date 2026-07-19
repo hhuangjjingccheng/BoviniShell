@@ -470,3 +470,29 @@
     -fx-font-size: 12px;
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 8, 0, 0, 3);
 }
+
+/* ========================================================================= */
+/* 扁平化的 ListView 样式 (用于历史记录弹窗等) */
+/* ========================================================================= */
+.flat-list-view,
+.flat-list-view .scroll-pane,
+.flat-list-view .scroll-pane .viewport,
+.flat-list-view .scroll-pane .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+.flat-list-view:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+.flat-list-view .list-cell {
+    -fx-background-color: transparent;
+}
+.flat-list-view .list-cell:filled:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.05);
+}
+.flat-list-view .list-cell:filled:selected {
+    -fx-background-color: rgba(0, 0, 0, 0.1);
+}
