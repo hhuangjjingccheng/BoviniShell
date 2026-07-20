@@ -642,7 +642,10 @@ public class TerminalAreaController {
                 updateSearchResult(widget.findPrev());
             }
         });
-        
+        try {
+            searchCloseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0));
+        } catch (Exception e) {}
+
         searchCloseBtn.setOnAction(e -> {
             searchOverlay.setVisible(false);
             JediTerminalWidget widget = getActiveTerminalWidget();
