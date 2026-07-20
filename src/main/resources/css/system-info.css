@@ -41,11 +41,26 @@
     -fx-font-size: 11px;
 }
 
-/* 系统监控表格列标题行背景 */
+/* 系统监控表格列标题行背景 (扁平化优化) */
 .system-table .column-header-background {
-    -fx-background-color: #f5f5f5;
-    -fx-border-color: -fx-color-border-default;
-    -fx-border-width: 0 0 1px 0;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+.system-table .column-header, 
+.system-table .filler {
+    -fx-background-color: #fafafa;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent #dcdcdc #dcdcdc transparent;
+    -fx-border-width: 0 1 1 0;
+}
+.system-table .column-header:hover {
+    -fx-background-color: #f0f0f0;
+}
+.system-table .column-header .label {
+    -fx-font-weight: bold;
+    -fx-text-fill: #333333;
+    -fx-padding: 4 2 4 2;
+    -fx-alignment: center;
 }
 
 /* 系统监控表格行高 */
