@@ -20,7 +20,7 @@
             </columnConstraints>
 
             <!-- 文件夹选择 -->
-            <Label text="Folder:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <Label text="文件夹" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
             <HBox spacing="5" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
                 <ComboBox fx:id="folderBox" prefWidth="150" styleClass="flat-combo-box"/>
                 <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
