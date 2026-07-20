@@ -34,10 +34,10 @@
     <!-- 占位符，将下方的按钮推至底部 -->
     <Region VBox.vgrow="ALWAYS" />
 
-    <!-- 底部：脚本管理/其他功能 -->
+    <!-- 底部：命令编辑器 -->
     <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor">
         <tooltip>
-            <Tooltip text="脚本/命令片段" />
+            <Tooltip text="命令编辑器" />
         </tooltip>
     </ToggleButton>
 </VBox>

@@ -13,7 +13,7 @@
         <padding>
             <Insets top="15" right="15" bottom="10" left="15"/>
         </padding>
-        <Label text="Notifications" styleClass="notification-title"/>
+        <Label text="通知" styleClass="notification-title"/>
     </HBox>
     
     <!-- 子标题工具栏 -->
@@ -21,9 +21,9 @@
         <padding>
             <Insets top="5" right="15" bottom="10" left="15"/>
         </padding>
-        <Label text="Timeline" styleClass="notification-timeline-label" />
+        <Label text="时间轴" styleClass="notification-timeline-label" />
         <Region HBox.hgrow="ALWAYS" />
-        <Label text="Clear all" styleClass="notification-clear-all" onMouseClicked="#clearAll" />
+        <Label text="清除所有" styleClass="notification-clear-all" onMouseClicked="#clearAll" />
     </HBox>
     
     <!-- 通知列表 -->
