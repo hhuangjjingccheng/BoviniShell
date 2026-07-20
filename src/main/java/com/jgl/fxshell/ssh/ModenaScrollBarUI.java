@@ -71,11 +71,9 @@ public class ModenaScrollBarUI extends BasicScrollBarUI {
         int arc = 4;
 
         if (scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-            height = height / 2;
             width = Math.max(width, 2);
             height = Math.max(height, 10); // 最小滑块高度
         } else {
-            width = width / 2;
             height = Math.max(height, 2);
             width = Math.max(width, 10); // 最小滑块宽度
         }
