@@ -66,21 +66,31 @@ jobs:
       if: runner.os == 'Windows'
       run: |
         New-Item -ItemType Directory -Force -Path target/pkg
-        jpackage `
-          --type exe `
-          --dest target/pkg `
-          --input target/jpackage-input `
-          --name "FXShell" `
-          --main-jar FXShell-1.0.0.jar `
-          --main-class com.jgl.fxshell.Launcher `
-          --icon src/main/resources/icon/app/fxshell.ico `
-          --add-modules java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata `
-          --win-shortcut `
-          --win-menu `
-          --win-dir-chooser `
-          --app-version 1.0.0 `
-          --vendor "JGL" `
-          --description "FXShell - SSH/SFTP Terminal Client"
+        $IconArg = ""
+        if (Test-Path "src/main/resources/icon/app/fxshell.ico") {
+            $IconArg = "--icon src/main/resources/icon/app/fxshell.ico"
+        }
+        
+        $JPackageArgs = @(
+          "--type", "exe",
+          "--dest", "target/pkg",
+          "--input", "target/jpackage-input",
+          "--name", "FXShell",
+          "--main-jar", "FXShell-1.0.0.jar",
+          "--main-class", "com.jgl.fxshell.Launcher",
+          "--add-modules", "java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata",
+          "--win-shortcut",
+          "--win-menu",
+          "--win-dir-chooser",
+          "--app-version", "1.0.0",
+          "--vendor", "JGL",
+          "--description", "FXShell - SSH/SFTP Terminal Client"
+        )
+        if ($IconArg -ne "") {
+            $JPackageArgs += "--icon"
+            $JPackageArgs += "src/main/resources/icon/app/fxshell.ico"
+        }
+        & jpackage @JPackageArgs
       shell: pwsh
 
     - name: Upload Artifacts (macOS)
