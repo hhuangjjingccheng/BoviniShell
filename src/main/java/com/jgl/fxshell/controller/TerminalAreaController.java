@@ -529,7 +529,6 @@ public class TerminalAreaController {
             reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS, 16));
             searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#666666", 16));
             Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#666666", 16);
-            arrowUp.setRotate(180);
             toggleBottomBarBtn.setGraphic(arrowUp);
         } catch (Exception e) {
             log.warn("Failed to load icons for bottom bar", e);
@@ -591,6 +590,20 @@ public class TerminalAreaController {
 
         toggleBottomBarBtn.setOnAction(e -> {
             EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
+        });
+
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.ToolWindowStateChangedEvent.class, e -> {
+            if ("CommandEditor".equals(e.getToolWindowId())) {
+                javafx.application.Platform.runLater(() -> {
+                    try {
+                        javafx.scene.Node arrow = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#666666", 16);
+                        if (e.isVisible()) {
+                            arrow.setRotate(180);
+                        }
+                        toggleBottomBarBtn.setGraphic(arrow);
+                    } catch (Exception ex) {}
+                });
+            }
         });
 
         searchBtn.setOnAction(e -> {

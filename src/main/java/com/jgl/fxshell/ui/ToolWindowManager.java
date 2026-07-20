@@ -102,6 +102,7 @@ public class ToolWindowManager {
                 }
                 targetAnchor.setVisible(true);
                 targetAnchor.setManaged(true);
+                EventBusManager.post(new com.jgl.fxshell.core.event.ToolWindowStateChangedEvent(id, true));
             }
     }
 
@@ -123,6 +124,7 @@ public class ToolWindowManager {
                 targetAnchor.setVisible(false);
                 targetAnchor.setManaged(false);
             }
+            EventBusManager.post(new com.jgl.fxshell.core.event.ToolWindowStateChangedEvent(id, false));
         }
     }
     
