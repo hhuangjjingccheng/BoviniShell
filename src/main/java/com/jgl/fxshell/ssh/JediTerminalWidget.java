@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
+import com.jediterm.terminal.ui.TerminalPanel;
 import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.exception.AppException;
@@ -216,11 +217,32 @@ public class JediTerminalWidget extends StackPane {
                     return new java.awt.Font(fontName, java.awt.Font.PLAIN, (int) getTerminalFontSize());
                 }
                 
-                @Override
                 public float getTerminalFontSize() {
                     return 14f;
                 }
             }) {
+                @Override
+                protected com.jediterm.terminal.ui.TerminalPanel createTerminalPanel(
+                        com.jediterm.terminal.ui.settings.SettingsProvider settingsProvider,
+                        com.jediterm.terminal.model.StyleState styleState,
+                        com.jediterm.terminal.model.TerminalTextBuffer textBuffer) {
+                    return new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
+                        @Override
+                        public void setBounds(int x, int y, int width, int height) {
+                            // 暴力拦截所有对 TerminalPanel 的高度设置，强制扣减 50 像素。
+                            // 这样无论 JediTerm 内部如何重新布局，文字区域永远比外部容器短 50px。
+                            // 这不仅让 Swing 的底层裁剪 (clip) 生效，还能让 JediTerm 计算行列数时使用缩小后的高度，
+                            // 从而保证 Prompt 也被往上推，完美避开悬浮工具栏。
+                            super.setBounds(x, y, width, Math.max(0, height - 50));
+                        }
+
+                        @Override
+                        public void setBounds(java.awt.Rectangle r) {
+                            super.setBounds(r.x, r.y, r.width, Math.max(0, r.height - 50));
+                        }
+                    };
+                }
+
                 @Override
                 protected JediTerminal createTerminal(
                         TerminalDisplay display, 
