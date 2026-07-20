@@ -498,12 +498,12 @@
     -fx-font-weight: normal;
     -fx-padding: 0;
 }
-/* 强制表头复选框内部的盒子和对号使用绝对像素尺寸，防止继承粗体带来的放大效应 */
-.flat-table-view .column-header .check-box .box {
-    -fx-padding: 2px 2px 3px 3px;
+/* 强制整个表格内（含表头和内容行）所有的复选框盒子大小保持绝对一致的适中尺寸 */
+.flat-table-view .check-box .box {
+    -fx-padding: 3px 3px 4px 4px;
 }
-.flat-table-view .column-header .check-box .mark {
-    -fx-padding: 2px 2px 2px 2px;
+.flat-table-view .check-box .mark {
+    -fx-padding: 3px 3px 3px 3px;
 }
 
 /* ========================================================================= */
