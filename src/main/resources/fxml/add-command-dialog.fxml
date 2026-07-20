@@ -7,6 +7,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.Region?>
 <VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.jgl.fxshell.controller.AddCommandDialogController"
       spacing="10" style="-fx-padding: 15px; -fx-background-color: -fx-background;">
@@ -20,8 +21,9 @@
     <CheckBox fx:id="appendCrCheck" text="%cmd.dialog.add_cr" selected="true" />
     
     <HBox spacing="10" alignment="CENTER" style="-fx-padding: 10px 0 0 0;">
-        <Button text="%cmd.dialog.ok" onAction="#handleOk" prefWidth="80" />
-        <Button text="%cmd.dialog.cancel" onAction="#handleCancel" prefWidth="80" />
+        <Button text="%cmd.dialog.cancel" onAction="#handleCancel" prefWidth="80" styleClass="flat-btn, flat-btn-secondary" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Button text="%cmd.dialog.ok" onAction="#handleOk" prefWidth="80" styleClass="flat-btn, flat-btn-primary" />
     </HBox>
 
 </VBox>
