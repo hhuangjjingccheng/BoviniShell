@@ -93,9 +93,9 @@ public class ToolWindowManager {
                         } else {
                             parent.getItems().add(targetAnchor);
                             if (factory.getAnchor() == ToolWindowAnchor.RIGHT) {
-                                parent.setDividerPositions(0.75);
+                                parent.setDividerPositions(1.0);
                             } else if (factory.getAnchor() == ToolWindowAnchor.BOTTOM) {
-                                parent.setDividerPositions(0.75);
+                                parent.setDividerPositions(1.0);
                             }
                         }
                     }

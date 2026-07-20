@@ -100,9 +100,9 @@ public class MainController {
             terminalAreaController.showWelcome();
         }
 
-        if (mainSplitPane != null && !mainSplitPane.getItems().isEmpty()) {
-            SplitPane.setResizableWithParent(mainSplitPane.getItems().getFirst(), false);
-        }
+        if (leftAnchor != null) SplitPane.setResizableWithParent(leftAnchor, false);
+        if (rightAnchor != null) SplitPane.setResizableWithParent(rightAnchor, false);
+        if (bottomAnchor != null) SplitPane.setResizableWithParent(bottomAnchor, false);
 
         refreshData();
         
