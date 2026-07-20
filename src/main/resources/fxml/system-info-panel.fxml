@@ -35,8 +35,7 @@
         <Label text="%sysinfo.copy" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
     </HBox>
 
-    <Separator/>
-    <Label text="%sysinfo.title" alignment="CENTER" style="-fx-text-fill: -fx-color-text-muted; -fx-background-color: -fx-color-bg-muted; -fx-padding: 5 10 5 10;" maxWidth="Infinity"/>
+    <Label text="%sysinfo.title" alignment="CENTER" style="-fx-text-fill: white; -fx-background-color: #5bc0de; -fx-padding: 5 10 5 10; -fx-font-weight: bold; -fx-background-radius: 4;" maxWidth="Infinity"/>
 
     <!-- OS, Uptime and Load -->
     <VBox spacing="5">
@@ -128,7 +127,6 @@
         </columns>
     </TableView>
 
-    <Separator/>
 
     <!-- Network -->
     <VBox spacing="5" style="-fx-font-family: monospace;">
