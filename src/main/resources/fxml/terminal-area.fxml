@@ -78,7 +78,7 @@
                 <!-- 历史模糊搜索框 -->
                 <HBox style="-fx-padding: 0 10 10 10; -fx-background-color: transparent;">
                     <TextField fx:id="historySearchField" promptText="搜索历史记录 (模糊匹配)..." HBox.hgrow="ALWAYS"
-                               style="-fx-background-color: rgba(255,255,255,0.8); -fx-background-insets: 0; -fx-border-color: #dcdcdc; -fx-border-radius: 4; -fx-padding: 6 8; -fx-text-fill: #333333; -fx-prompt-text-fill: #888888;" />
+                               styleClass="history-search-field" />
                 </HBox>
             </VBox>
         </StackPane>
