@@ -15,16 +15,7 @@
     <TextField fx:id="nameField" prefWidth="400" />
     
     <Label text="%cmd.dialog.command" />
-    <TextArea fx:id="commandArea" prefHeight="150" prefWidth="400" style="-fx-font-family: 'Consolas', monospace;" />
-    
-    <Label text="%cmd.dialog.insert_param" />
-    <HBox spacing="5">
-        <Button text="%cmd.dialog.param1" onAction="#insertParam1" />
-        <Button text="%cmd.dialog.param2" onAction="#insertParam2" />
-        <Button text="%cmd.dialog.param3" onAction="#insertParam3" />
-        <Button text="%cmd.dialog.param4" onAction="#insertParam4" />
-        <Button text="%cmd.dialog.param5" onAction="#insertParam5" />
-    </HBox>
+    <TextArea fx:id="commandArea" prefHeight="150" prefWidth="400" styleClass="bordered-text-area" style="-fx-font-family: 'Consolas', monospace;" />
     
     <CheckBox fx:id="appendCrCheck" text="%cmd.dialog.add_cr" selected="true" />
     

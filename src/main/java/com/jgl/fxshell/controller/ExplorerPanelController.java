@@ -58,6 +58,7 @@ public class ExplorerPanelController {
         EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
         EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
         EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
         
         Rectangle clip = new Rectangle();
         clip.setArcWidth(16);
@@ -266,6 +267,18 @@ public class ExplorerPanelController {
         sessionsView.setVisible(true);
         sessionsView.setManaged(true);
         EventBusManager.post(new com.jgl.fxshell.core.event.ClearStatusBarEvent());
+    }
+    
+    public void onSshSessionStatusChanged(com.jgl.fxshell.core.event.SshSessionStatusEvent event) {
+        if (event.getStatus() == com.jgl.fxshell.core.event.SshSessionStatusEvent.Status.DISCONNECTED) {
+            javafx.application.Platform.runLater(() -> {
+                if (currentSftpWidget != null && currentSftpWidget.getSshService() == event.getSshService()) {
+                    if (sftpView.isVisible()) {
+                        EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
+                    }
+                }
+            });
+        }
     }
     
     /**

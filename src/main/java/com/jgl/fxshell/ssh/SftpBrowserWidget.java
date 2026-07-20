@@ -63,6 +63,7 @@ public class SftpBrowserWidget extends VBox {
      * 表示 sshService 的字段。
      */
     private final SshService sshService;
+    public SshService getSshService() { return sshService; }
     /**
      * 表示 currentPath 的字段。
      */
