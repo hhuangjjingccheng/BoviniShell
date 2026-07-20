@@ -213,7 +213,7 @@ public class SystemInfoPanelController {
         Platform.runLater(() -> {
             ipLabel.setText(ip != null ? ip : "-");
             if (sshService != null) {
-                syncStatusDot.setFill(Color.GREEN);
+                syncStatusDot.setFill(Color.web(AppConstants.COLOR_SUCCESS));
             } else {
                 syncStatusDot.setFill(Color.GRAY);
             }
@@ -302,7 +302,7 @@ public class SystemInfoPanelController {
                 downloadSpeedLabel.setText(formatSize(data.getRxSpeed()) + "/s");
                 uploadSpeedLabel.setText(formatSize(data.getTxSpeed()) + "/s");
                 
-                syncStatusDot.setFill(Color.GREEN);
+                syncStatusDot.setFill(Color.web(AppConstants.COLOR_SUCCESS));
             } catch (Exception e) {
                 log.error("Error updating UI: " + e.getMessage());
             }

@@ -703,7 +703,7 @@ public class TerminalAreaController {
                                 t.setFill(javafx.scene.paint.Color.web(isSelectedRow ? "#333333" : "#555555"));
                             } else {
                                 if (isSelectedRow && i == historySelectedFieldIndex) {
-                                    t.setFill(javafx.scene.paint.Color.GREEN);
+                                    t.setFill(javafx.scene.paint.Color.web(com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS));
                                     t.setStyle("-fx-font-weight: bold;");
                                 } else {
                                     t.setFill(javafx.scene.paint.Color.web(isSelectedRow ? "#333333" : "#555555"));

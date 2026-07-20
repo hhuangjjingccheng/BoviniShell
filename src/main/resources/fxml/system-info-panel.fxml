@@ -135,7 +135,7 @@
             <Label fx:id="uploadSpeedLabel" text="0 B/s"/>
         </HBox>
         <HBox spacing="10">
-            <Label text="%sysinfo.down" textFill="green" style="-fx-font-weight: bold;"/>
+            <Label text="%sysinfo.down" textFill="#5cb85c" style="-fx-font-weight: bold;"/>
             <Label fx:id="downloadSpeedLabel" text="0 B/s"/>
         </HBox>
         <HBox spacing="10" alignment="CENTER_LEFT">

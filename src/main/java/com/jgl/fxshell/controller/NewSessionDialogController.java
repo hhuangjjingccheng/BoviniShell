@@ -133,6 +133,9 @@ public class NewSessionDialogController {
             confirmNewFolderBtn.setManaged(false);
         });
 
+        // 绑定回车确认事件
+        newFolderField.setOnAction(e -> confirmNewFolderBtn.fire());
+
         // 绑定私钥下拉选择操作
         keyDropdown.setOnAction(e -> {
             KeyConfig selected = keyDropdown.getValue();

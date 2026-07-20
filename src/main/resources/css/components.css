@@ -458,6 +458,21 @@
 .flat-btn-primary:pressed {
     -fx-background-color: #31b0d5;
 }
+
+/* 成功按钮 (绿色) */
+.flat-btn-success {
+    -fx-background-color: #5cb85c;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+.flat-btn-success:hover {
+    -fx-background-color: #4cae4c;
+}
+.flat-btn-success:pressed {
+    -fx-background-color: #449d44;
+}
 /* ========================================================================= */
 /* 统一 Tooltip 样式 (IDE风格) */
 /* ========================================================================= */

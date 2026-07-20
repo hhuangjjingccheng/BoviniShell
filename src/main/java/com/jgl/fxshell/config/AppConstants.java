@@ -30,7 +30,7 @@ public class AppConstants {
     public static final String COLOR_ICON_NORMAL = "#7a7a7a";
     
     /** 成功/连接状态（绿色） */
-    public static final String COLOR_SUCCESS = "#00C853";
+    public static final String COLOR_SUCCESS = "#5cb85c";
     
     /** 危险/断开状态（正红色） */
     public static final String COLOR_DANGER = "#FF0000";
