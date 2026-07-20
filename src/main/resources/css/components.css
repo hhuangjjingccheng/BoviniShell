@@ -472,6 +472,41 @@
 }
 
 /* ========================================================================= */
+/* 扁平化的 TableView 表头样式 (参考 flat-btn 样式并加粗以突出特性) */
+/* ========================================================================= */
+.flat-table-view .column-header-background {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+.flat-table-view .column-header, 
+.flat-table-view .filler {
+    -fx-background-color: #fafafa;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent #dcdcdc #dcdcdc transparent;
+    -fx-border-width: 0 1 1 0;
+}
+.flat-table-view .column-header:hover {
+    -fx-background-color: #f0f0f0;
+}
+.flat-table-view .column-header .label {
+    -fx-font-weight: bold;
+    -fx-text-fill: #333333;
+    -fx-padding: 4 2 4 2;
+    -fx-alignment: center;
+}
+.flat-table-view .column-header .check-box {
+    -fx-font-weight: normal;
+    -fx-padding: 0;
+}
+/* 强制表头复选框内部的盒子和对号使用绝对像素尺寸，防止继承粗体带来的放大效应 */
+.flat-table-view .column-header .check-box .box {
+    -fx-padding: 2px 2px 3px 3px;
+}
+.flat-table-view .column-header .check-box .mark {
+    -fx-padding: 2px 2px 2px 2px;
+}
+
+/* ========================================================================= */
 /* 扁平化的 ListView 样式 (用于历史记录弹窗等) */
 /* ========================================================================= */
 .flat-list-view,
