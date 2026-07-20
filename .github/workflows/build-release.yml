@@ -56,7 +56,7 @@ jobs:
           --main-jar FXShell-1.0.0.jar \
           --main-class com.jgl.fxshell.Launcher \
           --icon src/main/resources/icon/app/fxshell.icns \
-          --add-modules java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata \
+          --add-modules java.se,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata \
           --mac-package-name "FXShell" \
           --app-version 1.0.0 \
           --vendor "JGL"
@@ -78,7 +78,7 @@ jobs:
           "--name", "FXShell",
           "--main-jar", "FXShell-1.0.0.jar",
           "--main-class", "com.jgl.fxshell.Launcher",
-          "--add-modules", "java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata",
+          "--add-modules", "java.se,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata",
           "--win-shortcut",
           "--win-menu",
           "--win-dir-chooser",
