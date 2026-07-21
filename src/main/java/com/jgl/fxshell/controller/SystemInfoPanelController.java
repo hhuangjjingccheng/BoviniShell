@@ -250,9 +250,58 @@ public class SystemInfoPanelController {
     public void onSessionSwitched(SessionSwitchedEvent event) {
         this.currentSshService = event.getSshService();
         this.currentIp = event.getIp();
-        if (isVisible) {
+        if (event.getSshService() == null) {
+            // 最后一个 Tab 已关闭，停止监控并清除所有犴态数据
+            stopMonitoring();
+            clearUI();
+        } else if (isVisible) {
             startMonitoring(currentSshService, currentIp);
         }
+    }
+
+    /**
+     * 清除面板上所有运行时数据，恢复初始占位状态。
+     * 当最后一个 SSH 会话关闭时调用。
+     */
+    private void clearUI() {
+        Platform.runLater(() -> {
+            try {
+                ipLabel.setText("-");
+                syncStatusDot.setFill(javafx.scene.paint.Color.GRAY);
+                osLabel.setText("-");
+                uptimeLabel.setText("-");
+                loadLabel.setText("-");
+
+                // CPU
+                cpuProgress.setProgress(0);
+                cpuPercentLabel.setText("0%");
+
+                // 内存
+                memProgress.setProgress(0);
+                memPercentLabel.setText("0%");
+                memUsageLabel.setText("0 / 0");
+
+                // 交换
+                swapProgress.setProgress(0);
+                swapPercentLabel.setText("0%");
+                swapUsageLabel.setText("0 / 0");
+
+                // 磁盘
+                diskProgress.setProgress(0);
+                diskPercentLabel.setText("0%");
+                diskUsageLabel.setText("0 / 0");
+
+                // 进程表
+                processTable.getItems().clear();
+
+                // 网络速度
+                uploadSpeedLabel.setText("0 B/s");
+                downloadSpeedLabel.setText("0 B/s");
+                if (pingLabel != null) pingLabel.setText("-");
+            } catch (Exception e) {
+                log.error("Error clearing UI: " + e.getMessage());
+            }
+        });
     }
 
     @FXML

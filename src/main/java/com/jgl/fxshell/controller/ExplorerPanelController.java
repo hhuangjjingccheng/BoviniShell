@@ -88,27 +88,25 @@ public class ExplorerPanelController {
             private final HBox hbox = new HBox();
             private final Label nameLabel = new Label();
             private final Button editBtn = new Button();
-            private final Region spacer1 = new Region();
-            private final Region spacer2 = new Region();
+            private final Region spacer = new Region();   // 只保留右侧 spacer，让 icon+label 靠左
             private final ContextMenu contextMenu = new ContextMenu();
             
             {
-                hbox.setAlignment(Pos.CENTER);
+                hbox.setAlignment(Pos.CENTER_LEFT);  // 改为左对齐
                 hbox.setSpacing(5);
                 
                 Node editIcon = SvgUtils.createSvgIconNode(editIconData, "#666666", 14.0);
                 editBtn.setGraphic(editIcon);
                 editBtn.getStyleClass().add("icon-button");
-                // 增加右侧 padding 使其往左移动（左右对称）
                 editBtn.getStyleClass().add("explorer-edit-button");
                 editBtn.setVisible(false);
                 
-                HBox.setHgrow(spacer1, Priority.ALWAYS);
-                HBox.setHgrow(spacer2, Priority.ALWAYS);
+                // 只有右侧弹性空白，使编辑按钮靠右，icon+IP 靠左
+                HBox.setHgrow(spacer, Priority.ALWAYS);
                 
                 nameLabel.textFillProperty().bind(this.textFillProperty()); // 保持选中时的字体颜色变化
                 
-                hbox.getChildren().addAll(spacer1, nameLabel, spacer2, editBtn);
+                hbox.getChildren().addAll(nameLabel, spacer, editBtn);
                 
                 // 悬停时显示编辑按钮
                 this.hoverProperty().addListener((obs, oldVal, isHover) -> {
@@ -188,9 +186,13 @@ public class ExplorerPanelController {
                         // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称
                         HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -4));
                         
-                        if (hbox.getChildren().size() == 4) {
+                        // hbox 结构：[terminalIcon, nameLabel, spacer, editBtn]
+                        // 第 0 位固定为 terminalIcon
+                        if (hbox.getChildren().size() == 3) {
+                            // 初次：nameLabel/spacer/editBtn 已在，插入 icon 到头部
                             hbox.getChildren().add(0, terminalIcon);
                         } else {
+                            // 复用时：替换头部 icon
                             hbox.getChildren().set(0, terminalIcon);
                         }
                         
