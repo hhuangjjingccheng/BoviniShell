@@ -86,16 +86,18 @@ public class SshTtyConnector implements TtyConnector {
     @Override
     public void close() {
         log.info("SshTtyConnector.close() called for " + name);
+        isConnected = false;
+        // 只关闭 Shell 通道，不关闭 Session 和 SshClient。
+        // Session/Client 的生命周期由上层（JediTerminalWidget/SshService）统一管理。
+        // 如果在此处调用 sshService.disconnect()，会与 Windows IOCP 异步读取回调
+        // 产生竞争条件：线程池先被 shutdown，而 ReadTask.failed() 还在尝试提交任务，
+        // 导致 IllegalStateException: Executor has been shut down。
         if (channel != null) {
             try {
                 channel.close();
             } catch (Exception ignored) {
             }
         }
-        if (sshService != null) {
-            sshService.disconnect();
-        }
-        isConnected = false;
     }
 
     @Override

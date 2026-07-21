@@ -224,10 +224,15 @@ public class TerminalAreaController {
                     JediTerminalWidget widget = (JediTerminalWidget) newTab.getContent();
                     widget.requestFocus();
                     widget.requestFocusInSwing();
-                    
+
+                    // 切换到该 Tab 时，触发一次强制刷新，
+                    // 以显示在 Tab 不可见期间积累的未渲染输出（paintImmediately 绕过 isShowing() 检查）
+                    widget.scheduleDelayedRepaint(50);
+
                     EventBusManager.post(new SessionSwitchedEvent(
                         widget.getSshService(), widget.getSessionConfig().getHost()));
                 }
+
                 
                 Object sftpObj = newTab.getProperties().get("sftpBrowser");
                 if (sftpObj instanceof com.jgl.fxshell.ssh.SftpBrowserWidget) {
@@ -414,7 +419,8 @@ public class TerminalAreaController {
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
             event.setHasSession(activeTab != null && activeTab.getContent() instanceof JediTerminalWidget);
-        } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
+        } else if (event.getTarget() == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            // 文件夹会话：terminalTabPane.getTabs() 始终反映当前激活文件夹的标签页
             boolean hasSession = false;
             for (Tab tab : terminalTabPane.getTabs()) {
                 if (tab.getContent() instanceof JediTerminalWidget) {
@@ -423,26 +429,59 @@ public class TerminalAreaController {
                 }
             }
             event.setHasSession(hasSession);
+        } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
+            // 必须遍历所有文件夹（folderTabsMap），而不只是当前 TabPane
+            boolean hasSession = false;
+            for (java.util.List<Tab> folderTabs : model.getFolderTabsMap().values()) {
+                for (Tab tab : folderTabs) {
+                    if (tab.getContent() instanceof JediTerminalWidget) {
+                        hasSession = true;
+                        break;
+                    }
+                }
+                if (hasSession) break;
+            }
+            event.setHasSession(hasSession);
         }
     }
 
     /**
-     * 提取当前所有已打开的 SSH 会话配置快照（包含所有文件夹中的标签页）。
+     * 接收 SendCommandEvent 并按目标类型分发命令。
+     * 注意：EventBus 默认在 FX 主线程同步分发，无需额外的 Platform.runLater 包裹。
+     * 使用快照拷贝列表，避免迭代过程中因并发修改引发异常。
      */
     public void onSendCommand(SendCommandEvent event) {
+        String command = event.getCommand();
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
+            // 当前会话：发给当前激活的标签页
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
             if (activeTab != null && activeTab.getContent() instanceof JediTerminalWidget) {
-                ((JediTerminalWidget) activeTab.getContent()).sendCommand(event.getCommand());
+                ((JediTerminalWidget) activeTab.getContent()).sendCommand(command);
+            }
+        } else if (event.getTarget() == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            // 文件夹会话：向当前激活文件夹下的所有终端广播
+            // 用快照拷贝，避免迭代过程中 Tab 列表被修改
+            List<Tab> snapshot = new ArrayList<>(terminalTabPane.getTabs());
+            for (Tab tab : snapshot) {
+                if (tab.getContent() instanceof JediTerminalWidget) {
+                    ((JediTerminalWidget) tab.getContent()).sendCommand(command);
+                }
             }
         } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
-            for (Tab tab : terminalTabPane.getTabs()) {
-                if (tab.getContent() instanceof JediTerminalWidget) {
-                    ((JediTerminalWidget) tab.getContent()).sendCommand(event.getCommand());
+            // 全部会话：遍历所有文件夹（folderTabsMap）中的 Tab
+            // folderTabsMap 的 values 做快照，避免并发修改
+            List<List<Tab>> folderSnapshot = new ArrayList<>(model.getFolderTabsMap().values());
+            for (List<Tab> folderTabs : folderSnapshot) {
+                List<Tab> tabSnapshot = new ArrayList<>(folderTabs);
+                for (Tab tab : tabSnapshot) {
+                    if (tab.getContent() instanceof JediTerminalWidget) {
+                        ((JediTerminalWidget) tab.getContent()).sendCommand(command);
+                    }
                 }
             }
         }
     }
+
 
     public List<SessionConfig> getActiveSessionsSnapshot() {
         List<SessionConfig> snapshots = new ArrayList<>();

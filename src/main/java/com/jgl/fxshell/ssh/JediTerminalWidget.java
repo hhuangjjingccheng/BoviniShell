@@ -485,10 +485,28 @@ public class JediTerminalWidget extends StackPane {
      * 用于批量发送命令给当前终端
      */
     public void sendCommand(String command) {
-        if (ttyConnector != null) {
+        if (ttyConnector != null && command != null && !command.isEmpty()) {
             try {
+                // 确保命令以回车结尾，否则 SSH 服务端不会执行。
+                String toSend = (command.endsWith("\r") || command.endsWith("\n")) ? command : command + "\r";
                 // 向远端发送命令，模拟用户敲击键盘
-                ttyConnector.write(command);
+                ttyConnector.write(toSend);
+
+                // ===================================================================
+                // 修复：非活动 Tab 的终端输出不实时显示问题
+                //
+                // 根因：JediTerm TerminalPanel 使用 WeakRedrawTimer 定期检查
+                // needRepaint 标志并调用 doRepaint() → JComponent.repaint()。
+                // 但 JComponent.repaint() 最终走 RepaintManager.addDirtyRegion()，
+                // 该方法内部会调用 Component.isShowing()，当 Tab 未被选中时该方法
+                // 返回 false，RepaintManager 直接 return，导致像素更新被跳过。
+                //
+                // 解决方案：在命令发出后等待 300ms（SSH 数据回包时间），然后在
+                // Swing EDT 上调用 paintImmediately()，该方法绕过 RepaintManager，
+                // 直接写入组件的离屏 buffer，SwingNode 会感知到内容变化并更新
+                // 其 JavaFX 图层纹理，从而实现不可见 Tab 的终端内容实时刷新。
+                // ===================================================================
+                scheduleDelayedRepaint(300);
             } catch (Exception e) {
                 log.error("Failed to write to terminal: " + e.getMessage());
                 String errorMsg = String.format(I18nUtils.getString(I18nKeys.TERMINAL_WRITE_ERROR_CONTENT), e.getMessage());
@@ -497,6 +515,46 @@ public class JediTerminalWidget extends StackPane {
             }
         }
     }
+
+    /**
+     * 在 Swing EDT 上延迟调度一次强制重绘。
+     *
+     * <p>注意：<b>不能使用</b> {@code paintImmediately()}，原因如下：<br>
+     * {@code JComponent.paintImmediately} 会向上遍历组件树，找到第一个不透明祖先组件
+     * （即整个 JScrollPane/JediTermWidget），然后对其调用 {@code paint()}。
+     * 这导致全高度（无 50px 裁剪）的绘制结果被写入 AWT Graphics，
+     * SwingNode 拿到超出安全区的帧纹理并显示在最顶 Z 层，覆盖 JavaFX 命令栏，
+     * 造成内容遮挡重叠。
+     *
+     * <p>正确做法：调用 {@code repaint()}。SwingNode 把所有 JediTermWidget 维护在
+     * 同一个隐藏的 AWT 重量级容器里，组件对 AWT 而言始终是 {@code isShowing() == true}，
+     * 所以 RepaintManager 可以正常处理请求，不会跳过不可见组件。
+     * 当 Tab 被选中时，{@code scheduleDelayedRepaint(50)} 额外触发一次，
+     * 确保积压内容立即显示。
+     *
+     * @param delayMs 延迟毫秒数，Tab 切换时传 50，发送命令后传 300
+     */
+    public void scheduleDelayedRepaint(int delayMs) {
+        if (jediTermWidget == null) return;
+        final JediTermWidget widget = jediTermWidget;
+        // 使用一次性 Swing Timer，在 EDT 上延迟执行
+        javax.swing.Timer timer = new javax.swing.Timer(delayMs, e -> {
+            com.jediterm.terminal.ui.TerminalPanel panel = widget.getTerminalPanel();
+            if (panel != null) {
+                // 使用标准 repaint()，让 Swing 的 RepaintManager 正常处理
+                // SwingNode 内部组件对 AWT 始终是 isShowing() == true
+                panel.repaint();
+                widget.repaint();
+            }
+        });
+        timer.setRepeats(false);
+        timer.start();
+    }
+
+
+
+
+
 
     /**
      * 获取与当前终端组件绑定的 SSH 服务实例。

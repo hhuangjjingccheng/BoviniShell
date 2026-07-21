@@ -10,6 +10,8 @@ public interface I18nKeys {
     String CMDEDITOR_ADD_COMMAND_TITLE = "cmdeditor.add_command_title";
     String CMDEDITOR_ADD_CR = "cmdeditor.add_cr";
     String CMDEDITOR_ALL_SESSIONS = "cmdeditor.all_sessions";
+    String CMDEDITOR_FOLDER_SESSIONS = "cmdeditor.folder_sessions";
+
     String CMDEDITOR_CLEAR_AFTER_SEND = "cmdeditor.clear_after_send";
     String CMDEDITOR_CURRENT_SESSION = "cmdeditor.current_session";
     String CMDEDITOR_DEFAULT_CATEGORY = "cmdeditor.default_category";

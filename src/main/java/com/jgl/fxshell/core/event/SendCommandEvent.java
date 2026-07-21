@@ -3,6 +3,7 @@ package com.jgl.fxshell.core.event;
 public class SendCommandEvent {
     public enum Target {
         CURRENT_SESSION,
+        FOLDER_SESSIONS,
         ALL_SESSIONS
     }
 

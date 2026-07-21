@@ -158,6 +158,11 @@ public class SshService {
 
     /**
      * 安全断开连接并释放所有底层网络资源。
+     * 
+     * 注意：在 Windows 上，IOCP 的异步读取回调（ReadTask.failed）是异步触发的。
+     * 若 SshClient 的线程池过早关闭，尚未完成的回调会尝试向已 shutdown 的 Executor 提交任务，
+     * 从而抛出 IllegalStateException: Executor has been shut down。
+     * 因此，必须先关闭 Session，给 IOCP 回调留出时间完成，再关闭 Client。
      */
     public void disconnect() {
         manualDisconnect = true;
@@ -169,11 +174,23 @@ public class SshService {
             }
         }
         if (client != null && !client.isClosed()) {
-            try {
-                client.close();
-            } catch (IOException e) {
-                log.error("Failed to close client: " + e.getMessage());
-            }
+            // 在单独线程中延迟关闭 SshClient，给 Windows IOCP 回调留出时间完成，
+            // 避免 ReadTask.failed() 向已关闭的线程池提交任务。
+            final SshClient clientToClose = client;
+            Thread closer = new Thread(() -> {
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+                try {
+                    clientToClose.close();
+                } catch (IOException e) {
+                    log.error("Failed to close client: " + e.getMessage());
+                }
+            }, "ssh-client-closer");
+            closer.setDaemon(true);
+            closer.start();
         }
     }
 }

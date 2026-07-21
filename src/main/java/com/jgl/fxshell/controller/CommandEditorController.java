@@ -112,9 +112,10 @@ public class CommandEditorController {
         applyRoundedClip(leftCardPanel, 16);
         applyRoundedClip(rightCardPanel, 16);
         
-        // 初始化发送目标下拉选项
+        // 初始化发送目标下拉选项：当前会话 / 文件夹会话 / 全部会话
         List<String> targets = java.util.Arrays.asList(
             I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION),
+            I18nUtils.getString(I18nKeys.CMDEDITOR_FOLDER_SESSIONS),
             I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
         );
         model.setCurrentSendTarget(targets.get(0));
@@ -502,9 +503,15 @@ public class CommandEditorController {
     }
 
     private boolean checkHasTargetSession() {
-        SendCommandEvent.Target target = I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(model.getCurrentSendTarget()) 
-            ? SendCommandEvent.Target.CURRENT_SESSION 
-            : SendCommandEvent.Target.ALL_SESSIONS;
+        SendCommandEvent.Target target;
+        String sendTarget = model.getCurrentSendTarget();
+        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(sendTarget)) {
+            target = SendCommandEvent.Target.CURRENT_SESSION;
+        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_FOLDER_SESSIONS).equals(sendTarget)) {
+            target = SendCommandEvent.Target.FOLDER_SESSIONS;
+        } else {
+            target = SendCommandEvent.Target.ALL_SESSIONS;
+        }
         CheckSessionEvent event = new CheckSessionEvent(target);
         EventBusManager.post(event);
         if (!event.isHasSession()) {
@@ -558,9 +565,12 @@ public class CommandEditorController {
         }
         
         // 根据用户的选择，分派到对应的派发器去运行
-        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(model.getCurrentSendTarget())) {
+        String sendTarget = model.getCurrentSendTarget();
+        if (I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION).equals(sendTarget)) {
             sendToActiveTerminal(command);
-        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(model.getCurrentSendTarget())) {
+        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_FOLDER_SESSIONS).equals(sendTarget)) {
+            sendToFolderTerminals(command);
+        } else if (I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS).equals(sendTarget)) {
             sendToAllTerminals(command);
         }
         
@@ -577,6 +587,16 @@ public class CommandEditorController {
     private void sendToActiveTerminal(String command) {
         EventBusManager.post(
             new SendCommandEvent(command, SendCommandEvent.Target.CURRENT_SESSION)
+        );
+    }
+
+    /**
+     * 向当前激活文件夹下的所有终端发送命令。
+     * @param command 广播执行的命令
+     */
+    private void sendToFolderTerminals(String command) {
+        EventBusManager.post(
+            new SendCommandEvent(command, SendCommandEvent.Target.FOLDER_SESSIONS)
         );
     }
 
