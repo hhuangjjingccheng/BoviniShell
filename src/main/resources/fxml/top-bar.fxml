@@ -12,7 +12,8 @@
       style="-fx-background-color: transparent; -fx-padding: 0 8 0 0;" alignment="CENTER_LEFT">
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示 AI 图标 -->
-    <StackPane fx:id="topBarIconColumn" prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
+    <StackPane fx:id="topBarIconColumn" prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER"
+               style="-fx-cursor: hand;">
         <Group scaleX="0.45" scaleY="0.45">
             <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" />
             <SVGPath content="M4 40h40" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
@@ -22,6 +23,7 @@
             <Circle centerX="27" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
         </Group>
     </StackPane>
+
 
     <!-- 项目下拉菜单 - 仅文本，无图标 (图标位于上方的列中) -->
     <MenuButton fx:id="projectDropdown" text="%topbar.default" styleClass="common-dropdown, project-dropdown">
@@ -42,3 +44,4 @@
     </Button>
 
 </HBox>
+

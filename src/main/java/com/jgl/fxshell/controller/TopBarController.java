@@ -11,7 +11,9 @@ import com.jgl.fxshell.config.*;
 import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.ui.icon.SvgIconData;
 import com.jgl.fxshell.utils.SvgUtils;
+import com.jgl.fxshell.utils.TooltipUtils;
 import com.jgl.fxshell.core.AppContext;
+
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
 import java.net.URL;
 import javafx.event.Event;
@@ -68,12 +70,46 @@ public class TopBarController {
             SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
             Node icon = SvgUtils.createSvgIconNode(iconData, AppConstants.COLOR_ICON_NORMAL, 18);
             moreBtn.setGraphic(icon);
+            // 更多按钮在右上角，Tooltip 显示在按钮左侧偏上（与右侧栏通知按钮一致）
+            TooltipUtils.setupSidebarTooltip(moreBtn, moreBtn.getTooltip(), javafx.geometry.Pos.CENTER_LEFT);
         }
+
+        // AI 图标在左上角，Tooltip 显示在图标右侧偏上（与左侧栏资源管理器一致）
+        // StackPane 不是 Control，需要用 Tooltip.install + 手动定位
+        if (topBarIconColumn != null) {
+            Tooltip aiTooltip = new Tooltip("Ai开发中。。。");
+            Tooltip.install(topBarIconColumn, aiTooltip);
+            aiTooltip.setShowDelay(javafx.util.Duration.ZERO);
+            aiTooltip.setHideDelay(javafx.util.Duration.ZERO);
+            aiTooltip.setShowDuration(javafx.util.Duration.seconds(30));
+            // CENTER_RIGHT 定位：显示在图标右侧，垂直居中偏上
+            double gap = -3;
+            aiTooltip.setOnShowing(evt -> {
+                javafx.geometry.Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
+                if (b != null) {
+                    double x = b.getMaxX() - 4 + gap;
+                    double y = b.getMinY() + (b.getHeight() / 2);
+                    aiTooltip.setX(x);
+                    aiTooltip.setY(y - 14);
+                }
+            });
+            aiTooltip.setOnShown(evt -> {
+                javafx.geometry.Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
+                if (b != null) {
+                    double x = b.getMaxX() - 4 + gap;
+                    double y = b.getMinY() + (b.getHeight() / 2) - (aiTooltip.getHeight() / 2);
+                    aiTooltip.setX(x);
+                    aiTooltip.setY(y);
+                }
+            });
+        }
+
 
         projectDropdown.setOnShowing(e -> {
             buildDropdownItems();
         });
     }
+
 
     /**
      * 渲染并更新左上角的“项目文件夹下拉框”。
