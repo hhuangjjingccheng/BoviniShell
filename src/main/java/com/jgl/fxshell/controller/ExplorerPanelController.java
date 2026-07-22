@@ -173,17 +173,51 @@ public class ExplorerPanelController {
                     if (config != null) {
                         java.util.List<String> folders = com.jgl.fxshell.config.AppConfigManager.loadConfig().getFolders();
                         String currentFolder = config.getFolderName() != null ? config.getFolderName() : com.jgl.fxshell.config.AppConstants.DEFAULT_FOLDER;
-                        javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>(
-                            currentFolder,
-                            folders
-                        );
+                        javafx.scene.control.Dialog<String> dialog = new javafx.scene.control.Dialog<>();
                         dialog.setTitle("移动会话");
                         dialog.setHeaderText(null);
-                        dialog.setContentText("请选择目标文件夹：");
                         
                         if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
                             dialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
                         }
+
+                        try {
+                            dialog.getDialogPane().getStylesheets().add(getClass().getResource("/css/main.css").toExternalForm());
+                        } catch (Exception ex) {
+                            // ignore
+                        }
+
+                        javafx.scene.control.ButtonType okButtonType = new javafx.scene.control.ButtonType("确定", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+                        dialog.getDialogPane().getButtonTypes().addAll(okButtonType, javafx.scene.control.ButtonType.CANCEL);
+
+                        javafx.scene.layout.HBox hbox = new javafx.scene.layout.HBox();
+                        hbox.setSpacing(10);
+                        hbox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                        javafx.scene.control.Label label = new javafx.scene.control.Label("请选择目标文件夹：");
+                        javafx.scene.control.ComboBox<String> comboBox = new javafx.scene.control.ComboBox<>();
+                        comboBox.getItems().addAll(folders);
+                        comboBox.setValue(currentFolder);
+                        comboBox.getStyleClass().add("flat-combo-box");
+                        comboBox.setPrefWidth(150);
+                        hbox.getChildren().addAll(label, comboBox);
+
+                        dialog.getDialogPane().setContent(hbox);
+
+                        javafx.scene.Node okButton = dialog.getDialogPane().lookupButton(okButtonType);
+                        if (okButton != null) {
+                            okButton.getStyleClass().addAll("flat-btn", "flat-btn-success");
+                        }
+                        javafx.scene.Node cancelBtnNode = dialog.getDialogPane().lookupButton(javafx.scene.control.ButtonType.CANCEL);
+                        if (cancelBtnNode != null) {
+                            cancelBtnNode.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
+                        }
+
+                        dialog.setResultConverter(dialogButton -> {
+                            if (dialogButton == okButtonType) {
+                                return comboBox.getValue();
+                            }
+                            return null;
+                        });
 
                         dialog.showAndWait().ifPresent(newFolder -> {
                             if (!newFolder.equals(currentFolder)) {
