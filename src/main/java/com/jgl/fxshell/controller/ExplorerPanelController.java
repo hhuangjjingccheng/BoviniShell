@@ -167,7 +167,35 @@ public class ExplorerPanelController {
                     }
                 });
                 
-                contextMenu.getItems().addAll(connectItem, editItem, renameItem);
+                MenuItem deleteItem = new MenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DELETE));
+                deleteItem.setOnAction(e -> {
+                    SessionConfig config = getItem();
+                    if (config != null) {
+                        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                        alert.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_TITLE));
+                        alert.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_HEADER));
+                        alert.setContentText(String.format(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_CONTENT), config.getName()));
+                        
+                        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
+                            alert.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
+                        }
+
+                        alert.showAndWait().ifPresent(response -> {
+                            if (response == javafx.scene.control.ButtonType.OK) {
+                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                sessions.removeIf(s -> s.getId() != null && s.getId().equals(config.getId()));
+                                SessionManager.saveSessions(sessions);
+                                com.jgl.fxshell.core.EventBusManager.post(
+                                    new com.jgl.fxshell.core.event.FolderSwitchedEvent(
+                                        config.getFolderName() != null ? config.getFolderName() : com.jgl.fxshell.config.AppConstants.DEFAULT_FOLDER
+                                    )
+                                );
+                            }
+                        });
+                    }
+                });
+                
+                contextMenu.getItems().addAll(connectItem, editItem, renameItem, new javafx.scene.control.SeparatorMenuItem(), deleteItem);
             }
 
             @Override

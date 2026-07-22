@@ -118,13 +118,18 @@ public class MainController {
     }
 
     public void refreshData() {
+        // 保持当前文件夹上下文，不强制切回默认文件夹
+        String currentFolder = AppConstants.DEFAULT_FOLDER;
+        if (terminalAreaController != null && terminalAreaController.getCurrentFolder() != null) {
+            currentFolder = terminalAreaController.getCurrentFolder();
+        }
         if (topBarController != null) {
-            topBarController.updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
+            topBarController.updateProjectDropdown(currentFolder);
         }
         if (folderTabBarController != null) {
-            folderTabBarController.updateTabs(AppConstants.DEFAULT_FOLDER);
+            folderTabBarController.updateTabs(currentFolder);
         }
-        EventBusManager.post(new FolderSwitchedEvent(AppConstants.DEFAULT_FOLDER));
+        EventBusManager.post(new FolderSwitchedEvent(currentFolder));
     }
 
     public void switchFolder(String folderName) {

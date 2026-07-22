@@ -32,6 +32,12 @@ public class ExceptionAlertUtils {
 
     private static void showDialogInternal(Throwable t) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
+        
+        // 关键：将主窗口设置为 Alert 的 Owner，确保报错弹窗始终居中显示在主窗口的正中心
+        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
+            alert.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
+        }
+
         alert.setTitle("System Error");
         if (t instanceof AppException) {
             alert.setHeaderText("Application Error");

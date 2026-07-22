@@ -40,6 +40,8 @@ public class NewSessionDialogController {
     @FXML private TextField portField;
     @FXML private TextField userField;
     @FXML private PasswordField passField;
+    @FXML private TextField passTextField;
+    @FXML private Button togglePassBtn;
 
     @FXML private ComboBox<KeyConfig> keyDropdown;
     @FXML private TextField keyField;
@@ -90,6 +92,31 @@ public class NewSessionDialogController {
         authTypePasswordBtn.setSelected(true);
         
         passField.disableProperty().bind(authTypeKeyBtn.selectedProperty());
+        passTextField.disableProperty().bind(authTypeKeyBtn.selectedProperty());
+        
+        // 密码可见性切换逻辑
+        passTextField.managedProperty().bind(passTextField.visibleProperty());
+        passField.managedProperty().bind(passField.visibleProperty());
+        passTextField.textProperty().bindBidirectional(passField.textProperty());
+        
+        final boolean[] isPassVisible = {false};
+        com.jgl.fxshell.ui.icon.SvgIconData eyeCloseIcon = com.jgl.fxshell.utils.SvgUtils.parseSvg("/icon/eye-close.svg");
+        com.jgl.fxshell.ui.icon.SvgIconData eyeOpenIcon = com.jgl.fxshell.utils.SvgUtils.parseSvg("/icon/eye.svg");
+        togglePassBtn.setGraphic(com.jgl.fxshell.utils.SvgUtils.createSvgIconNode(eyeCloseIcon, "#666666", 16.0));
+        
+        togglePassBtn.setOnAction(e -> {
+            isPassVisible[0] = !isPassVisible[0];
+            if (isPassVisible[0]) {
+                passField.setVisible(false);
+                passTextField.setVisible(true);
+                togglePassBtn.setGraphic(com.jgl.fxshell.utils.SvgUtils.createSvgIconNode(eyeOpenIcon, "#666666", 16.0));
+            } else {
+                passTextField.setVisible(false);
+                passField.setVisible(true);
+                togglePassBtn.setGraphic(com.jgl.fxshell.utils.SvgUtils.createSvgIconNode(eyeCloseIcon, "#666666", 16.0));
+            }
+        });
+
         keyDropdown.disableProperty().bind(authTypePasswordBtn.selectedProperty());
         keyField.disableProperty().bind(authTypePasswordBtn.selectedProperty());
         browseBtn.disableProperty().bind(authTypePasswordBtn.selectedProperty());

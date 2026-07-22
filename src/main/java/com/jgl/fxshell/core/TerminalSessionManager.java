@@ -226,7 +226,7 @@ public class TerminalSessionManager {
         
         closeItem.setOnAction(e -> {
             terminalTabPane.getTabs().remove(tab);
-            Event.fireEvent(tab, new Event(Tab.CLOSED_EVENT));
+            fireTabClosedEvent(tab);
         });
         
         closeOtherItem.setOnAction(e -> {
@@ -234,7 +234,7 @@ public class TerminalSessionManager {
             for (Tab t : folderTabs) {
                 if (t != tab) {
                     terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                    fireTabClosedEvent(t);
                 }
             }
         });
@@ -243,7 +243,7 @@ public class TerminalSessionManager {
             List<Tab> folderTabs = new ArrayList<>(model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>()));
             for (Tab t : folderTabs) {
                 terminalTabPane.getTabs().remove(t);
-                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                fireTabClosedEvent(t);
             }
         });
         
@@ -254,7 +254,7 @@ public class TerminalSessionManager {
                 List<Tab> toClose = new ArrayList<>(folderTabs.subList(0, index));
                 for (Tab t : toClose) {
                     terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                    fireTabClosedEvent(t);
                 }
             }
         });
@@ -266,7 +266,7 @@ public class TerminalSessionManager {
                 List<Tab> toClose = new ArrayList<>(folderTabs.subList(index + 1, folderTabs.size()));
                 for (Tab t : toClose) {
                     terminalTabPane.getTabs().remove(t);
-                    Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+                    fireTabClosedEvent(t);
                 }
             }
         });
@@ -284,5 +284,13 @@ public class TerminalSessionManager {
             closeRightItem
         );
         tab.setContextMenu(contextMenu);
+    }
+
+    private void fireTabClosedEvent(Tab t) {
+        if (t.getOnClosed() != null) {
+            t.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
+        } else {
+            Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+        }
     }
 }

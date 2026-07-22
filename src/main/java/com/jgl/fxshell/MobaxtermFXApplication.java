@@ -40,12 +40,19 @@ public class MobaxtermFXApplication extends Application {
     private static final Logger log = LoggerFactory.getLogger(MobaxtermFXApplication.class);
 
     
+    private static Stage primaryStage;
+
+    public static Stage getPrimaryStage() {
+        return primaryStage;
+    }
+
     /**
      * JavaFX 生命周期的入口点
      * @param stage JavaFX 中的主舞台（主窗口）
      */
     @Override
     public void start(Stage stage) throws IOException {
+        primaryStage = stage;
         try {
             Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
             
