@@ -177,10 +177,10 @@
     -fx-background-color: #000000;
     -fx-stroke: #000000;
 }
-/* 选中状态下展开箭头反白 */
+/* 选中状态下展开箭头为蓝色 (#3b88d8) */
 .tree-cell:selected .tree-disclosure-node .arrow {
-    -fx-background-color: -fx-selection-text;
-    -fx-stroke: -fx-selection-text;
+    -fx-background-color: #3b88d8;
+    -fx-stroke: #3b88d8;
 }
 
 /* 公共工具类：四角圆润 */
