@@ -318,7 +318,7 @@ public class ExplorerPanelController {
                             dNode.setVisible(true);
                             dNode.setManaged(true);
                         }
-                        setStyle(""); // 恢复默认样式
+                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: #dcdcdc; -fx-border-style: solid; -fx-padding: 4 5 4 5;"); // 添加下方分割线并重置边距
                         setText(item.getName());
                         
                         ContextMenu folderMenu = new ContextMenu();
