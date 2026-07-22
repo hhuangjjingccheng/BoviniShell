@@ -158,6 +158,10 @@ public class TerminalAreaController {
         });
     }
     
+    public com.jgl.fxshell.core.TerminalSessionManager getTerminalSessionManager() {
+        return this.sessionManager;
+    }
+
     public void init(MainController mainController) {
         this.mainController = mainController;
         this.tabManager = new com.jgl.fxshell.core.TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);

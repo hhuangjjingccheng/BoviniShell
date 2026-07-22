@@ -167,6 +167,44 @@ public class ExplorerPanelController {
                     }
                 });
                 
+                MenuItem moveItem = new MenuItem("移动");
+                moveItem.setOnAction(e -> {
+                    SessionConfig config = getItem();
+                    if (config != null) {
+                        java.util.List<String> folders = com.jgl.fxshell.config.AppConfigManager.loadConfig().getFolders();
+                        String currentFolder = config.getFolderName() != null ? config.getFolderName() : com.jgl.fxshell.config.AppConstants.DEFAULT_FOLDER;
+                        javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>(
+                            currentFolder,
+                            folders
+                        );
+                        dialog.setTitle("移动会话");
+                        dialog.setHeaderText(null);
+                        dialog.setContentText("请选择目标文件夹：");
+                        
+                        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
+                            dialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
+                        }
+
+                        dialog.showAndWait().ifPresent(newFolder -> {
+                            if (!newFolder.equals(currentFolder)) {
+                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                for (int i = 0; i < sessions.size(); i++) {
+                                    if (sessions.get(i).getId() != null && sessions.get(i).getId().equals(config.getId())) {
+                                        sessions.get(i).setFolderName(newFolder);
+                                        break;
+                                    }
+                                }
+                                SessionManager.saveSessions(sessions);
+                                config.setFolderName(newFolder); // update current instance
+                                
+                                com.jgl.fxshell.core.EventBusManager.post(
+                                    new com.jgl.fxshell.core.event.FolderSwitchedEvent(currentFolder)
+                                );
+                            }
+                        });
+                    }
+                });
+                
                 MenuItem deleteItem = new MenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DELETE));
                 deleteItem.setOnAction(e -> {
                     SessionConfig config = getItem();
@@ -195,7 +233,7 @@ public class ExplorerPanelController {
                     }
                 });
                 
-                contextMenu.getItems().addAll(connectItem, editItem, renameItem, new javafx.scene.control.SeparatorMenuItem(), deleteItem);
+                contextMenu.getItems().addAll(connectItem, editItem, renameItem, moveItem, new javafx.scene.control.SeparatorMenuItem(), deleteItem);
             }
 
             @Override

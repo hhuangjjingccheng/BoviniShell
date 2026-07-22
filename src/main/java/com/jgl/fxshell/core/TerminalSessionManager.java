@@ -59,6 +59,10 @@ public class TerminalSessionManager {
             }
         }
     }
+    
+    public boolean hasActiveSessions(String folderName) {
+        return model.getFolderTabsMap().containsKey(folderName) && !model.getFolderTabsMap().get(folderName).isEmpty();
+    }
 
     public void switchFolder(String folderName) {
         model.setSwitchingFolder(true);
