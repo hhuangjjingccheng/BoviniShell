@@ -166,6 +166,7 @@ public class TerminalAreaController {
         this.mainController = mainController;
         this.tabManager = new com.jgl.fxshell.core.TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);
         this.sessionManager = new com.jgl.fxshell.core.TerminalSessionManager(model, terminalTabPane, mainController);
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
         EventBusManager.subscribe(CheckSessionEvent.class, this::onCheckSession);
         EventBusManager.subscribe(SendCommandEvent.class, this::onSendCommand);
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
@@ -993,5 +994,10 @@ public class TerminalAreaController {
         return java.nio.file.Paths.get(dir.getAbsolutePath(), "history.txt");
     }
 
+    private void onCloseSessionTerminals(com.jgl.fxshell.core.event.CloseSessionTerminalsEvent event) {
+        if (sessionManager != null) {
+            sessionManager.closeSessionTerminals(event.getSessionName());
+        }
+    }
 
 }

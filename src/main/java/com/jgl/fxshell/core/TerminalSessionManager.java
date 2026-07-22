@@ -60,6 +60,25 @@ public class TerminalSessionManager {
         }
     }
     
+    public void closeSessionTerminals(String sessionName) {
+        List<Tab> tabsToClose = new ArrayList<>();
+        for (List<Tab> folderTabs : model.getFolderTabsMap().values()) {
+            for (Tab t : folderTabs) {
+                if (sessionName.equals(t.getProperties().get("serverName"))) {
+                    tabsToClose.add(t);
+                }
+            }
+        }
+        for (Tab t : tabsToClose) {
+            terminalTabPane.getTabs().remove(t);
+            if (t.getOnClosed() != null) {
+                t.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
+            } else {
+                Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
+            }
+        }
+    }
+    
     public boolean hasActiveSessions(String folderName) {
         return model.getFolderTabsMap().containsKey(folderName) && !model.getFolderTabsMap().get(folderName).isEmpty();
     }

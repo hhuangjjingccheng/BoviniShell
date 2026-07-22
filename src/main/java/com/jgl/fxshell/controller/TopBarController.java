@@ -245,16 +245,6 @@ public class TopBarController {
 
                     deleteItem.setOnAction(deleteEvent -> {
                         projectDropdown.hide(); // 弹出对话框前先隐藏菜单
-                        
-                        if (mainController != null && mainController.getFolderTabBarController() != null &&
-                            mainController.getFolderTabBarController().getActiveFolders().contains(folder)) {
-                            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING);
-                            alert.setTitle("无法删除");
-                            alert.setHeaderText(null);
-                            alert.setContentText("文件夹已打开，请关闭后删除！");
-                            alert.showAndWait();
-                            return;
-                        }
 
                         javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
                         alert.setTitle("删除文件夹");

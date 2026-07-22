@@ -220,6 +220,9 @@ public class ExplorerPanelController {
 
                         alert.showAndWait().ifPresent(response -> {
                             if (response == javafx.scene.control.ButtonType.OK) {
+                                com.jgl.fxshell.core.EventBusManager.post(
+                                    new com.jgl.fxshell.core.event.CloseSessionTerminalsEvent(config.getName())
+                                );
                                 java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
                                 sessions.removeIf(s -> s.getId() != null && s.getId().equals(config.getId()));
                                 SessionManager.saveSessions(sessions);
