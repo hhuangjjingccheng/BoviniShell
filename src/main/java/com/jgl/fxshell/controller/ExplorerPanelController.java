@@ -83,6 +83,14 @@ public class ExplorerPanelController {
         
         initSftpButtons();
         
+        ContextMenu emptySpaceMenu = new ContextMenu();
+        MenuItem newSessionItem = new MenuItem(com.jgl.fxshell.utils.I18nUtils.getString(com.jgl.fxshell.config.I18nKeys.TOPBAR_NEW_SESSION));
+        newSessionItem.setOnAction(e -> {
+            com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.OpenNewSessionDialogEvent());
+        });
+        emptySpaceMenu.getItems().add(newSessionItem);
+        sessionTreeView.setContextMenu(emptySpaceMenu);
+        
         // 自定义 CellFactory 以显示图标、会话名称和悬浮编辑按钮
         sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {
             private final HBox hbox = new HBox();

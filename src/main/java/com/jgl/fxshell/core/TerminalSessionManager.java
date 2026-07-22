@@ -119,9 +119,56 @@ public class TerminalSessionManager {
         SshService sshService = new SshService();
         tab.getProperties().put("sshService", sshService);
         
+        tab.setOnClosed(e -> {
+            try {
+                JediTerminalWidget widget = (JediTerminalWidget) tab.getProperties().get("terminalWidget");
+                if (widget != null) {
+                    widget.close();
+                }
+                
+                SftpBrowserWidget sftpBrowser = (SftpBrowserWidget) tab.getProperties().get("sftpBrowser");
+                if (sftpBrowser != null) {
+                    sftpBrowser.shutdown();
+                    
+                    List<Tab> tabsToClose = new ArrayList<>();
+                    for (List<Tab> folderTabsList : model.getFolderTabsMap().values()) {
+                        for (Tab t2 : folderTabsList) {
+                            if (AppConstants.TAB_TYPE_EDITOR.equals(t2.getProperties().get("tabType")) && 
+                                sftpBrowser.equals(t2.getProperties().get("sftpBrowser"))) {
+                                tabsToClose.add(t2);
+                            }
+                        }
+                    }
+                    
+                    for (Tab t2 : tabsToClose) {
+                        terminalTabPane.getTabs().remove(t2);
+                        removeTabFromFolder(folderName, t2);
+                    }
+                }
+                
+                if (sshService != null) {
+                    sshService.disconnect();
+                }
+                
+                String configName = config.getName();
+                if (model.getSessionCounts().containsKey(configName)) {
+                    int newCount = model.getSessionCounts().get(configName) - 1;
+                    if (newCount <= 0) {
+                        model.getSessionCounts().remove(configName);
+                    } else {
+                        model.getSessionCounts().put(configName, newCount);
+                    }
+                }
+            } catch (Exception ex) {
+                log.error("Error during tab cleanup", ex);
+            } finally {
+                removeTabFromFolder(folderName, tab);
+            }
+        });
+
         try {
             if (!sshService.connect(config)) {
-                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
+                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
                 addTabToFolder(folderName, tab);
                 return;
             }
@@ -134,14 +181,23 @@ public class TerminalSessionManager {
         }
 
         JediTerminalWidget terminal = new JediTerminalWidget(config, sshService);
+        tab.getProperties().put("terminalWidget", terminal);
+        
         SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
+        tab.getProperties().put("sftpBrowser", sftpBrowser);
         
         sftpBrowser.setEditCallback((filename, content, saveFn) -> {
             Tab editorTab = com.jgl.fxshell.core.TerminalEditorFactory.createEditorTab(
                 config.getName(), filename, content, sftpBrowser, sshService, saveFn,
                 () -> {}
             );
-            editorTab.setOnClosed(e -> removeTabFromFolder(model.getCurrentFolder(), editorTab));
+            editorTab.setOnClosed(ev -> {
+                try {
+                    // In case we add more cleanup here in the future
+                } finally {
+                    removeTabFromFolder(model.getCurrentFolder(), editorTab);
+                }
+            });
             addTabToFolder(model.getCurrentFolder(), editorTab);
         });
         
@@ -151,43 +207,10 @@ public class TerminalSessionManager {
             com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class).showToolWindow("Explorer");
         };
         tab.getProperties().put("onDoubleClick", onDoubleClick);
-        tab.getProperties().put("sftpBrowser", sftpBrowser);
         
         EventBusManager.post(new MountSftpEvent(sftpBrowser));
         
         tab.setContent(terminal);
-        
-        tab.setOnClosed(e -> {
-            terminal.close();
-            sftpBrowser.shutdown(); 
-            
-            List<Tab> tabsToClose = new ArrayList<>();
-            for (List<Tab> folderTabs : model.getFolderTabsMap().values()) {
-                for (Tab t : folderTabs) {
-                    if (AppConstants.TAB_TYPE_EDITOR.equals(t.getProperties().get("tabType")) && 
-                        sftpBrowser.equals(t.getProperties().get("sftpBrowser"))) {
-                        tabsToClose.add(t);
-                    }
-                }
-            }
-            
-            for (Tab t : tabsToClose) {
-                terminalTabPane.getTabs().remove(t);
-                removeTabFromFolder(folderName, t);
-            }
-            
-            String configName = config.getName();
-            if (model.getSessionCounts().containsKey(configName)) {
-                int newCount = model.getSessionCounts().get(configName) - 1;
-                if (newCount <= 0) {
-                    model.getSessionCounts().remove(configName);
-                } else {
-                    model.getSessionCounts().put(configName, newCount);
-                }
-            }
-            
-            removeTabFromFolder(folderName, tab);
-        });
         
         addTabToFolder(folderName, tab);
     }
@@ -310,10 +333,6 @@ public class TerminalSessionManager {
     }
 
     private void fireTabClosedEvent(Tab t) {
-        if (t.getOnClosed() != null) {
-            t.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
-        } else {
-            Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
-        }
+        Event.fireEvent(t, new Event(Tab.CLOSED_EVENT));
     }
 }

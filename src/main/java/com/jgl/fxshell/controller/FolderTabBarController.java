@@ -98,6 +98,9 @@ public class FolderTabBarController {
     public void removeActiveFolder(String folderName) {
         if (activeFolders.contains(folderName)) {
             activeFolders.remove(folderName);
+            if (activeFolders.isEmpty()) {
+                activeFolders.add(AppConstants.DEFAULT_FOLDER);
+            }
             rebuildTabs();
         }
     }

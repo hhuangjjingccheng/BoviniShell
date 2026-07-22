@@ -69,6 +69,7 @@ public class MainController {
     @FXML
     public void initialize() {
         EventBusManager.subscribe(EditSessionEvent.class, this::onEditSession);
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.OpenNewSessionDialogEvent.class, this::onOpenNewSessionDialog);
         sidebarToggleGroup = new ToggleGroup();
         
         // 从 AppContext 初始化 ToolWindowManager
@@ -146,6 +147,9 @@ public class MainController {
     }
 
     public void closeFolderIfEmpty(String folderName) {
+        if (folderTabBarController != null) {
+            folderTabBarController.removeActiveFolder(folderName);
+        }
     }
 
     public void openSession(SessionConfig config) {
@@ -229,6 +233,41 @@ public class MainController {
             }
         } catch (IOException e) {
             log.error("Error occurred in MainController", e);
+        }
+    }
+    public void onOpenNewSessionDialog(com.jgl.fxshell.core.event.OpenNewSessionDialogEvent event) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));
+            VBox page = loader.load();
+            
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.WINDOW_MODAL);
+            if (topBar.getScene() != null && topBar.getScene().getWindow() != null) {
+                dialogStage.initOwner(topBar.getScene().getWindow());
+            }
+            
+            Scene scene = new Scene(page);
+            ThemeUtils.applyCurrentTheme(scene);
+            dialogStage.setScene(scene);
+            
+            NewSessionDialogController controller = loader.getController();
+            String defaultFolder = AppConstants.DEFAULT_FOLDER;
+            if (terminalAreaController != null) {
+                defaultFolder = terminalAreaController.getCurrentFolder();
+            }
+            controller.setDialogStage(dialogStage, I18nUtils.getBundle(), defaultFolder);
+            
+            dialogStage.showAndWait();
+            
+            SessionConfig result = controller.getResult();
+            if (result != null) {
+                List<SessionConfig> sessions = SessionManager.loadSessions();
+                sessions.add(result);
+                SessionManager.saveSessions(sessions);
+                refreshData();
+            }
+        } catch (IOException e) {
+            log.error("Exception occurred: ", e);
         }
     }
 }

@@ -289,41 +289,7 @@ public class TopBarController {
      */
     @FXML
     protected void onNewSessionClick() {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));
-            VBox page = loader.load();
-            
-            Stage dialogStage = new Stage();
-            dialogStage.initModality(Modality.WINDOW_MODAL);
-            if (projectDropdown.getScene() != null && projectDropdown.getScene().getWindow() != null) {
-                dialogStage.initOwner(projectDropdown.getScene().getWindow());
-            }
-            
-            Scene scene = new Scene(page);
-            ThemeUtils.applyCurrentTheme(scene);
-            dialogStage.setScene(scene);
-            
-            NewSessionDialogController controller = loader.getController();
-            String defaultFolder = AppConstants.DEFAULT_FOLDER;
-            if (mainController != null && mainController.getTerminalAreaController() != null) {
-                defaultFolder = mainController.getTerminalAreaController().getCurrentFolder();
-            }
-            controller.setDialogStage(dialogStage, I18nUtils.getBundle(), defaultFolder);
-            
-            dialogStage.showAndWait();
-            
-            SessionConfig result = controller.getResult();
-            if (result != null) {
-                List<SessionConfig> sessions = SessionManager.loadSessions();
-                sessions.add(result);
-                SessionManager.saveSessions(sessions);
-                if (mainController != null) {
-                    mainController.refreshData();
-                }
-            }
-        } catch (IOException e) {
-            log.error("Exception occurred: ", e);
-        }
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.OpenNewSessionDialogEvent());
     }
 
     /**
