@@ -147,9 +147,6 @@ public class MainController {
     }
 
     public void closeFolderIfEmpty(String folderName) {
-        if (folderTabBarController != null) {
-            folderTabBarController.removeActiveFolder(folderName);
-        }
     }
 
     public void openSession(SessionConfig config) {
