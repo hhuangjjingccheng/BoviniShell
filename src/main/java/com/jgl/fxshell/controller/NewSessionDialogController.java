@@ -24,7 +24,6 @@ public class NewSessionDialogController {
     @FXML private Label passLabel;
     @FXML private Label keyLabel;
     
-    @FXML private Label hostRegionLabel;
     @FXML private Label authRegionLabel;
     @FXML private Label authMethodLabel;
     @FXML private RadioButton authTypePasswordBtn;
@@ -205,7 +204,6 @@ public class NewSessionDialogController {
             passLabel.setText(bundle.getString("index.dialog.label.password"));
             keyLabel.setText(bundle.getString("index.dialog.label.private_key"));
             
-            hostRegionLabel.setText(bundle.getString("index.dialog.region.host"));
             authRegionLabel.setText(bundle.getString("index.dialog.region.auth"));
             authMethodLabel.setText(bundle.getString("index.dialog.label.auth_method"));
             authTypePasswordBtn.setText(bundle.getString("index.dialog.auth.password"));
