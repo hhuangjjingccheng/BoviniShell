@@ -49,6 +49,9 @@ public class NewSessionDialogController {
 
     @FXML private Button cancelBtn;
     @FXML private Button saveBtn;
+    
+    @FXML private Label testResultLabel;
+    @FXML private Button testConnBtn;
 
     /**
      * 表示 dialogStage 的字段。
@@ -307,11 +310,7 @@ public class NewSessionDialogController {
         return result;
     }
 
-    /**
-     * 处理点击保存按钮的逻辑，封装输入的会话信息并关闭弹窗。
-     */
-    @FXML
-    private void handleSave() {
+    private SessionConfig buildConfigFromInput() {
         SessionConfig config = new SessionConfig();
         if (editingSessionId != null) {
             config.setId(editingSessionId);
@@ -334,7 +333,58 @@ public class NewSessionDialogController {
                 config.setPrivateKeyPath(keyField.getText());
             }
         }
-        this.result = config;
+        return config;
+    }
+
+    @FXML
+    private void handleTestConnection() {
+        SessionConfig config = buildConfigFromInput();
+        if (config.getHost() == null || config.getHost().trim().isEmpty() || config.getUsername() == null || config.getUsername().trim().isEmpty()) {
+            testResultLabel.setText("请输入主机和用户名");
+            testResultLabel.setTextFill(javafx.scene.paint.Color.RED);
+            return;
+        }
+        
+        testConnBtn.setDisable(true);
+        testResultLabel.setText("连接中...");
+        testResultLabel.setTextFill(javafx.scene.paint.Color.GRAY);
+        
+        new Thread(() -> {
+            boolean success = false;
+            String errorMsg = null;
+            com.jgl.fxshell.ssh.SshService sshService = new com.jgl.fxshell.ssh.SshService();
+            try {
+                success = sshService.connect(config);
+            } catch (Exception e) {
+                errorMsg = e.getMessage();
+            } finally {
+                if (success) {
+                    sshService.disconnect();
+                }
+            }
+            
+            final boolean finalSuccess = success;
+            final String finalErrorMsg = errorMsg;
+            
+            javafx.application.Platform.runLater(() -> {
+                testConnBtn.setDisable(false);
+                if (finalSuccess) {
+                    testResultLabel.setText("连接成功");
+                    testResultLabel.setTextFill(javafx.scene.paint.Color.GREEN);
+                } else {
+                    testResultLabel.setText("连接失败: " + (finalErrorMsg != null ? finalErrorMsg : "认证失败"));
+                    testResultLabel.setTextFill(javafx.scene.paint.Color.RED);
+                }
+            });
+        }).start();
+    }
+
+    /**
+     * 处理点击保存按钮的逻辑，封装输入的会话信息并关闭弹窗。
+     */
+    @FXML
+    private void handleSave() {
+        this.result = buildConfigFromInput();
         dialogStage.close();
     }
 
