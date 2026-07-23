@@ -429,6 +429,7 @@
     -fx-border-radius: 6;
     -fx-padding: 6 15;
     -fx-font-size: 13px;
+    -fx-alignment: center;
     -fx-cursor: hand;
     -fx-effect: none;
 }
@@ -465,17 +466,44 @@
 
 /* 成功按钮 (绿色) */
 .flat-btn-success {
-    -fx-background-color: #5cb85c;
+    -fx-background-color: #27c24c;
     -fx-border-color: transparent;
     -fx-border-width: 1;
     -fx-text-fill: #ffffff;
     -fx-font-weight: bold;
 }
 .flat-btn-success:hover {
-    -fx-background-color: #4cae4c;
+    -fx-background-color: #24b346;
 }
 .flat-btn-success:pressed {
-    -fx-background-color: #449d44;
+    -fx-background-color: #20a03e;
+}
+
+/* 异常堆栈信息面板特定样式（彻底去除内阴影和顶部灰线） */
+.exception-stacktrace-area {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 6;
+}
+.exception-stacktrace-area .scroll-pane,
+.exception-stacktrace-area .scroll-pane .viewport,
+.exception-stacktrace-area .scroll-pane .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* 对话框按钮栏 Flat 样式重写 */
+.dialog-pane .button-bar .button {
+    -fx-background-insets: 0;
+    -fx-effect: none;
+}
+.dialog-pane .button-bar > .container {
+    -fx-spacing: 10px;
 }
 /* ========================================================================= */
 /* 统一 Tooltip 样式 (IDE风格) */

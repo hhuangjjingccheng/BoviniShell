@@ -35,7 +35,7 @@
                 <Insets top="10" right="10" bottom="10" left="10"/>
             </padding>
             <Label text="详细错误堆栈信息 (Stack Trace):" style="-fx-font-weight: bold;"/>
-            <TextArea fx:id="stackTraceArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS" prefHeight="220" style="-fx-font-family: 'Consolas', 'Monospaced', monospace; -fx-font-size: 11px;"/>
+            <TextArea fx:id="stackTraceArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS" prefHeight="220" styleClass="bordered-text-area, exception-stacktrace-area" style="-fx-font-family: 'Consolas', 'Monospaced', monospace; -fx-font-size: 11px;"/>
         </VBox>
     </expandableContent>
 </DialogPane>

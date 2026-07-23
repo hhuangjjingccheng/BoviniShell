@@ -62,9 +62,34 @@ public class ExceptionAlertUtils {
             ExceptionDialogController controller = loader.getController();
             controller.setException(baseEx);
 
-            fxmlDialogPane.getButtonTypes().addAll(ButtonType.OK);
+            ButtonType sendButtonType = new ButtonType("发送日志", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+            ButtonType closeButtonType = new ButtonType("关闭", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+            fxmlDialogPane.getButtonTypes().setAll(sendButtonType, closeButtonType);
+
             fxmlDialogPane.setHeaderText(alert.getHeaderText());
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(fxmlDialogPane);
             alert.setDialogPane(fxmlDialogPane);
+
+            javafx.scene.control.Button sendBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(sendButtonType);
+            javafx.scene.control.Button closeBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(closeButtonType);
+
+            if (sendBtn != null) {
+                sendBtn.setText("发送日志");
+                sendBtn.getStyleClass().removeAll("button");
+                sendBtn.getStyleClass().addAll("flat-btn", "flat-btn-success");
+                sendBtn.setMinWidth(95);
+                sendBtn.setPrefWidth(95);
+                // 暂时不做功能：点击时消耗事件不关闭弹窗
+                sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, javafx.event.Event::consume);
+            }
+
+            if (closeBtn != null) {
+                closeBtn.setText("关 闭");
+                closeBtn.getStyleClass().removeAll("button");
+                closeBtn.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
+                closeBtn.setMinWidth(80);
+                closeBtn.setPrefWidth(80);
+            }
 
         } catch (IOException e) {
             log.error("Failed to load exception-dialog.fxml", e);
