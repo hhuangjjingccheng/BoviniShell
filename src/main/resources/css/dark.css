@@ -47,17 +47,22 @@
     -fx-border-color: #393b40;
 }
 
-/* 顶部/侧边工具栏与面包屑 */
+/* 顶部/侧边工具栏与面包屑及标签页 ScrollPane 容器 */
 .top-bar-container,
-.folder-tab-bar,
+.folder-tab-scroll,
+.folder-tab-scroll > .viewport,
+.folder-tab-container,
+.terminal-tab-scroll,
+.terminal-tab-scroll > .viewport,
+.terminal-tab-container,
 .far-left-bar,
 .far-right-bar,
 .sidebar-panel,
 .status-bar,
 #breadcrumbScroll {
-    -fx-background-color: #2b2d30;
-    -fx-background: #2b2d30;
-    -fx-border-color: #393b40;
+    -fx-background-color: #2b2d30 !important;
+    -fx-background: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
 }
 #breadcrumbScroll .label,
 .status-bar .label {
@@ -147,6 +152,32 @@
 .project-dropdown:showing > .arrow-button > .arrow,
 .project-dropdown:pressed > .arrow-button > .arrow {
     -fx-background-color: #a9b7c6 !important;
+}
+
+/* 顶部文件夹与终端标签页 (Folder Tab & Terminal Tab Button) 深色模式高亮适配 */
+.custom-tab-button,
+.folder-tab-btn {
+    -fx-text-fill: #868a91 !important;
+}
+
+.custom-tab-button:hover,
+.folder-tab-btn:hover {
+    -fx-background-color: #35373c !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+.custom-tab-button:selected,
+.folder-tab-btn:selected {
+    -fx-background-color: #35373c !important;
+    -fx-border-color: #393b40 !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 4, 0, 0, 1) !important;
+}
+
+.custom-tab-button:selected .label,
+.folder-tab-btn:selected .label,
+.custom-tab-button:selected .tab-number-label {
+    -fx-text-fill: #ffffff !important;
 }
 
 /* ========================================================================= */
@@ -382,4 +413,46 @@
 /* 进度条轨道 */
 .progress-bar > .track {
     -fx-background-color: #393b40 !important;
+}
+
+/* 1. 资源管理器树节点 (TreeView Cell) 深色选中与悬停白线修复 */
+.tree-cell,
+.tree-cell:filled {
+    -fx-background-color: transparent !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+.tree-cell:filled:hover {
+    -fx-background-color: #35373c !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.tree-cell:filled:selected,
+.tree-cell:filled:focused:selected,
+.tree-view:focused .tree-cell:filled:selected,
+.tree-view:focused .tree-cell:filled:focused:selected {
+    -fx-background-color: #264978 !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+/* 2. 终端底部浮动命令输入框 (terminalBottomBar, searchOverlay, historyOverlay) 深色模式适配 */
+.terminal-bottom-bar,
+.search-overlay,
+.history-overlay {
+    -fx-background-color: rgba(43, 45, 48, 0.95) !important;
+    -fx-border-color: #393b40 !important;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.5), 15, 0, 0, 5) !important;
+}
+
+#commandInputField,
+.history-search-field {
+    -fx-background-color: #1e1f22 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-prompt-text-fill: #868a91 !important;
+}
+
+#commandInputField:focused,
+.history-search-field:focused {
+    -fx-border-color: #3574f0 !important;
 }

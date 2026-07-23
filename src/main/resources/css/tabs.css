@@ -172,7 +172,7 @@
 
 /* 文件夹标签按钮选中样式 */
 .folder-tab-btn:selected {
-    -fx-background-color: #ffffff;
-    -fx-text-fill: #1d1d1f;
+    -fx-background-color: -fx-control-inner-background;
+    -fx-text-fill: -fx-color-text-default;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 1);
 }

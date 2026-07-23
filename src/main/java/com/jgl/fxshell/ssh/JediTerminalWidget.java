@@ -209,6 +209,7 @@ public class JediTerminalWidget extends StackPane {
     private void createAndSetSwingContent() {
         SwingUtilities.invokeLater(() -> {
             // 创建 JediTerm 核心 UI 组件
+            boolean isDarkTheme = com.jgl.fxshell.config.AppConstants.THEME_DARK.equalsIgnoreCase(com.jgl.fxshell.utils.ThemeUtils.getEffectiveTheme());
             jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider() {
                 @Override
                 public java.awt.Font getTerminalFont() {
@@ -217,8 +218,20 @@ public class JediTerminalWidget extends StackPane {
                     return new java.awt.Font(fontName, java.awt.Font.PLAIN, (int) getTerminalFontSize());
                 }
                 
+                @Override
                 public float getTerminalFontSize() {
                     return 14f;
+                }
+
+                @Override
+                public com.jediterm.terminal.TextStyle getDefaultStyle() {
+                    if (isDarkTheme) {
+                        return new com.jediterm.terminal.TextStyle(
+                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
+                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(30, 31, 34))
+                        );
+                    }
+                    return super.getDefaultStyle();
                 }
             }) {
                 @Override
@@ -302,7 +315,7 @@ public class JediTerminalWidget extends StackPane {
         } catch (Exception e) {
             // ignore
         }
-        java.awt.Color bgColor = isDark ? new java.awt.Color(43, 43, 43) : java.awt.Color.WHITE;
+        java.awt.Color bgColor = isDark ? new java.awt.Color(30, 31, 34) : java.awt.Color.WHITE;
         
         if (c instanceof JScrollBar) {
             JScrollBar sb = (JScrollBar) c;
