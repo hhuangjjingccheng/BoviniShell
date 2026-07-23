@@ -70,6 +70,11 @@ public class ExceptionAlertUtils {
             com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(fxmlDialogPane);
             alert.setDialogPane(fxmlDialogPane);
 
+            javafx.scene.control.ButtonBar buttonBar = (javafx.scene.control.ButtonBar) fxmlDialogPane.lookup(".button-bar");
+            if (buttonBar != null) {
+                buttonBar.setButtonMinWidth(0);
+            }
+
             javafx.scene.control.Button sendBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(sendButtonType);
             javafx.scene.control.Button closeBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(closeButtonType);
 
@@ -77,8 +82,7 @@ public class ExceptionAlertUtils {
                 sendBtn.setText("发送日志");
                 sendBtn.getStyleClass().removeAll("button");
                 sendBtn.getStyleClass().addAll("flat-btn", "flat-btn-success");
-                sendBtn.setMinWidth(95);
-                sendBtn.setPrefWidth(95);
+                sendBtn.setStyle("-fx-padding: 6 16; -fx-min-width: 90px; -fx-pref-width: 90px;");
                 // 暂时不做功能：点击时消耗事件不关闭弹窗
                 sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, javafx.event.Event::consume);
             }
@@ -87,8 +91,7 @@ public class ExceptionAlertUtils {
                 closeBtn.setText("关 闭");
                 closeBtn.getStyleClass().removeAll("button");
                 closeBtn.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
-                closeBtn.setMinWidth(80);
-                closeBtn.setPrefWidth(80);
+                closeBtn.setStyle("-fx-padding: 6 8; -fx-min-width: 52px; -fx-pref-width: 52px; -fx-max-width: 52px;");
             }
 
         } catch (IOException e) {

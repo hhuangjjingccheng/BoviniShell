@@ -498,6 +498,9 @@
 }
 
 /* 对话框按钮栏 Flat 样式重写 */
+.dialog-pane .button-bar {
+    -fx-button-min-width: 0px;
+}
 .dialog-pane .button-bar .button {
     -fx-background-insets: 0;
     -fx-effect: none;
