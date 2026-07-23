@@ -108,15 +108,10 @@
     -fx-border-color: transparent;
 }
 
-/* 修复 Mac 上的 TableView 头部过度滚动的白色间隙，以匹配原生头部样式 */
+/* 统一 TableView 头部透明底色与扁平化过渡 */
 .table-view .column-header-background {
-    -fx-background-color: -fx-box-border, -fx-inner-border, -fx-body-color;
-    -fx-background-insets: 0, 0 0 1 0, 1 0 2 0;
-}
-
-/* 确保首列标题（'名称'）具有左边框，以便像其他标题一样形成闭合框 */
-.table-view .column-header#nameCol {
-    -fx-background-insets: 0, 0 1 1 1, 1 2 2 2;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
 }
 
 /* 强制填充文本，因为透明内部背景会破坏颜色派生 */

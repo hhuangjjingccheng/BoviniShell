@@ -23,7 +23,7 @@
         <TextField fx:id="pathField" HBox.hgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-width: 0; -fx-border-color: transparent; -fx-padding: 6 8; -fx-text-fill: -fx-color-text-default;"/>
     </HBox>
     <!-- columnResizePolicy 须在 Java 代码中设置，FXML 无法将字符串强转为 Callback 接口 -->
-    <TableView fx:id="fileTable" VBox.vgrow="ALWAYS">
+    <TableView fx:id="fileTable" styleClass="sftp-table, flat-table-view" VBox.vgrow="ALWAYS">
         <columns>
             <!-- 名称列：不设 prefWidth，由约束策略自动撑满剩余宽度 -->
             <TableColumn fx:id="nameCol" text="%sftp.table.name"/>
