@@ -774,7 +774,7 @@ public class TerminalAreaController {
                         setGraphic(textFlow);
                         
                         if (isSelectedRow) {
-                            setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: #dcdcdc;");
+                            setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: -fx-selection-bg;");
                         } else {
                             setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
                         }
