@@ -1,0 +1,25 @@
+package com.jgl.fxshell.exception;
+
+/**
+ * 3. 其他异常（架构师思维预留的异常处理）
+ * 包含：未捕获的全局运行时异常、JVM系统级错误、扩展插件运行时错误、无法归类的未知异常等，
+ * 具有高度可扩展性与向下兼容能力。
+ */
+public class OtherException extends BaseException {
+
+    public OtherException(ErrorCode errorCode) {
+        super(ExceptionCategory.OTHER, errorCode);
+    }
+
+    public OtherException(ErrorCode errorCode, String customMessage) {
+        super(ExceptionCategory.OTHER, errorCode, customMessage);
+    }
+
+    public OtherException(ErrorCode errorCode, Throwable cause) {
+        super(ExceptionCategory.OTHER, errorCode, cause);
+    }
+
+    public OtherException(ErrorCode errorCode, String customMessage, Throwable cause) {
+        super(ExceptionCategory.OTHER, errorCode, customMessage, cause);
+    }
+}

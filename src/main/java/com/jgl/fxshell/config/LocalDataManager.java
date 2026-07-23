@@ -20,6 +20,8 @@ import java.util.function.Supplier;
 
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.JsonIOException;
+import com.jgl.fxshell.exception.ErrorCode;
+import com.jgl.fxshell.exception.ProgramException;
 
 /**
  * 本地数据存储通用管理器。
@@ -66,7 +68,7 @@ public class LocalDataManager {
             try {
                 return reader.read(file);
             } catch (IOException e) {
-                log.error("Failed to load local data: {}", fileName, e);
+                log.error("Failed to load local data [{}]", fileName, new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "Config load failed: " + fileName, e));
                 return defaultVal.get();
             }
         }
@@ -87,7 +89,7 @@ public class LocalDataManager {
             try (InputStreamReader isr = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
                 return gson.fromJson(isr, typeToken.getType());
             } catch (JsonSyntaxException | JsonIOException e) {
-                log.error("JSON parsing error in file: {}", fileName, e);
+                log.error("JSON parsing error in file [{}]", fileName, new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "Config JSON syntax error: " + fileName, e));
                 return defaultVal.get();
             }
         });
@@ -108,7 +110,7 @@ public class LocalDataManager {
             try (InputStreamReader isr = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
                 return gson.fromJson(isr, clazz);
             } catch (JsonSyntaxException | JsonIOException e) {
-                log.error("JSON parsing error in file: {}", fileName, e);
+                log.error("JSON parsing error in file [{}]", fileName, new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "Config JSON syntax error: " + fileName, e));
                 return defaultVal.get();
             }
         });
@@ -132,7 +134,7 @@ public class LocalDataManager {
                     gson.toJson(data, osw);
                 }
             } catch (IOException e) {
-                log.error("Failed to save local data: {}", fileName, e);
+                log.error("Failed to save local data [{}]", fileName, new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Config save failed: " + fileName, e));
             }
         }
     }

@@ -155,7 +155,7 @@ public class MobaxtermFXApplication extends Application {
             });
             AppConfigManager.saveConfig(newConfig);
         } catch (IOException e) {
-            throw new AppException(ErrorCode.FILE_IO_ERROR, e);
+            throw new com.jgl.fxshell.exception.ProgramException(com.jgl.fxshell.exception.ErrorCode.PROGRAM_FILE_IO_ERROR, e);
         }
     }
 

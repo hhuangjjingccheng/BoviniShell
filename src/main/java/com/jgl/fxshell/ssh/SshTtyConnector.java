@@ -78,7 +78,7 @@ public class SshTtyConnector implements TtyConnector {
                 channel.open();
                 isConnected = true;
             } catch (Exception e) {
-                throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, "Failed to open shell channel", e);
+                throw new com.jgl.fxshell.exception.ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "Failed to open shell channel", e);
             }
         }
     }

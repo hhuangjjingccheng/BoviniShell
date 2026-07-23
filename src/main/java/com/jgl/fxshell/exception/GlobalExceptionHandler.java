@@ -4,17 +4,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 全局未捕获异常处理类。
- * 当 JavaFX 线程或其他线程发生未捕获异常时，统一收集日志并弹窗提示。
+ * 全局未捕获异常处理器。
+ * 捕获来自 JavaFX 线程或其他线程的未处理异常，按【其他异常 (OTHER)】或指定类别归类后统一记日志并弹窗。
  */
 public class GlobalExceptionHandler implements Thread.UncaughtExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @Override
     public void uncaughtException(Thread t, Throwable e) {
-        log.error("Uncaught exception in thread {}: {}", t.getName(), e.getMessage(), e);
-        
-        // 弹出异常提示框给用户
-        ExceptionAlertUtils.showErrorDialog(e);
+        log.error("Uncaught exception in thread [{}]: {}", t.getName(), e.getMessage(), e);
+
+        BaseException baseEx;
+        if (e instanceof BaseException) {
+            baseEx = (BaseException) e;
+        } else {
+            // 包装未捕获的常规 Throwable 为 “其他异常 (OTHER)”
+            baseEx = new OtherException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Thread [" + t.getName() + "] uncaught error: " + e.getMessage(), e);
+        }
+
+        // 弹出架构重构后的分类错误对话框
+        ExceptionAlertUtils.showErrorDialog(baseEx);
     }
 }

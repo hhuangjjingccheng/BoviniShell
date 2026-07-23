@@ -14,6 +14,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 
+import com.jgl.fxshell.exception.ErrorCode;
+import com.jgl.fxshell.exception.ServerException;
+import com.jgl.fxshell.exception.BaseException;
+
 public class SftpServiceImpl implements SftpService {
     private static final Logger log = LoggerFactory.getLogger(SftpServiceImpl.class);
 
@@ -46,7 +50,11 @@ public class SftpServiceImpl implements SftpService {
                 T result = task.call();
                 future.complete(result);
             } catch (Exception e) {
-                future.completeExceptionally(e);
+                if (e instanceof BaseException) {
+                    future.completeExceptionally(e);
+                } else {
+                    future.completeExceptionally(new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, "SFTP operation error: " + e.getMessage(), e));
+                }
             }
         });
         return future;

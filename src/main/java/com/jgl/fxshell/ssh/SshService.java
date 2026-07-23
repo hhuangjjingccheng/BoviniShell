@@ -10,6 +10,7 @@ import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
 
 import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.exception.AppException;
+import com.jgl.fxshell.exception.ServerException;
 import com.jgl.fxshell.exception.ErrorCode;
 import com.jgl.fxshell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
@@ -63,7 +64,7 @@ public class SshService {
      * @param config 包含连接目标及凭证的会话配置
      * @return 如果连接且认证成功则返回 true，否则返回 false
      */
-    public boolean connect(SessionConfig config) throws AppException {
+    public boolean connect(SessionConfig config) throws ServerException {
         ensureClientStarted();
         try {
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
@@ -76,7 +77,7 @@ public class SshService {
                 session.setSessionHeartbeat(org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.IGNORE, Duration.ofSeconds(5));
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
-                throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, e);
+                throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
             }
             
             // 第二步：根据配置选择鉴权方式
@@ -88,7 +89,7 @@ public class SshService {
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
                     log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
-                    throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
+                    throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
                 // 如果没有私钥且密码不为空，使用密码认证凭证
@@ -100,7 +101,7 @@ public class SshService {
                 session.auth().verify(Duration.ofSeconds(15));
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
-                throw new AppException(ErrorCode.SSH_AUTH_FAILED, e);
+                throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
             }
             
             final SessionConfig currentConfig = config;
@@ -121,11 +122,11 @@ public class SshService {
             EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, this));
             
             return true;
-        } catch (AppException e) {
+        } catch (ServerException e) {
             throw e;
         } catch (Exception e) {
             log.error(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
-            throw new AppException(ErrorCode.UNKNOWN_ERROR, e);
+            throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
         }
     }
 

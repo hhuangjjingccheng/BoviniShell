@@ -510,8 +510,8 @@ public class JediTerminalWidget extends StackPane {
             } catch (Exception e) {
                 log.error("Failed to write to terminal: " + e.getMessage());
                 String errorMsg = String.format(I18nUtils.getString(I18nKeys.TERMINAL_WRITE_ERROR_CONTENT), e.getMessage());
-                AppException appException = new AppException(ErrorCode.SSH_CONNECTION_FAILED, errorMsg, e);
-                ExceptionAlertUtils.showErrorDialog(appException);
+                com.jgl.fxshell.exception.ServerException serverException = new com.jgl.fxshell.exception.ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, errorMsg, e);
+                ExceptionAlertUtils.showErrorDialog(serverException);
             }
         }
     }
