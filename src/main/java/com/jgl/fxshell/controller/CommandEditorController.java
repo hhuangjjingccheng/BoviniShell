@@ -348,6 +348,10 @@ public class CommandEditorController {
                     dialogStage.initModality(Modality.WINDOW_MODAL);
                     Scene scene = new Scene(page);
                     ThemeUtils.applyCurrentTheme(scene);
+                    if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+                        boolean isDark = com.jgl.fxshell.config.AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
+                        com.jgl.fxshell.ui.MacThemeHelper.setAppearance(isDark);
+                    }
                     dialogStage.setScene(scene);
                     
                     AddCommandDialogController controller = loader.getController();
@@ -456,6 +460,10 @@ public class CommandEditorController {
             dialogStage.initModality(Modality.WINDOW_MODAL);
             Scene scene = new Scene(page);
             ThemeUtils.applyCurrentTheme(scene);
+            if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+                boolean isDark = com.jgl.fxshell.config.AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
+                com.jgl.fxshell.ui.MacThemeHelper.setAppearance(isDark);
+            }
             dialogStage.setScene(scene);
             
             AddCommandDialogController controller = loader.getController();

@@ -15,7 +15,7 @@
 <BorderPane prefHeight="490.0" prefWidth="700.0" styleClass="settings-root" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.SettingsDialogController">
     <!-- 左侧导航树区域 -->
     <left>
-        <VBox prefWidth="200.0" style="-fx-border-color: #e0e0e0; -fx-border-width: 0 1 0 0; -fx-background-color: #fafafa;">
+        <VBox prefWidth="200.0" styleClass="settings-sidebar">
             <padding>
                 <Insets bottom="0.0" left="0.0" right="0.0" top="8.0" />
             </padding>
@@ -35,14 +35,14 @@
     
     <!-- 右侧主体内容区域 -->
     <center>
-        <BorderPane style="-fx-background-color: #ffffff;">
+        <BorderPane styleClass="settings-main-pane">
             <!-- 右侧顶部 Header -->
             <top>
-                <HBox alignment="CENTER_LEFT" style="-fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0; -fx-background-color: #ffffff;">
+                <HBox alignment="CENTER_LEFT" styleClass="settings-header-bar">
                     <padding>
                         <Insets bottom="12.0" left="20.0" right="20.0" top="12.0" />
                     </padding>
-                    <Label fx:id="contentTitle" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #333333;" text="Appearance &amp; Behavior" />
+                    <Label fx:id="contentTitle" styleClass="settings-header-title" text="Appearance &amp; Behavior" />
                     <Region HBox.hgrow="ALWAYS" />
                     <!-- 前进后退箭头 -->
                     <HBox spacing="6.0">
@@ -54,7 +54,7 @@
             
             <!-- 动态面板区域 -->
             <center>
-                <StackPane fx:id="contentPane" styleClass="settings-content-pane" style="-fx-background-color: #ffffff;">
+                <StackPane fx:id="contentPane" styleClass="settings-content-pane">
                     <padding>
                         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                     </padding>
@@ -65,7 +65,7 @@
     
     <!-- 底部操作按钮区域 -->
     <bottom>
-        <HBox alignment="CENTER_LEFT" style="-fx-border-color: #e0e0e0; -fx-border-width: 1 0 0 0; -fx-background-color: #fafafa;">
+        <HBox alignment="CENTER_LEFT" styleClass="settings-footer-bar">
             <padding>
                 <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
             </padding>

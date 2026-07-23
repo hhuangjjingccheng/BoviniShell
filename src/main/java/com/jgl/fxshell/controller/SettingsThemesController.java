@@ -32,6 +32,7 @@ public class SettingsThemesController implements ISettingsPage {
         
         Map<String, String> themeNameMap = new HashMap<>();
         themeNameMap.put(I18nUtils.getString(I18nKeys.SETTINGS_THEMES_LIGHT), AppConstants.THEME_LIGHT);
+        themeNameMap.put(I18nUtils.getString(I18nKeys.SETTINGS_THEMES_DARK), AppConstants.THEME_DARK);
         
         List<ThemeExtensionPoint> themePlugins = 
             AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
@@ -44,7 +45,7 @@ public class SettingsThemesController implements ISettingsPage {
         
         String currentThemeName = I18nUtils.getString(I18nKeys.SETTINGS_THEMES_LIGHT);
         for (Map.Entry<String, String> entry : themeNameMap.entrySet()) {
-            if (entry.getValue().equals(config.getTheme())) {
+            if (entry.getValue().equalsIgnoreCase(config.getTheme())) {
                 currentThemeName = entry.getKey();
                 break;
             }
@@ -58,9 +59,9 @@ public class SettingsThemesController implements ISettingsPage {
                     newThemeId = AppConstants.THEME_LIGHT;
                 }
                 
-                if (!newThemeId.equals(config.getTheme())) {
+                if (!newThemeId.equalsIgnoreCase(config.getTheme())) {
                     config.setTheme(newThemeId);
-                    // 实时无缝切换主题预览，应用到所有打开的窗口
+                    // 实时无缝切换主题，应用到所有打开的窗口与界面组件
                     ThemeUtils.switchThemeGlobal(newThemeId);
                     updateDirtyState(config);
                 }
@@ -71,17 +72,8 @@ public class SettingsThemesController implements ISettingsPage {
         syncOsThemeCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != config.isSyncOsTheme()) {
                 config.setSyncOsTheme(newVal);
-                
-                // 实时无缝切换标题栏主题
-                if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
-                    if (newVal) {
-                        MacThemeHelper.setAppearance(null);
-                    } else {
-                        String themeName = config.getTheme();
-                        MacThemeHelper.setAppearance(themeName != null && themeName.toLowerCase().contains("dark"));
-                    }
-                }
-                
+                // 实时无缝切换全系统深浅主题（含标题栏与 JavaFX 内容区域）
+                ThemeUtils.switchThemeGlobal(ThemeUtils.getEffectiveTheme());
                 updateDirtyState(config);
             }
         });

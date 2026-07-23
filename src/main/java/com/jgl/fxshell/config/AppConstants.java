@@ -26,6 +26,9 @@ public class AppConstants {
     /** 浅色主题标识 */
     public static final String THEME_LIGHT = "light";
     
+    /** 深色主题标识 */
+    public static final String THEME_DARK = "dark";
+    
     /** 默认的 SVG 图标常规颜色 */
     public static final String COLOR_ICON_NORMAL = "#7a7a7a";
     

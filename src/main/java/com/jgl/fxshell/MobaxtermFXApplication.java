@@ -73,15 +73,11 @@ public class MobaxtermFXApplication extends Application {
         // JavaFX 原生不支持强制居中系统标题，可以采用空格占位的方式将其从视觉上推到中间。
         stage.setTitle("FXShell");
         
-        // 应用 macOS 原生标题栏颜色
+        // 应用 macOS 原生标题栏颜色及全系统初始主题
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
-            boolean syncOsTheme = AppConfigManager.loadConfig().isSyncOsTheme();
-            if (syncOsTheme) {
-                MacThemeHelper.setAppearance(null);
-            } else {
-                String themeName = AppConfigManager.loadConfig().getTheme();
-                MacThemeHelper.setAppearance(themeName != null && themeName.toLowerCase().contains("dark"));
-            }
+            String effectiveTheme = ThemeUtils.getEffectiveTheme();
+            boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
+            MacThemeHelper.setAppearance(isDark);
         }
         
         stage.setScene(scene);

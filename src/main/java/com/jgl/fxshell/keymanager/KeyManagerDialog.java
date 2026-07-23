@@ -11,6 +11,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.layout.VBox;
 import com.jgl.fxshell.utils.ThemeUtils;
+import com.jgl.fxshell.ui.MacThemeHelper;
 
 import java.io.IOException;
 
@@ -40,6 +41,10 @@ public class KeyManagerDialog {
 
             javafx.scene.Scene scene = new javafx.scene.Scene(content);
             ThemeUtils.applyCurrentTheme(scene);
+            if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+                boolean isDark = com.jgl.fxshell.config.AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
+                MacThemeHelper.setAppearance(isDark);
+            }
             dialogStage.setScene(scene);
 
             KeyManagerDialogController controller = loader.getController();

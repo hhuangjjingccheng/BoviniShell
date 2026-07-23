@@ -5,7 +5,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.NewSessionDialogController" spacing="15" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;">
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.NewSessionDialogController" spacing="15" styleClass="new-session-root">
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>

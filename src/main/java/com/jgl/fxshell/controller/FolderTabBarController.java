@@ -138,6 +138,10 @@ public class FolderTabBarController {
                 
                 Scene scene = new Scene(page);
                 ThemeUtils.applyCurrentTheme(scene);
+                if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+                    boolean isDark = com.jgl.fxshell.config.AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
+                    com.jgl.fxshell.ui.MacThemeHelper.setAppearance(isDark);
+                }
                 dialogStage.setScene(scene);
                 
                 // 初始化控制器并注入国际化资源

@@ -7,7 +7,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.keymanager.KeyManagerDialogController" spacing="10" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;" prefWidth="550">
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.keymanager.KeyManagerDialogController" spacing="10" styleClass="key-manager-root" prefWidth="550">
     <padding>
         <Insets top="10" right="10" bottom="10" left="10"/>
     </padding>

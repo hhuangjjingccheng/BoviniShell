@@ -1,0 +1,385 @@
+/* ========================================================================= */
+/* FXShell 现代化暗色主题 (JetBrains Dark / Darcula Theme)                   */
+/* 深度覆盖右键菜单、下拉浮窗、卡片面板、对话框、表格与通用 JavaFX 控件        */
+/* ========================================================================= */
+
+.root {
+    /* 基础结构色板 */
+    -fx-base: #1e1f22;
+    -fx-background: #1e1f22;
+    -fx-control-inner-background: #2b2d30;
+    
+    /* 矢量 SVG 图标暗色适应 */
+    -fx-color-svg-icon-normal: #a9b7c6;
+    -fx-color-svg-icon-active: #3574f0;
+    -fx-color-svg-icon-dark: #cccccc;
+    -fx-color-svg-icon-darker: #ffffff;
+    -fx-color-svg-icon-light: #6c707e;
+    
+    /* 动态布局与文本颜色变量 */
+    -fx-color-border-default: #393b40;
+    -fx-color-text-default: #dfe1e5;
+    -fx-color-text-muted: #868a91;
+    -fx-color-bg-muted: #2b2d30;
+    
+    /* IDEA Dark 风格交互反馈色板 */
+    -fx-bg-hover: #35373c;
+    -fx-bg-pressed: #43454a;
+    -fx-selection-bg: #3574f0;
+    -fx-selection-text: #ffffff;
+    
+    -fx-selection-bar: -fx-selection-bg;
+    -fx-selection-bar-non-focused: -fx-selection-bg;
+    -fx-selection-bar-text: -fx-selection-text;
+}
+
+/* ========================================================================= */
+/* 1. 主窗口结构与卡片面板 (Main Window & Cards)                             */
+/* ========================================================================= */
+.main-window-bg,
+.card-panel,
+.explorer-panel-card,
+.terminal-panel-card,
+.sftp-browser-container,
+.system-info-panel,
+.notification-panel {
+    -fx-background-color: #1e1f22;
+    -fx-border-color: #393b40;
+}
+
+/* 顶部/侧边工具栏与面包屑 */
+.top-bar-container,
+.folder-tab-bar,
+.far-left-bar,
+.far-right-bar,
+.sidebar-panel,
+.status-bar,
+#breadcrumbScroll {
+    -fx-background-color: #2b2d30;
+    -fx-background: #2b2d30;
+    -fx-border-color: #393b40;
+}
+#breadcrumbScroll .label,
+.status-bar .label {
+    -fx-text-fill: #dfe1e5;
+}
+
+/* ========================================================================= */
+/* 2. 右键菜单与下拉菜单全面暗色化 (ContextMenu, MenuButton, MenuItem)         */
+/* ========================================================================= */
+.context-menu,
+.combo-box-popup > .list-view,
+.menu-bar .context-menu {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-background-radius: 6px !important;
+    -fx-border-radius: 6px !important;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 12, 0, 0, 4) !important;
+}
+
+.context-menu .menu-item,
+.custom-menu-item,
+.menu-item.idea-menu-item,
+.menu-item.idea-menu-header {
+    -fx-background-color: transparent;
+    -fx-text-fill: #dfe1e5;
+}
+
+.context-menu .menu-item:focused,
+.context-menu .menu-item:hover,
+.idea-menu-item:focused,
+.idea-menu-item:hover,
+.combo-box-popup .list-cell:filled:hover,
+.combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: #35373c !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.context-menu .menu-item:focused > .label,
+.context-menu .menu-item:hover > .label,
+.idea-menu-item:focused .idea-menu-title,
+.idea-menu-item:hover .idea-menu-title {
+    -fx-text-fill: #ffffff !important;
+}
+
+.idea-menu-title {
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+.idea-menu-header .label {
+    -fx-text-fill: #868a91 !important;
+}
+
+.context-menu .separator .line {
+    -fx-border-color: #393b40 !important;
+}
+
+/* 通用下拉按钮 (MenuButton / ComboBox) 默认状态：透明背景，与主题背景一致 */
+.common-dropdown,
+.project-dropdown {
+    -fx-background-color: transparent !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-effect: none !important;
+}
+
+.common-dropdown > .arrow-button > .arrow,
+.project-dropdown > .arrow-button > .arrow {
+    -fx-background-color: #868a91 !important;
+}
+
+/* 仅在悬停 (hover)、按下 (pressed) 及展开 (showing) 状态下显示灰色高亮 */
+.common-dropdown:hover,
+.common-dropdown:showing,
+.common-dropdown:pressed,
+.project-dropdown:hover,
+.project-dropdown:showing,
+.project-dropdown:pressed {
+    -fx-background-color: #35373c !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 4, 0, 0, 1) !important;
+}
+
+.common-dropdown:hover > .arrow-button > .arrow,
+.common-dropdown:showing > .arrow-button > .arrow,
+.common-dropdown:pressed > .arrow-button > .arrow,
+.project-dropdown:hover > .arrow-button > .arrow,
+.project-dropdown:showing > .arrow-button > .arrow,
+.project-dropdown:pressed > .arrow-button > .arrow {
+    -fx-background-color: #a9b7c6 !important;
+}
+
+/* ========================================================================= */
+/* 3. 浮动弹窗与 PopOver (Notification & ControlsFX Popover)                 */
+/* ========================================================================= */
+.popover > .border {
+    -fx-fill: #2b2d30 !important;
+    -fx-stroke: #393b40 !important;
+}
+.popover > .content {
+    -fx-background-color: #2b2d30 !important;
+}
+.notification-popover-header,
+.notification-card-header {
+    -fx-background-color: #252629;
+    -fx-text-fill: #dfe1e5;
+}
+.notification-item,
+.notification-card {
+    -fx-background-color: #2b2d30;
+    -fx-text-fill: #dfe1e5;
+    -fx-border-color: #393b40;
+}
+
+/* ========================================================================= */
+/* 4. 命令编辑器区域 (Command Editor Card & Tabs)                            */
+/* ========================================================================= */
+.cmd-editor-root,
+#rootPane {
+    -fx-background-color: #1e1f22;
+}
+.cmd-editor-header,
+.cmd-editor-footer,
+#categoryTabContainer,
+#categoryScrollPane {
+    -fx-background-color: #2b2d30;
+    -fx-background: #2b2d30;
+    -fx-border-color: #393b40;
+}
+.cmd-card-item {
+    -fx-background-color: #2b2d30;
+    -fx-border-color: #393b40;
+    -fx-text-fill: #dfe1e5;
+}
+.cmd-card-item:hover {
+    -fx-background-color: #35373c;
+}
+.cmd-editor-text-area {
+    -fx-background-color: #1e1f22;
+    -fx-control-inner-background: #1e1f22;
+    -fx-text-fill: #dfe1e5;
+    -fx-border-color: #393b40;
+}
+
+/* ========================================================================= */
+/* 5. 设置窗口分层 (Settings Window Layout)                                 */
+/* ========================================================================= */
+.settings-root,
+.settings-main-pane,
+.settings-content-pane {
+    -fx-background-color: #1e1f22;
+}
+.settings-sidebar,
+.settings-footer-bar {
+    -fx-background-color: #252629;
+    -fx-border-color: #393b40;
+}
+.settings-header-bar {
+    -fx-background-color: #1e1f22;
+    -fx-border-color: #393b40;
+}
+.settings-header-title {
+    -fx-text-fill: #dfe1e5;
+}
+.settings-menu-tree .tree-cell {
+    -fx-text-fill: #dfe1e5;
+}
+.settings-menu-tree .tree-cell:filled:hover {
+    -fx-background-color: #2b2d30;
+}
+.settings-menu-tree .tree-cell:filled:selected,
+.settings-menu-tree:focused .tree-cell:filled:selected,
+.settings-menu-tree:focused .tree-cell:filled:focused:selected {
+    -fx-background-color: #264978;
+    -fx-text-fill: #ffffff;
+}
+
+/* ========================================================================= */
+/* 6. 表格组件 (TableView: SFTP, Key Manager, System Process Monitor)         */
+/* ========================================================================= */
+.table-view {
+    -fx-background-color: #1e1f22 !important;
+    -fx-control-inner-background: #1e1f22 !important;
+    -fx-table-header-border-color: #393b40 !important;
+    -fx-table-cell-border-color: #393b40 !important;
+}
+.table-view .placeholder .label {
+    -fx-text-fill: #868a91 !important;
+}
+.table-view .column-header-background,
+.sftp-table .column-header-background,
+.system-table .column-header-background {
+    -fx-background-color: #2b2d30 !important;
+}
+.table-view .column-header,
+.sftp-table .column-header,
+.system-table .column-header,
+.table-view .filler,
+.sftp-table .filler,
+.system-table .filler {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: transparent #393b40 #393b40 transparent !important;
+}
+.table-view .column-header .label,
+.sftp-table .column-header .label,
+.system-table .column-header .label {
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-font-weight: bold;
+}
+.table-view .table-row-cell,
+.sftp-table .table-row-cell,
+.system-table .table-row-cell {
+    -fx-background-color: #1e1f22 !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+.table-view .table-row-cell:filled:hover,
+.sftp-table .table-row-cell:filled:hover,
+.system-table .table-row-cell:filled:hover {
+    -fx-background-color: #2b2d30 !important;
+}
+.table-view .table-row-cell:filled:selected,
+.sftp-table .table-row-cell:filled:selected,
+.system-table .table-row-cell:filled:selected {
+    -fx-background-color: #264978 !important;
+    -fx-text-fill: #ffffff !important;
+}
+.table-view .table-cell {
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+/* ========================================================================= */
+/* 7. 所有对话框与弹窗 (Dialog, Key Manager, Close Confirm, Add Command)     */
+/* ========================================================================= */
+.key-manager-root,
+.new-session-root,
+.close-confirm-root,
+.add-command-root,
+.dialog-vbox-root,
+.dialog-pane,
+.dialog-pane > .content,
+.dialog-pane > .button-bar {
+    -fx-background-color: #1e1f22 !important;
+    -fx-control-inner-background: #1e1f22 !important;
+}
+.dialog-pane > .header-panel {
+    -fx-background-color: #252629 !important;
+}
+.key-manager-root .label,
+.new-session-root .label,
+.close-confirm-root .label,
+.add-command-root .label,
+.dialog-vbox-root .label,
+.dialog-pane .label {
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+/* 文本域与输入框 */
+.text-field,
+.text-area,
+.bordered-text-field,
+.bordered-text-area,
+.flat-combo-box,
+.settings-search-box {
+    -fx-background-color: #2b2d30 !important;
+    -fx-control-inner-background: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-prompt-text-fill: #868a91 !important;
+}
+.text-field:focused,
+.text-area:focused,
+.bordered-text-field:focused,
+.flat-combo-box:focused,
+.settings-search-box:focused-within {
+    -fx-border-color: #3574f0 !important;
+}
+
+/* 扁平化 ComboBox 暗色模式完全覆盖 (解决下拉菜单文字看不清的问题) */
+.flat-combo-box,
+.flat-combo-box .list-view {
+    -fx-background-color: #2b2d30 !important;
+    -fx-control-inner-background: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+}
+
+.flat-combo-box > .list-cell,
+.flat-combo-box > .list-cell:filled,
+.flat-combo-box .list-view .list-cell {
+    -fx-background-color: transparent !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+.flat-combo-box > .arrow-button > .arrow {
+    -fx-background-color: #868a91 !important;
+}
+
+.flat-combo-box .list-view .list-cell:filled:hover {
+    -fx-background-color: #35373c !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.flat-combo-box .list-view .list-cell:filled:selected {
+    -fx-background-color: #264978 !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+/* 按钮样式暗色适配 */
+.button,
+.flat-btn-secondary {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+.button:hover,
+.flat-btn-secondary:hover {
+    -fx-background-color: #35373c !important;
+}
+.button:pressed,
+.flat-btn-secondary:pressed {
+    -fx-background-color: #43454a !important;
+}
+
+/* 进度条轨道 */
+.progress-bar > .track {
+    -fx-background-color: #393b40 !important;
+}

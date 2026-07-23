@@ -165,6 +165,7 @@ public interface I18nKeys {
     String SETTINGS_PLUGINS_VERSION = "settings.plugins.version";
     String SETTINGS_SEARCH_PROMPT = "settings.search.prompt";
     String SETTINGS_THEMES_LIGHT = "settings.themes.light";
+    String SETTINGS_THEMES_DARK = "settings.themes.dark";
     String SETTINGS_THEMES_SELECT = "settings.themes.select";
     String SETTINGS_THEMES_SYNC_OS = "settings.themes.sync_os";
     String SETTINGS_TREE_APPEARANCE = "settings.tree.appearance";

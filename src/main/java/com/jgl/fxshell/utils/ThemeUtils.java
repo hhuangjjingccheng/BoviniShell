@@ -2,6 +2,7 @@ package com.jgl.fxshell.utils;
 
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
+import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.core.AppContext;
 import com.jgl.fxshell.ui.MacThemeHelper;
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
@@ -19,11 +20,26 @@ import java.util.HashSet;
 public class ThemeUtils {
 
     private static final Set<String> appliedThemeStylesheets = new HashSet<>();
+    private static String currentThemeOverride = null;
 
     private static final String[] BASE_CSS_FILES = {
         "base.css", "layout.css", "tabs.css", "sidebar.css", 
         "components.css", "sftp.css", "notifications.css", "system-info.css"
     };
+
+    /**
+     * 计算当前生效的主题 ID (考虑跟随电脑系统的主题设置)。
+     */
+    public static String getEffectiveTheme() {
+        if (currentThemeOverride != null) {
+            return currentThemeOverride;
+        }
+        AppConfig config = AppConfigManager.loadConfig();
+        if (config.isSyncOsTheme()) {
+            return MacThemeHelper.isSystemDarkMode() ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+        }
+        return config.getTheme() != null ? config.getTheme() : AppConstants.THEME_LIGHT;
+    }
 
     /**
      * 为指定的 Scene 应用全局基础 CSS 以及当前选中的主题 CSS。
@@ -58,12 +74,27 @@ public class ThemeUtils {
     }
 
     private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets) {
-        AppConfig config = AppConfigManager.loadConfig();
-        if (AppContext.getPluginManager() == null) return; // 防止过早调用
+        String effectiveTheme = getEffectiveTheme();
         
+        // 内置暗色主题支持
+        URL darkCssUrl = ThemeUtils.class.getResource("/css/dark.css");
+        if (darkCssUrl != null) {
+            String darkUrlStr = darkCssUrl.toExternalForm();
+            if (AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme)) {
+                if (!stylesheets.contains(darkUrlStr)) {
+                    stylesheets.add(darkUrlStr);
+                }
+                appliedThemeStylesheets.add(darkUrlStr);
+            } else {
+                stylesheets.remove(darkUrlStr);
+            }
+        }
+
+        // 插件主题扩展
+        if (AppContext.getPluginManager() == null) return;
         List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
         for (ThemeExtensionPoint theme : themes) {
-            if (theme.getThemeId().equals(config.getTheme())) {
+            if (theme.getThemeId().equalsIgnoreCase(effectiveTheme)) {
                 URL themeUrl = theme.getStylesheetUrl();
                 if (themeUrl != null) {
                     String urlStr = themeUrl.toExternalForm();
@@ -78,51 +109,57 @@ public class ThemeUtils {
     }
 
     /**
-     * 全局动态切换主题，应用到当前所有打开的窗口。
-     * 移除所有已知的主题 CSS，并应用指定的新主题。
+     * 全局动态无缝切换主题，实时应用到当前所有打开的窗口。
      */
-    public static void switchThemeGlobal(String newThemeId) {
-        if (AppContext.getPluginManager() == null) return;
-        List<ThemeExtensionPoint> themePlugins = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+    public static void switchThemeGlobal(String targetThemeId) {
+        currentThemeOverride = targetThemeId;
+        String effectiveTheme = getEffectiveTheme();
         
+        URL darkCssUrl = ThemeUtils.class.getResource("/css/dark.css");
+        String darkUrlStr = darkCssUrl != null ? darkCssUrl.toExternalForm() : null;
+        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
+
         for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
             Scene scene = window.getScene();
             if (scene != null) {
-                // 移除之前应用过的所有主题
-                scene.getStylesheets().removeAll(appliedThemeStylesheets);
-                
-                // 同时也尝试移除当前可用插件提供的主题（防御性移除）
-                for (ThemeExtensionPoint tp : themePlugins) {
-                    URL url = tp.getStylesheetUrl();
-                    if (url != null) {
-                        scene.getStylesheets().remove(url.toExternalForm());
+                if (isDark) {
+                    if (darkUrlStr != null && !scene.getStylesheets().contains(darkUrlStr)) {
+                        scene.getStylesheets().add(darkUrlStr);
+                    }
+                } else {
+                    if (darkUrlStr != null) {
+                        scene.getStylesheets().remove(darkUrlStr);
                     }
                 }
                 
-                // 添加新主题
-                for (ThemeExtensionPoint tp : themePlugins) {
-                    if (tp.getThemeId().equals(newThemeId)) {
+                // 插件主题处理
+                if (AppContext.getPluginManager() != null) {
+                    List<ThemeExtensionPoint> themePlugins = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+                    for (ThemeExtensionPoint tp : themePlugins) {
                         URL url = tp.getStylesheetUrl();
                         if (url != null) {
                             String urlStr = url.toExternalForm();
-                            if (!scene.getStylesheets().contains(urlStr)) {
-                                scene.getStylesheets().add(urlStr);
+                            if (tp.getThemeId().equalsIgnoreCase(effectiveTheme)) {
+                                if (!scene.getStylesheets().contains(urlStr)) {
+                                    scene.getStylesheets().add(urlStr);
+                                }
+                                appliedThemeStylesheets.add(urlStr);
+                            } else {
+                                scene.getStylesheets().remove(urlStr);
                             }
-                            appliedThemeStylesheets.add(urlStr);
                         }
-                        break;
                     }
                 }
             }
         }
         
-        // 动态切换 macOS 原生标题栏颜色
+        // 动态无缝切换 macOS 原生标题栏外观
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
             AppConfig currentConfig = AppConfigManager.loadConfig();
             if (currentConfig.isSyncOsTheme()) {
-                MacThemeHelper.setAppearance(null);
+                MacThemeHelper.setAppearance(MacThemeHelper.isSystemDarkMode());
             } else {
-                MacThemeHelper.setAppearance(newThemeId != null && newThemeId.toLowerCase().contains("dark"));
+                MacThemeHelper.setAppearance(isDark);
             }
         }
     }

@@ -295,7 +295,7 @@ public class JediTerminalWidget extends StackPane {
     private void applyModenaScrollBar(Component c) {
         boolean isDark = false;
         try {
-            String theme = com.jgl.fxshell.config.AppConfigManager.loadConfig().getTheme();
+            String theme = com.jgl.fxshell.utils.ThemeUtils.getEffectiveTheme();
             if (theme != null && theme.toLowerCase().contains("dark")) {
                 isDark = true;
             }

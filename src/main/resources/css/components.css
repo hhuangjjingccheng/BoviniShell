@@ -135,7 +135,7 @@
 
 /* --- 通用上下文菜单和下拉弹出框 --- */
 .context-menu, .combo-box-popup > .list-view {
-    -fx-background-color: #ffffff;
+    -fx-background-color: -fx-control-inner-background;
     -fx-background-radius: 6;
     -fx-border-radius: 6;
     -fx-border-color: -fx-color-border-default;
@@ -263,9 +263,9 @@
 .flat-combo-box, 
 .flat-combo-box:focused, 
 .flat-combo-box:showing {
-    -fx-background-color: #ffffff;
+    -fx-background-color: -fx-control-inner-background;
     -fx-background-insets: 0;
-    -fx-border-color: #dcdcdc;
+    -fx-border-color: -fx-color-border-default;
     -fx-border-width: 1;
     -fx-border-radius: 4;
     -fx-background-radius: 4;
@@ -273,18 +273,18 @@
     -fx-effect: none;
 }
 .flat-combo-box:hover {
-    -fx-border-color: #bbbbbb;
+    -fx-border-color: -fx-color-border-default;
 }
 .flat-combo-box:focused, 
 .flat-combo-box:showing {
-    -fx-border-color: #5bc0de; /* 现代的焦点亮蓝色边框，代替沉重的内阴影 */
+    -fx-border-color: -fx-selection-bg;
 }
 .flat-combo-box > .list-cell,
 .flat-combo-box > .list-cell:filled,
 .flat-combo-box > .list-cell:filled:hover,
 .flat-combo-box > .list-cell:filled:selected {
     -fx-background-color: transparent;
-    -fx-text-fill: #333333;
+    -fx-text-fill: -fx-color-text-default;
     -fx-padding: 4 8;
 }
 .flat-combo-box > .arrow-button {
@@ -292,25 +292,26 @@
     -fx-padding: 0 8 0 0;
 }
 .flat-combo-box > .arrow-button > .arrow {
-    -fx-background-color: #666666;
+    -fx-background-color: -fx-color-text-muted;
 }
 .flat-combo-box .list-view {
-    -fx-background-color: #ffffff;
-    -fx-border-color: #dcdcdc;
+    -fx-background-color: -fx-control-inner-background;
+    -fx-border-color: -fx-color-border-default;
     -fx-border-radius: 4;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 4);
 }
 .flat-combo-box .list-view .list-cell {
     -fx-padding: 6 10;
-    -fx-text-fill: #333333;
+    -fx-text-fill: -fx-color-text-default;
     -fx-background-color: transparent;
 }
 .flat-combo-box .list-view .list-cell:filled:hover {
-    -fx-background-color: #f0f0f0;
+    -fx-background-color: -fx-bg-hover;
+    -fx-text-fill: -fx-color-text-default;
 }
 .flat-combo-box .list-view .list-cell:filled:selected {
-    -fx-background-color: #e0e0e0;
-    -fx-text-fill: #000000;
+    -fx-background-color: -fx-selection-bg;
+    -fx-text-fill: -fx-selection-text;
 }
 
 /* 顶部菜单新建文件夹图标样式 */
@@ -328,9 +329,12 @@
 
 /* 展开式搜索框自定义样式 */
 .search-field-custom {
+    -fx-background-color: -fx-control-inner-background;
+    -fx-text-fill: -fx-color-text-default;
+    -fx-prompt-text-fill: -fx-color-text-muted;
     -fx-background-radius: 6;
     -fx-border-radius: 6;
-    -fx-border-color: #c0c0c0;
+    -fx-border-color: -fx-color-border-default;
     -fx-border-width: 1;
     -fx-font-size: 11px;
     -fx-padding: 2 6;
@@ -530,17 +534,17 @@
 }
 .flat-table-view .column-header, 
 .flat-table-view .filler {
-    -fx-background-color: #fafafa;
+    -fx-background-color: -fx-color-bg-muted;
     -fx-background-insets: 0;
-    -fx-border-color: transparent #dcdcdc #dcdcdc transparent;
+    -fx-border-color: transparent -fx-color-border-default -fx-color-border-default transparent;
     -fx-border-width: 0 1 1 0;
 }
 .flat-table-view .column-header:hover {
-    -fx-background-color: #f0f0f0;
+    -fx-background-color: -fx-bg-hover;
 }
 .flat-table-view .column-header .label {
     -fx-font-weight: bold;
-    -fx-text-fill: #333333;
+    -fx-text-fill: -fx-color-text-default;
     -fx-padding: 4 2 4 2;
     -fx-alignment: center;
 }
@@ -649,6 +653,34 @@
 .settings-search-box:focused-within,
 .settings-search-box:hover {
     -fx-border-color: #3b88d8;
+}
+
+/* 设置窗口各布局面板分层 */
+.settings-sidebar {
+    -fx-background-color: #fafafa;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 1 0 0;
+}
+.settings-main-pane {
+    -fx-background-color: #ffffff;
+}
+.settings-header-bar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 0 0 1 0;
+}
+.settings-header-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #333333;
+}
+.settings-content-pane {
+    -fx-background-color: #ffffff;
+}
+.settings-footer-bar {
+    -fx-background-color: #fafafa;
+    -fx-border-color: #e0e0e0;
+    -fx-border-width: 1 0 0 0;
 }
 
 /* 内部 TextField：无边框、无背景、无单独焦点框 */

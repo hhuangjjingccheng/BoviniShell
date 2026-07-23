@@ -5,7 +5,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.CloseConfirmDialogController" spacing="20" stylesheets="@../css/main.css" style="-fx-background-color: -fx-background;">
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.CloseConfirmDialogController" spacing="20" styleClass="close-confirm-root">
     <!-- 弹窗整体内边距 -->
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>

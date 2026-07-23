@@ -30,6 +30,50 @@ public class MacThemeHelper {
     }
 
     /**
+     * 检测 macOS 系统当前是否处于深色 (Dark Mode) 主题。
+     */
+    public static boolean isSystemDarkMode() {
+        if (!System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+            return false;
+        }
+        try {
+            MacFoundation.Foundation f = MacFoundation.Foundation.INSTANCE;
+            Pointer nsUserDefaultsClass = f.objc_getClass("NSUserDefaults");
+            Pointer standardUserDefaultsSel = f.sel_registerName("standardUserDefaults");
+            Pointer userDefaults = f.objc_msgSend(nsUserDefaultsClass, standardUserDefaultsSel);
+            
+            if (userDefaults != null && Pointer.nativeValue(userDefaults) != 0) {
+                Pointer stringForKeySel = f.sel_registerName("stringForKey:");
+                Pointer nsStringClass = f.objc_getClass("NSString");
+                Pointer stringWithUTF8StringSel = f.sel_registerName("stringWithUTF8String:");
+                Pointer keyString = f.objc_msgSend(nsStringClass, stringWithUTF8StringSel, "AppleInterfaceStyle");
+                
+                Pointer resultString = f.objc_msgSend(userDefaults, stringForKeySel, keyString);
+                if (resultString != null && Pointer.nativeValue(resultString) != 0) {
+                    Pointer utf8StringSel = f.sel_registerName("UTF8String");
+                    Pointer utf8Ptr = f.objc_msgSend(resultString, utf8StringSel);
+                    if (utf8Ptr != null) {
+                        String val = utf8Ptr.getString(0);
+                        return "Dark".equalsIgnoreCase(val);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            log.debug("JNA 检查 macOS 深色模式失败: {}", t.getMessage());
+        }
+        
+        try {
+            Process process = Runtime.getRuntime().exec(new String[]{"defaults", "read", "-g", "AppleInterfaceStyle"});
+            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(process.getInputStream()));
+            String line = reader.readLine();
+            return line != null && line.trim().equalsIgnoreCase("Dark");
+        } catch (Exception ignored) {
+        }
+        
+        return false;
+    }
+
+    /**
      * 强制设置 macOS 应用程序的外观。
      * 
      * @param isDark true 强制使用深色 (Dark Aqua)，false 强制使用浅色 (Light Aqua)。
