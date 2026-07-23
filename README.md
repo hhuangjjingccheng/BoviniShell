@@ -1,0 +1,289 @@
+# FXShell - 架构与开发文档 (Architectural & Technical Documentation)
+
+> **版本 (Version)**: 2.1.0-RELEASE  
+> **编写者 (Author)**: 15年资深高级开发架构师  
+> **更新时间 (Updated)**: 2026-07-23  
+> **适用对象**: 核心开发人员、架构师、插件开发者、运维与 QA 工程师  
+
+---
+
+## 目录 (Table of Contents)
+
+1. [项目概述与架构设计理念 (Project Overview & Design Principles)](#1-项目概述与架构设计理念)
+2. [技术栈全景 (Technology Stack)](#2-技术栈全景)
+3. [系统整体分层架构拓扑 (Overall Architecture Topology)](#3-系统整体分层架构拓扑)
+4. [包路径全景索引与模块详解 (Package Panorama & Module Specifications)](#4-包路径全景索引与模块详解)
+   - [4.1 启动与应用入口 (`com.jgl.fxshell`)](#41-启动与应用入口-comjglfxshell)
+   - [4.2 核心调度与业务控制 (`com.jgl.fxshell.core`)](#42-核心调度与业务控制-comjglfxshellcore)
+   - [4.3 异步事件驱动子系统 (`com.jgl.fxshell.core.event`)](#43-异步事件驱动子系统-comjglfxshellcoreevent)
+   - [4.4 线程与任务进度管理 (`com.jgl.fxshell.core.progress`)](#44-线程与任务进度管理-comjglfxshellcoreprogress)
+   - [4.5 SSH/SFTP 通信与终端渲染核心 (`com.jgl.fxshell.ssh`)](#45-shsftp-通信与终端渲染核心-comjglfxshellssh)
+   - [4.6 架构重构级三类统一异常体系 (`com.jgl.fxshell.exception`)](#46-架构重构级三类统一异常体系-comjglfxshellexception)
+   - [4.7 配置与持久化管理 (`com.jgl.fxshell.config`)](#47-配置与持久化管理-comjglfxshellconfig)
+   - [4.8 视图控制器层 (`com.jgl.fxshell.controller`)](#48-视图控制器层-comjglfxshellcontroller)
+   - [4.9 桌面级 UI 框架与扩展点 (`com.jgl.fxshell.ui`)](#49-桌面级-ui-框架与扩展点-comjglfxshellui)
+   - [4.10 矢量 SVG 图标加载与微核引擎 (`com.jgl.fxshell.ui.icon`)](#410-矢量-svg-图标加载与微核引擎-comjglfxshelluiicon)
+   - [4.11 IDE 级 Action 动作响应系统 (`com.jgl.fxshell.action`)](#411-ide-级-action-动作响应系统-comjglfxshellaction)
+   - [4.12 SSH 密钥/凭据安全管理器 (`com.jgl.fxshell.keymanager`)](#412-ssh-密钥凭据安全管理器-comjglfxshellkeymanager)
+   - [4.13 领域模型与状态数据 (`com.jgl.fxshell.model`)](#413-领域模型与状态数据-comjglfxshellmodel)
+   - [4.14 通用基础工具库 (`com.jgl.fxshell.utils`)](#414-通用基础工具库-comjglfxshellutils)
+   - [4.15 插件生态与微核框架 (`com.jgl.fxshell.plugin` / `i18n`)](#415-插件生态与微核框架-comjglfxshellplugin--i18n)
+5. [架构重构：三类统一异常处理规范 (Exception System Standard)](#5-架构重构三类统一异常处理规范)
+6. [设计系统与现代化 UI 范式 (Design System & UI Guidelines)](#6-设计系统与现代化-ui-范式)
+7. [构建、打包与部署规范 (Build & Distribution Specifications)](#7-构建打包与部署规范)
+
+---
+
+## 1. 项目概述与架构设计理念
+
+`FXShell` 是一款采用 **Java 17 LTS + JavaFX 21** 构建的下一代极简、高性能、跨平台（macOS / Windows / Linux）SSH/SFTP 运维终端与桌面客户端。
+
+### 核心架构原则：
+1. **微核扩展性 (Microkernel & Plugin-First)**：采用 **PF4J (Plugin Framework for Java)** 架构，解耦核心终端引擎与上层扩展（主题、语言包、工具窗口、命令集），具备极强的二次开发能力。
+2. **事件驱动与松耦合 (Event-Driven Architecture)**：基于线程安全的轻量级 `EventBusManager`，解耦控制器（Controller）、侧边栏（ToolWindow）、终端选项卡（TerminalTab）与后台服务，避免组件间强引用导致的内存泄漏。
+3. **分层清晰与单向依赖 (Clean Layered System)**：严格划分 UI 视图层、核心领域层、基础设施通信层与底层数据持久化层，避免循环依赖。
+4. **系统级沉浸体验 (Native Look & Feel)**：针对 macOS 的原生标题栏透明、深浅主题无缝同步，结合高阶 CSS 扁平化控制（Flat Design System），提供媲美 JetBrains IDE 的极致开发与运维体验。
+
+---
+
+## 2. 技术栈全景
+
+| 层次 | 核心技术 / 库 | 版本 | 说明 |
+| :--- | :--- | :--- | :--- |
+| **Java 运行环境** | Java OpenJDK | `17 LTS` | 高效垃圾回收与现代 Java 语言特性 |
+| **UI 视图框架** | JavaFX | `21.0.2` | 跨平台 GUI 框架，基于 Scene Graph |
+| **SSH/SFTP 引擎** | Apache MINA SSHD | `2.12.1` | 高性能异步 NIO2 SSH 客户端库 |
+| **终端模拟器** | JediTerm | Custom Integration | JetBrains 开源的高性能 ANSI 终端渲染引擎 |
+| **插件微核框架** | PF4J | `3.10.0` | 动态加载与生命周期隔离的插件引擎 |
+| **密码学安全** | BouncyCastle | `1.77` | SSH 各种加密算法与 OpenSSH 密钥解析支持 |
+| **JSON 持久化** | Google Gson | `2.10.1` | 优雅的高性能 JSON 序列化/反序列化工具 |
+| **日志组件** | SLF4J + Logback | `2.0.12` | 异步日志记录与文件回滚 |
+| **构建管理** | Apache Maven | `3.9+` | 自动化依赖管理与多平台打包 |
+
+---
+
+## 3. 系统整体分层架构拓扑
+
+```
++-----------------------------------------------------------------------------------+
+|                            UI / Presentation Layer                                |
+|  +---------------------+  +----------------------+  +--------------------------+  |
+|  |   MainController    |  | Top/FolderTabBarCtrl |  | ToolWindowManager / Wins |  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
+|  | ExplorerPanelCtrl   |  | TerminalAreaController| | ExceptionDialogController|  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
++-----------------------------------------+-----------------------------------------+
+                                          | (EventBus & Commands)
+                                          v
++-----------------------------------------------------------------------------------+
+|                        Core & Domain Logic Layer                                  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
+|  | AppContext (IoC)    |  | TerminalSessionMgr   |  | EventBusManager (Bus)    |  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
+|  | TerminalTabManager  |  | CommandService       |  | ProgressManager (Tasks)  |  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
++-----------------------------------------+-----------------------------------------+
+                                          | (NIO / I/O / Hardware)
+                                          v
++-----------------------------------------------------------------------------------+
+|                   Infrastructure & Communication Layer                            |
+|  +---------------------+  +----------------------+  +--------------------------+  |
+|  | SshService (MINA)   |  | JediTerminalWidget   |  | SftpServiceImpl (SFTP)   |  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
+|  | SshTtyConnector     |  | LocalDataManager     |  | GlobalExceptionHandler   |  |
+|  +---------------------+  +----------------------+  +--------------------------+  |
++-----------------------------------------+-----------------------------------------+
+                                          | (Extensibility)
+                                          v
++-----------------------------------------------------------------------------------+
+|                      Plugin & Extension Microkernel (PF4J)                        |
+|  +--------------------+  +----------------------+  +---------------------------+  |
+|  | ThemeExtensionPoint|  | IconExtensionPoint   |  | LanguageExtensionPoint    |  |
+|  +--------------------+  +----------------------+  +---------------------------+  |
++-----------------------------------------+-----------------------------------------+
+```
+
+---
+
+## 4. 包路径全景索引与模块详解
+
+### 4.1 启动与应用入口 (`com.jgl.fxshell`)
+- **`Launcher.java`**: 应用程序的主启动引导类，绕过 JavaFX 模块化高版本直接启动主类的限制。
+- **`MobaxtermFXApplication.java`**: JavaFX 主应用类（继承自 `javafx.application.Application`），负责全局未捕获异常注册 (`GlobalExceptionHandler`)、AppContext 容器初始化、首次启动多语言引导、macOS 系统主题无缝同步及主 Scene 的加载与展演。
+
+### 4.2 核心调度与业务控制 (`com.jgl.fxshell.core`)
+- **`AppContext.java`**: 轻量级 IoC 与全局上下文依赖注入容器，管理单例组件的生命周期（注册、获取、安全销毁）。
+- **`TerminalSessionManager.java`**: 终端会话核心生命周期管理器。负责驱动 SSH 会话连接、绑定 `TerminalTab`、管理 `folderTabsMap` 文件夹映射关系，并确保在连接失败或关闭时优雅收尾。
+- **`TerminalTabManager.java`**: 管理终端卡片的创建、去重、状态切换与切换回调。
+- **`TerminalEditorFactory.java`**: 工厂模式类，负责根据配置创建集成了 SFTP 侧边栏与 Terminal 渲染区域的组合编辑视图。
+- **`CommandService.java`**: 快速命令/自定义快捷命令的执行与发送服务。
+
+### 4.3 异步事件驱动子系统 (`com.jgl.fxshell.core.event`)
+解耦全系统通信的事件总线定义集：
+- **`EventBusManager.java`**: 基于线程安全的观察者模式总线，支持主线程（`ThreadMode.MAIN`）与后台异步线程的事件分发。
+- **`OpenSessionEvent.java`**: 触发打开特定 SSH/SFTP 会话。
+- **`FolderSwitchedEvent.java`**: 目录/工作区切换事件。
+- **`SshSessionStatusEvent.java`**: SSH 连接状态变更事件（CONNECTING, CONNECTED, DISCONNECTED）。
+- **`SftpPathChangeEvent.java` / `SftpViewEvent.java`**: SFTP 路径变化与视图联动事件。
+- **`ToolWindowStateChangedEvent.java` / `ToggleToolWindowEvent.java`**: 侧边工具窗口展开/收起/切换事件。
+- **`MountSftpEvent.java`**: 挂载 SFTP 资源事件。
+- **`NewNotificationEvent.java`**: 系统消息与通知派发事件。
+
+### 4.4 线程与任务进度管理 (`com.jgl.fxshell.core.progress`)
+- **`ProgressManager.java`**: 后台长时间运行异步任务（如 SFTP 大文件上传/下载）的全局进度管理器。
+- **`ProgressTask.java`**: 异步任务模型，封装百分比、传输速度（B/s, KB/s）、剩余时间及取消控制。
+
+### 4.5 SSH/SFTP 通信与终端渲染核心 (`com.jgl.fxshell.ssh`)
+- **`SshService.java`**: 基于 Apache MINA SSHD 封装的核心网络服务，处理 TCP 握手、密码/RSA/ED25519 密钥认证、心跳检测与会话重连。
+- **`JediTerminalWidget.java`**: 集成 JetBrains JediTerm 的 Swing-JavaFX 跨框架终端渲染组件，处理 Terminal 像素重绘、Shell 交互及不可见 Tab 的离屏缓冲区重绘。
+- **`SshTtyConnector.java`**: 适配器模式类，实现 JediTerm 的 `TtyConnector` 接口，桥接 PipedInputStream/PipedOutputStream 与 SSH Shell 通道。
+- **`SftpService.java` / `SftpServiceImpl.java`**: SFTP 文件服务接口与实现类，串行化异步调度元数据操作（`listDir`, `mkdir`, `delete`, `canonicalPath`），防止 MINA SSHD NIO2 并发 `WritePendingException`。
+- **`SftpBrowserWidget.java`**: SFTP 远程文件浏览器组件（集成 TableView、面包屑地址栏、文件图标渲染与拖拽上传）。
+- **`SftpTransferManager.java`**: 高效文件传输引擎，支持分块读写与进度回调。
+- **`SftpContextMenuHandler.java`**: 处理 SFTP 文件夹/文件的右键菜单逻辑（新建、删除、重命名、权限修改、下载）。
+- **`SftpFileFormatter.java`**: 文件大小（B, KB, MB, GB）与 Unix 权限位格式化工具。
+- **`ModenaScrollBarUI.java`**: JediTerm 滚动条外观极简适配器。
+
+### 4.6 架构重构级三类统一异常体系 (`com.jgl.fxshell.exception`)
+基于 15 年架构师范式重构的结构化异常体系：
+- **`ExceptionCategory.java`**: 三大分类枚举：
+  - `PROGRAM`: 程序异常（应用内部错误、配置/IO/UI渲染错误）。
+  - `SERVER`: 服务器异常（远程 SSH 连接/认证/SFTP/网络错误）。
+  - `OTHER`: 其他异常（全局未捕获异常、JVM 运行时错误、插件与未预期的扩展点异常）。
+- **`BaseException.java`**: 抽象异常基类，继承自 `RuntimeException`，统一持有分类 Badge、错误码 `ErrorCode`、发生时间戳与上下文键值对。
+- **`ProgramException.java`**: 程序内部异常实体。
+- **`ServerException.java`**: 服务器与网络交互异常实体。
+- **`OtherException.java`**: 未预期的运行时/其他异常实体。
+- **`ErrorCode.java`**: 分组规划的错误码枚举：
+  - `PROGRAM_*` (1000 ~ 1999)
+  - `SERVER_*` (2000 ~ 3999)
+  - `OTHER_*` (9000 ~ 9999)
+- **`AppException.java`**: 兼容旧版本的代理异常类（继承 `ProgramException`）。
+- **`GlobalExceptionHandler.java`**: 接管未捕获线程异常，包装为 `OtherException` 并触发优雅弹窗。
+- **`ExceptionAlertUtils.java`**: 弹窗调度器，负责加载 FXML 并配置按钮组（“发送日志”高亮绿按钮与“关 闭”按键）。
+- **`ExceptionDialogController.java` & `exception-dialog.fxml`**: 异常对话框视图与控制器，动态渲染彩色分类 Badge、ErrorCode、排查建议（Suggestions）与可折叠的堆栈信息。
+
+### 4.7 配置与持久化管理 (`com.jgl.fxshell.config`)
+- **`AppConfig.java` / `AppConfigManager.java`**: 用户全局应用偏好设置（主题、语言、字体、终端行数、同步系统主题等）的加载与持久化。
+- **`SessionConfig.java` / `SessionManager.java`**: SSH 会话列表（Host, Port, User, Password, PrivateKey, Folder）的增删改查与分组管理。
+- **`LocalDataManager.java`**: 本地 JSON 文件通用读写持久化管理器（自动拷贝 Classpath 模板，处理数据安全加锁）。
+- **`NotificationManager.java`**: 系统消息与通知历史记录存取器。
+- **`AppConstants.java`**: 全局系统级常量定义（文件路径、默认端口、Tab 类型等）。
+- **`I18nKeys.java`**: 国际化 Key 静态索引常量表。
+
+### 4.8 视图控制器层 (`com.jgl.fxshell.controller`)
+- **`MainController.java`**: 应用主界面总控制器，管理左右侧边栏与中央终端区域的布局。
+- **`TopBarController.java`**: 顶部窗口栏控制（会话快速切换下拉框、全局操作）。
+- **`FolderTabBarController.java`**: 工作区/文件夹分组选项卡栏控制器。
+- **`ExplorerPanelController.java`**: 左侧资源管理器控制器（会话树 TreeView，支持右键快捷菜单与新建会话）。
+- **`TerminalAreaController.java`**: 中央终端卡片展示区域控制器。
+- **`SystemInfoPanelController.java`**: 右侧“同步状态”与服务器系统监控面板控制器（展示 CPU、内存、磁盘及进程列表）。
+- **`SystemMonitorService.java`**: 通过远程 SSH 批量执行 `top` / `free` / `df` 命令的系统监控数据抓取服务。
+- **`CommandEditorController.java`**: 自定义快捷命令面板控制器（支持命令分类、搜索、右键发送至当前活动终端）。
+- **`SettingsDialogController.java`**: 设置中心弹窗控制器（通用设置、主题选择、插件管理子页面调度）。
+- **`NewSessionDialogController.java`**: 新建/编辑 SSH 会话弹窗控制器（含连接测试功能）。
+- **`CloseConfirmDialogController.java`**: 关闭所有标签时的安全二次确认弹窗。
+- **`FarLeftBarController.java` / `FarRightBarController.java`**: IDE 风格最外侧边缘工具栏控制器。
+- **`StatusBarController.java`**: 底部状态栏控制器。
+
+### 4.9 桌面级 UI 框架与扩展点 (`com.jgl.fxshell.ui`)
+- **`ToolWindowManager.java` / `ToolWindow.java`**: JetBrains IDE 风格的侧边工具窗口抽屉管理器，支持左/右/底边栏折叠与展开。
+- **`ToolWindowFactory.java`**: 工具窗口工厂接口，支持插件注册自定义侧边栏。
+- **`ExplorerToolWindowFactory.java` / `SystemInfoToolWindowFactory.java` / `CommandEditorToolWindowFactory.java`**: 内置工具窗口工厂实现。
+- **`MacThemeHelper.java`**: macOS 原生 Cocoa API 交互类，通过反射调用 Glass Native 接口切换系统标题栏 Dark/Light 外观。
+- **`PermissionDialog.java`**: SFTP 600/755/777 文件权限可视化勾选修改对话框。
+- **`ThemeExtensionPoint.java`**: PF4J 主题扩展点接口。
+
+### 4.10 矢量 SVG 图标加载与微核引擎 (`com.jgl.fxshell.ui.icon`)
+- **`SvgResourceLoader.java`**: 图标资源加载器，优先查找当前选中的主题图标，降级查找内置图标。
+- **`CompositeSvgLoader.java`**: 组合设计模式下的 SVG 加载器。
+- **`ClasspathSvgLoader.java` / `PluginSvgLoader.java`**: 分别支持 Classpath 内置与外部 Jar 插件中的 SVG 加载。
+- **`SvgParser.java` / `SvgPathData.java` / `SvgIconData.java`**: 自研极轻量级 SVG XML 解析引擎，提取 `<path d="...">` 渲染为 JavaFX `SVGPath` 节点。
+
+### 4.11 IDE 级 Action 动作响应系统 (`com.jgl.fxshell.action`)
+- **`AnAction.java`**: 抽象动作类，定义快捷键、图标、文本及 `actionPerformed` 执行逻辑。
+- **`ActionManager.java`**: 全局 Action 注册表，统一绑定菜单项、工具栏按钮与快捷键。
+
+### 4.12 SSH 密钥/凭据安全管理器 (`com.jgl.fxshell.keymanager`)
+- **`KeyManagerService.java`**: 本地 SSH Key（RSA, ECDSA, ED25519）私钥文件的扫描与安全性校验服务。
+- **`KeyManagerDialog.java` / `KeyManagerDialogController.java`**: 密钥管理可视化对话框，支持私钥导入、指纹生成与预览。
+
+### 4.13 领域模型与状态数据 (`com.jgl.fxshell.model`)
+- **`TerminalModel.java`**: 当前打开终端、卡片与文件夹映射的状态模型。
+- **`CommandEditorModel.java` / `CommandItem.java` / `CommandCategory.java`**: 自定义命令模型。
+- **`NotificationItem.java`**: 通知消息模型。
+- **`PluginItem.java`**: 插件元数据模型。
+
+### 4.14 通用基础工具库 (`com.jgl.fxshell.utils`)
+- **`ThemeUtils.java`**: 向 Scene 或 DialogPane 注入基础样式与动态主题 CSS 的注入器。
+- **`I18nUtils.java` / `MergedResourceBundle.java`**: 支持多 ResourceBundle 动态合并的国际化多语言工具。
+- **`ToastUtils.java`**: 屏幕角落非阻塞 Toast 提示框。
+- **`BCSecurityInitializer.java`**: BouncyCastle 密码学 Provider 初始化注册器。
+- **`SvgUtils.java`**: SVG 转换工具。
+
+### 4.15 插件生态与微核框架 (`com.jgl.fxshell.plugin` / `i18n`)
+- **`MockPluginMarketService.java`**: 插件市场数据服务。
+- **`LanguageExtensionPoint.java`**: 多语言扩展点接口。
+
+---
+
+## 5. 架构重构：三类统一异常处理规范
+
+系统建立了三类结构化异常架构，彻底禁止死吞异常或直接抛出未处理的 `RuntimeException`：
+
+```
+                    ┌─────────────────────────┐
+                    │      BaseException      │
+                    └────────────┬────────────┘
+                                 │
+     ┌───────────────────────────┼───────────────────────────┐
+     ▼                           ▼                           ▼
+┌──────────────────┐    ┌──────────────────┐    ┌──────────────────┐
+│ ProgramException │    │  ServerException │    │  OtherException  │
+│  (CODE: 1000+)   │    │  (CODE: 2000+)   │    │  (CODE: 9000+)   │
+└──────────────────┘    └──────────────────┘    └──────────────────┘
+```
+
+### 开发人员抛出规范：
+1. **本地逻辑/配置/IO 失败**：抛出 `new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, msg, cause)`
+2. **SSH 连接/认证/SFTP 失败**：抛出 `new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, msg, cause)`
+3. **第三方未预测异常**：交由 `GlobalExceptionHandler` 自动封装为 `OtherException` 处理。
+
+---
+
+## 6. 设计系统与现代化 UI 范式
+
+1. **统一 TableHeader 扁平化风格**：
+   - 所有 TableView（包含左侧 SFTP 的 `fileTable` 与右侧系统监控的 `system-table`）统一使用 `#fafafa` 极简灰白底色与 `1px` 细分割线 (`#dcdcdc`)，去除了传统 OS 3D 凸起渐变。
+2. **Flat Button 按钮设计规范**：
+   - 主确认/发送按钮 (`flat-btn-success`)：鲜艳绿底 `#27c24c`，白色粗体字，圆角 `6px`。
+   - 次要/取消/关闭按钮 (`flat-btn-secondary`)：纯白背景，淡灰边框 `#dcdcdc`，暗色文本。
+3. **极简 Bordered TextArea**：
+   - 使用 `.bordered-text-area` 样式，移除 JavaFX Modena 默认的顶部灰阴影线。
+
+---
+
+## 7. 构建、打包与部署规范
+
+### 7.1 本地编译
+```bash
+# 选用 Java 17 环境进行 Maven 编译
+JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean compile
+```
+
+### 7.2 打包与运行
+```bash
+# 编译打包二进制 Jar
+JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean package
+
+# 启动应用
+java -jar target/FXShell-2.1.0-RELEASE.jar
+```
+
+### 7.3 用户本地数据存储目录
+应用运行时数据与配置文件均妥善存储于用户 Home 目录下：
+- **macOS / Linux**: `~/.fxshell/`
+- **Windows**: `C:\Users\<User>\.fxshell\`
+
+---
+*FXShell 开发团队 架构委员会 保留所有权利。*

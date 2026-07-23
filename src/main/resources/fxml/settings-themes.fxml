@@ -13,7 +13,7 @@
     
     <Label text="%settings.themes.select" />
     
-    <ListView fx:id="themeListView" prefHeight="250.0" prefWidth="200.0" />
+    <ListView fx:id="themeListView" prefHeight="250.0" prefWidth="200.0" styleClass="flat-list-view" />
 
     <CheckBox fx:id="syncOsThemeCheckBox" text="%settings.themes.sync_os" />
 </VBox>

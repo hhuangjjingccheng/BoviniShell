@@ -15,49 +15,46 @@
 <BorderPane prefHeight="490.0" prefWidth="700.0" styleClass="settings-root" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.SettingsDialogController">
     <!-- 左侧导航树区域 -->
     <left>
-        <VBox prefWidth="200.0" style="-fx-border-color: derive(-fx-base, -20%); -fx-border-width: 0 1 0 0;">
+        <VBox prefWidth="200.0" style="-fx-border-color: #e0e0e0; -fx-border-width: 0 1 0 0; -fx-background-color: #fafafa;">
             <padding>
-                <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
+                <Insets bottom="0.0" left="0.0" right="0.0" top="8.0" />
             </padding>
             <!-- 搜索框 -->
-            <HBox alignment="CENTER_LEFT" style="-fx-border-color: derive(-fx-base, -20%); -fx-border-radius: 3;">
-                <padding>
-                    <Insets bottom="4.0" left="8.0" right="8.0" top="4.0" />
-                </padding>
+            <HBox alignment="CENTER_LEFT" styleClass="settings-search-box">
                 <StackPane fx:id="searchIconContainer" minHeight="14.0" minWidth="14.0" />
-                <TextField promptText="%settings.search.prompt" style="-fx-background-color: transparent;" HBox.hgrow="ALWAYS" />
+                <TextField promptText="%settings.search.prompt" styleClass="settings-search-input" HBox.hgrow="ALWAYS" />
                 <VBox.margin>
-                    <Insets bottom="10.0" />
+                    <Insets bottom="8.0" left="8.0" right="8.0" top="0.0" />
                 </VBox.margin>
             </HBox>
             
             <!-- 树形导航 -->
-            <TreeView fx:id="menuTree" showRoot="false" VBox.vgrow="ALWAYS" />
+            <TreeView fx:id="menuTree" showRoot="false" styleClass="settings-menu-tree" VBox.vgrow="ALWAYS" />
         </VBox>
     </left>
     
     <!-- 右侧主体内容区域 -->
     <center>
-        <BorderPane>
+        <BorderPane style="-fx-background-color: #ffffff;">
             <!-- 右侧顶部 Header -->
             <top>
-                <HBox alignment="CENTER_LEFT" style="-fx-border-color: derive(-fx-base, -20%); -fx-border-width: 0 0 1 0;">
+                <HBox alignment="CENTER_LEFT" style="-fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0; -fx-background-color: #ffffff;">
                     <padding>
-                        <Insets bottom="10.0" left="20.0" right="20.0" top="15.0" />
+                        <Insets bottom="12.0" left="20.0" right="20.0" top="12.0" />
                     </padding>
-                    <Label fx:id="contentTitle" style="-fx-font-size: 16px; -fx-font-weight: bold;" text="Appearance &amp; Behavior" />
+                    <Label fx:id="contentTitle" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #333333;" text="Appearance &amp; Behavior" />
                     <Region HBox.hgrow="ALWAYS" />
                     <!-- 前进后退箭头 -->
-                    <HBox spacing="10.0">
-                        <Button style="-fx-background-color: transparent; -fx-cursor: hand;" text="←" />
-                        <Button style="-fx-background-color: transparent; -fx-cursor: hand;" text="→" />
+                    <HBox spacing="6.0">
+                        <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-padding: 3 8 3 8;" text="←" />
+                        <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-padding: 3 8 3 8;" text="→" />
                     </HBox>
                 </HBox>
             </top>
             
             <!-- 动态面板区域 -->
             <center>
-                <StackPane fx:id="contentPane" styleClass="settings-content-pane">
+                <StackPane fx:id="contentPane" styleClass="settings-content-pane" style="-fx-background-color: #ffffff;">
                     <padding>
                         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                     </padding>
@@ -68,16 +65,16 @@
     
     <!-- 底部操作按钮区域 -->
     <bottom>
-        <HBox alignment="CENTER_LEFT" style="-fx-border-color: derive(-fx-base, -20%); -fx-border-width: 1 0 0 0;">
+        <HBox alignment="CENTER_LEFT" style="-fx-border-color: #e0e0e0; -fx-border-width: 1 0 0 0; -fx-background-color: #fafafa;">
             <padding>
                 <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
             </padding>
-            <Button style="-fx-background-color: transparent; -fx-border-radius: 50%; -fx-border-color: derive(-fx-base, -30%); -fx-border-width: 1; -fx-cursor: hand; -fx-min-width: 20px; -fx-min-height: 20px; -fx-max-width: 20px; -fx-max-height: 20px; -fx-padding: 0;" text="?" />
+            <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-background-radius: 50%; -fx-border-radius: 50%; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-padding: 0; -fx-font-weight: bold;" text="?" />
             <Region HBox.hgrow="ALWAYS" />
             <HBox spacing="10.0">
-                <Button cancelButton="true" onAction="#onCancel" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.cancel" />
-                <Button fx:id="btnApply" disable="true" onAction="#onApply" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.apply" />
-                <Button defaultButton="true" onAction="#onOk" prefWidth="80.0" style="-fx-cursor: hand;" text="%settings.dialog.ok" />
+                <Button cancelButton="true" onAction="#onCancel" prefWidth="80.0" styleClass="flat-btn, flat-btn-secondary" text="%settings.dialog.cancel" />
+                <Button fx:id="btnApply" disable="true" onAction="#onApply" prefWidth="80.0" styleClass="flat-btn, flat-btn-secondary" text="%settings.dialog.apply" />
+                <Button defaultButton="true" onAction="#onOk" prefWidth="80.0" styleClass="flat-btn, flat-btn-success" text="%settings.dialog.ok" />
             </HBox>
         </HBox>
     </bottom>

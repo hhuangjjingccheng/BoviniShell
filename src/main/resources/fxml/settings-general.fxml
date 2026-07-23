@@ -13,6 +13,6 @@
     
     <GridPane hgap="10.0" vgap="10.0">
         <Label text="%index.settings.label.language" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-        <ComboBox fx:id="langComboBox" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+        <ComboBox fx:id="langComboBox" prefWidth="200.0" styleClass="flat-combo-box, common-dropdown" GridPane.columnIndex="1" GridPane.rowIndex="0" />
     </GridPane>
 </VBox>

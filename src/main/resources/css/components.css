@@ -599,3 +599,171 @@
 .history-search-field:focused {
     -fx-border-color: #5bc0de;
 }
+
+/* ========================================================================= */
+/* 设置面板与对话框现代化设计系统 (Settings Modern Design System)          */
+/* ========================================================================= */
+
+/* 设置根容器与左右分栏背景 */
+.settings-root {
+    -fx-background-color: #ffffff;
+}
+
+/* 次要按钮禁用状态 (如 disabled 应用按钮) */
+.flat-btn-secondary:disabled {
+    -fx-background-color: #f5f5f5;
+    -fx-border-color: #e0e0e0;
+    -fx-text-fill: #bbbbbb;
+    -fx-opacity: 1.0;
+}
+
+/* 带边框极简输入框 (Bordered TextField) */
+.bordered-text-field {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 5px 8px;
+    -fx-text-fill: #333333;
+    -fx-prompt-text-fill: #999999;
+}
+.bordered-text-field:focused {
+    -fx-border-color: #3b88d8;
+}
+
+/* 统一的 JetBrains 风格全一体搜索框容器 (图标包含在同一个圆角高亮边框内部，参考 Image 1) */
+.settings-search-box {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-padding: 3px 8px 3px 8px;
+    -fx-alignment: center-left;
+}
+
+/* 当搜索输入框获取焦点或悬停时，外层 HBox 整体包裹高亮边框 */
+.settings-search-box:focused-within,
+.settings-search-box:hover {
+    -fx-border-color: #3b88d8;
+}
+
+/* 内部 TextField：无边框、无背景、无单独焦点框 */
+.settings-search-input,
+.settings-search-input:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-width: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 2px 4px 2px 6px;
+    -fx-text-fill: #333333;
+    -fx-prompt-text-fill: #999999;
+    -fx-font-size: 12px;
+}
+
+/* 扁平下拉选择框 (Flat ComboBox) */
+.flat-combo-box {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #dcdcdc;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 3px 6px;
+    -fx-cursor: hand;
+}
+.flat-combo-box:hover {
+    -fx-border-color: #bbbbbb;
+}
+.flat-combo-box:showing, .flat-combo-box:focused {
+    -fx-border-color: #3b88d8;
+}
+
+/* 设置左侧 TreeView 导航树极简风格 (完全覆盖 base.css，100% 左右充满无缝边距，箭头精准居中) */
+.settings-menu-tree,
+.settings-menu-tree:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-indent: 12px;
+}
+
+.settings-menu-tree .scroll-pane,
+.settings-menu-tree .scroll-pane .viewport,
+.settings-menu-tree .scroll-pane .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* 彻底覆盖 base.css 中的 .tree-view:focused .tree-cell:filled:selected 等高优先级规则 */
+.settings-menu-tree .tree-cell,
+.settings-menu-tree .tree-cell:filled,
+.settings-menu-tree .tree-cell:filled:hover,
+.settings-menu-tree .tree-cell:filled:selected,
+.settings-menu-tree:focused .tree-cell:filled:selected,
+.settings-menu-tree:focused .tree-cell:filled:focused:selected {
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-background-color: transparent;
+    -fx-padding: 6px 12px 6px 12px;
+    -fx-text-fill: #333333;
+    -fx-font-size: 13px;
+}
+
+.settings-menu-tree .tree-cell:filled:hover {
+    -fx-background-color: #f0f0f0;
+}
+
+.settings-menu-tree .tree-cell:filled:selected,
+.settings-menu-tree:focused .tree-cell:filled:selected,
+.settings-menu-tree:focused .tree-cell:filled:focused:selected {
+    -fx-background-color: #e8f0fe;
+    -fx-text-fill: #3b88d8;
+    -fx-font-weight: bold;
+}
+
+/* 树形组件节点展开/折叠箭头容器 (垂直自然居中，与文字中轴重合) */
+.settings-menu-tree .tree-disclosure-node {
+    -fx-padding: 0 6px 0 0px;
+    -fx-background-color: transparent;
+    -fx-alignment: center;
+    -fx-translate-y: 0px;
+}
+
+/* 保持 arrow.svg 原生 1:1.8 纵横宽高比 (6px x 11px)，防止图形拉伸压扁，保持原本开合角度 */
+.settings-menu-tree .tree-disclosure-node .arrow,
+.settings-menu-tree .tree-cell .tree-disclosure-node .arrow {
+    -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z";
+    -fx-scale-shape: true;
+    -fx-background-color: #777777;
+    -fx-stroke: transparent;
+    -fx-min-width: 6px;
+    -fx-min-height: 11px;
+    -fx-pref-width: 6px;
+    -fx-pref-height: 11px;
+    -fx-max-width: 6px;
+    -fx-max-height: 11px;
+    -fx-padding: 0;
+    -fx-scale-x: 1.0;
+    -fx-scale-y: 1.0;
+    -fx-translate-y: 0px;
+    -fx-rotate: 0deg;
+}
+
+/* 展开状态：围绕几何中心顺时针旋转 90 度呈向下 Chevron 箭头 */
+.settings-menu-tree .tree-cell:expanded .tree-disclosure-node .arrow,
+.settings-menu-tree .tree-cell:expanded:selected .tree-disclosure-node .arrow {
+    -fx-rotate: 90deg;
+    -fx-background-color: #3b88d8;
+    -fx-stroke: transparent;
+}
+
+.settings-menu-tree .tree-cell:selected .tree-disclosure-node .arrow {
+    -fx-background-color: #3b88d8;
+    -fx-stroke: transparent;
+}

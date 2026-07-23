@@ -128,7 +128,7 @@
     -fx-background-insets: 2 0 2 0;
 }
 
-/* 为选中的单元格设置现代圆角与无边框（颜色由 .root 的 -fx-selection-bar 等全局变量接管，符合 JavaFX 最佳实践，避免 !important 污染） */
+/* 为选中的单元格设置无凸起边距与适配颜色 */
 .tree-view:focused .tree-cell:filled:focused:selected,
 .tree-view:focused .tree-cell:filled:selected,
 .tree-cell:filled:focused:selected,
@@ -137,8 +137,8 @@
 .list-view:focused .list-cell:filled:selected,
 .list-cell:filled:focused:selected,
 .list-cell:filled:selected {
-    -fx-background-radius: 6;
-    -fx-background-insets: 2 6 2 6;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
     -fx-background: transparent;
     -fx-background-color: -fx-bg-hover;
     -fx-text-fill: -fx-color-text-default;
@@ -157,25 +157,25 @@
     -fx-text-fill: -fx-color-text-default;
 }
 
-/* 强制所有箭头使用自定义的 SVG 图标，并统一为黑色。 */
+/* 强制所有箭头使用自定义的 SVG 图标（默认 0度 不预旋转） */
 .arrow {
     -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414";
     -fx-background-color: #000000;
-    -fx-rotate: 90;
-    -fx-padding: 0.333333em 0.229em 0.333333em 0.229em;
-    -fx-scale-x: 0.9;
-    -fx-scale-y: 0.9;
+    -fx-rotate: 0;
+    -fx-padding: 0.25em;
+    -fx-scale-x: 1.0;
+    -fx-scale-y: 1.0;
 }
 
-/* 显式强制展开节点的箭头为黑色且圆润 */
+/* 显式强制展开节点的箭头颜色 */
 .tree-cell .tree-disclosure-node .arrow {
-    -fx-background-color: #000000;
-    -fx-stroke: #000000;
+    -fx-background-color: #777777;
+    -fx-stroke: transparent;
 }
 /* 选中状态下展开箭头为蓝色 (#3b88d8) */
 .tree-cell:selected .tree-disclosure-node .arrow {
     -fx-background-color: #3b88d8;
-    -fx-stroke: #3b88d8;
+    -fx-stroke: transparent;
 }
 
 /* 公共工具类：四角圆润 */
