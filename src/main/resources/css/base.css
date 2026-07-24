@@ -157,24 +157,36 @@
     -fx-text-fill: -fx-color-text-default;
 }
 
-/* 强制所有箭头使用自定义的 SVG 图标（默认 0度 不预旋转） */
+/* 强制全局所有 JavaFX .arrow 统一使用精细 SVG Chevron 图标 (与 Image 1 标准一致) */
 .arrow {
-    -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414";
-    -fx-background-color: #000000;
-    -fx-rotate: 0;
-    -fx-padding: 0.25em;
+    -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z";
+    -fx-scale-shape: true;
+    -fx-background-color: #777777;
+    -fx-stroke: transparent;
+    -fx-min-width: 6px;
+    -fx-min-height: 11px;
+    -fx-pref-width: 6px;
+    -fx-pref-height: 11px;
+    -fx-max-width: 6px;
+    -fx-max-height: 11px;
+    -fx-padding: 0;
     -fx-scale-x: 1.0;
     -fx-scale-y: 1.0;
 }
 
-/* 显式强制展开节点的箭头颜色 */
+/* 树节点 (TreeView / TreeCell) 默认折叠状态向右 (0度)，展开状态向下 (90度) */
 .tree-cell .tree-disclosure-node .arrow {
+    -fx-rotate: 0deg;
     -fx-background-color: #777777;
     -fx-stroke: transparent;
 }
-/* 选中状态下展开箭头为蓝色 (#3b88d8) */
+.tree-cell:expanded .tree-disclosure-node .arrow {
+    -fx-rotate: 90deg;
+    -fx-background-color: #3574f0;
+    -fx-stroke: transparent;
+}
 .tree-cell:selected .tree-disclosure-node .arrow {
-    -fx-background-color: #3b88d8;
+    -fx-background-color: #3574f0;
     -fx-stroke: transparent;
 }
 

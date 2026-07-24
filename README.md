@@ -283,6 +283,15 @@ FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dar
 - **TableHeader 扁平化**：所有 TableView（含 SFTP `fileTable` 与系统监控 `system-table`）统一移除 OS 默认 3D 凸起，浅色主题采用 `#fafafa` 极简灰白底色，深色主题采用 `#252629` 暗色表头。
 - **极简 Bordered TextArea / TextField**：使用 `.bordered-text-area` 与 `.bordered-text-field` 样式，移除 JavaFX Modena 默认的顶部灰内阴影线，获得极致清爽的输入体验。
 
+### 6.4 矢量 Chevron 箭头与控件组件规范 (SVG Chevron Arrow Component System)
+- **统一矢量 Path Token**：全局抛弃 JavaFX Modena 默认的粗糙 3D 三角形与 ASCII `>` 字符，统一采用精细 `6px × 11px` 黄金比例 SVG 路径（`-fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z"`）。
+- **TreeView 树形折叠交互 (`.tree-cell .tree-disclosure-node .arrow`)**：应用于全应用所有 TreeView（左侧会话树 `sessionTreeView`、设置导航树 `settings-menu-tree` 等）：
+  - **折叠状态 (`:collapsed`)**：向右 **`›` (`0deg`)**，浅色灰 `#777777` / 深色灰 `#868a91`；
+  - **展开状态 (`:expanded`)**：顺时针旋转 **`90deg` 呈向下 `˅`**，并动态高亮为主题主色（浅色 Emerald Green **`#00be55`** / 深色 Electric Blue **`#1677ff`**）。
+- **下拉菜单与 ComboBox 交互 (`.menu-button > .arrow-button > .arrow`, `.common-dropdown`, `.project-dropdown`)**：应用于顶部项目下拉框、命令编辑器选项下拉框、发送目标下拉框等：
+  - **闭合状态**：默认向下 **`˅` (`90deg`)** 指示；
+  - **展开/悬停状态 (`:showing` / `:hover`)**：向上翻转 **`270deg` (`˄`)**，并高亮反馈主题色。
+
 ---
 
 ## 7. 构建、打包与部署规范

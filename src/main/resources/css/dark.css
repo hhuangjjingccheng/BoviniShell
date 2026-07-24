@@ -179,7 +179,7 @@
     -fx-border-color: #393b40 !important;
 }
 
-/* 通用下拉按钮 (MenuButton / ComboBox) 默认状态：透明背景，与主题背景一致 */
+/* 通用下拉按钮 (MenuButton / ComboBox) 深色模式下统一 SVG Chevron 图标与交互 */
 .common-dropdown,
 .project-dropdown {
     -fx-background-color: transparent !important;
@@ -187,12 +187,25 @@
     -fx-effect: none !important;
 }
 
+.menu-button > .arrow-button > .arrow,
+.combo-box > .arrow-button > .arrow,
 .common-dropdown > .arrow-button > .arrow,
 .project-dropdown > .arrow-button > .arrow {
+    -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z" !important;
+    -fx-scale-shape: true !important;
     -fx-background-color: #868a91 !important;
+    -fx-stroke: transparent !important;
+    -fx-min-width: 6px !important;
+    -fx-min-height: 11px !important;
+    -fx-pref-width: 6px !important;
+    -fx-pref-height: 11px !important;
+    -fx-max-width: 6px !important;
+    -fx-max-height: 11px !important;
+    -fx-padding: 0 !important;
+    -fx-rotate: 90deg !important; /* 默认向下折叠 ˅ */
 }
 
-/* 仅在悬停 (hover)、按下 (pressed) 及展开 (showing) 状态下显示灰色高亮 */
+/* 仅在悬停 (hover)、按下 (pressed) 及展开 (showing) 状态下显示灰色高亮与翻转 */
 .common-dropdown:hover,
 .common-dropdown:showing,
 .common-dropdown:pressed,
@@ -204,13 +217,44 @@
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 4, 0, 0, 1) !important;
 }
 
-.common-dropdown:hover > .arrow-button > .arrow,
+.menu-button:showing > .arrow-button > .arrow,
+.combo-box:showing > .arrow-button > .arrow,
 .common-dropdown:showing > .arrow-button > .arrow,
-.common-dropdown:pressed > .arrow-button > .arrow,
-.project-dropdown:hover > .arrow-button > .arrow,
-.project-dropdown:showing > .arrow-button > .arrow,
-.project-dropdown:pressed > .arrow-button > .arrow {
-    -fx-background-color: #a9b7c6 !important;
+.project-dropdown:showing > .arrow-button > .arrow {
+    -fx-rotate: 270deg !important; /* 展开时向上翻转 ˄ */
+    -fx-background-color: #1677ff !important;
+}
+
+.common-dropdown:hover > .arrow-button > .arrow,
+.project-dropdown:hover > .arrow-button > .arrow {
+    -fx-background-color: #ffffff !important;
+}
+
+/* 深色模式下 TreeView 树形展开/折叠箭头 (如左侧会话树、设置树) */
+.tree-view .tree-disclosure-node .arrow,
+.tree-cell .tree-disclosure-node .arrow {
+    -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z" !important;
+    -fx-scale-shape: true !important;
+    -fx-background-color: #868a91 !important;
+    -fx-stroke: transparent !important;
+    -fx-min-width: 6px !important;
+    -fx-min-height: 11px !important;
+    -fx-pref-width: 6px !important;
+    -fx-pref-height: 11px !important;
+    -fx-max-width: 6px !important;
+    -fx-max-height: 11px !important;
+    -fx-padding: 0 !important;
+    -fx-rotate: 0deg !important; /* 默认向右折叠 › */
+}
+
+.tree-cell:expanded .tree-disclosure-node .arrow,
+.tree-cell:expanded:selected .tree-disclosure-node .arrow {
+    -fx-rotate: 90deg !important; /* 展开时向下 ˅ */
+    -fx-background-color: #1677ff !important;
+}
+
+.tree-cell:selected .tree-disclosure-node .arrow {
+    -fx-background-color: #ffffff !important;
 }
 
 /* 顶部文件夹与终端标签页 (Folder Tab & Terminal Tab Button) 深色模式高亮适配 */
