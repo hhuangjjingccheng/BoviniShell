@@ -1,40 +1,23 @@
 package com.jgl.fxshell.controller;
 
-import com.jgl.fxshell.core.event.FolderSwitchedEvent;
-import com.jgl.fxshell.core.event.OpenSessionEvent;
-import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
-import com.jgl.fxshell.core.EventBusManager;
-import com.jgl.fxshell.core.event.MountSftpEvent;
-import com.jgl.fxshell.core.event.EditSessionEvent;
-
-
 import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.I18nKeys;
 import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.config.SessionManager;
-import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.*;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
 import com.jgl.fxshell.ui.icon.SvgIconData;
+import com.jgl.fxshell.utils.I18nUtils;
 import com.jgl.fxshell.utils.SvgUtils;
 import javafx.fxml.FXML;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.TreeCell;
-import javafx.scene.control.TreeItem;
-import javafx.scene.control.TreeView;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.OverrunStyle;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
-import javafx.scene.control.Label;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
 
 import java.util.List;
-import com.jgl.fxshell.utils.I18nUtils;
 
 /**
  * 左侧资源管理器控制器 (Explorer Panel)。
@@ -356,7 +339,7 @@ public class ExplorerPanelController {
                             dNode.setManaged(true);
                             dNode.setMouseTransparent(true); // 鼠标点击穿透至单元格，使得整个文件夹栏区域均可触发收放
                         }
-                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 7 8 7 6; -fx-alignment: center-left; -fx-graphic-text-gap: 12px;");
+                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 7 8 7 3; -fx-alignment: center-left; -fx-graphic-text-gap: 12px;");
                         setGraphicTextGap(12.0);
                         setText(item.getName());
                         
