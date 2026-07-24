@@ -892,7 +892,28 @@
     -fx-stroke: transparent;
 }
 
-/* 资源管理器会话树：固定不支持/彻底隐藏横向滚动条 */
+/* 资源管理器会话树：悬停与选中阴影背景 100% 充满，消除边距空白 */
+.session-tree-view .tree-cell,
+.session-tree-view .tree-cell:filled,
+.session-tree-view .tree-cell:filled:hover,
+.session-tree-view .tree-cell:filled:selected,
+.session-tree-view:focused .tree-cell:filled:focused:selected,
+.session-tree-view:focused .tree-cell:filled:selected {
+    -fx-alignment: center-left;
+    -fx-background-radius: 0 !important;
+    -fx-background-insets: 0 !important;
+}
+
+.session-tree-view .tree-cell:filled:hover {
+    -fx-background-color: #e8e8ed !important;
+    -fx-background-radius: 0 !important;
+    -fx-background-insets: 0 !important;
+}
+
+.session-tree-view .tree-disclosure-node {
+    -fx-alignment: center;
+    -fx-translate-y: 1px;
+}
 .session-tree-view .scroll-bar:horizontal,
 .session-tree-view .scroll-bar:horizontal .thumb,
 .session-tree-view .scroll-bar:horizontal .track {

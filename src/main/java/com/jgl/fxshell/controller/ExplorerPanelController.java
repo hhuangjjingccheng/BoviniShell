@@ -133,6 +133,17 @@ public class ExplorerPanelController {
                 
                 hbox.getChildren().addAll(nameLabel, spacer, editBtn);
                 
+                // 单击文件夹卡片区域任一位置（包含文本、箭头与右侧空白），均可实现收放折叠
+                this.setOnMouseClicked(e -> {
+                    if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 1) {
+                        TreeItem<SessionConfig> treeItem = getTreeItem();
+                        if (treeItem != null && (treeItem == sessionTreeView.getRoot() || !treeItem.isLeaf())) {
+                            treeItem.setExpanded(!treeItem.isExpanded());
+                            e.consume();
+                        }
+                    }
+                });
+                
                 // 悬停时显示编辑按钮
                 this.hoverProperty().addListener((obs, oldVal, isHover) -> {
                     if (getItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
@@ -343,8 +354,9 @@ public class ExplorerPanelController {
                         if (dNode != null) {
                             dNode.setVisible(true);
                             dNode.setManaged(true);
+                            dNode.setMouseTransparent(true); // 鼠标点击穿透至单元格，使得整个文件夹栏区域均可触发收放
                         }
-                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 4 5 4 5;"); // 添加下方分割线并重置边距
+                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 7 8 7 8; -fx-alignment: center-left;"); // 垂直居中对齐，调整边距使文本和箭头向下居中
                         setText(item.getName());
                         
                         ContextMenu folderMenu = new ContextMenu();
