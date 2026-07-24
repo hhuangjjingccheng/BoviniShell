@@ -207,16 +207,10 @@ public class JediTerminalWidget extends StackPane {
     private boolean checkDarkTheme() {
         try {
             String theme = com.jgl.fxshell.utils.ThemeUtils.getEffectiveTheme();
-            if (theme != null && theme.toLowerCase().contains("dark")) {
-                return true;
-            }
-            if (com.jgl.fxshell.ui.MacThemeHelper.isSystemDarkMode()) {
-                return true;
-            }
+            return theme != null && theme.toLowerCase().contains("dark");
         } catch (Exception e) {
-            // ignore
+            return false;
         }
-        return false;
     }
 
     /**
@@ -245,7 +239,10 @@ public class JediTerminalWidget extends StackPane {
                             new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(43, 45, 48))
                         );
                     }
-                    return super.getDefaultStyle();
+                    return new com.jediterm.terminal.TextStyle(
+                        new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(30, 30, 30)),
+                        new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(255, 255, 255))
+                    );
                 }
             }) {
                 @Override
@@ -270,6 +267,8 @@ public class JediTerminalWidget extends StackPane {
                     };
                     if (checkDarkTheme()) {
                         panel.setBackground(new java.awt.Color(43, 45, 48));
+                    } else {
+                        panel.setBackground(java.awt.Color.WHITE);
                     }
                     return panel;
                 }
@@ -293,6 +292,8 @@ public class JediTerminalWidget extends StackPane {
             
             if (isDark) {
                 jediTermWidget.setBackground(new java.awt.Color(43, 45, 48));
+            } else {
+                jediTermWidget.setBackground(java.awt.Color.WHITE);
             }
             
             // 初始化我们自定义的纯 SSH 桥接器
