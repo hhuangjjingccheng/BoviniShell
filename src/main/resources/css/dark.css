@@ -696,3 +696,27 @@
     -fx-opacity: 0 !important;
     visibility: hidden !important;
 }
+
+/* 深色模式下资源管理器编辑按钮 (与左侧图标 16x16 严格一致) */
+.explorer-edit-button,
+.tree-cell .explorer-edit-button {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-padding: 0 !important;
+    -fx-min-width: 16px !important;
+    -fx-min-height: 16px !important;
+    -fx-pref-width: 16px !important;
+    -fx-pref-height: 16px !important;
+    -fx-max-width: 16px !important;
+    -fx-max-height: 16px !important;
+    -fx-cursor: hand !important;
+    -fx-effect: none !important;
+}
+
+.explorer-edit-button:hover,
+.tree-cell .explorer-edit-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.15) !important;
+    -fx-background-radius: 3px !important;
+}

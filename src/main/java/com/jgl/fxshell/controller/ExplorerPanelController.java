@@ -116,7 +116,7 @@ public class ExplorerPanelController {
                 hbox.setAlignment(Pos.CENTER_LEFT);  // 改为左对齐
                 hbox.setSpacing(5);
                 
-                Node editIcon = SvgUtils.createSvgIconNode(editIconData, "#666666", 14.0);
+                Node editIcon = SvgUtils.createSvgIconNode(editIconData, "#666666", 16.0);
                 editBtn.setGraphic(editIcon);
                 editBtn.getStyleClass().add("icon-button");
                 editBtn.getStyleClass().add("explorer-edit-button");
