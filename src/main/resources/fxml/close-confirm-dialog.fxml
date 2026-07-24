@@ -27,7 +27,7 @@
         
         <!-- 取消操作按钮 -->
         <Button fx:id="cancelBtn" onAction="#handleCancel"/>
-        <!-- 退出程序主按钮（使用主色调高亮） -->
-        <Button fx:id="exitBtn" onAction="#handleExit" style="-fx-base: #5cb85c; -fx-text-fill: white;"/>
+        <!-- 退出程序主按钮（使用推荐主按钮高亮） -->
+        <Button fx:id="exitBtn" onAction="#handleExit" defaultButton="true"/>
     </HBox>
 </VBox>

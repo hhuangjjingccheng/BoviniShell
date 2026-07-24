@@ -253,13 +253,35 @@
 
 ## 6. 设计系统与现代化 UI 范式
 
-1. **统一 TableHeader 扁平化风格**：
-   - 所有 TableView（包含左侧 SFTP 的 `fileTable` 与右侧系统监控的 `system-table`）统一使用 `#fafafa` 极简灰白底色与 `1px` 细分割线 (`#dcdcdc`)，去除了传统 OS 3D 凸起渐变。
-2. **Flat Button 按钮设计规范**：
-   - 主确认/发送按钮 (`flat-btn-success`)：鲜艳绿底 `#27c24c`，白色粗体字，圆角 `6px`。
-   - 次要/取消/关闭按钮 (`flat-btn-secondary`)：纯白背景，淡灰边框 `#dcdcdc`，暗色文本。
-3. **极简 Bordered TextArea**：
-   - 使用 `.bordered-text-area` 样式，移除 JavaFX Modena 默认的顶部灰阴影线。
+FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dark Mode），遵循极简纯平 (Flat Design) 与高对比度可读性原则，杜绝传统 OS 的 3D 凸起渐变与伪影边框：
+
+### 6.1 全局双主题按钮体系规范 (Button Design System Standard)
+
+工程统一规范了主操作按钮 (Primary Action)、通用/次要按钮 (Secondary Action) 以及禁用态 (Disabled Action) 的响应式 Token，并在全应用所有 FXML 视图与动态 `Alert` / `TextInputDialog` / `DialogPane` 中达成 100% 视觉对齐：
+
+#### 浅色主题按钮体系 (Light Theme Specification)
+- **通用/次要按钮 (`取消` / `应用` / `关闭` / `导入` 等)**：
+  - 纯白底层 **`#ffffff`** + `1px` 柔和外框 **`#d1d1d6`**；
+  - 悬停 (`:hover`) 响应为软浅灰 **`#f2f2f7`**；文本为高对比黑字 **`#1d1d1f`**。
+- **推荐主操作按钮 (`确定` / `保存` / `连接` / `新建` 等)**：
+  - 鲜艳翡翠绿底 **`#00be55`** (`.flat-btn-success`, `.button:default`, `.primary-button`)；
+  - 搭配纯白粗体文本 **`#ffffff`** 与 `6px` 胶囊圆角，悬停响应为 **`#00a84b`**。
+
+#### 深色主题按钮体系 (Dark Theme Specification)
+- **通用/次要按钮 (`取消` / `应用` / `关闭` / `导入` 等)**：
+  - 质感暗灰胶囊底 **`#36383c`** + `1px` 细边框 **`#4a4d52`**；
+  - 悬停 (`:hover`) 响应为亮灰 **`#45474d`**；文本为高清晰浅灰 **`#dfe1e5`**。
+- **推荐主操作按钮 (`确定` / `保存` / `连接` / `新建` 等)**：
+  - Vibrant 电光蓝底 **`#1677ff`** (`.button:default`, `.primary-button`)；
+  - 搭配纯白粗体文本 **`#ffffff`** 与 `6px` 胶囊圆角，悬停响应为 **`#4096ff`**。
+
+### 6.2 对话框与系统弹窗架构 (Alert & Dialog Architecture)
+- **Scene 级动态样式注入**：通过 `ThemeUtils.applyCurrentTheme(Dialog<?> dialog)`，在 `dialog.setOnShowing` 钩子中将主题样式直接注入至弹窗的底层 `Scene` 节点，彻底重置 JavaFX Modena 的 `-fx-background` 与 `-fx-base` 根变量。
+- **全量深色卡片化**：所有系统弹窗（包含设置中心更新提示、右键删除确认、新建/重命名文件夹框等）在深色模式下统一沉浸为 **`#2b2d30`** 卡片底色，彻底杜绝白屏与伪影。
+
+### 6.3 列表与文本组件规范 (Table & Text Components)
+- **TableHeader 扁平化**：所有 TableView（含 SFTP `fileTable` 与系统监控 `system-table`）统一移除 OS 默认 3D 凸起，浅色主题采用 `#fafafa` 极简灰白底色，深色主题采用 `#252629` 暗色表头。
+- **极简 Bordered TextArea / TextField**：使用 `.bordered-text-area` 与 `.bordered-text-field` 样式，移除 JavaFX Modena 默认的顶部灰内阴影线，获得极致清爽的输入体验。
 
 ---
 

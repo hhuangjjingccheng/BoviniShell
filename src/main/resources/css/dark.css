@@ -479,78 +479,119 @@
 /* 全局扁平化按钮 UI 重写 (参考 Image 4 SSH 密钥管理 Flat 按钮风格)          */
 /* ========================================================================= */
 
-/* 基础通用按钮 / 次要按钮 (取消, 关闭, 导入, 生成, 复制, 移除等) */
+/* ========================================================================= */
+/* 统一极简纯平风按钮体系 (Dark Theme Button System - 参考 Image 2 标准)       */
+/* ========================================================================= */
+
+/* 基础通用按钮 / 次要按钮 (取消, 关闭, 导入, 生成, 复制, 移除等 - 参考 Image 2 取消/应用) */
 .button,
+.flat-btn,
+.flat-btn-secondary,
 .dialog-pane .button,
-.dialog-pane > .button-bar > .container > .button,
-.flat-btn-secondary {
-    -fx-background-color: #35373c !important;
+.dialog-pane > .button-bar > .container > .button {
+    -fx-background-color: #36383c !important;
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
-    -fx-border-color: #43454a !important;
+    -fx-border-color: #4a4d52 !important;
     -fx-border-width: 1px !important;
     -fx-text-fill: #dfe1e5 !important;
     -fx-font-size: 13px !important;
     -fx-padding: 6px 16px !important;
+    -fx-alignment: center !important;
     -fx-cursor: hand !important;
     -fx-background-insets: 0 !important;
     -fx-effect: none !important;
 }
 
 .button:hover,
+.flat-btn:hover,
+.flat-btn-secondary:hover,
 .dialog-pane .button:hover,
-.dialog-pane > .button-bar > .container > .button:hover,
-.flat-btn-secondary:hover {
-    -fx-background-color: #43454a !important;
+.dialog-pane > .button-bar > .container > .button:hover {
+    -fx-background-color: #45474d !important;
+    -fx-border-color: #5c6068 !important;
     -fx-text-fill: #ffffff !important;
-    -fx-border-color: #4e5157 !important;
 }
 
 .button:pressed,
+.flat-btn:pressed,
+.flat-btn-secondary:pressed,
 .dialog-pane .button:pressed,
-.dialog-pane > .button-bar > .container > .button:pressed,
-.flat-btn-secondary:pressed {
+.dialog-pane > .button-bar > .container > .button:pressed {
     -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
     -fx-text-fill: #ffffff !important;
 }
 
-/* 默认推荐 / 主操作按钮 (确定, 保存, 连接, :default) */
+.button:disabled,
+.flat-btn:disabled,
+.flat-btn-secondary:disabled,
+.dialog-pane .button:disabled,
+.dialog-pane > .button-bar > .container > .button:disabled {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-text-fill: #606368 !important;
+    -fx-opacity: 0.6 !important;
+}
+
+/* 推荐主操作 / 成功按钮 (如确定、保存 - 深色主题下为 Electric Blue #1677ff，参考 Image 2) */
 .button:default,
-.dialog-pane .button:default,
-.dialog-pane > .button-bar > .container > .button:default,
+.flat-btn-success,
+.flat-btn-primary,
 .primary-button,
-.accent-button {
-    -fx-background-color: #3574f0 !important;
+.accent-button,
+.dialog-pane .button:default,
+.dialog-pane > .button-bar > .container > .button:default {
+    -fx-background-color: #1677ff !important;
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #1677ff !important;
     -fx-border-width: 1px !important;
     -fx-text-fill: #ffffff !important;
+    -fx-font-size: 13px !important;
     -fx-font-weight: bold !important;
     -fx-padding: 6px 16px !important;
+    -fx-alignment: center !important;
     -fx-cursor: hand !important;
     -fx-background-insets: 0 !important;
     -fx-effect: none !important;
 }
 
 .button:default:hover,
-.dialog-pane .button:default:hover,
-.dialog-pane > .button-bar > .container > .button:default:hover,
+.flat-btn-success:hover,
+.flat-btn-primary:hover,
 .primary-button:hover,
-.accent-button:hover {
-    -fx-background-color: #3068d9 !important;
-    -fx-border-color: #3068d9 !important;
+.accent-button:hover,
+.dialog-pane .button:default:hover,
+.dialog-pane > .button-bar > .container > .button:default:hover {
+    -fx-background-color: #4096ff !important;
+    -fx-border-color: #4096ff !important;
     -fx-text-fill: #ffffff !important;
 }
 
 .button:default:pressed,
-.dialog-pane .button:default:pressed,
-.dialog-pane > .button-bar > .container > .button:default:pressed,
+.flat-btn-success:pressed,
+.flat-btn-primary:pressed,
 .primary-button:pressed,
-.accent-button:pressed {
-    -fx-background-color: #2654b0 !important;
-    -fx-border-color: #2654b0 !important;
+.accent-button:pressed,
+.dialog-pane .button:default:pressed,
+.dialog-pane > .button-bar > .container > .button:default:pressed {
+    -fx-background-color: #0958d9 !important;
+    -fx-border-color: #0958d9 !important;
     -fx-text-fill: #ffffff !important;
+}
+
+.button:default:disabled,
+.flat-btn-success:disabled,
+.flat-btn-primary:disabled,
+.primary-button:disabled,
+.accent-button:disabled,
+.dialog-pane .button:default:disabled,
+.dialog-pane > .button-bar > .container > .button:default:disabled {
+    -fx-background-color: #1e3a66 !important;
+    -fx-border-color: #1e3a66 !important;
+    -fx-text-fill: #6080b0 !important;
+    -fx-opacity: 0.7 !important;
 }
 
 /* 进度条轨道 */
