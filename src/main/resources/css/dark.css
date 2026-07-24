@@ -328,11 +328,21 @@
 .cmd-card-item:hover {
     -fx-background-color: #35373c;
 }
-.cmd-editor-text-area {
-    -fx-background-color: #1e1f22;
-    -fx-control-inner-background: #1e1f22;
-    -fx-text-fill: #dfe1e5;
-    -fx-border-color: #393b40;
+.cmd-editor-text-area,
+#commandTextArea {
+    -fx-background-color: #1e1f22 !important;
+    -fx-control-inner-background: #1e1f22 !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 !important;
+}
+
+.cmd-editor-text-area:focused,
+#commandTextArea:focused {
+    -fx-border-color: #3574f0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 !important;
 }
 
 /* ========================================================================= */

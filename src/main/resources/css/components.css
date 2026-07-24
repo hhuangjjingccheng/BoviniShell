@@ -72,15 +72,28 @@
     -fx-padding: 0 4 0 4;
 }
 
-/* 扁平化的文本域样式（完全透明无边框） */
+/* 扁平化的文本域样式（完全透明无边框，直角无圆角） */
 .flat-text-area,
 .flat-text-area .scroll-pane,
 .flat-text-area .scroll-pane .viewport,
-.flat-text-area .scroll-pane .content {
+.flat-text-area .scroll-pane .content,
+.cmd-editor-text-area,
+.cmd-editor-text-area .scroll-pane,
+.cmd-editor-text-area .scroll-pane .viewport,
+.cmd-editor-text-area .scroll-pane .content,
+#commandTextArea {
     -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-background-radius: 0;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 !important;
     -fx-padding: 0;
+}
+
+.cmd-editor-text-area:focused,
+#commandTextArea:focused {
+    -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 !important;
+    -fx-border-color: #3574f0 !important;
 }
 
 /* 带边框的极简文本域（去除内部阴影灰线） */
