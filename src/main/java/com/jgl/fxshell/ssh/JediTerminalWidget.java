@@ -197,7 +197,14 @@ public class JediTerminalWidget extends StackPane {
     public void requestFocusInSwing() {
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
+                jediTermWidget.setFocusable(true);
                 jediTermWidget.requestFocusInWindow();
+                com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
+                if (panel != null) {
+                    panel.setFocusable(true);
+                    panel.requestFocusInWindow();
+                    panel.repaint();
+                }
                 jediTermWidget.revalidate();
                 jediTermWidget.repaint();
             }
@@ -425,11 +432,25 @@ public class JediTerminalWidget extends StackPane {
                 sshService.disconnect();
                 try {
                     if (sshService.connect(config)) {
-                        Platform.runLater(() -> {
+                        SwingUtilities.invokeLater(() -> {
                             ttyConnector = new SshTtyConnector(config, sshService);
                             jediTermWidget.setTtyConnector(ttyConnector);
                             jediTermWidget.start();
+                            com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
+                            if (panel != null) {
+                                panel.setFocusable(true);
+                                panel.requestFocusInWindow();
+                                panel.repaint();
+                            }
                             jediTermWidget.requestFocusInWindow();
+                            jediTermWidget.revalidate();
+                            jediTermWidget.repaint();
+                        });
+                        Platform.runLater(() -> {
+                            this.requestFocus();
+                            swingNode.requestFocus();
+                            scheduleDelayedRepaint(100);
+                            scheduleDelayedRepaint(300);
                         });
                     } else {
                         log.error("Failed to reconnect SSH session");
@@ -563,8 +584,8 @@ public class JediTerminalWidget extends StackPane {
         javax.swing.Timer timer = new javax.swing.Timer(delayMs, e -> {
             com.jediterm.terminal.ui.TerminalPanel panel = widget.getTerminalPanel();
             if (panel != null) {
-                // 使用标准 repaint()，让 Swing 的 RepaintManager 正常处理
-                // SwingNode 内部组件对 AWT 始终是 isShowing() == true
+                panel.setFocusable(true);
+                panel.requestFocusInWindow();
                 panel.repaint();
                 widget.repaint();
             }
