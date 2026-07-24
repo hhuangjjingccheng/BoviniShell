@@ -23,6 +23,7 @@ import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -93,6 +94,16 @@ public class ExplorerPanelController {
         emptySpaceMenu.getItems().add(newSessionItem);
         sessionTreeView.setContextMenu(emptySpaceMenu);
         
+        // 禁用横向滚动条
+        sessionTreeView.setFocusTraversable(true);
+        sessionTreeView.widthProperty().addListener((obs, oldW, newW) -> {
+            javafx.scene.Node scrollBar = sessionTreeView.lookup(".scroll-bar:horizontal");
+            if (scrollBar != null) {
+                scrollBar.setVisible(false);
+                scrollBar.setManaged(false);
+            }
+        });
+
         // 自定义 CellFactory 以显示图标、会话名称和悬浮编辑按钮
         sessionTreeView.setCellFactory(tv -> new TreeCell<SessionConfig>() {
             private final HBox hbox = new HBox();
@@ -115,6 +126,10 @@ public class ExplorerPanelController {
                 HBox.setHgrow(spacer, Priority.ALWAYS);
                 
                 nameLabel.textFillProperty().bind(this.textFillProperty()); // 保持选中时的字体颜色变化
+                nameLabel.setTextOverrun(OverrunStyle.ELLIPSIS); // 超长 IP/名称自动省略
+                
+                // 限制底层 HBox 最大宽度，防止溢出产生横向滚动条并适度缩短 IP 显示区
+                hbox.maxWidthProperty().bind(sessionTreeView.widthProperty().subtract(36));
                 
                 hbox.getChildren().addAll(nameLabel, spacer, editBtn);
                 

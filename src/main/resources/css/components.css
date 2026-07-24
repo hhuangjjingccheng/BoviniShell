@@ -880,3 +880,15 @@
     -fx-background-color: #3574f0;
     -fx-stroke: transparent;
 }
+
+/* 资源管理器会话树：固定不支持/彻底隐藏横向滚动条 */
+.session-tree-view .scroll-bar:horizontal,
+.session-tree-view .scroll-bar:horizontal .thumb,
+.session-tree-view .scroll-bar:horizontal .track {
+    -fx-min-height: 0px !important;
+    -fx-pref-height: 0px !important;
+    -fx-max-height: 0px !important;
+    -fx-padding: 0px !important;
+    -fx-opacity: 0 !important;
+    visibility: hidden !important;
+}
