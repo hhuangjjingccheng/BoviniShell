@@ -174,10 +174,12 @@ public class TerminalAreaController {
         EventBusManager.subscribe(com.jgl.fxshell.event.CommandExecutedEvent.class, this::onCommandExecuted);
         
         Rectangle clip = new Rectangle();
-        clip.setArcWidth(16);
-        clip.setArcHeight(16);
-        clip.widthProperty().bind(rootPane.widthProperty());
-        clip.heightProperty().bind(rootPane.heightProperty());
+        clip.setX(1);
+        clip.setY(1);
+        clip.setArcWidth(14);
+        clip.setArcHeight(14);
+        clip.widthProperty().bind(rootPane.widthProperty().subtract(2));
+        clip.heightProperty().bind(rootPane.heightProperty().subtract(2));
         rootPane.setClip(clip);
         
         terminalTabPane.getTabs().addListener((ListChangeListener.Change<? extends Tab> c) -> {

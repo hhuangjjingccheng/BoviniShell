@@ -626,10 +626,12 @@ public class CommandEditorController {
      */
     private void applyRoundedClip(Region node, double arcSize) {
         Rectangle clip = new Rectangle();
-        clip.setArcWidth(arcSize);
-        clip.setArcHeight(arcSize);
-        clip.widthProperty().bind(node.widthProperty());
-        clip.heightProperty().bind(node.heightProperty());
+        clip.setX(1);
+        clip.setY(1);
+        clip.setArcWidth(Math.max(0, arcSize - 2));
+        clip.setArcHeight(Math.max(0, arcSize - 2));
+        clip.widthProperty().bind(node.widthProperty().subtract(2));
+        clip.heightProperty().bind(node.heightProperty().subtract(2));
         node.setClip(clip);
     }
 

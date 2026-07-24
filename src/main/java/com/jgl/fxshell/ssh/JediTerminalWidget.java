@@ -204,12 +204,26 @@ public class JediTerminalWidget extends StackPane {
         });
     }
 
+    private boolean checkDarkTheme() {
+        try {
+            String theme = com.jgl.fxshell.utils.ThemeUtils.getEffectiveTheme();
+            if (theme != null && theme.toLowerCase().contains("dark")) {
+                return true;
+            }
+            if (com.jgl.fxshell.ui.MacThemeHelper.isSystemDarkMode()) {
+                return true;
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+        return false;
+    }
+
     /**
      * 执行 createAndSetSwingContent 相关的操作逻辑。*/
     private void createAndSetSwingContent() {
         SwingUtilities.invokeLater(() -> {
-            // 创建 JediTerm 核心 UI 组件
-            boolean isDarkTheme = com.jgl.fxshell.config.AppConstants.THEME_DARK.equalsIgnoreCase(com.jgl.fxshell.utils.ThemeUtils.getEffectiveTheme());
+            boolean isDark = checkDarkTheme();
             jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider() {
                 @Override
                 public java.awt.Font getTerminalFont() {
@@ -225,10 +239,10 @@ public class JediTerminalWidget extends StackPane {
 
                 @Override
                 public com.jediterm.terminal.TextStyle getDefaultStyle() {
-                    if (isDarkTheme) {
+                    if (checkDarkTheme()) {
                         return new com.jediterm.terminal.TextStyle(
                             new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
-                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(30, 31, 34))
+                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(43, 45, 48))
                         );
                     }
                     return super.getDefaultStyle();
@@ -239,7 +253,7 @@ public class JediTerminalWidget extends StackPane {
                         com.jediterm.terminal.ui.settings.SettingsProvider settingsProvider,
                         com.jediterm.terminal.model.StyleState styleState,
                         com.jediterm.terminal.model.TerminalTextBuffer textBuffer) {
-                    return new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
+                    com.jediterm.terminal.ui.TerminalPanel panel = new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
                         @Override
                         public void setBounds(int x, int y, int width, int height) {
                             // 暴力拦截所有对 TerminalPanel 的高度设置，强制扣减 50 像素。
@@ -254,6 +268,10 @@ public class JediTerminalWidget extends StackPane {
                             super.setBounds(r.x, r.y, r.width, Math.max(0, r.height - 50));
                         }
                     };
+                    if (checkDarkTheme()) {
+                        panel.setBackground(new java.awt.Color(43, 45, 48));
+                    }
+                    return panel;
                 }
 
                 @Override
@@ -265,19 +283,17 @@ public class JediTerminalWidget extends StackPane {
                         @Override
                         public void eraseInDisplay(int arg) {
                             if (arg == 2 || (arg == 0 && getCursorX() <= 1 && getCursorY() <= 1)) { 
-                                // \e[2J 真正的清除屏幕, 或者 \e[H\e[J (光标在顶部并清除下方内容)
-                                // 在清屏前，将当前屏幕内容推入滚动区，这符合现代终端（如 iTerm2/Terminal）的优化行为
                                 textBuffer.moveScreenLinesToHistory();
                             }
-                            // 不再屏蔽 arg == 3 (\e[3J)
-                            // 标准规范下：
-                            // clear -x 发送 \e[2J，会被上方拦截并将屏幕推入历史
-                            // clear 发送 \e[2J 然后发送 \e[3J，上方将屏幕推入历史后，下方 super.eraseInDisplay(3) 会清空整个历史记录
                             super.eraseInDisplay(arg);
                         }
                     };
                 }
             };
+            
+            if (isDark) {
+                jediTermWidget.setBackground(new java.awt.Color(43, 45, 48));
+            }
             
             // 初始化我们自定义的纯 SSH 桥接器
             ttyConnector = new SshTtyConnector(config, sshService);
@@ -306,16 +322,8 @@ public class JediTerminalWidget extends StackPane {
     /**
      * 执行 applyModenaScrollBar 相关的操作逻辑。*/
     private void applyModenaScrollBar(Component c) {
-        boolean isDark = false;
-        try {
-            String theme = com.jgl.fxshell.utils.ThemeUtils.getEffectiveTheme();
-            if (theme != null && theme.toLowerCase().contains("dark")) {
-                isDark = true;
-            }
-        } catch (Exception e) {
-            // ignore
-        }
-        java.awt.Color bgColor = isDark ? new java.awt.Color(30, 31, 34) : java.awt.Color.WHITE;
+        boolean isDark = checkDarkTheme();
+        java.awt.Color bgColor = isDark ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
         
         if (c instanceof JScrollBar) {
             JScrollBar sb = (JScrollBar) c;

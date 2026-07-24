@@ -60,18 +60,38 @@
     -fx-border-color: #1e1f22;
 }
 
-/* 底部状态栏面包屑样式 */
+/* 底部状态栏面包屑导航样式 (SFTP Path Bar) */
 .breadcrumb-label {
     -fx-text-fill: -fx-color-text-default;
-    -fx-padding: 0 4;
-    -fx-font-size: 13px;
+    -fx-padding: 1px 5px;
+    -fx-font-size: 12px;
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -fx-background-radius: 4px;
     -fx-cursor: hand;
+    -fx-alignment: center;
 }
+
 .breadcrumb-label:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08);
     -fx-text-fill: -fx-color-accent;
-    -fx-underline: true;
 }
+
+.breadcrumb-root-dot {
+    -fx-text-fill: #1890ff;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-padding: 0 2px 0 2px;
+}
+
+.breadcrumb-active {
+    -fx-font-weight: bold;
+    -fx-text-fill: -fx-color-text-default;
+}
+
 .breadcrumb-separator {
     -fx-text-fill: -fx-color-text-muted;
-    -fx-padding: 0 2;
+    -fx-font-size: 12px;
+    -fx-padding: 0 1px;
+    -fx-alignment: center;
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }

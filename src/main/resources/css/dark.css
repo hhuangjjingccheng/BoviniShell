@@ -34,39 +34,98 @@
 }
 
 /* ========================================================================= */
-/* 1. 主窗口结构与卡片面板 (Main Window & Cards)                             */
+/* 1. 主窗口画布与卡片面板 (Main Window Canvas & Floating Cards)              */
 /* ========================================================================= */
+
+/* 主窗口底色画布与边栏容器 (#1e1f22 深色背景画布) */
 .main-window-bg,
+.top-bar-container,
+.far-left-bar,
+.far-right-bar,
+.folder-tab-scroll,
+.folder-tab-scroll > .viewport,
+.folder-tab-container,
+.sidebar-panel {
+    -fx-background-color: #1e1f22 !important;
+    -fx-background: #1e1f22 !important;
+}
+
+/* 浮动卡片面板 (Explorer/Terminal/SystemInfo/Notifications 卡片容器 #2b2d30) */
+.card-panel,
+.explorer-panel-card,
+.terminal-panel-card,
+.sftp-browser-container,
+.system-info-panel,
+.notification-panel,
+.terminal-tab-scroll,
+.terminal-tab-scroll > .viewport,
+.terminal-tab-container,
+.headless-tab-pane,
+.headless-tab-pane *.tab-header-area,
+.headless-tab-pane *.tab-content-area {
+    -fx-background-color: #2b2d30 !important;
+    -fx-background: #2b2d30 !important;
+}
+
 .card-panel,
 .explorer-panel-card,
 .terminal-panel-card,
 .sftp-browser-container,
 .system-info-panel,
 .notification-panel {
-    -fx-background-color: #1e1f22;
-    -fx-border-color: #393b40;
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-background-radius: 8px !important;
+    -fx-border-radius: 8px !important;
 }
 
-/* 顶部/侧边工具栏与面包屑及标签页 ScrollPane 容器 */
-.top-bar-container,
-.folder-tab-scroll,
-.folder-tab-scroll > .viewport,
-.folder-tab-container,
-.terminal-tab-scroll,
-.terminal-tab-scroll > .viewport,
-.terminal-tab-container,
-.far-left-bar,
-.far-right-bar,
-.sidebar-panel,
+/* 确保卡片面板内部视图背景继承卡片的 #2b2d30 背景 */
+.explorer-panel-card .tree-view,
+.explorer-panel-card .table-view,
+.explorer-panel-card .list-view,
+.explorer-panel-card .tree-cell {
+    -fx-background-color: transparent !important;
+    -fx-control-inner-background: #2b2d30 !important;
+}
+
 .status-bar,
-#breadcrumbScroll {
-    -fx-background-color: #2b2d30 !important;
-    -fx-background: #2b2d30 !important;
-    -fx-border-color: #393b40 !important;
+.status-bar > .viewport,
+#breadcrumbScroll,
+#breadcrumbScroll > .viewport {
+    -fx-background-color: transparent !important;
+    -fx-background: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
 }
 #breadcrumbScroll .label,
 .status-bar .label {
     -fx-text-fill: #dfe1e5;
+}
+
+/* 底部状态栏面包屑导航 (SFTP Path Bar) 深色模式高质感重构 */
+.breadcrumb-label {
+    -fx-text-fill: #a9b7c6 !important;
+}
+
+.breadcrumb-label:hover {
+    -fx-background-color: #35373c !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.breadcrumb-root-dot {
+    -fx-text-fill: #3574f0 !important; /* IDE 标志性蓝青色小圆点 */
+    -fx-font-weight: bold !important;
+    -fx-font-size: 14px !important;
+}
+
+.breadcrumb-active {
+    -fx-font-weight: bold !important;
+    -fx-text-fill: #ffffff !important; /* 最终激活层级高亮纯白 */
+}
+
+.breadcrumb-separator {
+    -fx-text-fill: #606366 !important; /* 柔和暗色 '›' 分隔符 */
+    -fx-font-size: 12px !important;
 }
 
 /* ========================================================================= */

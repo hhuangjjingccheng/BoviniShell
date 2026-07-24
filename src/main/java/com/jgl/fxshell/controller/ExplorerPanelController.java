@@ -61,10 +61,12 @@ public class ExplorerPanelController {
         EventBusManager.subscribe(com.jgl.fxshell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
         
         Rectangle clip = new Rectangle();
-        clip.setArcWidth(16);
-        clip.setArcHeight(16);
-        clip.widthProperty().bind(rootPane.widthProperty());
-        clip.heightProperty().bind(rootPane.heightProperty());
+        clip.setX(1);
+        clip.setY(1);
+        clip.setArcWidth(14);
+        clip.setArcHeight(14);
+        clip.widthProperty().bind(rootPane.widthProperty().subtract(2));
+        clip.heightProperty().bind(rootPane.heightProperty().subtract(2));
         rootPane.setClip(clip);
         
         sessionTreeView.setOnMouseClicked(event -> {

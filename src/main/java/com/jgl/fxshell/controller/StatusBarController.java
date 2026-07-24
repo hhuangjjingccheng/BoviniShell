@@ -206,50 +206,64 @@ public class StatusBarController {
         breadcrumbBox.getChildren().clear();
         if (path == null || path.isEmpty()) return;
 
-        String[] parts = path.split("/");
-        StringBuilder currentBuildPath = new StringBuilder();
+        String[] rawParts = path.split("/");
+        java.util.List<String> validParts = new java.util.ArrayList<>();
+        java.util.List<String> targetPaths = new java.util.ArrayList<>();
+        StringBuilder currentPath = new StringBuilder();
 
-        for (int i = 0; i < parts.length; i++) {
-            String part = parts[i];
-            if (part.isEmpty() && i != 0) continue; // skip empty parts except root
-
-            String displayPart = part.isEmpty() ? "·" : part;
+        // 收集有效层级与完整目标路径
+        for (int i = 0; i < rawParts.length; i++) {
+            String part = rawParts[i];
             if (part.isEmpty()) {
-                currentBuildPath.append("/");
-            } else {
-                if (currentBuildPath.length() > 0 && !currentBuildPath.toString().endsWith("/")) {
-                    currentBuildPath.append("/");
+                if (i == 0) { // 根目录 "/"
+                    validParts.add("·");
+                    targetPaths.add("/");
+                    currentPath.append("/");
                 }
-                currentBuildPath.append(part);
+            } else {
+                if (currentPath.length() > 0 && !currentPath.toString().endsWith("/")) {
+                    currentPath.append("/");
+                }
+                currentPath.append(part);
+                validParts.add(part);
+                targetPaths.add(currentPath.toString());
+            }
+        }
+
+        int count = validParts.size();
+        for (int i = 0; i < count; i++) {
+            String display = validParts.get(i);
+            String target = targetPaths.get(i);
+            boolean isLast = (i == count - 1);
+            boolean isRootDot = (i == 0 && "·".equals(display));
+
+            Label label = new Label(display);
+            label.getStyleClass().add("breadcrumb-label");
+
+            if (isRootDot) {
+                label.getStyleClass().add("breadcrumb-root-dot");
+            }
+            if (isLast) {
+                label.getStyleClass().add("breadcrumb-active");
             }
 
-            final String targetPath = currentBuildPath.toString();
-            Label partLabel = new Label(displayPart);
-            partLabel.getStyleClass().add("breadcrumb-label");
-            
-            // If this is the root dot, reduce right spacing to half
-            if (part.isEmpty() && i == 0) {
-                partLabel.getStyleClass().add("breadcrumb-root-label");
-                HBox.setMargin(partLabel, new javafx.geometry.Insets(0, -2, 0, 0));
-            }
-            
-            // Click to navigate
-            partLabel.setOnMouseClicked(e -> {
-                widget.loadDirectory(targetPath);
+            label.setOnMouseClicked(e -> {
+                if (widget != null) {
+                    widget.loadDirectory(target);
+                }
             });
-            
-            breadcrumbBox.getChildren().add(partLabel);
 
-            // Add separator (SVG arrow) except for the last element, and skip it for the root dot
-            if (i < parts.length - 1 && !(i == 0 && part.isEmpty())) {
-                Label separator = new Label();
-                separator.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow.svg"), com.jgl.fxshell.config.AppConstants.COLOR_MUTED, 8));
+            breadcrumbBox.getChildren().add(label);
+
+            // 每两个层级之间都添加优雅的分隔符号 ›
+            if (!isLast) {
+                Label separator = new Label("›");
                 separator.getStyleClass().add("breadcrumb-separator");
                 breadcrumbBox.getChildren().add(separator);
             }
         }
-        
-        // Auto scroll to end
+
+        // 自动滚动到最右端
         Platform.runLater(() -> {
             breadcrumbScroll.setHvalue(1.0);
         });
