@@ -706,6 +706,7 @@
 .session-tree-view .tree-disclosure-node {
     -fx-alignment: center !important;
     -fx-translate-y: 1px !important;
+    -fx-padding: 0 !important;
 }
 .session-tree-view .scroll-bar:horizontal,
 .session-tree-view .scroll-bar:horizontal .thumb,
