@@ -102,8 +102,10 @@ public class ExplorerPanelController {
                 Node editIcon = SvgUtils.createSvgIconNode(editIconData, "#666666", 16.0);
                 editBtn.setGraphic(editIcon);
                 editBtn.getStyleClass().add("icon-button");
+                editBtn.getStyleClass().add("icon-button");
                 editBtn.getStyleClass().add("explorer-edit-button");
                 editBtn.setVisible(false);
+                editBtn.setManaged(false); // 未悬停时不占用任何布局空间
                 
                 // 只有右侧弹性空白，使编辑按钮靠右，icon+IP 靠左
                 HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -111,28 +113,35 @@ public class ExplorerPanelController {
                 nameLabel.textFillProperty().bind(this.textFillProperty()); // 保持选中时的字体颜色变化
                 nameLabel.setTextOverrun(OverrunStyle.ELLIPSIS); // 超长 IP/名称自动省略
                 
-                // 限制底层 HBox 最大宽度，防止溢出产生横向滚动条并适度缩短 IP 显示区
-                hbox.maxWidthProperty().bind(sessionTreeView.widthProperty().subtract(36));
+                // 限制底层 HBox 最大宽度，防止溢出产生横向滚动条
+                hbox.maxWidthProperty().bind(sessionTreeView.widthProperty().subtract(12));
                 
                 hbox.getChildren().addAll(nameLabel, spacer, editBtn);
                 
-                // 单击文件夹卡片区域任一位置（包含文本、箭头与右侧空白），均可实现收放折叠
+                // 单击文件夹卡片区域（包含文本、箭头与右侧空白），统一单次点击实现收放折叠
                 this.setOnMouseClicked(e -> {
                     if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 1) {
                         TreeItem<SessionConfig> treeItem = getTreeItem();
                         if (treeItem != null && (treeItem == sessionTreeView.getRoot() || !treeItem.isLeaf())) {
+                            // 若点击目标在 dNode 内部，由 TreeCellSkin 原生单次点击事件处理，防止双重切换导致抵消
+                            Node dNode = getDisclosureNode();
+                            if (dNode != null && isNodeOrChildOf(e.getTarget(), dNode)) {
+                                return;
+                            }
                             treeItem.setExpanded(!treeItem.isExpanded());
                             e.consume();
                         }
                     }
                 });
                 
-                // 悬停时显示编辑按钮
+                // 悬停时显示编辑按钮并计算布局
                 this.hoverProperty().addListener((obs, oldVal, isHover) -> {
                     if (getItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
                         editBtn.setVisible(isHover);
+                        editBtn.setManaged(isHover);
                     } else {
                         editBtn.setVisible(false);
+                        editBtn.setManaged(false);
                     }
                 });
                 
@@ -326,8 +335,8 @@ public class ExplorerPanelController {
                             dNode.setManaged(false);
                         }
                         
-                        // 移除树形结构的默认层级缩进
-                        setStyle("-fx-indent: 0;");
+                        // 移除树形结构的默认层级缩进，左侧留 4px 精致内边距与顶部 Chevron 箭头自然平行
+                        setStyle("-fx-indent: 0; -fx-padding: 4 6 4 4; -fx-alignment: center-left;");
                         
                         setContextMenu(contextMenu);
                         setGraphic(hbox);
@@ -337,9 +346,8 @@ public class ExplorerPanelController {
                         if (dNode != null) {
                             dNode.setVisible(true);
                             dNode.setManaged(true);
-                            dNode.setMouseTransparent(true); // 鼠标点击穿透至单元格，使得整个文件夹栏区域均可触发收放
                         }
-                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 7 8 7 3; -fx-alignment: center-left; -fx-graphic-text-gap: 12px;");
+                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 7 8 7 6; -fx-alignment: center-left; -fx-graphic-text-gap: 12px;");
                         setGraphicTextGap(12.0);
                         setText(item.getName());
                         
@@ -480,5 +488,15 @@ public class ExplorerPanelController {
 
     public void onFolderSwitched(FolderSwitchedEvent event) {
         loadFolder(event.getFolderName());
+    }
+
+    private static boolean isNodeOrChildOf(Object target, Node parent) {
+        if (!(target instanceof Node)) return false;
+        Node current = (Node) target;
+        while (current != null) {
+            if (current == parent) return true;
+            current = current.getParent();
+        }
+        return false;
     }
 }

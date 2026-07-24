@@ -34,9 +34,9 @@
                     <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.7">
                         <SplitPane fx:id="horizontalSplitPane">
                             <!-- 用于左右分割左侧锚点和终端区域的 SplitPane -->
-                            <SplitPane fx:id="mainSplitPane" dividerPositions="0.2">
-                                <!-- 左侧锚点 (资源管理器等) -->
-                                <StackPane fx:id="leftAnchor" />
+                            <SplitPane fx:id="mainSplitPane" dividerPositions="0.135">
+                                <!-- 左侧锚点 (资源管理器等，无溢出无省略极致对齐) -->
+                                <StackPane fx:id="leftAnchor" prefWidth="175" minWidth="160" maxWidth="240" />
                                 
                                 <!-- 主终端区域 -->
                                 <fx:include fx:id="terminalArea" source="terminal-area.fxml" />

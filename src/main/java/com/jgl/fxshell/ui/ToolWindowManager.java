@@ -89,7 +89,7 @@ public class ToolWindowManager {
                     if (!parent.getItems().contains(targetAnchor)) {
                         if (factory.getAnchor() == ToolWindowAnchor.LEFT) {
                             parent.getItems().add(0, targetAnchor);
-                            parent.setDividerPositions(0.2);
+                            parent.setDividerPositions(0.135);
                         } else {
                             parent.getItems().add(targetAnchor);
                             if (factory.getAnchor() == ToolWindowAnchor.RIGHT) {

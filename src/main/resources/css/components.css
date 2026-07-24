@@ -892,7 +892,12 @@
     -fx-stroke: transparent;
 }
 
-/* 资源管理器会话树：悬停与选中阴影背景 100% 充满，消除边距空白 */
+/* 资源管理器会话树：缩减层级缩进至 0px 彻底消除左侧冗余空白，悬停与选中阴影背景 100% 充满 */
+.session-tree-view,
+.session-tree-view:focused {
+    -fx-indent: 0px !important;
+}
+
 .session-tree-view .tree-cell,
 .session-tree-view .tree-cell:filled,
 .session-tree-view .tree-cell:filled:hover,
@@ -902,6 +907,7 @@
     -fx-alignment: center-left;
     -fx-background-radius: 0 !important;
     -fx-background-insets: 0 !important;
+    -fx-indent: 0px !important;
 }
 
 .session-tree-view .tree-cell:filled:hover {
