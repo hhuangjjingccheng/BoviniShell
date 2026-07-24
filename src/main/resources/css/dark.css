@@ -378,7 +378,7 @@
 }
 
 /* ========================================================================= */
-/* 7. 所有对话框与弹窗 (Dialog, Key Manager, Close Confirm, Add Command)     */
+/* 7. 所有对话框与弹窗 (Dialog, Alert, TextInputDialog, Key Manager, Close Confirm, Add Command) */
 /* ========================================================================= */
 .key-manager-root,
 .new-session-root,
@@ -387,20 +387,42 @@
 .dialog-vbox-root,
 .dialog-pane,
 .dialog-pane > .content,
-.dialog-pane > .button-bar {
-    -fx-background-color: #1e1f22 !important;
-    -fx-control-inner-background: #1e1f22 !important;
+.dialog-pane > .header-panel,
+.dialog-pane > .graphic-container,
+.dialog-pane > .button-bar,
+.dialog-pane > .button-bar > .container {
+    -fx-background-color: #2b2d30 !important;
+    -fx-control-inner-background: #2b2d30 !important;
+    -fx-base: #2b2d30 !important;
+    -fx-background: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
 }
+
 .dialog-pane > .header-panel {
     -fx-background-color: #252629 !important;
 }
+
 .key-manager-root .label,
 .new-session-root .label,
 .close-confirm-root .label,
 .add-command-root .label,
 .dialog-vbox-root .label,
-.dialog-pane .label {
+.dialog-pane .label,
+.dialog-pane .text,
+.dialog-pane > .content > .label {
     -fx-text-fill: #dfe1e5 !important;
+}
+
+.dialog-pane .text-field,
+.dialog-pane .text-area {
+    -fx-background-color: #1e1f22 !important;
+    -fx-control-inner-background: #1e1f22 !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-radius: 4px !important;
+    -fx-background-radius: 4px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-prompt-text-fill: #868a91 !important;
+    -fx-padding: 6px 10px !important;
 }
 
 /* 文本域与输入框 */
@@ -453,20 +475,82 @@
     -fx-text-fill: #ffffff !important;
 }
 
-/* 按钮样式暗色适配 */
+/* ========================================================================= */
+/* 全局扁平化按钮 UI 重写 (参考 Image 4 SSH 密钥管理 Flat 按钮风格)          */
+/* ========================================================================= */
+
+/* 基础通用按钮 / 次要按钮 (取消, 关闭, 导入, 生成, 复制, 移除等) */
 .button,
+.dialog-pane .button,
+.dialog-pane > .button-bar > .container > .button,
 .flat-btn-secondary {
-    -fx-background-color: #2b2d30 !important;
-    -fx-border-color: #393b40 !important;
-    -fx-text-fill: #dfe1e5 !important;
-}
-.button:hover,
-.flat-btn-secondary:hover {
     -fx-background-color: #35373c !important;
+    -fx-background-radius: 6px !important;
+    -fx-border-radius: 6px !important;
+    -fx-border-color: #43454a !important;
+    -fx-border-width: 1px !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-font-size: 13px !important;
+    -fx-padding: 6px 16px !important;
+    -fx-cursor: hand !important;
+    -fx-background-insets: 0 !important;
+    -fx-effect: none !important;
 }
-.button:pressed,
-.flat-btn-secondary:pressed {
+
+.button:hover,
+.dialog-pane .button:hover,
+.dialog-pane > .button-bar > .container > .button:hover,
+.flat-btn-secondary:hover {
     -fx-background-color: #43454a !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-border-color: #4e5157 !important;
+}
+
+.button:pressed,
+.dialog-pane .button:pressed,
+.dialog-pane > .button-bar > .container > .button:pressed,
+.flat-btn-secondary:pressed {
+    -fx-background-color: #2b2d30 !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+/* 默认推荐 / 主操作按钮 (确定, 保存, 连接, :default) */
+.button:default,
+.dialog-pane .button:default,
+.dialog-pane > .button-bar > .container > .button:default,
+.primary-button,
+.accent-button {
+    -fx-background-color: #3574f0 !important;
+    -fx-background-radius: 6px !important;
+    -fx-border-radius: 6px !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: bold !important;
+    -fx-padding: 6px 16px !important;
+    -fx-cursor: hand !important;
+    -fx-background-insets: 0 !important;
+    -fx-effect: none !important;
+}
+
+.button:default:hover,
+.dialog-pane .button:default:hover,
+.dialog-pane > .button-bar > .container > .button:default:hover,
+.primary-button:hover,
+.accent-button:hover {
+    -fx-background-color: #3068d9 !important;
+    -fx-border-color: #3068d9 !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.button:default:pressed,
+.dialog-pane .button:default:pressed,
+.dialog-pane > .button-bar > .container > .button:default:pressed,
+.primary-button:pressed,
+.accent-button:pressed {
+    -fx-background-color: #2654b0 !important;
+    -fx-border-color: #2654b0 !important;
+    -fx-text-fill: #ffffff !important;
 }
 
 /* 进度条轨道 */

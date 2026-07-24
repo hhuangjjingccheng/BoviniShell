@@ -56,6 +56,7 @@ public class SftpContextMenuHandler {
         // 新建文件夹操作
         newFolderItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(dialog);
             dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER));
             dialog.setHeaderText(null);
             dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FOLDER));
@@ -65,6 +66,7 @@ public class SftpContextMenuHandler {
         // 新建文件操作
         newFileItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(dialog);
             dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE));
             dialog.setHeaderText(null);
             dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FILE));
@@ -117,6 +119,7 @@ public class SftpContextMenuHandler {
             if (selected != null) {
                 // 回显当前的文件名以方便局部修改
                 TextInputDialog dialog = new TextInputDialog(selected.getFilename());
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(dialog);
                 dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_RENAME));
                 dialog.setHeaderText(null);
                 dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_RENAME));
@@ -139,6 +142,7 @@ public class SftpContextMenuHandler {
                 String cmd = isDir ? ("rm -rf \"" + targetPath + "\"") : ("rm \"" + targetPath + "\"");
                 
                 Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(confirm);
                 confirm.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_TITLE));
                 confirm.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_HEADER));
                 confirm.setContentText(String.format(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_CONTENT), cmd));

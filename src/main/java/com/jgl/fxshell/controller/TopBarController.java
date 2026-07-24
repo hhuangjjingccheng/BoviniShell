@@ -215,6 +215,7 @@ public class TopBarController {
                     renameItem.setOnAction(renameEvent -> {
                         projectDropdown.hide(); // 弹出对话框前先隐藏菜单
                         javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(folder);
+                        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(dialog);
                         dialog.setTitle("重命名文件夹");
                         dialog.setHeaderText(null);
                         dialog.setContentText("请输入新的文件夹名称：");
@@ -247,6 +248,7 @@ public class TopBarController {
                         projectDropdown.hide(); // 弹出对话框前先隐藏菜单
 
                         javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
                         alert.setTitle("删除文件夹");
                         alert.setHeaderText(null);
                         alert.setContentText("确定要删除文件夹 [" + folder + "] 吗？(会话将被移至默认文件夹)");

@@ -110,6 +110,7 @@ public class SettingsDialogController {
         
         if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_UPDATES).equals(itemName)) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
             alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));
             alert.setHeaderText(null);
             alert.setContentText(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_CONTENT));

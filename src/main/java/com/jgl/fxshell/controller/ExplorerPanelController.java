@@ -158,6 +158,7 @@ public class ExplorerPanelController {
                     SessionConfig config = getItem();
                     if (config != null) {
                         javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(config.getName());
+                        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(dialog);
                         dialog.setTitle(I18nUtils.getString(I18nKeys.EXPLORER_MENU_RENAME));
                         dialog.setHeaderText(null);
                         dialog.showAndWait().ifPresent(newName -> {

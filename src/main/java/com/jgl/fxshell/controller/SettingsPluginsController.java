@@ -230,6 +230,7 @@ public class SettingsPluginsController implements ISettingsPage {
 
     private void handleUninstall(PluginItem item) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
         alert.setTitle("Uninstall Plugin?");
         alert.setHeaderText(null);
         alert.setContentText("Are you sure you want to uninstall the plugin '" + item.getName() + "'?");

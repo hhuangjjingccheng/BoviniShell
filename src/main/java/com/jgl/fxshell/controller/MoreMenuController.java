@@ -36,6 +36,7 @@ public class MoreMenuController {
     @FXML
     public void onUpdateClick() {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
         alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));
         alert.setHeaderText(null);
         alert.setContentText(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_CONTENT));

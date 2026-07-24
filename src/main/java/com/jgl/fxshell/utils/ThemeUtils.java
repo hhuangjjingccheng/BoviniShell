@@ -73,6 +73,32 @@ public class ThemeUtils {
         applyThemeExtension(dialogPane.getStylesheets());
     }
 
+    /**
+     * 为指定的 Dialog (Alert/TextInputDialog/ChoiceDialog等) 应用全局基础 CSS 以及当前选中的主题 CSS。
+     */
+    public static void applyCurrentTheme(javafx.scene.control.Dialog<?> dialog) {
+        if (dialog == null) return;
+        
+        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
+            try {
+                if (dialog.getOwner() == null) {
+                    dialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
+                }
+            } catch (Exception ignored) {}
+        }
+
+        DialogPane dialogPane = dialog.getDialogPane();
+        if (dialogPane != null) {
+            applyCurrentTheme(dialogPane);
+        }
+        
+        dialog.setOnShowing(e -> {
+            if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
+                applyCurrentTheme(dialog.getDialogPane().getScene());
+            }
+        });
+    }
+
     private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets) {
         String effectiveTheme = getEffectiveTheme();
         

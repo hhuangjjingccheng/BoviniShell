@@ -51,6 +51,7 @@ public class SettingsGeneralController implements ISettingsPage {
             pendingLangCode = null;
             
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
             alert.setTitle(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_TITLE));
             alert.setHeaderText(null);
             alert.setContentText(I18nUtils.getString(I18nKeys.INDEX_SETTINGS_MSG_RESTART));

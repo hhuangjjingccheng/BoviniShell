@@ -150,6 +150,7 @@ public class SystemInfoPanelController {
             if (selected != null && currentSshService != null) {
                 // 弹出二次确认框
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
                 alert.setTitle(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_TITLE));
                 alert.setHeaderText(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_HEADER));
                 alert.setContentText(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_CONTENT_PID) + " " + selected.getPid() + "\n" +

@@ -408,6 +408,7 @@ public class CommandEditorController {
         // 处理“新建分类/文件夹”事件
         newFolderItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog(I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_CATEGORY));
+            ThemeUtils.applyCurrentTheme(dialog);
             dialog.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_FOLDER_TITLE));
             dialog.setHeaderText(I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_FOLDER_NAME));
             Optional<String> result = dialog.showAndWait();
@@ -420,6 +421,7 @@ public class CommandEditorController {
         renameItem.setOnAction(e -> {
             if (model.getCurrentCategory() != null) {
                 TextInputDialog dialog = new TextInputDialog(model.getCurrentCategory().getName());
+                ThemeUtils.applyCurrentTheme(dialog);
                 dialog.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME));
                 dialog.setHeaderText(I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_NEW_FOLDER_NAME));
                 Optional<String> result = dialog.showAndWait();
@@ -524,10 +526,10 @@ public class CommandEditorController {
         EventBusManager.post(event);
         if (!event.isHasSession()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
+            ThemeUtils.applyCurrentTheme(alert);
             alert.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_NO_TARGET_SESSION));
             alert.setHeaderText(null);
             alert.setContentText(I18nUtils.getString(I18nKeys.CMDEDITOR_NO_TARGET_SESSION));
-            ThemeUtils.applyCurrentTheme(alert.getDialogPane().getScene());
             alert.showAndWait();
             return false;
         }

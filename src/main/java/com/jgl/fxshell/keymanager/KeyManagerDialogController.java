@@ -176,6 +176,7 @@ public class KeyManagerDialogController {
                 clipboard.setContent(clipboardContent);
 
                 Alert alert = new Alert(Alert.AlertType.INFORMATION, bundle.getString("keymanager.msg.copied"));
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
                 alert.showAndWait();
             }
         });
@@ -188,6 +189,7 @@ public class KeyManagerDialogController {
 
             if (file != null) {
                 TextInputDialog nameDialog = new TextInputDialog(file.getName());
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(nameDialog);
                 nameDialog.setTitle(bundle.getString("keymanager.dialog.name.title"));
                 nameDialog.setHeaderText(bundle.getString("keymanager.dialog.name.header"));
                 nameDialog.setContentText(bundle.getString("keymanager.dialog.name.prompt"));
@@ -315,12 +317,14 @@ public class KeyManagerDialogController {
                 AppConfigManager.saveConfig(config);
 
                 Alert alert = new Alert(Alert.AlertType.INFORMATION, bundle.getString("keymanager.msg.gen_success"));
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
                 alert.showAndWait();
 
                 refreshList();
             } catch (Exception ex) {
                 event.consume();
                 Alert alert = new Alert(Alert.AlertType.ERROR, bundle.getString("keymanager.msg.gen_failed") + ex.getMessage());
+                com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
                 alert.showAndWait();
             }
         });

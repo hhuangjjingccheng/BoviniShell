@@ -35,6 +35,7 @@ public class ExceptionAlertUtils {
 
     private static void showDialogInternal(Throwable t) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
+        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
 
         if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
             alert.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
