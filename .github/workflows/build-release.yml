@@ -99,7 +99,7 @@ jobs:
       with:
         name: FXShell-macOS-dmg
         path: target/pkg/*.dmg
-        retention-days: 7
+        retention-days: 1
 
     - name: Upload Artifacts (Windows)
       if: runner.os == 'Windows'
@@ -107,4 +107,4 @@ jobs:
       with:
         name: FXShell-Windows-exe
         path: target/pkg/*.exe
-        retention-days: 7
+        retention-days: 1
