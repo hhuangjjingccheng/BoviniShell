@@ -283,7 +283,14 @@ FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dar
 - **TableHeader 扁平化**：所有 TableView（含 SFTP `fileTable` 与系统监控 `system-table`）统一移除 OS 默认 3D 凸起，浅色主题采用 `#fafafa` 极简灰白底色，深色主题采用 `#252629` 暗色表头。
 - **极简 Bordered TextArea / TextField**：使用 `.bordered-text-area` 与 `.bordered-text-field` 样式，移除 JavaFX Modena 默认的顶部灰内阴影线，获得极致清爽的输入体验。
 
-### 6.4 矢量 Chevron 箭头与控件组件规范 (SVG Chevron Arrow Component System)
+### 6.4 统一多选框规范 (CheckBox UI Specifications)
+深度重构了 JavaFX 原生的 CheckBox，全面对齐 JetBrains IDEA 的交互反馈体验：
+- **选中态 (Selected & Indeterminate)**：无论在浅色还是深色主题下，选中状态始终填充为高辨识度的经典 **IDEA 蓝 (`#3574F0`)** 实心背景，去除冗余边框，内部打钩标记 (Mark) 统一为纯白色。
+- **未选中态 (Unchecked) 浅色主题**：保持干净纯白背景，搭配柔和浅灰边框 (`#c4c4c4`)；悬停时边框加深至 (`#8c8c8c`)，提供友好的触觉暗示。
+- **未选中态 (Unchecked) 深色主题**：严格匹配 Darcula 风格，剔除原生白底，使用沉稳的深灰底色 (`#43454a`) 与暗色边框 (`#6b6b6b`)，完美融入周围环境，彻底消灭亮色遗留的突兀白框。
+- **层级独立**：解决并杜绝了表格行/列表行被高亮选中时，内部的 CheckBox 颜色被外层行选择色强行覆盖或污染的层级穿透 Bug，保障了控件在任何容器内始终如一的品质感。
+
+### 6.5 矢量 Chevron 箭头与控件组件规范 (SVG Chevron Arrow Component System)
 - **统一矢量 Path Token**：全局抛弃 JavaFX Modena 默认的粗糙 3D 三角形与 ASCII `>` 字符，统一采用精细 `6px × 11px` 黄金比例 SVG 路径（`-fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z"`）。
 - **TreeView 树形折叠交互 (`.tree-cell .tree-disclosure-node .arrow`)**：应用于全应用所有 TreeView（左侧会话树 `sessionTreeView`、设置导航树 `settings-menu-tree` 等）：
   - **折叠状态 (`:collapsed`)**：向右 **`›` (`0deg`)**，浅色灰 `#777777` / 深色灰 `#868a91`；

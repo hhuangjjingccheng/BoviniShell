@@ -519,6 +519,20 @@
     -fx-effect: none;
 }
 
+/* 统一图标按钮风格 (无边框，悬停高亮) */
+.icon-button {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 4px !important;
+    -fx-effect: none !important;
+}
+
+.icon-button:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08) !important;
+}
+
 .button:hover,
 .flat-btn:hover,
 .flat-btn-secondary:hover,

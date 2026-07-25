@@ -27,7 +27,7 @@
             <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 0 1 0; -fx-background-radius: 8 8 0 0;">
                 <Label text="%cmdeditor.title" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-font-weight: bold;"/>
                 <Region HBox.hgrow="ALWAYS" />
-                <Button fx:id="minimizeBtn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-cursor: hand;" onAction="#minimizeCommandEditor">
+                <Button fx:id="minimizeBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" onAction="#minimizeCommandEditor">
                     <graphic>
                         <Group scaleX="0.65" scaleY="0.65">
                             <SVGPath content="M19 13H5v-2h14z" style="-fx-fill: -fx-color-svg-icon-normal;" />

@@ -585,6 +585,10 @@
     -fx-text-fill: #ffffff !important;
 }
 
+.icon-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.15) !important;
+}
+
 .button:pressed,
 .flat-btn:pressed,
 .flat-btn-secondary:pressed,
@@ -775,4 +779,30 @@
 .tree-cell .explorer-edit-button:hover {
     -fx-background-color: rgba(255, 255, 255, 0.15) !important;
     -fx-background-radius: 3px !important;
+}
+
+/* ========================================================================= */
+/* CheckBox 暗色适配 (与 IDEA Dark 保持一致)                                  */
+/* ========================================================================= */
+.check-box .box {
+    -fx-background-color: #43454a;
+    -fx-border-color: #6b6b6b;
+}
+
+.check-box:hover .box {
+    -fx-border-color: #8c8c8c;
+}
+
+.check-box:selected .box {
+    -fx-background-color: #3574F0;
+    -fx-border-color: #3574F0;
+}
+
+.check-box:indeterminate .box {
+    -fx-background-color: #3574F0;
+    -fx-border-color: #3574F0;
+}
+
+.table-row-cell:selected .check-box .box {
+    -fx-background-color: #43454a;
 }

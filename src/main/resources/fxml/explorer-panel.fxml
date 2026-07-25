@@ -13,9 +13,9 @@
         <HBox alignment="CENTER_LEFT" style="-fx-padding: 5 5 5 10;" spacing="2">
             <Label text="SFTP" styleClass="tree-header-label" />
             <Region HBox.hgrow="ALWAYS" />
-            <Button fx:id="sftpRefreshBtn" styleClass="sidebar-btn" style="-fx-padding: 2; -fx-background-insets: 0; -fx-background-radius: 4; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand;" />
-            <Button fx:id="sftpUploadBtn" styleClass="sidebar-btn" style="-fx-padding: 2; -fx-background-insets: 0; -fx-background-radius: 4; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand;" />
-            <Button fx:id="sftpDownloadBtn" styleClass="sidebar-btn" style="-fx-padding: 2; -fx-background-insets: 0; -fx-background-radius: 4; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand;" />
+            <Button fx:id="sftpRefreshBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+            <Button fx:id="sftpUploadBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+            <Button fx:id="sftpDownloadBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
         </HBox>
         <!-- SFTP 组件在此动态注入 -->
         <VBox fx:id="sftpContainer" VBox.vgrow="ALWAYS" />

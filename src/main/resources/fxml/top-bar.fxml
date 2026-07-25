@@ -37,7 +37,7 @@
     <Region HBox.hgrow="ALWAYS" />
 
     <!-- 更多操作图标 -->
-    <Button fx:id="moreBtn" onAction="#onSettingsClick" style="-fx-background-color: transparent; -fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px; -fx-cursor: hand;">
+    <Button fx:id="moreBtn" styleClass="icon-button" onAction="#onSettingsClick" style="-fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px; -fx-cursor: hand; -fx-alignment: center;">
         <tooltip>
             <Tooltip text="%topbar.more" />
         </tooltip>
