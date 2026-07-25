@@ -100,8 +100,10 @@ public class ThemeUtils {
     }
 
     private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets) {
-        String effectiveTheme = getEffectiveTheme();
-        
+        applyThemeExtension(stylesheets, getEffectiveTheme());
+    }
+
+    private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets, String effectiveTheme) {
         // 内置暗色主题支持
         URL darkCssUrl = ThemeUtils.class.getResource("/css/dark.css");
         if (darkCssUrl != null) {
@@ -132,6 +134,32 @@ public class ThemeUtils {
                 break;
             }
         }
+    }
+
+    /**
+     * 为指定的 Dialog (Alert/TextInputDialog/ChoiceDialog等) 应用指定的主题 CSS，而不是全局生效的主题。
+     */
+    public static void applySpecificTheme(javafx.scene.control.Dialog<?> dialog, String themeId) {
+        if (dialog == null) return;
+        
+        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
+            try {
+                if (dialog.getOwner() == null) {
+                    dialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
+                }
+            } catch (Exception ignored) {}
+        }
+
+        DialogPane dialogPane = dialog.getDialogPane();
+        if (dialogPane != null) {
+            applyThemeExtension(dialogPane.getStylesheets(), themeId);
+        }
+        
+        dialog.setOnShowing(e -> {
+            if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
+                applyThemeExtension(dialog.getDialogPane().getScene().getStylesheets(), themeId);
+            }
+        });
     }
 
     /**

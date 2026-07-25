@@ -213,7 +213,7 @@ public class SettingsDialogController {
         
         if (!originalThemeId.equals(config.getTheme())) {
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
+            com.jgl.fxshell.utils.ThemeUtils.applySpecificTheme(alert, originalThemeId);
             alert.setTitle(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
             alert.setHeaderText(null);
             alert.setContentText("主题设置已保存。\n为了让新主题完全生效，应用需要重启。\n是否立即退出应用？(退出后请手动重新打开)");
