@@ -308,6 +308,19 @@
     -fx-text-fill: #dfe1e5;
     -fx-border-color: #393b40;
 }
+.notification-item-title {
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: bold !important;
+}
+.notification-item-time {
+    -fx-text-fill: #a9b7c6 !important;
+}
+.notification-item-subtitle {
+    -fx-text-fill: #dfe1e5 !important;
+}
+.notification-timeline-label {
+    -fx-text-fill: #a9b7c6 !important;
+}
 
 /* ========================================================================= */
 /* 4. 命令编辑器区域 (Command Editor Card & Tabs)                            */
@@ -324,10 +337,21 @@
     -fx-background: #2b2d30;
     -fx-border-color: #393b40;
 }
+.cmd-editor-btn {
+    -fx-text-fill: #dfe1e5 !important;
+}
+.cmd-editor-btn:hover {
+    -fx-text-fill: #ffffff !important;
+    -fx-background-color: #35373c !important;
+}
+.cmd-editor-btn:selected {
+    -fx-text-fill: #ffffff !important;
+    -fx-background-color: #3574f0 !important;
+}
 .cmd-card-item {
     -fx-background-color: #2b2d30;
     -fx-border-color: #393b40;
-    -fx-text-fill: #dfe1e5;
+    -fx-text-fill: #dfe1e5 !important;
 }
 .cmd-card-item:hover {
     -fx-background-color: #35373c;
