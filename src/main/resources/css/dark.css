@@ -806,3 +806,43 @@
 .table-row-cell:selected .check-box .box {
     -fx-background-color: #43454a;
 }
+
+/* ========================================================================= */
+/* TitledPane & RadioButton 暗色沉浸式适配                                     */
+/* ========================================================================= */
+.titled-pane > .title {
+    -fx-background-color: #36383c !important;
+    -fx-border-color: #4a4d52 !important;
+}
+
+.titled-pane > .title > .text {
+    -fx-fill: #dfe1e5 !important;
+}
+
+.titled-pane > .content {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #4a4d52 !important;
+}
+
+.permission-dialog-recursive {
+    -fx-border-color: #4a4d52 !important;
+    -fx-background-color: #2b2d30 !important;
+}
+
+.radio-button .radio {
+    -fx-background-color: #43454a;
+    -fx-border-color: #6b6b6b;
+}
+
+.radio-button:hover .radio {
+    -fx-border-color: #8c8c8c;
+}
+
+.radio-button:selected .radio {
+    -fx-background-color: #43454a;
+    -fx-border-color: #3574F0;
+}
+
+.radio-button:selected .dot {
+    -fx-background-color: #3574F0;
+}

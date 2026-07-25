@@ -450,7 +450,41 @@
     -fx-font-weight: bold;
 }
 
-/* Permission Dialog */
+/* ========================================================================= */
+/* 统一极简纯平 TitledPane (标题面板 / 权限分组) 规范                         */
+/* ========================================================================= */
+.titled-pane {
+    -fx-text-fill: #1d1d1f;
+    -fx-animated: false;
+}
+
+.titled-pane > .title {
+    -fx-background-color: #f2f2f7;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px 6px 0 0;
+    -fx-border-color: #d1d1d6;
+    -fx-border-width: 1px 1px 0 1px;
+    -fx-border-radius: 6px 6px 0 0;
+    -fx-padding: 6px 12px;
+    -fx-effect: none;
+}
+
+.titled-pane > .title > .text {
+    -fx-fill: #1d1d1f;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+}
+
+.titled-pane > .content {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d1d1d6;
+    -fx-border-width: 1px;
+    -fx-border-radius: 0 0 6px 6px;
+    -fx-background-radius: 0 0 6px 6px;
+    -fx-padding: 10px;
+}
+
+/* Permission Dialog 专属样式与组件卡片化 */
 .permission-dialog-name {
     -fx-font-weight: bold;
     -fx-padding: 0 0 5 0;
@@ -458,14 +492,40 @@
 }
 
 .permission-dialog-recursive {
-    -fx-border-color: #cccccc;
-    -fx-border-width: 1;
-    -fx-padding: 10;
-    -fx-background-color: transparent;
+    -fx-border-color: #d1d1d6;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 12px;
+    -fx-background-color: #ffffff;
 }
 
 .permission-dialog-pane {
     -fx-padding: 0;
+}
+
+/* 统一单选框 (RadioButton) 纯平化风格 */
+.radio-button .radio {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #c4c4c4;
+    -fx-border-width: 1px;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+}
+
+.radio-button:hover .radio {
+    -fx-border-color: #8c8c8c;
+}
+
+.radio-button:selected .radio {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #3574F0;
+}
+
+.radio-button:selected .dot {
+    -fx-background-color: #3574F0;
+    -fx-background-insets: 0;
 }
 
 /* Explorer Edit Button (大小与左侧图标 16x16 严格一致，去除白色大框) */
