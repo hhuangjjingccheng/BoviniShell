@@ -280,7 +280,7 @@ FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dar
 - **全量深色卡片化**：所有系统弹窗（包含设置中心更新提示、右键删除确认、新建/重命名文件夹框等）在深色模式下统一沉浸为 **`#2b2d30`** 卡片底色，彻底杜绝白屏与伪影。
 
 ### 6.3 列表与文本组件规范 (Table & Text Components)
-- **TableHeader 扁平化**：所有 TableView（含 SFTP `fileTable` 与系统监控 `system-table`）统一移除 OS 默认 3D 凸起，浅色主题采用 `#fafafa` 极简灰白底色，深色主题采用 `#252629` 暗色表头。
+- **TableHeader 与 TableBody 沉浸式色调**：所有 TableView（含 SFTP `fileTable` 与系统监控 `system-table`）统一移除 OS 默认 3D 凸起，浅色主题采用 `#fafafa` 极简灰白底色；深色主题下表头、行单元格 (`.table-row-cell`) 及视口背景统一采用沉浸式暗灰 **`#2b2d30`**，与面板标题及卡片结构保持一致，与主窗口画布的纯黑背景 (`#1e1f22`) 形成清晰的视觉层级区分。
 - **极简 Bordered TextArea / TextField**：使用 `.bordered-text-area` 与 `.bordered-text-field` 样式，移除 JavaFX Modena 默认的顶部灰内阴影线，获得极致清爽的输入体验。
 
 ### 6.4 统一多选框规范 (CheckBox UI Specifications)

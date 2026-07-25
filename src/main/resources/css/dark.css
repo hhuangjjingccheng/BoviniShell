@@ -403,9 +403,11 @@
 /* ========================================================================= */
 /* 6. 表格组件 (TableView: SFTP, Key Manager, System Process Monitor)         */
 /* ========================================================================= */
-.table-view {
-    -fx-background-color: #1e1f22 !important;
-    -fx-control-inner-background: #1e1f22 !important;
+.table-view,
+.sftp-table,
+.system-table {
+    -fx-background-color: #2b2d30 !important;
+    -fx-control-inner-background: #2b2d30 !important;
     -fx-table-header-border-color: #393b40 !important;
     -fx-table-cell-border-color: #393b40 !important;
 }
@@ -435,13 +437,13 @@
 .table-view .table-row-cell,
 .sftp-table .table-row-cell,
 .system-table .table-row-cell {
-    -fx-background-color: #1e1f22 !important;
+    -fx-background-color: #2b2d30 !important;
     -fx-text-fill: #dfe1e5 !important;
 }
 .table-view .table-row-cell:filled:hover,
 .sftp-table .table-row-cell:filled:hover,
 .system-table .table-row-cell:filled:hover {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #36383c !important;
 }
 .table-view .table-row-cell:filled:selected,
 .sftp-table .table-row-cell:filled:selected,
