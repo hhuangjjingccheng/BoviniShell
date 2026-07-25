@@ -54,7 +54,6 @@
 .card-panel,
 .explorer-panel-card,
 .terminal-panel-card,
-.sftp-browser-container,
 .system-info-panel,
 .notification-panel,
 .terminal-tab-scroll,
@@ -70,13 +69,18 @@
 .card-panel,
 .explorer-panel-card,
 .terminal-panel-card,
-.sftp-browser-container,
 .system-info-panel,
 .notification-panel {
     -fx-border-color: #393b40 !important;
     -fx-border-width: 1px !important;
     -fx-background-radius: 8px !important;
     -fx-border-radius: 8px !important;
+}
+
+.sftp-browser-container {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
 }
 
 /* 确保卡片面板内部视图背景继承卡片的 #2b2d30 背景 */
@@ -585,7 +589,42 @@
     -fx-text-fill: #ffffff !important;
 }
 
+/* 隐式图标按钮在暗色主题下彻底抹平底色与边框 */
+.icon-button {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 4px !important;
+    -fx-effect: none !important;
+}
+
 .icon-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.15) !important;
+    -fx-border-color: transparent !important;
+}
+
+/* SFTP 路径导航栏暗色适配 (极简纯平单线分割风格) */
+.sftp-path-bar {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 0 0 1px 0 !important;
+    -fx-border-radius: 0 !important;
+    -fx-background-radius: 0 !important;
+}
+
+.search-icon-btn {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-padding: 4px !important;
+    -fx-min-width: 24px !important;
+    -fx-min-height: 24px !important;
+    -fx-max-width: 24px !important;
+    -fx-max-height: 24px !important;
+}
+
+.search-icon-btn:hover {
     -fx-background-color: rgba(255, 255, 255, 0.15) !important;
 }
 

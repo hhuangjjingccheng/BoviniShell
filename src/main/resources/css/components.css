@@ -400,8 +400,15 @@
 
 /* 仅包含图标的无背景按钮（如搜索按钮） */
 .search-icon-btn {
-    -fx-background-color: transparent;
-    -fx-padding: 4;
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-padding: 4px !important;
+    -fx-min-width: 24px !important;
+    -fx-min-height: 24px !important;
+    -fx-max-width: 24px !important;
+    -fx-max-height: 24px !important;
+    -fx-alignment: center !important;
     -fx-cursor: hand;
 }
 
@@ -591,6 +598,16 @@
 
 .icon-button:hover {
     -fx-background-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+/* SFTP 路径导航栏 (极简纯平单线分割风格) */
+.sftp-path-bar {
+    -fx-background-color: transparent;
+    -fx-border-color: #d1d1d6;
+    -fx-border-width: 0 0 1px 0;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 4px 6px;
 }
 
 .button:hover,

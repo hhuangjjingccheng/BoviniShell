@@ -311,9 +311,7 @@ public class SftpBrowserWidget extends VBox {
                 e.consume();
             }
         });
-        // 绑定按钮的长宽一致，使其在自适应高度时保持正方形
-        backBtn.prefWidthProperty().bind(backBtn.heightProperty());
-        backBtn.minWidthProperty().bind(backBtn.heightProperty());
+        // backBtn 样式由 icon-button CSS 和 FXML 尺寸约束维护
         
         // 返回上级目录 (纯本地字符串计算上级目录，避免部分 SFTP 服务端不支持 "/.." 解析)
         backBtn.setOnAction(e -> {

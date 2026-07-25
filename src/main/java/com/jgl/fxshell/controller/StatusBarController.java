@@ -255,8 +255,8 @@ public class StatusBarController {
 
             breadcrumbBox.getChildren().add(label);
 
-            // 每两个层级之间都添加优雅的分隔符号 ›
-            if (!isLast) {
+            // 每两个层级之间都添加优雅的分隔符号 ›（根路径 · 之后不添加分隔符）
+            if (!isLast && !isRootDot) {
                 Label separator = new Label("›");
                 separator.getStyleClass().add("breadcrumb-separator");
                 breadcrumbBox.getChildren().add(separator);
