@@ -186,6 +186,16 @@
 - **`FarLeftBarController.java` / `FarRightBarController.java`**: IDE 风格最外侧边缘工具栏控制器。
 - **`StatusBarController.java`**: 底部状态栏控制器。
 
+#### 4.8.1 系统监控模块核心实现 (`SystemInfoPanelController` & `SystemMonitorService`)
+为了保证“同步状态”面板能够精准、稳定地读取远程服务器的性能指标，系统采用了“主控制器直接提取与守护线程后台轮询”的混合实现方案：
+1. **可靠的 SSH 实例获取 (`SystemInfoPanelController.java`)**：
+   - 彻底摒弃了仅依赖异步事件 (`SessionSwitchedEvent`) 来初始化面板的脆弱做法。
+   - 实现了基于单例的**主动状态补偿机制**。在面板显示 (`onShow`) 或标签切换 (`onSessionSwitched`) 时，如果发现 SSH 服务上下文丢失（为 null），它将直接通过 `MainController.getInstance()` 顺藤摸瓜找到 `TerminalAreaController`，再深入 `TabPane` 中提取当前 `selectedTab` 所持有的 `JediTerminalWidget` 实例，从而强韧地提取到正在活跃的 `SshService`。
+2. **免代理无侵入式监控 (`SystemMonitorService.java`)**：
+   - 通过在系统内置的 Classpath 中预设 `/scripts/fetch_system_info.sh` 脚本。
+   - 利用 `ScheduledExecutorService` 创建单线程守护定时器，每 3 秒静默执行一次远程 SSH 命令 (`executeRemoteCommand`) 获取系统的 `OS`、`Uptime`、`LoadAvg`、`Memory`、`CPU`、`Disk`、`Top`、`Network`。
+   - 服务器返回的大段原生文本经过 `parse(String rawOutput)` 分割，转化为 Java 实体 `SystemMonitorData` 吐出，交由 UI 线程（`Platform.runLater`）驱动各类 JavaFX 控件（进度条、Label、列表）进行实时渲染重绘。
+
 ### 4.9 桌面级 UI 框架与扩展点 (`com.jgl.fxshell.ui`)
 - **`ToolWindowManager.java` / `ToolWindow.java`**: JetBrains IDE 风格的侧边工具窗口抽屉管理器，支持左/右/底边栏折叠与展开。
 - **`ToolWindowFactory.java`**: 工具窗口工厂接口，支持插件注册自定义侧边栏。
