@@ -256,7 +256,9 @@ public class TerminalAreaController {
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
                     mainController.getFolderTabBarController().updateSubTabName(model.getCurrentFolder(), null);
                 }
-                EventBusManager.post(new SessionSwitchedEvent(null, null));
+                if (terminalTabPane.getTabs().isEmpty()) {
+                    EventBusManager.post(new SessionSwitchedEvent(null, null));
+                }
                 if (!model.isSwitchingFolder()) {
                     EventBusManager.post(new com.jgl.fxshell.core.event.MountSftpEvent(null));
                 }
@@ -317,6 +319,10 @@ public class TerminalAreaController {
                                 ((JediTerminalWidget) tab.getContent()).printDisconnectMessage();
                             } else if (event.getStatus() == SshSessionStatusEvent.Status.CONNECTED) {
                                 ((JediTerminalWidget) tab.getContent()).removeDisconnectMessage();
+                                Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+                                if (selectedTab == tab) {
+                                    EventBusManager.post(new SessionSwitchedEvent(event.getSshService(), event.getConfig().getHost()));
+                                }
                             }
                         }
                         StackPane stackPane = (StackPane) tab.getProperties().get("numStackPane");

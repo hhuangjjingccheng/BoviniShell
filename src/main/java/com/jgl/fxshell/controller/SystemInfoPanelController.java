@@ -120,6 +120,7 @@ public class SystemInfoPanelController {
      */
     public void init() {
         EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
         pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
         userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
         memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
@@ -233,13 +234,45 @@ public class SystemInfoPanelController {
         Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));
     }
 
+    private com.jgl.fxshell.ssh.SshService getActiveSshService() {
+        MainController main = MainController.getInstance();
+        if (main != null && main.getTerminalAreaController() != null) {
+            javafx.scene.control.TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
+            if (terminalTabPane != null) {
+                javafx.scene.control.Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+                if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
+                    return ((com.jgl.fxshell.ssh.JediTerminalWidget) selectedTab.getContent()).getSshService();
+                }
+            }
+        }
+        return null;
+    }
+
+    private String getActiveIp() {
+        MainController main = MainController.getInstance();
+        if (main != null && main.getTerminalAreaController() != null) {
+            javafx.scene.control.TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
+            if (terminalTabPane != null) {
+                javafx.scene.control.Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+                if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
+                    return ((com.jgl.fxshell.ssh.JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
+                }
+            }
+        }
+        return null;
+    }
+
     public void onShow() {
         isVisible = true;
         SessionSwitchedEvent lastEvent = SessionSwitchedEvent.getLastEvent();
-        if (lastEvent != null) {
+        if (lastEvent != null && lastEvent.getSshService() != null) {
             this.currentSshService = lastEvent.getSshService();
             this.currentIp = lastEvent.getIp();
+        } else {
+            this.currentSshService = getActiveSshService();
+            this.currentIp = getActiveIp();
         }
+        
         startMonitoring(currentSshService, currentIp);
     }
 
@@ -251,12 +284,35 @@ public class SystemInfoPanelController {
     public void onSessionSwitched(SessionSwitchedEvent event) {
         this.currentSshService = event.getSshService();
         this.currentIp = event.getIp();
-        if (event.getSshService() == null) {
-            // 最后一个 Tab 已关闭，停止监控并清除所有犴态数据
+        
+        if (this.currentSshService == null) {
+            this.currentSshService = getActiveSshService();
+            this.currentIp = getActiveIp();
+        }
+
+        if (this.currentSshService == null) {
+            // 最后一个 Tab 已关闭，停止监控并清除所有状态数据
             stopMonitoring();
             clearUI();
         } else if (isVisible) {
             startMonitoring(currentSshService, currentIp);
+        }
+    }
+
+    public void onSshSessionStatusChanged(com.jgl.fxshell.core.event.SshSessionStatusEvent event) {
+        if (event.getStatus() == com.jgl.fxshell.core.event.SshSessionStatusEvent.Status.CONNECTED) {
+            if (this.currentSshService == null || (this.currentIp != null && this.currentIp.equals(event.getConfig().getHost()))) {
+                this.currentSshService = event.getSshService();
+                this.currentIp = event.getConfig().getHost();
+                if (isVisible) {
+                    startMonitoring(currentSshService, currentIp);
+                }
+            }
+        } else if (event.getStatus() == com.jgl.fxshell.core.event.SshSessionStatusEvent.Status.DISCONNECTED) {
+            if (this.currentSshService == event.getSshService()) {
+                stopMonitoring();
+                clearUI();
+            }
         }
     }
 

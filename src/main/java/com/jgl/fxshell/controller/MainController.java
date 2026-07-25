@@ -34,6 +34,7 @@ import java.util.List;
 
 public class MainController {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MainController.class);
+    private static MainController instance;
 
     @FXML private HBox topBar;
     @FXML private TopBarController topBarController;
@@ -68,6 +69,8 @@ public class MainController {
 
     @FXML
     public void initialize() {
+        instance = this;
+        log.info("Initializing MainController");
         EventBusManager.subscribe(EditSessionEvent.class, this::onEditSession);
         EventBusManager.subscribe(com.jgl.fxshell.core.event.OpenNewSessionDialogEvent.class, this::onOpenNewSessionDialog);
         sidebarToggleGroup = new ToggleGroup();
@@ -155,6 +158,10 @@ public class MainController {
     
     public TerminalAreaController getTerminalAreaController() {
         return terminalAreaController;
+    }
+
+    public static MainController getInstance() {
+        return instance;
     }
 
     public TopBarController getTopBarController() {
