@@ -302,6 +302,10 @@
     -fx-background-color: #252629;
     -fx-text-fill: #dfe1e5;
 }
+.notification-title {
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: bold !important;
+}
 .notification-item,
 .notification-card {
     -fx-background-color: #2b2d30;
@@ -320,6 +324,12 @@
 }
 .notification-timeline-label {
     -fx-text-fill: #a9b7c6 !important;
+}
+.notification-clear-all {
+    -fx-text-fill: #3574f0 !important;
+}
+.notification-clear-all:hover {
+    -fx-text-fill: #5b92ff !important;
 }
 
 /* ========================================================================= */

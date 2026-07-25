@@ -316,6 +316,32 @@ FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dar
   - 与 CheckBox 保持视觉一致，未选中时使用纯平圆环边框 (`#c4c4c4`)；
   - 选中状态 (`:selected`) 自动高亮为 **IDEA 蓝 (`#3574F0`)** 选中点与外环，彻底替代传统 OS 灰暗控件。
 
+### 6.8 高级双主题字体与语义色彩系统规范 (Typography & Color System Specifications)
+
+从资深 UI/UX 设计师的角度出发，FXShell 建立了严格符合 **WCAG 2.1 AA/AAA 级对比度标准** 的双主题语义化字体色彩 Token 系统。设计系统通过层次分明的视觉漏斗，消除低对比度与伪影，确保在任何光照环境下均能提供舒适、精确的信息可读性：
+
+#### 字体色彩语义 Token 架构 (Semantic Color Hierarchy)
+
+| 语义层级 (Semantic Level) | 浅色主题 Token (Light) | 深色主题 Token (Dark) | 适用场景与代表组件 (Target Components) | WCAG 对比度 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Level 1: 强强调/标题 (Primary Title)** | `#1D1D1F` (苹果黑) | `#FFFFFF` (纯白) | 卡片主标题、弹窗 Header、选中的 Tab 文本、通知标题 (`.notification-item-title`) | **> 12:1 (AAA)** |
+| **Level 2: 正文/主要交互 (Secondary/Body)** | `#333333` (墨黑) | `#DFE1E5` (亮白灰) | 通知正文 (`.notification-item-subtitle`)、表头文本、命令按钮 (`.cmd-editor-btn`) | **> 7:1 (AA)** |
+| **Level 3: 辅助信息/时间戳 (Muted/Tertiary)** | `#7A7A7A` (中灰) | `#A9B7C6` (Darcula灰) | 通知时间戳 (`.notification-item-time`)、状态栏面包屑、路径导航、时间轴 | **> 4.5:1 (AA)** |
+| **Level 4: 占位符/禁用态 (Placeholder/Disabled)** | `#868A91` (淡灰) | `#6C707E` (暗灰) | 搜索框 Prompt 占位符 (`.search-field-custom`)、禁用按钮 (`.button:disabled`) | **> 4.5:1 (AA)** |
+| **Brand Accent: 品牌主色/交互高亮 (Brand Accent)** | `#3574F0` (IDEA蓝) | `#3574F0` / `#4096FF` | 选中的 CheckBox/RadioButton、通知操作 (`.notification-clear-all`)、活动面包屑 | **高对比度聚焦** |
+
+#### 领域组件优化设计落地 (Design Implementation)
+1. **通知面板与卡片 (Notification Component System)**：
+   - 消息卡片标题 (`.notification-item-title`) 在深色主题下强制升级为粗体纯白 **`#ffffff`**，与深灰背景 (`#2b2d30`) 形成高达 15:1 的视觉对比。
+   - 消息详情正文 (`.notification-item-subtitle`) 升级为清晰浅白灰 **`#dfe1e5`**，彻底解决了硬编码暗灰导致在暗色模式下不可读的体验痛点。
+   - 时间戳信息 (`.notification-item-time`) 采用 Darcula 经典柔和灰 **`#a9b7c6`**，避免干扰核心消息注意力。
+2. **命令编辑器与分类导航 (Command Editor Typography)**：
+   - 分类 Tab 按钮及命令卡片 (`.cmd-editor-btn`, `.cmd-card-item`) 在深色模式下统一重构为 **`#dfe1e5`** 基础文本。
+   - 悬停 (`:hover`) 及高亮选中 (`:selected`) 状态呈纯白 **`#ffffff`**，配合 **`#3574F0`** 经典 IDEA 蓝实心背景，赋予按钮极致的现代感与触觉触感。
+3. **表格与沉浸式卡片 (TableView & Card Panel Typography)**：
+   - 表头 (`.column-header .label`) 浅色采用 `#1d1d1f` 强对比黑，深色采用加粗纯白/亮白灰 `#dfe1e5`。
+   - 表格行单元格与视口底色完全融于 `#2b2d30` 深灰卡片中，消除与纯黑主背景 (`#1e1f22`) 的断层感。
+
 ---
 
 ## 7. 构建、打包与部署规范

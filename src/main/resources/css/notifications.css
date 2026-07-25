@@ -18,7 +18,7 @@
 .notification-title {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #333333;
+    -fx-text-fill: #1d1d1f;
 }
 
 /* 通知面板副标题区域 */
@@ -35,7 +35,7 @@
 /* "清除所有" 按钮 */
 .notification-clear-all {
     -fx-font-size: 12px;
-    -fx-text-fill: #2d81d5;
+    -fx-text-fill: #3574f0;
     -fx-cursor: hand;
 }
 
@@ -78,7 +78,7 @@
 .notification-item-title {
     -fx-font-size: 12px;
     -fx-font-weight: bold;
-    -fx-text-fill: #333333;
+    -fx-text-fill: #1d1d1f;
     -fx-wrap-text: true;
 }
 
@@ -91,7 +91,7 @@
 /* 通知项副标题（具体内容） */
 .notification-item-subtitle {
     -fx-font-size: 12px;
-    -fx-text-fill: #555555;
+    -fx-text-fill: #333333;
     -fx-wrap-text: true;
 }
 

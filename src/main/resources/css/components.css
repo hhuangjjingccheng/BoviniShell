@@ -148,7 +148,7 @@
     -fx-padding: 5 8 5 8;
     -fx-cursor: hand;
     -fx-font-size: 12px;
-    -fx-text-fill: #555555;
+    -fx-text-fill: #1d1d1f;
 }
 /* 命令编辑器按钮（悬停和按压效果已提取至 base.css） */
 
