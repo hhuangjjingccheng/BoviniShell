@@ -35,6 +35,14 @@ import javax.swing.*;
 public class JediTerminalWidget extends StackPane {
     private static final Logger log = LoggerFactory.getLogger(JediTerminalWidget.class);
 
+    private static final java.util.Set<JediTerminalWidget> ALL_WIDGETS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static void updateAllThemes() {
+        for (JediTerminalWidget widget : ALL_WIDGETS) {
+            widget.updateTheme();
+        }
+    }
+
     /**
      * 表示 sshService 的字段。
      */
@@ -55,6 +63,7 @@ public class JediTerminalWidget extends StackPane {
      * 表示 ttyConnector 的字段。
      */
     private SshTtyConnector ttyConnector;
+    private com.jediterm.terminal.model.StyleState styleState;
     
     private boolean isImeComposing = false;
     
@@ -66,6 +75,8 @@ public class JediTerminalWidget extends StackPane {
         this.config = config;
         this.sshService = sshService;
         this.swingNode = new SwingNode();
+        
+        ALL_WIDGETS.add(this);
         
         // 仅将 swingNode 放入容器中，因为我们现在让 JediTerm 原生渲染拼音
         this.getChildren().addAll(swingNode);
@@ -220,6 +231,180 @@ public class JediTerminalWidget extends StackPane {
         }
     }
 
+    private com.jediterm.core.Color invokePaletteIndexMethod(com.jediterm.terminal.emulator.ColorPalette palette, String methodName, int index) {
+        if (palette == null) return null;
+        try {
+            java.lang.reflect.Method m = com.jediterm.terminal.emulator.ColorPalette.class.getDeclaredMethod(methodName, int.class);
+            m.setAccessible(true);
+            return (com.jediterm.core.Color) m.invoke(palette, index);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void invalidateTerminalPanelBuffer(com.jediterm.terminal.ui.TerminalPanel panel) {
+        if (panel == null) return;
+        try {
+            Class<?> clazz = panel.getClass();
+            while (clazz != null && clazz.getName().startsWith("com.jediterm")) {
+                for (java.lang.reflect.Field field : clazz.getDeclaredFields()) {
+                    if (java.awt.Image.class.isAssignableFrom(field.getType())) {
+                        field.setAccessible(true);
+                        field.set(panel, null);
+                    }
+                }
+                clazz = clazz.getSuperclass();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * 动态实时无缝刷新终端屏幕背景色、文本调色板与 Swing 滚动条轨道的颜色。
+     */
+    public void updateTheme() {
+        boolean isDark = checkDarkTheme();
+        SwingUtilities.invokeLater(() -> {
+            if (jediTermWidget != null) {
+                java.awt.Color bg = isDark ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
+                java.awt.Color fg = isDark ? new java.awt.Color(223, 225, 229) : new java.awt.Color(30, 30, 30);
+                
+                jediTermWidget.setBackground(bg);
+                
+                com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
+                if (panel != null) {
+                    panel.setBackground(bg);
+                    invalidateTerminalPanelBuffer(panel);
+                    panel.repaint();
+                }
+                
+                com.jediterm.terminal.TextStyle newStyle = new com.jediterm.terminal.TextStyle(
+                    new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30)),
+                    new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255))
+                );
+                
+                if (styleState != null) {
+                    styleState.setDefaultStyle(newStyle);
+                    styleState.reset();
+                }
+
+                // 强制对 jediTermWidget 和 panel 内部所有的 TextStyle / Color 字段进行深层动态更新
+                updateAllInternalStyles(jediTermWidget, newStyle, bg, fg, isDark);
+                
+                // 实时动态刷新 Swing JScrollBar 滚动条、JScrollPane 与 Viewport 背景色
+                applyModenaScrollBar(jediTermWidget);
+                
+                // 遍历并更新文本缓冲区已有字符行样式
+                if (jediTermWidget.getTerminalTextBuffer() != null) {
+                    try {
+                        com.jediterm.terminal.model.TerminalTextBuffer textBuffer = jediTermWidget.getTerminalTextBuffer();
+                        updateLinesBufferStyle(textBuffer.getScreenBuffer(), isDark);
+                        updateLinesBufferStyle(textBuffer.getHistoryBuffer(), isDark);
+                    } catch (Exception ignored) {}
+                }
+                
+                if (panel != null) {
+                    panel.revalidate();
+                    panel.repaint();
+                }
+                jediTermWidget.revalidate();
+                jediTermWidget.repaint();
+            }
+        });
+    }
+
+    private void updateAllInternalStyles(Object root, com.jediterm.terminal.TextStyle newStyle, java.awt.Color bg, java.awt.Color fg, boolean isDark) {
+        if (root == null) return;
+        java.util.Set<Object> visited = new java.util.HashSet<>();
+        updateObjectFields(root, newStyle, bg, fg, isDark, visited, 0);
+    }
+
+    private void updateObjectFields(Object obj, com.jediterm.terminal.TextStyle newStyle, java.awt.Color bg, java.awt.Color fg, boolean isDark, java.util.Set<Object> visited, int depth) {
+        if (obj == null || depth > 5 || visited.contains(obj)) return;
+        Package pkgObj = obj.getClass().getPackage();
+        String pkg = pkgObj != null ? pkgObj.getName() : "";
+        if (!pkg.isEmpty() && !pkg.startsWith("com.jediterm") && !pkg.startsWith("com.jgl.fxshell")) return;
+        visited.add(obj);
+
+        if (obj instanceof java.awt.Component) {
+            try {
+                ((java.awt.Component) obj).setBackground(bg);
+                ((java.awt.Component) obj).setForeground(fg);
+            } catch (Exception ignored) {}
+        }
+
+        Class<?> clazz = obj.getClass();
+        while (clazz != null && (clazz.getName().startsWith("com.jediterm") || clazz.getName().startsWith("com.jgl.fxshell"))) {
+            for (java.lang.reflect.Field field : clazz.getDeclaredFields()) {
+                try {
+                    field.setAccessible(true);
+                    Object val = field.get(obj);
+                    if (val instanceof com.jediterm.terminal.TextStyle) {
+                        field.set(obj, newStyle);
+                    } else if (val != null && !field.getType().isPrimitive() && !field.getType().getName().startsWith("java.lang")) {
+                        updateObjectFields(val, newStyle, bg, fg, isDark, visited, depth + 1);
+                    }
+                } catch (Exception ignored) {}
+            }
+            clazz = clazz.getSuperclass();
+        }
+    }
+
+    private void updateLinesBufferStyle(com.jediterm.terminal.model.LinesBuffer buffer, boolean isDark) {
+        if (buffer == null) return;
+        try {
+            com.jediterm.terminal.TerminalColor newBg = new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255));
+            com.jediterm.terminal.TerminalColor newFg = new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30));
+            com.jediterm.terminal.TextStyle newDefaultStyle = new com.jediterm.terminal.TextStyle(newFg, newBg);
+
+            int lineCount = buffer.getLineCount();
+            java.util.Set<Object> visited = new java.util.HashSet<>();
+            for (int i = 0; i < lineCount; i++) {
+                com.jediterm.terminal.model.TerminalLine line = buffer.getLine(i);
+                if (line != null) {
+                    replaceTextStyleInObject(line, newDefaultStyle, visited);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void replaceTextStyleInObject(Object obj, com.jediterm.terminal.TextStyle newStyle, java.util.Set<Object> visited) {
+        if (obj == null || visited.contains(obj)) return;
+        Package pkgObj = obj.getClass().getPackage();
+        String pkg = pkgObj != null ? pkgObj.getName() : "";
+        if (!pkg.isEmpty() && !pkg.startsWith("com.jediterm") && !pkg.startsWith("java.util")) return;
+        visited.add(obj);
+
+        if (obj instanceof java.lang.Iterable) {
+            for (Object item : (java.lang.Iterable<?>) obj) {
+                replaceTextStyleInObject(item, newStyle, visited);
+            }
+            return;
+        }
+        if (obj.getClass().isArray()) {
+            int len = java.lang.reflect.Array.getLength(obj);
+            for (int i = 0; i < len; i++) {
+                replaceTextStyleInObject(java.lang.reflect.Array.get(obj, i), newStyle, visited);
+            }
+            return;
+        }
+
+        Class<?> clazz = obj.getClass();
+        while (clazz != null && clazz.getName().startsWith("com.jediterm")) {
+            for (java.lang.reflect.Field field : clazz.getDeclaredFields()) {
+                try {
+                    field.setAccessible(true);
+                    Object val = field.get(obj);
+                    if (val instanceof com.jediterm.terminal.TextStyle) {
+                        field.set(obj, newStyle);
+                    } else if (val != null && !field.getType().isPrimitive()) {
+                        replaceTextStyleInObject(val, newStyle, visited);
+                    }
+                } catch (Exception ignored) {}
+            }
+            clazz = clazz.getSuperclass();
+        }
+    }
+
     /**
      * 执行 createAndSetSwingContent 相关的操作逻辑。*/
     private void createAndSetSwingContent() {
@@ -251,13 +436,93 @@ public class JediTerminalWidget extends StackPane {
                         new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(255, 255, 255))
                     );
                 }
+
+                @Override
+                public com.jediterm.terminal.emulator.ColorPalette getTerminalColorPalette() {
+                    com.jediterm.terminal.emulator.ColorPalette basePalette = super.getTerminalColorPalette();
+                    return new com.jediterm.terminal.emulator.ColorPalette() {
+                        @Override
+                        public com.jediterm.core.Color getBackgroundByColorIndex(int index) {
+                            boolean isDark = checkDarkTheme();
+                            com.jediterm.core.Color c = invokePaletteIndexMethod(basePalette, "getBackgroundByColorIndex", index);
+                            if (c == null) {
+                                return isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255);
+                            }
+                            return c;
+                        }
+
+                        @Override
+                        public com.jediterm.core.Color getForegroundByColorIndex(int index) {
+                            boolean isDark = checkDarkTheme();
+                            com.jediterm.core.Color c = invokePaletteIndexMethod(basePalette, "getForegroundByColorIndex", index);
+                            if (c == null) {
+                                return isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30);
+                            }
+                            return c;
+                        }
+
+                        @Override
+                        public com.jediterm.core.Color getBackground(com.jediterm.terminal.TerminalColor color) {
+                            boolean isDark = checkDarkTheme();
+                            if (color == null) {
+                                return isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255);
+                            }
+                            com.jediterm.core.Color c = basePalette != null ? basePalette.getBackground(color) : null;
+                            if (c == null) {
+                                return isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255);
+                            }
+                            if (isDark && (c.getRed() > 240 && c.getGreen() > 240 && c.getBlue() > 240)) {
+                                return new com.jediterm.core.Color(43, 45, 48);
+                            }
+                            if (!isDark && (c.getRed() == 43 && c.getGreen() == 45 && c.getBlue() == 48)) {
+                                return new com.jediterm.core.Color(255, 255, 255);
+                            }
+                            return c;
+                        }
+
+                        @Override
+                        public com.jediterm.core.Color getForeground(com.jediterm.terminal.TerminalColor color) {
+                            boolean isDark = checkDarkTheme();
+                            if (color == null) {
+                                return isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30);
+                            }
+                            com.jediterm.core.Color c = basePalette != null ? basePalette.getForeground(color) : null;
+                            if (c == null) {
+                                return isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30);
+                            }
+                            if (isDark && (c.getRed() < 35 && c.getGreen() < 35 && c.getBlue() < 35)) {
+                                return new com.jediterm.core.Color(223, 225, 229);
+                            }
+                            if (!isDark && (c.getRed() == 223 && c.getGreen() == 225 && c.getBlue() == 229)) {
+                                return new com.jediterm.core.Color(30, 30, 30);
+                            }
+                            return c;
+                        }
+                    };
+                }
             }) {
                 @Override
                 protected com.jediterm.terminal.ui.TerminalPanel createTerminalPanel(
                         com.jediterm.terminal.ui.settings.SettingsProvider settingsProvider,
                         com.jediterm.terminal.model.StyleState styleState,
                         com.jediterm.terminal.model.TerminalTextBuffer textBuffer) {
+                    JediTerminalWidget.this.styleState = styleState;
+
+                    try {
+                        Class<?> tpClass = Class.forName("com.jediterm.terminal.ui.TerminalPanel");
+                        for (java.lang.reflect.Method m : tpClass.getDeclaredMethods()) {
+                            if (java.lang.reflect.Modifier.isProtected(m.getModifiers()) || java.lang.reflect.Modifier.isPublic(m.getModifiers())) {
+                                log.info("TerminalPanel Overridable Method: " + m.getName() + " " + java.util.Arrays.toString(m.getParameterTypes()));
+                            }
+                        }
+                    } catch (Exception ignored) {}
+
                     com.jediterm.terminal.ui.TerminalPanel panel = new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
+                        @Override
+                        public java.awt.Color getBackground() {
+                            return checkDarkTheme() ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
+                        }
+
                         @Override
                         public void setBounds(int x, int y, int width, int height) {
                             // 暴力拦截所有对 TerminalPanel 的高度设置，强制扣减 50 像素。
@@ -272,11 +537,6 @@ public class JediTerminalWidget extends StackPane {
                             super.setBounds(r.x, r.y, r.width, Math.max(0, r.height - 50));
                         }
                     };
-                    if (checkDarkTheme()) {
-                        panel.setBackground(new java.awt.Color(43, 45, 48));
-                    } else {
-                        panel.setBackground(java.awt.Color.WHITE);
-                    }
                     return panel;
                 }
 
@@ -364,6 +624,7 @@ public class JediTerminalWidget extends StackPane {
      * 关闭终端并释放连接
      */
     public void close() {
+        ALL_WIDGETS.remove(this);
         if (ttyConnector != null) {
             ttyConnector.close();
         }

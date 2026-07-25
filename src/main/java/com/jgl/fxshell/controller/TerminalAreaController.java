@@ -229,6 +229,7 @@ public class TerminalAreaController {
                 // 给终端组件赋予焦点
                 if (newTab.getContent() instanceof JediTerminalWidget) {
                     JediTerminalWidget widget = (JediTerminalWidget) newTab.getContent();
+                    widget.updateTheme();
                     widget.requestFocus();
                     widget.requestFocusInSwing();
 

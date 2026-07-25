@@ -11,11 +11,13 @@ import com.jgl.fxshell.ssh.JediTerminalWidget;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
 import com.jgl.fxshell.ssh.SshService;
 import com.jgl.fxshell.utils.I18nUtils;
+import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.layout.HBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -166,53 +168,70 @@ public class TerminalSessionManager {
             }
         });
 
-        try {
-            if (!sshService.connect(config)) {
-                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost() + "\n" + I18nUtils.getString(I18nKeys.INDEX_ERR_CHECK_NETWORK)));
-                addTabToFolder(folderName, tab);
-                return;
-            }
-        } catch (Exception e) {
-            log.error("Failed to connect to SSH server", e);
-            com.jgl.fxshell.exception.ExceptionAlertUtils.showErrorDialog(e);
-            tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost() + "\n" + e.getMessage()));
-            addTabToFolder(folderName, tab);
-            return;
-        }
-
-        JediTerminalWidget terminal = new JediTerminalWidget(config, sshService);
-        tab.getProperties().put("terminalWidget", terminal);
-        
-        SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
-        tab.getProperties().put("sftpBrowser", sftpBrowser);
-        
-        sftpBrowser.setEditCallback((filename, content, saveFn) -> {
-            Tab editorTab = com.jgl.fxshell.core.TerminalEditorFactory.createEditorTab(
-                config.getName(), filename, content, sftpBrowser, sshService, saveFn,
-                () -> {}
-            );
-            editorTab.setOnClosed(ev -> {
-                try {
-                    // In case we add more cleanup here in the future
-                } finally {
-                    removeTabFromFolder(model.getCurrentFolder(), editorTab);
-                }
-            });
-            addTabToFolder(model.getCurrentFolder(), editorTab);
-        });
-        
-        Runnable onDoubleClick = () -> {
-            EventBusManager.post(new MountSftpEvent(sftpBrowser));
-            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SFTP));
-            com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class).showToolWindow("Explorer");
-        };
-        tab.getProperties().put("onDoubleClick", onDoubleClick);
-        
-        EventBusManager.post(new MountSftpEvent(sftpBrowser));
-        
-        tab.setContent(terminal);
+        ProgressIndicator progress = new ProgressIndicator();
+        progress.setMaxSize(24, 24);
+        Label loadingLabel = new Label(" 正在连接 " + config.getHost() + "...");
+        HBox loadingBox = new HBox(10, progress, loadingLabel);
+        loadingBox.setAlignment(javafx.geometry.Pos.CENTER);
+        tab.setContent(loadingBox);
         
         addTabToFolder(folderName, tab);
+
+        java.util.concurrent.CompletableFuture.<Boolean>supplyAsync(() -> {
+            try {
+                return sshService.connect(config);
+            } catch (Exception e) {
+                log.error("Failed to connect to SSH server", e);
+                return false;
+            }
+        }).thenAcceptAsync(connected -> {
+            if (Boolean.FALSE.equals(connected)) {
+                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost()));
+                return;
+            }
+
+            JediTerminalWidget terminal = new JediTerminalWidget(config, sshService);
+            tab.getProperties().put("terminalWidget", terminal);
+            
+            SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
+            tab.getProperties().put("sftpBrowser", sftpBrowser);
+            
+            sftpBrowser.setEditCallback((filename, content, saveFn) -> {
+                Tab editorTab = com.jgl.fxshell.core.TerminalEditorFactory.createEditorTab(
+                    config.getName(), filename, content, sftpBrowser, sshService, saveFn,
+                    () -> {}
+                );
+                editorTab.setOnClosed(ev -> {
+                    try {
+                        // In case we add more cleanup here in the future
+                    } finally {
+                        removeTabFromFolder(model.getCurrentFolder(), editorTab);
+                    }
+                });
+                addTabToFolder(model.getCurrentFolder(), editorTab);
+            });
+            
+            Runnable onDoubleClick = () -> {
+                EventBusManager.post(new MountSftpEvent(sftpBrowser));
+                EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SFTP));
+                com.jgl.fxshell.core.AppContext.getService(com.jgl.fxshell.ui.ToolWindowManager.class).showToolWindow("Explorer");
+            };
+            tab.getProperties().put("onDoubleClick", onDoubleClick);
+            
+            EventBusManager.post(new MountSftpEvent(sftpBrowser));
+            
+            tab.setContent(terminal);
+            terminal.requestFocus();
+            terminal.requestFocusInSwing();
+        }, Platform::runLater).exceptionally(ex -> {
+            log.error("Failed to open terminal tab due to exception", ex);
+            Platform.runLater(() -> {
+                javafx.scene.control.Label errorLabel = new javafx.scene.control.Label("Error: " + ex.getMessage());
+                errorLabel.setStyle("-fx-text-fill: red;");
+                tab.setContent(errorLabel);
+            });
+            return null;
+        });
     }
     
     private void addTabToFolder(String folderName, Tab tab) {

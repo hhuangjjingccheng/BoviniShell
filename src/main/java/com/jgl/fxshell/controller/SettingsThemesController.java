@@ -27,6 +27,9 @@ public class SettingsThemesController implements ISettingsPage {
     @FXML
     private CheckBox syncOsThemeCheckBox;
 
+    private String pendingThemeId;
+    private Boolean pendingSyncOsTheme;
+
     public void init() {
         AppConfig config = AppConfigManager.loadConfig();
         
@@ -59,37 +62,44 @@ public class SettingsThemesController implements ISettingsPage {
                     newThemeId = AppConstants.THEME_LIGHT;
                 }
                 
-                if (!newThemeId.equalsIgnoreCase(config.getTheme())) {
-                    config.setTheme(newThemeId);
-                    // 实时无缝切换主题，应用到所有打开的窗口与界面组件
-                    ThemeUtils.switchThemeGlobal(newThemeId);
-                    updateDirtyState(config);
-                }
+                pendingThemeId = newThemeId;
+                updateDirtyState();
             }
         });
 
         syncOsThemeCheckBox.setSelected(config.isSyncOsTheme());
         syncOsThemeCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != config.isSyncOsTheme()) {
-                config.setSyncOsTheme(newVal);
-                // 实时无缝切换全系统深浅主题（含标题栏与 JavaFX 内容区域）
-                ThemeUtils.switchThemeGlobal(ThemeUtils.getEffectiveTheme());
-                updateDirtyState(config);
-            }
+            pendingSyncOsTheme = newVal;
+            updateDirtyState();
         });
     }
 
-    private void updateDirtyState(AppConfig currentConfig) {
+    private void updateDirtyState() {
         AppConfig savedConfig = AppConfigManager.loadConfig();
-        boolean isDirty = !currentConfig.getTheme().equals(savedConfig.getTheme()) || 
-                          currentConfig.isSyncOsTheme() != savedConfig.isSyncOsTheme();
+        String currentTheme = pendingThemeId != null ? pendingThemeId : savedConfig.getTheme();
+        boolean currentSync = pendingSyncOsTheme != null ? pendingSyncOsTheme : savedConfig.isSyncOsTheme();
+        
+        boolean isDirty = !currentTheme.equals(savedConfig.getTheme()) || 
+                          currentSync != savedConfig.isSyncOsTheme();
         dirty.set(isDirty);
     }
 
     @Override
     public void applyChanges() {
-        // Theme previews are already applied visually, config is saved by SettingsDialogController
-        dirty.set(false);
+        if (dirty.get()) {
+            AppConfig config = AppConfigManager.loadConfig();
+            if (pendingThemeId != null) {
+                config.setTheme(pendingThemeId);
+            }
+            if (pendingSyncOsTheme != null) {
+                config.setSyncOsTheme(pendingSyncOsTheme);
+            }
+            AppConfigManager.saveConfig(config);
+            
+            pendingThemeId = null;
+            pendingSyncOsTheme = null;
+            dirty.set(false);
+        }
     }
 
     @Override

@@ -77,23 +77,46 @@
 .flat-text-area .scroll-pane,
 .flat-text-area .scroll-pane .viewport,
 .flat-text-area .scroll-pane .content,
+/* 命令编辑器输入框：完全无缝一体化设计 (0 额外内框，与卡片面板无缝融合) */
 .cmd-editor-text-area,
 .cmd-editor-text-area .scroll-pane,
 .cmd-editor-text-area .scroll-pane .viewport,
 .cmd-editor-text-area .scroll-pane .content,
-#commandTextArea {
-    -fx-background-color: transparent;
+#commandTextArea,
+.cmd-editor-text-area:focused,
+#commandTextArea:focused {
+    -fx-background-color: transparent !important;
     -fx-background-insets: 0 !important;
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
-    -fx-padding: 0;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
 }
 
-.cmd-editor-text-area:focused,
-#commandTextArea:focused {
-    -fx-background-radius: 0 !important;
-    -fx-border-radius: 0 !important;
-    -fx-border-color: #3574f0 !important;
+/* 终端底部浮动工具栏与输入框 (Light Mode) */
+.terminal-bottom-bar,
+.search-overlay,
+.history-overlay {
+    -fx-padding: 5 10 5 10;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e5e5ea;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.12), 10, 0, 0, 3);
+}
+
+.terminal-bottom-input {
+    -fx-background-color: #f2f2f7;
+    -fx-background-radius: 4px;
+    -fx-text-fill: #1d1d1f;
+    -fx-prompt-text-fill: #8e8e93;
+    -fx-padding: 4 8;
+}
+
+.terminal-bottom-btn {
+    -fx-text-fill: #1d1d1f;
+    -fx-background-color: transparent;
 }
 
 /* 带边框的极简文本域（去除内部阴影灰线） */

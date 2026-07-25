@@ -288,8 +288,7 @@ public class SettingsPluginsController implements ISettingsPage {
         if (!themeExists) {
             config.setTheme(AppConstants.THEME_LIGHT);
             AppConfigManager.saveConfig(config);
-            ThemeUtils.switchThemeGlobal(AppConstants.THEME_LIGHT);
-            log.info("Active theme plugin disabled or uninstalled, falling back to original THEME_LIGHT");
+            log.info("Active theme plugin disabled or uninstalled, falling back to original THEME_LIGHT on next restart");
         }
     }
     
@@ -357,15 +356,13 @@ public class SettingsPluginsController implements ISettingsPage {
             AppContext.getPluginManager().enablePlugin(id);
             AppContext.getPluginManager().startPlugin(id);
             
-            // Check if it's a theme plugin
             List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class, id);
             if (!themes.isEmpty()) {
                 ThemeExtensionPoint tp = themes.get(0);
                 AppConfig config = AppConfigManager.loadConfig();
                 config.setTheme(tp.getThemeId());
                 AppConfigManager.saveConfig(config);
-                ThemeUtils.switchThemeGlobal(tp.getThemeId());
-                log.info("已自动应用新启用的主题: {}", tp.getThemeName());
+                log.info("已自动设置新启用的主题: {}，等待重启生效", tp.getThemeName());
                 themeChanged = true;
             }
         }

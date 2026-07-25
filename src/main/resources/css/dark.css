@@ -329,20 +329,38 @@
     -fx-background-color: #35373c;
 }
 .cmd-editor-text-area,
-#commandTextArea {
-    -fx-background-color: #1e1f22 !important;
-    -fx-control-inner-background: #1e1f22 !important;
+.cmd-editor-text-area .scroll-pane,
+.cmd-editor-text-area .scroll-pane .viewport,
+.cmd-editor-text-area .scroll-pane .content,
+#commandTextArea,
+#commandTextArea:focused {
+    -fx-background-color: transparent !important;
+    -fx-control-inner-background: transparent !important;
     -fx-text-fill: #dfe1e5 !important;
-    -fx-border-color: #393b40 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
 }
 
-.cmd-editor-text-area:focused,
-#commandTextArea:focused {
-    -fx-border-color: #3574f0 !important;
-    -fx-background-radius: 0 !important;
-    -fx-border-radius: 0 !important;
+/* 终端底部浮动工具栏与输入框 (Dark Mode) */
+.terminal-bottom-bar,
+.search-overlay,
+.history-overlay {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.35), 10, 0, 0, 3) !important;
+}
+
+.terminal-bottom-input {
+    -fx-background-color: #1e1f22 !important;
+    -fx-control-inner-background: #1e1f22 !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-prompt-text-fill: #868a91 !important;
+}
+
+.terminal-bottom-btn {
+    -fx-text-fill: #dfe1e5 !important;
 }
 
 /* ========================================================================= */

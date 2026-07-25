@@ -188,5 +188,39 @@ public class ThemeUtils {
                 MacThemeHelper.setAppearance(isDark);
             }
         }
+
+        // 强制向所有注册在案的 JediTerminalWidget 统一广播主题更新通知
+        com.jgl.fxshell.ssh.JediTerminalWidget.updateAllThemes();
+
+        // 递归遍历所有场景图，向已打开的 JediTerminalWidget 发送实时主题刷新通知
+        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+            Scene scene = window.getScene();
+            if (scene != null && scene.getRoot() != null) {
+                notifyTerminalWidgets(scene.getRoot());
+            }
+        }
+    }
+
+    private static void notifyTerminalWidgets(javafx.scene.Node node) {
+        if (node instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
+            ((com.jgl.fxshell.ssh.JediTerminalWidget) node).updateTheme();
+        }
+        if (node instanceof javafx.scene.control.TabPane) {
+            javafx.scene.control.TabPane tabPane = (javafx.scene.control.TabPane) node;
+            for (javafx.scene.control.Tab tab : tabPane.getTabs()) {
+                if (tab.getContent() != null) {
+                    notifyTerminalWidgets(tab.getContent());
+                }
+                Object widget = tab.getProperties().get("terminalWidget");
+                if (widget instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
+                    ((com.jgl.fxshell.ssh.JediTerminalWidget) widget).updateTheme();
+                }
+            }
+        }
+        if (node instanceof javafx.scene.Parent) {
+            for (javafx.scene.Node child : ((javafx.scene.Parent) node).getChildrenUnmodifiable()) {
+                notifyTerminalWidgets(child);
+            }
+        }
     }
 }

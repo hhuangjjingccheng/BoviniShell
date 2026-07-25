@@ -198,7 +198,7 @@ public class SettingsDialogController {
         if (!originalThemeId.equals(config.getTheme())) {
             config.setTheme(originalThemeId);
             AppConfigManager.saveConfig(config);
-            ThemeUtils.switchThemeGlobal(originalThemeId);
+            // 不再实时切换，撤销时仅保存配置
         }
         closeDialog();
     }
@@ -209,8 +209,26 @@ public class SettingsDialogController {
             page.applyChanges();
         }
         
-        AppConfig config = AppConfigManager.loadConfig();
-        AppConfigManager.saveConfig(config);
+        AppConfig config = AppConfigManager.loadConfig(); // Load the config that was just saved by individual pages
+        
+        if (!originalThemeId.equals(config.getTheme())) {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(alert);
+            alert.setTitle(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
+            alert.setHeaderText(null);
+            alert.setContentText("主题设置已保存。\n为了让新主题完全生效，应用需要重启。\n是否立即退出应用？(退出后请手动重新打开)");
+            
+            javafx.scene.control.ButtonType exitBtn = new javafx.scene.control.ButtonType("立即退出", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+            javafx.scene.control.ButtonType laterBtn = new javafx.scene.control.ButtonType("稍后", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+            alert.getButtonTypes().setAll(exitBtn, laterBtn);
+            
+            alert.showAndWait().ifPresent(type -> {
+                if (type == exitBtn) {
+                    javafx.application.Platform.exit();
+                    System.exit(0);
+                }
+            });
+        }
         
         // 更新 originalThemeId 为当前保存的，这样再次点击取消时就不会回退了
         originalThemeId = config.getTheme();
