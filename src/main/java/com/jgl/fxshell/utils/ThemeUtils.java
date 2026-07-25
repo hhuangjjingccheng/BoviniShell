@@ -55,6 +55,13 @@ public class ThemeUtils {
         }
         
         applyThemeExtension(scene.getStylesheets());
+        
+        // 防止深色主题下弹窗瞬间白屏闪烁
+        if (AppConstants.THEME_DARK.equalsIgnoreCase(getEffectiveTheme())) {
+            scene.setFill(javafx.scene.paint.Color.web("#2b2b2b"));
+        } else {
+            scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
+        }
     }
 
     /**
@@ -157,7 +164,14 @@ public class ThemeUtils {
         
         dialog.setOnShowing(e -> {
             if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
-                applyThemeExtension(dialog.getDialogPane().getScene().getStylesheets(), themeId);
+                javafx.scene.Scene scene = dialog.getDialogPane().getScene();
+                applyThemeExtension(scene.getStylesheets(), themeId);
+                
+                if (AppConstants.THEME_DARK.equalsIgnoreCase(themeId)) {
+                    scene.setFill(javafx.scene.paint.Color.web("#2b2b2b"));
+                } else {
+                    scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
+                }
             }
         });
     }
