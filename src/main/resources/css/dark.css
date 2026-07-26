@@ -406,15 +406,17 @@
     -fx-text-fill: #dfe1e5 !important;
 }
 
-.terminal-action-btn {
-    -fx-background-color: #ffffff !important;
-    -fx-text-fill: #000000 !important;
-    -fx-padding: 3 8 !important;
-    -fx-background-radius: 2px !important;
-    -fx-font-size: 12px !important;
+.button.terminal-action-btn,
+.button.flat-action-btn {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-effect: none !important;
 }
-.terminal-action-btn:hover {
-    -fx-background-color: #e0e0e0 !important;
+.button.terminal-action-btn:hover,
+.button.flat-action-btn:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* ========================================================================= */

@@ -123,16 +123,18 @@
     -fx-background-color: transparent;
 }
 
-.terminal-action-btn {
-    -fx-background-color: #ffffff;
-    -fx-text-fill: #000000;
+.button.terminal-action-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-text-fill: #1d1d1f;
     -fx-padding: 3 8;
-    -fx-background-radius: 2px;
+    -fx-background-radius: 4px;
     -fx-font-size: 12px;
     -fx-cursor: hand;
 }
-.terminal-action-btn:hover {
-    -fx-background-color: #f0f0f0;
+.button.terminal-action-btn:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08);
 }
 
 /* 带边框的极简文本域（去除内部阴影灰线） */
@@ -168,8 +170,7 @@
 }
 /* 命令编辑器按钮（悬停和按压效果已提取至 base.css） */
 
-/* 扁平化的操作按钮（底部工具栏） */
-.flat-action-btn {
+.button.flat-action-btn {
     -fx-background-color: transparent;
     -fx-background-radius: 6;
     -fx-background-insets: 0;
