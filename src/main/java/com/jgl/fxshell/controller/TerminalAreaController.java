@@ -72,6 +72,7 @@ public class TerminalAreaController {
     @FXML private Button clearHistoryBtn;
     @FXML private TextField historySearchField;
     
+    private boolean clearAfterSend = true;
     private final javafx.collections.ObservableList<String> commandHistory = javafx.collections.FXCollections.observableArrayList();
     private int historyIndex = -1;
     private int historySelectedFieldIndex = -1;
@@ -600,7 +601,9 @@ public class TerminalAreaController {
                             saveHistory();
                         }
                         widget.sendCommand(cmd + "\n");
-                        commandInputField.clear();
+                        if (clearAfterSend) {
+                            commandInputField.clear();
+                        }
                     }
                 }
             } else if (event.getCode() == KeyCode.UP) {
@@ -627,6 +630,18 @@ public class TerminalAreaController {
             } else {
                 showHistoryOverlay();
             }
+        });
+
+        ContextMenu optionsMenu = new ContextMenu();
+        CheckMenuItem clearAfterSendItem = new CheckMenuItem("发送后清空");
+        clearAfterSendItem.setSelected(true);
+        clearAfterSendItem.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            clearAfterSend = newVal;
+        });
+        optionsMenu.getItems().add(clearAfterSendItem);
+
+        optionsBtn.setOnMouseClicked(event -> {
+            optionsMenu.show(optionsBtn, javafx.geometry.Side.TOP, 0, 0);
         });
 
         reconnectBtn.setOnAction(e -> {

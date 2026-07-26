@@ -54,7 +54,7 @@
                 <!-- 动作按钮区 -->
                 <HBox alignment="CENTER" spacing="4">
                     <Button fx:id="historyBtn" text="历史" styleClass="terminal-action-btn" />
-                    <Button text="选项" styleClass="terminal-action-btn" />
+                    <Button fx:id="optionsBtn" text="选项" styleClass="terminal-action-btn" />
                 </HBox>
                 
                 <!-- 图标区 -->
