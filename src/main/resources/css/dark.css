@@ -899,6 +899,59 @@
 }
 
 /* ========================================================================= */
+/* 统一极简纯平风弹窗样式 (Dark Theme Dialog System)                            */
+/* ========================================================================= */
+
+.dialog-pane {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 8px !important;
+    -fx-background-radius: 8px !important;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: transparent !important;
+}
+
+.dialog-pane .label {
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+/* ========================================================================= */
+/* 历史记录下拉列表 (Dark Theme flat-list-view)                                */
+/* ========================================================================= */
+.flat-list-view {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+}
+.flat-list-view .list-cell {
+    -fx-background-color: transparent !important;
+    -fx-text-fill: #8a8e94 !important;
+    -fx-padding: 8px 12px !important;
+    -fx-border-color: transparent !important;
+}
+.flat-list-view .list-cell:filled:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.05) !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+.flat-list-view .list-cell:filled:selected,
+.flat-list-view:focused .list-cell:filled:selected {
+    -fx-background-color: rgba(255, 255, 255, 0.1) !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+/* 历史记录底部操作栏 (Dark Theme) */
+.history-overlay-action-bar {
+    -fx-border-color: #393b40 !important;
+}
+.clear-history-btn {
+    -fx-background-color: #36383c !important;
+    -fx-border-color: #4a4d52 !important;
+    -fx-text-fill: #dfe1e5 !important;
+}
+
+/* ========================================================================= */
 /* TitledPane & RadioButton 暗色沉浸式适配                                     */
 /* ========================================================================= */
 .titled-pane > .title {
