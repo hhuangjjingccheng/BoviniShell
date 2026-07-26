@@ -800,6 +800,32 @@
 }
 
 /* ========================================================================= */
+/* 历史记录下拉列表 (flat-list-view) */
+/* ========================================================================= */
+.flat-list-view {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.flat-list-view .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1d1d1f;
+    -fx-padding: 8 12;
+    -fx-cursor: hand;
+}
+/* 列表项内部的具体文本(Text节点)样式 */
+.flat-list-view .history-item-text {
+    -fx-fill: #555555;
+}
+.flat-list-view .list-cell:filled:selected .history-item-text {
+    -fx-fill: #333333;
+}
+.flat-list-view .history-item-text-highlighted {
+    -fx-fill: #34c759;
+    -fx-font-weight: bold;
+}
+
+/* ========================================================================= */
 /* 扁平化的 ListView 样式 (用于历史记录弹窗等) */
 /* ========================================================================= */
 .flat-list-view,
@@ -838,14 +864,18 @@
     -fx-text-fill: #34c759;
     -fx-font-size: 12px;
 }
-.clear-history-btn {
-    -fx-background-color: #f2f2f7;
-    -fx-border-color: #d1d1d6;
+.button.clear-history-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
     -fx-border-radius: 4px;
     -fx-padding: 4px 12px;
     -fx-text-fill: #1d1d1f;
     -fx-cursor: hand;
     -fx-font-size: 12px;
+}
+.button.clear-history-btn:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08);
 }
 
 /* ========================================================================= */

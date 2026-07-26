@@ -927,28 +927,41 @@
 }
 .flat-list-view .list-cell {
     -fx-background-color: transparent !important;
-    -fx-text-fill: #8a8e94 !important;
+    -fx-text-fill: #ffffff !important;
     -fx-padding: 8px 12px !important;
     -fx-border-color: transparent !important;
 }
 .flat-list-view .list-cell:filled:hover {
     -fx-background-color: rgba(255, 255, 255, 0.05) !important;
-    -fx-text-fill: #dfe1e5 !important;
+    -fx-text-fill: #ffffff !important;
 }
 .flat-list-view .list-cell:filled:selected,
 .flat-list-view:focused .list-cell:filled:selected {
     -fx-background-color: rgba(255, 255, 255, 0.1) !important;
     -fx-text-fill: #ffffff !important;
 }
+/* 列表项内部的具体文本(Text节点)样式 (Dark Theme) */
+.flat-list-view .history-item-text,
+.flat-list-view .list-cell:filled:selected .history-item-text {
+    -fx-fill: #ffffff !important;
+}
+.flat-list-view .history-item-text-highlighted {
+    -fx-fill: #34c759 !important;
+    -fx-font-weight: bold !important;
+}
 
 /* 历史记录底部操作栏 (Dark Theme) */
 .history-overlay-action-bar {
     -fx-border-color: #393b40 !important;
 }
-.clear-history-btn {
-    -fx-background-color: #36383c !important;
-    -fx-border-color: #4a4d52 !important;
+.button.clear-history-btn {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
     -fx-text-fill: #dfe1e5 !important;
+}
+.button.clear-history-btn:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* ========================================================================= */

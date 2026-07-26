@@ -783,15 +783,9 @@ public class TerminalAreaController {
                         for (int i = 0; i < tokens.size(); i++) {
                             String token = tokens.get(i);
                             javafx.scene.text.Text t = new javafx.scene.text.Text(token);
-                            if (token.trim().isEmpty()) {
-                                t.setFill(javafx.scene.paint.Color.web(isSelectedRow ? "#333333" : "#555555"));
-                            } else {
-                                if (isSelectedRow && i == historySelectedFieldIndex) {
-                                    t.setFill(javafx.scene.paint.Color.web(com.jgl.fxshell.config.AppConstants.COLOR_SUCCESS));
-                                    t.setStyle("-fx-font-weight: bold;");
-                                } else {
-                                    t.setFill(javafx.scene.paint.Color.web(isSelectedRow ? "#333333" : "#555555"));
-                                }
+                            t.getStyleClass().add("history-item-text");
+                            if (!token.trim().isEmpty() && isSelectedRow && i == historySelectedFieldIndex) {
+                                t.getStyleClass().add("history-item-text-highlighted");
                             }
                             textFlow.getChildren().add(t);
                         }
