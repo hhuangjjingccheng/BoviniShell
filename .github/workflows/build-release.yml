@@ -93,18 +93,24 @@ jobs:
         & jpackage @JPackageArgs
       shell: pwsh
 
-    - name: Upload Artifacts (macOS)
+    - name: Upload to GitHub Release (macOS)
       if: runner.os == 'macOS'
-      uses: actions/upload-artifact@v4
+      uses: softprops/action-gh-release@v2
       with:
-        name: FXShell-macOS-dmg
-        path: target/pkg/*.dmg
-        retention-days: 1
+        tag_name: continuous
+        name: "Continuous Build"
+        files: target/pkg/*.dmg
+        prerelease: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Upload Artifacts (Windows)
+    - name: Upload to GitHub Release (Windows)
       if: runner.os == 'Windows'
-      uses: actions/upload-artifact@v4
+      uses: softprops/action-gh-release@v2
       with:
-        name: FXShell-Windows-exe
-        path: target/pkg/*.exe
-        retention-days: 1
+        tag_name: continuous
+        name: "Continuous Build"
+        files: target/pkg/*.exe
+        prerelease: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
