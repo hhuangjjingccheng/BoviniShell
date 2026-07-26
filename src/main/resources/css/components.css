@@ -97,26 +97,42 @@
 .terminal-bottom-bar,
 .search-overlay,
 .history-overlay {
-    -fx-padding: 5 10 5 10;
+    -fx-padding: 0 10 0 10;
     -fx-background-color: #ffffff;
     -fx-border-color: #e5e5ea;
     -fx-border-width: 1px;
-    -fx-border-radius: 8px;
-    -fx-background-radius: 8px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.12), 10, 0, 0, 3);
 }
 
-.terminal-bottom-input {
-    -fx-background-color: #f2f2f7;
-    -fx-background-radius: 4px;
+.terminal-bottom-input,
+.terminal-bottom-input:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
     -fx-text-fill: #1d1d1f;
     -fx-prompt-text-fill: #8e8e93;
-    -fx-padding: 4 8;
+    -fx-padding: 0;
+    -fx-effect: none;
 }
 
 .terminal-bottom-btn {
     -fx-text-fill: #1d1d1f;
     -fx-background-color: transparent;
+}
+
+.terminal-action-btn {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #000000;
+    -fx-padding: 3 8;
+    -fx-background-radius: 2px;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+.terminal-action-btn:hover {
+    -fx-background-color: #f0f0f0;
 }
 
 /* 带边框的极简文本域（去除内部阴影灰线） */

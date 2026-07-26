@@ -363,6 +363,8 @@ JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean compile
 ```
 
 ### 7.2 打包与运行
+
+#### 本地手动打包
 ```bash
 # 编译打包二进制 Jar
 JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean package
@@ -370,6 +372,30 @@ JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean package
 # 启动应用
 java -jar target/FXShell-2.1.0-RELEASE.jar
 ```
+
+#### GitHub Actions 云端自动构建安装包
+为节省 GitHub Free 账号的 macOS 构建时长（10倍消耗）并保持 Releases 页面整洁，云端构建（生成 `.dmg` 和 `.exe` 安装包）已配置为**按需触发**，每次打包会生成全新的 Release：
+
+1. **方式一：通过推送 Tag 触发正式版打包 (推荐)**
+   本地测试完毕后，给最新代码打上形如 `v*` 的 Tag 并推送到 GitHub，即可全自动打包正式版：
+   ```bash
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+   *说明：触发后系统会自动创建一个名为 `Release v1.0.1` 的正式发行版。*
+
+2. **方式二：在网页端手动触发内测版打包 (Workflow Dispatch)**
+   如果代码未合并到默认主分支，或仅需要打个内部测试包，可直接在 GitHub 页面手动执行：
+   - 打开 GitHub 仓库，前往顶部 **Actions** 面板。
+   - 在左侧菜单选择 **Build Native Apps (macOS & Windows)** 工作流。
+   - 看到提示条 `This workflow has a workflow_dispatch event trigger.` 后，点击右侧 **Run workflow**，选择您的分支并执行。
+   *说明：触发后系统会自动生成一个专属的 `Build #XXX` 测试版 Release。*
+
+#### 原生打包环境的重启机制 (Native Restart)
+由于通过 `jpackage` 打包后的应用程序（如 macOS 的 `.app` 和 Windows 的 `.exe`）不再依赖标准的 `java -jar` 启动，而是由底层的原生 C++ 启动器拉起。因此，应用内部（如切换主题需要重启时）实现了**智能进程识别与重启机制** (`AppUtils.restartApplication()`)：
+1. **智能识别**：基于 Java 9+ 的 `ProcessHandle` 动态探测当前进程是被 `java` 启动还是被原生二进制包启动。
+2. **Windows 处理**：精准定位到 `FXShell.exe` 的绝对路径，并直接启动全新的独立进程，随后干净退出老进程。
+3. **macOS 处理**：为避免直接执行二进制文件导致 Dock 栏图标跳动或环境变量丢失，程序会动态截取到 `.app` 目录路径，并调用系统级命令 `open -n "FXShell.app"`，以最标准、原生且安全的方式启动新实例。
 
 ### 7.3 用户本地数据存储目录
 应用运行时数据与配置文件均妥善存储于用户 Home 目录下：

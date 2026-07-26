@@ -390,15 +390,31 @@
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.35), 10, 0, 0, 3) !important;
 }
 
-.terminal-bottom-input {
-    -fx-background-color: #1e1f22 !important;
-    -fx-control-inner-background: #1e1f22 !important;
+.terminal-bottom-input,
+.terminal-bottom-input:focused {
+    -fx-background-color: transparent !important;
+    -fx-control-inner-background: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
     -fx-text-fill: #dfe1e5 !important;
     -fx-prompt-text-fill: #868a91 !important;
+    -fx-effect: none !important;
 }
 
 .terminal-bottom-btn {
     -fx-text-fill: #dfe1e5 !important;
+}
+
+.terminal-action-btn {
+    -fx-background-color: #ffffff !important;
+    -fx-text-fill: #000000 !important;
+    -fx-padding: 3 8 !important;
+    -fx-background-radius: 2px !important;
+    -fx-font-size: 12px !important;
+}
+.terminal-action-btn:hover {
+    -fx-background-color: #e0e0e0 !important;
 }
 
 /* ========================================================================= */
@@ -779,7 +795,6 @@
     -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.5), 15, 0, 0, 5) !important;
 }
 
-#commandInputField,
 .history-search-field {
     -fx-background-color: #1e1f22 !important;
     -fx-border-color: #393b40 !important;
@@ -787,7 +802,6 @@
     -fx-prompt-text-fill: #868a91 !important;
 }
 
-#commandInputField:focused,
 .history-search-field:focused {
     -fx-border-color: #3574f0 !important;
 }
