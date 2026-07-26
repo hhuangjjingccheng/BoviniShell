@@ -48,7 +48,7 @@
                 </StackPane.margin>
                 
                 <!-- 纯净输入框 (无提示字，模拟截图效果) -->
-                <TextField fx:id="commandInputField" HBox.hgrow="ALWAYS" promptText="命令输入（1、双击 i 输入 2、上下键切换）"
+                <TextField fx:id="commandInputField" HBox.hgrow="ALWAYS" promptText="命令输入（1、双击 Ctrl 输入 2、上下键切换）" 
                            styleClass="terminal-bottom-input" />
                            
                 <!-- 动作按钮区 -->

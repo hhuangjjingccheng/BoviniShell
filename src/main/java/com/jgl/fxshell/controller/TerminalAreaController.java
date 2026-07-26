@@ -44,6 +44,7 @@ public class TerminalAreaController {
     /**
      * 表示 BUNDLE 的字段。
      */
+    private long lastCtrlPressTime = 0;
     
     @FXML private StackPane rootPane;
     @FXML private VBox welcomeView;
@@ -131,6 +132,27 @@ public class TerminalAreaController {
         initHistoryOverlay();
 
         loadHistory();
+
+        // 监听双击 'Ctrl' 键，快速聚焦到命令输入框
+        rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.CONTROL) {
+                long currentTime = System.currentTimeMillis();
+                // 400ms 适合修饰键双击
+                if (currentTime - lastCtrlPressTime < 400) {
+                    javafx.scene.Node focusOwner = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : null;
+                    boolean inTextField = focusOwner instanceof javafx.scene.control.TextInputControl;
+                    if (!inTextField) {
+                        commandInputField.requestFocus();
+                        event.consume();
+                    }
+                    lastCtrlPressTime = 0;
+                } else {
+                    lastCtrlPressTime = currentTime;
+                }
+            } else {
+                lastCtrlPressTime = 0;
+            }
+        });
 
         // 监听整个 rootPane 的鼠标点击事件，用于实现点击 historyOverlay 外部关闭面板
         rootPane.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
