@@ -693,20 +693,7 @@ public class JediTerminalWidget extends StackPane {
                 sshService.disconnect();
                 try {
                     if (sshService.connect(config)) {
-                        SwingUtilities.invokeLater(() -> {
-                            ttyConnector = new SshTtyConnector(config, sshService);
-                            jediTermWidget.setTtyConnector(ttyConnector);
-                            jediTermWidget.start();
-                            com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
-                            if (panel != null) {
-                                panel.setFocusable(true);
-                                panel.requestFocusInWindow();
-                                panel.repaint();
-                            }
-                            jediTermWidget.requestFocusInWindow();
-                            jediTermWidget.revalidate();
-                            jediTermWidget.repaint();
-                        });
+                        createAndSetSwingContent();
                         Platform.runLater(() -> {
                             this.requestFocus();
                             swingNode.requestFocus();
