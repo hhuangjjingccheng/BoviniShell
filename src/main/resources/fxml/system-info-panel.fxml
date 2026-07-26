@@ -35,7 +35,7 @@
         <Label text="%sysinfo.copy" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
     </HBox>
 
-    <Label text="%sysinfo.title" alignment="CENTER" style="-fx-text-fill: white; -fx-background-color: -fx-color-badge-3; -fx-padding: 5 10 5 10; -fx-font-weight: bold; -fx-background-radius: 4;" maxWidth="Infinity"/>
+    <Label text="%sysinfo.title" alignment="CENTER" onMouseClicked="#openDetailedTab" style="-fx-text-fill: white; -fx-background-color: -fx-color-badge-3; -fx-padding: 5 10 5 10; -fx-font-weight: bold; -fx-background-radius: 4; -fx-cursor: hand;" maxWidth="Infinity"/>
 
     <!-- OS, Uptime and Load -->
     <VBox spacing="5">

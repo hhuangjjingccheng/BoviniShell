@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fitToWidth="true" style="-fx-background-color: transparent;" styleClass="detailed-sysinfo-scrollpane">
+    <VBox spacing="20" style="-fx-padding: 20;">
+        
+        <!-- 卡片 1: 基础系统信息 -->
+        <VBox spacing="10" style="-fx-background-color: #2b2b2b; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
+            <Label text="系统信息" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <ScrollPane fx:id="osScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <GridPane fx:id="osGrid" hgap="40" vgap="12" style="-fx-padding: 0 0 5 0;">
+                    <Label text="操作系统" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="osLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="内核" GridPane.columnIndex="2" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="kernelLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="内核版本" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="kernelVerLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="硬件架构" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="archLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="主机名称" GridPane.columnIndex="0" GridPane.rowIndex="2" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="hostnameLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-text-fill: #dcdcdc;"/>
+                </GridPane>
+            </ScrollPane>
+        </VBox>
+
+        <!-- 卡片 2: CPU 信息 -->
+        <VBox spacing="10" style="-fx-background-color: #2b2b2b; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
+            <Label text="CPU 参数" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <ScrollPane fx:id="cpuParamScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <GridPane fx:id="cpuParamGrid" hgap="40" vgap="12" style="-fx-padding: 0 0 5 0;">
+                    <Label text="名称" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuNameLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="核心数" GridPane.columnIndex="2" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuCoresLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="频率" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuFreqLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="缓存" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuCacheLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    
+                    <Label text="BogoMips" GridPane.columnIndex="0" GridPane.rowIndex="2" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuBogoLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-text-fill: #dcdcdc;"/>
+                </GridPane>
+            </ScrollPane>
+        </VBox>
+
+        <!-- 卡片 3: CPU 占用 -->
+        <VBox spacing="10" style="-fx-background-color: #2b2b2b; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
+            <Label text="CPU 占用率" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <ScrollPane fx:id="cpuUsageScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <GridPane fx:id="cpuUsageGrid" hgap="30" vgap="8" style="-fx-padding: 0 0 5 0;">
+                    <Label text="用户 (User)" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuUser" text="-" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    
+                    <Label text="系统 (Sys)" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuSys" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    
+                    <Label text="空闲 (Idle)" GridPane.columnIndex="2" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuIdle" text="-" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-text-fill: #a0ffa0; -fx-font-weight: bold;"/>
+                    
+                    <Label text="IO 等待" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuIo" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    
+                    <Label text="硬中断" GridPane.columnIndex="4" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuIrq" text="-" GridPane.columnIndex="4" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    
+                    <Label text="软中断" GridPane.columnIndex="5" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuSoft" text="-" GridPane.columnIndex="5" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    
+                    <Label text="Nice" GridPane.columnIndex="6" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuNice" text="-" GridPane.columnIndex="6" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    
+                    <Label text="实时 (Steal)" GridPane.columnIndex="7" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <Label fx:id="cpuSteal" text="-" GridPane.columnIndex="7" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                </GridPane>
+            </ScrollPane>
+        </VBox>
+
+        <!-- 卡片 4: 内存与交换分区 -->
+        <VBox spacing="10" style="-fx-background-color: #2b2b2b; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
+            <Label text="内存与交换 (Memory &amp; Swap)" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <ScrollPane fx:id="memScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <GridPane fx:id="memGrid" hgap="30" vgap="12" style="-fx-padding: 0 0 5 0;">
+                    <Label text="物理内存" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
+                    <HBox spacing="10" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                        <Label fx:id="memTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #dcdcdc;"/>
+                        <Label text="已使用" style="-fx-text-fill: gray;"/>
+                        <Label fx:id="memUsed" text="-" style="-fx-text-fill: #dcdcdc;"/>
+                        <Label fx:id="memPercent" text="-" style="-fx-text-fill: #ffa500; -fx-font-weight: bold;"/>
+                        <Label text="剩余" style="-fx-text-fill: gray;"/>
+                        <Label fx:id="memFree" text="-" style="-fx-text-fill: #a0ffa0;"/>
+                    </HBox>
+                    
+                    <Label text="交换分区" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
+                    <HBox spacing="10" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label fx:id="swapTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #dcdcdc;"/>
+                        <Label text="已使用" style="-fx-text-fill: gray;"/>
+                        <Label fx:id="swapUsed" text="-" style="-fx-text-fill: #dcdcdc;"/>
+                        <Label fx:id="swapPercent" text="-" style="-fx-text-fill: #ff4500; -fx-font-weight: bold;"/>
+                        <Label text="剩余" style="-fx-text-fill: gray;"/>
+                        <Label fx:id="swapFree" text="-" style="-fx-text-fill: #a0ffa0;"/>
+                    </HBox>
+                </GridPane>
+            </ScrollPane>
+        </VBox>
+
+        <!-- 卡片 5: 网络接口 -->
+        <VBox spacing="10" style="-fx-background-color: #2b2b2b; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
+            <Label text="网络接口 (Network)" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <ScrollPane fx:id="netScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <VBox fx:id="netContainer" spacing="8" style="-fx-padding: 0 0 5 0;" />
+            </ScrollPane>
+        </VBox>
+
+        <!-- 卡片 6: 文件系统与磁盘 -->
+        <VBox spacing="10" style="-fx-background-color: #2b2b2b; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
+            <Label text="磁盘与文件系统 (Disk &amp; Filesystem)" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <ScrollPane fx:id="diskScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <VBox fx:id="diskContainer" spacing="8" style="-fx-padding: 0 0 5 0;" />
+            </ScrollPane>
+        </VBox>
+        
+    </VBox>
+</ScrollPane>

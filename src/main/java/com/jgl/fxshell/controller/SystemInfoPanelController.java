@@ -118,6 +118,13 @@ public class SystemInfoPanelController {
     /**
      * 初始化系统信息面板，设置进程表格的列工厂及右键菜单等初始状态。
      */
+    @FXML
+    public void openDetailedTab() {
+        if (currentSshService != null && currentIp != null) {
+            EventBusManager.post(new com.jgl.fxshell.core.event.OpenDetailedSystemInfoEvent(currentIp, currentSshService));
+        }
+    }
+
     public void init() {
         EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
         EventBusManager.subscribe(com.jgl.fxshell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
@@ -240,8 +247,9 @@ public class SystemInfoPanelController {
             javafx.scene.control.TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
             if (terminalTabPane != null) {
                 javafx.scene.control.Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-                if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
-                    return ((com.jgl.fxshell.ssh.JediTerminalWidget) selectedTab.getContent()).getSshService();
+                com.jgl.fxshell.ssh.JediTerminalWidget widget = com.jgl.fxshell.controller.TerminalAreaController.getJediTerminalWidget(selectedTab);
+                if (widget != null) {
+                    return widget.getSshService();
                 }
             }
         }
@@ -254,8 +262,9 @@ public class SystemInfoPanelController {
             javafx.scene.control.TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
             if (terminalTabPane != null) {
                 javafx.scene.control.Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-                if (selectedTab != null && selectedTab.getContent() instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
-                    return ((com.jgl.fxshell.ssh.JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
+                com.jgl.fxshell.ssh.JediTerminalWidget widget = com.jgl.fxshell.controller.TerminalAreaController.getJediTerminalWidget(selectedTab);
+                if (widget != null) {
+                    return widget.getSessionConfig().getHost();
                 }
             }
         }

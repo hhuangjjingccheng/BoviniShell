@@ -38,6 +38,7 @@ public class TerminalSessionManager {
         this.model = model;
         this.terminalTabPane = terminalTabPane;
         this.mainController = mainController;
+        EventBusManager.subscribe(com.jgl.fxshell.core.event.OpenDetailedSystemInfoEvent.class, this::onOpenDetailedSystemInfo);
     }
 
     public void closeAllTerminals() {
@@ -98,6 +99,47 @@ public class TerminalSessionManager {
             }
         } finally {
             model.setSwitchingFolder(false);
+        }
+    }
+
+    private final java.util.Map<String, javafx.stage.Stage> systemInfoDialogMap = new java.util.HashMap<>();
+
+    private void onOpenDetailedSystemInfo(com.jgl.fxshell.core.event.OpenDetailedSystemInfoEvent event) {
+        String ip = event.getIp();
+        String title = "系统信息 - " + ip;
+        
+        // 如果该 IP 的系统信息弹窗已经打开，直接唤醒并拿到最前
+        javafx.stage.Stage existingStage = systemInfoDialogMap.get(ip);
+        if (existingStage != null && existingStage.isShowing()) {
+            existingStage.toFront();
+            existingStage.requestFocus();
+            return;
+        }
+
+        try {
+            com.jgl.fxshell.controller.DetailedSystemInfoController controller = 
+                new com.jgl.fxshell.controller.DetailedSystemInfoController(ip, event.getSshService());
+            
+            javafx.stage.Stage dialogStage = new javafx.stage.Stage();
+            dialogStage.setTitle(title);
+            dialogStage.initModality(javafx.stage.Modality.NONE); // 非模态弹窗，允许在看终端的同时查看系统信息
+            if (terminalTabPane != null && terminalTabPane.getScene() != null && terminalTabPane.getScene().getWindow() != null) {
+                dialogStage.initOwner(terminalTabPane.getScene().getWindow());
+            }
+            
+            javafx.scene.Scene scene = new javafx.scene.Scene((javafx.scene.Parent) controller.getView());
+            com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(scene);
+            dialogStage.setScene(scene);
+            
+            dialogStage.setOnHidden(ev -> {
+                controller.stop();
+                systemInfoDialogMap.remove(ip);
+            });
+            
+            systemInfoDialogMap.put(ip, dialogStage);
+            dialogStage.show();
+        } catch (Exception e) {
+            log.error("打开系统信息弹窗失败", e);
         }
     }
 
@@ -173,7 +215,15 @@ public class TerminalSessionManager {
         Label loadingLabel = new Label(" 正在连接 " + config.getHost() + "...");
         HBox loadingBox = new HBox(10, progress, loadingLabel);
         loadingBox.setAlignment(javafx.geometry.Pos.CENTER);
-        tab.setContent(loadingBox);
+        tab.getProperties().put("contentNode", loadingBox);
+        if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
+            loadingBox.setTranslateX(0);
+            loadingBox.setOpacity(1);
+            loadingBox.setMouseTransparent(false);
+            loadingBox.setVisible(true);
+            mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(loadingBox);
+            loadingBox.toFront();
+        }
         
         addTabToFolder(folderName, tab);
 
@@ -186,7 +236,15 @@ public class TerminalSessionManager {
             }
         }).thenAcceptAsync(connected -> {
             if (Boolean.FALSE.equals(connected)) {
-                tab.setContent(new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost()));
+                Label errorLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
+                tab.getProperties().put("contentNode", errorLabel);
+                if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
+                    boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
+                    errorLabel.setOpacity(isSelected ? 1 : 0);
+                    errorLabel.setMouseTransparent(!isSelected);
+                    errorLabel.setVisible(true);
+                    mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorLabel);
+                }
                 return;
             }
 
@@ -220,15 +278,57 @@ public class TerminalSessionManager {
             
             EventBusManager.post(new MountSftpEvent(sftpBrowser));
             
-            tab.setContent(terminal);
+            if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
+                // 替换掉原来的 loadingBox 等内容
+                Object oldNode = tab.getProperties().get("contentNode");
+                if (oldNode instanceof javafx.scene.Node) {
+                    mainController.getTerminalAreaController().getTerminalContentArea().getChildren().remove((javafx.scene.Node) oldNode);
+                }
+                tab.getProperties().put("contentNode", terminal);
+                mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(terminal);
+                
+                // 如果当前 Tab 刚好是被选中的，立刻让其展现
+                if (mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab) {
+                    terminal.setTranslateX(0);
+                    terminal.setOpacity(1);
+                    terminal.setMouseTransparent(false);
+                    terminal.setVisible(true);
+                    terminal.toFront();
+                } else {
+                    terminal.setTranslateX(0);
+                    terminal.setOpacity(1); // 必须保持 opacity=1, visible=true 才能保留 AWT 原生焦点
+                    terminal.setMouseTransparent(false);
+                    terminal.setVisible(true);
+                    terminal.toBack(); // 只依赖 Z-order 覆盖
+                }
+            } else {
+                tab.getProperties().put("contentNode", terminal);
+            }
             terminal.requestFocus();
             terminal.requestFocusInSwing();
+            
+            // Force SwingNode repaint to avoid blank terminal when replacing loadingBox on an already selected tab
+            terminal.scheduleDelayedRepaint(50);
+            terminal.scheduleDelayedRepaint(200);
+            
+            // Fire SessionSwitchedEvent because when the tab was initially selected, 
+            // the content was loadingBox, so the event was not fired with the correct sshService.
+            if (terminalTabPane.getSelectionModel().getSelectedItem() == tab) {
+                com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SessionSwitchedEvent(sshService, config.getHost()));
+            }
         }, Platform::runLater).exceptionally(ex -> {
             log.error("Failed to open terminal tab due to exception", ex);
             Platform.runLater(() -> {
                 javafx.scene.control.Label errorLabel = new javafx.scene.control.Label("Error: " + ex.getMessage());
                 errorLabel.setStyle("-fx-text-fill: red;");
-                tab.setContent(errorLabel);
+                tab.getProperties().put("contentNode", errorLabel);
+                if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
+                    boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
+                    errorLabel.setOpacity(isSelected ? 1 : 0);
+                    errorLabel.setMouseTransparent(!isSelected);
+                    errorLabel.setVisible(true);
+                    mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorLabel);
+                }
             });
             return null;
         });

@@ -20,7 +20,11 @@
         <!-- 承载终端视图和悬浮搜索框的 StackPane -->
         <StackPane VBox.vgrow="ALWAYS">
             <!-- 原生 TabPane (其原生头部已被 CSS 隐藏，用于承载终端视图) -->
+            <!-- 这里只用作状态机，不承载真实节点，真实节点放置在 terminalContentArea 中避免场景树拔除导致的 SwingNode 失焦问题 -->
             <TabPane fx:id="terminalTabPane" tabClosingPolicy="ALL_TABS" styleClass="headless-tab-pane" />
+            
+            <!-- 内容隔离层，存放终端/SFTP/监控组件的真实实例 -->
+            <StackPane fx:id="terminalContentArea" pickOnBounds="false" />
 
             <!-- 悬浮在右上角的 JavaFX 原生搜索框 -->
             <HBox fx:id="searchOverlay" visible="false" alignment="CENTER" spacing="8" StackPane.alignment="TOP_RIGHT"

@@ -86,12 +86,19 @@ public class JediTerminalWidget extends StackPane {
         this.setFocusTraversable(true);
         this.swingNode.setFocusTraversable(true);
 
-        // 核心优化：使用 EventFilter 在捕获阶段拦截鼠标点击
-        // 确保即使用户点击在 Swing 组件内部（Swing 会消费该事件），我们也能强制 JavaFX 抢回焦点
         this.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             this.requestFocus();
-            swingNode.requestFocus();
+            if (swingNode != null) swingNode.requestFocus();
             requestFocusInSwing();
+        });
+
+        // 针对 macOS 焦点丢失（IMK detach）的 Workaround：鼠标进入区域时自动请求一次焦点
+        this.addEventFilter(MouseEvent.MOUSE_ENTERED, event -> {
+            if (!this.isFocused()) {
+                this.requestFocus();
+                if (swingNode != null) swingNode.requestFocus();
+                requestFocusInSwing();
+            }
         });
         
         // ==== 修复中文输入法 (IME) 原生按键泄漏问题 ====
@@ -167,13 +174,19 @@ public class JediTerminalWidget extends StackPane {
             public javafx.geometry.Point2D getTextLocation(int offset) {
                 // 1. 尝试直接从底层 JediTerm 获取精确的像素级光标坐标（屏幕绝对坐标）
                 if (jediTermWidget != null && jediTermWidget.getTerminalPanel() != null) {
-                    java.awt.im.InputMethodRequests awtRequests = jediTermWidget.getTerminalPanel().getInputMethodRequests();
-                    if (awtRequests != null) {
-                        java.awt.Rectangle rect = awtRequests.getTextLocation(java.awt.font.TextHitInfo.leading(offset));
-                        if (rect != null) {
-                            // 返回光标所在行的底部偏下位置（加 5 像素缓冲），完美满足“根据当前输入行的下一行”的需求
-                            return new javafx.geometry.Point2D(rect.x, rect.y + rect.height + 5);
+                    try {
+                        if (jediTermWidget.getTerminalPanel().isShowing()) {
+                            java.awt.im.InputMethodRequests awtRequests = jediTermWidget.getTerminalPanel().getInputMethodRequests();
+                            if (awtRequests != null) {
+                                java.awt.Rectangle rect = awtRequests.getTextLocation(java.awt.font.TextHitInfo.leading(offset));
+                                if (rect != null) {
+                                    // 返回光标所在行的底部偏下位置（加 5 像素缓冲），完美满足“根据当前输入行的下一行”的需求
+                                    return new javafx.geometry.Point2D(rect.x, rect.y + rect.height + 5);
+                                }
+                            }
                         }
+                    } catch (Exception ignored) {
+                        // ignore IllegalComponentStateException when component is not showing
                     }
                 }
                 
@@ -209,11 +222,11 @@ public class JediTerminalWidget extends StackPane {
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
                 jediTermWidget.setFocusable(true);
-                jediTermWidget.requestFocusInWindow();
+                jediTermWidget.requestFocus(); // 强制焦点，替代 requestFocusInWindow
                 com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
                 if (panel != null) {
                     panel.setFocusable(true);
-                    panel.requestFocusInWindow();
+                    panel.requestFocus(); // 强制焦点
                     panel.repaint();
                 }
                 jediTermWidget.revalidate();
@@ -859,5 +872,14 @@ public class JediTerminalWidget extends StackPane {
      * 获取 SessionConfig 的值。*/
     public SessionConfig getSessionConfig() {
         return config;
+    }
+
+    @Override
+    public void requestFocus() {
+        super.requestFocus();
+        if (swingNode != null) {
+            swingNode.requestFocus();
+        }
+        requestFocusInSwing();
     }
 }

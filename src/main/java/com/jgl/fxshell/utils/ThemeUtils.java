@@ -253,6 +253,10 @@ public class ThemeUtils {
                 if (tab.getContent() != null) {
                     notifyTerminalWidgets(tab.getContent());
                 }
+                Object nodeObj = tab.getProperties().get("contentNode");
+                if (nodeObj instanceof javafx.scene.Node) {
+                    notifyTerminalWidgets((javafx.scene.Node) nodeObj);
+                }
                 Object widget = tab.getProperties().get("terminalWidget");
                 if (widget instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
                     ((com.jgl.fxshell.ssh.JediTerminalWidget) widget).updateTheme();

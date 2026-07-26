@@ -49,6 +49,7 @@ public class TerminalAreaController {
     @FXML private StackPane rootPane;
     @FXML private VBox welcomeView;
     @FXML private TabPane terminalTabPane;
+    @FXML private StackPane terminalContentArea;
     @FXML private VBox terminalAreaView;
     @FXML private ScrollPane customTabScrollPane;
     @FXML private HBox customTabContainer;
@@ -229,6 +230,11 @@ public class TerminalAreaController {
                 if (c.wasRemoved()) {
                     for (Tab tab : c.getRemoved()) {
                         tabManager.removeTabButton(tab);
+                        // 从内容区域中移除对应的真实节点
+                        Object nodeObj = tab.getProperties().get("contentNode");
+                        if (nodeObj instanceof javafx.scene.Node && terminalContentArea != null) {
+                            terminalContentArea.getChildren().remove((javafx.scene.Node) nodeObj);
+                        }
                     }
                 }
             }
@@ -246,19 +252,42 @@ public class TerminalAreaController {
                     tabManager.scrollToButton(btn);
                 }
             }
+            
             updateReconnectButtonState();
             
             if (newTab != null) {
-                // 给终端组件赋予焦点
-                if (newTab.getContent() instanceof JediTerminalWidget) {
-                    JediTerminalWidget widget = (JediTerminalWidget) newTab.getContent();
-                    widget.updateTheme();
-                    widget.requestFocus();
-                    widget.requestFocusInSwing();
+                Object contentObj = newTab.getProperties().get("contentNode");
+                
+                String folderName = model.getCurrentFolder();
+                boolean folderHasActiveSession = false;
+                if (folderName != null && model.getFolderTabsMap().containsKey(folderName)) {
+                    folderHasActiveSession = !model.getFolderTabsMap().get(folderName).isEmpty();
+                }
+                terminalBottomBar.setVisible(folderHasActiveSession);
+                terminalBottomBar.setManaged(folderHasActiveSession);
+                
+                if (contentObj instanceof javafx.scene.Node) {
+                    javafx.scene.Node contentNode = (javafx.scene.Node) contentObj;
+                    contentNode.setTranslateX(0);
+                    contentNode.setOpacity(1);
+                    contentNode.setMouseTransparent(false);
+                    contentNode.setVisible(true);
+                    contentNode.toFront();
+                }
 
-                    // 切换到该 Tab 时，触发一次强制刷新，
-                    // 以显示在 Tab 不可见期间积累的未渲染输出（paintImmediately 绕过 isShowing() 检查）
-                    widget.scheduleDelayedRepaint(50);
+                // 给终端组件赋予焦点
+                if (contentObj instanceof JediTerminalWidget) {
+                    JediTerminalWidget widget = (JediTerminalWidget) contentObj;
+                    widget.updateTheme();
+                    
+                    javafx.application.Platform.runLater(() -> {
+                        widget.requestFocus();
+                        widget.requestFocusInSwing();
+
+                        // 切换到该 Tab 时，触发一次强制刷新，
+                        // 以显示在 Tab 不可见期间积累的未渲染输出（paintImmediately 绕过 isShowing() 检查）
+                        widget.scheduleDelayedRepaint(50);
+                    });
 
                     EventBusManager.post(new SessionSwitchedEvent(
                         widget.getSshService(), widget.getSessionConfig().getHost()));
@@ -311,6 +340,10 @@ public class TerminalAreaController {
     public TabPane getTerminalTabPane() {
         return terminalTabPane;
     }
+
+    public StackPane getTerminalContentArea() {
+        return terminalContentArea;
+    }
     
     /**
      * 执行 showWelcome 相关的操作逻辑。*/
@@ -337,11 +370,12 @@ public class TerminalAreaController {
                     String tabType = (String) tab.getProperties().get("tabType");
                     log.info("Matched tab of type: " + tabType + " for server: " + serverName);
                     if (com.jgl.fxshell.config.AppConstants.TAB_TYPE_TERMINAL.equals(tabType)) {
-                        if (tab.getContent() instanceof JediTerminalWidget) {
+                        JediTerminalWidget widget = getJediTerminalWidget(tab);
+                        if (widget != null) {
                             if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
-                                ((JediTerminalWidget) tab.getContent()).printDisconnectMessage();
+                                widget.printDisconnectMessage();
                             } else if (event.getStatus() == SshSessionStatusEvent.Status.CONNECTED) {
-                                ((JediTerminalWidget) tab.getContent()).removeDisconnectMessage();
+                                widget.removeDisconnectMessage();
                                 Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
                                 if (selectedTab == tab) {
                                     EventBusManager.post(new SessionSwitchedEvent(event.getSshService(), event.getConfig().getHost()));
@@ -432,46 +466,52 @@ public class TerminalAreaController {
      * 获取当前处于活动状态的 SSH 服务对象。
      * @return 当前选中的 SshService 实例，若无则返回 null
      */
-    public SshService getCurrentSshService() {
-        Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-        if (selectedTab != null && selectedTab.getContent() instanceof JediTerminalWidget) {
-            return ((JediTerminalWidget) selectedTab.getContent()).getSshService();
+    public static JediTerminalWidget getJediTerminalWidget(Tab tab) {
+        if (tab == null) return null;
+        Object tw = tab.getProperties().get("terminalWidget");
+        if (tw instanceof JediTerminalWidget) {
+            return (JediTerminalWidget) tw;
+        }
+        Object nodeObj = tab.getProperties().get("contentNode");
+        if (nodeObj instanceof JediTerminalWidget) {
+            return (JediTerminalWidget) nodeObj;
+        }
+        if (tab.getContent() instanceof JediTerminalWidget) {
+            return (JediTerminalWidget) tab.getContent();
         }
         return null;
     }
 
-    /**
-     * 获取当前选中的会话绑定的服务器 IP 地址。
-     * @return 服务器 IP 字符串，若无法获取则返回 null
-     */
+    public SshService getCurrentSshService() {
+        Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+        JediTerminalWidget widget = getJediTerminalWidget(selectedTab);
+        return widget != null ? widget.getSshService() : null;
+    }
+
     public String getCurrentIp() {
         Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-        if (selectedTab != null && selectedTab.getContent() instanceof JediTerminalWidget) {
-            return ((JediTerminalWidget) selectedTab.getContent()).getSessionConfig().getHost();
-        }
-        return null;
+        JediTerminalWidget widget = getJediTerminalWidget(selectedTab);
+        return widget != null ? widget.getSessionConfig().getHost() : null;
     }
 
     public void onCheckSession(CheckSessionEvent event) {
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
-            event.setHasSession(activeTab != null && activeTab.getContent() instanceof JediTerminalWidget);
+            event.setHasSession(getJediTerminalWidget(activeTab) != null);
         } else if (event.getTarget() == SendCommandEvent.Target.FOLDER_SESSIONS) {
-            // 文件夹会话：terminalTabPane.getTabs() 始终反映当前激活文件夹的标签页
             boolean hasSession = false;
             for (Tab tab : terminalTabPane.getTabs()) {
-                if (tab.getContent() instanceof JediTerminalWidget) {
+                if (getJediTerminalWidget(tab) != null) {
                     hasSession = true;
                     break;
                 }
             }
             event.setHasSession(hasSession);
         } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
-            // 必须遍历所有文件夹（folderTabsMap），而不只是当前 TabPane
             boolean hasSession = false;
             for (java.util.List<Tab> folderTabs : model.getFolderTabsMap().values()) {
                 for (Tab tab : folderTabs) {
-                    if (tab.getContent() instanceof JediTerminalWidget) {
+                    if (getJediTerminalWidget(tab) != null) {
                         hasSession = true;
                         break;
                     }
@@ -482,50 +522,43 @@ public class TerminalAreaController {
         }
     }
 
-    /**
-     * 接收 SendCommandEvent 并按目标类型分发命令。
-     * 注意：EventBus 默认在 FX 主线程同步分发，无需额外的 Platform.runLater 包裹。
-     * 使用快照拷贝列表，避免迭代过程中因并发修改引发异常。
-     */
     public void onSendCommand(SendCommandEvent event) {
         String command = event.getCommand();
         if (event.getTarget() == SendCommandEvent.Target.CURRENT_SESSION) {
-            // 当前会话：发给当前激活的标签页
             Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
-            if (activeTab != null && activeTab.getContent() instanceof JediTerminalWidget) {
-                ((JediTerminalWidget) activeTab.getContent()).sendCommand(command);
+            JediTerminalWidget widget = getJediTerminalWidget(activeTab);
+            if (widget != null) {
+                widget.sendCommand(command);
             }
         } else if (event.getTarget() == SendCommandEvent.Target.FOLDER_SESSIONS) {
-            // 文件夹会话：向当前激活文件夹下的所有终端广播
-            // 用快照拷贝，避免迭代过程中 Tab 列表被修改
             List<Tab> snapshot = new ArrayList<>(terminalTabPane.getTabs());
             for (Tab tab : snapshot) {
-                if (tab.getContent() instanceof JediTerminalWidget) {
-                    ((JediTerminalWidget) tab.getContent()).sendCommand(command);
+                JediTerminalWidget widget = getJediTerminalWidget(tab);
+                if (widget != null) {
+                    widget.sendCommand(command);
                 }
             }
         } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
-            // 全部会话：遍历所有文件夹（folderTabsMap）中的 Tab
-            // folderTabsMap 的 values 做快照，避免并发修改
             List<List<Tab>> folderSnapshot = new ArrayList<>(model.getFolderTabsMap().values());
             for (List<Tab> folderTabs : folderSnapshot) {
                 List<Tab> tabSnapshot = new ArrayList<>(folderTabs);
                 for (Tab tab : tabSnapshot) {
-                    if (tab.getContent() instanceof JediTerminalWidget) {
-                        ((JediTerminalWidget) tab.getContent()).sendCommand(command);
+                    JediTerminalWidget widget = getJediTerminalWidget(tab);
+                    if (widget != null) {
+                        widget.sendCommand(command);
                     }
                 }
             }
         }
     }
 
-
     public List<SessionConfig> getActiveSessionsSnapshot() {
         List<SessionConfig> snapshots = new ArrayList<>();
         for (List<Tab> folderTabs : model.getFolderTabsMap().values()) {
             for (Tab tab : folderTabs) {
-                if (tab.getContent() instanceof JediTerminalWidget) {
-                    snapshots.add(((JediTerminalWidget) tab.getContent()).getSessionConfig());
+                JediTerminalWidget widget = getJediTerminalWidget(tab);
+                if (widget != null) {
+                    snapshots.add(widget.getSessionConfig());
                 }
             }
         }
@@ -550,10 +583,7 @@ public class TerminalAreaController {
 
     private JediTerminalWidget getActiveTerminalWidget() {
         Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
-        if (activeTab != null && activeTab.getContent() instanceof JediTerminalWidget) {
-            return (JediTerminalWidget) activeTab.getContent();
-        }
-        return null;
+        return getJediTerminalWidget(activeTab);
     }
 
     private final ContextMenu historyMenu = new ContextMenu();
