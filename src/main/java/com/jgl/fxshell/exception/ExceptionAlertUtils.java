@@ -84,8 +84,10 @@ public class ExceptionAlertUtils {
                 sendBtn.getStyleClass().removeAll("button");
                 sendBtn.getStyleClass().addAll("flat-btn", "flat-btn-success");
                 sendBtn.setStyle("-fx-padding: 6 16; -fx-min-width: 90px; -fx-pref-width: 90px;");
-                // 暂时不做功能：点击时消耗事件不关闭弹窗
-                sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, javafx.event.Event::consume);
+                sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
+                    ev.consume(); // 阻止默认关闭弹窗
+                    openSendLogEmailDialog(t);
+                });
             }
 
             if (closeBtn != null) {
@@ -101,5 +103,122 @@ public class ExceptionAlertUtils {
         }
 
         alert.showAndWait();
+    }
+
+    /**
+     * 弹出电子邮箱输入对话框（选填），允许用户选择直接发送或填入邮箱后发送错误日志。
+     */
+    private static void openSendLogEmailDialog(Throwable t) {
+        javafx.scene.control.Dialog<String> emailDialog = new javafx.scene.control.Dialog<>();
+        emailDialog.setTitle("发送错误日志");
+        
+        DialogPane dialogPane = emailDialog.getDialogPane();
+        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(dialogPane);
+        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
+            emailDialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
+        }
+
+        ButtonType sendBtnType = new ButtonType("提交 / 直接发送", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtnType = new ButtonType("取消", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialogPane.getButtonTypes().addAll(sendBtnType, cancelBtnType);
+
+        javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(14);
+        content.setPadding(new javafx.geometry.Insets(20, 24, 16, 24));
+        content.getStyleClass().add("dialog-vbox-root");
+
+        javafx.scene.control.Label titleLabel = new javafx.scene.control.Label("发送错误日志到开发团队");
+        titleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+
+        javafx.scene.control.Label subLabel = new javafx.scene.control.Label("填写您的电子邮箱（选填），以便我们在修复问题后与您联系；也可以留空直接发送。");
+        subLabel.setWrapText(true);
+        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: -fx-color-text-muted;");
+
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        javafx.scene.control.Label emailLabel = new javafx.scene.control.Label("电子邮箱（选填）：");
+        emailLabel.setStyle("-fx-font-size: 12px;");
+        javafx.scene.control.TextField emailField = new javafx.scene.control.TextField();
+        emailField.setPromptText("如: yourname@example.com");
+        emailField.setPrefWidth(220);
+        emailField.getStyleClass().add("search-field-custom");
+
+        grid.add(emailLabel, 0, 0);
+        grid.add(emailField, 1, 0);
+
+        content.getChildren().addAll(titleLabel, subLabel, grid);
+        dialogPane.setContent(content);
+
+        com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(emailDialog);
+
+        emailDialog.setResultConverter(btn -> {
+            if (btn == sendBtnType) {
+                return emailField.getText() != null ? emailField.getText().trim() : "";
+            }
+            return null;
+        });
+
+        java.util.Optional<String> result = emailDialog.showAndWait();
+        result.ifPresent(email -> sendLogToRemoteServer(t, email));
+    }
+
+    /**
+     * 将错误堆栈、操作系统平台与邮箱打成 JSON 报文，异步 POST 请求发送至 http://127.0.0.1:9000/eum_fxshell/insert。
+     */
+    private static void sendLogToRemoteServer(Throwable t, String email) {
+        // 1. 判断 platform
+        String os = System.getProperty("os.name", "").toLowerCase();
+        String platform = os.contains("mac") ? "mac" : (os.contains("win") ? "windows" : "linux");
+
+        // 2. 提取完整错误日志
+        java.io.StringWriter sw = new java.io.StringWriter();
+        java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+        if (t != null) {
+            t.printStackTrace(pw);
+        }
+        String errorLog = sw.toString();
+
+        // 3. 构造 JSON
+        java.util.Map<String, String> payload = new java.util.HashMap<>();
+        payload.put("errorLog", errorLog);
+        payload.put("platform", platform);
+        payload.put("email", email != null ? email : "");
+        String jsonPayload = new com.google.gson.Gson().toJson(payload);
+
+        // 4. 异步 HTTP POST 发送
+        try {
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(5))
+                    .build();
+
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create("http://127.0.0.1:9000/eum_fxshell/insert"))
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .timeout(java.time.Duration.ofSeconds(8))
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload, java.nio.charset.StandardCharsets.UTF_8))
+                    .build();
+
+            client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+                    .thenAccept(response -> {
+                        Platform.runLater(() -> {
+                            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                                com.jgl.fxshell.config.NotificationManager.addInfo("日志发送", "日志发送成功！感谢您的反馈。");
+                            } else {
+                                com.jgl.fxshell.config.NotificationManager.addError("日志发送", "日志发送失败，服务器响应 HTTP " + response.statusCode());
+                            }
+                        });
+                    })
+                    .exceptionally(ex -> {
+                        Platform.runLater(() -> {
+                            com.jgl.fxshell.config.NotificationManager.addError("日志发送", "日志发送失败：无法连接至接收端服务 (http://127.0.0.1:9000/eum_fxshell/insert)");
+                        });
+                        return null;
+                    });
+        } catch (Exception e) {
+            log.error("Failed to execute log submission request", e);
+            com.jgl.fxshell.config.NotificationManager.addError("日志发送", "日志发送异常：" + e.getMessage());
+        }
     }
 }

@@ -6,6 +6,7 @@ import com.jgl.fxshell.config.SessionConfig;
 import com.jgl.fxshell.controller.MainController;
 import com.jgl.fxshell.core.event.MountSftpEvent;
 import com.jgl.fxshell.core.event.ShowExplorerViewEvent;
+import com.jgl.fxshell.exception.ExceptionAlertUtils;
 import com.jgl.fxshell.model.TerminalModel;
 import com.jgl.fxshell.ssh.JediTerminalWidget;
 import com.jgl.fxshell.ssh.SftpBrowserWidget;
@@ -237,17 +238,27 @@ public class TerminalSessionManager {
         
         addTabToFolder(folderName, tab);
 
+        final String[] errorDetailHolder = new String[1];
+
         java.util.concurrent.CompletableFuture.<Boolean>supplyAsync(() -> {
             try {
                 return sshService.connect(config);
             } catch (Exception e) {
                 log.error("Failed to connect to SSH server", e);
+                // 弹出异常错误对话框
+                ExceptionAlertUtils.showErrorDialog(e);
+
+                Throwable cause = e;
+                while (cause.getCause() != null && cause.getCause() != cause) {
+                    cause = cause.getCause();
+                }
+                String msg = cause.getLocalizedMessage();
+                errorDetailHolder[0] = (msg != null && !msg.isBlank()) ? msg : cause.getClass().getSimpleName();
                 return false;
             }
         }).thenAcceptAsync(connected -> {
             if (Boolean.FALSE.equals(connected)) {
-                // 连接失败：移除 loadingBox（转圈动画），显示错误提示
-                // Bug fix: 之前只添加 errorLabel 而未移除 loadingBox，导致转圈永远覆盖在最上层
+                // 连接失败：移除 loadingBox（转圈动画），显示包含详细原因的错误提示面板
                 Platform.runLater(() -> {
                     if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
                         // 先移除 loadingBox
@@ -255,14 +266,26 @@ public class TerminalSessionManager {
                         if (oldNode instanceof javafx.scene.Node) {
                             mainController.getTerminalAreaController().getTerminalContentArea().getChildren().remove((javafx.scene.Node) oldNode);
                         }
-                        // 再添加错误提示
-                        Label errorLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
-                        tab.getProperties().put("contentNode", errorLabel);
+                        // 再添加带有详细失败原因的错误提示面板
+                        javafx.scene.layout.VBox errorContainer = new javafx.scene.layout.VBox(8);
+                        errorContainer.setAlignment(javafx.geometry.Pos.CENTER);
+                        
+                        Label titleLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
+                        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;");
+                        errorContainer.getChildren().add(titleLabel);
+                        
+                        if (errorDetailHolder[0] != null && !errorDetailHolder[0].isBlank()) {
+                            Label detailLabel = new Label("原因: " + errorDetailHolder[0]);
+                            detailLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: -fx-color-text-muted;");
+                            errorContainer.getChildren().add(detailLabel);
+                        }
+
+                        tab.getProperties().put("contentNode", errorContainer);
                         boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
-                        errorLabel.setOpacity(isSelected ? 1 : 0);
-                        errorLabel.setMouseTransparent(!isSelected);
-                        errorLabel.setVisible(true);
-                        mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorLabel);
+                        errorContainer.setOpacity(isSelected ? 1 : 0);
+                        errorContainer.setMouseTransparent(!isSelected);
+                        errorContainer.setVisible(true);
+                        mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorContainer);
                     }
                 });
                 return;
