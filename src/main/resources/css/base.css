@@ -50,7 +50,12 @@
 /* ====== 通用基础样式 (Base Styles) ====== */
 /* 设置全局默认字体为系统默认，防止中文字符乱码或排版异常 */
 .root {
-    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    /* JavaFX 的 -fx-font-family 不支持 CSS 逗号 fallback 列表，只能填单一字体名。
+       "System" 是 JavaFX 内置关键字，自动映射到操作系统默认字体：
+       - macOS: San Francisco（完整支持中文，清晰渲染）
+       - Windows: Segoe UI / 微软雅黑
+       这样可以避免中文乱码，同时获得最佳本地化渲染效果。 */
+    -fx-font-family: "System";
     
     /* 动态 SVG 图标的基础颜色变量 */
     -fx-color-svg-icon-normal: #7a7a7a;
@@ -172,6 +177,15 @@
     -fx-padding: 0;
     -fx-scale-x: 1.0;
     -fx-scale-y: 1.0;
+}
+
+/* ComboBox 的下拉箭头指向下方 (rotate 90deg = pointing down) */
+.combo-box .arrow-button .arrow {
+    -fx-rotate: 90deg;
+}
+/* ComboBox 展开时箭头指向上方 */
+.combo-box:showing .arrow-button .arrow {
+    -fx-rotate: -90deg;
 }
 
 /* 树节点 (TreeView / TreeCell) 默认折叠状态向右 (0度)，展开状态向下 (90度) */

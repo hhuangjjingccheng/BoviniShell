@@ -65,6 +65,7 @@ public class SshService {
      * @return 如果连接且认证成功则返回 true，否则返回 false
      */
     public boolean connect(SessionConfig config) throws ServerException {
+        this.manualDisconnect = false;
         ensureClientStarted();
         try {
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
@@ -178,6 +179,7 @@ public class SshService {
             // 在单独线程中延迟关闭 SshClient，给 Windows IOCP 回调留出时间完成，
             // 避免 ReadTask.failed() 向已关闭的线程池提交任务。
             final SshClient clientToClose = client;
+            client = null;
             Thread closer = new Thread(() -> {
                 try {
                     Thread.sleep(500);

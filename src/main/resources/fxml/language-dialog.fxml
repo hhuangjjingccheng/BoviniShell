@@ -1,23 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.layout.ColumnConstraints?>
 
-<VBox spacing="20.0" xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-vbox-root">
+<!-- prefHeight 固定整个内容区高度，防止 ComboBox 弹出下拉时触发父容器布局重算造成抖动 -->
+<VBox spacing="16.0" prefHeight="130.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-vbox-root">
     <padding>
-        <Insets top="20.0" right="40.0" bottom="20.0" left="40.0"/>
+        <Insets top="20.0" right="28.0" bottom="20.0" left="28.0"/>
     </padding>
 
     <!-- 头部区域，包含欢迎语和引导信息 -->
     <Label text="%lang.dialog.welcome"
-           style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+           style="-fx-font-size: 13px; -fx-font-weight: bold;"/>
 
-    <!-- 选择区域，包含语言选择下拉框 -->
-    <GridPane hgap="10" vgap="10">
-        <Label text="%lang.dialog.label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-        <ComboBox fx:id="langComboBox" prefWidth="150" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+    <!-- 选择区域，包含语言与主题选择下拉框 -->
+    <GridPane hgap="12" vgap="12" alignment="CENTER_LEFT">
+        <columnConstraints>
+            <ColumnConstraints minWidth="80"/>
+            <!-- maxWidth 防止列宽随下拉弹出而变化 -->
+            <ColumnConstraints hgrow="ALWAYS" maxWidth="200"/>
+        </columnConstraints>
+        
+        <!-- 语言选择 -->
+        <Label text="%lang.dialog.label" GridPane.columnIndex="0" GridPane.rowIndex="0"
+               style="-fx-font-size: 13px;"/>
+        <!-- maxWidth + minWidth 固定 ComboBox 宽度，防止弹出下拉时撑开父容器 -->
+        <ComboBox fx:id="langComboBox" prefWidth="180" minWidth="180" maxWidth="180"
+                  styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+        <!-- 主题选择 -->
+        <Label text="%lang.dialog.theme_label" GridPane.columnIndex="0" GridPane.rowIndex="1"
+               style="-fx-font-size: 13px;"/>
+        <ComboBox fx:id="themeComboBox" prefWidth="180" minWidth="180" maxWidth="180"
+                  styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
     </GridPane>
 </VBox>

@@ -119,6 +119,8 @@ public class MobaxtermFXApplication extends Application {
             
             @SuppressWarnings("unchecked")
             ComboBox<String> langComboBox = (ComboBox<String>) fxmlLoader.getNamespace().get("langComboBox");
+            @SuppressWarnings("unchecked")
+            ComboBox<String> themeComboBox = (ComboBox<String>) fxmlLoader.getNamespace().get("themeComboBox");
             
             String zhLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_ZH);
             String enLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_EN);
@@ -130,7 +132,26 @@ public class MobaxtermFXApplication extends Application {
                 langComboBox.getSelectionModel().select(enLang);
             }
 
+            String darkTheme = I18nUtils.getString(I18nKeys.SETTINGS_THEMES_DARK);
+            String lightTheme = I18nUtils.getString(I18nKeys.SETTINGS_THEMES_LIGHT);
+
+            themeComboBox.getItems().addAll(darkTheme, lightTheme);
+            boolean isSystemDark = MacThemeHelper.isSystemDarkMode();
+            themeComboBox.getSelectionModel().select(isSystemDark ? darkTheme : lightTheme);
+
             langDialog.getDialogPane().setContent(dialogContent);
+            // 固定对话框内容区尺寸，防止 ComboBox 弹出下拉时父容器重新布局导致抖动
+            langDialog.getDialogPane().setPrefWidth(360);
+            langDialog.getDialogPane().setMinWidth(360);
+            langDialog.getDialogPane().setPrefHeight(240);
+            langDialog.getDialogPane().setMinHeight(240);
+            ThemeUtils.applyCurrentTheme(langDialog);
+
+            // 当主题下拉框切换时，实时动态预览弹窗的深浅模式
+            themeComboBox.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+                String selectedThemeId = darkTheme.equals(newVal) ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+                ThemeUtils.applySpecificTheme(langDialog, selectedThemeId);
+            });
 
             langDialog.setResultConverter(dialogButton -> {
                 if (dialogButton == okButtonType) {
@@ -149,6 +170,12 @@ public class MobaxtermFXApplication extends Application {
                 String newLang = lang.contains("English") || lang.equals(enLang) ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
                 newConfig.setLanguage(newLang);
             });
+
+            String selectedTheme = themeComboBox.getValue();
+            if (selectedTheme != null) {
+                String newTheme = selectedTheme.equals(lightTheme) ? AppConstants.THEME_LIGHT : AppConstants.THEME_DARK;
+                newConfig.setTheme(newTheme);
+            }
             AppConfigManager.saveConfig(newConfig);
         } catch (IOException e) {
             throw new com.jgl.fxshell.exception.ProgramException(com.jgl.fxshell.exception.ErrorCode.PROGRAM_FILE_IO_ERROR, e);

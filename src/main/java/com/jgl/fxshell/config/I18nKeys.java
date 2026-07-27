@@ -133,6 +133,7 @@ public interface I18nKeys {
     String KEYMANAGER_SEARCH = "keymanager.search";
     String KEYMANAGER_TITLE = "keymanager.title";
     String LANG_DIALOG_LABEL = "lang.dialog.label";
+    String LANG_DIALOG_THEME_LABEL = "lang.dialog.theme_label";
     String LANG_DIALOG_OK = "lang.dialog.ok";
     String LANG_DIALOG_TITLE = "lang.dialog.title";
     String LANG_DIALOG_WELCOME = "lang.dialog.welcome";

@@ -702,10 +702,20 @@ public class JediTerminalWidget extends StackPane {
             if (ttyConnector != null) {
                 try { ttyConnector.close(); } catch (Exception e) {}
             }
+            if (jediTermWidget != null) {
+                try {
+                    javax.swing.SwingUtilities.invokeLater(() -> {
+                        if (jediTermWidget != null) {
+                            jediTermWidget.close();
+                        }
+                    });
+                } catch (Exception e) {}
+            }
             if (sshService != null) {
                 sshService.disconnect();
                 try {
                     if (sshService.connect(config)) {
+                        removeDisconnectMessage();
                         createAndSetSwingContent();
                         Platform.runLater(() -> {
                             this.requestFocus();
