@@ -219,7 +219,7 @@ public class ExceptionAlertUtils {
                     .build();
 
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://127.0.0.1:9000/eum_fxshell/insert"))
+                    .uri(java.net.URI.create("http://47.116.42.175:9000/eum_fxshell/insert"))
                     .header("Content-Type", "application/json; charset=utf-8")
                     .timeout(java.time.Duration.ofSeconds(8))
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload, java.nio.charset.StandardCharsets.UTF_8))
