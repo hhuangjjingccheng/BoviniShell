@@ -543,8 +543,20 @@
 .dialog-vbox-root .label,
 .dialog-pane .label,
 .dialog-pane .text,
-.dialog-pane > .content > .label {
+.dialog-pane > .content > .label,
+.dialog-pane .details-button,
+.dialog-pane .details-button .label,
+.dialog-pane .details-button .text,
+.dialog-pane > .button-bar > .container > .details-button,
+.dialog-pane > .button-bar > .container > .details-button .text,
+.dialog-pane > .button-bar > .container > .details-button > .label {
     -fx-text-fill: #dfe1e5 !important;
+}
+
+.dialog-pane .details-button:hover,
+.dialog-pane .details-button:hover .label,
+.dialog-pane .details-button:hover .text {
+    -fx-text-fill: #ffffff !important;
 }
 
 .dialog-pane .text-field,

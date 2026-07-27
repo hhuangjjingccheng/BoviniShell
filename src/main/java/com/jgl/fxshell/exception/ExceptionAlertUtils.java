@@ -64,8 +64,7 @@ public class ExceptionAlertUtils {
             controller.setException(baseEx);
 
             ButtonType sendButtonType = new ButtonType("发送日志", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
-            ButtonType closeButtonType = new ButtonType("关闭", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-            fxmlDialogPane.getButtonTypes().setAll(sendButtonType, closeButtonType);
+            fxmlDialogPane.getButtonTypes().setAll(sendButtonType);
 
             fxmlDialogPane.setHeaderText(alert.getHeaderText());
             com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(fxmlDialogPane);
@@ -77,7 +76,6 @@ public class ExceptionAlertUtils {
             }
 
             javafx.scene.control.Button sendBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(sendButtonType);
-            javafx.scene.control.Button closeBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(closeButtonType);
 
             if (sendBtn != null) {
                 sendBtn.setText("发送日志");
@@ -88,13 +86,6 @@ public class ExceptionAlertUtils {
                     ev.consume(); // 阻止默认关闭弹窗
                     openSendLogEmailDialog(t);
                 });
-            }
-
-            if (closeBtn != null) {
-                closeBtn.setText("关 闭");
-                closeBtn.getStyleClass().removeAll("button");
-                closeBtn.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
-                closeBtn.setStyle("-fx-padding: 6 8; -fx-min-width: 52px; -fx-pref-width: 52px; -fx-max-width: 52px;");
             }
 
         } catch (IOException e) {
@@ -118,9 +109,8 @@ public class ExceptionAlertUtils {
             emailDialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
         }
 
-        ButtonType sendBtnType = new ButtonType("提交 / 直接发送", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancelBtnType = new ButtonType("取消", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialogPane.getButtonTypes().addAll(sendBtnType, cancelBtnType);
+        ButtonType sendBtnType = new ButtonType("发送", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        dialogPane.getButtonTypes().addAll(sendBtnType);
 
         javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(14);
         content.setPadding(new javafx.geometry.Insets(20, 24, 16, 24));
@@ -145,13 +135,48 @@ public class ExceptionAlertUtils {
         emailField.setPrefWidth(220);
         emailField.getStyleClass().add("search-field-custom");
 
+        javafx.scene.control.Label errorTipLabel = new javafx.scene.control.Label();
+        errorTipLabel.setStyle("-fx-text-fill: #ff4d4f; -fx-font-size: 11px;");
+        errorTipLabel.setVisible(false);
+        errorTipLabel.setManaged(false);
+
         grid.add(emailLabel, 0, 0);
         grid.add(emailField, 1, 0);
+        grid.add(errorTipLabel, 1, 1);
 
         content.getChildren().addAll(titleLabel, subLabel, grid);
         dialogPane.setContent(content);
 
         com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(emailDialog);
+
+        // 绑定按钮过滤器拦截非法的 Email 输入
+        javafx.scene.control.Button sendBtn = (javafx.scene.control.Button) dialogPane.lookupButton(sendBtnType);
+        if (sendBtn != null) {
+            sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+                String input = emailField.getText() != null ? emailField.getText().trim() : "";
+                if (!input.isEmpty()) {
+                    String emailRegex = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$";
+                    if (!input.matches(emailRegex)) {
+                        event.consume(); // 拦截点击，阻止对话框关闭
+                        emailField.setStyle("-fx-border-color: #ff4d4f !important;");
+                        errorTipLabel.setText("* 邮箱格式不正确，请重新输入或留空直接发送");
+                        errorTipLabel.setVisible(true);
+                        errorTipLabel.setManaged(true);
+                        return;
+                    }
+                }
+                emailField.setStyle(null);
+                errorTipLabel.setVisible(false);
+                errorTipLabel.setManaged(false);
+            });
+        }
+
+        // 输入变动时恢复默认样式
+        emailField.textProperty().addListener((obs, oldVal, newVal) -> {
+            emailField.setStyle(null);
+            errorTipLabel.setVisible(false);
+            errorTipLabel.setManaged(false);
+        });
 
         emailDialog.setResultConverter(btn -> {
             if (btn == sendBtnType) {
