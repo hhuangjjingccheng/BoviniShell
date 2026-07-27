@@ -243,6 +243,13 @@ public class TerminalAreaController {
         terminalTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
             if (oldTab != null) {
                 oldTab.textProperty().removeListener(activeTabTextListener);
+                Object oldContentObj = oldTab.getProperties().get("contentNode");
+                if (oldContentObj instanceof javafx.scene.Node) {
+                    javafx.scene.Node oldNode = (javafx.scene.Node) oldContentObj;
+                    oldNode.setVisible(false);
+                    oldNode.setMouseTransparent(true);
+                    oldNode.setOpacity(0);
+                }
             }
             if (newTab != null) {
                 newTab.textProperty().addListener(activeTabTextListener);
@@ -278,7 +285,6 @@ public class TerminalAreaController {
                 // 给终端组件赋予焦点
                 if (contentObj instanceof JediTerminalWidget) {
                     JediTerminalWidget widget = (JediTerminalWidget) contentObj;
-                    widget.updateTheme();
                     
                     javafx.application.Platform.runLater(() -> {
                         widget.requestFocus();
@@ -401,7 +407,7 @@ public class TerminalAreaController {
         
         updateReconnectButtonState();
         
-        log.info("TerminalAreaController processing disconnected status, hasOpenEditor=" + hasOpenEditor);
+        log.info("TerminalAreaController processed status event: " + event.getStatus() + ", hasOpenEditor=" + hasOpenEditor);
         if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
             String title = "连接已断开";
             String subtitle = "服务器 [" + serverName + "] 已断开连接。";

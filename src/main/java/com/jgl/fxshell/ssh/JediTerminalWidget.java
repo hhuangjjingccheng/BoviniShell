@@ -70,8 +70,13 @@ public class JediTerminalWidget extends StackPane {
     private javafx.scene.control.Label disconnectOverlay;
 
     /**
-     * 构造一个新的 JediTerminalWidget 实例。*/
-    public JediTerminalWidget(SessionConfig config, SshService sshService) {
+     * 构造一个新的 JediTerminalWidget 实例。
+     * @param config 会话配置
+     * @param sshService SSH 服务实例
+     * @param connector 已在后台线程创建好的 SshTtyConnector（内含阻塞式 channel.open()，
+     *                  必须在非 EDT 线程提前完成），EDT 仅负责 Swing 组装。
+     */
+    public JediTerminalWidget(SessionConfig config, SshService sshService, SshTtyConnector connector) {
         this.config = config;
         this.sshService = sshService;
         this.swingNode = new SwingNode();
@@ -165,7 +170,8 @@ public class JediTerminalWidget extends StackPane {
         });
 
         // 初始化 Swing 组件必须在 AWT 的事件调度线程 (EDT) 中进行
-        createAndSetSwingContent();
+        // connector 已由调用方在后台线程创建完毕（含阻塞式 channel.open()）
+        createAndSetSwingContent(connector);
 
         // 声明支持内联 IME 以防止 macOS 发送冗余的 raw key events
         // 关键点：必须设置在 swingNode 上，因为它是实际拥有焦点的 Node！
@@ -219,8 +225,11 @@ public class JediTerminalWidget extends StackPane {
      * 由于终端是在 SwingNode 中渲染的，需要通过 SwingUtilities.invokeLater 异步调用。
      */
     public void requestFocusInSwing() {
+        if (!this.isVisible()) {
+            return;
+        }
         SwingUtilities.invokeLater(() -> {
-            if (jediTermWidget != null) {
+            if (jediTermWidget != null && this.isVisible()) {
                 jediTermWidget.setFocusable(true);
                 jediTermWidget.requestFocus(); // 强制焦点，替代 requestFocusInWindow
                 com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
@@ -419,10 +428,18 @@ public class JediTerminalWidget extends StackPane {
     }
 
     /**
-     * 执行 createAndSetSwingContent 相关的操作逻辑。*/
-    private void createAndSetSwingContent() {
+     * 在 AWT EDT 上组装 Swing 终端组件。
+     * 
+     * 核心约束：connector 必须在调用本方法之前、由后台线程创建完毕（其构造内含阻塞式
+     * channel.open() 网络 I/O）。本方法仅负责纯 Swing 组件组装，绝不在 EDT 上执行阻塞 I/O，
+     * 否则会冻结所有共享该 EDT 的 SwingNode 终端。
+     *
+     * @param connector 已在后台线程创建好的 SshTtyConnector 实例
+     */
+    private void createAndSetSwingContent(SshTtyConnector connector) {
         SwingUtilities.invokeLater(() -> {
-            boolean isDark = checkDarkTheme();
+                ttyConnector = connector;
+                boolean isDark = checkDarkTheme();
             jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider() {
                 @Override
                 public java.awt.Font getTerminalFont() {
@@ -576,10 +593,7 @@ public class JediTerminalWidget extends StackPane {
                 jediTermWidget.setBackground(java.awt.Color.WHITE);
             }
             
-            // 初始化我们自定义的纯 SSH 桥接器
-            ttyConnector = new SshTtyConnector(config, sshService);
-            
-            // 将终端的后端连接器设置为我们的桥接器
+            // 将终端的后端连接器设置为我们的桥接器（connector 已在后台线程创建完毕）
             jediTermWidget.setTtyConnector(ttyConnector);
             
             // 核心修复：防止 Windows High-DPI 缩放下 JavaFX 初始布局时给出极小的 bounds (如高度变为 2 行)，
@@ -592,8 +606,10 @@ public class JediTerminalWidget extends StackPane {
             // 将 Swing 组件挂载到 JavaFX 的 SwingNode 上
             swingNode.setContent(jediTermWidget);
             
-            // 延迟请求焦点
-            jediTermWidget.requestFocusInWindow();
+            // 延迟请求焦点（仅在当前 Widget 处于可见显示状态时）
+            if (this.isVisible()) {
+                jediTermWidget.requestFocusInWindow();
+            }
             
             // 替换滚动条样式以匹配 JavaFX 风格
             applyModenaScrollBar(jediTermWidget);
@@ -716,7 +732,10 @@ public class JediTerminalWidget extends StackPane {
                 try {
                     if (sshService.connect(config)) {
                         removeDisconnectMessage();
-                        createAndSetSwingContent();
+                        // 在当前后台线程创建 connector（含阻塞式 channel.open()），
+                        // 然后 createAndSetSwingContent 仅在 EDT 做纯 Swing 组装
+                        SshTtyConnector newConnector = new SshTtyConnector(config, sshService);
+                        createAndSetSwingContent(newConnector);
                         Platform.runLater(() -> {
                             this.requestFocus();
                             swingNode.requestFocus();

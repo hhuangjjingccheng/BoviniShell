@@ -240,9 +240,14 @@ public class TerminalSessionManager {
 
         final String[] errorDetailHolder = new String[1];
 
-        java.util.concurrent.CompletableFuture.<Boolean>supplyAsync(() -> {
+        java.util.concurrent.CompletableFuture.<com.jgl.fxshell.ssh.SshTtyConnector>supplyAsync(() -> {
             try {
-                return sshService.connect(config);
+                if (!sshService.connect(config)) {
+                    return null;
+                }
+                // 在后台线程创建 SshTtyConnector（内含阻塞式 channel.open()），
+                // 避免后续在 AWT EDT 上执行阻塞 I/O 冻结所有终端
+                return new com.jgl.fxshell.ssh.SshTtyConnector(config, sshService);
             } catch (Exception e) {
                 log.error("Failed to connect to SSH server", e);
                 // 弹出异常错误对话框
@@ -254,10 +259,10 @@ public class TerminalSessionManager {
                 }
                 String msg = cause.getLocalizedMessage();
                 errorDetailHolder[0] = (msg != null && !msg.isBlank()) ? msg : cause.getClass().getSimpleName();
-                return false;
+                return null;
             }
-        }).thenAcceptAsync(connected -> {
-            if (Boolean.FALSE.equals(connected)) {
+        }).thenAcceptAsync(connector -> {
+            if (connector == null) {
                 // 连接失败：移除 loadingBox（转圈动画），显示包含详细原因的错误提示面板
                 Platform.runLater(() -> {
                     if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
@@ -284,14 +289,19 @@ public class TerminalSessionManager {
                         boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
                         errorContainer.setOpacity(isSelected ? 1 : 0);
                         errorContainer.setMouseTransparent(!isSelected);
-                        errorContainer.setVisible(true);
+                        errorContainer.setVisible(isSelected);
                         mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorContainer);
+                        if (isSelected) {
+                            errorContainer.toFront();
+                        } else {
+                            errorContainer.toBack();
+                        }
                     }
                 });
                 return;
             }
 
-            JediTerminalWidget terminal = new JediTerminalWidget(config, sshService);
+            JediTerminalWidget terminal = new JediTerminalWidget(config, sshService, connector);
             tab.getProperties().put("terminalWidget", terminal);
             
             SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
@@ -330,34 +340,33 @@ public class TerminalSessionManager {
                 tab.getProperties().put("contentNode", terminal);
                 mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(terminal);
                 
-                // 如果当前 Tab 刚好是被选中的，立刻让其展现
-                if (mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab) {
+                // 如果当前 Tab 刚好是被选中的，立刻让其展现并获取焦点
+                boolean isSelected = (mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab);
+                if (isSelected) {
                     terminal.setTranslateX(0);
                     terminal.setOpacity(1);
                     terminal.setMouseTransparent(false);
                     terminal.setVisible(true);
                     terminal.toFront();
+
+                    terminal.requestFocus();
+                    terminal.requestFocusInSwing();
+
+                    // Force SwingNode repaint to avoid blank terminal when replacing loadingBox on an already selected tab
+                    terminal.scheduleDelayedRepaint(50);
+                    terminal.scheduleDelayedRepaint(200);
+
+                    com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SessionSwitchedEvent(sshService, config.getHost()));
                 } else {
+                    // 非选中状态：隐藏底层 SwingNode，决不抢占 AWT 焦点，避免多 Tab 画面卡死冲突
                     terminal.setTranslateX(0);
-                    terminal.setOpacity(1); // 必须保持 opacity=1, visible=true 才能保留 AWT 原生焦点
-                    terminal.setMouseTransparent(false);
-                    terminal.setVisible(true);
-                    terminal.toBack(); // 只依赖 Z-order 覆盖
+                    terminal.setOpacity(0);
+                    terminal.setMouseTransparent(true);
+                    terminal.setVisible(false);
+                    terminal.toBack();
                 }
             } else {
                 tab.getProperties().put("contentNode", terminal);
-            }
-            terminal.requestFocus();
-            terminal.requestFocusInSwing();
-            
-            // Force SwingNode repaint to avoid blank terminal when replacing loadingBox on an already selected tab
-            terminal.scheduleDelayedRepaint(50);
-            terminal.scheduleDelayedRepaint(200);
-            
-            // Fire SessionSwitchedEvent because when the tab was initially selected, 
-            // the content was loadingBox, so the event was not fired with the correct sshService.
-            if (terminalTabPane.getSelectionModel().getSelectedItem() == tab) {
-                com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.SessionSwitchedEvent(sshService, config.getHost()));
             }
         }, Platform::runLater).exceptionally(ex -> {
             log.error("Failed to open terminal tab due to exception", ex);
