@@ -176,6 +176,12 @@ public class MobaxtermFXApplication extends Application {
 
             Optional<String> result = langDialog.showAndWait();
             
+            // 如果用户点击了窗口右上角关闭按钮（X），说明取消了初始化设置，直接退出应用
+            if (result.isEmpty()) {
+                System.exit(0);
+                return;
+            }
+            
             // 重要：必须先 loadConfig，这样能触发 LocalDataManager 拷贝 default_app_config.json 模板！
             // 如果直接 new AppConfig() 然后 save，会把磁盘上的配置文件覆盖成空模板。
             AppConfig newConfig = AppConfigManager.loadConfig();
