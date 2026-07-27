@@ -117,45 +117,59 @@ public class MobaxtermFXApplication extends Application {
             fxmlLoader.setResources(I18nUtils.getBundle());
             VBox dialogContent = fxmlLoader.load();
             
-            @SuppressWarnings("unchecked")
-            ComboBox<String> langComboBox = (ComboBox<String>) fxmlLoader.getNamespace().get("langComboBox");
-            @SuppressWarnings("unchecked")
-            ComboBox<String> themeComboBox = (ComboBox<String>) fxmlLoader.getNamespace().get("themeComboBox");
+            javafx.scene.control.ToggleButton langZhBtn = (javafx.scene.control.ToggleButton) fxmlLoader.getNamespace().get("langZhBtn");
+            javafx.scene.control.ToggleButton langEnBtn = (javafx.scene.control.ToggleButton) fxmlLoader.getNamespace().get("langEnBtn");
+            javafx.scene.control.ToggleButton themeDarkBtn = (javafx.scene.control.ToggleButton) fxmlLoader.getNamespace().get("themeDarkBtn");
+            javafx.scene.control.ToggleButton themeLightBtn = (javafx.scene.control.ToggleButton) fxmlLoader.getNamespace().get("themeLightBtn");
             
             String zhLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_ZH);
             String enLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_EN);
+            langZhBtn.setText(zhLang);
+            langEnBtn.setText(enLang);
 
-            langComboBox.getItems().addAll(zhLang, enLang);
+            javafx.scene.control.ToggleGroup langGroup = new javafx.scene.control.ToggleGroup();
+            langZhBtn.setToggleGroup(langGroup);
+            langEnBtn.setToggleGroup(langGroup);
+
             if (Locale.getDefault().getLanguage().equals("zh")) {
-                langComboBox.getSelectionModel().select(zhLang);
+                langZhBtn.setSelected(true);
             } else {
-                langComboBox.getSelectionModel().select(enLang);
+                langEnBtn.setSelected(true);
             }
 
             String darkTheme = I18nUtils.getString(I18nKeys.SETTINGS_THEMES_DARK);
             String lightTheme = I18nUtils.getString(I18nKeys.SETTINGS_THEMES_LIGHT);
+            themeDarkBtn.setText(darkTheme);
+            themeLightBtn.setText(lightTheme);
 
-            themeComboBox.getItems().addAll(darkTheme, lightTheme);
+            javafx.scene.control.ToggleGroup themeGroup = new javafx.scene.control.ToggleGroup();
+            themeDarkBtn.setToggleGroup(themeGroup);
+            themeLightBtn.setToggleGroup(themeGroup);
+
             boolean isSystemDark = MacThemeHelper.isSystemDarkMode();
-            themeComboBox.getSelectionModel().select(isSystemDark ? darkTheme : lightTheme);
+            if (isSystemDark) {
+                themeDarkBtn.setSelected(true);
+            } else {
+                themeLightBtn.setSelected(true);
+            }
 
             langDialog.getDialogPane().setContent(dialogContent);
-            // 固定对话框内容区尺寸，防止 ComboBox 弹出下拉时父容器重新布局导致抖动
+            // 固定对话框内容区尺寸
             langDialog.getDialogPane().setPrefWidth(360);
             langDialog.getDialogPane().setMinWidth(360);
-            langDialog.getDialogPane().setPrefHeight(240);
-            langDialog.getDialogPane().setMinHeight(240);
+            langDialog.getDialogPane().setPrefHeight(220);
+            langDialog.getDialogPane().setMinHeight(220);
             ThemeUtils.applyCurrentTheme(langDialog);
 
-            // 当主题下拉框切换时，实时动态预览弹窗的深浅模式
-            themeComboBox.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-                String selectedThemeId = darkTheme.equals(newVal) ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+            // 当主题切换时，实时动态预览弹窗的深浅模式
+            themeGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
+                String selectedThemeId = (newVal == themeDarkBtn) ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
                 ThemeUtils.applySpecificTheme(langDialog, selectedThemeId);
             });
 
             langDialog.setResultConverter(dialogButton -> {
                 if (dialogButton == okButtonType) {
-                    return langComboBox.getValue();
+                    return langEnBtn.isSelected() ? enLang : zhLang;
                 }
                 return null;
             });
@@ -171,11 +185,8 @@ public class MobaxtermFXApplication extends Application {
                 newConfig.setLanguage(newLang);
             });
 
-            String selectedTheme = themeComboBox.getValue();
-            if (selectedTheme != null) {
-                String newTheme = selectedTheme.equals(lightTheme) ? AppConstants.THEME_LIGHT : AppConstants.THEME_DARK;
-                newConfig.setTheme(newTheme);
-            }
+            String newTheme = themeDarkBtn.isSelected() ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+            newConfig.setTheme(newTheme);
             AppConfigManager.saveConfig(newConfig);
         } catch (IOException e) {
             throw new com.jgl.fxshell.exception.ProgramException(com.jgl.fxshell.exception.ErrorCode.PROGRAM_FILE_IO_ERROR, e);

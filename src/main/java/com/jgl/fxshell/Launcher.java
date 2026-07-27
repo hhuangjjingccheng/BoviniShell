@@ -23,6 +23,13 @@ public class Launcher {
         
         // 强制开启 JavaFX 高分屏 (High-DPI) 支持，解决在 Windows 下界面和字体模糊的问题
         System.setProperty("prism.allowhidpi", "true");
+        
+        // 修复 macOS Retina/HiDPI 屏幕上字体模糊的问题：
+        // 1. 关闭 LCD 子像素文本渲染 (lcdtext)：该渲染模式为低DPI设计，在 Retina 屏幕（逻辑分辨率=物理分辨率/2）
+        //    上 RGB 子像素对齐失效，反而导致文字边缘模糊。在 HiDPI 上应使用灰度抗锯齿 (grayscale AA)。
+        System.setProperty("prism.lcdtext", "false");
+        // 2. 使用 T2K 文字渲染引擎，它在 HiDPI 屏幕上具有更好的字体轮廓清晰度
+        System.setProperty("prism.text", "t2k");
 
         // 初始化 BouncyCastle 并绕过 JCE 签名验证（必须在任何 SSH/加密操作之前）
         BCSecurityInitializer.init();

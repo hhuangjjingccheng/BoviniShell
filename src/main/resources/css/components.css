@@ -342,6 +342,67 @@
     -fx-background-color: rgba(0,0,0,0.05);
 }
 
+/* ========================================================================= */
+/* 分段切换控件 (Segmented Control)                                           */
+/* 对齐 README 6.1 节按钮规范，替代 ComboBox 避免 Popup 触发布局抖动          */
+/* ========================================================================= */
+.segmented-control {
+    -fx-alignment: CENTER_LEFT;
+}
+
+/* 基础 ToggleButton 样式 */
+.seg-btn {
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #1d1d1f;
+    -fx-border-color: #d1d1d6;
+    -fx-border-width: 1;
+    -fx-padding: 5 18;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-effect: none;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-insets: 0;
+    -fx-min-width: 80;
+}
+/* 左侧按钮：左两角有圆角 */
+.seg-btn-left {
+    -fx-background-radius: 6 0 0 6;
+    -fx-border-radius: 6 0 0 6;
+}
+/* 右侧按钮：右两角有圆角，左边框与左按钮合并为1px */
+.seg-btn-right {
+    -fx-background-radius: 0 6 6 0;
+    -fx-border-radius: 0 6 6 0;
+    -fx-border-insets: 0 0 0 -1;  /* 向左偏移1px，与左按钮共用边框 */
+}
+
+/* Hover：柔和浅灰（对齐 README 6.1 次要按钮 hover #f2f2f7）*/
+.seg-btn:hover {
+    -fx-background-color: #f2f2f7;
+    -fx-z-value: 1;
+}
+
+/* 选中态：鲜艳主色背景（浅色主题对齐 README 6.1 主操作按钮 #00be55 的风格，
+   此处用 IDEA蓝 #3574F0 保持与 CheckBox/RadioButton 选中态一致）*/
+.seg-btn:selected {
+    -fx-background-color: #3574F0;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-border-color: #3574F0;
+    -fx-z-value: 2;
+}
+
+/* 不允许取消选中（ToggleGroup 必须有选中项） */
+.seg-btn:selected:hover {
+    -fx-background-color: #2b67d8;
+    -fx-border-color: #2b67d8;
+}
+
+
 /* 扁平化 ComboBox 样式（与 TextField 统一） */
 .flat-combo-box, 
 .flat-combo-box:focused, 

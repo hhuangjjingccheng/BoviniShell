@@ -109,11 +109,17 @@ public class TerminalSessionManager {
         String title = "系统信息 - " + ip;
         
         // 如果该 IP 的系统信息弹窗已经打开，直接唤醒并拿到最前
+        // 同时检查 isShowing() 和 Stage 对象本身是否还有效（跨屏幕拖动后闪退可能导致 Stage 已关闭但未从 map 清除）
         javafx.stage.Stage existingStage = systemInfoDialogMap.get(ip);
-        if (existingStage != null && existingStage.isShowing()) {
-            existingStage.toFront();
-            existingStage.requestFocus();
-            return;
+        if (existingStage != null) {
+            if (existingStage.isShowing()) {
+                existingStage.toFront();
+                existingStage.requestFocus();
+                return;
+            } else {
+                // Stage 已关闭（例如跨屏幕闪退），清除残留引用，允许重新打开
+                systemInfoDialogMap.remove(ip);
+            }
         }
 
         try {
@@ -122,15 +128,17 @@ public class TerminalSessionManager {
             
             javafx.stage.Stage dialogStage = new javafx.stage.Stage();
             dialogStage.setTitle(title);
-            dialogStage.initModality(javafx.stage.Modality.NONE); // 非模态弹窗，允许在看终端的同时查看系统信息
-            if (terminalTabPane != null && terminalTabPane.getScene() != null && terminalTabPane.getScene().getWindow() != null) {
-                dialogStage.initOwner(terminalTabPane.getScene().getWindow());
-            }
+            // 非模态弹窗，允许在看终端的同时查看系统信息
+            dialogStage.initModality(javafx.stage.Modality.NONE);
+            // 不设置 initOwner：在 macOS 多屏环境下，设置了 owner 的子窗口被拖动到
+            // 非 owner 所在屏幕时，JavaFX 会触发渲染层崩溃导致闪退。
+            // 改为不绑定 owner，使其作为独立顶层窗口运行，完全规避跨屏幕问题。
             
             javafx.scene.Scene scene = new javafx.scene.Scene((javafx.scene.Parent) controller.getView());
             com.jgl.fxshell.utils.ThemeUtils.applyCurrentTheme(scene);
             dialogStage.setScene(scene);
             
+            // 注册关闭事件：停止监控并从 map 中移除，确保下次可以重新打开
             dialogStage.setOnHidden(ev -> {
                 controller.stop();
                 systemInfoDialogMap.remove(ip);
@@ -140,6 +148,8 @@ public class TerminalSessionManager {
             dialogStage.show();
         } catch (Exception e) {
             log.error("打开系统信息弹窗失败", e);
+            // 打开失败时确保 map 中没有残留
+            systemInfoDialogMap.remove(ip);
         }
     }
 
@@ -236,15 +246,25 @@ public class TerminalSessionManager {
             }
         }).thenAcceptAsync(connected -> {
             if (Boolean.FALSE.equals(connected)) {
-                Label errorLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
-                tab.getProperties().put("contentNode", errorLabel);
-                if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
-                    boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
-                    errorLabel.setOpacity(isSelected ? 1 : 0);
-                    errorLabel.setMouseTransparent(!isSelected);
-                    errorLabel.setVisible(true);
-                    mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorLabel);
-                }
+                // 连接失败：移除 loadingBox（转圈动画），显示错误提示
+                // Bug fix: 之前只添加 errorLabel 而未移除 loadingBox，导致转圈永远覆盖在最上层
+                Platform.runLater(() -> {
+                    if (mainController.getTerminalAreaController().getTerminalContentArea() != null) {
+                        // 先移除 loadingBox
+                        Object oldNode = tab.getProperties().get("contentNode");
+                        if (oldNode instanceof javafx.scene.Node) {
+                            mainController.getTerminalAreaController().getTerminalContentArea().getChildren().remove((javafx.scene.Node) oldNode);
+                        }
+                        // 再添加错误提示
+                        Label errorLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
+                        tab.getProperties().put("contentNode", errorLabel);
+                        boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
+                        errorLabel.setOpacity(isSelected ? 1 : 0);
+                        errorLabel.setMouseTransparent(!isSelected);
+                        errorLabel.setVisible(true);
+                        mainController.getTerminalAreaController().getTerminalContentArea().getChildren().add(errorLabel);
+                    }
+                });
                 return;
             }
 

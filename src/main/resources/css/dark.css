@@ -525,7 +525,11 @@
     -fx-control-inner-background: #2b2d30 !important;
     -fx-base: #2b2d30 !important;
     -fx-background: #2b2d30 !important;
-    -fx-border-color: #393b40 !important;
+    -fx-box-border: #393b40 !important;
+    -fx-inner-border: transparent !important;
+    -fx-body-color: #2b2d30 !important;
+    -fx-border-color: transparent !important;
+    -fx-background-insets: 0 !important;
 }
 
 .dialog-pane > .header-panel {
@@ -608,6 +612,27 @@
 /* ========================================================================= */
 /* 全局扁平化按钮 UI 重写 (参考 Image 4 SSH 密钥管理 Flat 按钮风格)          */
 /* ========================================================================= */
+
+/* 分段切换控件暗色覆盖（对齐 README 6.1 暗色次要按钮规范）*/
+.seg-btn {
+    -fx-background-color: #36383c !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-border-color: #4a4d52 !important;
+}
+.seg-btn:hover {
+    -fx-background-color: #45474d !important;
+}
+/* 暗色选中态：Electric Blue #1677ff（对齐 README 6.1 暗色主按钮规范）*/
+.seg-btn:selected {
+    -fx-background-color: #1677ff !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-border-color: #1677ff !important;
+    -fx-font-weight: bold;
+}
+.seg-btn:selected:hover {
+    -fx-background-color: #4096ff !important;
+    -fx-border-color: #4096ff !important;
+}
 
 /* ========================================================================= */
 /* 统一极简纯平风按钮体系 (Dark Theme Button System - 参考 Image 2 标准)       */
@@ -904,10 +929,11 @@
 
 .dialog-pane {
     -fx-background-color: #2b2d30 !important;
-    -fx-border-color: #393b40 !important;
-    -fx-border-width: 1px !important;
-    -fx-border-radius: 8px !important;
-    -fx-background-radius: 8px !important;
+    -fx-background-insets: 0 !important;
+    -fx-box-border: #393b40 !important;
+    -fx-inner-border: transparent !important;
+    -fx-body-color: #2b2d30 !important;
+    -fx-border-color: transparent !important;
 }
 
 .dialog-pane > .header-panel {
