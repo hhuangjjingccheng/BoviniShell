@@ -13,11 +13,11 @@
             <level>WARN</level>
         </filter>
         <!-- 读取 Launcher 中动态注入的路径，如果未注入（比如在单元测试中），则默认回退到当前目录的 logs 文件夹 -->
-        <file>${fxshell.log.dir:-logs}/fxshell.log</file>
+        <file>${bovinishell.log.dir:-logs}/bovinishell.log</file>
         
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <!-- 每天产生一个日志文件，并在文件名中附带日期和索引号 -->
-            <fileNamePattern>${fxshell.log.dir:-logs}/fxshell-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <fileNamePattern>${bovinishell.log.dir:-logs}/bovinishell-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- 每个文件最大 10MB -->
             <maxFileSize>10MB</maxFileSize>
             <!-- 保留 30 天的历史记录 -->

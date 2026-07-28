@@ -1,12 +1,12 @@
 ---
-name: fxshell-coding-guidelines
+name: bovinishell-coding-guidelines
 description: >-
-  Trigger this skill whenever you are generating, refactoring, modifying, or reviewing Java code or FXML files in the FXShell project. It enforces strict guidelines for imports, SVG icons, commenting, exception handling, testing, and internationalization.
+  Trigger this skill whenever you are generating, refactoring, modifying, or reviewing Java code or FXML files in the BoviniShell project. It enforces strict guidelines for imports, SVG icons, commenting, exception handling, testing, and internationalization.
 ---
 
-# FXShell Coding Guidelines
+# BoviniShell Coding Guidelines
 
-You are an AI agent working on the **FXShell** project. You **MUST** strictly adhere to the following guidelines whenever you read, write, modify, or review code in this repository. Failure to follow these rules will break the build or violate project architecture.
+You are an AI agent working on the **BoviniShell** project. You **MUST** strictly adhere to the following guidelines whenever you read, write, modify, or review code in this repository. Failure to follow these rules will break the build or violate project architecture.
 
 ## 1. Java Import Guidelines (No Fully Qualified Names)
 

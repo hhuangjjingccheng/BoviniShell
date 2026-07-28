@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.FarRightBarController"
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.FarRightBarController"
       style="-fx-background-color: transparent;" spacing="8">
     <padding>
         <Insets top="5" bottom="0"/>

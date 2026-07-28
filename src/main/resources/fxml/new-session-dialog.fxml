@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- 新建 SSH 会话弹窗界面 -->
-<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.fxshell.controller.NewSessionDialogController 控制器 -->
+<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.bovinishell.controller.NewSessionDialogController 控制器 -->
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.NewSessionDialogController" spacing="15" styleClass="new-session-root">
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.NewSessionDialogController" spacing="15" styleClass="new-session-root">
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>

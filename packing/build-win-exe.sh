@@ -15,8 +15,8 @@ echo ""
 echo "=== 2. 使用 jpackage 构建独立应用 ==="
 
 ICON_ARG=""
-if [ -f "src/main/resources/icon/app/fxshell.ico" ]; then
-    ICON_ARG="--icon src/main/resources/icon/app/fxshell.ico"
+if [ -f "src/main/resources/icon/app/bovinishell.ico" ]; then
+    ICON_ARG="--icon src/main/resources/icon/app/bovinishell.ico"
     echo "  使用图标"
 else
     echo "  未找到 .ico 图标，使用默认图标"
@@ -30,18 +30,18 @@ powershell.exe -Command "
 
     if (Test-Path 'target\jpackage-input') { Remove-Item -Recurse -Force 'target\jpackage-input' }
     New-Item -ItemType Directory -Force -Path 'target\jpackage-input' | Out-Null
-    Copy-Item 'target\FXShell-1.0.0-fat.jar' 'target\jpackage-input\'
+    Copy-Item 'target\BoviniShell-1.0.0-fat.jar' 'target\jpackage-input\'
 
     # 复制 BouncyCastle 签名 JAR（shade 已从 Fat JAR 中排除，JCE 需要验证签名）
     ./mvnw.cmd dependency:copy-dependencies '-DincludeArtifactIds=bcprov-jdk18on,bcpkix-jdk18on' -DoutputDirectory=target/jpackage-input -q
 
-    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name FXShell --main-jar FXShell-1.0.0-fat.jar --main-class com.jgl.fxshell.Launcher --app-version 1.0.0 --vendor JGL --description 'FXShell - SSH/SFTP Terminal Client'
+    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name BoviniShell --main-jar BoviniShell-1.0.0-fat.jar --main-class com.jgl.bovinishell.Launcher --app-version 1.0.0 --vendor JGL --description 'BoviniShell - SSH/SFTP Terminal Client'
 
-    if (-not (Test-Path 'target\pkg\FXShell\runtime\bin\jli.dll')) {
+    if (-not (Test-Path 'target\pkg\BoviniShell\runtime\bin\jli.dll')) {
         Write-Host 'ERROR: runtime missing jli.dll'
         exit 1
     }
-    if (-not (Test-Path 'target\pkg\FXShell\runtime\bin\server\jvm.dll')) {
+    if (-not (Test-Path 'target\pkg\BoviniShell\runtime\bin\server\jvm.dll')) {
         Write-Host 'ERROR: runtime missing jvm.dll'
         exit 1
     }
@@ -67,14 +67,14 @@ fi
 
 echo ""
 echo "=== 打包完成！==="
-echo "1. Fat JAR: target/FXShell-1.0.0-fat.jar"
-echo "   java -jar target/FXShell-1.0.0-fat.jar"
+echo "1. Fat JAR: target/BoviniShell-1.0.0-fat.jar"
+echo "   java -jar target/BoviniShell-1.0.0-fat.jar"
 echo ""
-echo "2. 独立应用目录: target/pkg/FXShell/"
-echo "   运行 target/pkg/FXShell/FXShell.exe，无需安装 Java"
-if [ -f "target/pkg/FXShell-1.0.0-setup.exe" ]; then
+echo "2. 独立应用目录: target/pkg/BoviniShell/"
+echo "   运行 target/pkg/BoviniShell/BoviniShell.exe，无需安装 Java"
+if [ -f "target/pkg/BoviniShell-1.0.0-setup.exe" ]; then
     echo ""
-    echo "3. 安装包: target/pkg/FXShell-1.0.0-setup.exe"
+    echo "3. 安装包: target/pkg/BoviniShell-1.0.0-setup.exe"
     echo "   双击安装，含桌面快捷方式和卸载程序"
 fi
 echo ""

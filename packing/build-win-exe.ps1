@@ -1,5 +1,5 @@
 ﻿# ============================================================
-# FXShell Windows 打包脚本 - 生成独立 .exe 应用（自包含 JRE）
+# BoviniShell Windows 打包脚本 - 生成独立 .exe 应用（自包含 JRE）
 # 使用 JDK 21 内置的 jpackage 工具 + Inno Setup
 # ============================================================
 
@@ -37,7 +37,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 验证 Fat JAR 是否生成
-$fatJarPath = "target\FXShell-1.0.0-fat.jar"
+$fatJarPath = "target\BoviniShell-1.0.0-fat.jar"
 if (-not (Test-Path $fatJarPath)) {
     Write-Host "错误: 未找到 Fat JAR ($fatJarPath)，请检查 maven-shade-plugin 配置" -ForegroundColor Red
     exit 1
@@ -70,14 +70,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 图标
-$iconPath = "src\main\resources\icon\app\fxshell.ico"
+$iconPath = "src\main\resources\icon\app\bovinishell.ico"
 $iconArg = @()
 if (Test-Path $iconPath) {
     $iconArg = @("--icon", $iconPath)
     Write-Host "  使用图标: $iconPath" -ForegroundColor Green
 } else {
     Write-Host "  警告: 未找到 .ico 图标文件，将使用默认图标" -ForegroundColor Yellow
-    Write-Host "  提示: 可将 fxshell.svg 转换为 .ico 格式" -ForegroundColor Gray
+    Write-Host "  提示: 可将 bovinishell.svg 转换为 .ico 格式" -ForegroundColor Gray
 }
 
 # jpackage 打包
@@ -87,12 +87,12 @@ jpackage @iconArg `
     --type app-image `
     --dest target/pkg `
     --input target/jpackage-input `
-    --name "FXShell" `
-    --main-jar FXShell-1.0.0-fat.jar `
-    --main-class com.jgl.fxshell.Launcher `
+    --name "BoviniShell" `
+    --main-jar BoviniShell-1.0.0-fat.jar `
+    --main-class com.jgl.bovinishell.Launcher `
     --app-version 1.0.0 `
     --vendor "JGL" `
-    --description "FXShell - SSH/SFTP Terminal Client"
+    --description "BoviniShell - SSH/SFTP Terminal Client"
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "jpackage 打包失败！" -ForegroundColor Red
@@ -101,12 +101,12 @@ if ($LASTEXITCODE -ne 0) {
 
 # 验证运行时关键组件
 # jpackage 默认使用 --strip-native-commands 移除 java.exe 是正常行为
-# 启动器 FXShell.exe 直接通过 jli.dll 调用 JVM，不需要 java.exe
-if (-not (Test-Path "target\pkg\FXShell\runtime\bin\jli.dll")) {
+# 启动器 BoviniShell.exe 直接通过 jli.dll 调用 JVM，不需要 java.exe
+if (-not (Test-Path "target\pkg\BoviniShell\runtime\bin\jli.dll")) {
     Write-Host "错误: 运行时缺少 jli.dll，应用将无法启动" -ForegroundColor Red
     exit 1
 }
-if (-not (Test-Path "target\pkg\FXShell\runtime\bin\server\jvm.dll")) {
+if (-not (Test-Path "target\pkg\BoviniShell\runtime\bin\server\jvm.dll")) {
     Write-Host "错误: 运行时缺少 jvm.dll，应用将无法启动" -ForegroundColor Red
     exit 1
 }
@@ -138,14 +138,14 @@ if ($iscc) {
 Write-Host ""
 Write-Host "=== 打包完成！===" -ForegroundColor Green
 Write-Host ""
-Write-Host "1. Fat JAR: target\FXShell-1.0.0-fat.jar" -ForegroundColor White
-Write-Host "   java -jar target\FXShell-1.0.0-fat.jar" -ForegroundColor Gray
+Write-Host "1. Fat JAR: target\BoviniShell-1.0.0-fat.jar" -ForegroundColor White
+Write-Host "   java -jar target\BoviniShell-1.0.0-fat.jar" -ForegroundColor Gray
 Write-Host ""
-Write-Host "2. 独立应用目录: target\pkg\FXShell\" -ForegroundColor White
-Write-Host "   运行 target\pkg\FXShell\FXShell.exe，无需安装 Java" -ForegroundColor Gray
-if (Test-Path "target\pkg\FXShell-1.0.0-setup.exe") {
+Write-Host "2. 独立应用目录: target\pkg\BoviniShell\" -ForegroundColor White
+Write-Host "   运行 target\pkg\BoviniShell\BoviniShell.exe，无需安装 Java" -ForegroundColor Gray
+if (Test-Path "target\pkg\BoviniShell-1.0.0-setup.exe") {
     Write-Host ""
-    Write-Host "3. 安装包: target\pkg\FXShell-1.0.0-setup.exe" -ForegroundColor White
+    Write-Host "3. 安装包: target\pkg\BoviniShell-1.0.0-setup.exe" -ForegroundColor White
     Write-Host "   双击安装，含桌面快捷方式和卸载程序" -ForegroundColor Gray
 }
 Write-Host ""

@@ -1,16 +1,16 @@
 ; ============================================================
-; FXShell Inno Setup 安装脚本
+; BoviniShell Inno Setup 安装脚本
 ; 将 jpackage 生成的 app-image 打包为单个 setup.exe
 ; 使用方法: iscc packing\setup.iss
 ; 下载 Inno Setup: https://jrsoftware.org/isdl.php
 ; ============================================================
 
-#define AppName       "FXShell"
+#define AppName       "BoviniShell"
 #define AppVersion    "1.0.0"
 #define AppPublisher  "JGL"
-#define AppURL        "https://github.com/your-org/FXShell"
-#define AppExeName    "FXShell.exe"
-#define AppSourceDir  "..\target\pkg\FXShell"
+#define AppURL        "https://github.com/your-org/BoviniShell"
+#define AppExeName    "BoviniShell.exe"
+#define AppSourceDir  "..\target\pkg\BoviniShell"
 
 [Setup]
 AppId={{8A7B3C2D-1E5F-4A6B-9C0D-3E8F1A2B4C6D}
@@ -29,7 +29,7 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 ; 指定安装程序图标（可选，需要 .ico 文件）
-; SetupIconFile=..\src\main\resources\icon\app\fxshell.ico
+; SetupIconFile=..\src\main\resources\icon\app\bovinishell.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 
 [Languages]

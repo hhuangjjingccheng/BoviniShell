@@ -26,10 +26,10 @@
 # 获取相对本脚本的安全绝对路径
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROPERTIES_FILE="$DIR/../src/main/resources/messages.properties"
-OUTPUT_FILE="$DIR/../src/main/java/com/jgl/fxshell/config/I18nKeys.java"
+OUTPUT_FILE="$DIR/../src/main/java/com/jgl/bovinishell/config/I18nKeys.java"
 
 {
-    echo "package com.jgl.fxshell.config;"
+    echo "package com.jgl.bovinishell.config;"
     echo ""
     echo "/**"
     echo " * 基于 messages.properties 自动生成的多语言键值常量。"

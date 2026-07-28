@@ -14,7 +14,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.Circle?>
-<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.SystemInfoPanelController"
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.SystemInfoPanelController"
       styleClass="system-info-panel" prefWidth="280" minWidth="200" maxWidth="800"
       BorderPane.alignment="CENTER" spacing="10">
     <padding>

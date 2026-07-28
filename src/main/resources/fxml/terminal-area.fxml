@@ -3,7 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.TerminalAreaController" styleClass="terminal-panel-card">
+<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.TerminalAreaController" styleClass="terminal-panel-card">
     <!-- 欢迎屏幕，用于在未连接任何会话时给用户的初始引导界面 -->
     <VBox fx:id="welcomeView" alignment="CENTER" spacing="10">
         <Label text="%index.welcome.title" styleClass="welcome-title-label" />

@@ -2,7 +2,7 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.ExplorerPanelController" styleClass="explorer-panel-card">
+<StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.ExplorerPanelController" styleClass="explorer-panel-card">
     <!-- 视图 1：会话树 -->
     <VBox fx:id="sessionsView">
         <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />

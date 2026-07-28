@@ -34,13 +34,13 @@ jobs:
     - name: Prepare jpackage input (macOS)
       if: runner.os == 'macOS'
       run: |
-        cp target/FXShell-1.0.0.jar target/jpackage-input/
+        cp target/BoviniShell-1.0.0.jar target/jpackage-input/
       shell: bash
 
     - name: Prepare jpackage input (Windows)
       if: runner.os == 'Windows'
       run: |
-        Copy-Item target/FXShell-1.0.0.jar -Destination target/jpackage-input/
+        Copy-Item target/BoviniShell-1.0.0.jar -Destination target/jpackage-input/
       shell: pwsh
 
     - name: Run jpackage (macOS - dmg)
@@ -51,12 +51,12 @@ jobs:
           --type dmg \
           --dest target/pkg \
           --input target/jpackage-input \
-          --name "FXShell" \
-          --main-jar FXShell-1.0.0.jar \
-          --main-class com.jgl.fxshell.Launcher \
-          --icon src/main/resources/icon/app/fxshell.icns \
+          --name "BoviniShell" \
+          --main-jar BoviniShell-1.0.0.jar \
+          --main-class com.jgl.bovinishell.Launcher \
+          --icon src/main/resources/icon/app/bovinishell.icns \
           --add-modules ALL-MODULE-PATH \
-          --mac-package-name "FXShell" \
+          --mac-package-name "BoviniShell" \
           --app-version 1.0.0 \
           --vendor "JGL"
       shell: bash
@@ -66,28 +66,28 @@ jobs:
       run: |
         New-Item -ItemType Directory -Force -Path target/pkg
         $IconArg = ""
-        if (Test-Path "src/main/resources/icon/app/fxshell.ico") {
-            $IconArg = "--icon src/main/resources/icon/app/fxshell.ico"
+        if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
+            $IconArg = "--icon src/main/resources/icon/app/bovinishell.ico"
         }
         
         $JPackageArgs = @(
           "--type", "exe",
           "--dest", "target/pkg",
           "--input", "target/jpackage-input",
-          "--name", "FXShell",
-          "--main-jar", "FXShell-1.0.0.jar",
-          "--main-class", "com.jgl.fxshell.Launcher",
+          "--name", "BoviniShell",
+          "--main-jar", "BoviniShell-1.0.0.jar",
+          "--main-class", "com.jgl.bovinishell.Launcher",
           "--add-modules", "ALL-MODULE-PATH",
           "--win-shortcut",
           "--win-menu",
           "--win-dir-chooser",
           "--app-version", "1.0.0",
           "--vendor", "JGL",
-          "--description", "FXShell - SSH/SFTP Terminal Client"
+          "--description", "BoviniShell - SSH/SFTP Terminal Client"
         )
         if ($IconArg -ne "") {
             $JPackageArgs += "--icon"
-            $JPackageArgs += "src/main/resources/icon/app/fxshell.ico"
+            $JPackageArgs += "src/main/resources/icon/app/bovinishell.ico"
         }
         & jpackage @JPackageArgs
       shell: pwsh

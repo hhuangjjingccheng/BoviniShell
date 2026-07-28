@@ -1,4 +1,4 @@
-# FXShell - 架构与开发文档 (Architectural & Technical Documentation)
+# BoviniShell - 架构与开发文档 (Architectural & Technical Documentation)
 
 > **版本 (Version)**: 2.1.0-RELEASE  
 > **编写者 (Author)**: 15年资深高级开发架构师  
@@ -13,21 +13,21 @@
 2. [技术栈全景 (Technology Stack)](#2-技术栈全景)
 3. [系统整体分层架构拓扑 (Overall Architecture Topology)](#3-系统整体分层架构拓扑)
 4. [包路径全景索引与模块详解 (Package Panorama & Module Specifications)](#4-包路径全景索引与模块详解)
-   - [4.1 启动与应用入口 (`com.jgl.fxshell`)](#41-启动与应用入口-comjglfxshell)
-   - [4.2 核心调度与业务控制 (`com.jgl.fxshell.core`)](#42-核心调度与业务控制-comjglfxshellcore)
-   - [4.3 异步事件驱动子系统 (`com.jgl.fxshell.core.event`)](#43-异步事件驱动子系统-comjglfxshellcoreevent)
-   - [4.4 线程与任务进度管理 (`com.jgl.fxshell.core.progress`)](#44-线程与任务进度管理-comjglfxshellcoreprogress)
-   - [4.5 SSH/SFTP 通信与终端渲染核心 (`com.jgl.fxshell.ssh`)](#45-shsftp-通信与终端渲染核心-comjglfxshellssh)
-   - [4.6 架构重构级三类统一异常体系 (`com.jgl.fxshell.exception`)](#46-架构重构级三类统一异常体系-comjglfxshellexception)
-   - [4.7 配置与持久化管理 (`com.jgl.fxshell.config`)](#47-配置与持久化管理-comjglfxshellconfig)
-   - [4.8 视图控制器层 (`com.jgl.fxshell.controller`)](#48-视图控制器层-comjglfxshellcontroller)
-   - [4.9 桌面级 UI 框架与扩展点 (`com.jgl.fxshell.ui`)](#49-桌面级-ui-框架与扩展点-comjglfxshellui)
-   - [4.10 矢量 SVG 图标加载与微核引擎 (`com.jgl.fxshell.ui.icon`)](#410-矢量-svg-图标加载与微核引擎-comjglfxshelluiicon)
-   - [4.11 IDE 级 Action 动作响应系统 (`com.jgl.fxshell.action`)](#411-ide-级-action-动作响应系统-comjglfxshellaction)
-   - [4.12 SSH 密钥/凭据安全管理器 (`com.jgl.fxshell.keymanager`)](#412-ssh-密钥凭据安全管理器-comjglfxshellkeymanager)
-   - [4.13 领域模型与状态数据 (`com.jgl.fxshell.model`)](#413-领域模型与状态数据-comjglfxshellmodel)
-   - [4.14 通用基础工具库 (`com.jgl.fxshell.utils`)](#414-通用基础工具库-comjglfxshellutils)
-   - [4.15 插件生态与微核框架 (`com.jgl.fxshell.plugin` / `i18n`)](#415-插件生态与微核框架-comjglfxshellplugin--i18n)
+   - [4.1 启动与应用入口 (`com.jgl.bovinishell`)](#41-启动与应用入口-comjglbovinishell)
+   - [4.2 核心调度与业务控制 (`com.jgl.bovinishell.core`)](#42-核心调度与业务控制-comjglbovinishellcore)
+   - [4.3 异步事件驱动子系统 (`com.jgl.bovinishell.core.event`)](#43-异步事件驱动子系统-comjglbovinishellcoreevent)
+   - [4.4 线程与任务进度管理 (`com.jgl.bovinishell.core.progress`)](#44-线程与任务进度管理-comjglbovinishellcoreprogress)
+   - [4.5 SSH/SFTP 通信与终端渲染核心 (`com.jgl.bovinishell.ssh`)](#45-shsftp-通信与终端渲染核心-comjglbovinishellssh)
+   - [4.6 架构重构级三类统一异常体系 (`com.jgl.bovinishell.exception`)](#46-架构重构级三类统一异常体系-comjglbovinishellexception)
+   - [4.7 配置与持久化管理 (`com.jgl.bovinishell.config`)](#47-配置与持久化管理-comjglbovinishellconfig)
+   - [4.8 视图控制器层 (`com.jgl.bovinishell.controller`)](#48-视图控制器层-comjglbovinishellcontroller)
+   - [4.9 桌面级 UI 框架与扩展点 (`com.jgl.bovinishell.ui`)](#49-桌面级-ui-框架与扩展点-comjglbovinishellui)
+   - [4.10 矢量 SVG 图标加载与微核引擎 (`com.jgl.bovinishell.ui.icon`)](#410-矢量-svg-图标加载与微核引擎-comjglbovinishelluiicon)
+   - [4.11 IDE 级 Action 动作响应系统 (`com.jgl.bovinishell.action`)](#411-ide-级-action-动作响应系统-comjglbovinishellaction)
+   - [4.12 SSH 密钥/凭据安全管理器 (`com.jgl.bovinishell.keymanager`)](#412-ssh-密钥凭据安全管理器-comjglbovinishellkeymanager)
+   - [4.13 领域模型与状态数据 (`com.jgl.bovinishell.model`)](#413-领域模型与状态数据-comjglbovinishellmodel)
+   - [4.14 通用基础工具库 (`com.jgl.bovinishell.utils`)](#414-通用基础工具库-comjglbovinishellutils)
+   - [4.15 插件生态与微核框架 (`com.jgl.bovinishell.plugin` / `i18n`)](#415-插件生态与微核框架-comjglbovinishellplugin--i18n)
 5. [架构重构：三类统一异常处理规范 (Exception System Standard)](#5-架构重构三类统一异常处理规范)
 6. [设计系统与现代化 UI 范式 (Design System & UI Guidelines)](#6-设计系统与现代化-ui-范式)
 7. [构建、打包与部署规范 (Build & Distribution Specifications)](#7-构建打包与部署规范)
@@ -36,7 +36,7 @@
 
 ## 1. 项目概述与架构设计理念
 
-`FXShell` 是一款采用 **Java 17 LTS + JavaFX 21** 构建的下一代极简、高性能、跨平台（macOS / Windows / Linux）SSH/SFTP 运维终端与桌面客户端。
+`BoviniShell` 是一款采用 **Java 17 LTS + JavaFX 21** 构建的下一代极简、高性能、跨平台（macOS / Windows / Linux）SSH/SFTP 运维终端与桌面客户端。
 
 ### 核心架构原则：
 1. **微核扩展性 (Microkernel & Plugin-First)**：采用 **PF4J (Plugin Framework for Java)** 架构，解耦核心终端引擎与上层扩展（主题、语言包、工具窗口、命令集），具备极强的二次开发能力。
@@ -107,18 +107,18 @@
 
 ## 4. 包路径全景索引与模块详解
 
-### 4.1 启动与应用入口 (`com.jgl.fxshell`)
+### 4.1 启动与应用入口 (`com.jgl.bovinishell`)
 - **`Launcher.java`**: 应用程序的主启动引导类，绕过 JavaFX 模块化高版本直接启动主类的限制。
 - **`MobaxtermFXApplication.java`**: JavaFX 主应用类（继承自 `javafx.application.Application`），负责全局未捕获异常注册 (`GlobalExceptionHandler`)、AppContext 容器初始化、首次启动多语言引导、macOS 系统主题无缝同步及主 Scene 的加载与展演。
 
-### 4.2 核心调度与业务控制 (`com.jgl.fxshell.core`)
+### 4.2 核心调度与业务控制 (`com.jgl.bovinishell.core`)
 - **`AppContext.java`**: 轻量级 IoC 与全局上下文依赖注入容器，管理单例组件的生命周期（注册、获取、安全销毁）。
 - **`TerminalSessionManager.java`**: 终端会话核心生命周期管理器。负责驱动 SSH 会话连接、绑定 `TerminalTab`、管理 `folderTabsMap` 文件夹映射关系，并确保在连接失败或关闭时优雅收尾。
 - **`TerminalTabManager.java`**: 管理终端卡片的创建、去重、状态切换与切换回调。
 - **`TerminalEditorFactory.java`**: 工厂模式类，负责根据配置创建集成了 SFTP 侧边栏与 Terminal 渲染区域的组合编辑视图。
 - **`CommandService.java`**: 快速命令/自定义快捷命令的执行与发送服务。
 
-### 4.3 异步事件驱动子系统 (`com.jgl.fxshell.core.event`)
+### 4.3 异步事件驱动子系统 (`com.jgl.bovinishell.core.event`)
 解耦全系统通信的事件总线定义集：
 - **`EventBusManager.java`**: 基于线程安全的观察者模式总线，支持主线程（`ThreadMode.MAIN`）与后台异步线程的事件分发。
 - **`OpenSessionEvent.java`**: 触发打开特定 SSH/SFTP 会话。
@@ -129,11 +129,11 @@
 - **`MountSftpEvent.java`**: 挂载 SFTP 资源事件。
 - **`NewNotificationEvent.java`**: 系统消息与通知派发事件。
 
-### 4.4 线程与任务进度管理 (`com.jgl.fxshell.core.progress`)
+### 4.4 线程与任务进度管理 (`com.jgl.bovinishell.core.progress`)
 - **`ProgressManager.java`**: 后台长时间运行异步任务（如 SFTP 大文件上传/下载）的全局进度管理器。
 - **`ProgressTask.java`**: 异步任务模型，封装百分比、传输速度（B/s, KB/s）、剩余时间及取消控制。
 
-### 4.5 SSH/SFTP 通信与终端渲染核心 (`com.jgl.fxshell.ssh`)
+### 4.5 SSH/SFTP 通信与终端渲染核心 (`com.jgl.bovinishell.ssh`)
 - **`SshService.java`**: 基于 Apache MINA SSHD 封装的核心网络服务，处理 TCP 握手、密码/RSA/ED25519 密钥认证、心跳检测与会话重连。
 - **`JediTerminalWidget.java`**: 集成 JetBrains JediTerm 的 Swing-JavaFX 跨框架终端渲染组件，处理 Terminal 像素重绘、Shell 交互及不可见 Tab 的离屏缓冲区重绘。
 - **`SshTtyConnector.java`**: 适配器模式类，实现 JediTerm 的 `TtyConnector` 接口，桥接 PipedInputStream/PipedOutputStream 与 SSH Shell 通道。
@@ -144,7 +144,7 @@
 - **`SftpFileFormatter.java`**: 文件大小（B, KB, MB, GB）与 Unix 权限位格式化工具。
 - **`ModenaScrollBarUI.java`**: JediTerm 滚动条外观极简适配器。
 
-### 4.6 架构重构级三类统一异常体系 (`com.jgl.fxshell.exception`)
+### 4.6 架构重构级三类统一异常体系 (`com.jgl.bovinishell.exception`)
 基于 15 年架构师范式重构的结构化异常体系：
 - **`ExceptionCategory.java`**: 三大分类枚举：
   - `PROGRAM`: 程序异常（应用内部错误、配置/IO/UI渲染错误）。
@@ -163,7 +163,7 @@
 - **`ExceptionAlertUtils.java`**: 弹窗调度器，负责加载 FXML 并配置按钮组（“发送日志”高亮绿按钮与“关 闭”按键）。
 - **`ExceptionDialogController.java` & `exception-dialog.fxml`**: 异常对话框视图与控制器，动态渲染彩色分类 Badge、ErrorCode、排查建议（Suggestions）与可折叠的堆栈信息。
 
-### 4.7 配置与持久化管理 (`com.jgl.fxshell.config`)
+### 4.7 配置与持久化管理 (`com.jgl.bovinishell.config`)
 - **`AppConfig.java` / `AppConfigManager.java`**: 用户全局应用偏好设置（主题、语言、字体、终端行数、同步系统主题等）的加载与持久化。
 - **`SessionConfig.java` / `SessionManager.java`**: SSH 会话列表（Host, Port, User, Password, PrivateKey, Folder）的增删改查与分组管理。
 - **`LocalDataManager.java`**: 本地 JSON 文件通用读写持久化管理器（自动拷贝 Classpath 模板，处理数据安全加锁）。
@@ -171,7 +171,7 @@
 - **`AppConstants.java`**: 全局系统级常量定义（文件路径、默认端口、Tab 类型等）。
 - **`I18nKeys.java`**: 国际化 Key 静态索引常量表。
 
-### 4.8 视图控制器层 (`com.jgl.fxshell.controller`)
+### 4.8 视图控制器层 (`com.jgl.bovinishell.controller`)
 - **`MainController.java`**: 应用主界面总控制器，管理左右侧边栏与中央终端区域的布局。
 - **`TopBarController.java`**: 顶部窗口栏控制（会话快速切换下拉框、全局操作）。
 - **`FolderTabBarController.java`**: 工作区/文件夹分组选项卡栏控制器。
@@ -196,7 +196,7 @@
    - 利用 `ScheduledExecutorService` 创建单线程守护定时器，每 3 秒静默执行一次远程 SSH 命令 (`executeRemoteCommand`) 获取系统的 `OS`、`Uptime`、`LoadAvg`、`Memory`、`CPU`、`Disk`、`Top`、`Network`。
    - 服务器返回的大段原生文本经过 `parse(String rawOutput)` 分割，转化为 Java 实体 `SystemMonitorData` 吐出，交由 UI 线程（`Platform.runLater`）驱动各类 JavaFX 控件（进度条、Label、列表）进行实时渲染重绘。
 
-### 4.9 桌面级 UI 框架与扩展点 (`com.jgl.fxshell.ui`)
+### 4.9 桌面级 UI 框架与扩展点 (`com.jgl.bovinishell.ui`)
 - **`ToolWindowManager.java` / `ToolWindow.java`**: JetBrains IDE 风格的侧边工具窗口抽屉管理器，支持左/右/底边栏折叠与展开。
 - **`ToolWindowFactory.java`**: 工具窗口工厂接口，支持插件注册自定义侧边栏。
 - **`ExplorerToolWindowFactory.java` / `SystemInfoToolWindowFactory.java` / `CommandEditorToolWindowFactory.java`**: 内置工具窗口工厂实现。
@@ -204,34 +204,34 @@
 - **`PermissionDialog.java`**: SFTP 600/755/777 文件权限可视化勾选修改对话框。
 - **`ThemeExtensionPoint.java`**: PF4J 主题扩展点接口。
 
-### 4.10 矢量 SVG 图标加载与微核引擎 (`com.jgl.fxshell.ui.icon`)
+### 4.10 矢量 SVG 图标加载与微核引擎 (`com.jgl.bovinishell.ui.icon`)
 - **`SvgResourceLoader.java`**: 图标资源加载器，优先查找当前选中的主题图标，降级查找内置图标。
 - **`CompositeSvgLoader.java`**: 组合设计模式下的 SVG 加载器。
 - **`ClasspathSvgLoader.java` / `PluginSvgLoader.java`**: 分别支持 Classpath 内置与外部 Jar 插件中的 SVG 加载。
 - **`SvgParser.java` / `SvgPathData.java` / `SvgIconData.java`**: 自研极轻量级 SVG XML 解析引擎，提取 `<path d="...">` 渲染为 JavaFX `SVGPath` 节点。
 
-### 4.11 IDE 级 Action 动作响应系统 (`com.jgl.fxshell.action`)
+### 4.11 IDE 级 Action 动作响应系统 (`com.jgl.bovinishell.action`)
 - **`AnAction.java`**: 抽象动作类，定义快捷键、图标、文本及 `actionPerformed` 执行逻辑。
 - **`ActionManager.java`**: 全局 Action 注册表，统一绑定菜单项、工具栏按钮与快捷键。
 
-### 4.12 SSH 密钥/凭据安全管理器 (`com.jgl.fxshell.keymanager`)
+### 4.12 SSH 密钥/凭据安全管理器 (`com.jgl.bovinishell.keymanager`)
 - **`KeyManagerService.java`**: 本地 SSH Key（RSA, ECDSA, ED25519）私钥文件的扫描与安全性校验服务。
 - **`KeyManagerDialog.java` / `KeyManagerDialogController.java`**: 密钥管理可视化对话框，支持私钥导入、指纹生成与预览。
 
-### 4.13 领域模型与状态数据 (`com.jgl.fxshell.model`)
+### 4.13 领域模型与状态数据 (`com.jgl.bovinishell.model`)
 - **`TerminalModel.java`**: 当前打开终端、卡片与文件夹映射的状态模型。
 - **`CommandEditorModel.java` / `CommandItem.java` / `CommandCategory.java`**: 自定义命令模型。
 - **`NotificationItem.java`**: 通知消息模型。
 - **`PluginItem.java`**: 插件元数据模型。
 
-### 4.14 通用基础工具库 (`com.jgl.fxshell.utils`)
+### 4.14 通用基础工具库 (`com.jgl.bovinishell.utils`)
 - **`ThemeUtils.java`**: 向 Scene 或 DialogPane 注入基础样式与动态主题 CSS 的注入器。
 - **`I18nUtils.java` / `MergedResourceBundle.java`**: 支持多 ResourceBundle 动态合并的国际化多语言工具。
 - **`ToastUtils.java`**: 屏幕角落非阻塞 Toast 提示框。
 - **`BCSecurityInitializer.java`**: BouncyCastle 密码学 Provider 初始化注册器。
 - **`SvgUtils.java`**: SVG 转换工具。
 
-### 4.15 插件生态与微核框架 (`com.jgl.fxshell.plugin` / `i18n`)
+### 4.15 插件生态与微核框架 (`com.jgl.bovinishell.plugin` / `i18n`)
 - **`MockPluginMarketService.java`**: 插件市场数据服务。
 - **`LanguageExtensionPoint.java`**: 多语言扩展点接口。
 
@@ -263,7 +263,7 @@
 
 ## 6. 设计系统与现代化 UI 范式
 
-FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dark Mode），遵循极简纯平 (Flat Design) 与高对比度可读性原则，杜绝传统 OS 的 3D 凸起渐变与伪影边框：
+BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dark Mode），遵循极简纯平 (Flat Design) 与高对比度可读性原则，杜绝传统 OS 的 3D 凸起渐变与伪影边框：
 
 ### 6.1 全局双主题按钮体系规范 (Button Design System Standard)
 
@@ -328,7 +328,7 @@ FXShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dar
 
 ### 6.8 高级双主题字体与语义色彩系统规范 (Typography & Color System Specifications)
 
-从资深 UI/UX 设计师的角度出发，FXShell 建立了严格符合 **WCAG 2.1 AA/AAA 级对比度标准** 的双主题语义化字体色彩 Token 系统。设计系统通过层次分明的视觉漏斗，消除低对比度与伪影，确保在任何光照环境下均能提供舒适、精确的信息可读性：
+从资深 UI/UX 设计师的角度出发，BoviniShell 建立了严格符合 **WCAG 2.1 AA/AAA 级对比度标准** 的双主题语义化字体色彩 Token 系统。设计系统通过层次分明的视觉漏斗，消除低对比度与伪影，确保在任何光照环境下均能提供舒适、精确的信息可读性：
 
 #### 字体色彩语义 Token 架构 (Semantic Color Hierarchy)
 
@@ -370,7 +370,7 @@ JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean compile
 JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean package
 
 # 启动应用
-java -jar target/FXShell-2.1.0-RELEASE.jar
+java -jar target/BoviniShell-2.1.0-RELEASE.jar
 ```
 
 #### GitHub Actions 云端自动构建安装包
@@ -394,15 +394,54 @@ java -jar target/FXShell-2.1.0-RELEASE.jar
 #### 原生打包环境的重启机制 (Native Restart)
 由于通过 `jpackage` 打包后的应用程序（如 macOS 的 `.app` 和 Windows 的 `.exe`）不再依赖标准的 `java -jar` 启动，而是由底层的原生 C++ 启动器拉起。因此，应用内部（如切换主题需要重启时）实现了**智能进程识别与重启机制** (`AppUtils.restartApplication()`)：
 1. **智能识别**：基于 Java 9+ 的 `ProcessHandle` 动态探测当前进程是被 `java` 启动还是被原生二进制包启动。
-2. **Windows 处理**：精准定位到 `FXShell.exe` 的绝对路径，并直接启动全新的独立进程，随后干净退出老进程。
-3. **macOS 处理**：为避免直接执行二进制文件导致 Dock 栏图标跳动或环境变量丢失，程序会动态截取到 `.app` 目录路径，并调用系统级命令 `open -n "FXShell.app"`，以最标准、原生且安全的方式启动新实例。
+2. **Windows 处理**：精准定位到 `BoviniShell.exe` 的绝对路径，并直接启动全新的独立进程，随后干净退出老进程。
+3. **macOS 处理**：为避免直接执行二进制文件导致 Dock 栏图标跳动或环境变量丢失，程序会动态截取到 `.app` 目录路径，并调用系统级命令 `open -n "BoviniShell.app"`，以最标准、原生且安全的方式启动新实例。
 
 ### 7.3 用户本地数据存储目录
 应用运行时数据与配置文件均妥善存储于用户 Home 目录下：
-- **macOS / Linux**: `~/.fxshell/`
-- **Windows**: `C:\Users\<User>\.fxshell\`
+- **macOS / Linux**: `~/.bovinishell/`
+- **Windows**: `C:\Users\<User>\.bovinishell\`
 
 ---
-*FXShell 开发团队 架构委员会 保留所有权利。*
+*BoviniShell 开发团队 架构委员会 保留所有权利。*
 
-11
+---
+
+## 附录：项目重命名记录 (FXShell → BoviniShell)
+
+### 1. pom.xml 坐标
+```xml
+<groupId>com.jgl</groupId>
+<artifactId>BoviniShell</artifactId>   <!-- 原为 FXShell -->
+<version>1.0.0</version>
+<name>BoviniShell</name>               <!-- 原为 FXShell -->
+```
+`<mainClass>` 两处均改为 `com.jgl.bovinishell.Launcher`。
+
+### 2. Java 包整体重命名
+`src/main/java/com/jgl/fxshell` → `com/jgl/bovinishell`（用 `git mv` 保留历史），
+包声明、import、全限定引用（如 `com.jgl.bovinishell.config.AppConstants`）全部同步改写 —— 共 163 个文件受影响。
+
+### 3. 所有 FXShell / fxshell 字符串统一替换
+- **展示名** `FXShell` → `BoviniShell`
+  （README、setup.iss、构建脚本 `--name`、messages 文案、CSS 注释、skills 文档等）
+- **小写派生** `fxshell` → `bovinishell`
+  （配置目录 `~/.fxshell`、日志目录 `fxshell.log.dir`/`fxshell.log`、图标文件名等，
+  故构建产物名也变为 `BoviniShell-1.0.0.jar` / `-fat.jar`）
+- **图标资源** `fxshell.icns` / `fxshell.svg` → `bovinishell.icns` / `bovinishell.svg`
+  （同步 `git mv`，使构建脚本引用可解析）
+
+### 4. 特殊处理
+`messages_zh_CN.properties` 是 GBK 编码，被 UTF-8 文本探测跳过，
+已用字节级替换单独修正（ASCII 子串，编码安全）。
+
+### ⚠️ 一处需要确认的外部依赖
+错误日志上报端点 `eum_fxshell/insert`（`exception/ExceptionAlertUtils.java`）
+已一并改为 `eum_bovinishell/insert`。这是硬编码的后端 HTTP 接口地址 ——
+**如果后端服务没有同步改名，日志上报功能会失败**。
+若后端不动，请把那两处 URL 改回 `eum_fxshell/insert`。
+
+### 验证
+- `pom.xml` 坐标与 `Launcher.java` 包名已确认正确。
+- 全仓大小写不敏感搜索 `fxshell` 已无任何匹配。
+

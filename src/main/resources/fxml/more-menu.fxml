@@ -4,7 +4,7 @@
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.SeparatorMenuItem?>
 
-<ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.MoreMenuController">
+<ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.MoreMenuController">
     <items>
         <MenuItem fx:id="updateItem" text="%more.menu.update" styleClass="update-menu-item" onAction="#onUpdateClick"/>
         <SeparatorMenuItem />

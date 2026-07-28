@@ -5,10 +5,10 @@
 
 <!-- 
   插件设置视图 (Plugin Settings View)
-  绑定 Controller: com.jgl.fxshell.controller.SettingsPluginsController
+  绑定 Controller: com.jgl.bovinishell.controller.SettingsPluginsController
   绑定样式表: css/plugins.css
 -->
-<VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
+<VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
     
     <!-- Top Tab Area -->
     <HBox spacing="10" alignment="CENTER_LEFT" styleClass="plugin-tabs-container">

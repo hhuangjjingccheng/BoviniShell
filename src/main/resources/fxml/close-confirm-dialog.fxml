@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- 最后一个文件夹标签关闭确认弹窗界面 -->
-<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.fxshell.controller.CloseConfirmDialogController 控制器 -->
+<!-- 采用统一的 main.css 样式文件，绑定 com.jgl.bovinishell.controller.CloseConfirmDialogController 控制器 -->
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.fxshell.controller.CloseConfirmDialogController" spacing="20" styleClass="close-confirm-root">
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.CloseConfirmDialogController" spacing="20" styleClass="close-confirm-root">
     <!-- 弹窗整体内边距 -->
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>

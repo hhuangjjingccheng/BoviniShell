@@ -9,7 +9,7 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.layout.Region?>
 <VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.jgl.fxshell.controller.AddCommandDialogController"
+      fx:controller="com.jgl.bovinishell.controller.AddCommandDialogController"
       spacing="10" style="-fx-padding: 15px;" styleClass="add-command-root">
     
     <Label text="%cmd.dialog.name" />

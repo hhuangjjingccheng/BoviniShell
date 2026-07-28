@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.HBox?>
-<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.fxshell.controller.StatusBarController" alignment="CENTER_LEFT" style="-fx-background-color: transparent; -fx-padding: 2 8 2 40; -fx-min-height: 24; -fx-max-height: 24;">
+<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.StatusBarController" alignment="CENTER_LEFT" style="-fx-background-color: transparent; -fx-padding: 2 8 2 40; -fx-min-height: 24; -fx-max-height: 24;">
     <ScrollPane fx:id="breadcrumbScroll" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;">
         <HBox fx:id="breadcrumbBox" spacing="4" alignment="CENTER_LEFT" />
     </ScrollPane>
