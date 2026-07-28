@@ -210,6 +210,7 @@ public class ExceptionAlertUtils {
         payload.put("errorLog", errorLog);
         payload.put("platform", platform);
         payload.put("email", email != null ? email : "");
+//        payload.put("create_time", String.valueOf(System.currentTimeMillis()));
         String jsonPayload = new com.google.gson.Gson().toJson(payload);
 
         // 4. 异步 HTTP POST 发送
