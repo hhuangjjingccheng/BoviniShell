@@ -190,7 +190,7 @@ public class ExceptionAlertUtils {
     }
 
     /**
-     * 将错误堆栈、操作系统平台与邮箱打成 JSON 报文，异步 POST 请求发送至 http://127.0.0.1:9000/eum_fxshell/insert。
+     * 将错误堆栈、操作系统平台与邮箱打成 JSON 报文，异步 POST 请求发送至 http://47.116.42.175:9000/eum_fxshell/insert
      */
     private static void sendLogToRemoteServer(Throwable t, String email) {
         // 1. 判断 platform
