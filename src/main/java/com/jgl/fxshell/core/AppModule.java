@@ -1,22 +1,26 @@
 package com.jgl.fxshell.core;
 
 import com.google.inject.AbstractModule;
-import com.jgl.fxshell.action.ActionManager;
-import com.jgl.fxshell.ui.ToolWindowManager;
+import com.jgl.fxshell.config.AppConfigManager;
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.ssh.SftpService;
+import com.jgl.fxshell.ssh.SftpServiceImpl;
+import com.jgl.fxshell.ssh.SshService;
+import com.jgl.fxshell.ui.SwingTerminalPanel;
 
 /**
- * 用于依赖注入的 Guice 模块。
+ * Guice 依赖注入模块配置。
  */
 public class AppModule extends AbstractModule {
-    
     @Override
     protected void configure() {
-        // 绑定单例
-        bind(EventBusManager.class).asEagerSingleton();
-        bind(ActionManager.class).asEagerSingleton();
-        bind(ToolWindowManager.class).asEagerSingleton();
+        // 绑定单例服务
+        bind(AppConfigManager.class).asEagerSingleton();
+        bind(SshService.class).asEagerSingleton();
+        bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
         
-        // 配置和服务
-        // 如果 AppConfigManager 从静态重构，可以在此处绑定。
+        // 绑定常量
+        bindConstant().annotatedWith(com.google.inject.name.Names.named("app.data.dir")).to(AppConstants.APP_DATA_DIR);
+        bindConstant().annotatedWith(com.google.inject.name.Names.named("plugins.dir")).to(AppConstants.PLUGINS_DIR);
     }
 }

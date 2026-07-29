@@ -1,23 +1,43 @@
 package com.jgl.fxshell.ui;
 
-import javafx.scene.Node;
+import javax.swing.*;
 
 /**
- * 代表一个工具窗口（例如资源管理器、系统信息、通知）。
+ * 工具窗口接口，定义工具窗口的基本行为。
  */
 public interface ToolWindow {
     /**
-     * 获取工具窗口的可视组件。
+     * 获取工具窗口的 UI 组件。
      */
-    Node getComponent();
-    
+    JComponent getComponent();
+
     /**
-     * 显示工具窗口时调用。
+     * 获取工具窗口的标题。
      */
-    default void onShow() {}
-    
+    String getTitle();
+
     /**
-     * 当工具窗口隐藏时调用。
+     * 获取工具窗口的图标（可选）。
      */
-    default void onHide() {}
+    Icon getIcon();
+
+    /**
+     * 工具窗口是否可见。
+     */
+    boolean isVisible();
+
+    /**
+     * 设置工具窗口的可见性。
+     */
+    void setVisible(boolean visible);
+
+    /**
+     * 工具窗口初始化时调用。
+     */
+    void init();
+
+    /**
+     * 工具窗口关闭/销毁时调用。
+     */
+    void dispose();
 }

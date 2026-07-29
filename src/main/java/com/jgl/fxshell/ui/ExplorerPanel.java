@@ -1,0 +1,208 @@
+package com.jgl.fxshell.ui;
+
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.config.SessionManager;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.EditSessionEvent;
+import com.jgl.fxshell.core.event.FolderSwitchedEvent;
+import com.jgl.fxshell.core.event.OpenNewSessionDialogEvent;
+import com.jgl.fxshell.core.event.OpenSessionEvent;
+
+import javax.swing.*;
+import javax.swing.tree.*;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.List;
+
+/**
+ * 左侧会话资源管理器 (ExplorerPanel)
+ * 展示项目/分类树及包含的 SSH 会话列表 (如 默认 -> 47.98.179.188, 43.112.68.39)
+ * 支持双击发起 SSH 终端连接，右键菜单支持新建、编辑、删除与连接
+ */
+public class ExplorerPanel extends JPanel {
+    private final MainWindow mainWindow;
+    private final JTree sessionTree;
+    private final DefaultTreeModel treeModel;
+    private final DefaultMutableTreeNode rootNode;
+    private String currentFolder = AppConstants.DEFAULT_FOLDER;
+
+    public ExplorerPanel(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
+        setLayout(new BorderLayout());
+        setOpaque(true);
+        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UIManager.getColor("Separator.foreground")));
+
+        // 顶栏：标题 + "+" 新建按钮
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+
+        JLabel titleLabel = new JLabel("会话列表");
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
+        headerPanel.add(titleLabel, BorderLayout.WEST);
+
+        JButton addBtn = new JButton("+");
+        addBtn.setToolTipText("新建会话");
+        addBtn.setFocusable(false);
+        addBtn.setPreferredSize(new Dimension(24, 24));
+        addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
+        headerPanel.add(addBtn, BorderLayout.EAST);
+
+        add(headerPanel, BorderLayout.NORTH);
+
+        // 树形控件初始化
+        rootNode = new DefaultMutableTreeNode("Root");
+        treeModel = new DefaultTreeModel(rootNode);
+        sessionTree = new JTree(treeModel);
+        sessionTree.setRootVisible(false);
+        sessionTree.setShowsRootHandles(true);
+        sessionTree.setRowHeight(26);
+        sessionTree.setCellRenderer(new SessionTreeCellRenderer());
+
+        // 双击与右键监听
+        sessionTree.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                TreePath path = sessionTree.getPathForLocation(e.getX(), e.getY());
+                if (path == null) return;
+
+                DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+                Object userObj = node.getUserObject();
+
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    if (userObj instanceof SessionConfig session) {
+                        EventBusManager.post(new OpenSessionEvent(session));
+                    }
+                } else if (SwingUtilities.isRightMouseButton(e)) {
+                    sessionTree.setSelectionPath(path);
+                    if (userObj instanceof SessionConfig session) {
+                        showSessionContextMenu(sessionTree, session, e.getX(), e.getY());
+                    } else if (userObj instanceof String folderName) {
+                        showFolderTreeContextMenu(sessionTree, folderName, e.getX(), e.getY());
+                    }
+                }
+            }
+        });
+
+        JScrollPane scrollPane = new JScrollPane(sessionTree);
+        scrollPane.setBorder(null);
+        add(scrollPane, BorderLayout.CENTER);
+
+        // 订阅文件夹切换事件
+        EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                this.currentFolder = event.getFolderName();
+                refreshTree();
+            });
+        });
+
+        refreshTree();
+    }
+
+    public void refreshTree() {
+        rootNode.removeAllChildren();
+        List<SessionConfig> sessions = SessionManager.loadSessions();
+
+        // 包含文件夹节点
+        DefaultMutableTreeNode folderNode = new DefaultMutableTreeNode(currentFolder);
+        rootNode.add(folderNode);
+
+        for (SessionConfig session : sessions) {
+            String sFolder = session.getFolderName() != null ? session.getFolderName() : AppConstants.DEFAULT_FOLDER;
+            if (sFolder.equals(currentFolder)) {
+                folderNode.add(new DefaultMutableTreeNode(session));
+            }
+        }
+
+        treeModel.reload();
+
+        // 展开全部节点
+        for (int i = 0; i < sessionTree.getRowCount(); i++) {
+            sessionTree.expandRow(i);
+        }
+    }
+
+    private static String getSessionDisplayName(SessionConfig session) {
+        if (session == null) return "";
+        return session.getName() != null && !session.getName().isEmpty() ? session.getName() : session.getHost();
+    }
+
+    private void showSessionContextMenu(Component invoker, SessionConfig session, int x, int y) {
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem connectItem = new JMenuItem("⚡ 连接会话");
+        connectItem.setFont(connectItem.getFont().deriveFont(Font.BOLD));
+        connectItem.addActionListener(e -> EventBusManager.post(new OpenSessionEvent(session)));
+        menu.add(connectItem);
+
+        JMenuItem editItem = new JMenuItem("✏ 编辑会话");
+        editItem.addActionListener(e -> EventBusManager.post(new EditSessionEvent(session)));
+        menu.add(editItem);
+
+        JMenuItem duplicateItem = new JMenuItem("📋 复制会话");
+        duplicateItem.addActionListener(e -> {
+            SessionConfig dup = new SessionConfig();
+            dup.setName(session.getName() + "_Copy");
+            dup.setHost(session.getHost());
+            dup.setPort(session.getPort());
+            dup.setUsername(session.getUsername());
+            dup.setPassword(session.getPassword());
+            dup.setPrivateKeyPath(session.getPrivateKeyPath());
+            dup.setFolderName(session.getFolderName());
+            
+            List<SessionConfig> list = SessionManager.loadSessions();
+            list.add(dup);
+            SessionManager.saveSessions(list);
+            refreshTree();
+        });
+        menu.add(duplicateItem);
+
+        menu.addSeparator();
+
+        JMenuItem deleteItem = new JMenuItem("🗑 删除会话");
+        deleteItem.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(mainWindow, 
+                "确定要删除会话 [" + getSessionDisplayName(session) + "] 吗？", "删除确认", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                List<SessionConfig> list = SessionManager.loadSessions();
+                list.removeIf(s -> s.getId().equals(session.getId()));
+                SessionManager.saveSessions(list);
+                refreshTree();
+            }
+        });
+        menu.add(deleteItem);
+
+        menu.show(invoker, x, y);
+    }
+
+    private void showFolderTreeContextMenu(Component invoker, String folderName, int x, int y) {
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem newSessionItem = new JMenuItem("+ 在此新建会话");
+        newSessionItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
+        menu.add(newSessionItem);
+
+        menu.show(invoker, x, y);
+    }
+
+    private static class SessionTreeCellRenderer extends DefaultTreeCellRenderer {
+        @Override
+        public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel,
+                                                      boolean expanded, boolean leaf, int row, boolean hasFocus) {
+            super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+
+            if (value instanceof DefaultMutableTreeNode node) {
+                Object obj = node.getUserObject();
+                if (obj instanceof SessionConfig session) {
+                    setText(getSessionDisplayName(session));
+                    setIcon(UIManager.getIcon("FileView.fileIcon"));
+                } else if (obj instanceof String str) {
+                    setText("∨ " + str);
+                    setIcon(UIManager.getIcon("FileView.directoryIcon"));
+                }
+            }
+            return this;
+        }
+    }
+}

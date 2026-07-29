@@ -1,42 +1,91 @@
 package com.jgl.fxshell.core.progress;
 
-import javafx.application.Platform;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
+/**
+ * 进度管理器，用于管理后台长时间运行任务的进度。
+ */
 public class ProgressManager {
+    private static final Logger log = LoggerFactory.getLogger(ProgressManager.class);
+    
     private static final ProgressManager INSTANCE = new ProgressManager();
-    private final ObservableList<ProgressTask> activeTasks = FXCollections.observableArrayList();
-    private final ScheduledExecutorService cleanupExecutor = Executors.newSingleThreadScheduledExecutor();
+    
+    private final ConcurrentMap<String, ProgressTask> tasks = new ConcurrentHashMap<>();
+    private final List<ProgressListener> listeners = new ArrayList<>();
 
-    private ProgressManager() {
-    }
+    private ProgressManager() {}
 
     public static ProgressManager getInstance() {
         return INSTANCE;
     }
 
-    public ObservableList<ProgressTask> getActiveTasks() {
-        return activeTasks;
+    /**
+     * 注册进度任务
+     */
+    public void registerTask(ProgressTask task) {
+        tasks.put(task.getDescription(), task);
+        notifyTaskAdded(task);
     }
 
-    public void registerTask(ProgressTask task) {
-        Platform.runLater(() -> activeTasks.add(0, task));
-        
-        // Listen to status changes to auto-remove completed/failed/cancelled tasks after a delay
-        task.statusProperty().addListener((obs, oldStatus, newStatus) -> {
-            if (newStatus == ProgressTask.TaskStatus.DONE || 
-                newStatus == ProgressTask.TaskStatus.FAILED || 
-                newStatus == ProgressTask.TaskStatus.CANCELLED) {
-                // Schedule removal after 5 seconds to let the user see the final state
-                cleanupExecutor.schedule(() -> {
-                    Platform.runLater(() -> activeTasks.remove(task));
-                }, 5, TimeUnit.SECONDS);
-            }
-        });
+    /**
+     * 注销进度任务
+     */
+    public void unregisterTask(ProgressTask task) {
+        tasks.remove(task.getDescription());
+        notifyTaskRemoved(task);
+    }
+
+    /**
+     * 获取所有任务
+     */
+    public List<ProgressTask> getAllTasks() {
+        return new ArrayList<>(tasks.values());
+    }
+
+    /**
+     * 获取任务
+     */
+    public ProgressTask getTask(String description) {
+        return tasks.get(description);
+    }
+
+    /**
+     * 添加进度监听器
+     */
+    public void addListener(ProgressListener listener) {
+        listeners.add(listener);
+    }
+
+    /**
+     * 移除进度监听器
+     */
+    public void removeListener(ProgressListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyTaskAdded(ProgressTask task) {
+        for (ProgressListener listener : listeners) {
+            listener.onTaskAdded(task);
+        }
+    }
+
+    private void notifyTaskRemoved(ProgressTask task) {
+        for (ProgressListener listener : listeners) {
+            listener.onTaskRemoved(task);
+        }
+    }
+
+    /**
+     * 进度监听器接口
+     */
+    public interface ProgressListener {
+        void onTaskAdded(ProgressTask task);
+        void onTaskRemoved(ProgressTask task);
     }
 }

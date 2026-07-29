@@ -1,0 +1,624 @@
+package com.jgl.fxshell.ui;
+
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.config.I18nKeys;
+import com.jgl.fxshell.config.SessionConfig;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.*;
+import com.jgl.fxshell.model.TerminalModel;
+import com.jgl.fxshell.model.TerminalTab;
+import com.jgl.fxshell.ssh.SshService;
+import com.jgl.fxshell.utils.I18nUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Swing 版本的终端区域控制器。
+ * 负责管理所有打开的 SSH 终端面板（Tabs）及其生命周期，并按照文件夹（Project）进行分组和切换显示。
+ * 对应原 JavaFX 的 TerminalAreaController。
+ */
+public class TerminalAreaController {
+    private static final Logger log = LoggerFactory.getLogger(TerminalAreaController.class);
+
+    // UI 组件
+    private final JPanel rootPanel;
+    private final JPanel welcomeView;
+    private final JTabbedPane terminalTabbedPane;
+    private final JPanel terminalContentArea;
+    private final JPanel terminalAreaView;
+    private final JScrollPane customTabScrollPane;
+    private final JPanel customTabContainer;
+    private final JPanel terminalBottomBar;
+    private final JTextField commandInputField;
+    private final JButton historyBtn;
+    private final JButton optionsBtn;
+    private final JButton reconnectBtn;
+    private final JButton searchBtn;
+    private final JButton toggleBottomBarBtn;
+
+    // 搜索覆盖层
+    private final JPanel searchOverlay;
+    private final JTextField searchField;
+    private final JLabel searchResultLabel;
+    private final JToggleButton searchMatchCaseBtn;
+    private final JButton searchPrevBtn;
+    private final JButton searchNextBtn;
+    private final JButton searchCloseBtn;
+
+    // 历史覆盖层
+    private final JPanel historyOverlay;
+    private final JList<String> historyListView;
+    private final JButton clearHistoryBtn;
+    private final JTextField historySearchField;
+
+    // 文件夹标签栏（左侧）
+    private final JTabbedPane folderTabbedPane;
+    private final Map<String, JList<String>> folderSessionLists = new HashMap<>();
+
+    // 底部栏显示状态
+    private boolean bottomBarVisible = true;
+    private boolean searchOverlayVisible = false;
+    private boolean historyOverlayVisible = false;
+
+    // 命令历史
+    private final List<String> commandHistory = new ArrayList<>();
+    private int historyIndex = -1;
+    private boolean clearAfterSend = true;
+
+    // 核心组件
+    private final TerminalModel model;
+    private final TerminalSessionManager sessionManager;
+    private MainWindow mainWindow;
+
+    public TerminalAreaController(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
+        this.model = new TerminalModel();
+        
+        // 初始化 UI 组件
+        this.rootPanel = new JPanel(new BorderLayout());
+        this.welcomeView = createWelcomeView();
+        this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP);
+        this.terminalContentArea = new JPanel(new BorderLayout());
+        this.terminalAreaView = new JPanel(new BorderLayout());
+        this.customTabScrollPane = new JScrollPane();
+        this.customTabContainer = new JPanel();
+        this.terminalBottomBar = new JPanel(new BorderLayout());
+        this.commandInputField = new JTextField();
+        this.historyBtn = new JButton();
+        this.optionsBtn = new JButton();
+        this.reconnectBtn = new JButton();
+        this.searchBtn = new JButton();
+        this.toggleBottomBarBtn = new JButton();
+        
+        this.sessionManager = new TerminalSessionManager(model, terminalTabbedPane, mainWindow);
+
+        this.searchOverlay = new JPanel(new BorderLayout());
+        this.searchField = new JTextField();
+        this.searchResultLabel = new JLabel();
+        this.searchMatchCaseBtn = new JToggleButton();
+        this.searchPrevBtn = new JButton();
+        this.searchNextBtn = new JButton();
+        this.searchCloseBtn = new JButton();
+
+        this.historyOverlay = new JPanel(new BorderLayout());
+        this.historyListView = new JList<>();
+        this.clearHistoryBtn = new JButton();
+        this.historySearchField = new JTextField();
+
+        this.folderTabbedPane = new JTabbedPane(JTabbedPane.LEFT);
+
+        initializeComponents();
+        initializeLayout();
+        initializeEventHandlers();
+        subscribeEvents();
+        
+        // 初始显示欢迎视图
+        showWelcomeView();
+    }
+
+    private void initializeComponents() {
+        // 终端标签页设置
+        terminalTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+        terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
+
+        // 文件夹标签栏设置
+        folderTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+        folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
+
+        // 底部命令栏
+        commandInputField.putClientProperty("JTextField.placeholderText", I18nUtils.getString("index.bottomBar.placeholder"));
+        historyBtn.setText(I18nUtils.getString("index.bottomBar.history"));
+        optionsBtn.setText(I18nUtils.getString("index.bottomBar.options"));
+        reconnectBtn.setText(I18nUtils.getString("index.bottomBar.reconnect"));
+        searchBtn.setText(I18nUtils.getString("index.bottomBar.search"));
+        toggleBottomBarBtn.setText("▼");
+
+        // 搜索覆盖层
+        searchOverlay.setVisible(false);
+        searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString("index.search.placeholder"));
+        searchMatchCaseBtn.setText(I18nUtils.getString("index.search.matchCase"));
+        searchPrevBtn.setText(I18nUtils.getString("index.search.prev"));
+        searchNextBtn.setText(I18nUtils.getString("index.search.next"));
+        searchCloseBtn.setText(I18nUtils.getString("index.search.close"));
+
+        // 历史覆盖层
+        historyOverlay.setVisible(false);
+        historyListView.setModel(new DefaultListModel<>());
+        clearHistoryBtn.setText(I18nUtils.getString("index.history.clear"));
+        historySearchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString("index.history.search"));
+
+        // 默认文件夹
+        addDefaultFolder();
+    }
+
+    private void initializeLayout() {
+        // 终端内容区域
+        terminalContentArea.add(terminalTabbedPane, BorderLayout.CENTER);
+        
+        // 终端区域视图（包含底部栏）
+        terminalAreaView.add(terminalContentArea, BorderLayout.CENTER);
+        terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
+        
+        // 底部栏布局
+        JPanel bottomBarLeft = new JPanel(new BorderLayout());
+        bottomBarLeft.add(commandInputField, BorderLayout.CENTER);
+        
+        JPanel bottomBarRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        bottomBarRight.add(historyBtn);
+        bottomBarRight.add(optionsBtn);
+        bottomBarRight.add(reconnectBtn);
+        bottomBarRight.add(searchBtn);
+        bottomBarRight.add(toggleBottomBarBtn);
+        
+        terminalBottomBar.add(bottomBarLeft, BorderLayout.CENTER);
+        terminalBottomBar.add(bottomBarRight, BorderLayout.EAST);
+        terminalBottomBar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createEmptyBorder(4, 8, 4, 8)
+        ));
+
+        // 搜索覆盖层布局
+        JPanel searchTop = new JPanel(new BorderLayout());
+        searchTop.add(searchField, BorderLayout.CENTER);
+        JPanel searchTopRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        searchTopRight.add(searchMatchCaseBtn);
+        searchTopRight.add(searchPrevBtn);
+        searchTopRight.add(searchNextBtn);
+        searchTopRight.add(searchCloseBtn);
+        searchTop.add(searchTopRight, BorderLayout.EAST);
+        searchOverlay.add(searchTop, BorderLayout.NORTH);
+        searchOverlay.add(searchResultLabel, BorderLayout.CENTER);
+        searchOverlay.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createEmptyBorder(4, 8, 4, 8)
+        ));
+
+        // 历史覆盖层布局
+        JPanel historyTop = new JPanel(new BorderLayout());
+        historyTop.add(historySearchField, BorderLayout.CENTER);
+        historyTop.add(clearHistoryBtn, BorderLayout.EAST);
+        historyOverlay.add(historyTop, BorderLayout.NORTH);
+        historyOverlay.add(new JScrollPane(historyListView), BorderLayout.CENTER);
+        historyOverlay.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createEmptyBorder(4, 8, 4, 8)
+        ));
+
+        // 根面板布局：使用 CardLayout 在欢迎视图和终端视图之间切换
+        CardLayout cardLayout = new CardLayout();
+        rootPanel.setLayout(cardLayout);
+        rootPanel.add(welcomeView, "welcome");
+        rootPanel.add(terminalAreaView, "terminal");
+    }
+
+    private JPanel createWelcomeView() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(UIManager.getColor("Panel.background"));
+        
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridwidth = GridBagConstraints.REMAINDER;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(10, 20, 10, 20);
+        
+        JLabel titleLabel = new JLabel(I18nUtils.getString("index.welcome.title"));
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 24f));
+        panel.add(titleLabel, gbc);
+        
+        JLabel descLabel = new JLabel(I18nUtils.getString("index.welcome.desc"));
+        descLabel.setFont(descLabel.getFont().deriveFont(14f));
+        descLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        panel.add(descLabel, gbc);
+        
+        gbc.insets = new Insets(30, 20, 10, 20);
+        JButton newSessionBtn = new JButton(I18nUtils.getString("index.dialog.title"));
+        newSessionBtn.setPreferredSize(new Dimension(200, 40));
+        newSessionBtn.addActionListener(e -> showNewSessionDialog());
+        panel.add(newSessionBtn, gbc);
+        
+        return panel;
+    }
+
+    private void addDefaultFolder() {
+        String defaultFolder = AppConstants.DEFAULT_FOLDER;
+        JPanel folderPanel = createFolderPanel(defaultFolder);
+        folderTabbedPane.addTab(I18nUtils.getString("index.folder.default"), folderPanel);
+        folderSessionLists.put(defaultFolder, (JList<String>) ((JScrollPane) ((BorderLayout) folderPanel.getLayout()).getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
+    }
+
+    private JPanel createFolderPanel(String folderName) {
+        JPanel panel = new JPanel(new BorderLayout());
+        
+        JLabel folderLabel = new JLabel("  " + folderName);
+        folderLabel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        panel.add(folderLabel, BorderLayout.NORTH);
+        
+        DefaultListModel<String> listModel = new DefaultListModel<>();
+        JList<String> sessionList = new JList<>(listModel);
+        sessionList.setCellRenderer(new SessionListCellRenderer());
+        sessionList.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    int index = sessionList.locationToIndex(e.getPoint());
+                    if (index >= 0) {
+                        String sessionName = sessionList.getModel().getElementAt(index);
+                        // 双击打开会话
+                        openSessionByName(sessionName);
+                    }
+                }
+            }
+        });
+        
+        panel.add(new JScrollPane(sessionList), BorderLayout.CENTER);
+        
+        // 底部按钮
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        buttonPanel.add(new JButton("+"));
+        buttonPanel.add(new JButton("🔍"));
+        buttonPanel.add(new JButton("⚙"));
+        panel.add(buttonPanel, BorderLayout.SOUTH);
+        
+        return panel;
+    }
+
+    private void initializeEventHandlers() {
+        // 命令输入框回车发送
+        commandInputField.addActionListener(e -> {
+            String cmd = commandInputField.getText().trim();
+            if (!cmd.isEmpty()) {
+                sessionManager.sendCommandToCurrent(cmd);
+                addToHistory(cmd);
+                if (clearAfterSend) {
+                    commandInputField.setText("");
+                }
+            }
+        });
+
+        // 历史按钮
+        historyBtn.addActionListener(e -> toggleHistoryOverlay());
+
+        // 搜索按钮
+        searchBtn.addActionListener(e -> toggleSearchOverlay());
+
+        // 重连按钮
+        reconnectBtn.addActionListener(e -> reconnectCurrentSession());
+
+        // 选项按钮
+        optionsBtn.addActionListener(e -> showTerminalOptions());
+
+        // 切换底部栏
+        toggleBottomBarBtn.addActionListener(e -> toggleBottomBar());
+
+        // 搜索关闭
+        searchCloseBtn.addActionListener(e -> hideSearchOverlay());
+
+        // 搜索字段变化
+        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { performSearch(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { performSearch(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { performSearch(); }
+        });
+
+        // 搜索导航
+        searchPrevBtn.addActionListener(e -> navigateSearch(-1));
+        searchNextBtn.addActionListener(e -> navigateSearch(1));
+
+        // 历史清除
+        clearHistoryBtn.addActionListener(e -> clearHistory());
+
+        // 历史搜索过滤
+        historySearchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { filterHistory(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { filterHistory(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { filterHistory(); }
+        });
+
+        // 历史双击发送
+        historyListView.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    String selected = historyListView.getSelectedValue();
+                    if (selected != null) {
+                        commandInputField.setText(selected);
+                        hideHistoryOverlay();
+                    }
+                }
+            }
+        });
+
+        // 快捷键绑定
+        setupKeyBindings();
+    }
+
+    private void setupKeyBindings() {
+        // Ctrl+F 打开搜索
+        commandInputField.getInputMap(JComponent.WHEN_FOCUSED).put(
+            KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK), "openSearch");
+        commandInputField.getActionMap().put("openSearch", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { toggleSearchOverlay(); }
+        });
+
+        // ESC 关闭覆盖层
+        KeyStroke esc = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+        for (JComponent comp : new JComponent[]{commandInputField, searchField, historySearchField}) {
+            comp.getInputMap(JComponent.WHEN_FOCUSED).put(esc, "closeOverlay");
+            comp.getActionMap().put("closeOverlay", new AbstractAction() {
+                @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                    hideSearchOverlay();
+                    hideHistoryOverlay();
+                }
+            });
+        }
+    }
+
+    private String currentFolder = AppConstants.DEFAULT_FOLDER;
+
+    private void subscribeEvents() {
+        EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
+        EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
+        EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
+        EventBusManager.subscribe(OpenDetailedSystemInfoEvent.class, this::onOpenDetailedSystemInfo);
+        EventBusManager.subscribe(SendCommandEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
+                    sessionManager.sendCommandToAll(event.getCommand());
+                } else {
+                    sessionManager.sendCommandToCurrent(event.getCommand());
+                }
+            });
+        });
+    }
+
+    // --- 公共方法 ---
+
+    public String getCurrentFolder() {
+        return currentFolder;
+    }
+
+    public void switchFolder(String folderName) {
+        this.currentFolder = folderName;
+    }
+
+    public JPanel getRootPanel() {
+        return rootPanel;
+    }
+
+    public JTabbedPane getTerminalTabbedPane() {
+        return terminalTabbedPane;
+    }
+
+    public JTabbedPane getFolderTabbedPane() {
+        return folderTabbedPane;
+    }
+
+    public TerminalSessionManager getSessionManager() {
+        return sessionManager;
+    }
+
+    public TerminalModel getModel() {
+        return model;
+    }
+
+    public void showWelcomeView() {
+        CardLayout cl = (CardLayout) rootPanel.getLayout();
+        cl.show(rootPanel, "welcome");
+    }
+
+    public void showTerminalView() {
+        CardLayout cl = (CardLayout) rootPanel.getLayout();
+        cl.show(rootPanel, "terminal");
+    }
+
+    public void showNewSessionDialog() {
+        EventBusManager.post(new OpenNewSessionDialogEvent());
+    }
+
+    // --- 事件处理 ---
+
+    private void onOpenSession(OpenSessionEvent event) {
+        showTerminalView();
+        sessionManager.openTerminalTab(event.getSessionConfig());
+    }
+
+    private void onShowExplorerView(ShowExplorerViewEvent event) {
+        // TODO: 显示 SFTP 文件浏览器
+        log.info("Show explorer view: {}", event.getViewType());
+    }
+
+    private void onMountSftp(MountSftpEvent event) {
+        // TODO: 挂载 SFTP
+        log.info("Mount SFTP for SSH service");
+    }
+
+    private void onOpenDetailedSystemInfo(OpenDetailedSystemInfoEvent event) {
+        // TODO: 打开系统信息详情
+        log.info("Open detailed system info for: {}", event.getIp());
+    }
+
+    private void onTabSelectionChanged() {
+        int index = terminalTabbedPane.getSelectedIndex();
+        if (index >= 0) {
+            Component comp = terminalTabbedPane.getComponentAt(index);
+            if (comp instanceof SwingTerminalPanel) {
+                ((SwingTerminalPanel) comp).requestFocusInTerminal();
+            }
+        }
+    }
+
+    private void onFolderTabSelectionChanged() {
+        int index = folderTabbedPane.getSelectedIndex();
+        if (index >= 0) {
+            String folderName = folderTabbedPane.getTitleAt(index);
+            sessionManager.switchFolder(folderName);
+        }
+    }
+
+    // --- 底部栏功能 ---
+
+    private void toggleBottomBar() {
+        bottomBarVisible = !bottomBarVisible;
+        terminalBottomBar.setVisible(bottomBarVisible);
+        toggleBottomBarBtn.setText(bottomBarVisible ? "▼" : "▲");
+        terminalAreaView.revalidate();
+        terminalAreaView.repaint();
+    }
+
+    private void toggleSearchOverlay() {
+        searchOverlayVisible = !searchOverlayVisible;
+        searchOverlay.setVisible(searchOverlayVisible);
+        if (searchOverlayVisible) {
+            searchField.requestFocus();
+            searchField.selectAll();
+        }
+        terminalContentArea.revalidate();
+        terminalContentArea.repaint();
+    }
+
+    private void hideSearchOverlay() {
+        if (searchOverlayVisible) {
+            searchOverlayVisible = false;
+            searchOverlay.setVisible(false);
+            searchField.setText("");
+            terminalContentArea.revalidate();
+            terminalContentArea.repaint();
+        }
+    }
+
+    private void toggleHistoryOverlay() {
+        historyOverlayVisible = !historyOverlayVisible;
+        historyOverlay.setVisible(historyOverlayVisible);
+        if (historyOverlayVisible) {
+            historySearchField.requestFocus();
+        }
+        terminalContentArea.revalidate();
+        terminalContentArea.repaint();
+    }
+
+    private void hideHistoryOverlay() {
+        if (historyOverlayVisible) {
+            historyOverlayVisible = false;
+            historyOverlay.setVisible(false);
+            terminalContentArea.revalidate();
+            terminalContentArea.repaint();
+        }
+    }
+
+    private void performSearch() {
+        // TODO: 实现终端内容搜索
+        String query = searchField.getText();
+        boolean matchCase = searchMatchCaseBtn.isSelected();
+        log.debug("Search: {} (matchCase={})", query, matchCase);
+    }
+
+    private void navigateSearch(int direction) {
+        // TODO: 实现搜索导航
+    }
+
+    private void addToHistory(String cmd) {
+        if (cmd.isEmpty()) return;
+        // 避免重复
+        commandHistory.remove(cmd);
+        commandHistory.add(0, cmd);
+        if (commandHistory.size() > 1000) {
+            commandHistory.remove(commandHistory.size() - 1);
+        }
+        historyIndex = -1;
+        updateHistoryList();
+    }
+
+    private void updateHistoryList() {
+        DefaultListModel<String> model = (DefaultListModel<String>) historyListView.getModel();
+        model.clear();
+        for (String cmd : commandHistory) {
+            model.addElement(cmd);
+        }
+    }
+
+    private void filterHistory() {
+        String filter = historySearchField.getText().toLowerCase();
+        DefaultListModel<String> model = (DefaultListModel<String>) historyListView.getModel();
+        model.clear();
+        for (String cmd : commandHistory) {
+            if (filter.isEmpty() || cmd.toLowerCase().contains(filter)) {
+                model.addElement(cmd);
+            }
+        }
+    }
+
+    private void clearHistory() {
+        commandHistory.clear();
+        updateHistoryList();
+    }
+
+    private void reconnectCurrentSession() {
+        SwingTerminalPanel panel = sessionManager.getCurrentTerminalPanel();
+        if (panel != null && panel.getSessionConfig() != null) {
+            SessionConfig config = panel.getSessionConfig();
+            if (config.getHost() != null && !config.getHost().isEmpty()) {
+                // 关闭当前标签页并重新打开
+                int index = terminalTabbedPane.getSelectedIndex();
+                if (index >= 0) {
+                    sessionManager.closeTab(index);
+                }
+                sessionManager.openTerminalTab(config);
+            }
+        }
+    }
+
+    private void showTerminalOptions() {
+        // TODO: 显示终端选项菜单
+        JPopupMenu popup = new JPopupMenu();
+        popup.add(new JMenuItem("清屏")).addActionListener(e -> {
+            SwingTerminalPanel panel = sessionManager.getCurrentTerminalPanel();
+            if (panel != null) {
+                panel.getTerminalPanel().clearBuffer();
+            }
+        });
+        popup.add(new JMenuItem("重置终端")).addActionListener(e -> reconnectCurrentSession());
+        popup.show(optionsBtn, 0, optionsBtn.getHeight());
+    }
+
+    private void openSessionByName(String sessionName) {
+        // TODO: 根据名称查找配置并打开
+        log.info("Open session by name: {}", sessionName);
+    }
+
+    // --- 会话列表渲染器 ---
+    private static class SessionListCellRenderer extends DefaultListCellRenderer {
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+            JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+            label.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+            return label;
+        }
+    }
+}

@@ -1,108 +1,85 @@
 package com.jgl.fxshell.model;
 
-import javafx.beans.property.*;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
+import java.util.ArrayList;
+import java.util.List;
 
+/**
+ * 命令编辑器模型，用于管理命令分类、当前选中的分类/命令、发送目标等状态。
+ */
 public class CommandEditorModel {
-    private final ObservableList<CommandCategory> categories = FXCollections.observableArrayList();
-    private final ObjectProperty<CommandCategory> currentCategory = new SimpleObjectProperty<>();
-    private final ObjectProperty<CommandItem> currentCommand = new SimpleObjectProperty<>();
-    private final BooleanProperty isManualMode = new SimpleBooleanProperty(false);
-    private final StringProperty currentSendTarget = new SimpleStringProperty();
-    private final BooleanProperty clearAfterSend = new SimpleBooleanProperty(true);
-    private final BooleanProperty addCR = new SimpleBooleanProperty(true);
-    private final StringProperty searchQuery = new SimpleStringProperty("");
+    private final List<CommandCategory> categories = new ArrayList<>();
+    private CommandCategory currentCategory;
+    private CommandItem currentCommand;
+    private boolean manualMode = false;
+    private String currentSendTarget = "";
+    private boolean clearAfterSend = true;
+    private boolean addCR = true;
+    private String searchQuery = "";
 
-    public ObservableList<CommandCategory> getCategories() {
+    public List<CommandCategory> getCategories() {
         return categories;
     }
 
-    public void setCategories(java.util.List<CommandCategory> newCategories) {
-        categories.setAll(newCategories);
-    }
-
-    public ObjectProperty<CommandCategory> currentCategoryProperty() {
-        return currentCategory;
+    public void setCategories(List<CommandCategory> newCategories) {
+        categories.clear();
+        if (newCategories != null) {
+            categories.addAll(newCategories);
+        }
     }
 
     public CommandCategory getCurrentCategory() {
-        return currentCategory.get();
+        return currentCategory;
     }
 
     public void setCurrentCategory(CommandCategory category) {
-        this.currentCategory.set(category);
-    }
-
-    public ObjectProperty<CommandItem> currentCommandProperty() {
-        return currentCommand;
+        this.currentCategory = category;
     }
 
     public CommandItem getCurrentCommand() {
-        return currentCommand.get();
+        return currentCommand;
     }
 
     public void setCurrentCommand(CommandItem command) {
-        this.currentCommand.set(command);
-    }
-
-    public BooleanProperty isManualModeProperty() {
-        return isManualMode;
+        this.currentCommand = command;
     }
 
     public boolean isManualMode() {
-        return isManualMode.get();
+        return manualMode;
     }
 
     public void setManualMode(boolean manualMode) {
-        this.isManualMode.set(manualMode);
-    }
-
-    public StringProperty currentSendTargetProperty() {
-        return currentSendTarget;
+        this.manualMode = manualMode;
     }
 
     public String getCurrentSendTarget() {
-        return currentSendTarget.get();
+        return currentSendTarget;
     }
 
     public void setCurrentSendTarget(String sendTarget) {
-        this.currentSendTarget.set(sendTarget);
-    }
-
-    public BooleanProperty clearAfterSendProperty() {
-        return clearAfterSend;
+        this.currentSendTarget = sendTarget;
     }
 
     public boolean isClearAfterSend() {
-        return clearAfterSend.get();
+        return clearAfterSend;
     }
 
     public void setClearAfterSend(boolean clear) {
-        this.clearAfterSend.set(clear);
-    }
-
-    public BooleanProperty addCRProperty() {
-        return addCR;
+        this.clearAfterSend = clear;
     }
 
     public boolean isAddCR() {
-        return addCR.get();
+        return addCR;
     }
 
     public void setAddCR(boolean addCR) {
-        this.addCR.set(addCR);
-    }
-
-    public StringProperty searchQueryProperty() {
-        return searchQuery;
+        this.addCR = addCR;
     }
 
     public String getSearchQuery() {
-        return searchQuery.get();
+        return searchQuery;
     }
 
-    public void setSearchQuery(String query) {
-        this.searchQuery.set(query);
+    public void setSearchQuery(String searchQuery) {
+        this.searchQuery = searchQuery;
     }
 }

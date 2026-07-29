@@ -1,10 +1,10 @@
 package com.jgl.fxshell.core;
 
 import com.google.inject.Singleton;
-import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.*;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -19,7 +19,7 @@ public class EventBusManager {
 
     // 线程模式枚举
     public enum ThreadMode {
-        MAIN,       // 强制在 JavaFX UI 线程执行
+        MAIN,       // 强制在 Swing UI 线程执行
         BACKGROUND  // 在发布者的原线程执行
     }
 
@@ -91,10 +91,10 @@ public class EventBusManager {
         };
 
         if (subscription.threadMode == ThreadMode.MAIN) {
-            if (Platform.isFxApplicationThread()) {
+            if (SwingUtilities.isEventDispatchThread()) {
                 task.run();
             } else {
-                Platform.runLater(task);
+                SwingUtilities.invokeLater(task);
             }
         } else {
             task.run();

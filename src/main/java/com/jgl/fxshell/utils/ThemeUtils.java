@@ -1,31 +1,28 @@
 package com.jgl.fxshell.utils;
 
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.FlatLaf;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.core.AppContext;
 import com.jgl.fxshell.ui.MacThemeHelper;
+import com.jgl.fxshell.ui.SwingTerminalPanel;
 import com.jgl.fxshell.ui.theme.ThemeExtensionPoint;
-import javafx.scene.Scene;
-import javafx.scene.control.DialogPane;
 
-import java.net.URL;
+import javax.swing.*;
+import java.awt.*;
 import java.util.List;
 import java.util.Set;
 import java.util.HashSet;
 
 /**
- * 主题工具类，用于统一向 Scene 或 DialogPane 注入基础样式和当前选中的主题样式。
+ * 主题工具类，用于统一应用 FlatLaf 主题。
  */
 public class ThemeUtils {
 
-    private static final Set<String> appliedThemeStylesheets = new HashSet<>();
     private static String currentThemeOverride = null;
-
-    private static final String[] BASE_CSS_FILES = {
-        "base.css", "layout.css", "tabs.css", "sidebar.css", 
-        "components.css", "sftp.css", "notifications.css", "system-info.css"
-    };
 
     /**
      * 计算当前生效的主题 ID (考虑跟随电脑系统的主题设置)。
@@ -42,185 +39,38 @@ public class ThemeUtils {
     }
 
     /**
-     * 为指定的 Scene 应用全局基础 CSS 以及当前选中的主题 CSS。
+     * 初始化 FlatLaf Look and Feel。
      */
-    public static void applyCurrentTheme(Scene scene) {
-        if (scene == null) return;
-        
-        for (String file : BASE_CSS_FILES) {
-            URL cssUrl = ThemeUtils.class.getResource("/css/" + file);
-            if (cssUrl != null && !scene.getStylesheets().contains(cssUrl.toExternalForm())) {
-                scene.getStylesheets().add(cssUrl.toExternalForm());
-            }
-        }
-        
-        applyThemeExtension(scene.getStylesheets());
-        
-        // 防止深色主题下弹窗瞬间白屏闪烁
-        if (AppConstants.THEME_DARK.equalsIgnoreCase(getEffectiveTheme())) {
-            scene.setFill(javafx.scene.paint.Color.web("#2b2d30"));
+    public static void initLookAndFeel() {
+        String theme = getEffectiveTheme();
+        if (AppConstants.THEME_DARK.equalsIgnoreCase(theme)) {
+            FlatDarkLaf.setup();
         } else {
-            scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
+            FlatLightLaf.setup();
         }
+        // 启用 FlatLaf 的 UI 缩放支持
+        FlatLaf.setUseNativeWindowDecorations(true);
     }
 
     /**
-     * 为指定的 DialogPane 应用全局基础 CSS 以及当前选中的主题 CSS。
-     */
-    public static void applyCurrentTheme(DialogPane dialogPane) {
-        if (dialogPane == null) return;
-        
-        for (String file : BASE_CSS_FILES) {
-            URL cssUrl = ThemeUtils.class.getResource("/css/" + file);
-            if (cssUrl != null && !dialogPane.getStylesheets().contains(cssUrl.toExternalForm())) {
-                dialogPane.getStylesheets().add(cssUrl.toExternalForm());
-            }
-        }
-        
-        applyThemeExtension(dialogPane.getStylesheets());
-    }
-
-    /**
-     * 为指定的 Dialog (Alert/TextInputDialog/ChoiceDialog等) 应用全局基础 CSS 以及当前选中的主题 CSS。
-     */
-    public static void applyCurrentTheme(javafx.scene.control.Dialog<?> dialog) {
-        if (dialog == null) return;
-        
-        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
-            try {
-                if (dialog.getOwner() == null) {
-                    dialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
-                }
-            } catch (Exception ignored) {}
-        }
-
-        DialogPane dialogPane = dialog.getDialogPane();
-        if (dialogPane != null) {
-            applyCurrentTheme(dialogPane);
-        }
-        
-        dialog.setOnShowing(e -> {
-            if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
-                applyCurrentTheme(dialog.getDialogPane().getScene());
-            }
-        });
-    }
-
-    private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets) {
-        applyThemeExtension(stylesheets, getEffectiveTheme());
-    }
-
-    private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets, String effectiveTheme) {
-        // 内置暗色主题支持
-        URL darkCssUrl = ThemeUtils.class.getResource("/css/dark.css");
-        if (darkCssUrl != null) {
-            String darkUrlStr = darkCssUrl.toExternalForm();
-            if (AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme)) {
-                if (!stylesheets.contains(darkUrlStr)) {
-                    stylesheets.add(darkUrlStr);
-                }
-                appliedThemeStylesheets.add(darkUrlStr);
-            } else {
-                stylesheets.remove(darkUrlStr);
-            }
-        }
-
-        // 插件主题扩展
-        if (AppContext.getPluginManager() == null) return;
-        List<ThemeExtensionPoint> themes = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
-        for (ThemeExtensionPoint theme : themes) {
-            if (theme.getThemeId().equalsIgnoreCase(effectiveTheme)) {
-                URL themeUrl = theme.getStylesheetUrl();
-                if (themeUrl != null) {
-                    String urlStr = themeUrl.toExternalForm();
-                    if (!stylesheets.contains(urlStr)) {
-                        stylesheets.add(urlStr);
-                    }
-                    appliedThemeStylesheets.add(urlStr);
-                }
-                break;
-            }
-        }
-    }
-
-    /**
-     * 为指定的 Dialog (Alert/TextInputDialog/ChoiceDialog等) 应用指定的主题 CSS，而不是全局生效的主题。
-     */
-    public static void applySpecificTheme(javafx.scene.control.Dialog<?> dialog, String themeId) {
-        if (dialog == null) return;
-        
-        if (com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage() != null) {
-            try {
-                if (dialog.getOwner() == null) {
-                    dialog.initOwner(com.jgl.fxshell.MobaxtermFXApplication.getPrimaryStage());
-                }
-            } catch (Exception ignored) {}
-        }
-
-        DialogPane dialogPane = dialog.getDialogPane();
-        if (dialogPane != null) {
-            applyThemeExtension(dialogPane.getStylesheets(), themeId);
-        }
-        
-        dialog.setOnShowing(e -> {
-            if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
-                javafx.scene.Scene scene = dialog.getDialogPane().getScene();
-                applyThemeExtension(scene.getStylesheets(), themeId);
-                
-                if (AppConstants.THEME_DARK.equalsIgnoreCase(themeId)) {
-                    scene.setFill(javafx.scene.paint.Color.web("#2b2d30"));
-                } else {
-                    scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
-                }
-            }
-        });
-    }
-
-    /**
-     * 全局动态无缝切换主题，实时应用到当前所有打开的窗口。
+     * 全局动态切换主题，实时应用到当前所有打开的窗口。
      */
     public static void switchThemeGlobal(String targetThemeId) {
         currentThemeOverride = targetThemeId;
         String effectiveTheme = getEffectiveTheme();
-        
-        URL darkCssUrl = ThemeUtils.class.getResource("/css/dark.css");
-        String darkUrlStr = darkCssUrl != null ? darkCssUrl.toExternalForm() : null;
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
 
-        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
-            Scene scene = window.getScene();
-            if (scene != null) {
-                if (isDark) {
-                    if (darkUrlStr != null && !scene.getStylesheets().contains(darkUrlStr)) {
-                        scene.getStylesheets().add(darkUrlStr);
-                    }
-                } else {
-                    if (darkUrlStr != null) {
-                        scene.getStylesheets().remove(darkUrlStr);
-                    }
-                }
-                
-                // 插件主题处理
-                if (AppContext.getPluginManager() != null) {
-                    List<ThemeExtensionPoint> themePlugins = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
-                    for (ThemeExtensionPoint tp : themePlugins) {
-                        URL url = tp.getStylesheetUrl();
-                        if (url != null) {
-                            String urlStr = url.toExternalForm();
-                            if (tp.getThemeId().equalsIgnoreCase(effectiveTheme)) {
-                                if (!scene.getStylesheets().contains(urlStr)) {
-                                    scene.getStylesheets().add(urlStr);
-                                }
-                                appliedThemeStylesheets.add(urlStr);
-                            } else {
-                                scene.getStylesheets().remove(urlStr);
-                            }
-                        }
-                    }
-                }
-            }
+        if (isDark) {
+            FlatDarkLaf.setup();
+        } else {
+            FlatLightLaf.setup();
         }
-        
+
+        // 更新所有打开的窗口
+        for (Window window : Window.getWindows()) {
+            SwingUtilities.updateComponentTreeUI(window);
+        }
+
         // 动态无缝切换 macOS 原生标题栏外观
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
             AppConfig currentConfig = AppConfigManager.loadConfig();
@@ -231,42 +81,37 @@ public class ThemeUtils {
             }
         }
 
-        // 强制向所有注册在案的 JediTerminalWidget 统一广播主题更新通知
-        com.jgl.fxshell.ssh.JediTerminalWidget.updateAllThemes();
+        // 通知所有终端组件更新主题
+        SwingTerminalPanel.updateAllThemes();
 
-        // 递归遍历所有场景图，向已打开的 JediTerminalWidget 发送实时主题刷新通知
-        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
-            Scene scene = window.getScene();
-            if (scene != null && scene.getRoot() != null) {
-                notifyTerminalWidgets(scene.getRoot());
+        // 通知插件主题扩展
+        if (AppContext.getPluginManager() != null) {
+            List<ThemeExtensionPoint> themePlugins = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
+            for (ThemeExtensionPoint tp : themePlugins) {
+                // 插件主题扩展可以在这里处理
             }
         }
     }
 
-    private static void notifyTerminalWidgets(javafx.scene.Node node) {
-        if (node instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
-            ((com.jgl.fxshell.ssh.JediTerminalWidget) node).updateTheme();
+    /**
+     * 为指定的 Dialog 应用当前主题。
+     */
+    public static void applyCurrentTheme(JDialog dialog) {
+        if (dialog == null) return;
+        SwingUtilities.updateComponentTreeUI(dialog);
+    }
+
+    /**
+     * 为指定的 Dialog 应用指定的主题。
+     */
+    public static void applySpecificTheme(JDialog dialog, String themeId) {
+        if (dialog == null) return;
+        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(themeId);
+        if (isDark) {
+            FlatDarkLaf.setup();
+        } else {
+            FlatLightLaf.setup();
         }
-        if (node instanceof javafx.scene.control.TabPane) {
-            javafx.scene.control.TabPane tabPane = (javafx.scene.control.TabPane) node;
-            for (javafx.scene.control.Tab tab : tabPane.getTabs()) {
-                if (tab.getContent() != null) {
-                    notifyTerminalWidgets(tab.getContent());
-                }
-                Object nodeObj = tab.getProperties().get("contentNode");
-                if (nodeObj instanceof javafx.scene.Node) {
-                    notifyTerminalWidgets((javafx.scene.Node) nodeObj);
-                }
-                Object widget = tab.getProperties().get("terminalWidget");
-                if (widget instanceof com.jgl.fxshell.ssh.JediTerminalWidget) {
-                    ((com.jgl.fxshell.ssh.JediTerminalWidget) widget).updateTheme();
-                }
-            }
-        }
-        if (node instanceof javafx.scene.Parent) {
-            for (javafx.scene.Node child : ((javafx.scene.Parent) node).getChildrenUnmodifiable()) {
-                notifyTerminalWidgets(child);
-            }
-        }
+        SwingUtilities.updateComponentTreeUI(dialog);
     }
 }

@@ -1,0 +1,116 @@
+package com.jgl.fxshell.ui;
+
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.SendCommandEvent;
+
+import javax.swing.*;
+import java.awt.*;
+
+/**
+ * 底部命令编辑器面板 (CommandEditorPanel)
+ * 提供多行 Shell 脚本编辑、命令保存、指定发送目标（当前会话/全部会话）与一键批量发送功能
+ */
+public class CommandEditorPanel extends JPanel {
+    private final MainWindow mainWindow;
+    private final JTextArea commandTextArea;
+    private final JComboBox<String> targetComboBox;
+    private final JButton sendBtn;
+    private final JButton saveBtn;
+
+    public CommandEditorPanel(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
+        setLayout(new BorderLayout());
+        setOpaque(true);
+        setPreferredSize(new Dimension(0, 160));
+        setMinimumSize(new Dimension(0, 100));
+        setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createEmptyBorder(4, 8, 4, 8)
+        ));
+
+        // 顶栏：标题 + 折叠按钮
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.setOpaque(false);
+
+        JLabel titleLabel = new JLabel("命令编辑器");
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
+        topPanel.add(titleLabel, BorderLayout.WEST);
+
+        JButton foldBtn = new JButton("—");
+        foldBtn.setToolTipText("收起命令编辑器");
+        foldBtn.setFocusable(false);
+        foldBtn.setPreferredSize(new Dimension(20, 20));
+        foldBtn.addActionListener(e -> {
+            setVisible(false);
+            revalidate();
+        });
+        topPanel.add(foldBtn, BorderLayout.EAST);
+
+        add(topPanel, BorderLayout.NORTH);
+
+        // 中间：多行文本编辑器
+        commandTextArea = new JTextArea();
+        commandTextArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        commandTextArea.setLineWrap(true);
+        commandTextArea.setWrapStyleWord(true);
+
+        JScrollPane scrollPane = new JScrollPane(commandTextArea);
+        scrollPane.setBorder(BorderFactory.createLineBorder(UIManager.getColor("Separator.foreground")));
+        add(scrollPane, BorderLayout.CENTER);
+
+        // 底栏：保存、选项、发送到下拉框、发送按钮
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+
+        JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        leftBtns.setOpaque(false);
+
+        saveBtn = new JButton("保存");
+        saveBtn.setFocusable(false);
+        saveBtn.addActionListener(e -> {
+            String text = commandTextArea.getText().trim();
+            if (!text.isEmpty()) {
+                JOptionPane.showMessageDialog(mainWindow, "命令已保存！", "提示", JOptionPane.INFORMATION_MESSAGE);
+            }
+        });
+
+        JButton optionsBtn = new JButton("选项 ∨");
+        optionsBtn.setFocusable(false);
+
+        leftBtns.add(saveBtn);
+        leftBtns.add(optionsBtn);
+
+        JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        rightBtns.setOpaque(false);
+
+        JLabel sendToLabel = new JLabel("发送到:");
+        targetComboBox = new JComboBox<>(new String[]{"当前会话", "全部会话"});
+        targetComboBox.setFocusable(false);
+
+        sendBtn = new JButton("发送");
+        sendBtn.setFocusable(false);
+        sendBtn.setFont(sendBtn.getFont().deriveFont(Font.BOLD));
+        sendBtn.addActionListener(e -> sendCommands());
+
+        rightBtns.add(sendToLabel);
+        rightBtns.add(targetComboBox);
+        rightBtns.add(sendBtn);
+
+        bottomPanel.add(leftBtns, BorderLayout.WEST);
+        bottomPanel.add(rightBtns, BorderLayout.EAST);
+
+        add(bottomPanel, BorderLayout.SOUTH);
+    }
+
+    private void sendCommands() {
+        String code = commandTextArea.getText();
+        if (code == null || code.trim().isEmpty()) return;
+
+        String targetStr = (String) targetComboBox.getSelectedItem();
+        SendCommandEvent.Target target = "全部会话".equals(targetStr) ? 
+            SendCommandEvent.Target.ALL_SESSIONS : SendCommandEvent.Target.CURRENT_SESSION;
+
+        EventBusManager.post(new SendCommandEvent(code, target));
+    }
+}

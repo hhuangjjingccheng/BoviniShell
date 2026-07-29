@@ -1,0 +1,32 @@
+2026-07-29 09:15:30.344 [AWT-EventQueue-0] ERROR com.jgl.fxshell.ui.MainWindow - Failed to start application
+java.lang.NullPointerException: Cannot invoke "com.google.inject.Injector.getInstance(java.lang.Class)" because "com.jgl.fxshell.core.AppContext.injector" is null
+	at com.jgl.fxshell.core.AppContext.getService(AppContext.java:51)
+	at com.jgl.fxshell.core.EventBusManager.subscribe(EventBusManager.java:55)
+	at com.jgl.fxshell.core.EventBusManager.subscribe(EventBusManager.java:48)
+	at com.jgl.fxshell.ui.TerminalSessionManager.<init>(TerminalSessionManager.java:39)
+	at com.jgl.fxshell.ui.TerminalAreaController.<init>(TerminalAreaController.java:101)
+	at com.jgl.fxshell.ui.MainWindow.initComponents(MainWindow.java:57)
+	at com.jgl.fxshell.ui.MainWindow.<init>(MainWindow.java:29)
+	at com.jgl.fxshell.ui.MainWindow.lambda$main$0(MainWindow.java:170)
+	at java.desktop/java.awt.event.InvocationEvent.dispatch(InvocationEvent.java:318)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:773)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:742)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+2026-07-29 09:16:56.888 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:20:50.628 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:22:10.165 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:23:32.193 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:24:18.668 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:24:30.924 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:30:55.726 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 09:31:13.055 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 10:01:38.781 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root

@@ -57,7 +57,8 @@ public class AppConstants {
     public static final String COLOR_ACTIVE = "#4b89c9";
     
     /** 默认的 SVG 图标尺寸 */
-
+    public static final int SIZE_ICON_DEFAULT = 16;
+    
     /** 终端标签页标识 */
     public static final String TAB_TYPE_TERMINAL = "terminal";
     

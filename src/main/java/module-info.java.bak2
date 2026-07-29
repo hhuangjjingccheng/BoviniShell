@@ -1,0 +1,43 @@
+module com.jgl.fxshell {
+    // 基础 Java 模块
+    requires java.base;
+    requires java.desktop;           // Swing/AWT
+    requires java.logging;           // 日志
+    requires java.xml;               // XML 解析
+    requires java.sql;               // JDBC（如有需要）
+    requires java.naming;            // JNDI
+    requires java.management;        // JMX
+    requires java.instrument;        // Instrumentation
+    
+    // JediTerm（终端仿真）- 自动模块名
+    requires jediterm.core;
+    requires jediterm.ui;
+    
+    // 业务功能模块 - 自动模块名
+    requires org.apache.sshd.core;
+    requires org.apache.sshd.sftp;
+    requires org.bouncycastle.provider;
+    requires org.bouncycastle.pkix;
+    requires com.google.gson;
+    requires jna;
+    requires ch.qos.logback.classic;
+    requires pf4j;
+    requires com.google.inject;
+    
+    // FlatLaf Look & Feel - 自动模块名
+    requires com.formdev.flatlaf;
+    
+    // 导出业务 API（供插件或外部调用）
+    exports com.jgl.fxshell;
+    exports com.jgl.fxshell.config;
+    exports com.jgl.fxshell.core;
+    exports com.jgl.fxshell.core.event;
+    exports com.jgl.fxshell.exception;
+    exports com.jgl.fxshell.model;
+    exports com.jgl.fxshell.ssh;
+    exports com.jgl.fxshell.ui;
+    exports com.jgl.fxshell.utils;
+    
+    // 如有反射需求，可在此打开相应包
+    // opens com.jgl.fxshell to com.google.inject;
+}

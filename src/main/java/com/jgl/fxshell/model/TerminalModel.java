@@ -1,9 +1,6 @@
 package com.jgl.fxshell.model;
 
 import com.jgl.fxshell.config.AppConstants;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
-import javafx.scene.control.Tab;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,17 +8,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 终端模块的核心状态模型。
+ * 终端模块的核心状态模型（Swing版本）。
  */
 public class TerminalModel {
     /** 记录同一会话开启的数量（用于生成标签名称，如 1 myserver, 2 myserver） */
     private final Map<String, Integer> sessionCounts = new HashMap<>();
     
     /** 按照文件夹名称分组存储的所有终端 Tab，实现多项目之间的会话隔离 */
-    private final Map<String, List<Tab>> folderTabsMap = new HashMap<>();
+    private final Map<String, List<TerminalTab>> folderTabsMap = new HashMap<>();
     
     /** 当前激活的文件夹 */
-    private final StringProperty currentFolder = new SimpleStringProperty(AppConstants.DEFAULT_FOLDER);
+    private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
     private boolean switchingFolder = false;
 
@@ -37,28 +34,24 @@ public class TerminalModel {
         return sessionCounts;
     }
 
-    public Map<String, List<Tab>> getFolderTabsMap() {
+    public Map<String, List<TerminalTab>> getFolderTabsMap() {
         return folderTabsMap;
     }
 
-    public StringProperty currentFolderProperty() {
+    public String getCurrentFolder() {
         return currentFolder;
     }
 
-    public String getCurrentFolder() {
-        return currentFolder.get();
-    }
-
     public void setCurrentFolder(String folder) {
-        this.currentFolder.set(folder);
+        this.currentFolder = folder;
     }
     
-    public void addTabToFolder(String folderName, Tab tab) {
+    public void addTabToFolder(String folderName, TerminalTab tab) {
         folderTabsMap.computeIfAbsent(folderName, k -> new ArrayList<>()).add(tab);
     }
     
-    public void removeTabFromFolder(String folderName, Tab tab) {
-        List<Tab> tabs = folderTabsMap.get(folderName);
+    public void removeTabFromFolder(String folderName, TerminalTab tab) {
+        List<TerminalTab> tabs = folderTabsMap.get(folderName);
         if (tabs != null) {
             tabs.remove(tab);
             if (tabs.isEmpty()) {

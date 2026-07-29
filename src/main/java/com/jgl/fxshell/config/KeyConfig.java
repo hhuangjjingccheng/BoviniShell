@@ -1,7 +1,7 @@
 package com.jgl.fxshell.config;
-import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.SimpleBooleanProperty;
 
+import java.beans.PropertyChangeListener;
+import java.beans.PropertyChangeSupport;
 
 /**
  * 密钥配置类，用于存储 SSH 私钥的信息。
@@ -11,6 +11,9 @@ public class KeyConfig {
     private String name;
     /** 密钥在本地磁盘上的绝对路径 */
     private String path;
+    /** 是否被选中 */
+    private boolean selected = false;
+    private transient final PropertyChangeSupport pcs = new PropertyChangeSupport(this);
 
     /**
      * 构造一个新的 KeyConfig 实例。*/
@@ -32,7 +35,9 @@ public class KeyConfig {
     /**
      * 设置 Name 的值。*/
     public void setName(String name) {
+        String old = this.name;
         this.name = name;
+        pcs.firePropertyChange("name", old, name);
     }
 
     /**
@@ -44,27 +49,31 @@ public class KeyConfig {
     /**
      * 设置 Path 的值。*/
     public void setPath(String path) {
+        String old = this.path;
         this.path = path;
+        pcs.firePropertyChange("path", old, path);
+    }
+
+    public boolean isSelected() {
+        return selected;
+    }
+
+    public void setSelected(boolean selected) {
+        boolean old = this.selected;
+        this.selected = selected;
+        pcs.firePropertyChange("selected", old, selected);
+    }
+
+    public void addPropertyChangeListener(PropertyChangeListener listener) {
+        pcs.addPropertyChangeListener(listener);
+    }
+
+    public void removePropertyChangeListener(PropertyChangeListener listener) {
+        pcs.removePropertyChangeListener(listener);
     }
 
     @Override
     public String toString() {
         return name;
-    }
-
-    /**
-     * 表示 selectedProperty 的字段。
-     */
-    private transient BooleanProperty selectedProperty;
-
-    /**
-     * 获取表示该项是否被选中的布尔属性。
-     * @return 选中状态属性
-     */
-    public BooleanProperty selectedProperty() {
-        if (selectedProperty == null) {
-            selectedProperty = new SimpleBooleanProperty(false);
-        }
-        return selectedProperty;
     }
 }

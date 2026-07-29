@@ -1,15 +1,18 @@
 package com.jgl.fxshell.core.event;
 
-import com.jgl.fxshell.ssh.SftpBrowserWidget;
+import com.jgl.fxshell.ssh.SshService;
 
+/**
+ * 挂载 SFTP 资源事件。
+ */
 public class MountSftpEvent {
-    private final SftpBrowserWidget sftpBrowserWidget;
+    private final SshService sshService;
 
-    public MountSftpEvent(SftpBrowserWidget sftpBrowserWidget) {
-        this.sftpBrowserWidget = sftpBrowserWidget;
+    public MountSftpEvent(SshService sshService) {
+        this.sshService = sshService;
     }
 
-    public SftpBrowserWidget getSftpBrowserWidget() {
-        return sftpBrowserWidget;
+    public SshService getSshService() {
+        return sshService;
     }
 }

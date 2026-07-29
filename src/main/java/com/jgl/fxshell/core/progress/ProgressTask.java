@@ -1,102 +1,112 @@
 package com.jgl.fxshell.core.progress;
 
-import javafx.application.Platform;
-import javafx.beans.property.*;
+import java.util.function.Consumer;
 
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
+/**
+ * 进度任务抽象类，用于跟踪长时间运行操作的进度。
+ */
+public abstract class ProgressTask {
+    private final String description;
+    private final long totalSize;
+    private long completedSize = 0;
+    private double progress = 0.0; // 0.0 到 1.0
+    private String statusMessage = "";
+    private boolean cancelled = false;
+    private boolean completed = false;
+    private Consumer<ProgressTask> onProgressListener;
+    private Consumer<ProgressTask> onCompleteListener;
+    private Consumer<ProgressTask> onCancelListener;
 
-public class ProgressTask {
-    private final String taskId;
-    private final StringProperty title = new SimpleStringProperty();
-    private final LongProperty totalBytes = new SimpleLongProperty(0);
-    private final LongProperty currentBytes = new SimpleLongProperty(0);
-    private final DoubleProperty progress = new SimpleDoubleProperty(0.0);
-    private final ObjectProperty<TaskStatus> status = new SimpleObjectProperty<>(TaskStatus.RUNNING);
-    
-    private final AtomicBoolean cancelled = new AtomicBoolean(false);
-    private Runnable onCancelAction;
-    
-    private final javafx.collections.ObservableList<ProgressTask> subTasks = javafx.collections.FXCollections.observableArrayList();
-    private ProgressTask parentTask;
-
-    public enum TaskStatus {
-        RUNNING, DONE, FAILED, CANCELLED
+    public ProgressTask(String description) {
+        this(description, -1);
     }
 
-    public ProgressTask(String title, long totalBytes) {
-        this.taskId = UUID.randomUUID().toString();
-        this.title.set(title);
-        this.totalBytes.set(totalBytes);
+    public ProgressTask(String description, long totalSize) {
+        this.description = description;
+        this.totalSize = totalSize;
     }
 
-    public String getTaskId() { return taskId; }
-    
-    public javafx.collections.ObservableList<ProgressTask> getSubTasks() { return subTasks; }
-    public void setParentTask(ProgressTask parent) { this.parentTask = parent; }
-    public ProgressTask getParentTask() { return parentTask; }
-    
-    public String getTitle() { return title.get(); }
-    public StringProperty titleProperty() { return title; }
+    public String getDescription() {
+        return description;
+    }
 
-    public double getProgress() { return progress.get(); }
-    public DoubleProperty progressProperty() { return progress; }
+    public long getTotalSize() {
+        return totalSize;
+    }
 
-    public TaskStatus getStatus() { return status.get(); }
-    public ObjectProperty<TaskStatus> statusProperty() { return status; }
-    
+    public long getCompletedSize() {
+        return completedSize;
+    }
+
+    public void setCompletedSize(long completedSize) {
+        this.completedSize = completedSize;
+        if (totalSize > 0) {
+            this.progress = Math.max(0.0, Math.min(1.0, (double) completedSize / totalSize));
+        }
+        if (onProgressListener != null) {
+            onProgressListener.accept(this);
+        }
+    }
+
+    public double getProgress() {
+        return progress;
+    }
+
+    public void setProgress(double progress) {
+        this.progress = Math.max(0.0, Math.min(1.0, progress));
+        if (onProgressListener != null) {
+            onProgressListener.accept(this);
+        }
+    }
+
+    public String getStatusMessage() {
+        return statusMessage;
+    }
+
+    public void setStatusMessage(String statusMessage) {
+        this.statusMessage = statusMessage;
+        if (onProgressListener != null) {
+            onProgressListener.accept(this);
+        }
+    }
+
     public boolean isCancelled() {
-        return cancelled.get();
-    }
-
-    public void updateProgress(long bytesRead) {
-        if (totalBytes.get() > 0) {
-            Platform.runLater(() -> {
-                currentBytes.set(bytesRead);
-                progress.set((double) bytesRead / totalBytes.get());
-            });
-        } else {
-            // Indeterminate progress if total size is unknown
-            Platform.runLater(() -> progress.set(-1.0));
-        }
-    }
-    
-    public void addProgress(long bytesAdded) {
-        if (totalBytes.get() > 0) {
-            Platform.runLater(() -> {
-                long newTotal = currentBytes.get() + bytesAdded;
-                currentBytes.set(newTotal);
-                progress.set((double) newTotal / totalBytes.get());
-            });
-        }
-        if (parentTask != null) {
-            parentTask.addProgress(bytesAdded);
-        }
-    }
-
-    public void complete() {
-        Platform.runLater(() -> {
-            progress.set(1.0);
-            status.set(TaskStatus.DONE);
-        });
-    }
-
-    public void fail() {
-        Platform.runLater(() -> {
-            status.set(TaskStatus.FAILED);
-        });
-    }
-
-    public void setOnCancel(Runnable onCancelAction) {
-        this.onCancelAction = onCancelAction;
+        return cancelled;
     }
 
     public void cancel() {
-        if (cancelled.compareAndSet(false, true)) {
-            Platform.runLater(() -> status.set(TaskStatus.CANCELLED));
-            if (onCancelAction != null) {
-                onCancelAction.run();
-            }
+        this.cancelled = true;
+        if (onCancelListener != null) {
+            onCancelListener.accept(this);
         }
     }
+
+    public boolean isCompleted() {
+        return completed;
+    }
+
+    public void complete() {
+        this.completed = true;
+        this.progress = 1.0;
+        if (onCompleteListener != null) {
+            onCompleteListener.accept(this);
+        }
+    }
+
+    public void setOnProgressListener(Consumer<ProgressTask> listener) {
+        this.onProgressListener = listener;
+    }
+
+    public void setOnCompleteListener(Consumer<ProgressTask> listener) {
+        this.onCompleteListener = listener;
+    }
+
+    public void setOnCancelListener(Consumer<ProgressTask> listener) {
+        this.onCancelListener = listener;
+    }
+
+    /**
+     * 执行任务的抽象方法，子类必须实现
+     */
+    protected abstract void execute() throws Exception;
 }

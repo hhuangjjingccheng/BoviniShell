@@ -29,7 +29,10 @@ import com.jgl.fxshell.exception.ProgramException;
  */
 public class LocalDataManager {
     private static final Logger log = LoggerFactory.getLogger(LocalDataManager.class);
-    private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson gson = new GsonBuilder()
+        .setPrettyPrinting()
+        .excludeFieldsWithModifiers(java.lang.reflect.Modifier.TRANSIENT)
+        .create();
     private static final Object lock = new Object();
 
     /**
