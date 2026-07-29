@@ -276,7 +276,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         wrap.add(pingRow);
 
         JScrollPane outerScroll = new JScrollPane(wrap);
-        outerScroll.setBorder(null); outerScroll.getViewport().setBackground(UIManager.getColor("Panel.background"));
+        outerScroll.setBorder(null); outerScroll.setOpaque(false); outerScroll.getViewport().setOpaque(false);
         JPanel outer = new JPanel(new BorderLayout());
         outer.setOpaque(false); outer.add(outerScroll);
         return outer;

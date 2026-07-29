@@ -71,7 +71,8 @@ public class NotificationPanel extends RoundedCardPanel {
 
         JScrollPane scroll = new JScrollPane(listPanel);
         scroll.setBorder(null);
-        scroll.getViewport().setBackground(UIManager.getColor("Panel.background"));
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         add(scroll, BorderLayout.CENTER);
 

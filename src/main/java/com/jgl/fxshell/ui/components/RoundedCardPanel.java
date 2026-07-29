@@ -30,9 +30,12 @@ public class RoundedCardPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        // 获取背景色
-        boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-        Color bgColor = isDark ? new Color(0x2B, 0x2D, 0x30) : new Color(0xFF, 0xFF, 0xFF);
+        // 获取背景色，使用深黑底色与间隙一致
+        Color bgColor = UIManager.getColor("Panel.background");
+        if (bgColor == null) {
+            boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
+            bgColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFF, 0xFF, 0xFF);
+        }
         g2.setColor(bgColor);
 
         int x = cardMargin.left;
