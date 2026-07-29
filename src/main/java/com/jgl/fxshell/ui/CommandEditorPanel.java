@@ -52,9 +52,12 @@ public class CommandEditorPanel extends RoundedCardPanel {
         commandTextArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);
+        commandTextArea.setOpaque(false);
 
         JScrollPane scrollPane = new JScrollPane(commandTextArea);
         scrollPane.setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")));
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
         add(scrollPane, BorderLayout.CENTER);
 
         // 底栏：保存、选项、发送到下拉框、发送按钮

@@ -64,6 +64,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         sessionTree.setRowHeight(28); // 增加行高
         sessionTree.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         sessionTree.setCellRenderer(new SessionTreeCellRenderer());
+        sessionTree.setOpaque(false);
 
         // 双击与右键监听
         sessionTree.addMouseListener(new MouseAdapter() {
@@ -92,6 +93,8 @@ public class ExplorerPanel extends RoundedCardPanel {
 
         JScrollPane scrollPane = new JScrollPane(sessionTree);
         scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
         add(scrollPane, BorderLayout.CENTER);
 
         // 订阅文件夹切换事件
