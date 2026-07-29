@@ -84,13 +84,20 @@ public class TerminalAreaController {
         
         // 初始化 UI 组件
         this.rootPanel = new JPanel(new BorderLayout());
+        this.rootPanel.setOpaque(false);
         this.welcomeView = createWelcomeView();
         this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP);
+        this.terminalTabbedPane.setOpaque(false);
         this.terminalContentArea = new JPanel(new BorderLayout());
+        this.terminalContentArea.setOpaque(false);
         this.terminalAreaView = new com.jgl.fxshell.ui.components.RoundedCardPanel(new BorderLayout());
         this.customTabScrollPane = new JScrollPane();
+        this.customTabScrollPane.setOpaque(false);
+        this.customTabScrollPane.getViewport().setOpaque(false);
         this.customTabContainer = new JPanel();
+        this.customTabContainer.setOpaque(false);
         this.terminalBottomBar = new JPanel(new BorderLayout());
+        this.terminalBottomBar.setOpaque(false);
         this.commandInputField = new JTextField();
         this.historyBtn = new JButton();
         this.optionsBtn = new JButton();
@@ -169,9 +176,11 @@ public class TerminalAreaController {
         
         // 底部栏布局
         JPanel bottomBarLeft = new JPanel(new BorderLayout());
+        bottomBarLeft.setOpaque(false);
         bottomBarLeft.add(commandInputField, BorderLayout.CENTER);
         
         JPanel bottomBarRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        bottomBarRight.setOpaque(false);
         bottomBarRight.add(historyBtn);
         bottomBarRight.add(optionsBtn);
         bottomBarRight.add(reconnectBtn);
@@ -220,8 +229,7 @@ public class TerminalAreaController {
     }
 
     private JPanel createWelcomeView() {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBackground(UIManager.getColor("Panel.background"));
+        JPanel panel = new com.jgl.fxshell.ui.components.RoundedCardPanel(new GridBagLayout());
         
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridwidth = GridBagConstraints.REMAINDER;
