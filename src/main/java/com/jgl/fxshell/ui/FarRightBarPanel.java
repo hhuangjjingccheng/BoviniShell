@@ -2,66 +2,57 @@ package com.jgl.fxshell.ui;
 
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
-import com.jgl.fxshell.ui.dialog.KeyManagerDialog;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
-/**
- * 最右侧图标边栏 (FarRightBarPanel)
- * 36px 宽度，提供“通知”、“密钥管理”、“系统信息监控”等展开与切换
- */
 public class FarRightBarPanel extends JPanel {
-    private final MainWindow mainWindow;
+    private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
 
     public FarRightBarPanel(MainWindow mainWindow) {
-        this.mainWindow = mainWindow;
-        setPreferredSize(new Dimension(36, 0));
-        setMinimumSize(new Dimension(36, 0));
-        setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UIManager.getColor("Separator.foreground")));
+        setLayout(new BorderLayout());
+        setOpaque(true);
+        setPreferredSize(new Dimension(28, 0));
+        setMinimumSize(new Dimension(28, 0));
+        setMaximumSize(new Dimension(28, Integer.MAX_VALUE));
+        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, BORDER_CLR));
 
-        JToggleButton notifyBtn = createToolButton("🔔", "通知中心", e -> {
-            EventBusManager.post(new ToggleToolWindowEvent("Notification"));
+        JPanel topGroup = new JPanel();
+        topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));
+        topGroup.setOpaque(false);
+
+        JLabel sysInfoIcon = createIconLabel("\u231A", "系统监控 (System Info)");
+        sysInfoIcon.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
+            }
+        });
+        
+        JLabel notificationIcon = createIconLabel("\uD83D\uDD14", "通知 (Notifications)");
+        notificationIcon.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                EventBusManager.post(new ToggleToolWindowEvent("Notification"));
+            }
         });
 
-        JButton keyManagerBtn = createStandardButton("🔑", "密钥管理", e -> {
-            KeyManagerDialog.showDialog(mainWindow);
-        });
+        topGroup.add(Box.createVerticalStrut(10));
+        topGroup.add(sysInfoIcon);
+        topGroup.add(Box.createVerticalStrut(20));
+        topGroup.add(notificationIcon);
 
-        JToggleButton sysInfoBtn = createToolButton("🖥", "系统信息监控", e -> {
-            EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
-        });
-
-        add(Box.createVerticalStrut(8));
-        add(notifyBtn);
-        add(Box.createVerticalStrut(4));
-        add(keyManagerBtn);
-        add(Box.createVerticalStrut(4));
-        add(sysInfoBtn);
-        add(Box.createGlue());
+        add(topGroup, BorderLayout.NORTH);
     }
 
-    private JToggleButton createToolButton(String iconText, String tooltip, java.awt.event.ActionListener listener) {
-        JToggleButton btn = new JToggleButton(iconText);
-        btn.setToolTipText(tooltip);
-        btn.setFocusable(false);
-        btn.setPreferredSize(new Dimension(28, 28));
-        btn.setMaximumSize(new Dimension(28, 28));
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.addActionListener(listener);
-        return btn;
-    }
-
-    private JButton createStandardButton(String iconText, String tooltip, java.awt.event.ActionListener listener) {
-        JButton btn = new JButton(iconText);
-        btn.setToolTipText(tooltip);
-        btn.setFocusable(false);
-        btn.setPreferredSize(new Dimension(28, 28));
-        btn.setMaximumSize(new Dimension(28, 28));
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.addActionListener(listener);
-        return btn;
+    private JLabel createIconLabel(String icon, String tooltip) {
+        JLabel label = new JLabel(icon, SwingConstants.CENTER);
+        label.setToolTipText(tooltip);
+        label.setFont(label.getFont().deriveFont(16f));
+        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return label;
     }
 }

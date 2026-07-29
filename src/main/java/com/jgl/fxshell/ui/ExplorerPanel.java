@@ -32,20 +32,24 @@ public class ExplorerPanel extends JPanel {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
         setOpaque(true);
-        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UIManager.getColor("Separator.foreground")));
+        setBorder(BorderFactory.createEmptyBorder());
 
         // 顶栏：标题 + "+" 新建按钮
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        headerPanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createEmptyBorder(6, 8, 6, 8)
+        ));
 
-        JLabel titleLabel = new JLabel("会话列表");
+        JLabel titleLabel = new JLabel("会话 (Sessions)");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
         JButton addBtn = new JButton("+");
+        addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         addBtn.setToolTipText("新建会话");
         addBtn.setFocusable(false);
-        addBtn.setPreferredSize(new Dimension(24, 24));
+        addBtn.setPreferredSize(new Dimension(28, 28));
         addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
         headerPanel.add(addBtn, BorderLayout.EAST);
 
@@ -57,7 +61,8 @@ public class ExplorerPanel extends JPanel {
         sessionTree = new JTree(treeModel);
         sessionTree.setRootVisible(false);
         sessionTree.setShowsRootHandles(true);
-        sessionTree.setRowHeight(26);
+        sessionTree.setRowHeight(28); // 增加行高
+        sessionTree.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         sessionTree.setCellRenderer(new SessionTreeCellRenderer());
 
         // 双击与右键监听

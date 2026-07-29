@@ -1,7 +1,7 @@
 package com.jgl.fxshell.ui;
 
-import com.formdev.flatlaf.FlatDarkLaf;
-import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.jgl.fxshell.config.AppConfig;
 import com.jgl.fxshell.config.AppConfigManager;
 import com.jgl.fxshell.config.AppConstants;
@@ -12,7 +12,6 @@ import com.jgl.fxshell.core.event.FolderSwitchedEvent;
 import com.jgl.fxshell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.fxshell.ui.dialog.NewSessionDialog;
 import com.jgl.fxshell.utils.BCSecurityInitializer;
-import com.jgl.fxshell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,30 +20,29 @@ import java.awt.*;
 
 /**
  * FXShell Swing 主窗口 (MainWindow)
- * 完全还原原版 IDE 式的完整三栏多布局结构：
- * - 顶栏 (TopBarPanel) + 分类标签栏 (FolderTabBarPanel)
- * - 最左侧 36px 边栏 (FarLeftBarPanel)
- * - 左侧会话资源管理器树 (ExplorerPanel)
- * - 中心终端/工作区 (TerminalAreaController)
- * - 最右侧 36px 边栏 (FarRightBarPanel)
- * - 底部多行命令编辑器 (CommandEditorPanel)
- * - 底部状态栏 (StatusBarPanel)
+ * 对标 IDEA 三向分割布局（左、右、下面板），
+ * 并且左、右、下都有固定图标条 (Strip)。
  */
 public class MainWindow extends JFrame {
     private static final Logger log = LoggerFactory.getLogger(MainWindow.class);
 
     private TopBarPanel topBarPanel;
-    private FolderTabBarPanel folderTabBarPanel;
     private FarLeftBarPanel farLeftBarPanel;
     private FarRightBarPanel farRightBarPanel;
+    private BottomBarPanel bottomBarPanel;
     private StatusBarPanel statusBarPanel;
 
     private ExplorerPanel explorerPanel;
+    private FolderTabBarPanel folderTabBarPanel;
     private CommandEditorPanel commandEditorPanel;
+    private SystemInfoPanel systemInfoPanel;
+    private NotificationPanel notificationPanel;
+
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
 
-    private JSplitPane mainHorizontalSplit;
+    private JSplitPane leftSplit;
+    private JSplitPane rightSplit;
     private JSplitPane verticalSplit;
 
     private JPanel leftAnchor;
@@ -63,19 +61,36 @@ public class MainWindow extends JFrame {
         setSize(1280, 850);
         setLocationRelativeTo(null);
 
-        // 默认显示左侧会话树与底部命令编辑器
+        // 默认展示左侧 Explorer 与底部 SessionTabs
         toolWindowManager.showLeft("Explorer");
-        toolWindowManager.showBottom("CommandEditor");
+        toolWindowManager.showBottom("SessionTabs");
     }
 
     private void initLookAndFeel() {
         try {
             AppConfig config = AppConfigManager.loadConfig();
             if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
-                UIManager.setLookAndFeel(new FlatDarkLaf());
+                UIManager.setLookAndFeel(new FlatMacDarkLaf());
+                UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
+                UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
             } else {
-                UIManager.setLookAndFeel(new FlatLightLaf());
+                UIManager.setLookAndFeel(new FlatMacLightLaf());
+                UIManager.put("Tree.selectionBackground", Color.decode("#3574F0"));
+                UIManager.put("Tree.selectionInactiveBackground", Color.decode("#3574F0"));
             }
+            UIManager.put("Component.focusWidth", 0);
+            UIManager.put("Component.innerFocusWidth", 0);
+            UIManager.put("Button.arc", 6);
+            UIManager.put("Component.arc", 6);
+            UIManager.put("ProgressBar.arc", 6);
+            UIManager.put("TextComponent.arc", 6);
+            UIManager.put("Tree.selectionForeground", Color.WHITE);
+            UIManager.put("Tree.selectionInactiveForeground", Color.WHITE);
+            UIManager.put("Table.selectionBackground", UIManager.getColor("Tree.selectionBackground"));
+            UIManager.put("Table.selectionInactiveBackground", UIManager.getColor("Tree.selectionInactiveBackground"));
+            UIManager.put("Table.selectionForeground", Color.WHITE);
+            UIManager.put("Table.selectionInactiveForeground", Color.WHITE);
+            UIManager.put("SplitPane.dividerSize", 1);
             UIManager.put("defaultFont", new Font("SansSerif", Font.PLAIN, 13));
         } catch (Exception e) {
             log.warn("Failed to set FlatLaf LookAndFeel", e);
@@ -84,72 +99,84 @@ public class MainWindow extends JFrame {
 
     private void initComponents() {
         topBarPanel = new TopBarPanel(this);
-        folderTabBarPanel = new FolderTabBarPanel(this);
         farLeftBarPanel = new FarLeftBarPanel(this);
         farRightBarPanel = new FarRightBarPanel(this);
+        bottomBarPanel = new BottomBarPanel();
         statusBarPanel = new StatusBarPanel(this);
 
         terminalAreaController = new TerminalAreaController(this);
+        
         explorerPanel = new ExplorerPanel(this);
+        folderTabBarPanel = new FolderTabBarPanel(this);
         commandEditorPanel = new CommandEditorPanel(this);
+        systemInfoPanel = new SystemInfoPanel();
+        notificationPanel = new NotificationPanel();
 
         leftAnchor = new JPanel(new BorderLayout());
         rightAnchor = new JPanel(new BorderLayout());
         bottomAnchor = new JPanel(new BorderLayout());
 
-        // 构建 SplitPane
-        mainHorizontalSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftAnchor, terminalAreaController.getRootPanel());
-        mainHorizontalSplit.setDividerSize(4);
-        mainHorizontalSplit.setContinuousLayout(true);
-        mainHorizontalSplit.setDividerLocation(220);
+        // 构建三向 SplitPane 嵌套
+        // 1. 右侧： [ 主内容 | 右面板 ]
+        rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, terminalAreaController.getRootPanel(), rightAnchor);
+        rightSplit.setDividerSize(4);
+        rightSplit.setContinuousLayout(true);
+        rightSplit.setResizeWeight(1.0); // 主区域占据多余空间
+        rightSplit.setDividerLocation(0.85);
 
-        verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mainHorizontalSplit, bottomAnchor);
+        // 2. 左侧： [ 左面板 | 右侧Split ]
+        leftSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftAnchor, rightSplit);
+        leftSplit.setDividerSize(4);
+        leftSplit.setContinuousLayout(true);
+        leftSplit.setResizeWeight(0.0);
+        leftSplit.setDividerLocation(220);
+
+        // 3. 上下： [ 左右Split | 底部面板 ]
+        verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, leftSplit, bottomAnchor);
         verticalSplit.setDividerSize(4);
         verticalSplit.setContinuousLayout(true);
         verticalSplit.setResizeWeight(0.85);
 
-        // 初始化工具窗口管理器
-        toolWindowManager = new ToolWindowManager(this, mainHorizontalSplit, verticalSplit,
+        // 工具窗口管理器
+        toolWindowManager = new ToolWindowManager(this, leftSplit, rightSplit, verticalSplit,
             leftAnchor, rightAnchor, bottomAnchor);
+            
+        // 注册面板
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
+        toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
+        toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
+        toolWindowManager.registerToolWindow("SessionTabs", "bottom", folderTabBarPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
     }
 
     private void initLayout() {
         setLayout(new BorderLayout());
 
-        // 顶栏 + 项目 Tab 栏组合置于 NORTH
-        JPanel northContainer = new JPanel();
-        northContainer.setLayout(new BoxLayout(northContainer, BoxLayout.Y_AXIS));
-        northContainer.add(topBarPanel);
-        northContainer.add(folderTabBarPanel);
-        add(northContainer, BorderLayout.NORTH);
+        add(topBarPanel, BorderLayout.NORTH);
 
-        // 左右侧边栏与中心 split 区域
         add(farLeftBarPanel, BorderLayout.WEST);
         add(farRightBarPanel, BorderLayout.EAST);
         add(verticalSplit, BorderLayout.CENTER);
 
-        // 底栏置于 SOUTH
-        add(statusBarPanel, BorderLayout.SOUTH);
+        // 底部: BottomBarPanel + StatusBarPanel
+        JPanel southWrap = new JPanel();
+        southWrap.setLayout(new BoxLayout(southWrap, BoxLayout.Y_AXIS));
+        southWrap.add(bottomBarPanel);
+        southWrap.add(statusBarPanel);
+        add(southWrap, BorderLayout.SOUTH);
     }
 
     private void subscribeEvents() {
         EventBusManager.subscribe(OpenNewSessionDialogEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 SessionConfig result = NewSessionDialog.showDialog(this, null, terminalAreaController.getCurrentFolder());
-                if (result != null) {
-                    refreshData();
-                }
+                if (result != null) refreshData();
             });
         });
-
         EventBusManager.subscribe(EditSessionEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 SessionConfig result = NewSessionDialog.showDialog(this, event.getSessionConfig(), terminalAreaController.getCurrentFolder());
-                if (result != null) {
-                    refreshData();
-                }
+                if (result != null) refreshData();
             });
         });
     }

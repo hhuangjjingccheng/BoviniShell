@@ -168,6 +168,7 @@ public class NewSessionDialog extends JDialog {
         cancelBtn.addActionListener(e -> dispose());
 
         JButton saveBtn = new JButton(existingConfig == null ? "连接 & 保存" : "保存");
+        saveBtn.putClientProperty("JButton.buttonType", "default");
         saveBtn.setFont(saveBtn.getFont().deriveFont(Font.BOLD));
         saveBtn.addActionListener(e -> {
             if (saveSession(existingConfig)) {

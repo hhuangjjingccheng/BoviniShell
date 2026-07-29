@@ -23,20 +23,22 @@ public class CommandEditorPanel extends JPanel {
         setOpaque(true);
         setPreferredSize(new Dimension(0, 160));
         setMinimumSize(new Dimension(0, 100));
-        setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
-            BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
+        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UIManager.getColor("Separator.foreground")));
 
         // 顶栏：标题 + 折叠按钮
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.setOpaque(false);
+        topPanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createEmptyBorder(0, 8, 0, 4)
+        ));
 
         JLabel titleLabel = new JLabel("命令编辑器");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         topPanel.add(titleLabel, BorderLayout.WEST);
 
         JButton foldBtn = new JButton("—");
+        foldBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         foldBtn.setToolTipText("收起命令编辑器");
         foldBtn.setFocusable(false);
         foldBtn.setPreferredSize(new Dimension(20, 20));
@@ -67,6 +69,7 @@ public class CommandEditorPanel extends JPanel {
         leftBtns.setOpaque(false);
 
         saveBtn = new JButton("保存");
+        saveBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         saveBtn.setFocusable(false);
         saveBtn.addActionListener(e -> {
             String text = commandTextArea.getText().trim();
@@ -75,10 +78,19 @@ public class CommandEditorPanel extends JPanel {
             }
         });
 
+        // 格式化按钔（<>）
+        JButton formatBtn = new JButton("<>");
+        formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        formatBtn.setToolTipText("格式化命令");
+        formatBtn.setFocusable(false);
+        formatBtn.setFont(new Font("Monospaced", Font.PLAIN, 12));
+
         JButton optionsBtn = new JButton("选项 ∨");
+        optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         optionsBtn.setFocusable(false);
 
         leftBtns.add(saveBtn);
+        leftBtns.add(formatBtn);
         leftBtns.add(optionsBtn);
 
         JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -89,6 +101,7 @@ public class CommandEditorPanel extends JPanel {
         targetComboBox.setFocusable(false);
 
         sendBtn = new JButton("发送");
+        sendBtn.putClientProperty("JButton.buttonType", "default"); // Primary action button
         sendBtn.setFocusable(false);
         sendBtn.setFont(sendBtn.getFont().deriveFont(Font.BOLD));
         sendBtn.addActionListener(e -> sendCommands());

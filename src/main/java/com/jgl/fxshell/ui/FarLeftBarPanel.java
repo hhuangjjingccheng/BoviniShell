@@ -5,47 +5,43 @@ import com.jgl.fxshell.core.event.ToggleToolWindowEvent;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
-/**
- * 最左侧图标边栏 (FarLeftBarPanel)
- * 36px 宽度，提供工具窗口（资源管理器、SFTP 等）的切换按钮
- */
 public class FarLeftBarPanel extends JPanel {
-    private final MainWindow mainWindow;
-    private final JToggleButton explorerBtn;
+    private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
 
     public FarLeftBarPanel(MainWindow mainWindow) {
-        this.mainWindow = mainWindow;
-        setPreferredSize(new Dimension(36, 0));
-        setMinimumSize(new Dimension(36, 0));
-        setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UIManager.getColor("Separator.foreground")));
+        setLayout(new BorderLayout());
+        setOpaque(true);
+        setPreferredSize(new Dimension(28, 0));
+        setMinimumSize(new Dimension(28, 0));
+        setMaximumSize(new Dimension(28, Integer.MAX_VALUE));
+        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, BORDER_CLR));
 
-        explorerBtn = createToolButton("📁", "会话资源管理器", e -> {
-            EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
+        JPanel topGroup = new JPanel();
+        topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));
+        topGroup.setOpaque(false);
+
+        JLabel explorerIcon = createIconLabel("\uD83D\uDCC1", "会话资源管理器");
+        explorerIcon.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
+            }
         });
-        explorerBtn.setSelected(true); // 默认选中展开
+        topGroup.add(Box.createVerticalStrut(10));
+        topGroup.add(explorerIcon);
 
-        JToggleButton sftpBtn = createToolButton("📄", "SFTP 资源管理器", e -> {
-            EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
-        });
-
-        add(Box.createVerticalStrut(8));
-        add(explorerBtn);
-        add(Box.createVerticalStrut(4));
-        add(sftpBtn);
-        add(Box.createGlue());
+        add(topGroup, BorderLayout.NORTH);
     }
 
-    private JToggleButton createToolButton(String iconText, String tooltip, java.awt.event.ActionListener listener) {
-        JToggleButton btn = new JToggleButton(iconText);
-        btn.setToolTipText(tooltip);
-        btn.setFocusable(false);
-        btn.setPreferredSize(new Dimension(28, 28));
-        btn.setMaximumSize(new Dimension(28, 28));
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.addActionListener(listener);
-        return btn;
+    private JLabel createIconLabel(String icon, String tooltip) {
+        JLabel label = new JLabel(icon, SwingConstants.CENTER);
+        label.setToolTipText(tooltip);
+        label.setFont(label.getFont().deriveFont(16f));
+        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return label;
     }
 }

@@ -40,15 +40,28 @@ public class TopBarPanel extends JPanel {
             BorderFactory.createEmptyBorder(4, 8, 4, 8)
         ));
 
-        // 左侧：Logo + 项目/分类下拉按钮
-        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        // 左侧：Logo + Avatar 徽章 + 项目/分类下拉按钮
+        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         leftBox.setOpaque(false);
 
         JLabel logoLabel = new JLabel("⚡"); // 图标
         logoLabel.setFont(logoLabel.getFont().deriveFont(Font.BOLD, 16f));
         leftBox.add(logoLabel);
 
+        // 带颜色的项目 Avatar 徽章（对标截图）
+        JLabel avatarBadge = new JLabel("默");
+        avatarBadge.setOpaque(true);
+        avatarBadge.setBackground(new Color(0x5B, 0x2D, 0xCF)); // 紫色徽章
+        avatarBadge.setForeground(Color.WHITE);
+        avatarBadge.setFont(avatarBadge.getFont().deriveFont(Font.BOLD, 10f));
+        avatarBadge.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
+        avatarBadge.setPreferredSize(new Dimension(24, 18));
+        avatarBadge.setHorizontalAlignment(SwingConstants.CENTER);
+        avatarBadge.putClientProperty("JComponent.arc", 4);
+        leftBox.add(avatarBadge);
+
         projectDropdownBtn = new JButton("默认 ∨");
+        projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         projectDropdownBtn.setFocusable(false);
         projectDropdownBtn.addActionListener(e -> showProjectPopupMenu(projectDropdownBtn));
         leftBox.add(projectDropdownBtn);
@@ -65,11 +78,13 @@ public class TopBarPanel extends JPanel {
         rightBox.setOpaque(false);
 
         newSessionBtn = new JButton("+ 新建会话");
+        newSessionBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         newSessionBtn.setFocusable(false);
         newSessionBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
         rightBox.add(newSessionBtn);
 
         moreBtn = new JButton("⋮");
+        moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         moreBtn.setToolTipText("更多");
         moreBtn.setFocusable(false);
         moreBtn.addActionListener(e -> showMorePopupMenu(moreBtn));
@@ -87,9 +102,26 @@ public class TopBarPanel extends JPanel {
 
     public void updateProjectDropdown(String folderName) {
         this.currentFolder = folderName;
-        String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ? 
+        String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ?
             I18nUtils.getString("index.folder.default") : folderName;
         projectDropdownBtn.setText(display + " ∨");
+    }
+
+    // 项目 Avatar 头字颜色池（对标截图多彩徽章）
+    private static final Color[] AVATAR_COLORS = {
+        new Color(0x5B, 0x2D, 0xCF), // 紫
+        new Color(0x0D, 0x71, 0xBB), // 蓝
+        new Color(0xE8, 0x4B, 0x3A), // 红
+        new Color(0x1F, 0xAA, 0x55), // 绿
+        new Color(0xE6, 0x7E, 0x23), // 橙
+        new Color(0xC0, 0x39, 0x8D), // 紫红
+        new Color(0x20, 0x83, 0x8D), // 青绿
+        new Color(0x8B, 0x44, 0xC1), // 蒸紫
+    };
+
+    private Color getAvatarColor(String name) {
+        int idx = Math.abs(name.hashCode()) % AVATAR_COLORS.length;
+        return AVATAR_COLORS[idx];
     }
 
     private void showProjectPopupMenu(Component invoker) {
@@ -97,32 +129,36 @@ public class TopBarPanel extends JPanel {
         AppConfig config = AppConfigManager.loadConfig();
         List<String> folders = config.getFolders();
 
+        // 分区标题："新建会话..."
+        JMenuItem newItem = new JMenuItem("新建会话...");
+        newItem.setFont(newItem.getFont().deriveFont(Font.BOLD));
+        newItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
+        menu.add(newItem);
+        menu.addSeparator();
+
+        // 已打开的项目
+        JLabel openedHeader = new JLabel("已打开的项目");
+        openedHeader.setFont(openedHeader.getFont().deriveFont(11f));
+        openedHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
+        openedHeader.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
+        menu.add(openedHeader);
+
+        JMenuItem currentItem = buildFolderMenuItem(currentFolder, config, menu, invoker);
+        currentItem.setFont(currentItem.getFont().deriveFont(Font.BOLD));
+        menu.add(currentItem);
+        menu.addSeparator();
+
+        // 全部项目
+        JLabel allHeader = new JLabel("全部项目");
+        allHeader.setFont(allHeader.getFont().deriveFont(11f));
+        allHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
+        allHeader.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
+        menu.add(allHeader);
+
         for (String folder : folders) {
-            String displayName = AppConstants.DEFAULT_FOLDER.equals(folder) ? 
-                I18nUtils.getString("index.folder.default") : folder;
-            JMenuItem item = new JMenuItem(displayName);
-            if (folder.equals(currentFolder)) {
-                item.setFont(item.getFont().deriveFont(Font.BOLD));
+            if (!folder.equals(currentFolder)) {
+                menu.add(buildFolderMenuItem(folder, config, menu, invoker));
             }
-            item.addActionListener(e -> {
-                mainWindow.switchFolder(folder);
-                EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
-            });
-
-            // 右键重命名/删除（除默认文件夹外）
-            if (!AppConstants.DEFAULT_FOLDER.equals(folder)) {
-                item.addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mousePressed(MouseEvent e) {
-                        if (SwingUtilities.isRightMouseButton(e)) {
-                            menu.setVisible(false);
-                            showFolderContextMenu(invoker, folder, e.getXOnScreen(), e.getYOnScreen());
-                        }
-                    }
-                });
-            }
-
-            menu.add(item);
         }
 
         menu.addSeparator();
@@ -144,6 +180,46 @@ public class TopBarPanel extends JPanel {
         menu.add(addFolderItem);
 
         menu.show(invoker, 0, invoker.getHeight());
+    }
+
+    /** 构建带彩色 Avatar 徽章的文件夹菜单项 */
+    private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, Component invoker) {
+        String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
+            ? I18nUtils.getString("index.folder.default") : folder;
+        String initial = displayName.length() > 0
+            ? String.valueOf(displayName.charAt(0)).toUpperCase() : "?";
+
+        // 内嵌彩色小正方形徽章
+        JPanel badgePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        badgePanel.setOpaque(false);
+        JLabel badge = new JLabel(initial);
+        badge.setOpaque(true);
+        badge.setBackground(getAvatarColor(folder));
+        badge.setForeground(Color.WHITE);
+        badge.setFont(badge.getFont().deriveFont(Font.BOLD, 10f));
+        badge.setBorder(BorderFactory.createEmptyBorder(1, 5, 1, 5));
+        badge.setPreferredSize(new Dimension(22, 16));
+        badge.setHorizontalAlignment(SwingConstants.CENTER);
+        badgePanel.add(badge);
+        badgePanel.add(new JLabel(displayName));
+
+        JMenuItem item = new JMenuItem(displayName);
+        item.setIcon(new javax.swing.ImageIcon()); // no default icon
+        item.addActionListener(e -> {
+            mainWindow.switchFolder(folder);
+            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
+        });
+        if (!AppConstants.DEFAULT_FOLDER.equals(folder)) {
+            item.addMouseListener(new MouseAdapter() {
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        menu.setVisible(false);
+                        showFolderContextMenu(invoker, folder, e.getXOnScreen(), e.getYOnScreen());
+                    }
+                }
+            });
+        }
+        return item;
     }
 
     private void showFolderContextMenu(Component invoker, String folder, int x, int y) {
