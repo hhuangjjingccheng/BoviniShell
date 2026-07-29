@@ -87,7 +87,7 @@ public class TerminalAreaController {
         this.welcomeView = createWelcomeView();
         this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP);
         this.terminalContentArea = new JPanel(new BorderLayout());
-        this.terminalAreaView = new JPanel(new BorderLayout());
+        this.terminalAreaView = new com.jgl.fxshell.ui.components.RoundedCardPanel(new BorderLayout());
         this.customTabScrollPane = new JScrollPane();
         this.customTabContainer = new JPanel();
         this.terminalBottomBar = new JPanel(new BorderLayout());
@@ -466,11 +466,22 @@ public class TerminalAreaController {
 
     private void onTabSelectionChanged() {
         int index = terminalTabbedPane.getSelectedIndex();
+        log.info("onTabSelectionChanged triggered, index: {}", index);
         if (index >= 0) {
             Component comp = terminalTabbedPane.getComponentAt(index);
+            log.info("onTabSelectionChanged comp class: {}", comp.getClass().getName());
             if (comp instanceof SwingTerminalPanel) {
-                ((SwingTerminalPanel) comp).requestFocusInTerminal();
+                SwingTerminalPanel stp = (SwingTerminalPanel) comp;
+                stp.requestFocusInTerminal();
+                log.info("onTabSelectionChanged config: {}, sshService: {}", stp.getSessionConfig(), stp.getSshService());
+                if (stp.getSessionConfig() != null && stp.getSshService() != null) {
+                    log.info("Posting SessionSwitchedEvent for IP: {}", stp.getSessionConfig().getHost());
+                    EventBusManager.post(new SessionSwitchedEvent(stp.getSshService(), stp.getSessionConfig().getHost()));
+                }
             }
+        } else {
+            log.info("Posting SessionSwitchedEvent with nulls");
+            EventBusManager.post(new SessionSwitchedEvent(null, null));
         }
     }
 

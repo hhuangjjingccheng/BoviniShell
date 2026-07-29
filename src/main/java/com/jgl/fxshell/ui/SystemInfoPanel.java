@@ -2,12 +2,16 @@ package com.jgl.fxshell.ui;
 
 import javax.swing.*;
 import java.awt.*;
+import com.jgl.fxshell.ui.components.RoundedCardPanel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 右侧系统信息面板 (SystemInfoPanel)
  * 展示远程服务器 CPU/内存/交换/网络状态（对标截图第2张右侧）
  */
-public class SystemInfoPanel extends JPanel {
+public class SystemInfoPanel extends RoundedCardPanel {
+    private static final Logger log = LoggerFactory.getLogger(SystemInfoPanel.class);
 
     
     
@@ -31,9 +35,18 @@ public class SystemInfoPanel extends JPanel {
     private final JLabel memDetail  = makeDetailLabel("0/0");
     private final JLabel swapDetail = makeDetailLabel("0/0");
     private final JLabel diskDetail = makeDetailLabel("0/0");
+    private final JLabel sysLabel  = makeDetailLabel(" — ");
+    private final JLabel upLabel   = makeDetailLabel(" — ");
+    private final JLabel loadLabel = makeDetailLabel(" — ");
+    private final JLabel upVal     = makeDetailLabel("0 B/s");
+    private final JLabel dnVal     = makeDetailLabel("0 B/s");
 
     private final JLabel statusDot = new JLabel("\u25CF");
     private final JLabel ipLabel   = new JLabel(" — ");
+
+    private com.jgl.fxshell.ssh.SshService currentSshService;
+    private java.util.concurrent.ScheduledExecutorService monitorScheduler;
+    private java.util.concurrent.ScheduledFuture<?> monitorFuture;
 
     public SystemInfoPanel() {
         setLayout(new BorderLayout());
@@ -43,6 +56,120 @@ public class SystemInfoPanel extends JPanel {
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildContent(), BorderLayout.CENTER);
+        
+        com.jgl.fxshell.core.EventBusManager.subscribe(com.jgl.fxshell.core.event.SessionSwitchedEvent.class, this::onSessionSwitched);
+        com.jgl.fxshell.core.EventBusManager.subscribe(com.jgl.fxshell.core.event.SshSessionStatusEvent.class, this::onSessionStatus);
+    }
+    
+    public void onSessionSwitched(com.jgl.fxshell.core.event.SessionSwitchedEvent event) {
+        log.info("SystemInfoPanel.onSessionSwitched received: {}", event.getIp());
+        if (event.getSshService() != null && event.getSshService().getSession() != null && !event.getSshService().getSession().isClosed()) {
+            log.info("SystemInfoPanel starting monitoring for IP: {}", event.getIp());
+            ipLabel.setText(event.getIp() != null ? event.getIp() : "未知 IP");
+            startMonitoring(event.getSshService());
+        } else {
+            log.info("SystemInfoPanel stopping monitoring, conditions not met");
+            stopMonitoring();
+            ipLabel.setText(" — ");
+        }
+    }
+    
+    public void onSessionStatus(com.jgl.fxshell.core.event.SshSessionStatusEvent event) {
+        if (event.getSshService() == currentSshService && event.getStatus() == com.jgl.fxshell.core.event.SshSessionStatusEvent.Status.DISCONNECTED) {
+            stopMonitoring();
+        }
+    }
+    
+    private void startMonitoring(com.jgl.fxshell.ssh.SshService sshService) {
+        if (this.currentSshService == sshService && monitorFuture != null && !monitorFuture.isCancelled()) {
+            return; // Already monitoring this service
+        }
+        stopMonitoring();
+        this.currentSshService = sshService;
+        statusDot.setForeground(new Color(0x28, 0xC8, 0x40)); // Green dot
+        
+        if (monitorScheduler == null || monitorScheduler.isShutdown()) {
+            monitorScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "System-Monitor-Thread");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        
+        monitorFuture = monitorScheduler.scheduleAtFixedRate(
+            new com.jgl.fxshell.core.monitor.SystemMonitorTask(currentSshService, this::updateUIWithMetrics),
+            0, 3, java.util.concurrent.TimeUnit.SECONDS
+        );
+    }
+    
+    private void stopMonitoring() {
+        if (monitorFuture != null) {
+            monitorFuture.cancel(false);
+            monitorFuture = null;
+        }
+        this.currentSshService = null;
+        SwingUtilities.invokeLater(() -> {
+            statusDot.setForeground(new Color(0x86, 0x8A, 0x91)); // Gray dot
+            resetMetrics();
+        });
+    }
+    
+    private void resetMetrics() {
+        sysLabel.setText(" — ");
+        upLabel.setText(" — ");
+        loadLabel.setText(" — ");
+        cpuBar.setValue(0);
+        cpuLabel.setText("0%");
+        memBar.setValue(0);
+        memLabel.setText("0%");
+        memDetail.setText("0/0");
+        swapBar.setValue(0);
+        swapLabel.setText("0%");
+        swapDetail.setText("0/0");
+        diskBar.setValue(0);
+        diskLabel.setText("0%");
+        diskDetail.setText("0/0");
+        sysLabel.setText("—");
+        upLabel.setText("—");
+        loadLabel.setText("—");
+        cpuBar.setValue(0); cpuLabel.setText("0%");
+        memBar.setValue(0); memLabel.setText("0%"); memDetail.setText("0/0");
+        swapBar.setValue(0); swapLabel.setText("0%"); swapDetail.setText("0/0");
+        diskBar.setValue(0); diskLabel.setText("0%"); diskDetail.setText("0/0");
+        upVal.setText("0 B/s");
+        dnVal.setText("0 B/s");
+    }
+    
+    private void updateUIWithMetrics(com.jgl.fxshell.core.monitor.SystemMetrics metrics) {
+        if (metrics == null) return;
+        
+        sysLabel.setText(metrics.getSystemInfo() != null ? metrics.getSystemInfo() : "—");
+        upLabel.setText(metrics.getUptime() != null ? metrics.getUptime() : "—");
+        loadLabel.setText(metrics.getLoad() != null ? metrics.getLoad() : "—");
+        
+        cpuBar.setValue(metrics.getCpuUsage());
+        cpuLabel.setText(metrics.getCpuUsage() + "%");
+        
+        memBar.setValue(metrics.getMemUsage());
+        memLabel.setText(metrics.getMemUsage() + "%");
+        memDetail.setText(metrics.getMemDetail().isEmpty() ? "0/0" : metrics.getMemDetail());
+
+        swapBar.setValue(metrics.getSwapUsage());
+        swapLabel.setText(metrics.getSwapUsage() + "%");
+        swapDetail.setText(metrics.getSwapDetail().isEmpty() ? "0/0" : metrics.getSwapDetail());
+
+        diskBar.setValue(metrics.getDiskUsage());
+        diskLabel.setText(metrics.getDiskUsage() + "%");
+        diskDetail.setText(metrics.getDiskDetail().isEmpty() ? "0/0" : metrics.getDiskDetail());
+
+        upVal.setText(formatSpeed(metrics.getNetTxSpeed()));
+        dnVal.setText(formatSpeed(metrics.getNetRxSpeed()));
+    }
+
+    private String formatSpeed(long bytesPerSec) {
+        if (bytesPerSec < 1024) return bytesPerSec + " B/s";
+        if (bytesPerSec < 1024 * 1024) return String.format("%.1f KB/s", bytesPerSec / 1024.0);
+        return String.format("%.1f MB/s", bytesPerSec / (1024.0 * 1024.0));
     }
 
     private JPanel buildHeader() {
@@ -89,12 +216,16 @@ public class SystemInfoPanel extends JPanel {
         wrap.add(sysInfoBtn);
         wrap.add(Box.createVerticalStrut(8));
 
+        sysLabel.setForeground(UIManager.getColor("Label.foreground")); sysLabel.setFont(sysLabel.getFont().deriveFont(11f));
+        upLabel.setForeground(UIManager.getColor("Label.foreground")); upLabel.setFont(upLabel.getFont().deriveFont(11f));
+        loadLabel.setForeground(UIManager.getColor("Label.foreground")); loadLabel.setFont(loadLabel.getFont().deriveFont(11f));
+
         // 文本属性行
-        wrap.add(infoRow("系统", "—"));
+        wrap.add(infoRow("系统", sysLabel));
         wrap.add(Box.createVerticalStrut(2));
-        wrap.add(infoRow("运行", "—"));
+        wrap.add(infoRow("运行", upLabel));
         wrap.add(Box.createVerticalStrut(2));
-        wrap.add(infoRow("负载", "—"));
+        wrap.add(infoRow("负载", loadLabel));
         wrap.add(Box.createVerticalStrut(8));
 
         // 进度条行
@@ -132,9 +263,9 @@ public class SystemInfoPanel extends JPanel {
         // 网络占位
         JPanel netRow = row();
         JLabel upIcon = new JLabel("\u2191"); upIcon.setForeground(NET_UP_CLR); upIcon.setFont(upIcon.getFont().deriveFont(Font.BOLD, 11f));
-        JLabel upVal  = new JLabel("0 B/s"); upVal.setForeground(UIManager.getColor("Label.disabledForeground")); upVal.setFont(upVal.getFont().deriveFont(11f));
+        upVal.setForeground(UIManager.getColor("Label.disabledForeground")); upVal.setFont(upVal.getFont().deriveFont(11f));
         JLabel dnIcon = new JLabel("\u2193"); dnIcon.setForeground(NET_DN_CLR); dnIcon.setFont(dnIcon.getFont().deriveFont(Font.BOLD, 11f));
-        JLabel dnVal  = new JLabel("0 B/s"); dnVal.setForeground(UIManager.getColor("Label.disabledForeground")); dnVal.setFont(dnVal.getFont().deriveFont(11f));
+        dnVal.setForeground(UIManager.getColor("Label.disabledForeground")); dnVal.setFont(dnVal.getFont().deriveFont(11f));
         netRow.add(upIcon); netRow.add(upVal); netRow.add(Box.createHorizontalStrut(8));
         netRow.add(dnIcon); netRow.add(dnVal);
         wrap.add(netRow);
@@ -155,10 +286,9 @@ public class SystemInfoPanel extends JPanel {
 
     private JPanel row() { JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0)); p.setOpaque(false); p.setAlignmentX(Component.LEFT_ALIGNMENT); p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22)); return p; }
 
-    private JPanel infoRow(String key, String val) {
+    private JPanel infoRow(String key, JLabel v) {
         JPanel p = row();
         JLabel k = new JLabel(key); k.setForeground(UIManager.getColor("Label.disabledForeground")); k.setFont(k.getFont().deriveFont(11f));
-        JLabel v = new JLabel(val); v.setForeground(UIManager.getColor("Label.foreground"));  v.setFont(v.getFont().deriveFont(11f));
         p.add(k); p.add(Box.createHorizontalStrut(4)); p.add(v);
         return p;
     }

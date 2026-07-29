@@ -6,11 +6,13 @@ import com.jgl.fxshell.core.event.SendCommandEvent;
 import javax.swing.*;
 import java.awt.*;
 
+import com.jgl.fxshell.ui.components.RoundedCardPanel;
+
 /**
  * 底部命令编辑器面板 (CommandEditorPanel)
  * 提供多行 Shell 脚本编辑、命令保存、指定发送目标（当前会话/全部会话）与一键批量发送功能
  */
-public class CommandEditorPanel extends JPanel {
+public class CommandEditorPanel extends RoundedCardPanel {
     private final MainWindow mainWindow;
     private final JTextArea commandTextArea;
     private final JComboBox<String> targetComboBox;

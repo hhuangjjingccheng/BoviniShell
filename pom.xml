@@ -76,12 +76,6 @@
             <version>${sshd.version}</version>
         </dependency>
 
-        <!--
-            [已移除] net.i2p.crypto:eddsa:0.3.0
-            原因：Java 21 已原生内置 EdDSA (JEP 339)，BouncyCastle 1.84 也完整覆盖 Ed25519。
-            该库已停止维护(最后更新2020年)，且项目中无任何直接引用，属于冗余依赖。
-        -->
-
         <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
         <dependency>
             <groupId>org.bouncycastle</groupId>

@@ -11,11 +11,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.jgl.fxshell.ui.components.RoundedCardPanel;
+
 /**
  * 左侧通知面板 (NotificationPanel)
  * 展示时间轴连接日志、错误提示等系统通知
  */
-public class NotificationPanel extends JPanel {
+public class NotificationPanel extends RoundedCardPanel {
 
     
     

@@ -68,10 +68,14 @@ public class MainWindow extends JFrame {
                 FlatMacDarkLaf.setup();
                 UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
                 UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
+                UIManager.put("SplitPane.background", new Color(0x1E, 0x1F, 0x22));
+                UIManager.put("SplitPaneDivider.draggingColor", new Color(0x1E, 0x1F, 0x22));
             } else {
                 FlatMacLightLaf.setup();
                 UIManager.put("Tree.selectionBackground", Color.decode("#3574F0"));
                 UIManager.put("Tree.selectionInactiveBackground", Color.decode("#3574F0"));
+                UIManager.put("SplitPane.background", new Color(0xEB, 0xEC, 0xF0));
+                UIManager.put("SplitPaneDivider.draggingColor", new Color(0xEB, 0xEC, 0xF0));
             }
             UIManager.put("Component.focusWidth", 0);
             UIManager.put("Component.innerFocusWidth", 0);
@@ -143,6 +147,11 @@ public class MainWindow extends JFrame {
     private void initLayout() {
         setLayout(new BorderLayout());
 
+        AppConfig config = AppConfigManager.loadConfig();
+        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme());
+        Color gapColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xEB, 0xEC, 0xF0);
+        getContentPane().setBackground(gapColor);
+
         JPanel northPanel = new JPanel();
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
         northPanel.add(topBarPanel);
@@ -151,6 +160,10 @@ public class MainWindow extends JFrame {
 
         add(farLeftBarPanel, BorderLayout.WEST);
         add(farRightBarPanel, BorderLayout.EAST);
+        
+        verticalSplit.setOpaque(false);
+        horizSplit.setOpaque(false);
+        mainSplit.setOpaque(false);
         add(verticalSplit, BorderLayout.CENTER);
 
         add(statusBarPanel, BorderLayout.SOUTH);

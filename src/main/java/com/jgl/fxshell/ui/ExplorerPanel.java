@@ -8,6 +8,7 @@ import com.jgl.fxshell.core.event.EditSessionEvent;
 import com.jgl.fxshell.core.event.FolderSwitchedEvent;
 import com.jgl.fxshell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.fxshell.core.event.OpenSessionEvent;
+import com.jgl.fxshell.ui.components.RoundedCardPanel;
 
 import javax.swing.*;
 import javax.swing.tree.*;
@@ -21,7 +22,7 @@ import java.util.List;
  * 展示项目/分类树及包含的 SSH 会话列表 (如 默认 -> 47.98.179.188, 43.112.68.39)
  * 支持双击发起 SSH 终端连接，右键菜单支持新建、编辑、删除与连接
  */
-public class ExplorerPanel extends JPanel {
+public class ExplorerPanel extends RoundedCardPanel {
     private final MainWindow mainWindow;
     private final JTree sessionTree;
     private final DefaultTreeModel treeModel;

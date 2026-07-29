@@ -134,6 +134,9 @@ public class TerminalSessionManager {
                     newTab.setOnClose(() -> closeTab(newTab));
                     addTabToUI(folderName, newTab);
                     
+                    // 强制派发会话切换事件，确保右侧状态栏能监控新会话
+                    EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
+                    
                 } catch (Exception e) {
                     log.error("Failed to create terminal panel after SSH connect", e);
                     // 移除占位符
