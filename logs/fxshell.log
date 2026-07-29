@@ -30,3 +30,4 @@ java.lang.NullPointerException: Cannot invoke "com.google.inject.Injector.getIns
 2026-07-29 09:30:55.726 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
 2026-07-29 09:31:13.055 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
 2026-07-29 10:01:38.781 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-29 14:53:16.373 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root

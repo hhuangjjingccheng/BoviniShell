@@ -14,24 +14,35 @@ public class FarLeftBarPanel extends JPanel {
     public FarLeftBarPanel(MainWindow mainWindow) {
         setLayout(new BorderLayout());
         setOpaque(true);
-        setPreferredSize(new Dimension(28, 0));
-        setMinimumSize(new Dimension(28, 0));
-        setMaximumSize(new Dimension(28, Integer.MAX_VALUE));
+        setPreferredSize(new Dimension(36, 0));
+        setMinimumSize(new Dimension(36, 0));
+        setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
         setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, BORDER_CLR));
 
         JPanel topGroup = new JPanel();
         topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));
         topGroup.setOpaque(false);
 
-        JLabel explorerIcon = createIconLabel("\uD83D\uDCC1", "会话资源管理器");
+        JLabel explorerIcon = createIconLabel("\uD83D\uDCC1", "Explorer");
         explorerIcon.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
             }
         });
+        
+        JLabel cmdIcon = createIconLabel("\u26A1", "Command Editor");
+        cmdIcon.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
+            }
+        });
+
         topGroup.add(Box.createVerticalStrut(10));
         topGroup.add(explorerIcon);
+        topGroup.add(Box.createVerticalStrut(16));
+        topGroup.add(cmdIcon);
 
         add(topGroup, BorderLayout.NORTH);
     }

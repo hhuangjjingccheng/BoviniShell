@@ -28,7 +28,7 @@ public class StatusBarPanel extends JPanel {
             BorderFactory.createEmptyBorder(2, 8, 2, 8)
         ));
 
-        statusTextLabel = new JLabel(I18nUtils.getString("index.welcome.desc"));
+        statusTextLabel = new JLabel("");
         statusTextLabel.setFont(statusTextLabel.getFont().deriveFont(11f));
         add(statusTextLabel, BorderLayout.WEST);
 
@@ -54,16 +54,11 @@ public class StatusBarPanel extends JPanel {
 
         // 订阅事件
         EventBusManager.subscribe(ClearStatusBarEvent.class, e -> clearStatus());
-        EventBusManager.subscribe(NewNotificationEvent.class, e -> {
-            if (e.getItem() != null) {
-                String text = e.getItem().getSubtitle() != null ? e.getItem().getSubtitle() : e.getItem().getTitle();
-                setStatusText(text);
-            }
-        });
+        // EventBusManager.subscribe(NewNotificationEvent.class, ...);
     }
 
     public void setStatusText(String text) {
-        SwingUtilities.invokeLater(() -> statusTextLabel.setText(text));
+        // SwingUtilities.invokeLater(() -> statusTextLabel.setText(text));
     }
 
     public void clearStatus() {

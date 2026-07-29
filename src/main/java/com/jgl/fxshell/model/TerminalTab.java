@@ -25,6 +25,12 @@ public class TerminalTab {
         this.tabComponent = createTabComponent();
     }
 
+    private Runnable onClose;
+
+    public void setOnClose(Runnable onClose) {
+        this.onClose = onClose;
+    }
+
     private JComponent createTabComponent() {
         JPanel panel = new JPanel(new java.awt.BorderLayout());
         panel.setOpaque(false);
@@ -42,7 +48,9 @@ public class TerminalTab {
         closeBtn.setBorderPainted(false);
         closeBtn.setContentAreaFilled(false);
         closeBtn.addActionListener(e -> {
-            if (terminalPanel != null) {
+            if (onClose != null) {
+                onClose.run();
+            } else if (terminalPanel != null) {
                 terminalPanel.close();
             }
         });

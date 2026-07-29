@@ -4,6 +4,11 @@ import java.io.File;
 import com.jgl.fxshell.config.AppConstants;
 import com.jgl.fxshell.core.AppContext;
 import com.jgl.fxshell.utils.BCSecurityInitializer;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.NewNotificationEvent;
+import com.jgl.fxshell.model.NotificationItem;
+import javax.swing.SwingUtilities;
+import javax.swing.JOptionPane;
 
 /**
  * 程序的独立启动器类。
@@ -14,6 +19,14 @@ public class Launcher {
     /**
      * 执行 main 相关的操作逻辑。*/
     public static void main(String[] args) {
+        // 注册全局未捕获异常处理器
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            e.printStackTrace();
+            SwingUtilities.invokeLater(() -> {
+                JOptionPane.showMessageDialog(null, "发生未捕获的错误:\n" + e.getMessage(), "系统错误", JOptionPane.ERROR_MESSAGE);
+            });
+        });
+
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("fxshell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
         
@@ -22,6 +35,17 @@ public class Launcher {
 
         // 初始化应用上下文（Guice 注入器、PF4J 插件管理器）
         AppContext.init();
+
+        // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示
+        EventBusManager.subscribe(NewNotificationEvent.class, event -> {
+            NotificationItem item = event.getItem();
+            if (item != null && item.getType() == NotificationItem.NotificationType.ERROR) {
+                SwingUtilities.invokeLater(() -> {
+                    String msg = (item.getSubtitle() != null ? item.getSubtitle() + "\n" : "") + item.getTitle();
+                    JOptionPane.showMessageDialog(null, msg, "错误提示", JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        });
 
         // 启动 Swing 应用程序（在 EDT 中）
         javax.swing.SwingUtilities.invokeLater(() -> {

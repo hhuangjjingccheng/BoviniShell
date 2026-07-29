@@ -9,12 +9,12 @@ import java.awt.*;
  */
 public class SystemInfoPanel extends JPanel {
 
-    private static final Color BG_PANEL   = new Color(0x2b, 0x2d, 0x30);
-    private static final Color BG_EDITOR  = new Color(0x1e, 0x1f, 0x22);
-    private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
-    private static final Color FG_TITLE   = Color.WHITE;
-    private static final Color FG_BODY    = new Color(0xDF, 0xE1, 0xE5);
-    private static final Color FG_MUTED   = new Color(0xA9, 0xB7, 0xC6);
+    
+    
+    
+    
+    
+    
     private static final Color ACCENT     = new Color(0x35, 0x74, 0xF0);
     private static final Color NET_UP_CLR = new Color(0xFF, 0x5F, 0x57);
     private static final Color NET_DN_CLR = new Color(0x28, 0xC8, 0x40);
@@ -38,8 +38,8 @@ public class SystemInfoPanel extends JPanel {
     public SystemInfoPanel() {
         setLayout(new BorderLayout());
         setOpaque(true);
-        setBackground(BG_PANEL);
-        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, BORDER_CLR));
+        setBackground(UIManager.getColor("Panel.background"));
+        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UIManager.getColor("Component.borderColor")));
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildContent(), BorderLayout.CENTER);
@@ -49,13 +49,13 @@ public class SystemInfoPanel extends JPanel {
         JPanel h = new JPanel(new BorderLayout());
         h.setOpaque(false);
         h.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
             BorderFactory.createEmptyBorder(6, 10, 6, 10)));
 
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         left.setOpaque(false);
         JLabel title = new JLabel("同步状态");
-        title.setForeground(FG_TITLE);
+        title.setForeground(UIManager.getColor("Label.foreground"));
         title.setFont(title.getFont().deriveFont(Font.BOLD, 13f));
         statusDot.setForeground(new Color(0x86, 0x8A, 0x91));
         statusDot.setFont(statusDot.getFont().deriveFont(10f));
@@ -73,8 +73,8 @@ public class SystemInfoPanel extends JPanel {
         // IP 行
         JPanel ipRow = row();
         JLabel ipLbl = new JLabel("IP");
-        ipLbl.setForeground(FG_MUTED); ipLbl.setFont(ipLbl.getFont().deriveFont(11f));
-        ipLabel.setForeground(FG_BODY); ipLabel.setFont(ipLabel.getFont().deriveFont(11f));
+        ipLbl.setForeground(UIManager.getColor("Label.disabledForeground")); ipLbl.setFont(ipLbl.getFont().deriveFont(11f));
+        ipLabel.setForeground(UIManager.getColor("Label.foreground")); ipLabel.setFont(ipLabel.getFont().deriveFont(11f));
         JButton copyBtn = new JButton("复制"); copyBtn.putClientProperty("JButton.buttonType", "toolBarButton"); copyBtn.setFocusable(false); copyBtn.setFont(copyBtn.getFont().deriveFont(10f));
         ipRow.add(ipLbl); ipRow.add(Box.createHorizontalGlue()); ipRow.add(ipLabel); ipRow.add(copyBtn);
         wrap.add(ipRow);
@@ -109,12 +109,12 @@ public class SystemInfoPanel extends JPanel {
         wrap.add(Box.createVerticalStrut(4));
 
         JTextArea cmdArea = new JTextArea();
-        cmdArea.setBackground(BG_EDITOR);
-        cmdArea.setForeground(FG_BODY);
-        cmdArea.setCaretColor(FG_BODY);
+        cmdArea.setBackground(UIManager.getColor("TextField.background"));
+        cmdArea.setForeground(UIManager.getColor("Label.foreground"));
+        cmdArea.setCaretColor(UIManager.getColor("Label.foreground"));
         cmdArea.setFont(new Font("Monospaced", Font.PLAIN, 11));
         cmdArea.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDER_CLR),
+            BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")),
             BorderFactory.createEmptyBorder(4, 6, 4, 6)));
         JScrollPane cmdScroll = new JScrollPane(cmdArea);
         cmdScroll.setBorder(null); cmdScroll.setPreferredSize(new Dimension(0, 80));
@@ -124,7 +124,7 @@ public class SystemInfoPanel extends JPanel {
 
         // 表格占位符
         JLabel tableEmpty = new JLabel("表中无内容");
-        tableEmpty.setForeground(FG_MUTED); tableEmpty.setFont(tableEmpty.getFont().deriveFont(11f));
+        tableEmpty.setForeground(UIManager.getColor("Label.disabledForeground")); tableEmpty.setFont(tableEmpty.getFont().deriveFont(11f));
         tableEmpty.setAlignmentX(Component.LEFT_ALIGNMENT);
         wrap.add(tableEmpty);
         wrap.add(Box.createVerticalStrut(8));
@@ -132,9 +132,9 @@ public class SystemInfoPanel extends JPanel {
         // 网络占位
         JPanel netRow = row();
         JLabel upIcon = new JLabel("\u2191"); upIcon.setForeground(NET_UP_CLR); upIcon.setFont(upIcon.getFont().deriveFont(Font.BOLD, 11f));
-        JLabel upVal  = new JLabel("0 B/s"); upVal.setForeground(FG_MUTED); upVal.setFont(upVal.getFont().deriveFont(11f));
+        JLabel upVal  = new JLabel("0 B/s"); upVal.setForeground(UIManager.getColor("Label.disabledForeground")); upVal.setFont(upVal.getFont().deriveFont(11f));
         JLabel dnIcon = new JLabel("\u2193"); dnIcon.setForeground(NET_DN_CLR); dnIcon.setFont(dnIcon.getFont().deriveFont(Font.BOLD, 11f));
-        JLabel dnVal  = new JLabel("0 B/s"); dnVal.setForeground(FG_MUTED); dnVal.setFont(dnVal.getFont().deriveFont(11f));
+        JLabel dnVal  = new JLabel("0 B/s"); dnVal.setForeground(UIManager.getColor("Label.disabledForeground")); dnVal.setFont(dnVal.getFont().deriveFont(11f));
         netRow.add(upIcon); netRow.add(upVal); netRow.add(Box.createHorizontalStrut(8));
         netRow.add(dnIcon); netRow.add(dnVal);
         wrap.add(netRow);
@@ -147,7 +147,7 @@ public class SystemInfoPanel extends JPanel {
         wrap.add(pingRow);
 
         JScrollPane outerScroll = new JScrollPane(wrap);
-        outerScroll.setBorder(null); outerScroll.getViewport().setBackground(BG_PANEL);
+        outerScroll.setBorder(null); outerScroll.getViewport().setBackground(UIManager.getColor("Panel.background"));
         JPanel outer = new JPanel(new BorderLayout());
         outer.setOpaque(false); outer.add(outerScroll);
         return outer;
@@ -157,22 +157,22 @@ public class SystemInfoPanel extends JPanel {
 
     private JPanel infoRow(String key, String val) {
         JPanel p = row();
-        JLabel k = new JLabel(key); k.setForeground(FG_MUTED); k.setFont(k.getFont().deriveFont(11f));
-        JLabel v = new JLabel(val); v.setForeground(FG_BODY);  v.setFont(v.getFont().deriveFont(11f));
+        JLabel k = new JLabel(key); k.setForeground(UIManager.getColor("Label.disabledForeground")); k.setFont(k.getFont().deriveFont(11f));
+        JLabel v = new JLabel(val); v.setForeground(UIManager.getColor("Label.foreground"));  v.setFont(v.getFont().deriveFont(11f));
         p.add(k); p.add(Box.createHorizontalStrut(4)); p.add(v);
         return p;
     }
 
     private JPanel progressRow(String label, JProgressBar bar, JLabel pct, JLabel detail) {
         JPanel p = row();
-        JLabel lbl = new JLabel(label); lbl.setForeground(FG_MUTED); lbl.setFont(lbl.getFont().deriveFont(11f)); lbl.setPreferredSize(new Dimension(30, 16));
+        JLabel lbl = new JLabel(label); lbl.setForeground(UIManager.getColor("Label.disabledForeground")); lbl.setFont(lbl.getFont().deriveFont(11f)); lbl.setPreferredSize(new Dimension(30, 16));
         bar.setAlignmentX(Component.CENTER_ALIGNMENT);
         p.add(lbl); p.add(bar); p.add(pct);
         if (detail != null) { p.add(Box.createHorizontalStrut(4)); p.add(detail); }
         return p;
     }
 
-    private JLabel sectionLabel(String text) { JLabel l = new JLabel(text); l.setForeground(FG_MUTED); l.setFont(l.getFont().deriveFont(Font.BOLD, 11f)); l.setAlignmentX(Component.LEFT_ALIGNMENT); return l; }
+    private JLabel sectionLabel(String text) { JLabel l = new JLabel(text); l.setForeground(UIManager.getColor("Label.disabledForeground")); l.setFont(l.getFont().deriveFont(Font.BOLD, 11f)); l.setAlignmentX(Component.LEFT_ALIGNMENT); return l; }
 
     private static JProgressBar makeBar() {
         JProgressBar b = new JProgressBar(0, 100); b.setValue(0);

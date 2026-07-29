@@ -58,6 +58,11 @@
         </dependency>
 
         <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
+                <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-common</artifactId>
+            <version>${sshd.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-core</artifactId>

@@ -255,6 +255,7 @@ public class TerminalAreaController {
 
     private JPanel createFolderPanel(String folderName) {
         JPanel panel = new JPanel(new BorderLayout());
+        panel.setName(folderName);
         
         JLabel folderLabel = new JLabel("  " + folderName);
         folderLabel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -446,7 +447,6 @@ public class TerminalAreaController {
 
     private void onOpenSession(OpenSessionEvent event) {
         showTerminalView();
-        sessionManager.openTerminalTab(event.getSessionConfig());
     }
 
     private void onShowExplorerView(ShowExplorerViewEvent event) {
@@ -477,8 +477,10 @@ public class TerminalAreaController {
     private void onFolderTabSelectionChanged() {
         int index = folderTabbedPane.getSelectedIndex();
         if (index >= 0) {
-            String folderName = folderTabbedPane.getTitleAt(index);
-            sessionManager.switchFolder(folderName);
+            Component comp = folderTabbedPane.getComponentAt(index);
+            if (comp != null && comp.getName() != null) {
+                sessionManager.switchFolder(comp.getName());
+            }
         }
     }
 

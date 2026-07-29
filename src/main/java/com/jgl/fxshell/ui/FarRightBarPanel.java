@@ -14,16 +14,16 @@ public class FarRightBarPanel extends JPanel {
     public FarRightBarPanel(MainWindow mainWindow) {
         setLayout(new BorderLayout());
         setOpaque(true);
-        setPreferredSize(new Dimension(28, 0));
-        setMinimumSize(new Dimension(28, 0));
-        setMaximumSize(new Dimension(28, Integer.MAX_VALUE));
+        setPreferredSize(new Dimension(36, 0));
+        setMinimumSize(new Dimension(36, 0));
+        setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
         setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, BORDER_CLR));
 
         JPanel topGroup = new JPanel();
         topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));
         topGroup.setOpaque(false);
 
-        JLabel sysInfoIcon = createIconLabel("\u231A", "系统监控 (System Info)");
+        JLabel sysInfoIcon = createIconLabel("\u231A", "System Info");
         sysInfoIcon.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -31,7 +31,7 @@ public class FarRightBarPanel extends JPanel {
             }
         });
         
-        JLabel notificationIcon = createIconLabel("\uD83D\uDD14", "通知 (Notifications)");
+        JLabel notificationIcon = createIconLabel("\uD83D\uDD14", "Notifications");
         notificationIcon.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -41,7 +41,7 @@ public class FarRightBarPanel extends JPanel {
 
         topGroup.add(Box.createVerticalStrut(10));
         topGroup.add(sysInfoIcon);
-        topGroup.add(Box.createVerticalStrut(20));
+        topGroup.add(Box.createVerticalStrut(16));
         topGroup.add(notificationIcon);
 
         add(topGroup, BorderLayout.NORTH);

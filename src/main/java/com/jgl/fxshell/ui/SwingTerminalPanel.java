@@ -60,6 +60,10 @@ public class SwingTerminalPanel extends JPanel {
         
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
         
+        // 禁用终端内部的输入法支持，避免 macOS OpenJDK 下中文输入法导致的 CInputMethod 空指针异常
+        // 用户可以在底部命令窗口中输入中文
+        jediTermWidget.getComponent().enableInputMethods(false);
+        
         // 启动终端
         if (ttyConnector != null) {
             jediTermWidget.setTtyConnector(ttyConnector);
@@ -168,12 +172,13 @@ public class SwingTerminalPanel extends JPanel {
         });
     }
     
-    /**
-     * 发送命令到终端
-     */
     public void sendCommand(String command) {
-        if (jediTermWidget != null && jediTermWidget.getTerminal() != null) {
-            jediTermWidget.getTerminal().writeCharacters(command + "\n");
+        if (ttyConnector != null) {
+            try {
+                ttyConnector.write((command + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                log.error("Failed to send command to TTY", e);
+            }
         }
     }
     

@@ -17,11 +17,11 @@ import java.util.List;
  */
 public class NotificationPanel extends JPanel {
 
-    private static final Color BG_PANEL   = new Color(0x2b, 0x2d, 0x30);
-    private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
-    private static final Color FG_TITLE   = Color.WHITE;
-    private static final Color FG_BODY    = new Color(0xDF, 0xE1, 0xE5);
-    private static final Color FG_MUTED   = new Color(0xA9, 0xB7, 0xC6);
+    
+    
+    
+    
+    
     private static final Color ERR_RED    = new Color(0xFF, 0x5F, 0x57);
     private static final Color INFO_BLUE  = new Color(0x35, 0x74, 0xF0);
     private static final Color WARN_YELL  = new Color(0xF4, 0xBB, 0x45);
@@ -33,24 +33,24 @@ public class NotificationPanel extends JPanel {
     public NotificationPanel() {
         setLayout(new BorderLayout());
         setOpaque(true);
-        setBackground(BG_PANEL);
-        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, BORDER_CLR));
+        setBackground(UIManager.getColor("Panel.background"));
+        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UIManager.getColor("Component.borderColor")));
 
         // 顶部标题条
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
             BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         JLabel title = new JLabel("通知");
-        title.setForeground(FG_TITLE);
+        title.setForeground(UIManager.getColor("Label.foreground"));
         title.setFont(title.getFont().deriveFont(Font.BOLD, 13f));
         header.add(title, BorderLayout.WEST);
 
         JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         headerRight.setOpaque(false);
         JLabel timeline = new JLabel("时间轴");
-        timeline.setForeground(FG_MUTED);
+        timeline.setForeground(UIManager.getColor("Label.disabledForeground"));
         timeline.setFont(timeline.getFont().deriveFont(11f));
         headerRight.add(timeline);
         JButton clearBtn = new JButton("清除所有");
@@ -71,7 +71,7 @@ public class NotificationPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(listPanel);
         scroll.setBorder(null);
-        scroll.getViewport().setBackground(BG_PANEL);
+        scroll.getViewport().setBackground(UIManager.getColor("Panel.background"));
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         add(scroll, BorderLayout.CENTER);
 
@@ -110,7 +110,7 @@ public class NotificationPanel extends JPanel {
         card.setOpaque(false);
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
             BorderFactory.createEmptyBorder(6, 10, 6, 10)));
 
         // 左侧类型图标圆点
@@ -126,13 +126,13 @@ public class NotificationPanel extends JPanel {
         content.setOpaque(false);
 
         JLabel titleLbl = new JLabel(item.getTitle() != null ? item.getTitle() : "");
-        titleLbl.setForeground(FG_TITLE);
+        titleLbl.setForeground(UIManager.getColor("Label.foreground"));
         titleLbl.setFont(titleLbl.getFont().deriveFont(Font.BOLD, 12f));
         content.add(titleLbl);
 
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
             JLabel subLbl = new JLabel("<html><body style=\'width:160px\'>" + item.getSubtitle() + "</body></html>");
-            subLbl.setForeground(FG_BODY);
+            subLbl.setForeground(UIManager.getColor("Label.foreground"));
             subLbl.setFont(subLbl.getFont().deriveFont(11f));
             content.add(subLbl);
         }
@@ -140,7 +140,7 @@ public class NotificationPanel extends JPanel {
 
         // 右侧时间
         JLabel timeLbl = new JLabel(item.getTime() != null ? item.getTime() : "");
-        timeLbl.setForeground(FG_MUTED);
+        timeLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
         timeLbl.setFont(timeLbl.getFont().deriveFont(10f));
         timeLbl.setVerticalAlignment(SwingConstants.TOP);
         card.add(timeLbl, BorderLayout.EAST);

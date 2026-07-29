@@ -44,9 +44,9 @@ public class ThemeUtils {
     public static void initLookAndFeel() {
         String theme = getEffectiveTheme();
         if (AppConstants.THEME_DARK.equalsIgnoreCase(theme)) {
-            FlatDarkLaf.setup();
+            com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
         } else {
-            FlatLightLaf.setup();
+            com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
         // 启用 FlatLaf 的 UI 缩放支持
         FlatLaf.setUseNativeWindowDecorations(true);
@@ -61,9 +61,9 @@ public class ThemeUtils {
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
 
         if (isDark) {
-            FlatDarkLaf.setup();
+            com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
         } else {
-            FlatLightLaf.setup();
+            com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
 
         // 更新所有打开的窗口
@@ -108,9 +108,9 @@ public class ThemeUtils {
         if (dialog == null) return;
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(themeId);
         if (isDark) {
-            FlatDarkLaf.setup();
+            com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
         } else {
-            FlatLightLaf.setup();
+            com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
         SwingUtilities.updateComponentTreeUI(dialog);
     }

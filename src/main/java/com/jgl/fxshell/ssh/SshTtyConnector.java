@@ -117,10 +117,14 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public void write(byte[] bytes) throws IOException {
-        if (writer != null) {
+        if (!isConnected || writer == null) return;
+        try {
             writer.write(bytes);
             writer.flush();
             interceptCommand(new String(bytes, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            log.warn("Failed to write to TTY: {}", e.getMessage());
+            isConnected = false;
         }
     }
 

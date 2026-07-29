@@ -8,13 +8,10 @@ import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * 工具窗口管理器 (ToolWindowManager)
- */
 public class ToolWindowManager {
     private final MainWindow mainWindow;
-    private final JSplitPane leftSplit;
-    private final JSplitPane rightSplit;
+    private final JSplitPane mainSplit;
+    private final JSplitPane horizSplit;
     private final JSplitPane verticalSplit;
 
     private final JPanel leftAnchor;
@@ -29,11 +26,11 @@ public class ToolWindowManager {
     private String activeBottomWindow = null;
 
     public ToolWindowManager(MainWindow mainWindow, 
-                             JSplitPane leftSplit, JSplitPane rightSplit, JSplitPane verticalSplit,
+                             JSplitPane mainSplit, JSplitPane horizSplit, JSplitPane verticalSplit,
                              JPanel leftAnchor, JPanel rightAnchor, JPanel bottomAnchor) {
         this.mainWindow = mainWindow;
-        this.leftSplit = leftSplit;
-        this.rightSplit = rightSplit;
+        this.mainSplit = mainSplit;
+        this.horizSplit = horizSplit;
         this.verticalSplit = verticalSplit;
         this.leftAnchor = leftAnchor;
         this.rightAnchor = rightAnchor;
@@ -81,17 +78,17 @@ public class ToolWindowManager {
         leftAnchor.add(comp, BorderLayout.CENTER);
         leftAnchor.setVisible(true);
         activeLeftWindow = id;
-        leftSplit.setDividerLocation(240);
-        leftSplit.revalidate();
-        leftSplit.repaint();
+        mainSplit.setDividerLocation(240);
+        mainSplit.revalidate();
+        mainSplit.repaint();
     }
 
     public void hideLeft() {
         leftAnchor.setVisible(false);
         activeLeftWindow = null;
-        leftSplit.setDividerLocation(0);
-        leftSplit.revalidate();
-        leftSplit.repaint();
+        mainSplit.setDividerLocation(0);
+        mainSplit.revalidate();
+        mainSplit.repaint();
     }
 
     public void showRight(String id) {
@@ -102,23 +99,23 @@ public class ToolWindowManager {
         rightAnchor.setVisible(true);
         activeRightWindow = id;
         
-        int totalWidth = rightSplit.getWidth();
+        int totalWidth = horizSplit.getWidth();
         if (totalWidth > 0) {
-            rightSplit.setDividerLocation(totalWidth - 280);
+            horizSplit.setDividerLocation(totalWidth - 280);
         } else {
-            rightSplit.setDividerLocation(0.75); // fallback
+            horizSplit.setDividerLocation(0.75);
         }
-        rightSplit.revalidate();
-        rightSplit.repaint();
+        horizSplit.revalidate();
+        horizSplit.repaint();
     }
 
     public void hideRight() {
         rightAnchor.setVisible(false);
         activeRightWindow = null;
-        int totalWidth = rightSplit.getWidth();
-        rightSplit.setDividerLocation(totalWidth);
-        rightSplit.revalidate();
-        rightSplit.repaint();
+        int totalWidth = horizSplit.getWidth();
+        horizSplit.setDividerLocation(totalWidth);
+        horizSplit.revalidate();
+        horizSplit.repaint();
     }
 
     public void showBottom(String id) {

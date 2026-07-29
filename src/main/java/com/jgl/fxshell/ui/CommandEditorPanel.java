@@ -23,13 +23,14 @@ public class CommandEditorPanel extends JPanel {
         setOpaque(true);
         setPreferredSize(new Dimension(0, 160));
         setMinimumSize(new Dimension(0, 100));
-        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UIManager.getColor("Separator.foreground")));
+        setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor"), 1));
+        setBackground(UIManager.getColor("Panel.background"));
 
         // 顶栏：标题 + 折叠按钮
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.setOpaque(false);
         topPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
             BorderFactory.createEmptyBorder(0, 8, 0, 4)
         ));
 
@@ -42,10 +43,7 @@ public class CommandEditorPanel extends JPanel {
         foldBtn.setToolTipText("收起命令编辑器");
         foldBtn.setFocusable(false);
         foldBtn.setPreferredSize(new Dimension(20, 20));
-        foldBtn.addActionListener(e -> {
-            setVisible(false);
-            revalidate();
-        });
+        foldBtn.addActionListener(e -> com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("CommandEditor")));
         topPanel.add(foldBtn, BorderLayout.EAST);
 
         add(topPanel, BorderLayout.NORTH);
@@ -57,7 +55,7 @@ public class CommandEditorPanel extends JPanel {
         commandTextArea.setWrapStyleWord(true);
 
         JScrollPane scrollPane = new JScrollPane(commandTextArea);
-        scrollPane.setBorder(BorderFactory.createLineBorder(UIManager.getColor("Separator.foreground")));
+        scrollPane.setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")));
         add(scrollPane, BorderLayout.CENTER);
 
         // 底栏：保存、选项、发送到下拉框、发送按钮

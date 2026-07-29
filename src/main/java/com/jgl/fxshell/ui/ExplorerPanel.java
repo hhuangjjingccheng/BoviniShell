@@ -32,12 +32,13 @@ public class ExplorerPanel extends JPanel {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
         setOpaque(true);
-        setBorder(BorderFactory.createEmptyBorder());
+        setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor"), 1));
+        setBackground(UIManager.getColor("Panel.background"));
 
         // 顶栏：标题 + "+" 新建按钮
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
             BorderFactory.createEmptyBorder(6, 8, 6, 8)
         ));
 

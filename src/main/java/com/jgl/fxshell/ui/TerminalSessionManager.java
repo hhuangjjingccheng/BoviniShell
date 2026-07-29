@@ -82,6 +82,7 @@ public class TerminalSessionManager {
         
         // 创建标签页模型并添加到 UI
         TerminalTab tab = new TerminalTab(tabTitle, config, terminalPanel);
+        tab.setOnClose(() -> closeTab(tab));
         addTabToUI(folderName, tab);
     }
 
@@ -91,6 +92,7 @@ public class TerminalSessionManager {
     private void openSshTerminalTab(SessionConfig config, String folderName, String tabTitle) {
         // 先创建一个占位标签页，显示"连接中..."
         TerminalTab placeholderTab = new TerminalTab(tabTitle + " (连接中...)", config, null);
+        placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
         
         // 在后台线程建立 SSH 连接
@@ -116,23 +118,21 @@ public class TerminalSessionManager {
                     SwingTerminalPanel terminalPanel = new SwingTerminalPanel(
                         config, result.sshService, result.connector);
                     
-                    // 更新标签页
-                    placeholderTab.setTitle(tabTitle);
-                    placeholderTab.setConnected(true);
-                    
-                    // 替换终端面板（需要访问内部组件）
-                    // 这里我们重新创建标签页
-                    int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle().replace(" (连接中...)", ""));
+                    // 从模型和 UI 中移除占位符标签页
+                    List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+                    if (folderTabs != null) {
+                        folderTabs.remove(placeholderTab);
+                    }
+                    int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
                     if (index >= 0) {
                         terminalTabbedPane.removeTabAt(index);
                     }
                     
+                    // 创建并添加真正的终端标签页
                     TerminalTab newTab = new TerminalTab(tabTitle, config, terminalPanel);
                     newTab.setConnected(true);
+                    newTab.setOnClose(() -> closeTab(newTab));
                     addTabToUI(folderName, newTab);
-                    
-                    // 选中新标签页
-                    terminalTabbedPane.setSelectedComponent(newTab.getTabComponent());
                     
                 } catch (Exception e) {
                     log.error("Failed to create terminal panel after SSH connect", e);
