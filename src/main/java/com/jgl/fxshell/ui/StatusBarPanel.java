@@ -16,7 +16,6 @@ public class StatusBarPanel extends JPanel {
     private final MainWindow mainWindow;
     private final JLabel statusTextLabel;
     private final JProgressBar progressBar;
-    private final JButton clearBtn;
 
     public StatusBarPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -36,16 +35,7 @@ public class StatusBarPanel extends JPanel {
         progressBar.setPreferredSize(new Dimension(120, 14));
         progressBar.setVisible(false);
 
-        clearBtn = new JButton("✕");
-        clearBtn.setToolTipText("清除状态栏提示");
-        clearBtn.setFocusable(false);
-        clearBtn.setPreferredSize(new Dimension(16, 16));
-        clearBtn.setMargin(new Insets(0, 0, 0, 0));
-        clearBtn.setFont(clearBtn.getFont().deriveFont(9f));
-        clearBtn.addActionListener(e -> clearStatus());
-
         rightBox.add(progressBar);
-        rightBox.add(clearBtn);
 
         add(rightBox, BorderLayout.EAST);
 

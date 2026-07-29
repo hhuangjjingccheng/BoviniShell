@@ -39,6 +39,10 @@ public class ToolWindowManager {
         EventBusManager.subscribe(ToggleToolWindowEvent.class, event -> {
             SwingUtilities.invokeLater(() -> toggleToolWindow(event.getToolWindowId()));
         });
+        
+        // Initially hide right and bottom to remove empty space and dividers
+        hideRight();
+        hideBottom();
     }
 
     public void registerToolWindow(String id, String position, JComponent component) {
@@ -78,6 +82,7 @@ public class ToolWindowManager {
         leftAnchor.add(comp, BorderLayout.CENTER);
         leftAnchor.setVisible(true);
         activeLeftWindow = id;
+        mainSplit.setDividerSize(4);
         mainSplit.setDividerLocation(240);
         mainSplit.revalidate();
         mainSplit.repaint();
@@ -86,6 +91,7 @@ public class ToolWindowManager {
     public void hideLeft() {
         leftAnchor.setVisible(false);
         activeLeftWindow = null;
+        mainSplit.setDividerSize(0);
         mainSplit.setDividerLocation(0);
         mainSplit.revalidate();
         mainSplit.repaint();
@@ -98,6 +104,7 @@ public class ToolWindowManager {
         rightAnchor.add(comp, BorderLayout.CENTER);
         rightAnchor.setVisible(true);
         activeRightWindow = id;
+        horizSplit.setDividerSize(4);
         
         int totalWidth = horizSplit.getWidth();
         if (totalWidth > 0) {
@@ -112,6 +119,7 @@ public class ToolWindowManager {
     public void hideRight() {
         rightAnchor.setVisible(false);
         activeRightWindow = null;
+        horizSplit.setDividerSize(0);
         int totalWidth = horizSplit.getWidth();
         horizSplit.setDividerLocation(totalWidth);
         horizSplit.revalidate();
@@ -125,6 +133,7 @@ public class ToolWindowManager {
         bottomAnchor.add(comp, BorderLayout.CENTER);
         bottomAnchor.setVisible(true);
         activeBottomWindow = id;
+        verticalSplit.setDividerSize(4);
         
         int totalHeight = verticalSplit.getHeight();
         if (totalHeight > 0) {
@@ -139,6 +148,7 @@ public class ToolWindowManager {
     public void hideBottom() {
         bottomAnchor.setVisible(false);
         activeBottomWindow = null;
+        verticalSplit.setDividerSize(0);
         int totalHeight = verticalSplit.getHeight();
         verticalSplit.setDividerLocation(totalHeight);
         verticalSplit.revalidate();
