@@ -23,10 +23,7 @@ public class StatusBarPanel extends JPanel {
         setLayout(new BorderLayout());
         setOpaque(true);
         setPreferredSize(new Dimension(0, 24));
-        setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
-            BorderFactory.createEmptyBorder(2, 8, 2, 8)
-        ));
+        setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
 
         statusTextLabel = new JLabel("");
         statusTextLabel.setFont(statusTextLabel.getFont().deriveFont(11f));

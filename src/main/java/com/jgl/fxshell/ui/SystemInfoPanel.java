@@ -50,9 +50,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
 
     public SystemInfoPanel() {
         setLayout(new BorderLayout());
-        setOpaque(true);
-        setBackground(UIManager.getColor("Panel.background"));
-        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UIManager.getColor("Component.borderColor")));
+        // removed setOpaque, setBackground, setBorder
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildContent(), BorderLayout.CENTER);

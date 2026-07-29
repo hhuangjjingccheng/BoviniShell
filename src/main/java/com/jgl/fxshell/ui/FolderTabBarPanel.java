@@ -38,7 +38,7 @@ public class FolderTabBarPanel extends JPanel {
         setLayout(new BorderLayout());
         setOpaque(true);
         setPreferredSize(new Dimension(280, 0));
-        setBorder(BorderFactory.createMatteBorder(1, 0, 0, 1, BORDER_CLR));
+        // removed setBorder
 
         // 顶部：胶囊 Tab 横向滚动栏
         tabContainer = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 3));
@@ -46,7 +46,7 @@ public class FolderTabBarPanel extends JPanel {
         JScrollPane tabScroll = new JScrollPane(tabContainer);
         tabScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         tabScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-        tabScroll.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
+        tabScroll.setBorder(null);
         tabScroll.getViewport().setOpaque(false);
         tabScroll.setOpaque(false);
         tabScroll.setPreferredSize(new Dimension(0, 34));

@@ -32,9 +32,7 @@ public class ExplorerPanel extends RoundedCardPanel {
     public ExplorerPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
-        setOpaque(true);
-        setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor"), 1));
-        setBackground(UIManager.getColor("Panel.background"));
+        // removed setOpaque, setBorder, setBackground
 
         // 顶栏：标题 + "+" 新建按钮
         JPanel headerPanel = new JPanel(new BorderLayout());

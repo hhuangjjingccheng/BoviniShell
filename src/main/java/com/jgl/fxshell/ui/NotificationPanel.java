@@ -34,9 +34,7 @@ public class NotificationPanel extends RoundedCardPanel {
 
     public NotificationPanel() {
         setLayout(new BorderLayout());
-        setOpaque(true);
-        setBackground(UIManager.getColor("Panel.background"));
-        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UIManager.getColor("Component.borderColor")));
+        // removed setOpaque, setBackground, setBorder
 
         // 顶部标题条
         JPanel header = new JPanel(new BorderLayout());

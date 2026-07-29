@@ -35,10 +35,7 @@ public class TopBarPanel extends JPanel {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
         setOpaque(true);
-        setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
-            BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
+        setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 
         // 左侧：Logo + Avatar 徽章 + 项目/分类下拉按钮
         JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));

@@ -17,7 +17,7 @@ public class FarRightBarPanel extends JPanel {
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
-        setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, BORDER_CLR));
+        // removed setBorder
 
         JPanel topGroup = new JPanel();
         topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));

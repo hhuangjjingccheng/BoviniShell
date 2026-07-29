@@ -22,11 +22,8 @@ public class CommandEditorPanel extends RoundedCardPanel {
     public CommandEditorPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
-        setOpaque(true);
         setPreferredSize(new Dimension(0, 160));
         setMinimumSize(new Dimension(0, 100));
-        setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor"), 1));
-        setBackground(UIManager.getColor("Panel.background"));
 
         // 顶栏：标题 + 折叠按钮
         JPanel topPanel = new JPanel(new BorderLayout());
