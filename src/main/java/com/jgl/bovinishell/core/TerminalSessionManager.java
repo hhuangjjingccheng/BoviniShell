@@ -357,6 +357,10 @@ public class TerminalSessionManager {
                     terminal.scheduleDelayedRepaint(200);
 
                     com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.SessionSwitchedEvent(sshService, config.getHost()));
+
+                    // 修复时序问题：CONNECTED 事件在 Widget 创建前已触发，底部栏被置灰。
+                    // 此处 Widget 已挂载，主动刷新底部栏状态使其恢复可用。
+                    mainController.getTerminalAreaController().refreshBottomBarState();
                 } else {
                     // 非选中状态：隐藏底层 SwingNode，决不抢占 AWT 焦点，避免多 Tab 画面卡死冲突
                     terminal.setTranslateX(0);

@@ -186,6 +186,15 @@ public class TerminalAreaController {
         return this.sessionManager;
     }
 
+    /**
+     * 刷新底部命令栏的按钮状态（连接/断开/禁用）。
+     * 由 TerminalSessionManager 在终端组件挂载完成后调用，
+     * 修复首次连接时 CONNECTED 事件先于 Widget 创建导致底部栏永久置灰的时序问题。
+     */
+    public void refreshBottomBarState() {
+        updateReconnectButtonState();
+    }
+
     public void init(MainController mainController) {
         this.mainController = mainController;
         this.tabManager = new com.jgl.bovinishell.core.TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);

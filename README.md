@@ -263,44 +263,87 @@
 
 ## 6. 设计系统与现代化 UI 范式
 
-BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dark Mode），遵循极简纯平 (Flat Design) 与高对比度可读性原则，杜绝传统 OS 的 3D 凸起渐变与伪影边框：
+BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode & Dark Mode），基于极简纯平 (Flat Design Architecture) 与高对比度可读性原则，彻底抛弃了 JavaFX Modena 默认的 3D 凸起渐变、灰内阴影线与青色选择条渗色伪影：
 
-### 6.1 全局双主题按钮体系规范 (Button Design System Standard)
+### 6.1 全局双主题设计哲学与 Token 色彩体系 (Theme Design System & Tokens)
 
-工程统一规范了主操作按钮 (Primary Action)、通用/次要按钮 (Secondary Action) 以及禁用态 (Disabled Action) 的响应式 Token，并在全应用所有 FXML 视图与动态 `Alert` / `TextInputDialog` / `DialogPane` 中达成 100% 视觉对齐：
+工程构建了层次分明且互相隔离的双主题 Token 体系（`base.css` 与 `dark.css`），并在应用全局（所有 FXML 布局视图、自定义控件、右键 ContextMenu、 PopOver 浮窗以及动态 Alert 弹窗）中达成 100% 视觉对齐：
 
-#### 浅色主题按钮体系 (Light Theme Specification)
-- **通用/次要按钮 (`取消` / `应用` / `关闭` / `导入` 等)**：
-  - 纯白底层 **`#ffffff`** + `1px` 柔和外框 **`#d1d1d6`**；
-  - 悬停 (`:hover`) 响应为软浅灰 **`#f2f2f7`**；文本为高对比黑字 **`#1d1d1f`**。
+- **浅色主题 (Light Mode - Apple / IDEA Light)**：
+  - **画布与背景**：`#f7f8fa` 主背景画布；卡片面板采用纯白 `#ffffff`，搭配 `#ebecf0` / `#d1d1d6` 柔和单像素边框。
+  - **核心色板**：品牌/选中高亮蓝 `#3574F0` (IDEA Blue)；推荐主操作翡翠绿 `#00be55`；文本层次（`#1D1D1F` 强强调 / `#333333` 正文 / `#7A7A7A` 辅助 / `#868A91` 禁用）。
+- **深色主题 (Dark Mode - JetBrains Darcula / Dark Aqua)**：
+  - **画布与背景**：`#1e1f22` 沉浸式画布底色；卡片面板采用质感暗灰 `#2b2d30`，搭配 `#393b40` 精细暗色边框。
+  - **核心色板**：品牌/高亮蓝 `#3574f0` / `#4096ff`；推荐主操作电光蓝 `#1677ff`；文本层次（`#FFFFFF` 纯白强强调 / `#DFE1E5` 亮白灰正文 / `#A9B7C6` Darcula灰辅助 / `#868A91` 占位与禁用）。
+- **完全消除 Modena 3D 伪影与渗色**：
+  - 强制重置 JavaFX Modena `-fx-selection-bar` / `-fx-selection-bar-non-focused` / `-fx-selection-bar-text` 底层根变量，彻底杜绝任何控件在获得焦点时产生青色或淡蓝模糊渗色。
+  - 移除 TableView / TreeView 单元格在点击与获取焦点时的默认 3D 凸起框与内切线，斑马纹交替背景置为空，使组件具备极致平整感。
+
+### 6.2 macOS 原生外观融合与动态无缝主题切换架构 (macOS Native Appearance & Hot-Reload Theme Architecture)
+
+为了打造极致的原生级桌面终端体验，BoviniShell 在底层实现了 macOS 系统外观融合与全局无缝 hot-reload 主题热重载机制：
+
+- **JNA macOS 原生桥接 (`MacThemeHelper.java`)**：
+  - 通过 JNA 动态加载 AppKit 与 Foundation 运行时库，发起 Objective-C 消息调用 (`objc_msgSend`)，针对 `NSApplication` 强制设置全局外观 (`setAppearance:`) 为 `NSAppearanceNameDarkAqua` 或 `NSAppearanceNameAqua`。
+  - 具备智能检测 macOS 系统外观能力 (`isSystemDarkMode()`)，使应用程序窗口标题栏、原生右键菜单与系统级 Chrome 无需重启即可与应用内部主题 100% 同步。
+- **无缝 CSS 热重载与组件广播 (`ThemeUtils.java`)**：
+  - 动态遍历向当前所有 `Window` 场景与 `DialogPane` 注入基础样式集 (`BASE_CSS_FILES`) 与目标主题 CSS (`dark.css` 或插件扩展 `ThemeExtensionPoint`)；
+  - 弹窗显示前预设置 Scene `fill` 底色（深色 `#2b2d30` / 浅色 `#f4f4f4`），彻底杜绝 JavaFX Alert / Dialog 弹窗在初始化展示时的白屏或黑屏闪烁。
+  - 动态主题广播机制：一键切主题时自动触发 `JediTerminalWidget.updateAllThemes()` 并递归遍历 UI 节点树 `notifyTerminalWidgets()`，使底层 ANSI 终端渲染引擎与卡片面板实时响应新主题。
+
+### 6.3 现代 IDE 工具窗口与停靠布局范式 (Tool Window Docking & Headless Tab Architecture)
+
+BoviniShell 的主界面布局深刻吸收了现代 IDE (JetBrains / VS Code) 的模块化停靠与面板收纳设计理念：
+
+- **三区域 IDE 锚点停靠系统 (`ToolWindowManager.java`)**：
+  - 划分 `LEFT` (会话资源管理器 Session Explorer)、`RIGHT` (系统监控 System Monitor / 通知面板 Notification)、`BOTTOM` (命令编辑器 Command Editor / SFTP / 终端交互区) 三大锚点。
+  - 基于分层 `SplitPane` 容器，结合轻量级 `ToggleToolWindowEvent` 与 `ToolWindowStateChangedEvent` 广播，实现极简的一键收起/展开与比例自适应 (Divider position auto-adjust)。
+  - 左右两侧边栏 (`FarLeftBarController`, `FarRightBarController`) 结合自定义 IDEA 风格徽章 (`idea-badge-1~8`) 呈现动态未读数与交互提醒。
+- **无头 Tab 面板与双层级选项卡体系 (`tabs.css`, `FolderTabBarController`)**：
+  - **无头 Tab 面板 (`.headless-tab-pane`)**：通过 `visibility: hidden; max-height: 0;` 彻底封禁 JavaFX 原生 TabPane 粗糙的灰阶标签头部 (`.tab-header-area`)，消除底部分界白线与多余空间占位。
+  - **顶层文件夹标签栏 (`.folder-tab-scroll`)**：`32px` 高度，用于环境/服务器分组展示，采用 `8px` 圆角悬浮胶囊 (`.folder-tab-btn`)。
+  - **内层终端标签栏 (`.terminal-tab-scroll`)**：`40px` 高度，卡片顶部连接感，支持数字圆点 SVG 图标 (`.tab-number-label`) 与精准关闭动作 (`.custom-tab-close-btn`)。
+
+### 6.4 全局双主题按钮与分段控件体系规范 (Button System & Segmented Control Specifications)
+
+工程统一规范了主操作按钮 (Primary Action)、通用/次要按钮 (Secondary Action) 以及图标按钮与分段控件的响应式 Token：
+
+#### 按钮体系 (Button Specifications)
+- **通用/次要按钮 (`取消` / `应用` / `关闭` / `导入` / `导出` 等)**：
+  - **浅色主题**：纯白底层 **`#ffffff`** + `1px` 柔和外框 **`#d1d1d6`**，悬停响应为 **`#f2f2f7`**，文本为高对比黑字 **`#1d1d1f`**。
+  - **深色主题**：质感暗灰胶囊底 **`#36383c`** + `1px` 细边框 **`#4a4d52`**，悬停响应为亮灰 **`#45474d`**，文本为高清晰浅灰 **`#dfe1e5`**。
 - **推荐主操作按钮 (`确定` / `保存` / `连接` / `新建` 等)**：
-  - 鲜艳翡翠绿底 **`#00be55`** (`.flat-btn-success`, `.button:default`, `.primary-button`)；
-  - 搭配纯白粗体文本 **`#ffffff`** 与 `6px` 胶囊圆角，悬停响应为 **`#00a84b`**。
+  - **浅色主题**：鲜艳翡翠绿底 **`#00be55`** (`.flat-btn-success`, `.button:default`, `.primary-button`)，搭配纯白粗体文本 **`#ffffff`** 与 `6px` 胶囊圆角，悬停响应为 **`#00a84b`**。
+  - **深色主题**：Electric 电光蓝底 **`#1677ff`** (`.button:default`, `.primary-button`)，搭配纯白粗体文本 **`#ffffff`** 与 `6px` 胶囊圆角，悬停响应为 **`#4096ff`**。
+- **纯平无边框图标按钮 (`.icon-button`)**：
+  - 彻底剔除 3D 凸起与边框，设置背景与边框为完全透明 (`transparent` / `0px border`)。
+  - Hover 时浅色触发微暗灰色遮罩 (`rgba(0, 0, 0, 0.08)`)，深色触发微亮半透明遮罩 (`rgba(255, 255, 255, 0.15)`) 与 `4px` 圆角，广泛应用于终端搜索翻页、SFTP 工具栏、顶部更多菜单等。
 
-#### 深色主题按钮体系 (Dark Theme Specification)
-- **通用/次要按钮 (`取消` / `应用` / `关闭` / `导入` 等)**：
-  - 质感暗灰胶囊底 **`#36383c`** + `1px` 细边框 **`#4a4d52`**；
-  - 悬停 (`:hover`) 响应为亮灰 **`#45474d`**；文本为高清晰浅灰 **`#dfe1e5`**。
-- **推荐主操作按钮 (`确定` / `保存` / `连接` / `新建` 等)**：
-  - Vibrant 电光蓝底 **`#1677ff`** (`.button:default`, `.primary-button`)；
-  - 搭配纯白粗体文本 **`#ffffff`** 与 `6px` 胶囊圆角，悬停响应为 **`#4096ff`**。
+#### 分段切换控件规范 (Segmented Control Specifications)
+- 替代传统下拉框 (ComboBox) 进行二选一/多选一模式切换（如主题设置切换、退出确认行为设置等），彻底避免 PopUp 浮窗弹出时造成的 UI 布局抖动与白边问题。
+- 边缘圆角融合（左侧按钮 `6 0 0 6`，右侧按钮 `0 6 6 0`），相邻按钮通过 `-1px` 边框偏移 (`-fx-border-insets: 0 0 0 -1`) 实现优雅单像素边框合并。选中态高亮填充 IDEA 蓝 `#3574F0` (浅色) / 电光蓝 `#1677ff` (深色)。
 
-### 6.2 对话框与系统弹窗架构 (Alert & Dialog Architecture)
-- **Scene 级动态样式注入**：通过 `ThemeUtils.applyCurrentTheme(Dialog<?> dialog)`，在 `dialog.setOnShowing` 钩子中将主题样式直接注入至弹窗的底层 `Scene` 节点，彻底重置 JavaFX Modena 的 `-fx-background` 与 `-fx-base` 根变量。
-- **全量深色卡片化**：所有系统弹窗（包含设置中心更新提示、右键删除确认、新建/重命名文件夹框等）在深色模式下统一沉浸为 **`#2b2d30`** 卡片底色，彻底杜绝白屏与伪影。
+### 6.5 对话框、系统弹窗与异常处理架构 (Alert, Dialog & Exception Telemetry Architecture)
 
-### 6.3 列表与文本组件规范 (Table & Text Components)
-- **TableHeader 与 TableBody 沉浸式色调**：所有 TableView（含 SFTP `fileTable` 与系统监控 `system-table`）统一移除 OS 默认 3D 凸起，浅色主题采用 `#fafafa` 极简灰白底色；深色主题下表头、行单元格 (`.table-row-cell`) 及视口背景统一采用沉浸式暗灰 **`#2b2d30`**，与面板标题及卡片结构保持一致，与主窗口画布的纯黑背景 (`#1e1f22`) 形成清晰的视觉层级区分。
+- **Scene 级动态样式注入与卡片沉浸**：
+  - 通过 `ThemeUtils.applyCurrentTheme(Dialog<?> dialog)`，在 `dialog.setOnShowing` 钩子中将主题样式直接注入至弹窗底层 Scene 节点。
+  - 所有系统弹窗（包含设置中心、右键删除确认 `close-confirm-dialog.fxml`、新建会话 `new-session-dialog.fxml`、SSH 密钥管理 `key-manager-dialog.fxml`、命令添加 `add-command-dialog.fxml`）在深色模式下统一沉浸为 **`#2b2d30`** 卡片底色，彻底杜绝白屏与伪影。
+- **架构级异常弹窗与远程日志遥测 (`ExceptionAlertUtils.java`)**：
+  - 统一捕获三类系统异常 (ProgramException, ServerException, OtherException)，按错误分类与错误码 (`ErrorCode`) 动态加载 `exception-dialog.fxml` 渲染，具备可展开/收起的异常堆栈信息面板 (`.exception-stacktrace-area`)。
+  - **内置日志上报与安全校验**：提供“发送日志”动作，弹出支持选填电子邮箱的对话框。利用正则表达式拦截非法的 Email 输入（若格式错误则阻止对话框关闭并红框高亮提示）；利用 `java.net.http.HttpClient` 异步 POST 上报崩溃日志与系统 Platform 信息，发送完成后通过 `NotificationManager` 呈现 Toast 反馈。
+
+### 6.6 列表、表格与沉浸式卡片组件规范 (Table, TreeView & Immersive Card Components)
+
+- **TableView 沉浸式色调与色值过渡**：
+  - 所有 TableView（含 SFTP `fileTable`、系统监控 `system-table`、SSH 密钥列表）统一移除 OS 默认 3D 凸起表头。
+  - 浅色主题表头采用 `#fafafa` 极简灰白底色；深色主题下表头、行单元格 (`.table-row-cell`) 及视口背景统一采用沉浸式暗灰 **`#2b2d30`**，与面板标题及卡片结构保持一致，与主窗口画布的纯黑背景 (`#1e1f22`) 形成清晰的视觉层级阶梯。
+- **TreeView 会话树与设置导航树 (`.session-tree-view`, `.settings-menu-tree`)**：
+  - 会话树显式设置 `-fx-indent: 0px` 消除左侧冗余空白，节点容器呈居中左对齐 (`-fx-alignment: center-left`)，使 Hover 与 Selected 背景高亮 100% 横向充满单元格。
+  - TreeView 树节点内部编辑按钮 (`.explorer-edit-button`) 严格约束为 `16px × 16px` 极简尺寸，悬停时产生微灰遮罩，取代传统大面积白色大框。
 - **极简 Bordered TextArea / TextField**：使用 `.bordered-text-area` 与 `.bordered-text-field` 样式，移除 JavaFX Modena 默认的顶部灰内阴影线，获得极致清爽的输入体验。
 
-### 6.4 统一多选框规范 (CheckBox UI Specifications)
-深度重构了 JavaFX 原生的 CheckBox，全面对齐 JetBrains IDEA 的交互反馈体验：
-- **选中态 (Selected & Indeterminate)**：无论在浅色还是深色主题下，选中状态始终填充为高辨识度的经典 **IDEA 蓝 (`#3574F0`)** 实心背景，去除冗余边框，内部打钩标记 (Mark) 统一为纯白色。
-- **未选中态 (Unchecked) 浅色主题**：保持干净纯白背景，搭配柔和浅灰边框 (`#c4c4c4`)；悬停时边框加深至 (`#8c8c8c`)，提供友好的触觉暗示。
-- **未选中态 (Unchecked) 深色主题**：严格匹配 Darcula 风格，剔除原生白底，使用沉稳的深灰底色 (`#43454a`) 与暗色边框 (`#6b6b6b`)，完美融入周围环境，彻底消灭亮色遗留的突兀白框。
-- **层级独立**：解决并杜绝了表格行/列表行被高亮选中时，内部的 CheckBox 颜色被外层行选择色强行覆盖或污染的层级穿透 Bug，保障了控件在任何容器内始终如一的品质感。
+### 6.7 矢量 Chevron 箭头与 SVG 图标系统 (SVG Chevron & Icon Path System)
 
-### 6.5 矢量 Chevron 箭头与控件组件规范 (SVG Chevron Arrow Component System)
 - **统一矢量 Path Token**：全局抛弃 JavaFX Modena 默认的粗糙 3D 三角形与 ASCII `>` 字符，统一采用精细 `6px × 11px` 黄金比例 SVG 路径（`-fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z"`）。
 - **TreeView 树形折叠交互 (`.tree-cell .tree-disclosure-node .arrow`)**：应用于全应用所有 TreeView（左侧会话树 `sessionTreeView`、设置导航树 `settings-menu-tree` 等）：
   - **折叠状态 (`:collapsed`)**：向右 **`›` (`0deg`)**，浅色灰 `#777777` / 深色灰 `#868a91`；
@@ -309,26 +352,28 @@ BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode &
   - **闭合状态**：默认向下 **`˅` (`90deg`)** 指示；
   - **展开/悬停状态 (`:showing` / `:hover`)**：向上翻转 **`270deg` (`˄`)**，并高亮反馈主题色。
 
-### 6.6 纯平无边框图标按钮规范 (Icon Button UI Specifications)
-全应用统一规范并重构了功能性图标按钮（如顶部更多菜单、SFTP 刷新/上传/下载/返回上一级 `backBtn`、终端搜索框上下翻页、底部快捷动作栏、命令编辑器折叠按钮等）：
-- **无外框极简设计 (`.icon-button`)**：彻底剔除 JavaFX 默认 `.button` 控件带来的 3D 凸起与外阴影线边框，设置背景与边框为完全透明 (`transparent` / `0px border`)，平时极简融于画布。
-- **响应式 Hover 遮罩**：
-  - **浅色主题**：悬停时触发微暗灰色遮罩 (`rgba(0, 0, 0, 0.08)`) 与 `4px` 柔和圆角；
-  - **深色主题**：悬停时触发微亮半透明遮罩 (`rgba(255, 255, 255, 0.15)`)，提供精致的交互反馈与沉浸视觉体验。
+### 6.8 复选框、单选框与 TitledPane 纯平控件规范 (CheckBox, RadioButton & TitledPane Specifications)
 
-### 6.7 纯平 TitledPane 与单选框规范 (TitledPane & RadioButton UI Specifications)
-彻底剔除了 JavaFX Modena 默认的 3D 凸起与渐变灰色标题栏，重构为现代极简卡片与纯平分组（如修改文件权限弹窗中的所有者/组/其他面板与递归选项卡片）：
-- **TitledPane 标题栏纯平化 (`.titled-pane > .title`)**：
-  - 浅色主题采用柔和平整的 `#f2f2f7` 灰色底色 + `#d1d1d6` 1px 细边框与 `6px` 顶部圆角，彻底消除 3D 浮雕伪影；
-  - 深色主题采用沉浸暗灰 `#36383c` 底色 + `#4a4d52` 边框，标题文字高亮加粗呈高对比色；
-  - 内容区 (`.titled-pane > .content`) 与外部卡片 (`.permission-dialog-recursive`) 采用一致的平整底色与细圆角边框包裹。
-- **单选框 (RadioButton) 纯平规范 (`.radio-button`)**：
-  - 与 CheckBox 保持视觉一致，未选中时使用纯平圆环边框 (`#c4c4c4`)；
-  - 选中状态 (`:selected`) 自动高亮为 **IDEA 蓝 (`#3574F0`)** 选中点与外环，彻底替代传统 OS 灰暗控件。
+- **统一多选框规范 (CheckBox UI Specifications)**：
+  - **选中态 (Selected & Indeterminate)**：无论在浅色还是深色主题下，选中状态始终填充为高辨识度的经典 **IDEA 蓝 (`#3574F0`)** 实心背景，去除冗余边框，内部打钩标记 (Mark) 统一为纯白色。
+  - **未选中态 (Unchecked)**：浅色保持纯白背景 + `#c4c4c4` 细边框；深色严格匹配 Darcula 风格，使用沉稳的深灰底色 (`#43454a`) 与暗色边框 (`#6b6b6b`)，完美融入周围环境。
+  - **层级独立**：解决并杜绝了表格行/列表行被高亮选中时，内部 CheckBox 颜色被外层行选择色强行覆盖或污染的层级穿透 Bug。
+- **纯平 TitledPane 与单选框规范 (TitledPane & RadioButton Specifications)**：
+  - **TitledPane 标题栏纯平化 (`.titled-pane > .title`)**：浅色采用 `#f2f2f7` 底色 + `#d1d1d6` 1px 细边框与 `6px` 顶部圆角，彻底消除 3D 浮雕伪影；深色采用 `#36383c` 底色 + `#4a4d52` 边框，标题文字加粗呈高对比色；内容区 (`.titled-pane > .content`) 与外部卡片 (`.permission-dialog-recursive`) 采用一致的平整底色。
+  - **单选框 (RadioButton) 纯平规范 (`.radio-button`)**：未选中时使用纯平圆环边框 (`#c4c4c4`)；选中状态 (`:selected`) 自动高亮为 **IDEA 蓝 (`#3574F0`)** 选中点与外环，彻底替代传统 OS 灰暗控件。
 
-### 6.8 高级双主题字体与语义色彩系统规范 (Typography & Color System Specifications)
+### 6.9 输入法安全交互与 ExpandableSearchBox 搜索组件 (IME-Safe Input & Expandable Search Component)
 
-从资深 UI/UX 设计师的角度出发，BoviniShell 建立了严格符合 **WCAG 2.1 AA/AAA 级对比度标准** 的双主题语义化字体色彩 Token 系统。设计系统通过层次分明的视觉漏斗，消除低对比度与伪影，确保在任何光照环境下均能提供舒适、精确的信息可读性：
+- **macOS 中文拼音输入法安全机制 (`ExpandableSearchBox.java`)**：
+  - 针对在 macOS 系统下使用“浮动弹窗”中文拼音输入法时，用户选择中文候选词后残留 ASCII 拼音字母被错误拼接至 TextField 尾部的 JavaFX 平台级 Bug 进行防御性修复。
+  - 通过拦截 `InputMethodEvent.INPUT_METHOD_TEXT_CHANGED` 事件，实时追踪组合状态 (`isComposing`) 与光标起始位置 (`startPositionOfCompose`)；
+  - 候选词提交后，利用 `Platform.runLater` 异步调度与 `findTrailingAsciiStart()` 算法精准识别并剥离前置遗留拼音字母，保障输入框文本 100% 干净准确。
+- **平滑展开与 300ms 防抖响应**：
+  - 支持从无边框图标按钮平滑展开为 `80px~110px` 文本框 (`.search-field-custom`)，内置 300ms `PauseTransition` 实时防抖过滤机制，支持 Escape 键一键折叠与 Enter 键直接提交。
+
+### 6.10 双主题字体色彩语义 Token 与 WCAG 可读性规范 (Semantic Typography & WCAG Readability Standard)
+
+从资深 UI/UX 设计师的角度出发，BoviniShell 建立了严格符合 **WCAG 2.1 AA/AAA 级对比度标准** 的双主题语义化字体色彩 Token 系统：
 
 #### 字体色彩语义 Token 架构 (Semantic Color Hierarchy)
 
@@ -351,6 +396,8 @@ BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode &
 3. **表格与沉浸式卡片 (TableView & Card Panel Typography)**：
    - 表头 (`.column-header .label`) 浅色采用 `#1d1d1f` 强对比黑，深色采用加粗纯白/亮白灰 `#dfe1e5`。
    - 表格行单元格与视口底色完全融于 `#2b2d30` 深灰卡片中，消除与纯黑主背景 (`#1e1f22`) 的断层感。
+4. **SFTP 路径面包屑导航 (SFTP Path Bar Typography)**：
+   - 路径节点由蓝青色标志性点 (`.breadcrumb-root-dot`) 引导，分隔符为柔和暗灰 `›` (`.breadcrumb-separator`)，当前激活层级呈高亮纯白加粗 (`.breadcrumb-active`)，构建出清晰直观的路径指示流。
 
 ---
 
