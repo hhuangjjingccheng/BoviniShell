@@ -27,6 +27,7 @@ public class TopBarPanel extends JPanel {
     private final MainWindow mainWindow;
     private final JButton projectDropdownBtn;
     private final JButton moreBtn;
+    private final JLabel avatarBadge;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
     public TopBarPanel(MainWindow mainWindow) {
@@ -35,24 +36,20 @@ public class TopBarPanel extends JPanel {
         setOpaque(true);
         setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 
-        // 左侧：Logo + Avatar 徽章 + 项目/分类下拉按钮
+        // 左侧：Avatar 徽章 + 项目/分类下拉按钮
         JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         leftBox.setOpaque(false);
 
-        JLabel logoLabel = new JLabel("⚡"); // 图标
-        logoLabel.setFont(logoLabel.getFont().deriveFont(Font.BOLD, 16f));
-        leftBox.add(logoLabel);
-
         // 带颜色的项目 Avatar 徽章（对标截图）
-        JLabel avatarBadge = new JLabel("默");
-        avatarBadge.setOpaque(true);
-        avatarBadge.setBackground(new Color(0x5B, 0x2D, 0xCF)); // 紫色徽章
-        avatarBadge.setForeground(Color.WHITE);
-        avatarBadge.setFont(avatarBadge.getFont().deriveFont(Font.BOLD, 10f));
-        avatarBadge.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
-        avatarBadge.setPreferredSize(new Dimension(24, 18));
-        avatarBadge.setHorizontalAlignment(SwingConstants.CENTER);
-        avatarBadge.putClientProperty("JComponent.arc", 4);
+        avatarBadge = new JLabel();
+        avatarBadge.setOpaque(false);
+        
+        String display = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ?
+            I18nUtils.getString("index.folder.default") : currentFolder;
+        String initial = display.length() >= 2 
+            ? display.substring(0, 2).toUpperCase() 
+            : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
+        avatarBadge.setIcon(new AvatarIcon(initial, getAvatarColor(currentFolder)));
         leftBox.add(avatarBadge);
 
         projectDropdownBtn = new JButton("默认 ∨");
@@ -86,6 +83,12 @@ public class TopBarPanel extends JPanel {
         String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ?
             I18nUtils.getString("index.folder.default") : folderName;
         projectDropdownBtn.setText(display + " ∨");
+        
+        // 同步更新 Avatar 徽章首字母和颜色
+        String initial = display.length() >= 2 
+            ? display.substring(0, 2).toUpperCase() 
+            : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
+        avatarBadge.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
     }
 
     // 项目 Avatar 头字颜色池（对标截图多彩徽章）
@@ -110,40 +113,14 @@ public class TopBarPanel extends JPanel {
         AppConfig config = AppConfigManager.loadConfig();
         List<String> folders = config.getFolders();
 
-        // 分区标题："新建会话..."
+        // 分区标题："New Project..."等操作
         JMenuItem newItem = new JMenuItem("新建会话...");
-        newItem.setFont(newItem.getFont().deriveFont(Font.BOLD));
+        newItem.setIcon(UIManager.getIcon("Tree.leafIcon")); // 使用一个默认图标，或者找个加号图标
         newItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
         menu.add(newItem);
-        menu.addSeparator();
-
-        // 已打开的项目
-        JLabel openedHeader = new JLabel("已打开的项目");
-        openedHeader.setFont(openedHeader.getFont().deriveFont(11f));
-        openedHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
-        openedHeader.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
-        menu.add(openedHeader);
-
-        JMenuItem currentItem = buildFolderMenuItem(currentFolder, config, menu, invoker);
-        currentItem.setFont(currentItem.getFont().deriveFont(Font.BOLD));
-        menu.add(currentItem);
-        menu.addSeparator();
-
-        // 全部项目
-        JLabel allHeader = new JLabel("全部项目");
-        allHeader.setFont(allHeader.getFont().deriveFont(11f));
-        allHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
-        allHeader.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
-        menu.add(allHeader);
-
-        for (String folder : folders) {
-            if (!folder.equals(currentFolder)) {
-                menu.add(buildFolderMenuItem(folder, config, menu, invoker));
-            }
-        }
-
-        menu.addSeparator();
-        JMenuItem addFolderItem = new JMenuItem("+ 新建项目分类");
+        
+        JMenuItem addFolderItem = new JMenuItem("新建项目分类...");
+        addFolderItem.setIcon(UIManager.getIcon("Tree.closedIcon")); // 文件夹图标
         addFolderItem.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(mainWindow, "请输入新分类名称：", "新建分类", JOptionPane.PLAIN_MESSAGE);
             if (name != null && !name.trim().isEmpty()) {
@@ -159,33 +136,61 @@ public class TopBarPanel extends JPanel {
             }
         });
         menu.add(addFolderItem);
+        menu.addSeparator();
 
-        menu.show(invoker, 0, invoker.getHeight());
+        // 已打开的项目
+        JLabel openedHeader = new JLabel("Open Projects");
+        openedHeader.setFont(openedHeader.getFont().deriveFont(Font.BOLD, 10f));
+        openedHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
+        openedHeader.setBorder(BorderFactory.createEmptyBorder(6, 12, 4, 12));
+        menu.add(openedHeader);
+
+        JMenuItem currentItem = buildFolderMenuItem(currentFolder, config, menu, invoker);
+        menu.add(currentItem);
+        menu.addSeparator();
+
+        // 全部项目
+        JLabel allHeader = new JLabel("Recent Projects");
+        allHeader.setFont(allHeader.getFont().deriveFont(Font.BOLD, 10f));
+        allHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
+        allHeader.setBorder(BorderFactory.createEmptyBorder(6, 12, 4, 12));
+        menu.add(allHeader);
+
+        for (String folder : folders) {
+            if (!folder.equals(currentFolder)) {
+                menu.add(buildFolderMenuItem(folder, config, menu, invoker));
+            }
+        }
+
+        menu.show(invoker, 0, invoker.getHeight() + 4);
+
+
     }
 
     /** 构建带彩色 Avatar 徽章的文件夹菜单项 */
     private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, Component invoker) {
         String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
             ? I18nUtils.getString("index.folder.default") : folder;
-        String initial = displayName.length() > 0
-            ? String.valueOf(displayName.charAt(0)).toUpperCase() : "?";
+            
+        // 获取首字母或前两个字母
+        String initial = displayName.length() >= 2 
+            ? displayName.substring(0, 2).toUpperCase() 
+            : (displayName.length() > 0 ? String.valueOf(displayName.charAt(0)).toUpperCase() : "?");
+            
+        boolean isDark = UIManager.getBoolean("laf.dark");
+        String pathColor = isDark ? "#7A7A7A" : "#8C8C8C";
 
-        // 内嵌彩色小正方形徽章
-        JPanel badgePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        badgePanel.setOpaque(false);
-        JLabel badge = new JLabel(initial);
-        badge.setOpaque(true);
-        badge.setBackground(getAvatarColor(folder));
-        badge.setForeground(Color.WHITE);
-        badge.setFont(badge.getFont().deriveFont(Font.BOLD, 10f));
-        badge.setBorder(BorderFactory.createEmptyBorder(1, 5, 1, 5));
-        badge.setPreferredSize(new Dimension(22, 16));
-        badge.setHorizontalAlignment(SwingConstants.CENTER);
-        badgePanel.add(badge);
-        badgePanel.add(new JLabel(displayName));
+        // 使用 HTML 构建双行文本 (Title + Path)
+        String htmlText = String.format(
+            "<html><div style='padding-left: 4px;'><b>%s</b><br/><font color='%s'>~/Projects/%s</font></div></html>",
+            displayName, pathColor, displayName
+        );
 
-        JMenuItem item = new JMenuItem(displayName);
-        item.setIcon(new javax.swing.ImageIcon()); // no default icon
+        JMenuItem item = new JMenuItem(htmlText);
+        item.setIcon(new AvatarIcon(initial, getAvatarColor(folder)));
+        item.setIconTextGap(8);
+        item.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 16));
+        
         item.addActionListener(e -> {
             mainWindow.switchFolder(folder);
             EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));

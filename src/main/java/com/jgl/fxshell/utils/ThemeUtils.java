@@ -42,14 +42,31 @@ public class ThemeUtils {
      * 初始化 FlatLaf Look and Feel。
      */
     public static void initLookAndFeel() {
+        System.setProperty("apple.awt.application.name", "FXShell");
+        
         String theme = getEffectiveTheme();
-        if (AppConstants.THEME_DARK.equalsIgnoreCase(theme)) {
+        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(theme);
+        if (isDark) {
             com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
+            UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
+            UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
+            UIManager.put("Tree.selectionForeground", Color.WHITE);
+            UIManager.put("Tree.selectionInactiveForeground", Color.WHITE);
         } else {
             com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
         // 启用 FlatLaf 的 UI 缩放支持
         FlatLaf.setUseNativeWindowDecorations(true);
+
+        if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+            AppConfig currentConfig = AppConfigManager.loadConfig();
+            if (currentConfig.isSyncOsTheme()) {
+                System.setProperty("apple.awt.application.appearance", "system");
+                MacThemeHelper.setAppearance(MacThemeHelper.isSystemDarkMode());
+            } else {
+                MacThemeHelper.setAppearance(isDark);
+            }
+        }
     }
 
     /**

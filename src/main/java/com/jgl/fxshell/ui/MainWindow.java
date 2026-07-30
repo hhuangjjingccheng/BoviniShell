@@ -12,6 +12,7 @@ import com.jgl.fxshell.core.event.FolderSwitchedEvent;
 import com.jgl.fxshell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.fxshell.ui.dialog.NewSessionDialog;
 import com.jgl.fxshell.utils.BCSecurityInitializer;
+import com.jgl.fxshell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,18 +61,13 @@ public class MainWindow extends JFrame {
 
     private void initLookAndFeel() {
         try {
-            System.setProperty("apple.awt.application.appearance", "system");
-            System.setProperty("apple.awt.application.name", "FXShell");
+            ThemeUtils.initLookAndFeel();
             
             AppConfig config = AppConfigManager.loadConfig();
             if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
-                FlatMacDarkLaf.setup();
-                UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
-                UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
                 UIManager.put("SplitPane.background", new Color(0x1E, 0x1F, 0x22));
                 UIManager.put("SplitPaneDivider.draggingColor", new Color(0x1E, 0x1F, 0x22));
             } else {
-                FlatMacLightLaf.setup();
                 UIManager.put("Tree.selectionBackground", Color.decode("#3574F0"));
                 UIManager.put("Tree.selectionInactiveBackground", Color.decode("#3574F0"));
                 UIManager.put("SplitPane.background", new Color(0xEB, 0xEC, 0xF0));
