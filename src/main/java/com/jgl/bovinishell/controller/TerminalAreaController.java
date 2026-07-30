@@ -284,6 +284,11 @@ public class TerminalAreaController {
                 
                 if (contentObj instanceof javafx.scene.Node) {
                     javafx.scene.Node contentNode = (javafx.scene.Node) contentObj;
+                    // 文件夹切换时 wasRemoved 会将节点从 contentArea 移除，
+                    // 切回时需要重新挂载，否则节点不在场景图中导致黑屏。
+                    if (terminalContentArea != null && !terminalContentArea.getChildren().contains(contentNode)) {
+                        terminalContentArea.getChildren().add(contentNode);
+                    }
                     contentNode.setTranslateX(0);
                     contentNode.setOpacity(1);
                     contentNode.setMouseTransparent(false);
