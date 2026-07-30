@@ -60,13 +60,13 @@ public class ProjectTabBarPanel extends JPanel {
             }
 
             boolean isSel = folder.equals(currentFolder);
-            JLabel btn = new JLabel(title, SwingConstants.CENTER) {
+            
+            JPanel btn = new JPanel(new BorderLayout(5, 0)) {
                 @Override
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     
-                    // 无论是否选中，都绘制与下方主卡片完全一致的背景色
                     Color bgColor = UIManager.getColor("Panel.background");
                     if (bgColor == null) {
                         boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
@@ -75,7 +75,6 @@ public class ProjectTabBarPanel extends JPanel {
                     g2.setColor(bgColor);
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
 
-                    // 如果被选中，额外绘制一圈边框
                     if (isSel) {
                         Color borderColor = UIManager.getColor("Component.borderColor");
                         if (borderColor == null) borderColor = new Color(0x39, 0x3b, 0x40);
@@ -87,16 +86,78 @@ public class ProjectTabBarPanel extends JPanel {
                 }
             };
             btn.setOpaque(false);
-            btn.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
-            btn.setFocusable(false);
+            btn.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 12));
+            btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            
+            JLabel textLabel = new JLabel(title, SwingConstants.CENTER);
             if (isSel) {
-                btn.setFont(btn.getFont().deriveFont(Font.BOLD));
-                btn.setForeground(UIManager.getColor("Label.foreground")); // 选中时保持高亮亮色
+                textLabel.setFont(textLabel.getFont().deriveFont(Font.BOLD));
+                textLabel.setForeground(UIManager.getColor("Label.foreground"));
             } else {
                 Color disabledColor = UIManager.getColor("Label.disabledForeground");
                 if (disabledColor == null) disabledColor = Color.GRAY;
-                btn.setForeground(disabledColor); // 未选中时文字变暗，完美融入背景
+                textLabel.setForeground(disabledColor);
             }
+            btn.add(textLabel, BorderLayout.CENTER);
+            
+            Icon emptyIcon = new javax.swing.Icon() {
+                public int getIconWidth() { return 14; }
+                public int getIconHeight() { return 14; }
+                public void paintIcon(Component c, Graphics g, int x, int y) {}
+            };
+            Icon closeIcon = new com.formdev.flatlaf.extras.FlatSVGIcon("icon/close-rounded.svg", 14, 14);
+            
+            JLabel closeBtn = new JLabel(emptyIcon) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    if (getIcon() == closeIcon) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(new Color(0xFF, 0x5F, 0x56));
+                        int size = Math.min(getWidth(), getHeight());
+                        int x = (getWidth() - size) / 2;
+                        int y = (getHeight() - size) / 2;
+                        g2.fillOval(x, y, size, size);
+                        g2.dispose();
+                    }
+                    super.paintComponent(g);
+                }
+            };
+            closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            // Force the foreground color of the SVG to be very dark red/black so it stands out against the red background
+            closeBtn.setForeground(new Color(0x4D, 0x00, 0x00));
+            
+            // 只有当不是默认文件夹时，才允许关闭（可选保护）
+            // 根据需求，用户希望所有标签都能关闭，因此不限制
+            closeBtn.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    model.closeFolder(folder);
+                    mainWindow.getTerminalAreaController().getSessionManager().closeFolderTerminals(folder);
+                    
+                    if (folder.equals(currentFolder)) {
+                        String nextFolder = AppConstants.DEFAULT_FOLDER;
+                        if (!model.getOpenedFolders().isEmpty()) {
+                            nextFolder = model.getOpenedFolders().get(model.getOpenedFolders().size() - 1);
+                        }
+                        if (!model.getOpenedFolders().contains(nextFolder)) {
+                            model.openFolder(nextFolder);
+                        }
+                        EventBusManager.post(new FolderSwitchedEvent(nextFolder));
+                    } else {
+                        refreshProjectTabs();
+                    }
+                }
+                @Override
+                public void mouseEntered(java.awt.event.MouseEvent e) {
+                    closeBtn.setIcon(closeIcon);
+                }
+                @Override
+                public void mouseExited(java.awt.event.MouseEvent e) {
+                    closeBtn.setIcon(emptyIcon);
+                }
+            });
+            btn.add(closeBtn, BorderLayout.WEST);
             
             btn.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
@@ -107,7 +168,14 @@ public class ProjectTabBarPanel extends JPanel {
                 }
                 @Override
                 public void mouseEntered(java.awt.event.MouseEvent e) {
-                    btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    closeBtn.setIcon(closeIcon);
+                }
+                @Override
+                public void mouseExited(java.awt.event.MouseEvent e) {
+                    java.awt.Point p = e.getPoint();
+                    if (p.x < 0 || p.x >= btn.getWidth() || p.y < 0 || p.y >= btn.getHeight()) {
+                        closeBtn.setIcon(emptyIcon);
+                    }
                 }
             });
             

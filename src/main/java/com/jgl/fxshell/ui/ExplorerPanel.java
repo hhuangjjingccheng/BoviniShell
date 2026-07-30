@@ -27,12 +27,12 @@ public class ExplorerPanel extends RoundedCardPanel {
     private final JTree sessionTree;
     private final DefaultTreeModel treeModel;
     private final DefaultMutableTreeNode rootNode;
+    private JLabel titleLabel;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
     public ExplorerPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
-        // removed setOpaque, setBorder, setBackground
 
         // 顶栏：标题 + "+" 新建按钮
         JPanel headerPanel = new JPanel(new BorderLayout());
@@ -41,7 +41,7 @@ public class ExplorerPanel extends RoundedCardPanel {
             BorderFactory.createEmptyBorder(6, 8, 6, 8)
         ));
 
-        JLabel titleLabel = new JLabel("会话 (Sessions)");
+        titleLabel = new JLabel("会话 (Sessions)");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
@@ -60,7 +60,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         treeModel = new DefaultTreeModel(rootNode);
         sessionTree = new JTree(treeModel);
         sessionTree.setRootVisible(false);
-        sessionTree.setShowsRootHandles(true);
+        sessionTree.setShowsRootHandles(false); // 隐藏根节点的展开折叠句柄，因为现在是平铺列表
         sessionTree.setRowHeight(28); // 增加行高
         sessionTree.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         sessionTree.setCellRenderer(new SessionTreeCellRenderer());
@@ -84,8 +84,6 @@ public class ExplorerPanel extends RoundedCardPanel {
                     sessionTree.setSelectionPath(path);
                     if (userObj instanceof SessionConfig session) {
                         showSessionContextMenu(sessionTree, session, e.getX(), e.getY());
-                    } else if (userObj instanceof String folderName) {
-                        showFolderTreeContextMenu(sessionTree, folderName, e.getX(), e.getY());
                     }
                 }
             }
@@ -110,16 +108,24 @@ public class ExplorerPanel extends RoundedCardPanel {
 
     public void refreshTree() {
         rootNode.removeAllChildren();
-        List<SessionConfig> sessions = SessionManager.loadSessions();
+        
+        // 更新标题栏为当前项目名
+        String displayFolder = currentFolder;
+        if (AppConstants.DEFAULT_FOLDER.equals(currentFolder)) {
+            displayFolder = com.jgl.fxshell.utils.I18nUtils.getString("index.folder.default");
+            if (displayFolder == null || displayFolder.isEmpty() || displayFolder.equals("!index.folder.default!")) {
+                displayFolder = "默认";
+            }
+        }
+        titleLabel.setText(displayFolder);
 
-        // 包含文件夹节点
-        DefaultMutableTreeNode folderNode = new DefaultMutableTreeNode(currentFolder);
-        rootNode.add(folderNode);
+        List<SessionConfig> sessions = SessionManager.loadSessions();
 
         for (SessionConfig session : sessions) {
             String sFolder = session.getFolderName() != null ? session.getFolderName() : AppConstants.DEFAULT_FOLDER;
             if (sFolder.equals(currentFolder)) {
-                folderNode.add(new DefaultMutableTreeNode(session));
+                // 直接将 Session 节点挂在根节点下，实现平铺展示
+                rootNode.add(new DefaultMutableTreeNode(session));
             }
         }
 

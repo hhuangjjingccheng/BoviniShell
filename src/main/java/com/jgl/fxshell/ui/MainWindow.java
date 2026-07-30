@@ -142,6 +142,10 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
     }
 
+    public TerminalAreaController getTerminalAreaController() {
+        return terminalAreaController;
+    }
+
     private void initLayout() {
         setLayout(new BorderLayout());
 
