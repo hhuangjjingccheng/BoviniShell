@@ -12,19 +12,13 @@ import java.awt.geom.RoundRectangle2D;
  */
 public class RoundedCardPanel extends JPanel {
     private int arc = 16; // 圆角弧度
-    private Insets cardMargin = new Insets(4, 4, 4, 4); // 卡片外边距 (为了露出底层深色背景)
+    private Insets cardMargin = new Insets(0, 0, 0, 0); // 取消卡片自带的外边距，交由全局统一控制间隙
 
     public RoundedCardPanel(LayoutManager layout) {
         super(layout);
         setOpaque(false);
-        // 设置内边距，确保子组件不会贴死在卡片边缘（加上外边距 4px 和内部保护边距 1px，共 5px）
-        // 这样子组件在局部重绘（如终端文字刷新）时，就不会覆盖掉父组件在最外层绘制的 1px 边框
-        setBorder(BorderFactory.createEmptyBorder(
-            cardMargin.top + 1, 
-            cardMargin.left + 1, 
-            cardMargin.bottom + 1, 
-            cardMargin.right + 1
-        ));
+        // 设置内边距，确保子组件不会贴死在卡片边缘，同时保护边框不被覆盖
+        setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
     }
 
     public RoundedCardPanel() {

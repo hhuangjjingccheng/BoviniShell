@@ -184,6 +184,7 @@ public class MainWindow extends JFrame {
         
         JPanel centerWrapper = new JPanel(new BorderLayout());
         centerWrapper.setOpaque(false);
+        centerWrapper.setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
         centerWrapper.add(projectTabBarPanel, BorderLayout.NORTH);
         centerWrapper.add(verticalSplit, BorderLayout.CENTER);
         

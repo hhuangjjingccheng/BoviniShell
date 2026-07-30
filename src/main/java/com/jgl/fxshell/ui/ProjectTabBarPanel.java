@@ -27,7 +27,7 @@ public class ProjectTabBarPanel extends JPanel {
 
         setLayout(new GridLayout(1, 0, 4, 0));
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
+        setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
 
         EventBusManager.subscribe(FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         EventBusManager.subscribe(OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
