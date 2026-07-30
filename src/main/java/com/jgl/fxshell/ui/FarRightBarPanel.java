@@ -8,6 +8,7 @@ import com.jgl.fxshell.utils.IconUtils;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
 
 public class FarRightBarPanel extends JPanel {
     private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
@@ -39,7 +40,16 @@ public class FarRightBarPanel extends JPanel {
     }
 
     private JButton createIconButton(String iconName, String tooltip) {
-        JButton btn = new JButton();
+        JButton btn = new JButton() {
+            @Override
+            public Point getToolTipLocation(MouseEvent e) {
+                JToolTip tip = createToolTip();
+                tip.setTipText(getToolTipText());
+                Dimension d = tip.getPreferredSize();
+                // 固定显示在图标左侧的偏上区域 (上边缘对齐)
+                return new Point(-d.width - 4, 0);
+            }
+        };
         btn.setIcon(IconUtils.getIcon(iconName, 20, 20));
         btn.setToolTipText(tooltip);
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
