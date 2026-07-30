@@ -235,28 +235,39 @@ public class TerminalAreaController {
     }
 
     private JPanel createWelcomeView() {
-        JPanel panel = new com.jgl.fxshell.ui.components.RoundedCardPanel(new GridBagLayout());
+        JPanel panel = new com.jgl.fxshell.ui.components.RoundedCardPanel(new BorderLayout());
         
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridwidth = GridBagConstraints.REMAINDER;
-        gbc.anchor = GridBagConstraints.CENTER;
-        gbc.insets = new Insets(10, 20, 10, 20);
-        
+        JPanel contentBox = new JPanel();
+        contentBox.setLayout(new BoxLayout(contentBox, BoxLayout.Y_AXIS));
+        contentBox.setOpaque(false);
+
         JLabel titleLabel = new JLabel(I18nUtils.getString("index.welcome.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 24f));
-        panel.add(titleLabel, gbc);
+        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        contentBox.add(titleLabel);
+        
+        contentBox.add(Box.createVerticalStrut(10));
         
         JLabel descLabel = new JLabel(I18nUtils.getString("index.welcome.desc"));
         descLabel.setFont(descLabel.getFont().deriveFont(14f));
         descLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        panel.add(descLabel, gbc);
+        descLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        contentBox.add(descLabel);
         
-        gbc.insets = new Insets(30, 20, 10, 20);
+        contentBox.add(Box.createVerticalStrut(30));
+        
         JButton newSessionBtn = new JButton(I18nUtils.getString("index.dialog.title"));
         newSessionBtn.setPreferredSize(new Dimension(200, 40));
+        newSessionBtn.setMaximumSize(new Dimension(200, 40));
+        newSessionBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
         newSessionBtn.addActionListener(e -> showNewSessionDialog());
-        panel.add(newSessionBtn, gbc);
-        
+        contentBox.add(newSessionBtn);
+
+        JPanel wrapper = new JPanel(new GridBagLayout());
+        wrapper.setOpaque(false);
+        wrapper.add(contentBox);
+
+        panel.add(wrapper, BorderLayout.CENTER);
         return panel;
     }
 

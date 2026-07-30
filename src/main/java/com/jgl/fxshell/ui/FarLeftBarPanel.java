@@ -19,11 +19,16 @@ public class FarLeftBarPanel extends JPanel {
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
-        // removed setBorder
+        setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0)); // 偏移 4px，抵消右侧卡片的透明外边距，实现视觉完美居中
 
-        JPanel topGroup = new JPanel();
-        topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));
+        JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = GridBagConstraints.RELATIVE;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(0, 0, 8, 0);
 
         JButton explorerIcon = createIconButton("folder", "资源管理器");
         explorerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Explorer")));
@@ -31,10 +36,11 @@ public class FarLeftBarPanel extends JPanel {
         JButton cmdIcon = createIconButton("terminal", "命令编辑器");
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
 
-        topGroup.add(Box.createVerticalStrut(32)); // Align with main card (ProjectTabBar height = ~32)
-        topGroup.add(explorerIcon);
-        topGroup.add(Box.createVerticalStrut(8));
-        topGroup.add(cmdIcon);
+        // Align with main card (ProjectTabBar height = ~32)
+        gbc.insets = new Insets(32, 0, 8, 0);
+        topGroup.add(explorerIcon, gbc);
+        gbc.insets = new Insets(0, 0, 8, 0);
+        topGroup.add(cmdIcon, gbc);
 
         add(topGroup, BorderLayout.NORTH);
     }

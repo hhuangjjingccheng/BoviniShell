@@ -19,11 +19,17 @@ public class FarRightBarPanel extends JPanel {
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4)); // 偏移 4px，抵消左侧相邻组件的透明外边距，实现视觉完美居中
         // removed setBorder
 
-        JPanel topGroup = new JPanel();
-        topGroup.setLayout(new BoxLayout(topGroup, BoxLayout.Y_AXIS));
+        JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = GridBagConstraints.RELATIVE;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(0, 0, 8, 0);
 
         JButton sysInfoIcon = createIconButton("computer", "系统信息");
         sysInfoIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("SystemInfo")));
@@ -31,10 +37,11 @@ public class FarRightBarPanel extends JPanel {
         JButton notificationIcon = createIconButton("notice-active", "通知");
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
 
-        topGroup.add(Box.createVerticalStrut(32)); // Align with main card (ProjectTabBar height = ~32)
-        topGroup.add(sysInfoIcon);
-        topGroup.add(Box.createVerticalStrut(8));
-        topGroup.add(notificationIcon);
+        // Align with main card (ProjectTabBar height = ~32)
+        gbc.insets = new Insets(32, 0, 8, 0);
+        topGroup.add(sysInfoIcon, gbc);
+        gbc.insets = new Insets(0, 0, 8, 0);
+        topGroup.add(notificationIcon, gbc);
 
         add(topGroup, BorderLayout.NORTH);
     }
