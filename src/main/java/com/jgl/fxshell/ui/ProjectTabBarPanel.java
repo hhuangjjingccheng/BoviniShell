@@ -7,6 +7,7 @@ import com.jgl.fxshell.core.event.OpenSessionEvent;
 import com.jgl.fxshell.model.TerminalModel;
 import com.jgl.fxshell.model.TerminalTab;
 import com.jgl.fxshell.utils.I18nUtils;
+import com.jgl.fxshell.utils.ThemeUtils;
 
 import javax.swing.*;
 import java.awt.*;
@@ -58,40 +59,59 @@ public class ProjectTabBarPanel extends JPanel {
                 }
             }
 
-            JToggleButton btn = new JToggleButton(title) {
+            boolean isSel = folder.equals(currentFolder);
+            JLabel btn = new JLabel(title, SwingConstants.CENTER) {
                 @Override
                 protected void paintComponent(Graphics g) {
-                    if (isSelected()) {
-                        Graphics2D g2 = (Graphics2D) g.create();
-                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    
+                    // 无论是否选中，都绘制与下方主卡片完全一致的背景色
+                    Color bgColor = UIManager.getColor("Panel.background");
+                    if (bgColor == null) {
+                        boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
+                        bgColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFF, 0xFF, 0xFF);
+                    }
+                    g2.setColor(bgColor);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+
+                    // 如果被选中，额外绘制一圈边框
+                    if (isSel) {
                         Color borderColor = UIManager.getColor("Component.borderColor");
                         if (borderColor == null) borderColor = new Color(0x39, 0x3b, 0x40);
                         g2.setColor(borderColor);
                         g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
-                        g2.dispose();
                     }
+                    g2.dispose();
                     super.paintComponent(g);
                 }
             };
-            btn.setContentAreaFilled(false);
-            btn.setBorderPainted(false);
             btn.setOpaque(false);
             btn.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
             btn.setFocusable(false);
-            btn.setHorizontalAlignment(SwingConstants.CENTER);
-            btn.setSelected(folder.equals(currentFolder));
-            if (folder.equals(currentFolder)) btn.setFont(btn.getFont().deriveFont(Font.BOLD));
+            if (isSel) {
+                btn.setFont(btn.getFont().deriveFont(Font.BOLD));
+                btn.setForeground(UIManager.getColor("Label.foreground")); // 选中时保持高亮亮色
+            } else {
+                Color disabledColor = UIManager.getColor("Label.disabledForeground");
+                if (disabledColor == null) disabledColor = Color.GRAY;
+                btn.setForeground(disabledColor); // 未选中时文字变暗，完美融入背景
+            }
             
-            projectTabGroup.add(btn);
-            add(btn);
-            
-            btn.addActionListener(e -> {
-                if (!folder.equals(currentFolder)) {
-                    EventBusManager.post(new FolderSwitchedEvent(folder));
-                } else {
-                    btn.setSelected(true);
+            btn.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (!isSel) {
+                        EventBusManager.post(new FolderSwitchedEvent(folder));
+                    }
+                }
+                @Override
+                public void mouseEntered(java.awt.event.MouseEvent e) {
+                    btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 }
             });
+            
+            add(btn);
         }
         
         revalidate();
