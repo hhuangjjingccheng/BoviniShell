@@ -34,11 +34,15 @@ public class TopBarPanel extends JPanel {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
         setOpaque(true);
-        setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 8));
 
         // 左侧：Avatar 徽章 + 项目/分类下拉按钮
-        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel leftBox = new JPanel();
+        leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
         leftBox.setOpaque(false);
+        
+        // 侧边栏宽度 36，中心为 18。Avatar 宽 24。左边距需要 (18 - 12) = 6
+        leftBox.add(Box.createHorizontalStrut(6));
 
         // 带颜色的项目 Avatar 徽章（对标截图）
         avatarBadge = new JLabel();
@@ -51,6 +55,8 @@ public class TopBarPanel extends JPanel {
             : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
         avatarBadge.setIcon(new AvatarIcon(initial, getAvatarColor(currentFolder)));
         leftBox.add(avatarBadge);
+
+        leftBox.add(Box.createHorizontalStrut(6));
 
         projectDropdownBtn = new JButton("默认 ∨");
         projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
