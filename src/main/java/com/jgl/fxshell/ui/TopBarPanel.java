@@ -26,8 +26,6 @@ import java.util.List;
 public class TopBarPanel extends JPanel {
     private final MainWindow mainWindow;
     private final JButton projectDropdownBtn;
-    private final JButton newSessionBtn;
-    private final JTextField searchField;
     private final JButton moreBtn;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
@@ -63,22 +61,9 @@ public class TopBarPanel extends JPanel {
         projectDropdownBtn.addActionListener(e -> showProjectPopupMenu(projectDropdownBtn));
         leftBox.add(projectDropdownBtn);
 
-        // 中间：搜索框
-        JPanel centerBox = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        centerBox.setOpaque(false);
-        searchField = new JTextField(15);
-        searchField.putClientProperty("JTextField.placeholderText", "搜索会话...");
-        centerBox.add(searchField);
-
-        // 右侧：新建会话按钮 + 更多菜单按钮
+        // 右侧：更多菜单按钮
         JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         rightBox.setOpaque(false);
-
-        newSessionBtn = new JButton("+ 新建会话");
-        newSessionBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        newSessionBtn.setFocusable(false);
-        newSessionBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
-        rightBox.add(newSessionBtn);
 
         moreBtn = new JButton("⋮");
         moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -88,7 +73,6 @@ public class TopBarPanel extends JPanel {
         rightBox.add(moreBtn);
 
         add(leftBox, BorderLayout.WEST);
-        add(centerBox, BorderLayout.CENTER);
         add(rightBox, BorderLayout.EAST);
 
         // 订阅文件夹切换事件

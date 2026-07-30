@@ -170,7 +170,7 @@ public class TerminalAreaController {
         // 终端内容区域
         terminalContentArea.add(terminalTabbedPane, BorderLayout.CENTER);
         
-        // 终端区域视图（包含底部栏）
+        // 终端区域视图（包含终端内容、底部栏）
         terminalAreaView.add(terminalContentArea, BorderLayout.CENTER);
         terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
         
@@ -405,6 +405,15 @@ public class TerminalAreaController {
                 }
             });
         });
+        
+        EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
+    }
+        
+    private void onFolderSwitched(FolderSwitchedEvent event) {
+        String folderName = event.getFolderName();
+        if (folderName.equals(this.currentFolder)) return;
+        this.currentFolder = folderName;
+        model.setCurrentFolder(folderName);
     }
 
     // --- 公共方法 ---
@@ -474,22 +483,11 @@ public class TerminalAreaController {
 
     private void onTabSelectionChanged() {
         int index = terminalTabbedPane.getSelectedIndex();
-        log.info("onTabSelectionChanged triggered, index: {}", index);
-        if (index >= 0) {
+        if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
             Component comp = terminalTabbedPane.getComponentAt(index);
-            log.info("onTabSelectionChanged comp class: {}", comp.getClass().getName());
             if (comp instanceof SwingTerminalPanel) {
-                SwingTerminalPanel stp = (SwingTerminalPanel) comp;
-                stp.requestFocusInTerminal();
-                log.info("onTabSelectionChanged config: {}, sshService: {}", stp.getSessionConfig(), stp.getSshService());
-                if (stp.getSessionConfig() != null && stp.getSshService() != null) {
-                    log.info("Posting SessionSwitchedEvent for IP: {}", stp.getSessionConfig().getHost());
-                    EventBusManager.post(new SessionSwitchedEvent(stp.getSshService(), stp.getSessionConfig().getHost()));
-                }
+                ((SwingTerminalPanel) comp).requestFocusInWindow();
             }
-        } else {
-            log.info("Posting SessionSwitchedEvent with nulls");
-            EventBusManager.post(new SessionSwitchedEvent(null, null));
         }
     }
 

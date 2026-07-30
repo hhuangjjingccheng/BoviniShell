@@ -1,0 +1,90 @@
+package com.jgl.fxshell.ui;
+
+import com.jgl.fxshell.config.AppConstants;
+import com.jgl.fxshell.core.EventBusManager;
+import com.jgl.fxshell.core.event.FolderSwitchedEvent;
+import com.jgl.fxshell.core.event.OpenSessionEvent;
+import com.jgl.fxshell.model.TerminalModel;
+import com.jgl.fxshell.model.TerminalTab;
+import com.jgl.fxshell.utils.I18nUtils;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ProjectTabBarPanel extends JPanel {
+    private final MainWindow mainWindow;
+    private final TerminalModel model;
+    private final JTabbedPane terminalTabbedPane;
+    private final ButtonGroup projectTabGroup;
+
+    public ProjectTabBarPanel(MainWindow mainWindow, TerminalModel model, JTabbedPane terminalTabbedPane) {
+        this.mainWindow = mainWindow;
+        this.model = model;
+        this.terminalTabbedPane = terminalTabbedPane;
+        this.projectTabGroup = new ButtonGroup();
+
+        setLayout(new FlowLayout(FlowLayout.LEFT, 4, 3));
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
+
+        EventBusManager.subscribe(FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribe(OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        // Also refresh when tab changes (to update Session Name in the title)
+        terminalTabbedPane.addChangeListener(e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+
+        refreshProjectTabs();
+    }
+
+    public void refreshProjectTabs() {
+        removeAll();
+        projectTabGroup.clearSelection();
+
+        String currentFolder = model.getCurrentFolder();
+        
+        List<String> openedFolders = new ArrayList<>();
+        if (currentFolder != null) openedFolders.add(currentFolder);
+        
+        for (String folder : model.getFolderTabsMap().keySet()) {
+            List<TerminalTab> tabs = model.getFolderTabsMap().get(folder);
+            if (tabs != null && !tabs.isEmpty() && !openedFolders.contains(folder)) {
+                openedFolders.add(folder);
+            }
+        }
+
+        for (String folder : openedFolders) {
+            String title = folder;
+            if (folder.equals(AppConstants.DEFAULT_FOLDER)) {
+                title = I18nUtils.getString("index.folder.default");
+            }
+            
+            if (folder.equals(currentFolder)) {
+                int selectedIndex = terminalTabbedPane.getSelectedIndex();
+                if (selectedIndex >= 0 && selectedIndex < terminalTabbedPane.getTabCount()) {
+                    title = title + " - " + terminalTabbedPane.getTitleAt(selectedIndex);
+                }
+            }
+
+            JToggleButton btn = new JToggleButton(title);
+            btn.putClientProperty("JButton.buttonType", "roundRect");
+            btn.setFocusable(false);
+            btn.setSelected(folder.equals(currentFolder));
+            if (folder.equals(currentFolder)) btn.setFont(btn.getFont().deriveFont(Font.BOLD));
+            
+            projectTabGroup.add(btn);
+            add(btn);
+            
+            btn.addActionListener(e -> {
+                if (!folder.equals(currentFolder)) {
+                    EventBusManager.post(new FolderSwitchedEvent(folder));
+                } else {
+                    btn.setSelected(true);
+                }
+            });
+        }
+        
+        revalidate();
+        repaint();
+    }
+}

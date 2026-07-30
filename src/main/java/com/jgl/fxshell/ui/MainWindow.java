@@ -22,7 +22,7 @@ public class MainWindow extends JFrame {
     private static final Logger log = LoggerFactory.getLogger(MainWindow.class);
 
     private TopBarPanel topBarPanel;
-    private FolderTabBarPanel folderTabBarPanel;
+    private ProjectTabBarPanel projectTabBarPanel;
     private FarLeftBarPanel farLeftBarPanel;
     private FarRightBarPanel farRightBarPanel;
     private StatusBarPanel statusBarPanel;
@@ -98,12 +98,14 @@ public class MainWindow extends JFrame {
 
     private void initComponents() {
         topBarPanel = new TopBarPanel(this);
-        folderTabBarPanel = new FolderTabBarPanel(this);
+        
         farLeftBarPanel = new FarLeftBarPanel(this);
         farRightBarPanel = new FarRightBarPanel(this);
         statusBarPanel = new StatusBarPanel(this);
 
         terminalAreaController = new TerminalAreaController(this);
+        
+        projectTabBarPanel = new ProjectTabBarPanel(this, terminalAreaController.getModel(), terminalAreaController.getTerminalTabbedPane());
         
         explorerPanel = new ExplorerPanel(this);
         commandEditorPanel = new CommandEditorPanel(this);
@@ -155,7 +157,7 @@ public class MainWindow extends JFrame {
         JPanel northPanel = new JPanel();
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
         northPanel.add(topBarPanel);
-        northPanel.add(folderTabBarPanel);
+        northPanel.add(projectTabBarPanel);
         add(northPanel, BorderLayout.NORTH);
 
         add(farLeftBarPanel, BorderLayout.WEST);
@@ -187,14 +189,14 @@ public class MainWindow extends JFrame {
     public void switchFolder(String folderName) {
         terminalAreaController.switchFolder(folderName);
         topBarPanel.updateProjectDropdown(folderName);
-        folderTabBarPanel.updateTabs(folderName);
+        projectTabBarPanel.refreshProjectTabs();
         explorerPanel.refreshTree();
         EventBusManager.post(new FolderSwitchedEvent(folderName));
     }
 
     public void refreshData() {
         topBarPanel.updateProjectDropdown(terminalAreaController.getCurrentFolder());
-        folderTabBarPanel.refreshTabs();
+        projectTabBarPanel.refreshProjectTabs();
         explorerPanel.refreshTree();
     }
 

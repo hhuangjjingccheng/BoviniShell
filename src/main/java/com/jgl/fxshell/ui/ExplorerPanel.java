@@ -187,6 +187,39 @@ public class ExplorerPanel extends RoundedCardPanel {
     private void showFolderTreeContextMenu(Component invoker, String folderName, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
 
+        JMenuItem openAllItem = new JMenuItem("⚡ 打开所有 (Open All)");
+        openAllItem.setFont(openAllItem.getFont().deriveFont(Font.BOLD));
+        openAllItem.addActionListener(e -> {
+            List<SessionConfig> sessions = SessionManager.loadSessions().stream()
+                .filter(s -> {
+                    String sFolder = s.getFolderName() != null ? s.getFolderName() : AppConstants.DEFAULT_FOLDER;
+                    return sFolder.equals(folderName);
+                })
+                .toList();
+                
+            if (sessions.isEmpty()) return;
+            
+            // 使用 JDK 21 虚拟线程发起批量连接，防止阻塞 UI
+            Thread.ofVirtual().start(() -> {
+                for (SessionConfig session : sessions) {
+                    SwingUtilities.invokeLater(() -> {
+                        EventBusManager.post(new OpenSessionEvent(session));
+                    });
+                    try {
+                        // 考虑内存溢出问题：批量打开时增加 200ms 延迟，
+                        // 避免瞬间发起成百上千个并发 SSH 握手导致内存尖刺 (OOM) 和 UI 卡死
+                        Thread.sleep(200);
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            });
+        });
+        menu.add(openAllItem);
+        
+        menu.addSeparator();
+
         JMenuItem newSessionItem = new JMenuItem("+ 在此新建会话");
         newSessionItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
         menu.add(newSessionItem);
