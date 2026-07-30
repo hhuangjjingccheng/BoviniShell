@@ -37,7 +37,7 @@ public class TerminalSessionManager {
         
         // 订阅事件
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
-        EventBusManager.subscribe(SendCommandEvent.class, this::onSendCommand);
+
         EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatus);
         EventBusManager.subscribe(CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
         EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
@@ -320,6 +320,8 @@ public class TerminalSessionManager {
         SwingTerminalPanel panel = getCurrentTerminalPanel();
         if (panel != null) {
             panel.sendCommand(command);
+        } else {
+            JOptionPane.showMessageDialog(terminalTabbedPane, "当前没有连接的服务器，无法发送命令！", "提示", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -329,12 +331,14 @@ public class TerminalSessionManager {
     public void sendCommandToAll(String command) {
         String folderName = model.getCurrentFolder();
         List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs != null) {
+        if (folderTabs != null && !folderTabs.isEmpty()) {
             for (TerminalTab tab : folderTabs) {
                 if (tab.getTerminalPanel() != null) {
                     tab.getTerminalPanel().sendCommand(command);
                 }
             }
+        } else {
+            JOptionPane.showMessageDialog(terminalTabbedPane, "当前没有连接的服务器，无法发送命令！", "提示", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -344,9 +348,6 @@ public class TerminalSessionManager {
         openTerminalTab(event.getSessionConfig());
     }
 
-    private void onSendCommand(SendCommandEvent event) {
-        sendCommandToCurrent(event.getCommand());
-    }
 
     private void onSshSessionStatus(SshSessionStatusEvent event) {
         if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
