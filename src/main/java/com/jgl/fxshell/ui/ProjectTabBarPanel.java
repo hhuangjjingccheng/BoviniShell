@@ -25,7 +25,7 @@ public class ProjectTabBarPanel extends JPanel {
         this.terminalTabbedPane = terminalTabbedPane;
         this.projectTabGroup = new ButtonGroup();
 
-        setLayout(new FlowLayout(FlowLayout.LEFT, 4, 3));
+        setLayout(new GridLayout(1, 0, 4, 0));
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
 
@@ -69,6 +69,7 @@ public class ProjectTabBarPanel extends JPanel {
             JToggleButton btn = new JToggleButton(title);
             btn.putClientProperty("JButton.buttonType", "roundRect");
             btn.setFocusable(false);
+            btn.setHorizontalAlignment(SwingConstants.CENTER);
             btn.setSelected(folder.equals(currentFolder));
             if (folder.equals(currentFolder)) btn.setFont(btn.getFont().deriveFont(Font.BOLD));
             
