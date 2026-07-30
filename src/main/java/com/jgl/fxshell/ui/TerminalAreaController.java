@@ -232,39 +232,41 @@ public class TerminalAreaController {
     }
 
     private JPanel createWelcomeView() {
-        JPanel panel = new com.jgl.fxshell.ui.components.RoundedCardPanel(new BorderLayout());
-        
-        JPanel contentBox = new JPanel();
-        contentBox.setLayout(new BoxLayout(contentBox, BoxLayout.Y_AXIS));
-        contentBox.setOpaque(false);
-
-        JLabel titleLabel = new JLabel(I18nUtils.getString("index.welcome.title"));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 24f));
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        contentBox.add(titleLabel);
-        
-        contentBox.add(Box.createVerticalStrut(10));
+        JPanel panel = new com.jgl.fxshell.ui.components.RoundedCardPanel(null) {
+            @Override
+            public void doLayout() {
+                super.doLayout();
+                int width = getWidth();
+                int height = getHeight();
+                
+                if (getComponentCount() == 2) {
+                    Component desc = getComponent(0);
+                    Component btn = getComponent(1);
+                    
+                    Dimension dPref = desc.getPreferredSize();
+                    Dimension bPref = btn.getPreferredSize();
+                    
+                    int totalHeight = dPref.height + 30 + bPref.height;
+                    int startY = Math.max(0, (height - totalHeight) / 2);
+                    
+                    desc.setBounds((width - dPref.width) / 2, startY, dPref.width, dPref.height);
+                    btn.setBounds((width - bPref.width) / 2, startY + dPref.height + 30, bPref.width, bPref.height);
+                }
+            }
+        };
         
         JLabel descLabel = new JLabel(I18nUtils.getString("index.welcome.desc"));
         descLabel.setFont(descLabel.getFont().deriveFont(14f));
         descLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        descLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        contentBox.add(descLabel);
-        
-        contentBox.add(Box.createVerticalStrut(30));
+        descLabel.setHorizontalAlignment(SwingConstants.CENTER);
         
         JButton newSessionBtn = new JButton(I18nUtils.getString("index.dialog.title"));
         newSessionBtn.setPreferredSize(new Dimension(200, 40));
-        newSessionBtn.setMaximumSize(new Dimension(200, 40));
-        newSessionBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
         newSessionBtn.addActionListener(e -> showNewSessionDialog());
-        contentBox.add(newSessionBtn);
-
-        JPanel wrapper = new JPanel(new GridBagLayout());
-        wrapper.setOpaque(false);
-        wrapper.add(contentBox);
-
-        panel.add(wrapper, BorderLayout.CENTER);
+        
+        panel.add(descLabel);
+        panel.add(newSessionBtn);
+        
         return panel;
     }
 
