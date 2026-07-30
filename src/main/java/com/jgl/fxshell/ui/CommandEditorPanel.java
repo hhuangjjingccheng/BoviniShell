@@ -115,7 +115,12 @@ public class CommandEditorPanel extends RoundedCardPanel {
         appendCRItem.addActionListener(e -> appendCR = appendCRItem.isSelected());
         optionsMenu.add(appendCRItem);
         
+        com.jgl.fxshell.utils.PopupMenuUtils.installToggleListener(optionsMenu, optionsBtn);
+
         optionsBtn.addActionListener(e -> {
+            if (com.jgl.fxshell.utils.PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
+                return;
+            }
             optionsMenu.show(optionsBtn, 0, -optionsMenu.getPreferredSize().height);
         });
 

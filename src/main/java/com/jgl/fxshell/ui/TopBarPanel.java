@@ -82,7 +82,12 @@ public class TopBarPanel extends JPanel {
         projectDropdownBtn = new JButton("默认 ∨");
         projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         projectDropdownBtn.setFocusable(false);
-        projectDropdownBtn.addActionListener(e -> showProjectPopupMenu(projectDropdownBtn));
+        projectDropdownBtn.addActionListener(e -> {
+            if (com.jgl.fxshell.utils.PopupMenuUtils.shouldBlockPopupReopen(projectDropdownBtn)) {
+                return;
+            }
+            showProjectPopupMenu(projectDropdownBtn);
+        });
         leftBox.add(projectDropdownBtn);
 
         // 右侧：更多菜单按钮
@@ -93,7 +98,12 @@ public class TopBarPanel extends JPanel {
         moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         moreBtn.setToolTipText("更多");
         moreBtn.setFocusable(false);
-        moreBtn.addActionListener(e -> showMorePopupMenu(moreBtn));
+        moreBtn.addActionListener(e -> {
+            if (com.jgl.fxshell.utils.PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
+                return;
+            }
+            showMorePopupMenu(moreBtn);
+        });
         rightBox.add(moreBtn);
 
         add(leftBox, BorderLayout.WEST);
@@ -250,7 +260,7 @@ public class TopBarPanel extends JPanel {
         return AVATAR_COLORS[idx];
     }
 
-    private void showProjectPopupMenu(Component invoker) {
+    private void showProjectPopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
         AppConfig config = AppConfigManager.loadConfig();
         List<String> folders = config.getFolders();
@@ -304,13 +314,15 @@ public class TopBarPanel extends JPanel {
             }
         }
 
+        com.jgl.fxshell.utils.PopupMenuUtils.installToggleListener(menu, invoker);
+
         menu.show(invoker, 0, invoker.getHeight() + 4);
 
 
     }
 
     /** 构建带彩色 Avatar 徽章的文件夹菜单项 */
-    private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, Component invoker) {
+    private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, JComponent invoker) {
         String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
             ? I18nUtils.getString("index.folder.default") : folder;
             
@@ -350,7 +362,7 @@ public class TopBarPanel extends JPanel {
         return item;
     }
 
-    private void showFolderContextMenu(Component invoker, String folder, int x, int y) {
+    private void showFolderContextMenu(JComponent invoker, String folder, int x, int y) {
         JPopupMenu popup = new JPopupMenu();
         JMenuItem renameItem = new JMenuItem("重命名");
         renameItem.addActionListener(e -> {
@@ -401,7 +413,7 @@ public class TopBarPanel extends JPanel {
         popup.show(invoker, 0, invoker.getHeight());
     }
 
-    private void showMorePopupMenu(Component invoker) {
+    private void showMorePopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
 
         JMenuItem keyManagerItem = new JMenuItem("🔑 密钥管理");
@@ -416,6 +428,8 @@ public class TopBarPanel extends JPanel {
         JMenuItem exitItem = new JMenuItem("🚪 退出");
         exitItem.addActionListener(e -> System.exit(0));
         menu.add(exitItem);
+
+        com.jgl.fxshell.utils.PopupMenuUtils.installToggleListener(menu, invoker);
 
         menu.show(invoker, 0, invoker.getHeight());
     }
