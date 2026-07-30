@@ -37,12 +37,22 @@ public class FarLeftBarPanel extends JPanel {
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
 
         // Align with main card (ProjectTabBar height = ~32)
-        gbc.insets = new Insets(32, 0, 8, 0);
+        gbc.insets = new Insets(32, 0, 0, 0);
         topGroup.add(explorerIcon, gbc);
-        gbc.insets = new Insets(0, 0, 8, 0);
-        topGroup.add(cmdIcon, gbc);
 
         add(topGroup, BorderLayout.NORTH);
+
+        JPanel bottomGroup = new JPanel(new GridBagLayout());
+        bottomGroup.setOpaque(false);
+        GridBagConstraints bottomGbc = new GridBagConstraints();
+        bottomGbc.gridx = 0;
+        bottomGbc.gridy = 0;
+        bottomGbc.anchor = GridBagConstraints.CENTER;
+        // 底部留空 4px，与 centerWrapper 保持完全一致的底边缘
+        bottomGbc.insets = new Insets(0, 0, 4, 0);
+        bottomGroup.add(cmdIcon, bottomGbc);
+
+        add(bottomGroup, BorderLayout.SOUTH);
     }
 
     private JButton createIconButton(String iconName, String tooltip) {
