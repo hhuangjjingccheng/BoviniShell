@@ -30,12 +30,7 @@ public class GlobalExceptionHandler implements Thread.UncaughtExceptionHandler {
     
     private void showErrorDialog(BaseException ex) {
         SwingUtilities.invokeLater(() -> {
-            JOptionPane.showMessageDialog(
-                null,
-                ex.getMessage(),
-                "错误: " + ex.getErrorCode().name(),
-                JOptionPane.ERROR_MESSAGE
-            );
+            com.jgl.fxshell.ui.dialog.ExceptionDialog.showDialog(null, ex);
         });
     }
 }

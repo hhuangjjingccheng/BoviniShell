@@ -20,12 +20,7 @@ public class Launcher {
      * 执行 main 相关的操作逻辑。*/
     public static void main(String[] args) {
         // 注册全局未捕获异常处理器
-        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-            e.printStackTrace();
-            SwingUtilities.invokeLater(() -> {
-                JOptionPane.showMessageDialog(null, "发生未捕获的错误:\n" + e.getMessage(), "系统错误", JOptionPane.ERROR_MESSAGE);
-            });
-        });
+        Thread.setDefaultUncaughtExceptionHandler(new com.jgl.fxshell.exception.GlobalExceptionHandler());
 
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("fxshell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
@@ -40,10 +35,11 @@ public class Launcher {
         EventBusManager.subscribe(NewNotificationEvent.class, event -> {
             NotificationItem item = event.getItem();
             if (item != null && item.getType() == NotificationItem.NotificationType.ERROR) {
-                SwingUtilities.invokeLater(() -> {
-                    String msg = (item.getSubtitle() != null ? item.getSubtitle() + "\n" : "") + item.getTitle();
-                    JOptionPane.showMessageDialog(null, msg, "错误提示", JOptionPane.ERROR_MESSAGE);
-                });
+                com.jgl.fxshell.exception.BaseException ex = new com.jgl.fxshell.exception.ServerException(
+                    com.jgl.fxshell.exception.ErrorCode.SERVER_TIMEOUT, 
+                    item.getTitle() + (item.getSubtitle() != null ? "\n" + item.getSubtitle() : "")
+                );
+                com.jgl.fxshell.ui.dialog.ExceptionDialog.showDialog(null, ex);
             }
         });
 
@@ -53,7 +49,9 @@ public class Launcher {
                 new com.jgl.fxshell.ui.MainWindow().setVisible(true);
             } catch (Exception e) {
                 e.printStackTrace();
-                javax.swing.JOptionPane.showMessageDialog(null, "启动失败: " + e.getMessage(), "错误", javax.swing.JOptionPane.ERROR_MESSAGE);
+                com.jgl.fxshell.exception.BaseException ex = new com.jgl.fxshell.exception.ProgramException(
+                    com.jgl.fxshell.exception.ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "启动失败: " + e.getMessage(), e);
+                com.jgl.fxshell.ui.dialog.ExceptionDialog.showDialog(null, ex);
                 System.exit(1);
             }
         });

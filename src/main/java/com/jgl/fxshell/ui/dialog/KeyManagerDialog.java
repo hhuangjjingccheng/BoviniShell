@@ -250,7 +250,9 @@ public class KeyManagerDialog extends JDialog {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(content), null);
                 JOptionPane.showMessageDialog(this, "公错已复制到剪贴板！", "成功", JOptionPane.INFORMATION_MESSAGE);
             } catch (IOException ex) {
-                JOptionPane.showMessageDialog(this, "读取失败: " + ex.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+                com.jgl.fxshell.exception.BaseException bex = new com.jgl.fxshell.exception.ProgramException(
+                    com.jgl.fxshell.exception.ErrorCode.PROGRAM_FILE_IO_ERROR, "读取失败: " + ex.getMessage(), ex);
+                com.jgl.fxshell.ui.dialog.ExceptionDialog.showDialog(this, bex);
             }
         } else {
             JOptionPane.showMessageDialog(this, "未找到对应公错文件（.pub）", "提示", JOptionPane.WARNING_MESSAGE);
