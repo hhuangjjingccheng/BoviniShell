@@ -108,5 +108,5 @@ public abstract class ProgressTask {
     /**
      * 执行任务的抽象方法，子类必须实现
      */
-    protected abstract void execute() throws Exception;
+    public abstract void execute() throws Exception;
 }

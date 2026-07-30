@@ -32,6 +32,7 @@ public class MainWindow extends JFrame {
     private CommandEditorPanel commandEditorPanel;
     private SystemInfoPanel systemInfoPanel;
     private NotificationPanel notificationPanel;
+    private SftpPanelWrapper sftpPanelWrapper;
 
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
@@ -107,6 +108,7 @@ public class MainWindow extends JFrame {
         commandEditorPanel = new CommandEditorPanel(this);
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
+        sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
         rightAnchor = new JPanel(new BorderLayout());
@@ -137,6 +139,7 @@ public class MainWindow extends JFrame {
             leftAnchor, rightAnchor, bottomAnchor);
             
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
+        toolWindowManager.registerToolWindow("Sftp", "left", sftpPanelWrapper);
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);

@@ -33,12 +33,18 @@ public class FarLeftBarPanel extends JPanel {
         JButton explorerIcon = createIconButton("folder", "资源管理器");
         explorerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Explorer")));
         
+        JButton sftpIcon = createIconButton("sftp", "SFTP管理器");
+        sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
+        
         JButton cmdIcon = createIconButton("terminal", "命令编辑器");
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
 
         // Align with main card (ProjectTabBar height = ~32)
         gbc.insets = new Insets(32, 0, 0, 0);
         topGroup.add(explorerIcon, gbc);
+        
+        gbc.insets = new Insets(10, 0, 0, 0);
+        topGroup.add(sftpIcon, gbc);
 
         add(topGroup, BorderLayout.NORTH);
 

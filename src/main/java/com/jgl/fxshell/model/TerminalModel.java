@@ -81,6 +81,28 @@ public class TerminalModel {
         }
     }
     
+    public TerminalTab getTab(String tabId) {
+        for (List<TerminalTab> tabs : folderTabsMap.values()) {
+            for (TerminalTab tab : tabs) {
+                if (tab.getId().equals(tabId)) {
+                    return tab;
+                }
+            }
+        }
+        return null;
+    }
+    
+    public TerminalTab getTabByPanel(com.jgl.fxshell.ui.SwingTerminalPanel panel) {
+        for (List<TerminalTab> tabs : folderTabsMap.values()) {
+            for (TerminalTab tab : tabs) {
+                if (tab.getTerminalPanel() == panel) {
+                    return tab;
+                }
+            }
+        }
+        return null;
+    }
+    
     public int incrementAndGetSessionCount(String configName) {
         int count = sessionCounts.getOrDefault(configName, 0) + 1;
         sessionCounts.put(configName, count);

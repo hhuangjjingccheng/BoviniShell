@@ -552,7 +552,13 @@ public class TerminalAreaController {
             Component comp = terminalTabbedPane.getComponentAt(index);
             if (comp instanceof SwingTerminalPanel) {
                 ((SwingTerminalPanel) comp).requestFocusInWindow();
+                TerminalTab tab = model.getTabByPanel((SwingTerminalPanel) comp);
+                if (tab != null) {
+                    EventBusManager.post(new com.jgl.fxshell.core.event.TerminalTabSwitchedEvent(tab.getId()));
+                }
             }
+        } else {
+            EventBusManager.post(new com.jgl.fxshell.core.event.TerminalTabSwitchedEvent(null));
         }
     }
 

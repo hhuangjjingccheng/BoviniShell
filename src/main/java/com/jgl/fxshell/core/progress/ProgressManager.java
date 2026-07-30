@@ -31,6 +31,15 @@ public class ProgressManager {
     public void registerTask(ProgressTask task) {
         tasks.put(task.getDescription(), task);
         notifyTaskAdded(task);
+        
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                task.execute();
+            } catch (Exception e) {
+                log.error("Task failed: " + task.getDescription(), e);
+                task.cancel();
+            }
+        });
     }
 
     /**

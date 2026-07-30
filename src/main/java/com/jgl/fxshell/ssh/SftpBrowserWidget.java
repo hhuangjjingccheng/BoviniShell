@@ -8,7 +8,6 @@ import com.jgl.fxshell.core.progress.ProgressManager;
 import com.jgl.fxshell.core.progress.ProgressTask;
 import com.jgl.fxshell.ui.icon.SwingSvgIconBuilder;
 import com.jgl.fxshell.utils.I18nUtils;
-import com.jgl.fxshell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +24,8 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
+
 
 /**
  * Swing 版本的 SFTP 文件浏览器组件。
@@ -43,6 +44,7 @@ public class SftpBrowserWidget extends JPanel {
     private JTable fileTable;
     private DefaultTableModel tableModel;
     private JPopupMenu contextMenu;
+    private JLabel breadcrumbLabel;
     
     // 表格列
     private static final String[] COLUMN_NAMES = {"名称", "大小", "类型", "修改时间", "权限", "所有者"};
@@ -63,8 +65,10 @@ public class SftpBrowserWidget extends JPanel {
         pathField = new JTextField(currentPath);
         pathField.setEditable(false);
         
-        backBtn = new JButton("←");
+        backBtn = new JButton();
+        backBtn.setIcon(new FlatSVGIcon("icon/arrow-up.svg", 16, 16));
         backBtn.setToolTipText("返回上级目录");
+        backBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         backBtn.setPreferredSize(new Dimension(30, 25));
         
         // 文件表格
@@ -85,6 +89,7 @@ public class SftpBrowserWidget extends JPanel {
         fileTable.setRowHeight(24);
         fileTable.getTableHeader().setReorderingAllowed(false);
         fileTable.setAutoCreateRowSorter(true);
+        fileTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         
         // 设置列宽
         fileTable.getColumnModel().getColumn(0).setPreferredWidth(200); // 名称
@@ -130,7 +135,19 @@ public class SftpBrowserWidget extends JPanel {
         renameItem.addActionListener(e -> renameSelected());
         deleteItem.addActionListener(e -> deleteSelected());
         permissionItem.addActionListener(e -> changePermissions());
-        refreshItem.addActionListener(e -> loadDirectory(currentPath));
+        refreshItem.addActionListener(e -> refresh());
+    }
+    
+    public void refresh() {
+        loadDirectory(currentPath);
+    }
+    
+    public void upload() {
+        uploadFiles();
+    }
+    
+    public void download() {
+        downloadSelected();
     }
 
     private void initLayout() {
@@ -153,6 +170,13 @@ public class SftpBrowserWidget extends JPanel {
         
         add(topBar, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
+        
+        // 底部面包屑
+        breadcrumbLabel = new JLabel(" . " + currentPath);
+        breadcrumbLabel.setFont(breadcrumbLabel.getFont().deriveFont(12f));
+        breadcrumbLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        breadcrumbLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        add(breadcrumbLabel, BorderLayout.SOUTH);
     }
 
     private void initEventHandlers() {
@@ -206,6 +230,8 @@ public class SftpBrowserWidget extends JPanel {
         int row = fileTable.rowAtPoint(e.getPoint());
         if (row >= 0) {
             fileTable.setRowSelectionInterval(row, row);
+        } else {
+            fileTable.getSelectionModel().clearSelection();
         }
         contextMenu.show(fileTable, e.getX(), e.getY());
     }
@@ -214,14 +240,16 @@ public class SftpBrowserWidget extends JPanel {
      * 加载远程目录内容
      */
     public void loadDirectory(String path) {
-        currentPath = path;
-        pathField.setText(path);
-        
         ProgressTask task = new ProgressTask("加载目录: " + path) {
             @Override
-            protected void execute() throws Exception {
-                List<SftpFileItem> files = sftpService.listDir(path).join();
+            public void execute() throws Exception {
+                String resolvedPath = sftpService.canonicalPath(path).join();
+                List<SftpFileItem> files = sftpService.listDir(resolvedPath).join();
                 SwingUtilities.invokeLater(() -> {
+                    currentPath = resolvedPath;
+                    pathField.setText(currentPath);
+                    updateBreadcrumb();
+                    
                     tableModel.setRowCount(0);
                     for (SftpFileItem item : files) {
                         tableModel.addRow(new Object[]{
@@ -286,7 +314,7 @@ public class SftpBrowserWidget extends JPanel {
         long totalSize = items.stream().mapToLong(SftpFileItem::getSize).sum();
         ProgressTask task = new ProgressTask("下载中...", totalSize) {
             @Override
-            protected void execute() throws Exception {
+            public void execute() throws Exception {
                 sftpService.downloadFiles(items, currentPath, downloadDir, this);
                 complete();
             }
@@ -317,7 +345,7 @@ public class SftpBrowserWidget extends JPanel {
         long totalSize = files.stream().mapToLong(File::length).sum();
         ProgressTask task = new ProgressTask("上传中...", totalSize) {
             @Override
-            protected void execute() throws Exception {
+            public void execute() throws Exception {
                 sftpService.uploadFiles(files, currentPath, this);
                 complete();
             }
@@ -485,7 +513,15 @@ public class SftpBrowserWidget extends JPanel {
         return currentPath;
     }
 
-    public void refresh() {
-        loadDirectory(currentPath);
+    private void updateBreadcrumb() {
+        String displayPath = currentPath.replace("/", " > ");
+        if (displayPath.startsWith(" > ")) {
+            displayPath = displayPath.substring(3);
+        }
+        if (displayPath.isEmpty() || displayPath.equals(".")) {
+            breadcrumbLabel.setText(" . root");
+        } else {
+            breadcrumbLabel.setText(" . root > " + displayPath);
+        }
     }
 }
