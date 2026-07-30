@@ -1,5 +1,6 @@
 package com.jgl.fxshell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
 import com.jgl.fxshell.config.*;
 import com.jgl.fxshell.core.EventBusManager;
@@ -34,9 +35,10 @@ public class TopBarPanel extends JPanel {
 
     public TopBarPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
-        setLayout(new BorderLayout());
-        setOpaque(true);
-        setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 8));
+        this.setLayout(new BorderLayout());
+        this.setOpaque(false); // 必须设置为 transparent，才能透出后方 RoundedCard 的底色
+        this.putClientProperty(FlatClientProperties.COMPONENT_TITLE_BAR_CAPTION, true);
+        this.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 8));
 
         // 左侧：Avatar 徽章 + 项目/分类下拉按钮
         JPanel leftBox = new JPanel();
