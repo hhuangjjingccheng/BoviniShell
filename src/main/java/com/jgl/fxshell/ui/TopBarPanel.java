@@ -17,6 +17,8 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.util.List;
 
 /**
@@ -28,6 +30,8 @@ public class TopBarPanel extends JPanel {
     private final JButton projectDropdownBtn;
     private final JButton moreBtn;
     private final JLabel avatarBadge;
+    private Component macLeftStrut;
+    private JPanel fakeTrafficLightsPanel;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
     public TopBarPanel(MainWindow mainWindow) {
@@ -41,8 +45,20 @@ public class TopBarPanel extends JPanel {
         leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
         leftBox.setOpaque(false);
         
-        // 侧边栏宽度 36，中心为 18。Avatar 宽 24。左边距需要 (18 - 12) = 6
-        leftBox.add(Box.createHorizontalStrut(6));
+        // 侧边栏宽度 36，但如果在 Mac 上作为沉浸式标题栏，红绿灯区域约占据左侧 72px。
+        // 所以我们需要留出足够的空间避免重叠
+        String os = System.getProperty("os.name").toLowerCase();
+        if (os.contains("mac")) {
+            // 模拟 Mac 的红绿灯面板，仅在全屏时显示（填补系统强制隐藏原生红绿灯的空白）
+            fakeTrafficLightsPanel = createFakeMacTrafficLights();
+            fakeTrafficLightsPanel.setVisible(false); // 默认非全屏，隐藏假红绿灯，使用原生红绿灯
+            leftBox.add(fakeTrafficLightsPanel);
+            
+            macLeftStrut = Box.createHorizontalStrut(76); // 为 macOS 原生红绿灯留白
+            leftBox.add(macLeftStrut);
+        } else {
+            leftBox.add(Box.createHorizontalStrut(6)); // 非 Mac 系统保持与侧边栏 18px 中线对齐
+        }
 
         // 带颜色的项目 Avatar 徽章（对标截图）
         avatarBadge = new JLabel();
@@ -82,6 +98,118 @@ public class TopBarPanel extends JPanel {
         EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(event.getFolderName()));
         });
+    }
+
+    /**
+     * 根据是否全屏动态调整左侧间距与红绿灯显示
+     * (在 Mac 全屏下系统会隐藏红绿灯，我们显示假的红绿灯以对齐 IDEA 体验)
+     */
+    public void updateMacPadding(boolean isFullScreen) {
+        if (macLeftStrut != null) {
+            int width = isFullScreen ? 8 : 76;
+            Dimension min = new Dimension(width, 0);
+            Dimension pref = new Dimension(width, 0);
+            Dimension max = new Dimension(width, Short.MAX_VALUE);
+            
+            macLeftStrut.setMinimumSize(min);
+            macLeftStrut.setPreferredSize(pref);
+            macLeftStrut.setMaximumSize(max);
+        }
+        if (fakeTrafficLightsPanel != null) {
+            fakeTrafficLightsPanel.setVisible(isFullScreen);
+        }
+        revalidate();
+        repaint();
+    }
+
+    private JPanel createFakeMacTrafficLights() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.X_AXIS));
+        panel.setOpaque(false);
+        panel.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        // 左边距 12px 以对齐原生红绿灯的位置，右边距 8px
+        panel.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 8));
+
+        // Mac 窗口按钮颜色
+        Color closeColor = new Color(0xFF5F56);
+        Color minColor = new Color(0x505050); // 全屏状态下最小化不可用，呈灰色
+        Color maxColor = new Color(0x27C93F);
+
+        panel.add(createMacDot(closeColor, "close", () -> System.exit(0)));
+        panel.add(Box.createHorizontalStrut(8));
+        panel.add(createMacDot(minColor, "min", null)); // 最小化不可用
+        panel.add(Box.createHorizontalStrut(8));
+        // 点击绿色按钮退出全屏，重置为 NORMAL
+        panel.add(createMacDot(maxColor, "max", () -> mainWindow.setExtendedState(Frame.NORMAL)));
+
+        return panel;
+    }
+
+    private JComponent createMacDot(Color color, String type, Runnable onClick) {
+        JPanel dot = new JPanel() {
+            private boolean hovered = false;
+
+            {
+                setPreferredSize(new Dimension(12, 12));
+                setMaximumSize(new Dimension(12, 12));
+                setMinimumSize(new Dimension(12, 12));
+                setOpaque(false);
+                setAlignmentY(Component.CENTER_ALIGNMENT);
+                if (onClick != null) {
+                    setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                }
+                
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) { hovered = true; repaint(); }
+                    @Override
+                    public void mouseExited(MouseEvent e) { hovered = false; repaint(); }
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        if (SwingUtilities.isLeftMouseButton(e) && onClick != null) {
+                            onClick.run();
+                        }
+                    }
+                });
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                
+                // 背景圆
+                g2.setColor(color);
+                g2.fill(new Ellipse2D.Float(0, 0, 12, 12));
+                
+                // 绘制悬浮图标
+                if (hovered && onClick != null) {
+                    g2.setColor(new Color(0, 0, 0, 150)); // 半透明黑色图标
+                    g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    if ("close".equals(type)) {
+                        g2.drawLine(3, 3, 9, 9);
+                        g2.drawLine(9, 3, 3, 9);
+                    } else if ("max".equals(type)) {
+                        // 绘制两个相对的三角形代表退出全屏
+                        Path2D path = new Path2D.Float();
+                        // 左上三角
+                        path.moveTo(6.5, 2.5);
+                        path.lineTo(2.5, 2.5);
+                        path.lineTo(2.5, 6.5);
+                        path.closePath();
+                        // 右下三角
+                        path.moveTo(5.5, 9.5);
+                        path.lineTo(9.5, 9.5);
+                        path.lineTo(9.5, 5.5);
+                        path.closePath();
+                        g2.fill(path);
+                    }
+                }
+                g2.dispose();
+            }
+        };
+        return dot;
     }
 
     public void updateProjectDropdown(String folderName) {

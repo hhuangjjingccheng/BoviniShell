@@ -150,6 +150,14 @@ public class MainWindow extends JFrame {
         Color gapColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xEB, 0xEC, 0xF0);
         getContentPane().setBackground(gapColor);
 
+        // macOS: 扩展内容区域到系统标题栏背后，实现类似 IDEA 的沉浸式标题栏
+        String os = System.getProperty("os.name").toLowerCase();
+        if (os.contains("mac")) {
+            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
+            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+        }
+
         JPanel northPanel = new JPanel();
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
         northPanel.add(topBarPanel);
@@ -157,6 +165,18 @@ public class MainWindow extends JFrame {
 
         add(farLeftBarPanel, BorderLayout.WEST);
         add(farRightBarPanel, BorderLayout.EAST);
+        
+        // 监听全屏状态变化，在 Mac 上动态调整 TopBarPanel 左侧间距
+        addWindowStateListener(e -> {
+            boolean isFullScreen = (e.getNewState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
+            topBarPanel.updateMacPadding(isFullScreen);
+        });
+        
+        // 专门针对 macOS 原生全屏事件（点击绿灯进入的全屏空间）的监听
+        getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
+            boolean isFullScreen = Boolean.TRUE.equals(e.getNewValue());
+            topBarPanel.updateMacPadding(isFullScreen);
+        });
         
         verticalSplit.setOpaque(false);
         horizSplit.setOpaque(false);
