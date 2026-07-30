@@ -27,7 +27,7 @@ public class ProjectTabBarPanel extends JPanel {
 
         setLayout(new GridLayout(1, 0, 4, 0));
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
 
         EventBusManager.subscribe(FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         EventBusManager.subscribe(OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
@@ -43,15 +43,7 @@ public class ProjectTabBarPanel extends JPanel {
 
         String currentFolder = model.getCurrentFolder();
         
-        List<String> openedFolders = new ArrayList<>();
-        if (currentFolder != null) openedFolders.add(currentFolder);
-        
-        for (String folder : model.getFolderTabsMap().keySet()) {
-            List<TerminalTab> tabs = model.getFolderTabsMap().get(folder);
-            if (tabs != null && !tabs.isEmpty() && !openedFolders.contains(folder)) {
-                openedFolders.add(folder);
-            }
-        }
+        List<String> openedFolders = new ArrayList<>(model.getOpenedFolders());
 
         for (String folder : openedFolders) {
             String title = folder;
@@ -66,8 +58,25 @@ public class ProjectTabBarPanel extends JPanel {
                 }
             }
 
-            JToggleButton btn = new JToggleButton(title);
-            btn.putClientProperty("JButton.buttonType", "roundRect");
+            JToggleButton btn = new JToggleButton(title) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    if (isSelected()) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        Color borderColor = UIManager.getColor("Component.borderColor");
+                        if (borderColor == null) borderColor = new Color(0x39, 0x3b, 0x40);
+                        g2.setColor(borderColor);
+                        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                        g2.dispose();
+                    }
+                    super.paintComponent(g);
+                }
+            };
+            btn.setContentAreaFilled(false);
+            btn.setBorderPainted(false);
+            btn.setOpaque(false);
+            btn.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
             btn.setFocusable(false);
             btn.setHorizontalAlignment(SwingConstants.CENTER);
             btn.setSelected(folder.equals(currentFolder));

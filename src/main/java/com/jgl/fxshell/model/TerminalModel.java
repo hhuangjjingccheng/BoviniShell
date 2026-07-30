@@ -19,8 +19,29 @@ public class TerminalModel {
     
     /** 当前激活的文件夹 */
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
+    
+    /** 显式追踪已经打开的项目（文件夹） */
+    private final List<String> openedFolders = new ArrayList<>();
+
+    public TerminalModel() {
+        openedFolders.add(AppConstants.DEFAULT_FOLDER);
+    }
 
     private boolean switchingFolder = false;
+
+    public List<String> getOpenedFolders() {
+        return openedFolders;
+    }
+
+    public void openFolder(String folderName) {
+        if (!openedFolders.contains(folderName)) {
+            openedFolders.add(folderName);
+        }
+    }
+
+    public void closeFolder(String folderName) {
+        openedFolders.remove(folderName);
+    }
 
     public boolean isSwitchingFolder() {
         return switchingFolder;

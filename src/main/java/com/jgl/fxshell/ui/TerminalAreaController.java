@@ -428,9 +428,7 @@ public class TerminalAreaController {
         
     private void onFolderSwitched(FolderSwitchedEvent event) {
         String folderName = event.getFolderName();
-        if (folderName.equals(this.currentFolder)) return;
-        this.currentFolder = folderName;
-        model.setCurrentFolder(folderName);
+        switchFolder(folderName);
     }
 
     // --- 公共方法 ---
@@ -440,7 +438,11 @@ public class TerminalAreaController {
     }
 
     public void switchFolder(String folderName) {
-        this.currentFolder = folderName;
+        if (!folderName.equals(this.currentFolder)) {
+            this.currentFolder = folderName;
+            model.setCurrentFolder(folderName);
+            model.openFolder(folderName);
+        }
     }
 
     public JPanel getRootPanel() {
