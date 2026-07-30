@@ -139,7 +139,11 @@ public class TopBarPanel extends JPanel {
         // 点击绿色按钮退出原生全屏
         panel.add(createMacDot(maxColor, "max", () -> {
             try {
-                FlatNativeMacLibrary.toggleWindowFullScreen(mainWindow);
+                if (FlatNativeMacLibrary.isLoaded()) {
+                    FlatNativeMacLibrary.toggleWindowFullScreen(mainWindow);
+                } else {
+                    mainWindow.setExtendedState(Frame.NORMAL);
+                }
             } catch (Throwable t) {
                 mainWindow.setExtendedState(Frame.NORMAL);
             }
