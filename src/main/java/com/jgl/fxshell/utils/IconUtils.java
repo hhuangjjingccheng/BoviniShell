@@ -36,4 +36,24 @@ public class IconUtils {
             }
         });
     }
+
+    /**
+     * 获取指定名称和大小的 SVG 图标，并在深色主题下强制将颜色转换为纯白
+     */
+    public static Icon getWhiteAdaptiveIcon(String name, int width, int height) {
+        String key = name + "_white_" + width + "x" + height;
+        return ICON_CACHE.computeIfAbsent(key, k -> {
+            try {
+                FlatSVGIcon svgIcon = new FlatSVGIcon("icon/" + name + ".svg", width, height);
+                svgIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> {
+                    boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
+                    return isDark ? java.awt.Color.WHITE : color;
+                }));
+                return svgIcon;
+            } catch (Exception e) {
+                log.warn("Could not load SVG icon: {}", name, e);
+                return null;
+            }
+        });
+    }
 }

@@ -63,7 +63,7 @@ public class FarLeftBarPanel extends JPanel {
                 return new Point(getWidth() + 4, 0);
             }
         };
-        btn.setIcon(IconUtils.getIcon(iconName, 20, 20));
+        btn.setIcon(IconUtils.getWhiteAdaptiveIcon(iconName, 20, 20));
         btn.setToolTipText(tooltip);
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
         btn.setFocusable(false);

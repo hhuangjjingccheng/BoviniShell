@@ -19,6 +19,9 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private final JButton sendBtn;
     private final JButton saveBtn;
 
+    private boolean clearAfterSend = true;
+    private boolean appendCR = true;
+
     public CommandEditorPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout());
@@ -54,8 +57,17 @@ public class CommandEditorPanel extends RoundedCardPanel {
         commandTextArea.setWrapStyleWord(true);
         commandTextArea.setOpaque(false);
 
+        // 按 Command+Return 发送
+        commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("meta ENTER"), "sendCmd");
+        commandTextArea.getActionMap().put("sendCmd", new AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                sendCommands();
+            }
+        });
+
         JScrollPane scrollPane = new JScrollPane(commandTextArea);
-        scrollPane.setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")));
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         add(scrollPane, BorderLayout.CENTER);
@@ -78,7 +90,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
             }
         });
 
-        // 格式化按钔（<>）
+        // 格式化按钮（<>）
         JButton formatBtn = new JButton("<>");
         formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         formatBtn.setToolTipText("格式化命令");
@@ -88,6 +100,24 @@ public class CommandEditorPanel extends RoundedCardPanel {
         JButton optionsBtn = new JButton("选项 ∨");
         optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         optionsBtn.setFocusable(false);
+        
+        JPopupMenu optionsMenu = new JPopupMenu();
+        JMenuItem shortcutItem = new JMenuItem("按Command+Return发送");
+        shortcutItem.setEnabled(false);
+        optionsMenu.add(shortcutItem);
+        optionsMenu.addSeparator();
+        
+        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空", clearAfterSend);
+        clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
+        optionsMenu.add(clearItem);
+        
+        JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem("末尾添加回车符CR", appendCR);
+        appendCRItem.addActionListener(e -> appendCR = appendCRItem.isSelected());
+        optionsMenu.add(appendCRItem);
+        
+        optionsBtn.addActionListener(e -> {
+            optionsMenu.show(optionsBtn, 0, -optionsMenu.getPreferredSize().height);
+        });
 
         leftBtns.add(saveBtn);
         leftBtns.add(formatBtn);
@@ -119,11 +149,21 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private void sendCommands() {
         String code = commandTextArea.getText();
         if (code == null || code.trim().isEmpty()) return;
+        
+        if (appendCR) {
+            if (!code.endsWith("\r") && !code.endsWith("\n")) {
+                code += "\r";
+            }
+        }
 
         String targetStr = (String) targetComboBox.getSelectedItem();
         SendCommandEvent.Target target = "全部会话".equals(targetStr) ? 
             SendCommandEvent.Target.ALL_SESSIONS : SendCommandEvent.Target.CURRENT_SESSION;
 
         EventBusManager.post(new SendCommandEvent(code, target));
+        
+        if (clearAfterSend) {
+            commandTextArea.setText("");
+        }
     }
 }
