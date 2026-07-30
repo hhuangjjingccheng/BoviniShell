@@ -157,7 +157,6 @@ public class MainWindow extends JFrame {
         JPanel northPanel = new JPanel();
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
         northPanel.add(topBarPanel);
-        northPanel.add(projectTabBarPanel);
         add(northPanel, BorderLayout.NORTH);
 
         add(farLeftBarPanel, BorderLayout.WEST);
@@ -166,7 +165,13 @@ public class MainWindow extends JFrame {
         verticalSplit.setOpaque(false);
         horizSplit.setOpaque(false);
         mainSplit.setOpaque(false);
-        add(verticalSplit, BorderLayout.CENTER);
+        
+        JPanel centerWrapper = new JPanel(new BorderLayout());
+        centerWrapper.setOpaque(false);
+        centerWrapper.add(projectTabBarPanel, BorderLayout.NORTH);
+        centerWrapper.add(verticalSplit, BorderLayout.CENTER);
+        
+        add(centerWrapper, BorderLayout.CENTER);
 
         add(statusBarPanel, BorderLayout.SOUTH);
     }

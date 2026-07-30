@@ -63,6 +63,8 @@ public class TerminalAreaController {
     private final JTabbedPane folderTabbedPane;
     private final Map<String, JList<String>> folderSessionLists = new HashMap<>();
 
+    private final JPanel centerCardPanel;
+
     // 底部栏显示状态
     private boolean bottomBarVisible = true;
     private boolean searchOverlayVisible = false;
@@ -98,6 +100,8 @@ public class TerminalAreaController {
         this.customTabContainer.setOpaque(false);
         this.terminalBottomBar = new JPanel(new BorderLayout());
         this.terminalBottomBar.setOpaque(false);
+        this.centerCardPanel = new JPanel(new CardLayout());
+        this.centerCardPanel.setOpaque(false);
         this.commandInputField = new JTextField();
         this.historyBtn = new JButton();
         this.optionsBtn = new JButton();
@@ -221,11 +225,13 @@ public class TerminalAreaController {
             BorderFactory.createEmptyBorder(4, 8, 4, 8)
         ));
 
-        // 根面板布局：使用 CardLayout 在欢迎视图和终端视图之间切换
-        CardLayout cardLayout = new CardLayout();
-        rootPanel.setLayout(cardLayout);
-        rootPanel.add(welcomeView, "welcome");
-        rootPanel.add(terminalAreaView, "terminal");
+        // 中心卡片区域布局
+        centerCardPanel.add(welcomeView, "welcome");
+        centerCardPanel.add(terminalAreaView, "terminal");
+
+        // 根面板布局
+        rootPanel.setLayout(new BorderLayout());
+        rootPanel.add(centerCardPanel, BorderLayout.CENTER);
     }
 
     private JPanel createWelcomeView() {
@@ -447,13 +453,13 @@ public class TerminalAreaController {
     }
 
     public void showWelcomeView() {
-        CardLayout cl = (CardLayout) rootPanel.getLayout();
-        cl.show(rootPanel, "welcome");
+        CardLayout cl = (CardLayout) centerCardPanel.getLayout();
+        cl.show(centerCardPanel, "welcome");
     }
 
     public void showTerminalView() {
-        CardLayout cl = (CardLayout) rootPanel.getLayout();
-        cl.show(rootPanel, "terminal");
+        CardLayout cl = (CardLayout) centerCardPanel.getLayout();
+        cl.show(centerCardPanel, "terminal");
     }
 
     public void showNewSessionDialog() {
