@@ -56,6 +56,12 @@
             <artifactId>flatlaf</artifactId>
             <version>3.7.1</version>
         </dependency>
+        <!--    完美解析 .svg 代码，保证在任意高分屏（Retina屏幕）或者你随意缩放窗口时，图标永远清晰锐利    -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf-extras</artifactId>
+            <version>3.7.1</version>
+        </dependency>
 
         <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
                 <dependency>
