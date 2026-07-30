@@ -29,3 +29,15 @@ Caused by: java.util.concurrent.TimeoutException: Timed out after 15000 msec
 	... 15 common frames omitted
 2026-07-30 21:42:42.384 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
 2026-07-30 21:49:07.647 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 21:57:01.924 [AWT-EventQueue-0] ERROR c.j.t.model.TerminalTextBuffer - Attempt to get line out of bounds: -1 < 0
+2026-07-30 21:57:01.924 [AWT-EventQueue-0] ERROR c.j.t.model.TerminalTextBuffer - Attempt to get line out of bounds: -1 < 0
+2026-07-30 21:57:13.748 [AWT-EventQueue-0] ERROR c.j.t.model.TerminalTextBuffer - Attempt to get line out of bounds: -1 < 0
+2026-07-30 21:57:13.748 [AWT-EventQueue-0] ERROR c.j.t.model.TerminalTextBuffer - Attempt to get line out of bounds: -1 < 0
+2026-07-30 22:00:46.660 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 22:10:08.237 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 22:36:00.742 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 22:36:18.820 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 22:36:32.465 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 22:54:31.790 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 23:01:23.108 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 23:03:45.486 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root

@@ -244,6 +244,13 @@ public class TerminalSessionManager {
         if (tab.getConfig() != null) {
             model.decrementSessionCount(tab.getConfig().getName());
         }
+
+        // 如果关闭的是最后一个标签页，展示欢迎页面
+        if (terminalTabbedPane.getTabCount() == 0) {
+            if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                mainWindow.getTerminalAreaController().showWelcomeView();
+            }
+        }
     }
 
     /**

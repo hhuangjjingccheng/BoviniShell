@@ -27,13 +27,14 @@ public class CommandEditorPanel extends RoundedCardPanel {
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(0, 160));
         setMinimumSize(new Dimension(0, 100));
+        setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0)); // 取消左右内边距，让顶栏边线连接到外框
 
         // 顶栏：标题 + 折叠按钮
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.setOpaque(false);
         topPanel.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-            BorderFactory.createEmptyBorder(0, 8, 0, 4)
+            BorderFactory.createEmptyBorder(0, 8, 0, 8)
         ));
 
         JLabel titleLabel = new JLabel("命令编辑器");
@@ -67,7 +68,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         });
 
         JScrollPane scrollPane = new JScrollPane(commandTextArea);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(4, 8, 0, 8));
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         add(scrollPane, BorderLayout.CENTER);
@@ -75,7 +76,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         // 底栏：保存、选项、发送到下拉框、发送按钮
         JPanel bottomPanel = new JPanel(new BorderLayout());
         bottomPanel.setOpaque(false);
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(4, 8, 0, 8));
 
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         leftBtns.setOpaque(false);

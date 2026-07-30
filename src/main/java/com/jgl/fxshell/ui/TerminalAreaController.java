@@ -145,7 +145,7 @@ public class TerminalAreaController {
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
 
         // 底部命令栏
-        commandInputField.putClientProperty("JTextField.placeholderText", I18nUtils.getString("index.bottomBar.placeholder"));
+        commandInputField.putClientProperty("JTextField.placeholderText", "命令输入（1、双击 Ctrl 输入 2、上下键切换）");
         historyBtn.setText(I18nUtils.getString("index.bottomBar.history"));
         optionsBtn.setText(I18nUtils.getString("index.bottomBar.options"));
         reconnectBtn.setText(I18nUtils.getString("index.bottomBar.reconnect"));
@@ -324,6 +324,53 @@ public class TerminalAreaController {
                 }
             }
         });
+
+        // 键盘上下键切换历史
+        commandInputField.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {
+                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_UP) {
+                    if (!commandHistory.isEmpty()) {
+                        if (historyIndex < commandHistory.size() - 1) {
+                            historyIndex++;
+                            commandInputField.setText(commandHistory.get(historyIndex));
+                        }
+                    }
+                } else if (e.getKeyCode() == java.awt.event.KeyEvent.VK_DOWN) {
+                    if (!commandHistory.isEmpty()) {
+                        if (historyIndex > 0) {
+                            historyIndex--;
+                            commandInputField.setText(commandHistory.get(historyIndex));
+                        } else if (historyIndex == 0) {
+                            historyIndex = -1;
+                            commandInputField.setText("");
+                        }
+                    }
+                }
+            }
+        });
+
+        // 全局双击 Ctrl 聚焦输入框
+        Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
+            if (event instanceof java.awt.event.KeyEvent) {
+                java.awt.event.KeyEvent ke = (java.awt.event.KeyEvent) event;
+                if (ke.getID() == java.awt.event.KeyEvent.KEY_PRESSED && ke.getKeyCode() == java.awt.event.KeyEvent.VK_CONTROL) {
+                    long currentTime = System.currentTimeMillis();
+                    Long lastTime = (Long) commandInputField.getClientProperty("lastCtrlTime");
+                    if (lastTime != null && (currentTime - lastTime < 300)) {
+                        SwingUtilities.invokeLater(() -> {
+                            if (!bottomBarVisible) {
+                                toggleBottomBar();
+                            }
+                            commandInputField.requestFocusInWindow();
+                        });
+                        commandInputField.putClientProperty("lastCtrlTime", 0L);
+                    } else {
+                        commandInputField.putClientProperty("lastCtrlTime", currentTime);
+                    }
+                }
+            }
+        }, java.awt.AWTEvent.KEY_EVENT_MASK);
 
         // 历史按钮
         historyBtn.addActionListener(e -> toggleHistoryOverlay());
@@ -520,11 +567,8 @@ public class TerminalAreaController {
     // --- 底部栏功能 ---
 
     private void toggleBottomBar() {
-        bottomBarVisible = !bottomBarVisible;
-        terminalBottomBar.setVisible(bottomBarVisible);
-        toggleBottomBarBtn.setText(bottomBarVisible ? "▼" : "▲");
-        terminalAreaView.revalidate();
-        terminalAreaView.repaint();
+        // 触发命令编辑器的显示/隐藏，而不是隐藏输入框本身
+        com.jgl.fxshell.core.EventBusManager.post(new com.jgl.fxshell.core.event.ToggleToolWindowEvent("CommandEditor"));
     }
 
     private void toggleSearchOverlay() {
@@ -549,22 +593,52 @@ public class TerminalAreaController {
     }
 
     private void toggleHistoryOverlay() {
-        historyOverlayVisible = !historyOverlayVisible;
-        historyOverlay.setVisible(historyOverlayVisible);
-        if (historyOverlayVisible) {
-            historySearchField.requestFocus();
+        if (com.jgl.fxshell.utils.PopupMenuUtils.shouldBlockPopupReopen(historyBtn)) {
+            return;
         }
-        terminalContentArea.revalidate();
-        terminalContentArea.repaint();
+
+        JPopupMenu popup = new JPopupMenu();
+        com.jgl.fxshell.utils.PopupMenuUtils.installToggleListener(popup, historyBtn);
+        
+        popup.setLayout(new BorderLayout());
+        popup.setPreferredSize(new Dimension(500, 250));
+        
+        // 顶部列表
+        historyListView.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JScrollPane scrollPane = new JScrollPane(historyListView);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        popup.add(scrollPane, BorderLayout.CENTER);
+        
+        // 底部控制区
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        
+        JPanel controls = new JPanel(new BorderLayout());
+        JLabel hintLabel = new JLabel("按左右方向键选择字段");
+        hintLabel.setForeground(new Color(0x4C, 0xAF, 0x50)); // 绿色文本
+        hintLabel.setFont(hintLabel.getFont().deriveFont(12f));
+        
+        clearHistoryBtn.setText("清空列表");
+        controls.add(hintLabel, BorderLayout.WEST);
+        controls.add(clearHistoryBtn, BorderLayout.EAST);
+        
+        bottomPanel.add(controls, BorderLayout.NORTH);
+        bottomPanel.add(Box.createVerticalStrut(8), BorderLayout.CENTER);
+        
+        historySearchField.putClientProperty("JTextField.placeholderText", "搜索历史记录（模糊匹配）...");
+        bottomPanel.add(historySearchField, BorderLayout.SOUTH);
+        
+        popup.add(bottomPanel, BorderLayout.SOUTH);
+        
+        updateHistoryList();
+        
+        popup.show(historyBtn, 0, -250);
+        
+        SwingUtilities.invokeLater(historySearchField::requestFocusInWindow);
     }
 
     private void hideHistoryOverlay() {
-        if (historyOverlayVisible) {
-            historyOverlayVisible = false;
-            historyOverlay.setVisible(false);
-            terminalContentArea.revalidate();
-            terminalContentArea.repaint();
-        }
+        // JPopupMenu 会自动隐藏，此处保留方法以防其他地方调用
     }
 
     private void performSearch() {
@@ -630,16 +704,18 @@ public class TerminalAreaController {
     }
 
     private void showTerminalOptions() {
-        // TODO: 显示终端选项菜单
+        if (com.jgl.fxshell.utils.PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
+            return;
+        }
+
         JPopupMenu popup = new JPopupMenu();
-        popup.add(new JMenuItem("清屏")).addActionListener(e -> {
-            SwingTerminalPanel panel = sessionManager.getCurrentTerminalPanel();
-            if (panel != null) {
-                panel.getTerminalPanel().clearBuffer();
-            }
-        });
-        popup.add(new JMenuItem("重置终端")).addActionListener(e -> reconnectCurrentSession());
-        popup.show(optionsBtn, 0, optionsBtn.getHeight());
+        com.jgl.fxshell.utils.PopupMenuUtils.installToggleListener(popup, optionsBtn);
+        
+        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空", clearAfterSend);
+        clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
+        popup.add(clearItem);
+        
+        popup.show(optionsBtn, 0, -popup.getPreferredSize().height);
     }
 
     private void openSessionByName(String sessionName) {
