@@ -1,10 +1,7 @@
 package com.jgl.fxshell.ui;
 
-import com.jgl.fxshell.config.AppConfig;
-import com.jgl.fxshell.config.AppConfigManager;
-import com.jgl.fxshell.config.AppConstants;
-import com.jgl.fxshell.config.SessionConfig;
-import com.jgl.fxshell.config.SessionManager;
+import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
+import com.jgl.fxshell.config.*;
 import com.jgl.fxshell.core.EventBusManager;
 import com.jgl.fxshell.core.event.FolderSwitchedEvent;
 import com.jgl.fxshell.core.event.OpenNewSessionDialogEvent;
@@ -30,7 +27,8 @@ public class TopBarPanel extends JPanel {
     private final JButton projectDropdownBtn;
     private final JButton moreBtn;
     private final JLabel avatarBadge;
-    private Component macLeftStrut;
+    private Component nativeTrafficLightsPlaceholder;
+    private Component avatarGapStrut;
     private JPanel fakeTrafficLightsPanel;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
@@ -49,13 +47,18 @@ public class TopBarPanel extends JPanel {
         // 所以我们需要留出足够的空间避免重叠
         String os = System.getProperty("os.name").toLowerCase();
         if (os.contains("mac")) {
-            // 模拟 Mac 的红绿灯面板，仅在全屏时显示（填补系统强制隐藏原生红绿灯的空白）
+            // 模拟 Mac 的红绿灯面板，仅在全屏时显示
             fakeTrafficLightsPanel = createFakeMacTrafficLights();
-            fakeTrafficLightsPanel.setVisible(false); // 默认非全屏，隐藏假红绿灯，使用原生红绿灯
+            fakeTrafficLightsPanel.setVisible(false);
             leftBox.add(fakeTrafficLightsPanel);
             
-            macLeftStrut = Box.createHorizontalStrut(76); // 为 macOS 原生红绿灯留白
-            leftBox.add(macLeftStrut);
+            // 原生红绿灯的固定占位符（非全屏时显示，让出原生红绿灯的区域）
+            nativeTrafficLightsPlaceholder = Box.createHorizontalStrut(76);
+            leftBox.add(nativeTrafficLightsPlaceholder);
+            
+            // 独立的间隙，用于控制项目图标与红绿灯区域的距离 (原来的间隙约16px，扩大4倍为 64px)
+            avatarGapStrut = Box.createHorizontalStrut(16);
+            leftBox.add(avatarGapStrut);
         } else {
             leftBox.add(Box.createHorizontalStrut(6)); // 非 Mac 系统保持与侧边栏 18px 中线对齐
         }
@@ -105,18 +108,11 @@ public class TopBarPanel extends JPanel {
      * (在 Mac 全屏下系统会隐藏红绿灯，我们显示假的红绿灯以对齐 IDEA 体验)
      */
     public void updateMacPadding(boolean isFullScreen) {
-        if (macLeftStrut != null) {
-            int width = isFullScreen ? 8 : 76;
-            Dimension min = new Dimension(width, 0);
-            Dimension pref = new Dimension(width, 0);
-            Dimension max = new Dimension(width, Short.MAX_VALUE);
-            
-            macLeftStrut.setMinimumSize(min);
-            macLeftStrut.setPreferredSize(pref);
-            macLeftStrut.setMaximumSize(max);
-        }
         if (fakeTrafficLightsPanel != null) {
             fakeTrafficLightsPanel.setVisible(isFullScreen);
+        }
+        if (nativeTrafficLightsPlaceholder != null) {
+            nativeTrafficLightsPlaceholder.setVisible(!isFullScreen);
         }
         revalidate();
         repaint();
@@ -140,8 +136,14 @@ public class TopBarPanel extends JPanel {
         panel.add(Box.createHorizontalStrut(8));
         panel.add(createMacDot(minColor, "min", null)); // 最小化不可用
         panel.add(Box.createHorizontalStrut(8));
-        // 点击绿色按钮退出全屏，重置为 NORMAL
-        panel.add(createMacDot(maxColor, "max", () -> mainWindow.setExtendedState(Frame.NORMAL)));
+        // 点击绿色按钮退出原生全屏
+        panel.add(createMacDot(maxColor, "max", () -> {
+            try {
+                FlatNativeMacLibrary.toggleWindowFullScreen(mainWindow);
+            } catch (Throwable t) {
+                mainWindow.setExtendedState(Frame.NORMAL);
+            }
+        }));
 
         return panel;
     }
