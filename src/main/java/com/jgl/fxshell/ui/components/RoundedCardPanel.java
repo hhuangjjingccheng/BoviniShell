@@ -17,8 +17,14 @@ public class RoundedCardPanel extends JPanel {
     public RoundedCardPanel(LayoutManager layout) {
         super(layout);
         setOpaque(false);
-        // 设置内边距，确保子组件不会贴死在卡片边缘（加上外边距）
-        setBorder(BorderFactory.createEmptyBorder(cardMargin.top, cardMargin.left, cardMargin.bottom, cardMargin.right));
+        // 设置内边距，确保子组件不会贴死在卡片边缘（加上外边距 4px 和内部保护边距 1px，共 5px）
+        // 这样子组件在局部重绘（如终端文字刷新）时，就不会覆盖掉父组件在最外层绘制的 1px 边框
+        setBorder(BorderFactory.createEmptyBorder(
+            cardMargin.top + 1, 
+            cardMargin.left + 1, 
+            cardMargin.bottom + 1, 
+            cardMargin.right + 1
+        ));
     }
 
     public RoundedCardPanel() {

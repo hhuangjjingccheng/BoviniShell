@@ -98,15 +98,21 @@ public class SwingTerminalPanel extends JPanel {
             
             @Override
             public com.jediterm.terminal.TextStyle getDefaultStyle() {
+                Color panelBg = UIManager.getColor("Panel.background");
+                if (panelBg == null) {
+                    panelBg = isDarkTheme ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFF, 0xFF, 0xFF);
+                }
+                com.jediterm.core.Color bgColor = new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
+                
                 if (isDarkTheme) {
                     return new com.jediterm.terminal.TextStyle(
                         new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
-                        new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(43, 45, 48))
+                        new com.jediterm.terminal.TerminalColor(bgColor)
                     );
                 }
                 return new com.jediterm.terminal.TextStyle(
                     new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(30, 30, 30)),
-                    new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(255, 255, 255))
+                    new com.jediterm.terminal.TerminalColor(bgColor)
                 );
             }
         };
