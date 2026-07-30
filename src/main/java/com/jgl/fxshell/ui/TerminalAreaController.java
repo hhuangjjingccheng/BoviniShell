@@ -193,10 +193,7 @@ public class TerminalAreaController {
         
         terminalBottomBar.add(bottomBarLeft, BorderLayout.CENTER);
         terminalBottomBar.add(bottomBarRight, BorderLayout.EAST);
-        terminalBottomBar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
-            BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
+        terminalBottomBar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 
         // 搜索覆盖层布局
         JPanel searchTop = new JPanel(new BorderLayout());

@@ -27,3 +27,5 @@ Caused by: org.apache.sshd.common.SshException: DefaultConnectFuture[ubuntu@/192
 Caused by: java.util.concurrent.TimeoutException: Timed out after 15000 msec
 	at org.apache.sshd.common.future.AbstractSshFuture.verifyResult(AbstractSshFuture.java:113)
 	... 15 common frames omitted
+2026-07-30 21:42:42.384 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
+2026-07-30 21:49:07.647 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/FXShell/plugins' root
