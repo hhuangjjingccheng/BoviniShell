@@ -4,14 +4,10 @@
       <stop offset="0%" stop-color="#00C6FF"/>
       <stop offset="100%" stop-color="#0072FF"/>
     </linearGradient>
-    <!-- Simple drop shadow for macOS dock style -->
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.3"/>
-    </filter>
   </defs>
 
-  <!-- Base colored squircle with shadow -->
-  <rect x="20" y="20" width="216" height="216" rx="50" fill="url(#gradTopLeft)" filter="url(#shadow)"/>
+  <!-- Base colored squircle -->
+  <rect x="20" y="20" width="216" height="216" rx="50" fill="url(#gradTopLeft)"/>
 
   <!-- Center Black Square -->
   <rect x="59" y="59" width="138" height="138" rx="8" fill="#000000"/>
