@@ -1,9 +1,16 @@
 package com.jgl.bovinishell.keymanager;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.jgl.bovinishell.components.ExpandableSearchBox;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.config.KeyManager;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
@@ -21,7 +28,15 @@ import javafx.scene.layout.GridPane;
 import javafx.stage.FileChooser;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
@@ -31,7 +46,8 @@ import java.util.stream.Collectors;
  */
 public class KeyManagerDialogController {
 
-    @FXML private Label importedLabel;
+    @FXML private Button importKeyConfigBtn;
+    @FXML private Button exportKeyConfigBtn;
     @FXML private ExpandableSearchBox searchBox;
 
     @FXML private TableView<KeyConfig> keyTableView;
@@ -239,18 +255,173 @@ public class KeyManagerDialogController {
         this.bundle = bundle;
 
         if (bundle != null) {
-            importedLabel.setText(bundle.getString("keymanager.list.imported"));
+            if (importKeyConfigBtn != null) {
+                try {
+                    importKeyConfigBtn.setText(bundle.getString("keymanager.btn.import"));
+                } catch (Exception e) {
+                    importKeyConfigBtn.setText("导入密钥");
+                }
+            }
+            if (exportKeyConfigBtn != null) {
+                try {
+                    exportKeyConfigBtn.setText(bundle.getString("keymanager.btn.export"));
+                } catch (Exception e) {
+                    exportKeyConfigBtn.setText("导出密钥");
+                }
+            }
             nameCol.setText(bundle.getString("keymanager.col.name"));
             pathCol.setText(bundle.getString("keymanager.col.path"));
             publicKeyLabel.setText(bundle.getString("keymanager.list.public_key"));
             pubKeyArea.setPromptText(bundle.getString("keymanager.prompt.public_key"));
-            importBtn.setText(bundle.getString("keymanager.btn.import"));
+            importBtn.setText(bundle.getString("keymanager.btn.add"));
             generateBtn.setText(bundle.getString("keymanager.btn.generate"));
             copyPubBtn.setText(bundle.getString("keymanager.btn.copy_pub"));
             removeBtn.setText(bundle.getString("keymanager.btn.remove"));
         }
 
         refreshList();
+    }
+
+    /**
+     * 从 key_management.json (或用户选择的 JSON 文件) 导入密钥配置
+     */
+    @FXML
+    private void handleImportKeyConfig() {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("选择要导入的 JSON 密钥文件");
+        fileChooser.setInitialFileName("key_management.json");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON 文件 (*.json)", "*.json"));
+
+        File file = fileChooser.showOpenDialog(dialogStage != null ? dialogStage : (importKeyConfigBtn != null ? importKeyConfigBtn.getScene().getWindow() : null));
+        if (file == null || !file.exists()) {
+            return;
+        }
+
+        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            JsonElement element = JsonParser.parseReader(reader);
+            List<KeyConfig> importedKeys = new ArrayList<>();
+            Gson gson = new GsonBuilder().create();
+
+            if (element != null && element.isJsonArray()) {
+                JsonArray array = element.getAsJsonArray();
+                for (JsonElement item : array) {
+                    KeyConfig kc = gson.fromJson(item, KeyConfig.class);
+                    if (kc != null && kc.getPath() != null) {
+                        importedKeys.add(kc);
+                    }
+                }
+            } else if (element != null && element.isJsonObject()) {
+                JsonObject obj = element.getAsJsonObject();
+                JsonArray array = null;
+                if (obj.has("importedKeys") && obj.get("importedKeys").isJsonArray()) {
+                    array = obj.getAsJsonArray("importedKeys");
+                } else if (obj.has("keys") && obj.get("keys").isJsonArray()) {
+                    array = obj.getAsJsonArray("keys");
+                }
+                if (array != null) {
+                    for (JsonElement item : array) {
+                        KeyConfig kc = gson.fromJson(item, KeyConfig.class);
+                        if (kc != null && kc.getPath() != null) {
+                            importedKeys.add(kc);
+                        }
+                    }
+                }
+            }
+
+            if (importedKeys.isEmpty()) {
+                Alert alert = new Alert(Alert.AlertType.WARNING, "未能在选中的 JSON 文件中读取到有效的密钥配置。", ButtonType.OK);
+                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                if (dialogStage != null) alert.initOwner(dialogStage);
+                alert.showAndWait();
+                return;
+            }
+
+            List<KeyConfig> currentKeys = KeyManager.loadKeys();
+            int importedCount = 0;
+            for (KeyConfig ik : importedKeys) {
+                boolean exists = currentKeys.stream()
+                        .anyMatch(ck -> ck.getPath() != null && ck.getPath().equals(ik.getPath()));
+                if (!exists) {
+                    currentKeys.add(new KeyConfig(ik.getName(), ik.getPath()));
+                    importedCount++;
+                }
+            }
+
+            KeyManager.saveKeys(currentKeys);
+            refreshList();
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+            alert.setTitle("导入密钥成功");
+            alert.setHeaderText("导入密钥配置文件成功！");
+            alert.setContentText("文件名称：" + file.getName() + "\n成功合并导入 " + importedCount + " 个密钥配置。");
+            if (dialogStage != null) alert.initOwner(dialogStage);
+            alert.showAndWait();
+
+        } catch (Exception ex) {
+            Alert alert = new Alert(Alert.AlertType.ERROR, "导入密钥文件失败：" + ex.getMessage(), ButtonType.OK);
+            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+            if (dialogStage != null) alert.initOwner(dialogStage);
+            alert.showAndWait();
+        }
+    }
+
+    /**
+     * 导出密钥配置到 key_management.json 格式的 JSON 文件
+     */
+    @FXML
+    private void handleExportKeyConfig() {
+        List<KeyConfig> keysToExport = items != null ? items.stream()
+                .filter(k -> k.selectedProperty().get())
+                .collect(Collectors.toList()) : new ArrayList<>();
+
+        if (keysToExport.isEmpty()) {
+            keysToExport = KeyManager.loadKeys();
+        }
+
+        if (keysToExport.isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "暂无可导出的密钥配置。", ButtonType.OK);
+            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+            if (dialogStage != null) alert.initOwner(dialogStage);
+            alert.showAndWait();
+            return;
+        }
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("保存导出的密钥配置文件");
+        fileChooser.setInitialFileName("key_management.json");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON 文件 (*.json)", "*.json"));
+
+        File targetFile = fileChooser.showSaveDialog(dialogStage != null ? dialogStage : (exportKeyConfigBtn != null ? exportKeyConfigBtn.getScene().getWindow() : null));
+        if (targetFile == null) {
+            return;
+        }
+
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(targetFile), StandardCharsets.UTF_8)) {
+            Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            List<Map<String, String>> exportList = new ArrayList<>();
+            for (KeyConfig kc : keysToExport) {
+                Map<String, String> map = new LinkedHashMap<>();
+                map.put("name", kc.getName());
+                map.put("path", kc.getPath());
+                exportList.add(map);
+            }
+            gson.toJson(exportList, writer);
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+            alert.setTitle("导出密钥成功");
+            alert.setHeaderText("导出密钥配置文件成功！");
+            alert.setContentText("文件名称：" + targetFile.getName() + "\n保存路径：" + targetFile.getAbsolutePath() + "\n共计导出 " + exportList.size() + " 个密钥配置。");
+            if (dialogStage != null) alert.initOwner(dialogStage);
+            alert.showAndWait();
+
+        } catch (Exception ex) {
+            Alert alert = new Alert(Alert.AlertType.ERROR, "导出密钥文件失败：" + ex.getMessage(), ButtonType.OK);
+            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+            if (dialogStage != null) alert.initOwner(dialogStage);
+            alert.showAndWait();
+        }
     }
 
     /**

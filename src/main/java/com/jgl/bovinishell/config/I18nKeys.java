@@ -110,7 +110,7 @@ public interface I18nKeys {
     String KEYMANAGER_BTN_CLOSE = "keymanager.btn.close";
     String KEYMANAGER_BTN_COPY_PUB = "keymanager.btn.copy_pub";
     String KEYMANAGER_BTN_GENERATE = "keymanager.btn.generate";
-    String KEYMANAGER_BTN_IMPORT = "keymanager.btn.import";
+    String KEYMANAGER_BTN_IMPORT = "keymanager.btn.add";
     String KEYMANAGER_BTN_REMOVE = "keymanager.btn.remove";
     String KEYMANAGER_COL_NAME = "keymanager.col.name";
     String KEYMANAGER_COL_PATH = "keymanager.col.path";

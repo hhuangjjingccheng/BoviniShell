@@ -12,9 +12,10 @@
         <Insets top="10" right="10" bottom="10" left="10"/>
     </padding>
 
-    <!-- 顶部状态栏及搜索栏 -->
-    <HBox alignment="CENTER_LEFT">
-        <Label fx:id="importedLabel"/>
+    <!-- 顶部操作栏及搜索栏 -->
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Button fx:id="importKeyConfigBtn" text="%keymanager.btn.import" onAction="#handleImportKeyConfig" styleClass="flat-btn, flat-btn-secondary"/>
+        <Button fx:id="exportKeyConfigBtn" text="%keymanager.btn.export" onAction="#handleExportKeyConfig" styleClass="flat-btn, flat-btn-secondary"/>
         <Region HBox.hgrow="ALWAYS"/>
         <ExpandableSearchBox fx:id="searchBox" promptText="%keymanager.search" alwaysExpanded="true"/>
     </HBox>

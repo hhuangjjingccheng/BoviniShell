@@ -457,11 +457,16 @@
 /* ========================================================================= */
 .table-view,
 .sftp-table,
-.system-table {
+.system-table,
+.flat-table-view {
     -fx-background-color: #2b2d30 !important;
     -fx-control-inner-background: #2b2d30 !important;
     -fx-table-header-border-color: #393b40 !important;
     -fx-table-cell-border-color: #393b40 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
 }
 .table-view .placeholder .label {
     -fx-text-fill: #868a91 !important;
@@ -473,12 +478,20 @@
 }
 .table-view .column-header,
 .sftp-table .column-header,
-.system-table .column-header,
-.table-view .filler,
-.sftp-table .filler,
-.system-table .filler {
+.system-table .column-header {
     -fx-background-color: #2b2d30 !important;
     -fx-border-color: transparent #393b40 #393b40 transparent !important;
+}
+.table-view .column-header:last-visible,
+.sftp-table .column-header:last-visible,
+.system-table .column-header:last-visible,
+.table-view .filler,
+.sftp-table .filler,
+.system-table .filler,
+.flat-table-view .filler {
+    -fx-background-color: #2b2d30 !important;
+    -fx-border-color: transparent transparent #393b40 transparent !important;
+    -fx-border-width: 0 0 1 0 !important;
 }
 .table-view .column-header .label,
 .sftp-table .column-header .label,

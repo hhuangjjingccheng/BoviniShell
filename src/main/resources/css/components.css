@@ -826,18 +826,31 @@
 }
 
 /* ========================================================================= */
-/* 扁平化的 TableView 表头样式 (参考 flat-btn 样式并加粗以突出特性) */
+/* 扁平化的 TableView 表头及整体表格边框样式 (参考 flat-btn 样式并加粗以突出特性) */
 /* ========================================================================= */
+.flat-table-view {
+    -fx-background-color: -fx-color-bg-default;
+    -fx-border-color: -fx-color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
 .flat-table-view .column-header-background {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
 }
-.flat-table-view .column-header, 
-.flat-table-view .filler {
+.flat-table-view .column-header {
     -fx-background-color: -fx-color-bg-muted;
     -fx-background-insets: 0;
     -fx-border-color: transparent -fx-color-border-default -fx-color-border-default transparent;
     -fx-border-width: 0 1 1 0;
+}
+.flat-table-view .column-header:last-visible,
+.flat-table-view .filler {
+    -fx-background-color: -fx-color-bg-muted;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent transparent -fx-color-border-default transparent;
+    -fx-border-width: 0 0 1 0;
 }
 .flat-table-view .column-header:hover {
     -fx-background-color: -fx-bg-hover;
@@ -851,6 +864,22 @@
 .flat-table-view .column-header .check-box {
     -fx-font-weight: normal;
     -fx-padding: 0;
+}
+.flat-table-view .table-cell {
+    -fx-border-color: transparent -fx-color-border-default transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+.flat-table-view .table-cell:last-visible {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+.flat-table-view .table-row-cell {
+    -fx-border-color: transparent transparent -fx-color-border-default transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.flat-table-view .table-row-cell:empty {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
 }
 /* 强制整个表格内（含表头和内容行）所有的复选框盒子大小保持绝对一致的适中尺寸 */
 .flat-table-view .check-box .box {
