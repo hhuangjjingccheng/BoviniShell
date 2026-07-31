@@ -1,4 +1,4 @@
-name: Build Native Apps (macOS & Windows)
+name: Build Native Apps (macOS, Windows & Linux)
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
       contents: write
     strategy:
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
 
     steps:
     - name: Checkout Code
@@ -26,13 +26,20 @@ jobs:
         distribution: 'temurin'
         cache: 'maven'
 
+    - name: Install Linux Build Dependencies
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y rpm fakeroot
+      shell: bash
+
     - name: Build with Maven and collect dependencies
       run: |
         ./mvnw clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests
       shell: bash
 
-    - name: Prepare jpackage input (macOS)
-      if: runner.os == 'macOS'
+    - name: Prepare jpackage input (macOS / Linux)
+      if: runner.os == 'macOS' || runner.os == 'Linux'
       run: |
         cp target/BoviniShell-1.0.0.jar target/jpackage-input/
       shell: bash
@@ -92,6 +99,66 @@ jobs:
         & jpackage @JPackageArgs
       shell: pwsh
 
+    - name: Run jpackage (Linux - deb, rpm & tar.gz)
+      if: runner.os == 'Linux'
+      run: |
+        mkdir -p target/pkg
+        mkdir -p target/pkg-linux
+
+        ICON_ARG=""
+        if [ -f "src/main/resources/icon/app/bovinishell.png" ]; then
+            ICON_ARG="--icon src/main/resources/icon/app/bovinishell.png"
+        fi
+
+        # 1. 构建 Debian / Ubuntu (.deb) 安装包
+        jpackage \
+          $ICON_ARG \
+          --type deb \
+          --dest target/pkg \
+          --input target/jpackage-input \
+          --name "bovinishell" \
+          --main-jar BoviniShell-1.0.0.jar \
+          --main-class com.jgl.bovinishell.Launcher \
+          --add-modules ALL-MODULE-PATH \
+          --app-version 1.0.0 \
+          --vendor "JGL" \
+          --description "BoviniShell - SSH/SFTP Terminal Client" \
+          --linux-shortcut \
+          --linux-menu-group "Utility;Development;"
+
+        # 2. 构建 RedHat / Fedora / CentOS (.rpm) 安装包
+        jpackage \
+          $ICON_ARG \
+          --type rpm \
+          --dest target/pkg \
+          --input target/jpackage-input \
+          --name "bovinishell" \
+          --main-jar BoviniShell-1.0.0.jar \
+          --main-class com.jgl.bovinishell.Launcher \
+          --add-modules ALL-MODULE-PATH \
+          --app-version 1.0.0 \
+          --vendor "JGL" \
+          --description "BoviniShell - SSH/SFTP Terminal Client" \
+          --linux-shortcut \
+          --linux-menu-group "Utility;Development;"
+
+        # 3. 构建通用免安装绿色版 (.tar.gz)
+        jpackage \
+          $ICON_ARG \
+          --type app-image \
+          --dest target/pkg-linux \
+          --input target/jpackage-input \
+          --name "BoviniShell" \
+          --main-jar BoviniShell-1.0.0.jar \
+          --main-class com.jgl.bovinishell.Launcher \
+          --add-modules ALL-MODULE-PATH \
+          --app-version 1.0.0 \
+          --vendor "JGL" \
+          --description "BoviniShell - SSH/SFTP Terminal Client"
+
+        tar -czvf target/pkg/BoviniShell-1.0.0-linux-x64.tar.gz -C target/pkg-linux BoviniShell
+      shell: bash
+
     - name: Upload to GitHub Release (macOS)
       if: runner.os == 'macOS'
       uses: softprops/action-gh-release@v2
@@ -110,6 +177,20 @@ jobs:
         tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
         name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
         files: target/pkg/*.exe
+        prerelease: ${{ github.ref_type != 'tag' }}
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Upload to GitHub Release (Linux)
+      if: runner.os == 'Linux'
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
+        name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
+        files: |
+          target/pkg/*.deb
+          target/pkg/*.rpm
+          target/pkg/*.tar.gz
         prerelease: ${{ github.ref_type != 'tag' }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
