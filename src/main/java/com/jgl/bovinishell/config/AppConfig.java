@@ -97,27 +97,11 @@ public class AppConfig {
     }
 
     /**
-     * 会话所归属的文件夹列表。
-     */
-    private List<String> folders = new ArrayList<>();
-
-    /**
-     * 获取文件夹列表。如果列表为空，则默认塞入一个默认文件夹标识符。
+     * 获取文件夹列表（统一从 SessionManager 集中管理读取）。
      * @return 文件夹列表
      */
     public List<String> getFolders() {
-        if (folders.isEmpty()) {
-            folders.add(AppConstants.DEFAULT_FOLDER);
-        }
-        return folders;
-    }
-
-    /**
-     * 设置文件夹列表。
-     * @param folders 文件夹列表
-     */
-    public void setFolders(List<String> folders) {
-        this.folders = folders;
+        return SessionManager.loadFolderNames();
     }
 
     /**

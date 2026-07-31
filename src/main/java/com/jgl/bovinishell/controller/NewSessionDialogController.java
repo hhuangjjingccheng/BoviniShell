@@ -149,11 +149,7 @@ public class NewSessionDialogController {
                 folderBox.getItems().add(newFolder);
                 folderBox.getSelectionModel().select(newFolder);
 
-                AppConfig appConfigToUpdate = AppConfigManager.loadConfig();
-                if (!appConfigToUpdate.getFolders().contains(newFolder)) {
-                    appConfigToUpdate.getFolders().add(newFolder);
-                    AppConfigManager.saveConfig(appConfigToUpdate);
-                }
+                SessionManager.addFolder(newFolder);
             }
             newFolderField.clear();
             newFolderField.setVisible(false);

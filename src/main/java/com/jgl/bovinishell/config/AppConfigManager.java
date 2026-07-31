@@ -15,7 +15,7 @@ public class AppConfigManager {
     public static AppConfig loadConfig() {
         return LocalDataManager.loadData(
                 "app_config.json",
-                "/json/default_app_config.json",
+                "/json/app_config.json",
                 AppConfig.class,
                 AppConfig::new
         );

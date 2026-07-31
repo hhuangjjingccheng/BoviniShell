@@ -78,7 +78,7 @@ public class LocalDataManager {
      * 加载 JSON 数据文件。支持使用 TypeToken 反序列化复杂的泛型对象（如 List<T>）。
      *
      * @param fileName     文件名 (如 "sessions.json")
-     * @param templatePath 资源模板路径 (如 "/json/default_sessions.json")
+     * @param templatePath 资源模板路径 (如 "/json/sessions.json")
      * @param typeToken    Gson 的 TypeToken
      * @param defaultVal   默认回调，在文件不存在且拷贝失败或解析失败时返回
      * @param <T>          返回类型
@@ -99,7 +99,7 @@ public class LocalDataManager {
      * 加载 JSON 数据文件。支持使用 Class 反序列化简单的实体对象。
      *
      * @param fileName     文件名 (如 "app_config.json")
-     * @param templatePath 资源模板路径 (如 "/json/default_app_config.json")
+     * @param templatePath 资源模板路径 (如 "/json/app_config.json")
      * @param clazz        Gson 解析的目标类类型
      * @param defaultVal   默认回调，在文件不存在且拷贝失败或解析失败时返回
      * @param <T>          返回类型

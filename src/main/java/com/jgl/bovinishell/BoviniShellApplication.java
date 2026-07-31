@@ -176,7 +176,7 @@ public class BoviniShellApplication extends Application {
                 return;
             }
             
-            // 重要：必须先 loadConfig，这样能触发 LocalDataManager 拷贝 default_app_config.json 模板！
+            // 重要：必须先 loadConfig，这样能触发 LocalDataManager 拷贝 app_config.json 模板！
             // 如果直接 new AppConfig() 然后 save，会把磁盘上的配置文件覆盖成空模板。
             AppConfig newConfig = AppConfigManager.loadConfig();
             

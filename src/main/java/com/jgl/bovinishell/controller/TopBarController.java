@@ -208,20 +208,11 @@ public class TopBarController {
                         dialog.setContentText("请输入新的文件夹名称：");
                         dialog.showAndWait().ifPresent(newName -> {
                             if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
-                                AppConfig config = AppConfigManager.loadConfig();
-                                if (config.getFolders().contains(newName)) {
+                                if (SessionManager.loadFolderNames().contains(newName)) {
                                     com.jgl.bovinishell.config.NotificationManager.addError("重命名失败", "文件夹名称已存在");
                                     return;
                                 }
-                                config.getFolders().set(config.getFolders().indexOf(folder), newName);
-                                AppConfigManager.saveConfig(config);
-                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
-                                for (SessionConfig sc : sessions) {
-                                    if (folder.equals(sc.getFolderName())) {
-                                        sc.setFolderName(newName);
-                                    }
-                                }
-                                SessionManager.saveSessions(sessions);
+                                SessionManager.renameFolder(folder, newName);
                                 
                                 if (folder.equals(mainController.getTerminalAreaController().getCurrentFolder())) {
                                     mainController.switchFolder(newName);
@@ -241,17 +232,7 @@ public class TopBarController {
                         alert.setContentText("确定要删除文件夹 [" + folder + "] 吗？(会话将被移至默认文件夹)");
                         alert.showAndWait().ifPresent(response -> {
                             if (response == javafx.scene.control.ButtonType.OK) {
-                                AppConfig config = AppConfigManager.loadConfig();
-                                config.getFolders().remove(folder);
-                                AppConfigManager.saveConfig(config);
-                                
-                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
-                                for (SessionConfig sc : sessions) {
-                                    if (folder.equals(sc.getFolderName())) {
-                                        sc.setFolderName(AppConstants.DEFAULT_FOLDER);
-                                    }
-                                }
-                                SessionManager.saveSessions(sessions);
+                                SessionManager.deleteFolder(folder);
                                 
                                 if (folder.equals(mainController.getTerminalAreaController().getCurrentFolder())) {
                                     mainController.switchFolder(AppConstants.DEFAULT_FOLDER);

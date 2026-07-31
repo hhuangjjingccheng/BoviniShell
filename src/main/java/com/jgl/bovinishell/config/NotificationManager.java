@@ -23,7 +23,7 @@ public class NotificationManager {
     static {
         List<NotificationItem> loaded = LocalDataManager.loadData(
                 "notifications.json",
-                "/json/default_notifications.json",
+                "/json/notifications.json",
                 new TypeToken<List<NotificationItem>>() {},
                 ArrayList::new
         );

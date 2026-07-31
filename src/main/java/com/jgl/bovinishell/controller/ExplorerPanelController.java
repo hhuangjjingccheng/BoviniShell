@@ -201,7 +201,7 @@ public class ExplorerPanelController {
                 moveItem.setOnAction(e -> {
                     SessionConfig config = getItem();
                     if (config != null) {
-                        java.util.List<String> folders = com.jgl.bovinishell.config.AppConfigManager.loadConfig().getFolders();
+                        java.util.List<String> folders = SessionManager.loadFolderNames();
                         String currentFolder = config.getFolderName() != null ? config.getFolderName() : com.jgl.bovinishell.config.AppConstants.DEFAULT_FOLDER;
                         javafx.scene.control.Dialog<String> dialog = new javafx.scene.control.Dialog<>();
                         dialog.setTitle("移动会话");
