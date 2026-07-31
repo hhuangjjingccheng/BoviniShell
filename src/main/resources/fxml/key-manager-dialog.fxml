@@ -27,8 +27,9 @@
         </columnResizePolicy>
         <columns>
             <TableColumn fx:id="selectCol" prefWidth="26" sortable="false"/>
-            <TableColumn fx:id="nameCol" prefWidth="150"/>
-            <TableColumn fx:id="pathCol" prefWidth="350"/>
+            <TableColumn fx:id="nameCol" prefWidth="120"/>
+            <TableColumn fx:id="pathCol" prefWidth="220"/>
+            <TableColumn fx:id="keyCol" prefWidth="180"/>
         </columns>
     </TableView>
 

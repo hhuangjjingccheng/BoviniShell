@@ -28,8 +28,8 @@ public class SessionConfig {
     /** 登录密码 */
     private String password;
     
-    /** 私钥文件路径（如为空则使用密码登录） */
-    private String privateKeyPath;
+    /** 关联的密钥配置名称（对应 key_management.json 中的 keyName） */
+    private String keyName;
     
     /** 会话所属的文件夹名称，默认值为 AppConstants.DEFAULT_FOLDER */
     private String folderName = AppConstants.DEFAULT_FOLDER;
@@ -75,9 +75,9 @@ public class SessionConfig {
     public void setPassword(String password) { this.password = password; }
 
     /**
-     * 获取 PrivateKeyPath 的值。*/
-    public String getPrivateKeyPath() { return privateKeyPath; }
-    public void setPrivateKeyPath(String privateKeyPath) { this.privateKeyPath = privateKeyPath; }
+     * 获取 KeyName 的值。*/
+    public String getKeyName() { return keyName; }
+    public void setKeyName(String keyName) { this.keyName = keyName; }
 
     /**
      * 获取 FolderName 的值。*/

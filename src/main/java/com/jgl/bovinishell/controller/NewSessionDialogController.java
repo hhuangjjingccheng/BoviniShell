@@ -283,13 +283,15 @@ public class NewSessionDialogController {
         userField.setText(session.getUsername() != null ? session.getUsername() : "");
         passField.setText(session.getPassword() != null ? session.getPassword() : "");
         
-        if (session.getPrivateKeyPath() != null && !session.getPrivateKeyPath().isEmpty()) {
+        if (session.getKeyName() != null && !session.getKeyName().trim().isEmpty()) {
             authTypeKeyBtn.setSelected(true);
-            keyField.setText(session.getPrivateKeyPath());
-            AppConfigManager.loadConfig().getImportedKeys().stream()
-                .filter(k -> k.getPath().equals(session.getPrivateKeyPath()))
+            com.jgl.bovinishell.config.KeyManager.loadKeys().stream()
+                .filter(k -> k.getKeyName() != null && k.getKeyName().equalsIgnoreCase(session.getKeyName()))
                 .findFirst()
-                .ifPresent(k -> keyDropdown.getSelectionModel().select(k));
+                .ifPresent(k -> {
+                    keyDropdown.getSelectionModel().select(k);
+                    keyField.setText(k.getKeyPath());
+                });
         } else {
             authTypePasswordBtn.setSelected(true);
         }
@@ -320,11 +322,11 @@ public class NewSessionDialogController {
         config.setUsername(userField.getText());
         if (authTypePasswordBtn.isSelected()) {
             config.setPassword(passField.getText());
-            config.setPrivateKeyPath(null);
+            config.setKeyName(null);
         } else {
             config.setPassword(null);
-            if (!keyField.getText().isEmpty()) {
-                config.setPrivateKeyPath(keyField.getText());
+            if (keyDropdown.getValue() != null) {
+                config.setKeyName(keyDropdown.getValue().getKeyName());
             }
         }
         return config;

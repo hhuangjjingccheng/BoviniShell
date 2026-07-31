@@ -4,10 +4,10 @@ import org.slf4j.LoggerFactory;
 
 import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.apache.sshd.sftp.client.SftpClient;
-// Removed AcceptAllServerKeyVerifier import
 import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
 
-
+import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.config.KeyManager;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.exception.AppException;
 import com.jgl.bovinishell.exception.ServerException;
@@ -15,9 +15,14 @@ import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
+import org.apache.sshd.common.NamedResource;
+import org.apache.sshd.common.util.security.SecurityUtils;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
+import java.security.KeyPair;
 import com.jgl.bovinishell.config.I18nKeys;
 import java.time.Duration;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -82,18 +87,55 @@ public class SshService {
             }
             
             // 第二步：根据配置选择鉴权方式
-            if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
-                // 优先使用私钥免密登录
+            boolean isPubKeyAuth = config.getKeyName() != null && !config.getKeyName().trim().isEmpty();
+
+            if (isPubKeyAuth) {
+                // 通过 keyName 匹配 key_management.json，优先使用 keyPath 校验，不存在时使用 key 字符校验
                 try {
-                    FileKeyPairProvider provider = 
-                        new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
-                    session.setKeyIdentityProvider(provider);
+                    String targetKeyName = config.getKeyName().trim();
+                    KeyConfig matchedKey = KeyManager.loadKeys().stream()
+                            .filter(k -> k.getKeyName() != null && k.getKeyName().equalsIgnoreCase(targetKeyName))
+                            .findFirst().orElse(null);
+
+                    if (matchedKey == null) {
+                        throw new Exception("No matched key configuration found for keyName: " + targetKeyName);
+                    }
+
+                    boolean fileProviderSet = false;
+                    String keyPath = matchedKey.getKeyPath();
+                    String pemContent = matchedKey.getKey();
+
+                    // 1. 优先使用匹配到的 keyPath 文件进行校验
+                    if (keyPath != null && !keyPath.trim().isEmpty()) {
+                        java.io.File keyFile = new java.io.File(keyPath.trim());
+                        if (keyFile.exists()) {
+                            FileKeyPairProvider provider = new FileKeyPairProvider(Paths.get(keyPath.trim()));
+                            session.setKeyIdentityProvider(provider);
+                            fileProviderSet = true;
+                        }
+                    }
+
+                    // 2. 如果 keyPath 不可用，使用 key 字符内容进行内存解密校验
+                    if (!fileProviderSet) {
+                        if (pemContent != null && !pemContent.trim().isEmpty() && pemContent.contains("-----BEGIN ")) {
+                            final String finalPem = pemContent.trim();
+                            Iterable<KeyPair> keyPairs = SecurityUtils.loadKeyPairIdentities(
+                                null,
+                                new NamedResource() { public String getName() { return targetKeyName; } },
+                                new ByteArrayInputStream(finalPem.getBytes(StandardCharsets.UTF_8)),
+                                null
+                            );
+                            session.setKeyIdentityProvider(sessionContext -> keyPairs);
+                        } else {
+                            throw new Exception("Key authentication failed for keyName '" + targetKeyName + "': keyPath file does not exist and key content is invalid.");
+                        }
+                    }
                 } catch (Exception e) {
-                    log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
+                    log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getKeyName());
                     throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
-                // 如果没有私钥且密码不为空，使用密码认证凭证
+                // 如果没有关联公钥且密码不为空，使用密码认证凭证
                 session.addPasswordIdentity(config.getPassword());
             }
             

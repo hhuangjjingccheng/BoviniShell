@@ -10,7 +10,7 @@
           "port": 22,
           "username": "root",
           "password": "Hyzn@85572000",
-          "privateKeyPath": null
+          "keyName": null
         }
       ]
     },
@@ -24,7 +24,7 @@
           "port": 22,
           "username": "ubuntu",
           "password": "",
-          "privateKeyPath": "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"
+          "keyName": "ubuntu22-k8s"
         },
         {
           "id": "83aea3f5-21ef-48a6-90ea-39b4e9936018",
@@ -33,7 +33,7 @@
           "port": 22,
           "username": "ubuntu",
           "password": "",
-          "privateKeyPath": "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"
+          "keyName": "ubuntu22-k8s"
         },
         {
           "id": "045031c2-a165-493e-8296-2017b9365187",
@@ -42,7 +42,7 @@
           "port": 22,
           "username": "root",
           "password": "17754119312Mf*",
-          "privateKeyPath": null
+          "keyName": null
         }
       ]
     },
