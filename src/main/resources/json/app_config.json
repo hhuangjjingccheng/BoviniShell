@@ -1,36 +1,5 @@
 {
   "language": "zh_CN",
   "theme": "light",
-  "activeSessions": [],
-  "importedKeys": [
-    {
-      "name": "ubuntu22-k8s",
-      "path": "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"
-    }
-  ],
-  "commandCategories": [
-    {
-      "name": "默认分类",
-      "commands": [
-        {
-          "name": "测试",
-          "commandText": "echo 'test'",
-          "appendCr": true
-        },
-        {
-          "name": "测试1",
-          "commandText": "echo 'test1'",
-          "appendCr": true
-        }
-      ]
-    },
-    {
-      "name": "12",
-      "commands": []
-    },
-    {
-      "name": "新分类",
-      "commands": []
-    }
-  ]
+  "activeSessions": []
 }

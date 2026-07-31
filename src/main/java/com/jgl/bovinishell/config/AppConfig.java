@@ -120,42 +120,32 @@ public class AppConfig {
     public void setActiveSessions(List<SessionConfig> activeSessions) { this.activeSessions = activeSessions; }
 
     /**
-     * 用户手动导入的 SSH 密钥列表。
-     */
-    private List<KeyConfig> importedKeys = new ArrayList<>();
-
-    /**
-     * 获取已导入的密钥列表。
+     * 获取已导入的密钥列表（由 KeyManager 独立管理）。
      * @return 密钥列表
      */
     public List<KeyConfig> getImportedKeys() {
-        return importedKeys;
+        return KeyManager.loadKeys();
     }
 
     /**
-     * 设置已导入的密钥列表。
+     * 设置已导入的密钥列表（由 KeyManager 独立管理）。
      * @param importedKeys 密钥列表
      */
     public void setImportedKeys(List<KeyConfig> importedKeys) {
-        this.importedKeys = importedKeys;
+        KeyManager.saveKeys(importedKeys);
     }
 
     /**
-     * 命令编辑器的自定义分类和命令。
+     * 获取 CommandCategories 的值（由 CommandManager 独立管理）。
      */
-    private List<CommandCategory> commandCategories = new ArrayList<>();
-
-    /**
-     * 获取 CommandCategories 的值。*/
     public List<CommandCategory> getCommandCategories() {
-        return commandCategories;
+        return CommandManager.loadCategories();
     }
 
     /**
-     * 设置 CommandCategories 的值。*/
+     * 设置 CommandCategories 的值（由 CommandManager 独立管理）。
+     */
     public void setCommandCategories(List<CommandCategory> commandCategories) {
-        this.commandCategories = commandCategories;
+        CommandManager.saveCategories(commandCategories);
     }
-
-
 }
