@@ -4,6 +4,7 @@ import com.jgl.bovinishell.BoviniShellApplication;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.config.SessionImportExportManager;
 import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
@@ -75,7 +76,24 @@ public class ExplorerPanelController {
         newSessionItem.setOnAction(e -> {
             com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent());
         });
-        emptySpaceMenu.getItems().add(newSessionItem);
+
+        MenuItem importItem = new MenuItem("导入会话配置...");
+        importItem.setOnAction(e -> {
+            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+            SessionImportExportManager.importSessions(stage, () -> {
+                EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
+            });
+        });
+
+        MenuItem exportItem = new MenuItem("导出会话配置...");
+        exportItem.setOnAction(e -> {
+            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+            String currentFolder = sessionTreeView.getRoot() != null && sessionTreeView.getRoot().getValue() != null ? 
+                sessionTreeView.getRoot().getValue().getName() : AppConstants.DEFAULT_FOLDER;
+            SessionImportExportManager.exportSessions(currentFolder, stage, null);
+        });
+
+        emptySpaceMenu.getItems().addAll(newSessionItem, new SeparatorMenuItem(), importItem, exportItem);
         sessionTreeView.setContextMenu(emptySpaceMenu);
         
         // 禁用横向滚动条
@@ -300,7 +318,23 @@ public class ExplorerPanelController {
                     }
                 });
                 
-                contextMenu.getItems().addAll(connectItem, editItem, renameItem, moveItem, new javafx.scene.control.SeparatorMenuItem(), deleteItem);
+                MenuItem itemImportItem = new MenuItem("导入会话配置...");
+                itemImportItem.setOnAction(e -> {
+                    javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                    SessionImportExportManager.importSessions(stage, () -> {
+                        EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
+                    });
+                });
+
+                MenuItem itemExportItem = new MenuItem("导出会话配置...");
+                itemExportItem.setOnAction(e -> {
+                    javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                    SessionConfig config = getItem();
+                    String folder = config != null && config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
+                    SessionImportExportManager.exportSessions(folder, stage, null);
+                });
+
+                contextMenu.getItems().addAll(connectItem, editItem, renameItem, moveItem, new javafx.scene.control.SeparatorMenuItem(), itemImportItem, itemExportItem, new javafx.scene.control.SeparatorMenuItem(), deleteItem);
             }
 
             @Override
@@ -362,7 +396,23 @@ public class ExplorerPanelController {
                                 }
                             }
                         });
-                        folderMenu.getItems().add(connectAllItem);
+
+                        MenuItem rootImportItem = new MenuItem("导入会话配置...");
+                        rootImportItem.setOnAction(e -> {
+                            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                            SessionImportExportManager.importSessions(stage, () -> {
+                                EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
+                            });
+                        });
+
+                        MenuItem rootExportItem = new MenuItem("导出会话配置...");
+                        rootExportItem.setOnAction(e -> {
+                            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                            String currentFolder = item.getName() != null ? item.getName() : AppConstants.DEFAULT_FOLDER;
+                            SessionImportExportManager.exportSessions(currentFolder, stage, null);
+                        });
+
+                        folderMenu.getItems().addAll(connectAllItem, new SeparatorMenuItem(), rootImportItem, rootExportItem);
                         setContextMenu(folderMenu);
                         setGraphic(null);
                     }

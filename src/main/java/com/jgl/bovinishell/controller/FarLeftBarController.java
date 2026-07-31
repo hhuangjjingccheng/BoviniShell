@@ -7,9 +7,13 @@ import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.ToolWindowManager;
 import com.jgl.bovinishell.utils.SvgUtils;
+import com.jgl.bovinishell.config.SessionImportExportManager;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.Region;
 import com.jgl.bovinishell.utils.TooltipUtils;
@@ -51,6 +55,30 @@ public class FarLeftBarController {
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
             TooltipUtils.setupSidebarTooltip(folderBtn, folderBtn.getTooltip(), Pos.CENTER_RIGHT);
+
+            ContextMenu folderContextMenu = new ContextMenu();
+            MenuItem newSessionItem = new MenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.TOPBAR_NEW_SESSION));
+            newSessionItem.setOnAction(e -> EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent()));
+
+            MenuItem importItem = new MenuItem("导入会话配置...");
+            importItem.setOnAction(e -> {
+                javafx.stage.Stage stage = (javafx.stage.Stage) folderBtn.getScene().getWindow();
+                com.jgl.bovinishell.config.SessionImportExportManager.importSessions(stage, () -> mainController.refreshData());
+            });
+
+            MenuItem exportItem = new MenuItem("导出会话配置...");
+            exportItem.setOnAction(e -> {
+                javafx.stage.Stage stage = (javafx.stage.Stage) folderBtn.getScene().getWindow();
+                String currentFolder = mainController.getTerminalAreaController() != null ? 
+                    mainController.getTerminalAreaController().getCurrentFolder() : AppConstants.DEFAULT_FOLDER;
+                com.jgl.bovinishell.config.SessionImportExportManager.exportSessions(currentFolder, stage, () -> mainController.refreshData());
+            });
+
+            folderContextMenu.getItems().addAll(newSessionItem, new javafx.scene.control.SeparatorMenuItem(), importItem, exportItem);
+
+            folderBtn.setOnContextMenuRequested(e -> {
+                folderContextMenu.show(folderBtn, e.getScreenX(), e.getScreenY());
+            });
         }
         
         // SFTP 图标
