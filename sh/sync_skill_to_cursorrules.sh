@@ -1,9 +1,9 @@
 #!/bin/bash
 
-# 获取项目根目录 (MobaxtermFX/sh 的上一级的上一级)
+# 获取项目根目录 (BoviniShell/sh 的上一级的上一级)
 PROJECT_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 
-SKILL_FILE="$PROJECT_ROOT/MobaxtermFX/skills/SKILL.md"
+SKILL_FILE="$PROJECT_ROOT/BoviniShell/skills/SKILL.md"
 TARGET_FILE="$PROJECT_ROOT/.cursorrules"
 
 if [ ! -f "$SKILL_FILE" ]; then

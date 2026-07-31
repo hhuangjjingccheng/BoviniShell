@@ -109,7 +109,7 @@
 
 ### 4.1 启动与应用入口 (`com.jgl.bovinishell`)
 - **`Launcher.java`**: 应用程序的主启动引导类，绕过 JavaFX 模块化高版本直接启动主类的限制。
-- **`MobaxtermFXApplication.java`**: JavaFX 主应用类（继承自 `javafx.application.Application`），负责全局未捕获异常注册 (`GlobalExceptionHandler`)、AppContext 容器初始化、首次启动多语言引导、macOS 系统主题无缝同步及主 Scene 的加载与展演。
+- **`BoviniShellApplication.java`**: JavaFX 主应用类（继承自 `javafx.application.Application`），负责全局未捕获异常注册 (`GlobalExceptionHandler`)、AppContext 容器初始化、首次启动多语言引导、macOS 系统主题无缝同步及主 Scene 的加载与展演。
 
 ### 4.2 核心调度与业务控制 (`com.jgl.bovinishell.core`)
 - **`AppContext.java`**: 轻量级 IoC 与全局上下文依赖注入容器，管理单例组件的生命周期（注册、获取、安全销毁）。
