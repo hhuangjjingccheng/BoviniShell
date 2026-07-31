@@ -377,11 +377,23 @@ public class KeyManagerDialogController {
             int importedCount = 0;
             for (KeyConfig ik : importedKeys) {
                 boolean exists = currentKeys.stream()
-                        .anyMatch(ck -> (ck.getIp() != null && ck.getIp().equalsIgnoreCase(ik.getIp()))
-                                || (ck.getKey() != null && ck.getKey().equals(ik.getKey())));
+                        .anyMatch(ck -> (ck.getKeyName() != null && ck.getKeyName().equalsIgnoreCase(ik.getKeyName()))
+                                || (ck.getKey() != null && !ck.getKey().isEmpty() && ck.getKey().equals(ik.getKey())));
                 if (!exists) {
-                    currentKeys.add(new KeyConfig(ik.getIp(), ik.getKey()));
+                    currentKeys.add(ik);
                     importedCount++;
+                } else {
+                    currentKeys.stream()
+                            .filter(ck -> ck.getKeyName() != null && ck.getKeyName().equalsIgnoreCase(ik.getKeyName()))
+                            .findFirst()
+                            .ifPresent(ck -> {
+                                if (ik.getKeyPath() != null && !ik.getKeyPath().trim().isEmpty()) {
+                                    ck.setKeyPath(ik.getKeyPath());
+                                }
+                                if (ik.getKey() != null && !ik.getKey().trim().isEmpty()) {
+                                    ck.setKey(ik.getKey());
+                                }
+                            });
                 }
             }
 
