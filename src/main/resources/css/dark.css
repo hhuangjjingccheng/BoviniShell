@@ -154,11 +154,13 @@
     -fx-background-color: transparent;
     -fx-border-color: transparent;
     -fx-border-width: 1px;
+    -fx-border-style: solid;         /* 和 hover 状态保持一致，防止布局变化 */
     -fx-text-fill: #dfe1e5;
     -fx-font-size: 12px !important;
     -fx-padding: 4px 11px !important;
     -fx-background-radius: 0 !important;
     -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
 }
 
 .context-menu .menu-item > .label,
@@ -168,7 +170,8 @@
     -fx-font-size: 12px !important;
 }
 
-/* 菜单项基础悬停规则 (4 边蓝框高亮) */
+/* 菜单项基础悬停规则 (4 边蓝框高亮)
+ * 关键：不得改变 border-width！仅允许颜色变化，防止 VBox 整体重排 */
 .context-menu .menu-item:focused,
 .context-menu .menu-item:hover,
 .idea-menu-item:focused,
@@ -177,12 +180,13 @@
 .combo-box-popup .list-cell:filled:selected {
     -fx-background-color: transparent !important;
     -fx-border-color: #3574f0 !important;
-    -fx-border-width: 1px !important;
+    -fx-border-width: 1px !important;    /* 始终 1px，和默认态一致 */
     -fx-border-style: solid !important;
     -fx-text-fill: #ffffff !important;
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
     -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
 }
 
 /* 菜单项首项 (Top Item) - 匹配上边缘 5px 圆角，且左右 100% 贴边 */
@@ -213,32 +217,88 @@
     -fx-background-radius: 0 0 5px 5px !important;
 }
 
+/* 禁用分类标题项（如 "已打开的项目"、"全部项目"）的鼠标悬停与焦点高亮蓝框
+ * 关键：保持 border-width: 1px！仅将边框颜色设为 transparent，绝不能用 0
+ * 原因： border-width 0 会导致 layout 高度变小触发 VBox 重排，就是抗动的源头 */
+.context-menu .menu-item.idea-menu-header:hover,
+.context-menu .menu-item.idea-menu-header:focused,
+.context-menu .menu-item:disabled:hover,
+.context-menu .menu-item:disabled:focused,
+.idea-menu-header:hover,
+.idea-menu-header:focused {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 1px !important;    /* 始终保持 1px，防止布局重排 */
+    -fx-border-style: solid !important;
+    -fx-border-insets: 0 !important;
+}
+
 .context-menu .menu-item:focused > .label,
 .context-menu .menu-item:hover > .label,
 .idea-menu-item:focused .idea-menu-title,
-.idea-menu-item:hover .idea-menu-title {
+.idea-menu-item:hover .idea-menu-title,
+.idea-menu-box:hover .idea-menu-title,
+.idea-menu-last-box:hover .idea-menu-title,
+.custom-menu-item:hover .idea-menu-title {
     -fx-text-fill: #ffffff !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
+}
+
+.context-menu .menu-item.idea-menu-header:hover > .label,
+.context-menu .menu-item.idea-menu-header:focused > .label,
+.context-menu .menu-item:disabled:hover > .label,
+.context-menu .menu-item:disabled:focused > .label,
+.idea-menu-header:hover .label {
+    -fx-text-fill: #868a91 !important;
+    -fx-font-weight: normal !important;
 }
 
 .idea-menu-title {
-    -fx-text-fill: #dfe1e5 !important;
+    -fx-text-fill: #dfe1e5;
     -fx-font-size: 12px !important;
+    -fx-font-weight: normal !important;
 }
 
 .idea-menu-header .label {
     -fx-text-fill: #868a91 !important;
+    -fx-font-weight: normal !important;
 }
 
 .context-menu .separator .line {
     -fx-border-color: #393b40 !important;
 }
 
-/* 通用下拉按钮 (MenuButton / ComboBox) 深色模式下统一 SVG Chevron 图标与交互 */
+/* 通用下拉按钮 (深色模式) 基础样式 */
 .common-dropdown,
 .project-dropdown {
     -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
     -fx-text-fill: #dfe1e5 !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
     -fx-effect: none !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
+.common-dropdown > .label,
+.common-dropdown .label,
+.project-dropdown > .label,
+.project-dropdown .label {
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
+    -fx-padding: 0 !important;
 }
 
 .menu-button > .arrow-button > .arrow,
@@ -256,19 +316,59 @@
     -fx-max-width: 6px !important;
     -fx-max-height: 11px !important;
     -fx-padding: 0 !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
     -fx-rotate: 90deg !important; /* 默认向下折叠 ˅ */
 }
 
-/* 仅在悬停 (hover)、按下 (pressed) 及展开 (showing) 状态下显示灰色高亮与翻转 */
+/* 悬停 (hover)、按下 (pressed)、展开 (showing)、armed 状态：固定 1px 边框保留空间，纯白文字高亮 */
 .common-dropdown:hover,
 .common-dropdown:showing,
 .common-dropdown:pressed,
+.common-dropdown:armed,
 .project-dropdown:hover,
 .project-dropdown:showing,
-.project-dropdown:pressed {
-    -fx-background-color: #35373c !important;
+.project-dropdown:pressed,
+.project-dropdown:armed {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
     -fx-text-fill: #ffffff !important;
-    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 4, 0, 0, 1) !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
+    -fx-effect: none !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
+.common-dropdown:hover > .label,
+.common-dropdown:showing > .label,
+.common-dropdown:pressed > .label,
+.common-dropdown:armed > .label,
+.common-dropdown:hover .label,
+.common-dropdown:showing .label,
+.common-dropdown:pressed .label,
+.common-dropdown:armed .label,
+.project-dropdown:hover > .label,
+.project-dropdown:showing > .label,
+.project-dropdown:pressed > .label,
+.project-dropdown:armed > .label,
+.project-dropdown:hover .label,
+.project-dropdown:showing .label,
+.project-dropdown:pressed .label,
+.project-dropdown:armed .label {
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
+    -fx-padding: 0 !important;
 }
 
 .menu-button:showing > .arrow-button > .arrow,
@@ -435,21 +535,14 @@
     -fx-effect: none !important;
 }
 
-.flat-action-btn,
-.common-dropdown {
+.flat-action-btn {
     -fx-border-color: transparent !important;
     -fx-border-width: 1px !important;
     -fx-border-radius: 6px !important;
     -fx-background-radius: 6px !important;
 }
 
-.flat-action-btn:hover,
-.common-dropdown:hover,
-.common-dropdown:showing,
-.menu-button.common-dropdown:hover,
-.menu-button.common-dropdown:showing,
-.combo-box.common-dropdown:hover,
-.combo-box.common-dropdown:showing {
+.flat-action-btn:hover {
     -fx-background-color: transparent !important;
     -fx-border-color: #3574f0 !important;
     -fx-text-fill: #ffffff !important;

@@ -113,6 +113,7 @@ public class MenuUtils {
         String initials = generateInitials(displayFolder);
         String bgColor = getBadgeColor(displayFolder);
         Label badge = new Label(initials);
+        badge.setTextOverrun(javafx.scene.control.OverrunStyle.CLIP);
         badge.getStyleClass().addAll("idea-menu-badge", bgColor);
         return badge;
     }
@@ -125,7 +126,12 @@ public class MenuUtils {
         String[] parts = name.split("[\\s-_]+");
         if (parts.length >= 2) {
             return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
-        } else if (name.length() >= 2) {
+        }
+        // 如果包含中文字符，取第一个汉字以匹配 20px 徽标尺寸
+        if (name.codePoints().anyMatch(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN)) {
+            return name.substring(0, 1);
+        }
+        if (name.length() >= 2) {
             return name.substring(0, 2).toUpperCase();
         }
         return name.substring(0, 1).toUpperCase();

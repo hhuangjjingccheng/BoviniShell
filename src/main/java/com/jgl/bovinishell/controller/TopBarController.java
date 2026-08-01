@@ -12,12 +12,15 @@ import com.jgl.bovinishell.ui.icon.SvgIconData;
 import com.jgl.bovinishell.utils.SvgUtils;
 import com.jgl.bovinishell.utils.TooltipUtils;
 
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.control.skin.MenuButtonSkin;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.geometry.Side;
 
@@ -92,8 +95,27 @@ public class TopBarController {
         }
 
 
-        projectDropdown.setOnShowing(e -> {
-            buildDropdownItems();
+        // ── 锁定按钮高度，防止 HBox 因高度重算引发纵向抖动 ──
+        projectDropdown.setMinHeight(28);
+        projectDropdown.setPrefHeight(28);
+        projectDropdown.setMaxHeight(28);
+
+        // ── 首次预构建菜单项，避免首次打开时白屏 ──
+        buildDropdownItems();
+
+        // ── 用 Platform.runLater 将 items 刷新推至下一帧执行 ──
+        // 关键：避免 getItems().clear() 在 ":showing" 状态切换的同一帧内触发
+        // 两次 layout reflow（clear → rebuild），导致按钮内容抖动向右下 1px
+        projectDropdown.setOnShowing(e -> Platform.runLater(this::buildDropdownItems));
+
+        // ── 监听 armed 状态，强制在 Java 布局层重置内部 label 偏移 ──
+        // ButtonBase 子类 skin 在 layoutChildren() 中可能对 label 施加 (1,1) translate
+        projectDropdown.armedProperty().addListener((obs, wasArmed, isArmed) -> {
+            Node lbl = projectDropdown.lookup(".label");
+            if (lbl != null) {
+                lbl.setTranslateX(0);
+                lbl.setTranslateY(0);
+            }
         });
     }
 
