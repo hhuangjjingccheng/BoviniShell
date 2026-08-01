@@ -46,7 +46,9 @@
 .context-menu .menu-item.idea-menu-header {
     -fx-padding: 4 20 4 16 !important; /* 14px perfectly aligns with idea-menu-item badges */
 }
-.idea-menu-header .label {
+.idea-menu-header .label,
+.context-menu .menu-item.idea-menu-header .label,
+.context-menu .menu-item.idea-menu-header > .label {
     -fx-text-fill: #888888;
     -fx-font-size: 11px;
     -fx-font-weight: bold;

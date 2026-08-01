@@ -260,9 +260,15 @@
     -fx-font-weight: normal !important;
 }
 
-.idea-menu-header .label {
+.idea-menu-header .label,
+.context-menu .menu-item.idea-menu-header .label,
+.context-menu .menu-item.idea-menu-header > .label {
     -fx-text-fill: #868a91 !important;
     -fx-font-weight: normal !important;
+}
+
+.context-menu .menu-item.idea-menu-header {
+    -fx-text-fill: #868a91 !important;
 }
 
 .context-menu .separator .line {
