@@ -41,16 +41,16 @@
             <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" styleClass="flat-text-area, cmd-editor-text-area" style="-fx-font-family: 'Consolas', monospace; -fx-padding: 8 10 8 10; -fx-text-fill: -fx-color-text-default;"/>
         </VBox>
         
-        <!-- 底部工具栏：包含发送选项和操作按钮（保存和发送按钮分别往两侧移动贴边） -->
-        <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-padding: 0; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
-            <!-- 左侧区域：保存到文件按钮（贴最左侧边缘） -->
+        <!-- 底部工具栏：包含发送选项和操作按钮（保存和发送按钮分别往两侧移动） -->
+        <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
+            <!-- 左侧区域：保存到文件按钮 -->
             <HBox alignment="CENTER_LEFT" spacing="0">
-                <Button onAction="#handleSaveToFileAction" text="%cmdeditor.save_to_file" styleClass="flat-action-btn" style="-fx-background-radius: 0 6 6 0;" />
+                <Button onAction="#handleSaveToFileAction" text="%cmdeditor.save_to_file" styleClass="flat-btn, flat-btn-secondary" />
             </HBox>
             
             <Region HBox.hgrow="ALWAYS" />
             
-            <!-- 右侧区域：发送动作组（发送按钮贴最右侧边缘） -->
+            <!-- 右侧区域：发送动作组 -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
                 <ToggleButton fx:id="sendModeToggleBtn" styleClass="cmd-editor-btn" style="-fx-background-color: transparent; -fx-padding: 0; -fx-cursor: hand;"/>
                 <MenuButton fx:id="optionsMenuBtn" styleClass="common-dropdown" text="%cmdeditor.options">
@@ -58,7 +58,7 @@
                 </MenuButton>
                 <Label text="%cmdeditor.send_to" />
                 <MenuButton fx:id="sendTargetMenuBtn" styleClass="common-dropdown" />
-                <Button onAction="#handleSendAction" text="%cmdeditor.send" styleClass="flat-action-btn" style="-fx-background-radius: 6 0 0 6;" />
+                <Button onAction="#handleSendAction" text="%cmdeditor.send" styleClass="flat-btn, flat-btn-secondary" />
             </HBox>
         </HBox>
     </VBox>
