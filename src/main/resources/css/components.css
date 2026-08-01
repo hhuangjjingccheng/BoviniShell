@@ -79,9 +79,6 @@
 .flat-text-area .scroll-pane .content,
 /* 命令编辑器输入框：完全无缝一体化设计 (0 额外内框，与卡片面板无缝融合) */
 .cmd-editor-text-area,
-.cmd-editor-text-area .scroll-pane,
-.cmd-editor-text-area .scroll-pane .viewport,
-.cmd-editor-text-area .scroll-pane .content,
 #commandTextArea,
 .cmd-editor-text-area:focused,
 #commandTextArea:focused {
@@ -89,6 +86,17 @@
     -fx-background-insets: 0 !important;
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-style: solid !important;
+    -fx-padding: 0 !important;
+}
+
+.cmd-editor-text-area .scroll-pane,
+.cmd-editor-text-area .scroll-pane .viewport,
+.cmd-editor-text-area .scroll-pane .content {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
     -fx-border-width: 0 !important;
     -fx-border-color: transparent !important;
     -fx-padding: 0 !important;

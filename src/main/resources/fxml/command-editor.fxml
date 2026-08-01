@@ -24,7 +24,7 @@
     <!-- 右侧区域：命令文本编辑器 -->
     <VBox fx:id="rightCardPanel" styleClass="card-panel">
         <VBox VBox.vgrow="ALWAYS">
-            <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 0 1 0; -fx-background-radius: 8 8 0 0;">
+            <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 10; -fx-border-color: transparent; -fx-border-width: 0; -fx-background-radius: 8 8 0 0;">
                 <Label text="%cmdeditor.title" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-font-weight: bold;"/>
                 <Region HBox.hgrow="ALWAYS" />
                 <Button fx:id="minimizeBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" onAction="#minimizeCommandEditor">
@@ -42,7 +42,7 @@
         </VBox>
         
         <!-- 底部工具栏：包含发送选项和操作按钮（保存和发送按钮分别往两侧移动） -->
-        <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 1 0 0 0;">
+        <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-padding: 0 10; -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0;">
             <!-- 左侧区域：保存到文件按钮 -->
             <HBox alignment="CENTER_LEFT" spacing="0">
                 <Button onAction="#handleSaveToFileAction" text="%cmdeditor.save_to_file" styleClass="flat-btn, flat-btn-secondary" />
