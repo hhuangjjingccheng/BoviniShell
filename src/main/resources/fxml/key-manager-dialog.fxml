@@ -26,10 +26,10 @@
             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
         </columnResizePolicy>
         <columns>
-            <TableColumn fx:id="selectCol" prefWidth="26" sortable="false"/>
-            <TableColumn fx:id="nameCol" prefWidth="120"/>
-            <TableColumn fx:id="pathCol" prefWidth="220"/>
-            <TableColumn fx:id="keyCol" prefWidth="180"/>
+            <TableColumn fx:id="selectCol" prefWidth="26" sortable="false" styleClass="select-col"/>
+            <TableColumn fx:id="nameCol" prefWidth="120" styleClass="first-data-col"/>
+            <TableColumn fx:id="pathCol" prefWidth="220" styleClass="mid-data-col"/>
+            <TableColumn fx:id="keyCol" prefWidth="180" styleClass="last-data-col"/>
         </columns>
     </TableView>
 

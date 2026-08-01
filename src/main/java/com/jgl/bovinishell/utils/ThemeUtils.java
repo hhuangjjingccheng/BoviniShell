@@ -95,14 +95,27 @@ public class ThemeUtils {
             } catch (Exception ignored) {}
         }
 
+        // 移除 TextInputDialog 默认的蓝色大问号图标，提供极简现代设计
+        if (dialog instanceof javafx.scene.control.TextInputDialog) {
+            dialog.setGraphic(null);
+        }
+
         DialogPane dialogPane = dialog.getDialogPane();
         if (dialogPane != null) {
+            if (dialog instanceof javafx.scene.control.TextInputDialog) {
+                dialogPane.setGraphic(null);
+            }
             applyCurrentTheme(dialogPane);
         }
         
         dialog.setOnShowing(e -> {
-            if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
-                applyCurrentTheme(dialog.getDialogPane().getScene());
+            if (dialog.getDialogPane() != null) {
+                if (dialog instanceof javafx.scene.control.TextInputDialog) {
+                    dialog.getDialogPane().setGraphic(null);
+                }
+                if (dialog.getDialogPane().getScene() != null) {
+                    applyCurrentTheme(dialog.getDialogPane().getScene());
+                }
             }
         });
     }

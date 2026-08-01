@@ -104,7 +104,11 @@ public class KeyManagerDialogController {
         });
 
         selectCol.setCellValueFactory(data -> data.getValue().selectedProperty());
-        selectCol.setCellFactory(CheckBoxTableCell.forTableColumn(selectCol));
+        selectCol.setCellFactory(column -> {
+            TableCell<KeyConfig, Boolean> cell = CheckBoxTableCell.forTableColumn(column).call(column);
+            cell.getStyleClass().add("select-col-cell");
+            return cell;
+        });
 
         nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getKeyName()));
         pathCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getKeyPath()));
@@ -491,6 +495,10 @@ public class KeyManagerDialogController {
      */
     private void showGenerateDialog() {
         Dialog<Void> dialog = new Dialog<>();
+        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+        if (dialogStage != null) {
+            dialog.initOwner(dialogStage);
+        }
         dialog.setTitle(bundle != null ? bundle.getString("keymanager.dialog.generate.title") : "生成新密钥");
         dialog.setHeaderText(bundle != null ? bundle.getString("keymanager.dialog.generate.header") : "生成新的 SSH 密钥对");
 

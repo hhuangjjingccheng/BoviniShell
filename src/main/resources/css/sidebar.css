@@ -33,6 +33,8 @@
 .idea-menu-item:focused,
 .idea-menu-item:hover {
     -fx-background-color: -fx-bg-hover !important;
+    -fx-background-radius: 0 !important;
+    -fx-background-insets: 0 !important;
 }
 
 .idea-menu-item:focused .idea-menu-title,

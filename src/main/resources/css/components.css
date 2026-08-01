@@ -231,11 +231,11 @@
 /* 上下文菜单项及下拉弹出单元格样式 */
 .context-menu .menu-item,
 .combo-box-popup .list-cell {
-    -fx-padding: 4 12 4 12;
+    -fx-padding: 5 12 5 12;
     -fx-font-size: 12px;
     -fx-background-color: transparent;
-    -fx-background-radius: 6;
-    -fx-background-insets: 2 4 2 4;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
     -fx-text-fill: #333333;
 }
 
@@ -246,14 +246,14 @@
     -fx-font-size: 12px;
 }
 
-/* 悬停及获取焦点时字体颜色 (IDEA Floating Selection Style) */
+/* 悬停及获取焦点时字体颜色 (IDEA Flat Row Selection Style) */
 .context-menu .menu-item:focused,
 .context-menu .menu-item:hover,
 .combo-box-popup .list-cell:filled:hover,
 .combo-box-popup .list-cell:filled:selected {
     -fx-background-color: -fx-bg-hover;
-    -fx-background-radius: 6;
-    -fx-background-insets: 2 4 2 4;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
     -fx-text-fill: #333333;
 }
 
