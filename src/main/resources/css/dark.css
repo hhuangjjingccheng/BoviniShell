@@ -773,9 +773,10 @@
 .flat-btn-secondary:hover,
 .dialog-pane .button:hover,
 .dialog-pane > .button-bar > .container > .button:hover {
-    -fx-background-color: #45474d !important;
-    -fx-border-color: #5c6068 !important;
+    -fx-background-color: #36383c !important;
+    -fx-border-color: #3574f0 !important;
     -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
 }
 
 /* 隐式图标按钮在暗色主题下彻底抹平底色与边框 */

@@ -710,9 +710,9 @@
 .flat-btn-secondary:hover,
 .dialog-pane .button:hover,
 .dialog-pane > .button-bar > .container > .button:hover {
-    -fx-background-color: #f2f2f7;
-    -fx-border-color: #c7c7cc;
-    -fx-text-fill: #000000;
+    -fx-border-color: #3574f0;
+    -fx-text-fill: #3574f0;
+    -fx-effect: none;
 }
 
 .button:pressed,
