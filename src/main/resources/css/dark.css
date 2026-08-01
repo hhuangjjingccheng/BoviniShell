@@ -524,7 +524,7 @@
 .table-view .table-row-cell:filled:hover,
 .sftp-table .table-row-cell:filled:hover,
 .system-table .table-row-cell:filled:hover {
-    -fx-background-color: #36383c !important;
+    -fx-background-color: transparent !important;
 }
 .table-view .table-row-cell:filled:selected,
 .sftp-table .table-row-cell:filled:selected,
@@ -551,7 +551,9 @@
 }
 
 /* 第一位数据列 (first-data-col / nameCol) 绘制上、下、左 3 边蓝框 */
+.table-view .table-row-cell:filled:hover .first-data-col,
 .table-view .table-row-cell:filled:selected .first-data-col,
+.flat-table-view .table-row-cell:filled:hover .first-data-col,
 .flat-table-view .table-row-cell:filled:selected .first-data-col {
     -fx-background-color: transparent !important;
     -fx-background: transparent !important;
@@ -562,7 +564,9 @@
 }
 
 /* 中间数据列 (mid-data-col / pathCol) 仅绘制上、下 2 边蓝框 */
+.table-view .table-row-cell:filled:hover .mid-data-col,
 .table-view .table-row-cell:filled:selected .mid-data-col,
+.flat-table-view .table-row-cell:filled:hover .mid-data-col,
 .flat-table-view .table-row-cell:filled:selected .mid-data-col {
     -fx-background-color: transparent !important;
     -fx-background: transparent !important;
@@ -573,9 +577,13 @@
 }
 
 /* 末位数据列 (last-data-col / keyCol / last-visible) 绘制上、下、右 3 边蓝框 */
+.table-view .table-row-cell:filled:hover .last-data-col,
 .table-view .table-row-cell:filled:selected .last-data-col,
+.flat-table-view .table-row-cell:filled:hover .last-data-col,
 .flat-table-view .table-row-cell:filled:selected .last-data-col,
+.table-view .table-row-cell:filled:hover .table-cell:last-visible,
 .table-view .table-row-cell:filled:selected .table-cell:last-visible,
+.flat-table-view .table-row-cell:filled:hover .table-cell:last-visible,
 .flat-table-view .table-row-cell:filled:selected .table-cell:last-visible {
     -fx-background-color: transparent !important;
     -fx-background: transparent !important;
