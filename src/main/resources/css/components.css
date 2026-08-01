@@ -307,7 +307,7 @@
 
 /* 上下文菜单分隔线 */
 .context-menu .separator {
-    -fx-padding: 4 0 4 0;
+    -fx-padding: 0 0 8 0;
 }
 .context-menu .separator .line {
     -fx-border-color: -fx-color-border-default;
