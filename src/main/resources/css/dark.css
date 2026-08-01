@@ -144,6 +144,7 @@
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 12, 0, 0, 4) !important;
+    -fx-font-size: 12px !important;
 }
 
 .context-menu .menu-item,
@@ -152,6 +153,15 @@
 .menu-item.idea-menu-header {
     -fx-background-color: transparent;
     -fx-text-fill: #dfe1e5;
+    -fx-font-size: 12px !important;
+    -fx-padding: 4px 12px 4px 12px !important;
+}
+
+.context-menu .menu-item > .label,
+.menu-item > .label,
+.menu-item .label,
+.idea-menu-title {
+    -fx-font-size: 12px !important;
 }
 
 .context-menu .menu-item:focused,
@@ -173,6 +183,7 @@
 
 .idea-menu-title {
     -fx-text-fill: #dfe1e5 !important;
+    -fx-font-size: 12px !important;
 }
 
 .idea-menu-header .label {

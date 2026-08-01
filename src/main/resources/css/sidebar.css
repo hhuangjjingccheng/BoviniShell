@@ -19,12 +19,14 @@
 /* 侧边栏按钮悬停与选中状态的背景色已统一提取至 base.css 管理 */
 
 .context-menu .menu-item.idea-menu-item-new-session {
-    -fx-padding: 6 20 6 21 !important; /* 15 + 6 offset */
+    -fx-padding: 4px 14px 4px 16px !important;
+    -fx-font-size: 12px !important;
 }
 
 /* 侧边栏的 IDEA 风格下拉菜单 */
 .context-menu .menu-item.idea-menu-item {
-    -fx-padding: 5 20 5 18 !important; /* 整体往右移动一点 */
+    -fx-padding: 4px 14px 4px 14px !important;
+    -fx-font-size: 12px !important;
 }
 
 /* IDEA 风格下拉菜单项悬停 (这里指自定义实现的菜单项，如果是原生已在 components 覆盖) */
