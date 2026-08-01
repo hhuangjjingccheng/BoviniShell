@@ -31,7 +31,7 @@
             <center>
                 <StackPane style="-fx-padding: 2 0 0 0;">
                     <!-- 垂直分割：上半部分为主界面（SFTP + 终端），下半部分为底部工具栏锚点 -->
-                    <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.7">
+                    <SplitPane fx:id="verticalSplitPane" orientation="VERTICAL" dividerPositions="0.68">
                         <SplitPane fx:id="horizontalSplitPane">
                             <!-- 用于左右分割左侧锚点和终端区域的 SplitPane -->
                             <SplitPane fx:id="mainSplitPane" dividerPositions="0.135">

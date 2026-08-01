@@ -95,7 +95,8 @@ public class ToolWindowManager {
                             if (factory.getAnchor() == ToolWindowAnchor.RIGHT) {
                                 parent.setDividerPositions(1.0);
                             } else if (factory.getAnchor() == ToolWindowAnchor.BOTTOM) {
-                                parent.setDividerPositions(1.0);
+                                parent.setDividerPositions(0.68);
+                                javafx.application.Platform.runLater(() -> parent.setDividerPositions(0.68));
                             }
                         }
                     }
