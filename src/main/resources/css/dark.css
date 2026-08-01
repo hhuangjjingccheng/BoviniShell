@@ -365,22 +365,61 @@
 }
 .cmd-editor-btn {
     -fx-text-fill: #dfe1e5 !important;
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
 }
 .cmd-editor-btn:hover {
     -fx-text-fill: #ffffff !important;
-    -fx-background-color: #35373c !important;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-effect: none !important;
 }
-.cmd-editor-btn:selected {
+.cmd-editor-btn:selected,
+.cmd-editor-btn:focused {
     -fx-text-fill: #ffffff !important;
-    -fx-background-color: #3574f0 !important;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-effect: none !important;
 }
 .cmd-card-item {
     -fx-background-color: #2b2d30;
     -fx-border-color: #393b40;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
     -fx-text-fill: #dfe1e5 !important;
 }
 .cmd-card-item:hover {
-    -fx-background-color: #35373c;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
+}
+
+.flat-action-btn,
+.common-dropdown {
+    -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+}
+
+.flat-action-btn:hover,
+.common-dropdown:hover,
+.common-dropdown:showing,
+.menu-button.common-dropdown:hover,
+.menu-button.common-dropdown:showing,
+.combo-box.common-dropdown:hover,
+.combo-box.common-dropdown:showing {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
 }
 .cmd-editor-text-area,
 .cmd-editor-text-area .scroll-pane,
