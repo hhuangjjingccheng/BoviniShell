@@ -135,14 +135,13 @@
 /* ========================================================================= */
 /* 2. 右键菜单与下拉菜单全面暗色化 (ContextMenu, MenuButton, MenuItem)         */
 /* ========================================================================= */
-.context-menu,
-.combo-box-popup > .list-view,
-.menu-bar .context-menu {
+.context-menu, .combo-box-popup > .list-view {
     -fx-background-color: #2b2d30 !important;
     -fx-border-color: #393b40 !important;
     -fx-border-width: 1px !important;
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
+    -fx-padding: 0 !important;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 12, 0, 0, 4) !important;
     -fx-font-size: 12px !important;
 }
@@ -153,9 +152,11 @@
 .menu-item.idea-menu-header,
 .combo-box-popup .list-cell {
     -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
     -fx-text-fill: #dfe1e5;
     -fx-font-size: 12px !important;
-    -fx-padding: 5px 12px !important;
+    -fx-padding: 4px 11px !important;
     -fx-background-radius: 0 !important;
     -fx-background-insets: 0 !important;
 }
@@ -167,16 +168,49 @@
     -fx-font-size: 12px !important;
 }
 
+/* 菜单项基础悬停规则 (4 边蓝框高亮) */
 .context-menu .menu-item:focused,
 .context-menu .menu-item:hover,
 .idea-menu-item:focused,
 .idea-menu-item:hover,
 .combo-box-popup .list-cell:filled:hover,
 .combo-box-popup .list-cell:filled:selected {
-    -fx-background-color: #35373c !important;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
     -fx-text-fill: #ffffff !important;
     -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 !important;
     -fx-background-insets: 0 !important;
+}
+
+/* 菜单项首项 (Top Item) - 匹配上边缘 5px 圆角，且左右 100% 贴边 */
+.context-menu .menu-item:first-child:hover,
+.context-menu .menu-item:first-child:focused,
+.context-menu .menu-item.idea-menu-first-item:hover,
+.context-menu .menu-item.idea-menu-first-item:focused,
+.context-menu .menu-item.idea-menu-item-new-session:hover,
+.context-menu .menu-item.idea-menu-item-new-session:focused,
+.combo-box-popup .list-view .list-cell:first-child:hover,
+.combo-box-popup .list-view .list-cell:first-child:selected {
+    -fx-border-radius: 5px 5px 0 0 !important;
+    -fx-background-radius: 5px 5px 0 0 !important;
+}
+
+/* 菜单项末项 (Bottom Item) - 匹配下边缘 5px 圆角，且左右 100% 贴边 */
+.context-menu .menu-item:last-child:hover,
+.context-menu .menu-item:last-child:focused,
+.context-menu .menu-item.idea-menu-last-item:hover,
+.context-menu .menu-item.idea-menu-last-item:focused,
+.context-menu .custom-menu-item.idea-menu-last-item:hover,
+.context-menu .custom-menu-item.idea-menu-last-item:focused,
+.context-menu .menu-item.idea-menu-last-item:hover .idea-menu-box,
+.context-menu .menu-item.idea-menu-last-item:focused .idea-menu-box,
+.combo-box-popup .list-view .list-cell:last-child:hover,
+.combo-box-popup .list-view .list-cell:last-child:selected {
+    -fx-border-radius: 0 0 5px 5px !important;
+    -fx-background-radius: 0 0 5px 5px !important;
 }
 
 .context-menu .menu-item:focused > .label,

@@ -121,7 +121,7 @@ public class TopBarController {
         // 1. 新建会话
         Node openIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/computer.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_ACTIVE, 14.0);
         MenuItem newSessionItem = com.jgl.bovinishell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION), openIcon, this::onNewSessionClick);
-        newSessionItem.getStyleClass().add("idea-menu-item-new-session");
+        newSessionItem.getStyleClass().addAll("idea-menu-item-new-session", "idea-menu-first-item");
         projectDropdown.getItems().addAll(newSessionItem);
 
         // 2. 已打开的项目
@@ -135,7 +135,7 @@ public class TopBarController {
 
         Set<String> activeFolders = mainController.getFolderTabBarController().getActiveFolders();
         for (String folder : activeFolders) {
-            projectDropdown.getItems().add(createFolderMenuItem(folder));
+            projectDropdown.getItems().add(createFolderMenuItem(folder, false));
         }
 
         // 3. 除去已打开的全部项目
@@ -148,15 +148,20 @@ public class TopBarController {
         projectDropdown.getItems().add(allProjItem);
 
         AppConfig config = AppConfigManager.loadConfig();
+        java.util.List<String> inactiveFolders = new java.util.ArrayList<>();
         for (String folder : config.getFolders()) {
-            if (activeFolders.contains(folder)) {
-                continue;
+            if (!activeFolders.contains(folder)) {
+                inactiveFolders.add(folder);
             }
-            projectDropdown.getItems().add(createFolderMenuItem(folder));
+        }
+
+        for (int i = 0; i < inactiveFolders.size(); i++) {
+            boolean isLast = (i == inactiveFolders.size() - 1);
+            projectDropdown.getItems().add(createFolderMenuItem(inactiveFolders.get(i), isLast));
         }
     }
 
-    private MenuItem createFolderMenuItem(String folder) {
+    private MenuItem createFolderMenuItem(String folder, boolean isLast) {
         String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
         Label badge = com.jgl.bovinishell.utils.MenuUtils.createProjectBadge(folder);
         Label titleLabel = new Label(displayFolder);
@@ -164,10 +169,15 @@ public class TopBarController {
 
         HBox projectBox = new HBox(12, badge, titleLabel);
         projectBox.setAlignment(Pos.CENTER_LEFT);
+        projectBox.getStyleClass().add("idea-menu-box");
 
         // 使用 CustomMenuItem 并设置 hideOnClick = false 以阻止右键点击时菜单消失
         javafx.scene.control.CustomMenuItem customMenuItem = new javafx.scene.control.CustomMenuItem(projectBox, false);
         customMenuItem.getStyleClass().add("idea-menu-item");
+        if (isLast) {
+            customMenuItem.getStyleClass().add("idea-menu-last-item");
+            projectBox.getStyleClass().add("idea-menu-last-box");
+        }
 
         projectBox.setOnMouseClicked(e -> {
             if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
