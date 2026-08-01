@@ -38,7 +38,7 @@
                     </tooltip>
                 </Button>
             </HBox>
-            <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" styleClass="flat-text-area, cmd-editor-text-area" style="-fx-font-family: 'Consolas', monospace; -fx-padding: 8 10 8 10; -fx-text-fill: -fx-color-text-default;"/>
+            <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" styleClass="flat-text-area, cmd-editor-text-area" style="-fx-font-family: 'Consolas', monospace; -fx-padding: 0; -fx-text-fill: -fx-color-text-default;"/>
         </VBox>
         
         <!-- 底部工具栏：包含发送选项和操作按钮（保存和发送按钮分别往两侧移动） -->

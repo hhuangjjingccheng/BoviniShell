@@ -434,6 +434,7 @@
     -fx-border-color: transparent !important;
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
+    -fx-padding: 0 !important;
 }
 
 /* 终端底部浮动工具栏与输入框 (Dark Mode) */

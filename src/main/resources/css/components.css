@@ -91,6 +91,7 @@
     -fx-border-radius: 0 !important;
     -fx-border-width: 0 !important;
     -fx-border-color: transparent !important;
+    -fx-padding: 0 !important;
 }
 
 /* 终端底部浮动工具栏与输入框 (Light Mode) */
