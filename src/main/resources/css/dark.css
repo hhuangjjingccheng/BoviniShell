@@ -1011,18 +1011,17 @@
     -fx-border-color: #8c8c8c;
 }
 
-.check-box:selected .box {
-    -fx-background-color: #3574F0;
-    -fx-border-color: #3574F0;
+.check-box:selected .box,
+.check-box:indeterminate .box,
+.table-row-cell:selected .check-box:selected .box,
+.table-row-cell:selected .check-box:indeterminate .box {
+    -fx-background-color: #3574f0 !important;
+    -fx-border-color: #3574f0 !important;
 }
 
-.check-box:indeterminate .box {
-    -fx-background-color: #3574F0;
-    -fx-border-color: #3574F0;
-}
-
-.table-row-cell:selected .check-box .box {
-    -fx-background-color: #43454a;
+.table-row-cell:selected .check-box:not(:selected) .box {
+    -fx-background-color: #43454a !important;
+    -fx-border-color: #6b6b6b !important;
 }
 
 /* ========================================================================= */
