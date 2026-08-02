@@ -276,14 +276,20 @@ public class TerminalSessionManager {
                         errorContainer.setAlignment(javafx.geometry.Pos.CENTER);
                         
                         Label titleLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
-                        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;");
+                        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #e74c3c;");
                         errorContainer.getChildren().add(titleLabel);
                         
                         if (errorDetailHolder[0] != null && !errorDetailHolder[0].isBlank()) {
                             Label detailLabel = new Label("原因: " + errorDetailHolder[0]);
-                            detailLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: -fx-color-text-muted;");
+                            detailLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #868a91;");
                             errorContainer.getChildren().add(detailLabel);
                         }
+
+                        // 同步到通知面板
+                        com.jgl.bovinishell.config.NotificationManager.addError(
+                                I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost(),
+                                errorDetailHolder[0] != null ? errorDetailHolder[0] : "Unknown Error"
+                        );
 
                         tab.getProperties().put("contentNode", errorContainer);
                         boolean isSelected = mainController.getTerminalAreaController().getTerminalTabPane().getSelectionModel().getSelectedItem() == tab;
