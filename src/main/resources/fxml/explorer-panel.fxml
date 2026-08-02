@@ -5,7 +5,7 @@
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.ExplorerPanelController" styleClass="explorer-panel-card">
     <!-- 视图 1：会话树 -->
     <VBox fx:id="sessionsView">
-        <TreeView fx:id="sessionTreeView" VBox.vgrow="ALWAYS" />
+        <TreeView fx:id="sessionTreeView" styleClass="session-tree-view" VBox.vgrow="ALWAYS" />
     </VBox>
 
     <!-- 视图 2：SFTP 浏览器容器 -->

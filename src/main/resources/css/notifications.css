@@ -59,14 +59,20 @@
 /* 通知列表主容器 */
 .notification-list {
     -fx-background-color: transparent;
+    -fx-padding: 0 1px;
 }
 
 /* 单个通知项的容器 */
 .notification-item {
     -fx-background-color: transparent;
-    -fx-border-color: -fx-color-border-default;
-    -fx-border-width: 0 0 1 0;
-    -fx-padding: 0 0 10 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
+    -fx-padding: 8px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+.notification-item:hover {
+    -fx-border-color: #3574f0;
 }
 
 /* 通知项顶部区域（标题和时间） */

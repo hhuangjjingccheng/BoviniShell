@@ -350,8 +350,8 @@ public class ExplorerPanelController {
                         
                         // 动态更新终端图标
                         Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, "#000000");
-                        // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称
-                        HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -4));
+                        // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称，减小由于展开箭头造成的缩进
+                        HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -16));
                         
                         // hbox 结构：[terminalIcon, nameLabel, spacer, editBtn]
                         // 第 0 位固定为 terminalIcon
@@ -370,8 +370,8 @@ public class ExplorerPanelController {
                             dNode.setManaged(false);
                         }
                         
-                        // 移除树形结构的默认层级缩进，左侧留 4px 精致内边距与顶部 Chevron 箭头自然平行
-                        setStyle("-fx-indent: 0; -fx-padding: 4 6 4 4; -fx-alignment: center-left;");
+                        // 移除树形结构的默认层级缩进，调整内边距
+                        setStyle("-fx-indent: 0; -fx-padding: 4 4 4 4; -fx-alignment: center-left;");
                         
                         setContextMenu(contextMenu);
                         setGraphic(hbox);
@@ -382,7 +382,7 @@ public class ExplorerPanelController {
                             dNode.setVisible(true);
                             dNode.setManaged(true);
                         }
-                        setStyle("-fx-border-width: 0 0 1 0; -fx-border-color: -fx-color-border-default; -fx-border-style: solid; -fx-padding: 7 8 7 6; -fx-alignment: center-left; -fx-graphic-text-gap: 12px;");
+                        setStyle("-fx-padding: 6 8 6 10; -fx-alignment: center-left;");
                         setGraphicTextGap(12.0);
                         setText(item.getName());
                         

@@ -89,11 +89,11 @@
 .custom-tab-button:selected {
     -fx-background-color: #ffffff !important;
     -fx-background-insets: 0 !important;
-    -fx-border-color: #e6e6e6 !important;
+    -fx-border-color: #3574f0 !important;
     -fx-border-width: 1 !important;
     -fx-background-radius: 6 !important;
     -fx-border-radius: 6 !important;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 1) !important;
+    -fx-effect: none !important;
 }
 
 /* 数字标签容器和文本（使用 SVG 空心圆） */
@@ -174,5 +174,9 @@
 .folder-tab-btn:selected {
     -fx-background-color: -fx-control-inner-background;
     -fx-text-fill: -fx-color-text-default;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 1);
+    -fx-border-color: #3574f0;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-effect: none;
 }

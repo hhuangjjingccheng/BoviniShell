@@ -152,9 +152,9 @@
 .menu-item.idea-menu-header,
 .combo-box-popup .list-cell {
     -fx-background-color: transparent;
-    -fx-border-color: transparent;
-    -fx-border-width: 1px;
-    -fx-border-style: solid;         /* 和 hover 状态保持一致，防止布局变化 */
+    -fx-border-color: transparent !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
     -fx-text-fill: #dfe1e5;
     -fx-font-size: 12px !important;
     -fx-padding: 4px 11px !important;
@@ -432,9 +432,12 @@
 .custom-tab-button:selected,
 .folder-tab-btn:selected {
     -fx-background-color: #35373c !important;
-    -fx-border-color: #393b40 !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1 !important;
+    -fx-border-radius: 6 !important;
+    -fx-background-radius: 6 !important;
     -fx-text-fill: #ffffff !important;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 4, 0, 0, 1) !important;
+    -fx-effect: none !important;
 }
 
 .custom-tab-button:selected .label,
@@ -466,7 +469,12 @@
 .notification-card {
     -fx-background-color: #2b2d30;
     -fx-text-fill: #dfe1e5;
-    -fx-border-color: #393b40;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+.notification-item:hover {
+    -fx-border-color: #3574f0 !important;
 }
 .notification-item-title {
     -fx-text-fill: #ffffff !important;
@@ -860,6 +868,10 @@
     -fx-background-color: #2b2d30 !important;
     -fx-control-inner-background: #2b2d30 !important;
     -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
     -fx-text-fill: #dfe1e5 !important;
     -fx-prompt-text-fill: #868a91 !important;
 }
@@ -869,6 +881,10 @@
 .flat-combo-box:focused,
 .settings-search-box:focused-within {
     -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
 }
 
 /* 扁平化 ComboBox 暗色模式完全覆盖 (解决下拉菜单文字看不清的问题) */
@@ -877,6 +893,10 @@
     -fx-background-color: #2b2d30 !important;
     -fx-control-inner-background: #2b2d30 !important;
     -fx-border-color: #393b40 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
 }
 
 .flat-combo-box > .list-cell,
@@ -1139,21 +1159,34 @@
 .session-tree-view:focused .tree-cell:filled:focused:selected,
 .session-tree-view:focused .tree-cell:filled:selected {
     -fx-alignment: center-left !important;
-    -fx-background-radius: 0 !important;
-    -fx-background-insets: 0 !important;
+    -fx-background-radius: 6px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-insets: 1px 4px !important;
+    -fx-border-insets: 1px 4px !important;
     -fx-indent: 0px !important;
+    -fx-border-width: 1px !important;
+    -fx-border-color: transparent;
 }
 
 .session-tree-view .tree-cell:filled:hover {
-    -fx-background-color: #35373c !important;
-    -fx-background-radius: 0 !important;
-    -fx-background-insets: 0 !important;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+}
+
+.session-tree-view .tree-cell:filled:selected,
+.session-tree-view:focused .tree-cell:filled:focused:selected,
+.session-tree-view:focused .tree-cell:filled:selected {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-text-fill: #ffffff !important;
 }
 
 .session-tree-view .tree-disclosure-node {
     -fx-alignment: center !important;
     -fx-translate-y: 1px !important;
-    -fx-padding: 0 !important;
+    -fx-padding: 0 6px 0 0 !important;
 }
 .session-tree-view .scroll-bar:horizontal,
 .session-tree-view .scroll-bar:horizontal .thumb,
