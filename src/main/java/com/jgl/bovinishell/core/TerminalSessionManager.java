@@ -310,6 +310,12 @@ public class TerminalSessionManager {
             JediTerminalWidget terminal = new JediTerminalWidget(config, sshService, connector);
             tab.getProperties().put("terminalWidget", terminal);
             
+            // 同步到通知面板
+            com.jgl.bovinishell.config.NotificationManager.addInfo(
+                "连接成功",
+                "已连接到 " + config.getHost()
+            );
+            
             SftpBrowserWidget sftpBrowser = new SftpBrowserWidget(sshService);
             tab.getProperties().put("sftpBrowser", sftpBrowser);
             
