@@ -1060,12 +1060,19 @@
     -fx-border-color: transparent !important;
     -fx-border-width: 0 !important;
     -fx-background-insets: 0 !important;
-    -fx-background-radius: 4px !important;
+    -fx-background-radius: 6px !important;
     -fx-effect: none !important;
 }
 
 .icon-button:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.15) !important;
+    -fx-background-color: -fx-bg-hover !important;
+    -fx-border-color: transparent !important;
+}
+
+.icon-button:pressed,
+.icon-button:selected,
+.icon-button:focused:selected {
+    -fx-background-color: -fx-bg-pressed !important;
     -fx-border-color: transparent !important;
 }
 
@@ -1254,8 +1261,8 @@
 .session-tree-view:focused .tree-cell:filled:focused:selected,
 .session-tree-view:focused .tree-cell:filled:selected {
     -fx-alignment: center-left !important;
-    -fx-background-insets: 0 1px 0 1px !important;
-    -fx-border-insets: 0 1px -1px 1px !important;
+    -fx-background-insets: 0 0px 0 0px !important;
+    -fx-border-insets: 0 0px 1px 0px !important;
     -fx-indent: 0px !important;
     -fx-border-width: 1px !important;
     -fx-border-color: transparent;

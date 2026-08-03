@@ -68,17 +68,33 @@ public class TopBarController {
         // AI 图标在左上角，Tooltip 显示在图标右侧偏上（与左侧栏资源管理器一致）
         // StackPane 不是 Control，需要用 Tooltip.install + 手动定位
         if (topBarIconColumn != null) {
+            final String TRANSPARENT_STYLE = "-fx-background-color: transparent; -fx-background-radius: 6; -fx-cursor: hand;";
+            final String HOVER_STYLE = "-fx-background-color: -fx-bg-hover; -fx-background-radius: 6; -fx-cursor: hand;";
+            final String PRESSED_STYLE = "-fx-background-color: -fx-bg-pressed; -fx-background-radius: 6; -fx-cursor: hand;";
+
+            topBarIconColumn.setStyle(TRANSPARENT_STYLE);
+            topBarIconColumn.setOnMouseEntered(e -> topBarIconColumn.setStyle(HOVER_STYLE));
+            topBarIconColumn.setOnMouseExited(e -> topBarIconColumn.setStyle(TRANSPARENT_STYLE));
+            topBarIconColumn.setOnMousePressed(e -> topBarIconColumn.setStyle(PRESSED_STYLE));
+            topBarIconColumn.setOnMouseReleased(e -> {
+                if (topBarIconColumn.isHover()) {
+                    topBarIconColumn.setStyle(HOVER_STYLE);
+                } else {
+                    topBarIconColumn.setStyle(TRANSPARENT_STYLE);
+                }
+            });
+
             Tooltip aiTooltip = new Tooltip("Ai开发中。。。");
             Tooltip.install(topBarIconColumn, aiTooltip);
             aiTooltip.setShowDelay(javafx.util.Duration.ZERO);
             aiTooltip.setHideDelay(javafx.util.Duration.ZERO);
             aiTooltip.setShowDuration(javafx.util.Duration.seconds(30));
             // CENTER_RIGHT 定位：显示在图标右侧，垂直居中偏上
-            double gap = -3;
+            double gap = 7;
             aiTooltip.setOnShowing(evt -> {
                 javafx.geometry.Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
                 if (b != null) {
-                    double x = b.getMaxX() - 4 + gap;
+                    double x = b.getMaxX() + gap;
                     double y = b.getMinY() + (b.getHeight() / 2);
                     aiTooltip.setX(x);
                     aiTooltip.setY(y - 14);
@@ -87,7 +103,7 @@ public class TopBarController {
             aiTooltip.setOnShown(evt -> {
                 javafx.geometry.Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
                 if (b != null) {
-                    double x = b.getMaxX() - 4 + gap;
+                    double x = b.getMaxX() + gap;
                     double y = b.getMinY() + (b.getHeight() / 2) - (aiTooltip.getHeight() / 2);
                     aiTooltip.setX(x);
                     aiTooltip.setY(y);

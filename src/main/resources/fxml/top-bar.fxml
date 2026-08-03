@@ -12,23 +12,24 @@
       style="-fx-background-color: transparent; -fx-padding: 0 0 0 0;" alignment="CENTER_LEFT">
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示 AI 图标 -->
-    <StackPane fx:id="topBarIconColumn" prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER"
-               style="-fx-cursor: hand;">
-        <Group scaleX="0.45" scaleY="0.45">
-            <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" />
-            <SVGPath content="M4 40h40" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
-            <Circle centerX="30" centerY="17" radius="9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" />
-            <SVGPath content="M19 18v-2m22 2v-2M30 8c-.167-1-1.2-3.2-4-4m4 4c.083-1 .6-3.2 2-4" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
-            <Circle centerX="33" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
-            <Circle centerX="27" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
-        </Group>
+    <StackPane prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
+        <StackPane fx:id="topBarIconColumn" prefWidth="30" minWidth="30" maxWidth="30" prefHeight="30" minHeight="30" maxHeight="30" alignment="CENTER" style="-fx-cursor: hand;">
+            <Group scaleX="0.45" scaleY="0.45">
+                <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" />
+                <SVGPath content="M4 40h40" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
+                <Circle centerX="30" centerY="17" radius="9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" />
+                <SVGPath content="M19 18v-2m22 2v-2M30 8c-.167-1-1.2-3.2-4-4m4 4c.083-1 .6-3.2 2-4" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
+                <Circle centerX="33" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
+                <Circle centerX="27" centerY="16" radius="2" style="-fx-fill: -fx-color-svg-icon-normal;" />
+            </Group>
+        </StackPane>
     </StackPane>
 
 
     <!-- 项目下拉菜单 - 仅文本，无图标 (图标位于上方的列中) -->
     <MenuButton fx:id="projectDropdown" text="%topbar.default" styleClass="common-dropdown, project-dropdown">
         <HBox.margin>
-            <Insets left="-2"/>
+            <Insets left="6"/>
         </HBox.margin>
         <!-- 菜单项在 Controller 中被动态填充 -->
     </MenuButton>
@@ -38,7 +39,7 @@
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示更多操作图标 -->
     <StackPane prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
-        <Button fx:id="moreBtn" styleClass="icon-button" onAction="#onSettingsClick" style="-fx-padding: 0; -fx-min-width: 28px; -fx-min-height: 28px; -fx-max-width: 28px; -fx-max-height: 28px; -fx-cursor: hand; -fx-alignment: center;">
+        <Button fx:id="moreBtn" styleClass="icon-button" onAction="#onSettingsClick" style="-fx-padding: 0; -fx-min-width: 30px; -fx-min-height: 30px; -fx-max-width: 30px; -fx-max-height: 30px; -fx-cursor: hand; -fx-alignment: center;">
             <tooltip>
                 <Tooltip text="%topbar.more" />
             </tooltip>
