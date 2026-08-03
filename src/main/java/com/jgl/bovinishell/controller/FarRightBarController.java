@@ -35,27 +35,44 @@ public class FarRightBarController {
      */
     public void init(MainController mainController) {
         EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
+        // Modena 对 ToggleButton 渲染四层背景：内联样式优先级最高，是彻底消除灯笼的唯一可靠方式
+        final String TRANSPARENT_BTN_STYLE = "-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
+        final String HOVER_BTN_STYLE = "-fx-background-color: -fx-bg-hover; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
+        final String PRESSED_BTN_STYLE = "-fx-background-color: -fx-bg-pressed; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
         if (keyManagerBtn != null) {
             SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
             Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            keyManagerBtn.setStyle(TRANSPARENT_BTN_STYLE);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
+            keyManagerBtn.setMinSize(30, 30);
+            keyManagerBtn.setPrefSize(30, 30);
+            keyManagerBtn.setMaxSize(30, 30);
             keyManagerBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            keyManagerBtn.setOnMouseEntered(e -> keyManagerBtn.setStyle(HOVER_BTN_STYLE));
+            keyManagerBtn.setOnMouseExited(e -> keyManagerBtn.setStyle(keyManagerBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
+            keyManagerBtn.selectedProperty().addListener((obs, old, selected) -> {
+                if (!keyManagerBtn.isHover()) keyManagerBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
+            });
             TooltipUtils.setupSidebarTooltip(keyManagerBtn, keyManagerBtn.getTooltip(), Pos.CENTER_LEFT);
         }
 
         if (noticeBtn != null) {
             noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
             Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-            
+            noticeBtn.setStyle(TRANSPARENT_BTN_STYLE);
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            noticeBtn.setMaxWidth(Double.MAX_VALUE);
+            noticeBtn.setMinSize(30, 30);
+            noticeBtn.setPrefSize(30, 30);
+            noticeBtn.setMaxSize(30, 30);
             noticeBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            noticeBtn.setOnMouseEntered(e -> noticeBtn.setStyle(HOVER_BTN_STYLE));
+            noticeBtn.setOnMouseExited(e -> noticeBtn.setStyle(noticeBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
             TooltipUtils.setupSidebarTooltip(noticeBtn, noticeBtn.getTooltip(), Pos.CENTER_LEFT);
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
+                if (!noticeBtn.isHover()) noticeBtn.setStyle(newVal ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
                 if (newVal) {
                     Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
                     noticeBtn.setGraphic(readIcon);
@@ -66,10 +83,18 @@ public class FarRightBarController {
         if (systemInfoBtn != null) {
             SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
             Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            systemInfoBtn.setStyle(TRANSPARENT_BTN_STYLE);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
+            systemInfoBtn.setMinSize(30, 30);
+            systemInfoBtn.setPrefSize(30, 30);
+            systemInfoBtn.setMaxSize(30, 30);
             systemInfoBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            systemInfoBtn.setOnMouseEntered(e -> systemInfoBtn.setStyle(HOVER_BTN_STYLE));
+            systemInfoBtn.setOnMouseExited(e -> systemInfoBtn.setStyle(systemInfoBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
+            systemInfoBtn.selectedProperty().addListener((obs, old, selected) -> {
+                if (!systemInfoBtn.isHover()) systemInfoBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
+            });
             TooltipUtils.setupSidebarTooltip(systemInfoBtn, systemInfoBtn.getTooltip(), Pos.CENTER_LEFT);
         }
     }
@@ -105,7 +130,7 @@ public class FarRightBarController {
             if (unread > 0) {
                 Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, com.jgl.bovinishell.config.AppConstants.COLOR_DANGER, com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
                 noticeBtn.setGraphic(unreadIcon);
-                noticeBtn.setText(String.valueOf(unread));
+                noticeBtn.setText(""); // 避免隐藏文本占用布局空间导致图标偏移
             }
         }
     }

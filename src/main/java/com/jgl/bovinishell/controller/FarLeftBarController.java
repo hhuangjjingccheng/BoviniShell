@@ -41,19 +41,29 @@ public class FarLeftBarController {
      */
     public void init(MainController mainController) {
         this.mainController = mainController;
-
-        // 文件夹图标 — 使用带有 -fx-shape 的 Region 以实现完美的居中
+        // Modena 对 ToggleButton 渲染四层背景：shadow-highlight + outer-border + inner-border + body-color
+        // 内联样式优先级最高，直接重写为单层透明 + 清除所有 insets，是彻底消除灯笼的唯一可靠方式
+        final String TRANSPARENT_BTN_STYLE = "-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
+        // 悬停时显示背景色，但不渲染 Modena 的外框线
+        final String HOVER_BTN_STYLE = "-fx-background-color: -fx-bg-hover; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
+        final String PRESSED_BTN_STYLE = "-fx-background-color: -fx-bg-pressed; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
+        // 文件夹图标 — 统一使用 SvgUtils 渲染，与其他图标保持一致
         if (folderBtn != null) {
-            Region folderIcon = new Region();
-            folderIcon.setMinSize(com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize(), 16);
-            folderIcon.setPrefSize(com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize(), 16);
-            folderIcon.setMaxSize(com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize(), 16);
-            folderIcon.getStyleClass().add("far-left-folder-icon");
+            Node folderIcon = SvgUtils.createSvgIconNode(
+                SvgUtils.parseSvg("/icon/folder.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            folderBtn.setStyle(TRANSPARENT_BTN_STYLE);
             folderBtn.setGraphic(folderIcon);
             folderBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            folderBtn.setMaxWidth(Double.MAX_VALUE); // 拉伸以填满父组件宽度
+            folderBtn.setMinSize(30, 30);
+            folderBtn.setPrefSize(30, 30);
+            folderBtn.setMaxSize(30, 30);
             folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
+            folderBtn.setOnMouseEntered(e -> folderBtn.setStyle(HOVER_BTN_STYLE));
+            folderBtn.setOnMouseExited(e -> folderBtn.setStyle(folderBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
+            folderBtn.selectedProperty().addListener((obs, old, selected) -> {
+                if (!folderBtn.isHover()) folderBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
+            });
             TooltipUtils.setupSidebarTooltip(folderBtn, folderBtn.getTooltip(), Pos.CENTER_RIGHT);
 
             ContextMenu folderContextMenu = new ContextMenu();
@@ -85,10 +95,18 @@ public class FarLeftBarController {
         if (sftpBtn != null) {
             Node sftpIcon = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/sftp.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            sftpBtn.setStyle(TRANSPARENT_BTN_STYLE);
             sftpBtn.setGraphic(sftpIcon);
             sftpBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            sftpBtn.setMaxWidth(Double.MAX_VALUE);
+            sftpBtn.setMinSize(30, 30);
+            sftpBtn.setPrefSize(30, 30);
+            sftpBtn.setMaxSize(30, 30);
             sftpBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            sftpBtn.setOnMouseEntered(e -> sftpBtn.setStyle(HOVER_BTN_STYLE));
+            sftpBtn.setOnMouseExited(e -> sftpBtn.setStyle(sftpBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
+            sftpBtn.selectedProperty().addListener((obs, old, selected) -> {
+                if (!sftpBtn.isHover()) sftpBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
+            });
             TooltipUtils.setupSidebarTooltip(sftpBtn, sftpBtn.getTooltip(), Pos.CENTER_RIGHT);
         }
 
@@ -96,10 +114,18 @@ public class FarLeftBarController {
         if (scriptBtn != null) {
             Node scriptIcon = SvgUtils.createSvgIconNode(
                 SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            scriptBtn.setStyle(TRANSPARENT_BTN_STYLE);
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            scriptBtn.setMaxWidth(Double.MAX_VALUE);
+            scriptBtn.setMinSize(30, 30);
+            scriptBtn.setPrefSize(30, 30);
+            scriptBtn.setMaxSize(30, 30);
             scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            scriptBtn.setOnMouseEntered(e -> scriptBtn.setStyle(HOVER_BTN_STYLE));
+            scriptBtn.setOnMouseExited(e -> scriptBtn.setStyle(scriptBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
+            scriptBtn.selectedProperty().addListener((obs, old, selected) -> {
+                if (!scriptBtn.isHover()) scriptBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
+            });
             TooltipUtils.setupSidebarTooltip(scriptBtn, scriptBtn.getTooltip(), Pos.CENTER_RIGHT);
         }
 

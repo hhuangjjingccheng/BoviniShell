@@ -59,7 +59,7 @@ public class ThemeUtils {
         
         // 防止深色主题下弹窗瞬间白屏闪烁
         if (AppConstants.THEME_DARK.equalsIgnoreCase(getEffectiveTheme())) {
-            scene.setFill(javafx.scene.paint.Color.web("#2b2d30"));
+            scene.setFill(javafx.scene.paint.Color.web("#677b9c"));
         } else {
             scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
         }
@@ -182,7 +182,7 @@ public class ThemeUtils {
                 applyThemeExtension(scene.getStylesheets(), themeId);
                 
                 if (AppConstants.THEME_DARK.equalsIgnoreCase(themeId)) {
-                    scene.setFill(javafx.scene.paint.Color.web("#2b2d30"));
+                    scene.setFill(javafx.scene.paint.Color.web("#677b9c"));
                 } else {
                     scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
                 }

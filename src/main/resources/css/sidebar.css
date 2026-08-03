@@ -3,17 +3,43 @@
 /* ========================================================================= */
 
 /* --- 侧边栏按钮（最左侧 / 最右侧）IDEA 风格 --- */
-.sidebar-btn {
-    -fx-background-color: transparent;
-    -fx-background-insets: 0 4 0 4;
-    -fx-background-radius: 6;
+.sidebar-btn,
+.toggle-button.sidebar-btn,
+.sidebar-btn:hover,
+.sidebar-btn:pressed,
+.sidebar-btn:selected,
+.sidebar-btn:focused,
+.sidebar-btn:armed,
+.toggle-button.sidebar-btn:hover,
+.toggle-button.sidebar-btn:pressed,
+.toggle-button.sidebar-btn:selected,
+.toggle-button.sidebar-btn:focused,
+.toggle-button.sidebar-btn:armed {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-border-radius: 0 !important;
+    -fx-effect: none !important;
+    -fx-box-border: transparent !important;
+    -fx-inner-border: transparent !important;
+    -fx-outer-border: transparent !important;
+    -fx-body-color: transparent !important;
     -fx-text-fill: #7a7a7a;
     -fx-font-size: 16px;
-    -fx-pref-height: 28;
-    -fx-padding: 0;
+    -fx-pref-height: 36;
+    -fx-pref-width: 36;
+    -fx-padding: 0 !important;
     -fx-cursor: hand;
     -fx-alignment: center;
     -fx-content-display: graphic-only;
+}
+
+.far-left-btn,
+.far-right-btn {
+    -fx-padding: 0 !important;
 }
 
 /* 侧边栏按钮悬停与选中状态的背景色已统一提取至 base.css 管理 */

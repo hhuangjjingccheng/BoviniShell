@@ -12,20 +12,20 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.FarLeftBarController"
-      style="-fx-background-color: transparent;" spacing="8">
+      style="-fx-background-color: transparent;" spacing="16" alignment="TOP_CENTER">
     <padding>
         <Insets top="5" bottom="0"/>
     </padding>
 
     <!-- 文件夹资源管理器开关图标 -->
-    <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn" onAction="#showSessionExplorer">
+    <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn far-left-btn" onAction="#showSessionExplorer">
         <tooltip>
             <Tooltip text="资源管理器" />
         </tooltip>
     </ToggleButton>
     
     <!-- SFTP资源管理器开关图标 -->
-    <ToggleButton fx:id="sftpBtn" styleClass="sidebar-btn" onAction="#showSftpExplorer">
+    <ToggleButton fx:id="sftpBtn" styleClass="sidebar-btn far-left-btn" onAction="#showSftpExplorer">
         <tooltip>
             <Tooltip text="SFTP资源管理器" />
         </tooltip>
@@ -35,7 +35,7 @@
     <Region VBox.vgrow="ALWAYS" />
 
     <!-- 底部：命令编辑器 -->
-    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn" onAction="#toggleCommandEditor">
+    <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn far-left-btn" onAction="#toggleCommandEditor">
         <tooltip>
             <Tooltip text="命令编辑器" />
         </tooltip>

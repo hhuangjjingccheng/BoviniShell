@@ -285,8 +285,7 @@
 .custom-tab-button:hover,
 .folder-tab-btn:hover,
 .cmd-editor-btn:hover,
-.flat-action-btn:hover,
-.sidebar-btn:hover {
+.flat-action-btn:hover {
     -fx-background-color: -fx-bg-hover;
 }
 
@@ -299,15 +298,13 @@
 .folder-tab-btn:pressed,
 .cmd-editor-btn:pressed,
 .flat-action-btn:pressed,
-.flat-action-btn:showing,
-.sidebar-btn:pressed {
+.flat-action-btn:showing {
     -fx-background-color: -fx-bg-pressed;
 }
 
 /* 3. 特殊选中状态 (Selected for custom buttons) */
 .cmd-editor-btn:selected,
-.flat-action-btn:selected,
-.sidebar-btn:selected {
+.flat-action-btn:selected {
     -fx-background-color: -fx-bg-pressed;
 }
 

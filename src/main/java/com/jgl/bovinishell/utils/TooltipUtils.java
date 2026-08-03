@@ -35,15 +35,13 @@ public class TooltipUtils {
             double y = bounds.getMinY() + (bounds.getHeight() / 2);
             // JavaFX Tooltip 的 width 包含了 dropshadow 产生的透明边界。
             // 之前的负间距会导致 Tooltip 透明窗口与按钮物理重叠，当鼠标在边缘移动时会引发事件劫持导致闪烁。
-            // 现设为正间距 5，确保 Window 边缘在按钮边界之外。
-            double gap = 5;
+            // 现设为正间距 7，适当减小图标与提示语的间隙
+            double gap = 7;
             
             if (position == Pos.CENTER_RIGHT) {
-                // 可见右边缘 = getMaxX() - 4
-                x = bounds.getMaxX() - 4 + gap + xOffset;
+                x = bounds.getMaxX() + gap + xOffset;
             } else if (position == Pos.CENTER_LEFT) {
-                // 可见左边缘 = getMinX() + 4。因为是在 showing 阶段无法准确获取宽度，这里进行粗略估算。
-                x = bounds.getMinX() + 4 - 80 - gap + xOffset; 
+                x = bounds.getMinX() - 80 - gap + xOffset; 
             } else if (position == Pos.BOTTOM_CENTER) {
                 x = bounds.getMinX() + (bounds.getWidth() / 2) + xOffset;
                 y = bounds.getMaxY() + gap;
@@ -63,16 +61,15 @@ public class TooltipUtils {
             Bounds bounds = control.localToScreen(control.getBoundsInLocal());
             if (bounds == null) return;
             
-            double gap = 5; // 确保透明边界不重叠，防止闪烁
+            double gap = 7; // 确保透明边界不重叠，并适当减小间距
             
             if (position == Pos.CENTER_RIGHT) {
-                double x = bounds.getMaxX() - 4 + gap + xOffset;
+                double x = bounds.getMaxX() + gap + xOffset;
                 double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
                 tooltip.setX(x);
                 tooltip.setY(y);
             } else if (position == Pos.CENTER_LEFT) {
-                // 可见左边缘 = getMinX() + 4
-                double x = bounds.getMinX() + 4 - tooltip.getWidth() - gap + xOffset;
+                double x = bounds.getMinX() - tooltip.getWidth() - gap + xOffset;
                 double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
                 tooltip.setX(x);
                 tooltip.setY(y);
