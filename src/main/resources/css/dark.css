@@ -461,13 +461,20 @@
 
 /* 顶部文件夹与终端标签页 (Folder Tab & Terminal Tab Button) 深色模式高亮适配 */
 .custom-tab-button,
-.folder-tab-btn {
-    -fx-text-fill: -fx-color-text-muted !important;
+.folder-tab-btn,
+.custom-tab-button .label,
+.folder-tab-btn .label,
+.custom-tab-button .tab-number-label {
+    -fx-text-fill: #ffffff !important;
 }
 
 .custom-tab-button:hover,
 .folder-tab-btn:hover {
-    -fx-background-color: -fx-bg-hover !important;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1 !important;
+    -fx-border-radius: 6 !important;
+    -fx-background-radius: 6 !important;
     -fx-text-fill: -fx-color-text-default !important;
 }
 

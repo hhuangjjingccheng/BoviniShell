@@ -282,8 +282,6 @@
 .tree-cell:filled:hover, 
 .list-cell:filled:hover, 
 .table-row-cell:filled:hover,
-.custom-tab-button:hover,
-.folder-tab-btn:hover,
 .cmd-editor-btn:hover,
 .flat-action-btn:hover {
     -fx-background-color: -fx-bg-hover;
@@ -293,9 +291,6 @@
 .tree-cell:filled:pressed, 
 .list-cell:filled:pressed, 
 .table-row-cell:filled:pressed,
-.custom-tab-button:pressed,
-.custom-tab-button:armed,
-.folder-tab-btn:pressed,
 .cmd-editor-btn:pressed,
 .flat-action-btn:pressed,
 .flat-action-btn:showing {

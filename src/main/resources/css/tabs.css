@@ -77,14 +77,22 @@
     -fx-background-insets: 0;
     -fx-background-radius: 8;
     -fx-border-color: transparent;
-    -fx-border-width: 0;
+    -fx-border-width: 1;
     -fx-border-radius: 8;
-    -fx-padding: 3 12 3 12;
+    -fx-padding: 2 11 2 11;
     -fx-cursor: hand;
     -fx-alignment: center-left;
 }
 
-/* 自定义标签按钮背景颜色的悬停和点击效果已被提取至 base.css 统一管理 */
+/* 自定义标签按钮（悬停状态） */
+.custom-tab-button:hover {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1 !important;
+    -fx-border-radius: 6 !important;
+    -fx-background-radius: 6 !important;
+}
+
 /* 自定义标签按钮（选中状态）- IDEA 风格浅色胶囊 */
 .custom-tab-button:selected {
     -fx-background-color: #ffffff !important;
@@ -167,9 +175,14 @@
     -fx-text-fill: #666666;
 }
 
-/* 文件夹标签按钮悬停样式 (背景色已统一提取至 base.css) */
+/* 文件夹标签按钮悬停样式 */
 .folder-tab-btn:hover {
     -fx-text-fill: #000000;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1 !important;
+    -fx-border-radius: 6 !important;
+    -fx-background-radius: 6 !important;
 }
 
 /* 文件夹标签按钮选中样式 */
