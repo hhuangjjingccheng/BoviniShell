@@ -15,6 +15,10 @@ public class TooltipUtils {
      * @param position 对齐位置（例如 Pos.CENTER_RIGHT 表示显示在控件右侧）
      */
     public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position) {
+        setupSidebarTooltip(control, tooltip, position, 0);
+    }
+
+    public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position, double xOffset) {
         if (tooltip == null || control == null) return;
         
         // 消除延迟，实现类似 IDE 的瞬间响应
@@ -35,12 +39,12 @@ public class TooltipUtils {
             
             if (position == Pos.CENTER_RIGHT) {
                 // 可见右边缘 = getMaxX() - 4
-                x = bounds.getMaxX() - 4 + gap;
+                x = bounds.getMaxX() - 4 + gap + xOffset;
             } else if (position == Pos.CENTER_LEFT) {
                 // 可见左边缘 = getMinX() + 4。因为是在 showing 阶段无法准确获取宽度，这里进行粗略估算。
-                x = bounds.getMinX() + 4 - 80 - gap; 
+                x = bounds.getMinX() + 4 - 80 - gap + xOffset; 
             } else if (position == Pos.BOTTOM_CENTER) {
-                x = bounds.getMinX() + (bounds.getWidth() / 2);
+                x = bounds.getMinX() + (bounds.getWidth() / 2) + xOffset;
                 y = bounds.getMaxY() + gap;
             }
             
@@ -61,18 +65,18 @@ public class TooltipUtils {
             double gap = -3; // 抵消透明阴影边界，实现视觉重叠
             
             if (position == Pos.CENTER_RIGHT) {
-                double x = bounds.getMaxX() - 4 + gap;
+                double x = bounds.getMaxX() - 4 + gap + xOffset;
                 double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
                 tooltip.setX(x);
                 tooltip.setY(y);
             } else if (position == Pos.CENTER_LEFT) {
                 // 可见左边缘 = getMinX() + 4
-                double x = bounds.getMinX() + 4 - tooltip.getWidth() - gap;
+                double x = bounds.getMinX() + 4 - tooltip.getWidth() - gap + xOffset;
                 double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
                 tooltip.setX(x);
                 tooltip.setY(y);
             } else if (position == Pos.BOTTOM_CENTER) {
-                double x = bounds.getMinX() + (bounds.getWidth() / 2) - (tooltip.getWidth() / 2);
+                double x = bounds.getMinX() + (bounds.getWidth() / 2) - (tooltip.getWidth() / 2) + xOffset;
                 double y = bounds.getMaxY() + gap;
                 tooltip.setX(x);
                 tooltip.setY(y);

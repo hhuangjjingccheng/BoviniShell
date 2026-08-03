@@ -26,7 +26,8 @@
 6. [设计系统与现代化 UI 范式 (Design System & UI Guidelines)](#6-设计系统与现代化-ui-范式)
    - [6.1 抗抖动布局引擎与极简 CSS (Anti-Jitter Layout Engine)](#61-抗抖动布局引擎与极简-css-anti-jitter-layout-engine)
    - [6.2 智能通知与右侧抽屉体系 (Smart Notification Drawer)](#62-智能通知与右侧抽屉体系-smart-notification-drawer)
-   - [6.3 macOS 原生外观融合与无缝主题热切换](#63-macos-原生外观融合与无缝主题热切换)
+   - [6.3 极简全局滚动条规范 (Minimalist Global Scrollbar)](#63-极简全局滚动条规范-minimalist-global-scrollbar)
+   - [6.4 macOS 原生外观融合与无缝主题热切换](#64-macos-原生外观融合与无缝主题热切换)
 7. [构建、打包与部署规范 (Build & Distribution Specifications)](#7-构建打包与部署规范)
 
 ---
@@ -181,7 +182,14 @@ BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode &
 - **全状态生命周期追踪**：SSH 连接成功、认证失败、连接断开均会发送 `NewNotificationEvent`。
 - **UI 细节打磨**：通知项上下左右通过负边距（`-1px`）或显式的内边距实现了完美排列，默认消除灰色描边，仅在鼠标悬停时激活高亮亮边，且左右亮边距离容器两侧精准保留 `1px` 安全区。
 
-### 6.3 macOS 原生外观融合与无缝主题热切换
+### 6.3 极简全局滚动条规范 (Minimalist Global Scrollbar)
+
+为了达成 UI 视觉语言的绝对统一并对标终端 (`Terminal`) 极简的设计美学，应用内的所有 JavaFX 原生滚动条（包含且不限于左侧 SFTP 面板、底部命令编辑器、右侧通知抽屉等）均严格遵循以下定制化规范：
+- **极细轨道设计**：全局强制设定滚动条物理宽度（或高度）为极薄的 `6px`，彻底摒弃传统 JavaFX `12px` 的臃肿轨道。
+- **隐藏步进按键**：通过宽高 `0`、`padding: 0` 以及 `shape` 擦除处理，将滚动条两端的步进箭头与按钮完全隐藏。
+- **半透明纤细滑块**：滑块采用 `radius: 3` 与 `insets: 1` 配合，使得实际可见像素宽度仅为极致细腻的 `4px`，并结合带有 Alpha 透明通道的颜色 (`rgba(160, 160, 160, 0.7)`) 优雅地悬浮于内容之上，带来近似系统原生的现代隐形滚动条交互体验。
+
+### 6.4 macOS 原生外观融合与无缝主题热切换
 
 - **JNA macOS 原生桥接**：通过 JNA 动态调用 Objective-C 消息 (`objc_msgSend`)，强制设置 macOS 标题栏外观与内部 Dark/Light 主题同步。
 - **深浅 Token 语义化**：

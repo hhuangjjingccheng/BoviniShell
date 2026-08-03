@@ -60,8 +60,9 @@ public class TopBarController {
             SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
             Node icon = SvgUtils.createSvgIconNode(iconData, AppConstants.COLOR_ICON_NORMAL, 18);
             moreBtn.setGraphic(icon);
-            // 更多按钮在右上角，Tooltip 显示在按钮左侧偏上（与右侧栏通知按钮一致）
-            TooltipUtils.setupSidebarTooltip(moreBtn, moreBtn.getTooltip(), javafx.geometry.Pos.CENTER_LEFT);
+            // 更多按钮使用 .icon-button (无内边距)，而 TooltipUtils 默认针对带有 4px insets 的按钮补偿了 +4 宽度
+            // 所以这里传入 -4 来抵消 TooltipUtils 内部的 +4，确保 Tooltip 绝对对齐下方的 36px 图标
+            TooltipUtils.setupSidebarTooltip(moreBtn, moreBtn.getTooltip(), javafx.geometry.Pos.CENTER_LEFT, -4);
         }
 
         // AI 图标在左上角，Tooltip 显示在图标右侧偏上（与左侧栏资源管理器一致）
