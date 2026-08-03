@@ -338,10 +338,10 @@
 
 /* 垂直与水平滚动条尺寸 */
 .scroll-bar:vertical {
-    -fx-pref-width: 12;
+    -fx-pref-width: 6;
 }
 .scroll-bar:horizontal {
-    -fx-pref-height: 12;
+    -fx-pref-height: 6;
 }
 
 /* 滚动条轨道透明化 */
@@ -374,8 +374,8 @@
 /* 滚动条滑块样式 */
 .scroll-bar .thumb {
     -fx-background-color: rgba(160, 160, 160, 0.7);
-    -fx-background-radius: 6;
-    -fx-background-insets: 2;
+    -fx-background-radius: 3;
+    -fx-background-insets: 1;
 }
 
 /* 滚动条滑块悬停与按下状态 */
