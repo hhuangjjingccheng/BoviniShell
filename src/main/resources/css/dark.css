@@ -1014,6 +1014,27 @@
     -fx-background-radius: 0 !important;
 }
 
+.sftp-path-input {
+    -fx-background-color: transparent !important;
+    -fx-control-inner-background: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-radius: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-color: transparent !important;
+    -fx-border-style: solid !important;
+    -fx-text-fill: #dfe1e5 !important;
+    -fx-effect: none !important;
+}
+
+.sftp-path-input:focused {
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+}
+
 .search-icon-btn {
     -fx-background-color: transparent !important;
     -fx-border-color: transparent !important;
