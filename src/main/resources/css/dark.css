@@ -683,6 +683,12 @@
     -fx-border-radius: 6px !important;
     -fx-background-radius: 6px !important;
 }
+
+.sftp-table {
+    -fx-border-radius: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 1px 0 0 0 !important;
+}
 .table-view .placeholder .label {
     -fx-text-fill: #868a91 !important;
 }
@@ -1024,8 +1030,8 @@
 /* SFTP 路径导航栏暗色适配 (极简纯平单线分割风格) */
 .sftp-path-bar {
     -fx-background-color: transparent !important;
-    -fx-border-color: #393b40 !important;
-    -fx-border-width: 0 0 1px 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
     -fx-border-radius: 0 !important;
     -fx-background-radius: 0 !important;
 }
