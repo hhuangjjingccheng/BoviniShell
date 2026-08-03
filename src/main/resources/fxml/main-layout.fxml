@@ -5,7 +5,7 @@
 <BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.MainController" styleClass="main-window-bg">
     <!-- 区域 1：顶部栏和文件夹标签 -->
     <top>
-        <VBox>
+        <VBox spacing="-4">
             <fx:include fx:id="topBar" source="top-bar.fxml" />
             <fx:include fx:id="folderTabBar" source="folder-tab-bar.fxml" />
         </VBox>
