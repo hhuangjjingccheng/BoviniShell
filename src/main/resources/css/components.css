@@ -1271,7 +1271,7 @@
 
 .session-tree-view .tree-disclosure-node {
     -fx-alignment: center;
-    -fx-translate-y: 1px;
+    -fx-translate-y: 2px;
     -fx-padding: 0 6px 0 0;
 }
 .session-tree-view .scroll-bar:horizontal,

@@ -404,12 +404,12 @@
     -fx-max-width: 6px !important;
     -fx-max-height: 11px !important;
     -fx-padding: 0 !important;
-    -fx-rotate: 0deg !important; /* 默认向右折叠 › */
+    -fx-rotate: 90deg !important; /* 默认向下折叠 ˅ */
 }
 
 .tree-cell:expanded .tree-disclosure-node .arrow,
 .tree-cell:expanded:selected .tree-disclosure-node .arrow {
-    -fx-rotate: 90deg !important; /* 展开时向下 ˅ */
+    -fx-rotate: 270deg !important; /* 展开时向上 ˄ */
     -fx-background-color: #1677ff !important;
 }
 
@@ -1185,7 +1185,7 @@
 
 .session-tree-view .tree-disclosure-node {
     -fx-alignment: center !important;
-    -fx-translate-y: 1px !important;
+    -fx-translate-y: 3px !important;
     -fx-padding: 0 6px 0 0 !important;
 }
 .session-tree-view .scroll-bar:horizontal,

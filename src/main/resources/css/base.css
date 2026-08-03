@@ -194,14 +194,14 @@
     -fx-rotate: -90deg;
 }
 
-/* 树节点 (TreeView / TreeCell) 默认折叠状态向右 (0度)，展开状态向下 (90度) */
+/* 树节点 (TreeView / TreeCell) 默认折叠状态向下 (90度)，展开状态向上 (270度) */
 .tree-cell .tree-disclosure-node .arrow {
-    -fx-rotate: 0deg;
+    -fx-rotate: 90deg;
     -fx-background-color: #777777;
     -fx-stroke: transparent;
 }
 .tree-cell:expanded .tree-disclosure-node .arrow {
-    -fx-rotate: 90deg;
+    -fx-rotate: 270deg;
     -fx-background-color: #3574f0;
     -fx-stroke: transparent;
 }
