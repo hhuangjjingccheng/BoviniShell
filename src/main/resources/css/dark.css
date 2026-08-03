@@ -595,8 +595,8 @@
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.35), 10, 0, 0, 3) !important;
 }
 
-.terminal-bottom-input,
-.terminal-bottom-input:focused {
+.terminal-bottom-bar .terminal-bottom-input,
+.search-overlay .terminal-bottom-input {
     -fx-background-color: transparent !important;
     -fx-control-inner-background: transparent !important;
     -fx-background-insets: 0 !important;
@@ -605,6 +605,15 @@
     -fx-text-fill: #dfe1e5 !important;
     -fx-prompt-text-fill: #868a91 !important;
     -fx-effect: none !important;
+}
+
+.terminal-bottom-bar .terminal-bottom-input:focused,
+.search-overlay .terminal-bottom-input:focused {
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
 }
 
 .terminal-bottom-btn {
