@@ -685,7 +685,7 @@ public class JediTerminalWidget extends StackPane {
         javafx.application.Platform.runLater(() -> {
             if (disconnectOverlay == null) {
                 disconnectOverlay = new javafx.scene.control.Label("连接断开");
-                disconnectOverlay.setStyle("-fx-text-fill: #ff5555; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-color: rgba(30,30,30,0.8); -fx-padding: 5px 10px; -fx-background-radius: 4px;");
+                disconnectOverlay.setStyle("-fx-text-fill: #FF0000; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-color: rgba(30,30,30,0.8); -fx-padding: 5px 10px; -fx-background-radius: 4px;");
                 StackPane.setAlignment(disconnectOverlay, javafx.geometry.Pos.TOP_RIGHT);
                 StackPane.setMargin(disconnectOverlay, new javafx.geometry.Insets(20, 40, 20, 20));
             }

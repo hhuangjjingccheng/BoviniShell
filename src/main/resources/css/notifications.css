@@ -35,7 +35,7 @@
 /* "清除所有" 按钮 */
 .notification-clear-all {
     -fx-font-size: 12px;
-    -fx-text-fill: #3574f0;
+    -fx-text-fill: #0000FF;
     -fx-cursor: hand;
 }
 
@@ -72,7 +72,7 @@
     -fx-background-radius: 6px;
 }
 .notification-item:hover {
-    -fx-border-color: #3574f0;
+    -fx-border-color: #0000FF;
 }
 
 /* 通知项顶部区域（标题和时间） */
@@ -104,7 +104,7 @@
 /* 通知项操作按钮（如“查看”、“重试”等） */
 .notification-item-action {
     -fx-font-size: 12px;
-    -fx-text-fill: #2d81d5;
+    -fx-text-fill: #0000FF;
     -fx-cursor: hand;
 }
 
@@ -120,7 +120,7 @@
 
 /* 错误类型通知图标 */
 .notification-icon-error {
-    -fx-background-color: #e53935;
+    -fx-background-color: #FF0000;
     -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z';
 }
 
@@ -132,6 +132,6 @@
 
 /* 信息类型通知图标 */
 .notification-icon-info {
-    -fx-background-color: #1e88e5;
+    -fx-background-color: #0000FF;
     -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z';
 }

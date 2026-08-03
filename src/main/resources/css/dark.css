@@ -11,7 +11,7 @@
     
     /* 矢量 SVG 图标暗色适应 */
     -fx-color-svg-icon-normal: #a9b7c6;
-    -fx-color-svg-icon-active: #3574f0;
+    -fx-color-svg-icon-active: #0000FF;
     -fx-color-svg-icon-dark: #cccccc;
     -fx-color-svg-icon-darker: #ffffff;
     -fx-color-svg-icon-light: #6c707e;
@@ -25,7 +25,7 @@
     /* IDEA Dark 风格交互反馈色板 */
     -fx-bg-hover: #35373c;
     -fx-bg-pressed: #43454a;
-    -fx-selection-bg: #3574f0;
+    -fx-selection-bg: #0000FF;
     -fx-selection-text: #ffffff;
     
     -fx-selection-bar: -fx-selection-bg;
@@ -117,7 +117,7 @@
 }
 
 .breadcrumb-root-dot {
-    -fx-text-fill: #3574f0 !important; /* IDE 标志性蓝青色小圆点 */
+    -fx-text-fill: #0000FF !important; /* IDE 标志性蓝青色小圆点 */
     -fx-font-weight: bold !important;
     -fx-font-size: 14px !important;
 }
@@ -187,7 +187,7 @@
 .combo-box-popup .list-cell:filled:hover,
 .combo-box-popup .list-cell:filled:selected {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;    /* 始终 1px，和默认态一致 */
     -fx-border-style: solid !important;
     -fx-text-fill: #ffffff !important;
@@ -351,7 +351,7 @@
 .project-dropdown:pressed,
 .project-dropdown:armed {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-radius: 6px !important;
     -fx-background-radius: 6px !important;
@@ -396,7 +396,7 @@
 .common-dropdown:showing > .arrow-button > .arrow,
 .project-dropdown:showing > .arrow-button > .arrow {
     -fx-rotate: 270deg !important; /* 展开时向上翻转 ˄ */
-    -fx-background-color: #1677ff !important;
+    -fx-background-color: #0000FF !important;
 }
 
 .common-dropdown:hover > .arrow-button > .arrow,
@@ -424,7 +424,7 @@
 .tree-cell:expanded .tree-disclosure-node .arrow,
 .tree-cell:expanded:selected .tree-disclosure-node .arrow {
     -fx-rotate: 270deg !important; /* 展开时向上 ˄ */
-    -fx-background-color: #1677ff !important;
+    -fx-background-color: #0000FF !important;
 }
 
 .tree-cell:selected .tree-disclosure-node .arrow {
@@ -446,7 +446,7 @@
 .custom-tab-button:selected,
 .folder-tab-btn:selected {
     -fx-background-color: #35373c !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1 !important;
     -fx-border-radius: 6 !important;
     -fx-background-radius: 6 !important;
@@ -488,7 +488,7 @@
     -fx-background-radius: 6px;
 }
 .notification-item:hover {
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
 }
 .notification-item-title {
     -fx-text-fill: #ffffff !important;
@@ -504,10 +504,10 @@
     -fx-text-fill: #a9b7c6 !important;
 }
 .notification-clear-all {
-    -fx-text-fill: #3574f0 !important;
+    -fx-text-fill: #0000FF !important;
 }
 .notification-clear-all:hover {
-    -fx-text-fill: #5b92ff !important;
+    -fx-text-fill: #0000FF !important;
 }
 
 /* ========================================================================= */
@@ -535,7 +535,7 @@
 .cmd-editor-btn:hover {
     -fx-text-fill: #ffffff !important;
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-effect: none !important;
 }
@@ -543,7 +543,7 @@
 .cmd-editor-btn:focused {
     -fx-text-fill: #ffffff !important;
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
     -fx-effect: none !important;
@@ -558,7 +558,7 @@
 }
 .cmd-card-item:hover {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-text-fill: #ffffff !important;
     -fx-effect: none !important;
 }
@@ -572,7 +572,7 @@
 
 .flat-action-btn:hover {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-text-fill: #ffffff !important;
     -fx-effect: none !important;
 }
@@ -583,7 +583,7 @@
     -fx-control-inner-background: transparent !important;
     -fx-text-fill: #dfe1e5 !important;
     -fx-border-width: 1px !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-style: solid !important;
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
@@ -624,7 +624,7 @@
 
 .terminal-bottom-bar .terminal-bottom-input:focused,
 .search-overlay .terminal-bottom-input:focused {
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
     -fx-background-color: transparent !important;
@@ -792,7 +792,7 @@
 .flat-table-view .table-row-cell:filled:selected .first-data-col {
     -fx-background-color: transparent !important;
     -fx-background: transparent !important;
-    -fx-border-color: #3574f0 transparent #3574f0 #3574f0 !important;
+    -fx-border-color: #0000FF transparent #0000FF #0000FF !important;
     -fx-border-width: 1px 0 1px 1px !important;
     -fx-border-style: solid !important;
     -fx-text-fill: #ffffff !important;
@@ -805,7 +805,7 @@
 .flat-table-view .table-row-cell:filled:selected .mid-data-col {
     -fx-background-color: transparent !important;
     -fx-background: transparent !important;
-    -fx-border-color: #3574f0 transparent #3574f0 transparent !important;
+    -fx-border-color: #0000FF transparent #0000FF transparent !important;
     -fx-border-width: 1px 0 1px 0 !important;
     -fx-border-style: solid !important;
     -fx-text-fill: #ffffff !important;
@@ -822,7 +822,7 @@
 .flat-table-view .table-row-cell:filled:selected .table-cell:last-visible {
     -fx-background-color: transparent !important;
     -fx-background: transparent !important;
-    -fx-border-color: #3574f0 #3574f0 #3574f0 transparent !important;
+    -fx-border-color: #0000FF #0000FF #0000FF transparent !important;
     -fx-border-width: 1px 1px 1px 0 !important;
     -fx-border-style: solid !important;
     -fx-text-fill: #ffffff !important;
@@ -901,7 +901,7 @@
 
 .dialog-pane .text-field:focused,
 .dialog-pane .text-area:focused {
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
 }
 
 /* 文本域与输入框 */
@@ -926,7 +926,7 @@
 .bordered-text-field:focused,
 .flat-combo-box:focused,
 .settings-search-box:focused-within {
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
     -fx-background-insets: 0 !important;
@@ -979,16 +979,16 @@
 .seg-btn:hover {
     -fx-background-color: #45474d !important;
 }
-/* 暗色选中态：Electric Blue #1677ff（对齐 README 6.1 暗色主按钮规范）*/
+/* 暗色选中态：Electric Blue #0000FF（对齐 README 6.1 暗色主按钮规范）*/
 .seg-btn:selected {
-    -fx-background-color: #1677ff !important;
+    -fx-background-color: #0000FF !important;
     -fx-text-fill: #ffffff !important;
-    -fx-border-color: #1677ff !important;
+    -fx-border-color: #0000FF !important;
     -fx-font-weight: bold;
 }
 .seg-btn:selected:hover {
-    -fx-background-color: #4096ff !important;
-    -fx-border-color: #4096ff !important;
+    -fx-background-color: #0000FF !important;
+    -fx-border-color: #0000FF !important;
 }
 
 /* ========================================================================= */
@@ -1021,7 +1021,7 @@
 .dialog-pane .button:hover,
 .dialog-pane > .button-bar > .container > .button:hover {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-text-fill: #ffffff !important;
     -fx-effect: none !important;
 }
@@ -1064,7 +1064,7 @@
 }
 
 .sftp-path-input:focused {
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
     -fx-background-color: transparent !important;
@@ -1108,7 +1108,7 @@
     -fx-effect: none !important;
 }
 
-/* 推荐主操作 / 成功按钮 (如确定、保存 - 深色主题下为 Electric Blue #1677ff，参考 Image 2) */
+/* 推荐主操作 / 成功按钮 (如确定、保存 - 深色主题下为 Electric Blue #0000FF，参考 Image 2) */
 .button:default,
 .flat-btn-success,
 .flat-btn-primary,
@@ -1116,10 +1116,10 @@
 .accent-button,
 .dialog-pane .button:default,
 .dialog-pane > .button-bar > .container > .button:default {
-    -fx-background-color: #1677ff !important;
+    -fx-background-color: #0000FF !important;
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
-    -fx-border-color: #1677ff !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-text-fill: #ffffff !important;
     -fx-font-size: 13px !important;
@@ -1138,8 +1138,8 @@
 .accent-button:hover,
 .dialog-pane .button:default:hover,
 .dialog-pane > .button-bar > .container > .button:default:hover {
-    -fx-background-color: #4096ff !important;
-    -fx-border-color: #4096ff !important;
+    -fx-background-color: #0000FF !important;
+    -fx-border-color: #0000FF !important;
     -fx-text-fill: #ffffff !important;
 }
 
@@ -1150,8 +1150,8 @@
 .accent-button:pressed,
 .dialog-pane .button:default:pressed,
 .dialog-pane > .button-bar > .container > .button:default:pressed {
-    -fx-background-color: #0958d9 !important;
-    -fx-border-color: #0958d9 !important;
+    -fx-background-color: #0000FF !important;
+    -fx-border-color: #0000FF !important;
     -fx-text-fill: #ffffff !important;
 }
 
@@ -1164,7 +1164,7 @@
 .dialog-pane > .button-bar > .container > .button:default:disabled {
     -fx-background-color: #1e3a66 !important;
     -fx-border-color: #1e3a66 !important;
-    -fx-text-fill: #6080b0 !important;
+    -fx-text-fill: #0000FF !important;
     -fx-opacity: 0.7 !important;
 }
 
@@ -1210,7 +1210,7 @@
 }
 
 .history-search-field:focused {
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
 }
 
 /* 资源管理器会话树：缩减层级缩进至 0px 彻底消除左侧冗余空白，悬停与选中阴影背景 100% 充满 */
@@ -1247,7 +1247,7 @@
 
 .session-tree-view .tree-cell:filled:hover {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
 }
 
@@ -1255,7 +1255,7 @@
 .session-tree-view:focused .tree-cell:filled:focused:selected,
 .session-tree-view:focused .tree-cell:filled:selected {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-text-fill: #ffffff !important;
 }
@@ -1316,8 +1316,8 @@
 .check-box:indeterminate .box,
 .table-row-cell:selected .check-box:selected .box,
 .table-row-cell:selected .check-box:indeterminate .box {
-    -fx-background-color: #3574f0 !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-background-color: #0000FF !important;
+    -fx-border-color: #0000FF !important;
 }
 
 .table-row-cell:selected .check-box:not(:selected) .box {
@@ -1374,7 +1374,7 @@
     -fx-fill: #ffffff !important;
 }
 .flat-list-view .history-item-text-highlighted {
-    -fx-fill: #34c759 !important;
+    -fx-fill: #00FF00 !important;
     -fx-font-weight: bold !important;
 }
 
@@ -1425,9 +1425,9 @@
 
 .radio-button:selected .radio {
     -fx-background-color: #43454a;
-    -fx-border-color: #3574F0;
+    -fx-border-color: #0000FF;
 }
 
 .radio-button:selected .dot {
-    -fx-background-color: #3574F0;
+    -fx-background-color: #0000FF;
 }

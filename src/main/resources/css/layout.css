@@ -77,7 +77,7 @@
 }
 
 .breadcrumb-root-dot {
-    -fx-text-fill: #1890ff;
+    -fx-text-fill: #0000FF;
     -fx-font-weight: bold;
     -fx-font-size: 14px;
     -fx-padding: 0 2px 0 2px;

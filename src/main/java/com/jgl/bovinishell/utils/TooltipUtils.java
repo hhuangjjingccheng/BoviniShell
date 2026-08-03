@@ -33,9 +33,10 @@ public class TooltipUtils {
             
             double x = 0;
             double y = bounds.getMinY() + (bounds.getHeight() / 2);
-            // JavaFX Tooltip 的 width 包含了 dropshadow 产生的透明边界（约 8-10px）。
-            // gap 设为 -12 可以抵消透明边界，并深入按钮边界产生重叠效果。
-            double gap = -3;
+            // JavaFX Tooltip 的 width 包含了 dropshadow 产生的透明边界。
+            // 之前的负间距会导致 Tooltip 透明窗口与按钮物理重叠，当鼠标在边缘移动时会引发事件劫持导致闪烁。
+            // 现设为正间距 5，确保 Window 边缘在按钮边界之外。
+            double gap = 5;
             
             if (position == Pos.CENTER_RIGHT) {
                 // 可见右边缘 = getMaxX() - 4
@@ -62,7 +63,7 @@ public class TooltipUtils {
             Bounds bounds = control.localToScreen(control.getBoundsInLocal());
             if (bounds == null) return;
             
-            double gap = -3; // 抵消透明阴影边界，实现视觉重叠
+            double gap = 5; // 确保透明边界不重叠，防止闪烁
             
             if (position == Pos.CENTER_RIGHT) {
                 double x = bounds.getMaxX() - 4 + gap + xOffset;

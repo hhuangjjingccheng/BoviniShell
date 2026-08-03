@@ -105,7 +105,7 @@
                         <Label fx:id="swapTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #dcdcdc;"/>
                         <Label text="已使用" style="-fx-text-fill: gray;"/>
                         <Label fx:id="swapUsed" text="-" style="-fx-text-fill: #dcdcdc;"/>
-                        <Label fx:id="swapPercent" text="-" style="-fx-text-fill: #ff4500; -fx-font-weight: bold;"/>
+                        <Label fx:id="swapPercent" text="-" style="-fx-text-fill: #FF0000; -fx-font-weight: bold;"/>
                         <Label text="剩余" style="-fx-text-fill: gray;"/>
                         <Label fx:id="swapFree" text="-" style="-fx-text-fill: #a0ffa0;"/>
                     </HBox>

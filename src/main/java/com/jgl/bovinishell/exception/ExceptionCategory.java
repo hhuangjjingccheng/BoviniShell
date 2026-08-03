@@ -6,7 +6,7 @@ package com.jgl.bovinishell.exception;
  */
 public enum ExceptionCategory {
     /** 程序异常：应用程序自身逻辑、配置、文件读写、UI渲染等错误 */
-    PROGRAM("程序异常", "PROGRAM_ERROR", "#D9534F", "Program Internal Error"),
+    PROGRAM("程序异常", "PROGRAM_ERROR", "#FF0000", "Program Internal Error"),
 
     /** 服务器异常：SSH连接、认证、SFTP文件传输、网络超时、远程主机操作等错误 */
     SERVER("服务器异常", "SERVER_ERROR", "#F0AD4E", "Remote Server Error"),

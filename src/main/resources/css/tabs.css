@@ -89,7 +89,7 @@
 .custom-tab-button:selected {
     -fx-background-color: #ffffff !important;
     -fx-background-insets: 0 !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1 !important;
     -fx-background-radius: 6 !important;
     -fx-border-radius: 6 !important;
@@ -137,7 +137,7 @@
 }
 /* 自定义标签关闭按钮悬停状态 */
 .custom-tab-close-btn:hover {
-    -fx-background-color: #ff4d4f;
+    -fx-background-color: #FF0000;
     -fx-text-fill: white;
 }
 .custom-tab-close-btn:hover .svg-icon-normal {
@@ -176,7 +176,7 @@
 .folder-tab-btn:selected {
     -fx-background-color: -fx-control-inner-background;
     -fx-text-fill: -fx-color-text-default;
-    -fx-border-color: #3574f0;
+    -fx-border-color: #0000FF;
     -fx-border-width: 1;
     -fx-border-radius: 6;
     -fx-background-radius: 6;

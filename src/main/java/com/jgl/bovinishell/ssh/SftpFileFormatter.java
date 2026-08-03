@@ -37,7 +37,7 @@ public class SftpFileFormatter {
             defaultColor = "#909090"; 
         } else if (item.getFilename().toLowerCase().endsWith(".yaml") || item.getFilename().toLowerCase().endsWith(".yml")) {
             iconData = YAML_ICON;
-            defaultColor = "#FF4753"; // yaml专属粉红底色
+            defaultColor = "#FF0000"; // yaml专属粉红底色
         } else {
             iconData = FILE_ICON;
             defaultColor = "#909090"; // 普通文件灰色

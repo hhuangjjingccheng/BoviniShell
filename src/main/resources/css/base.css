@@ -65,17 +65,17 @@
     
     /* 动态 SVG 图标的基础颜色变量 */
     -fx-color-svg-icon-normal: #7a7a7a;
-    -fx-color-svg-icon-active: #4b89c9;
+    -fx-color-svg-icon-active: #0000FF;
     -fx-color-svg-icon-dark: #555555;
     -fx-color-svg-icon-darker: #333333;
     -fx-color-svg-icon-light: #999999;
     
     /* 动态徽章背景颜色变量 */
-    -fx-color-badge-1: #5cb85c;
+    -fx-color-badge-1: #00FF00;
     -fx-color-badge-2: #f0ad4e;
     -fx-color-badge-3: #5bc0de;
-    -fx-color-badge-4: #d9534f;
-    -fx-color-badge-5: #6f42c1;
+    -fx-color-badge-4: #FF0000;
+    -fx-color-badge-5: #0000FF;
     -fx-color-badge-6: #e83e8c;
     -fx-color-badge-7: #20c997;
     -fx-color-badge-8: #fd7e14;
@@ -89,7 +89,7 @@
     /* IDEA 风格交互反馈色板 */
     -fx-bg-hover: #eaecf0;
     -fx-bg-pressed: rgba(0, 0, 0, 0.12);
-    -fx-selection-bg: #3574F0;
+    -fx-selection-bg: #0000FF;
     -fx-selection-text: #FFFFFF;
     
     -fx-focus-color: transparent;
@@ -202,11 +202,11 @@
 }
 .tree-cell:expanded .tree-disclosure-node .arrow {
     -fx-rotate: 270deg;
-    -fx-background-color: #3574f0;
+    -fx-background-color: #0000FF;
     -fx-stroke: transparent;
 }
 .tree-cell:selected .tree-disclosure-node .arrow {
-    -fx-background-color: #3574f0;
+    -fx-background-color: #0000FF;
     -fx-stroke: transparent;
 }
 
@@ -341,8 +341,8 @@
 
 /* IDEA style: blue background when selected */
 .check-box:selected .box {
-    -fx-background-color: #3574F0;
-    -fx-border-color: #3574F0;
+    -fx-background-color: #0000FF;
+    -fx-border-color: #0000FF;
 }
 
 /* White mark on blue background */
@@ -351,8 +351,8 @@
 }
 
 .check-box:indeterminate .box {
-    -fx-background-color: #3574F0;
-    -fx-border-color: #3574F0;
+    -fx-background-color: #0000FF;
+    -fx-border-color: #0000FF;
 }
 
 .check-box:indeterminate .mark {
@@ -364,5 +364,5 @@
     -fx-background-color: #ffffff;
 }
 .table-row-cell:selected .check-box:selected .box {
-    -fx-background-color: #3574F0;
+    -fx-background-color: #0000FF;
 }

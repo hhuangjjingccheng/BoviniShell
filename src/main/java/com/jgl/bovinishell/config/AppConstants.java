@@ -33,13 +33,13 @@ public class AppConstants {
     public static final String COLOR_ICON_NORMAL = "#7a7a7a";
     
     /** 成功/连接状态（绿色） */
-    public static final String COLOR_SUCCESS = "#5cb85c";
+    public static final String COLOR_SUCCESS = "#00FF00";
     
     /** 危险/断开状态（正红色） */
     public static final String COLOR_DANGER = "#FF0000";
     
     /** 错误/警告提示（柔和红） */
-    public static final String COLOR_ERROR = "#F44336";
+    public static final String COLOR_ERROR = "#FF0000";
     
     /** 次要文本/辅助图标（灰色） */
     public static final String COLOR_MUTED = "#999999";
@@ -54,7 +54,7 @@ public class AppConstants {
     public static final String COLOR_BORDER = "#CCCCCC";
     
     /** 激活状态的主题蓝 */
-    public static final String COLOR_ACTIVE = "#4b89c9";
+    public static final String COLOR_ACTIVE = "#0000FF";
     
     /** 默认的 SVG 图标尺寸 */
 

@@ -276,7 +276,7 @@ public class TerminalSessionManager {
                         errorContainer.setAlignment(javafx.geometry.Pos.CENTER);
                         
                         Label titleLabel = new Label(I18nUtils.getString(I18nKeys.INDEX_ERR_CONNECTION_FAILED) + " " + config.getHost());
-                        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #e74c3c;");
+                        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #FF0000;");
                         errorContainer.getChildren().add(titleLabel);
                         
                         if (errorDetailHolder[0] != null && !errorDetailHolder[0].isBlank()) {

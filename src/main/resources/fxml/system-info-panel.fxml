@@ -35,7 +35,7 @@
         <Label text="%sysinfo.copy" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
     </HBox>
 
-    <Label text="%sysinfo.title" alignment="CENTER" onMouseClicked="#openDetailedTab" style="-fx-text-fill: white; -fx-background-color: -fx-color-badge-3; -fx-padding: 5 10 5 10; -fx-font-weight: bold; -fx-background-radius: 4; -fx-cursor: hand;" maxWidth="Infinity"/>
+    <Label text="%sysinfo.title" alignment="CENTER" onMouseClicked="#openDetailedTab" style="-fx-text-fill: white; -fx-background-color: #0000FF; -fx-padding: 5 10 5 10; -fx-font-weight: bold; -fx-background-radius: 4; -fx-cursor: hand;" maxWidth="Infinity"/>
 
     <!-- OS, Uptime and Load -->
     <VBox spacing="5">
@@ -131,7 +131,7 @@
     <!-- Network -->
     <VBox spacing="5" style="-fx-font-family: monospace;">
         <HBox spacing="10">
-            <Label text="%sysinfo.up" style="-fx-text-fill: -fx-color-badge-4; -fx-font-weight: bold;"/>
+            <Label text="%sysinfo.up" style="-fx-text-fill: #FF0000; -fx-font-weight: bold;"/>
             <Label fx:id="uploadSpeedLabel" text="0 B/s" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
         <HBox spacing="10">
@@ -139,9 +139,9 @@
             <Label fx:id="downloadSpeedLabel" text="0 B/s" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
         <HBox spacing="10" alignment="CENTER_LEFT">
-            <Label fx:id="pingLabel" text="0ms" style="-fx-text-fill: -fx-color-badge-3; -fx-font-size: 14px;"/>
+            <Label fx:id="pingLabel" text="0ms" style="-fx-text-fill: #0000FF; -fx-font-size: 14px;"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="%sysinfo.localhost" style="-fx-text-fill: -fx-color-badge-3; -fx-font-size: 14px;"/>
+            <Label text="%sysinfo.localhost" style="-fx-text-fill: #0000FF; -fx-font-size: 14px;"/>
         </HBox>
     </VBox>
 

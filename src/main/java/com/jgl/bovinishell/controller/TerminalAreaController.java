@@ -764,7 +764,7 @@ public class TerminalAreaController {
             javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
             searchMatchCaseBtn.setGraphic(searchMatchCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
             if (searchMatchCaseBtn.isSelected()) {
-                searchMatchCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
+                searchMatchCaseBtn.setStyle("-fx-background-color: #0000FF; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
             } else {
                 searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
             }
@@ -774,7 +774,7 @@ public class TerminalAreaController {
             try {
                 if (newV) {
                     searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
-                    searchMatchCaseBtn.setStyle("-fx-background-color: #3b71d6; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
+                    searchMatchCaseBtn.setStyle("-fx-background-color: #0000FF; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
                 } else {
                     searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16));
                     searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");

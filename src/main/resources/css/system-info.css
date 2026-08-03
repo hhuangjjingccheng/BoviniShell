@@ -30,9 +30,9 @@
 }
 
 /* 动态进度条颜色预警 */
-.progress-green { -fx-accent: #5cb85c; }
+.progress-green { -fx-accent: #00FF00; }
 .progress-yellow { -fx-accent: #f0ad4e; }
-.progress-red { -fx-accent: #d9534f; }
+.progress-red { -fx-accent: #FF0000; }
 
 /* 系统信息数据表格样式 */
 .system-table {
@@ -70,12 +70,12 @@
 
 /* 表格自定义颜色列 */
 .cell-green {
-    -fx-background-color: #5cb85c;
+    -fx-background-color: #00FF00;
     -fx-text-fill: white;
     -fx-alignment: CENTER;
 }
 .cell-red {
-    -fx-background-color: #d9534f;
+    -fx-background-color: #FF0000;
     -fx-text-fill: white;
     -fx-alignment: CENTER;
 }
@@ -85,7 +85,7 @@
 .system-table .table-row-cell:filled:selected,
 .system-table .table-row-cell:odd:selected,
 .system-table .table-row-cell:even:selected {
-    -fx-background-color: #0078d7 !important;
+    -fx-background-color: #0000FF !important;
     -fx-background-insets: 0;
 }
 .system-table .table-row-cell:selected .table-cell,
@@ -96,9 +96,9 @@
 }
 .system-table .table-row-cell:selected .cell-green,
 .system-table .table-row-cell:filled:selected .cell-green {
-    -fx-background-color: derive(#5cb85c, -20%) !important;
+    -fx-background-color: derive(#00FF00, -20%) !important;
 }
 .system-table .table-row-cell:selected .cell-red,
 .system-table .table-row-cell:filled:selected .cell-red {
-    -fx-background-color: derive(#d9534f, -20%) !important;
+    -fx-background-color: derive(#FF0000, -20%) !important;
 }

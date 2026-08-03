@@ -137,7 +137,7 @@ public class ExceptionAlertUtils {
         emailField.getStyleClass().add("search-field-custom");
 
         javafx.scene.control.Label errorTipLabel = new javafx.scene.control.Label();
-        errorTipLabel.setStyle("-fx-text-fill: #ff4d4f; -fx-font-size: 11px;");
+        errorTipLabel.setStyle("-fx-text-fill: #FF0000; -fx-font-size: 11px;");
         errorTipLabel.setVisible(false);
         errorTipLabel.setManaged(false);
 
@@ -159,7 +159,7 @@ public class ExceptionAlertUtils {
                     String emailRegex = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$";
                     if (!input.matches(emailRegex)) {
                         event.consume(); // 拦截点击，阻止对话框关闭
-                        emailField.setStyle("-fx-border-color: #ff4d4f !important;");
+                        emailField.setStyle("-fx-border-color: #FF0000 !important;");
                         errorTipLabel.setText("* 邮箱格式不正确，请重新输入或留空直接发送");
                         errorTipLabel.setVisible(true);
                         errorTipLabel.setManaged(true);

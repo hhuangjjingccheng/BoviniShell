@@ -87,7 +87,7 @@
 .common-dropdown:showing > .arrow-button > .arrow,
 .project-dropdown:showing > .arrow-button > .arrow {
     -fx-rotate: 270deg; /* 展开时向上翻转 ˄ */
-    -fx-background-color: #3574f0;
+    -fx-background-color: #0000FF;
 }
 
 /* 针对 ComboBox 的特定调整 */
@@ -115,7 +115,7 @@
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
     -fx-border-width: 1px !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-style: solid !important;
     -fx-padding: 0 !important;
 }
@@ -166,7 +166,7 @@
 
 .terminal-bottom-bar .terminal-bottom-input:focused,
 .search-overlay .terminal-bottom-input:focused {
-    -fx-border-color: #3574f0;
+    -fx-border-color: #0000FF;
     -fx-border-width: 1px;
     -fx-border-style: solid;
     -fx-background-color: transparent;
@@ -311,7 +311,7 @@
 
 /* 特殊菜单项（如更新提醒）*/
 .update-menu-item > .label {
-    -fx-text-fill: #e74c3c;
+    -fx-text-fill: #FF0000;
     -fx-font-weight: bold;
 }
 
@@ -326,7 +326,7 @@
 
 /* 上下文菜单选中项的勾选图标样式 */
 .context-menu .check-menu-item:selected > .left-container > .check {
-    -fx-background-color: #007aff;
+    -fx-background-color: #0000FF;
     -fx-shape: "M0,5 L3,8 L8,0 L9,1 L3,10 L-1,6 Z"; 
 }
 
@@ -442,20 +442,20 @@
     -fx-z-value: 1;
 }
 
-/* 选中态：鲜艳主色背景（浅色主题对齐 README 6.1 主操作按钮 #00be55 的风格，
-   此处用 IDEA蓝 #3574F0 保持与 CheckBox/RadioButton 选中态一致）*/
+/* 选中态：鲜艳主色背景（浅色主题对齐 README 6.1 主操作按钮 #00FF00 的风格，
+   此处用 IDEA蓝 #0000FF 保持与 CheckBox/RadioButton 选中态一致）*/
 .seg-btn:selected {
-    -fx-background-color: #3574F0;
+    -fx-background-color: #0000FF;
     -fx-text-fill: #ffffff;
     -fx-font-weight: bold;
-    -fx-border-color: #3574F0;
+    -fx-border-color: #0000FF;
     -fx-z-value: 2;
 }
 
 /* 不允许取消选中（ToggleGroup 必须有选中项） */
 .seg-btn:selected:hover {
-    -fx-background-color: #2b67d8;
-    -fx-border-color: #2b67d8;
+    -fx-background-color: #0000FF;
+    -fx-border-color: #0000FF;
 }
 
 
@@ -516,7 +516,7 @@
 
 /* 顶部菜单新建文件夹图标样式 */
 .new-folder-icon {
-    -fx-text-fill: #4b89c9;
+    -fx-text-fill: #0000FF;
     -fx-font-weight: bold;
     -fx-padding: 0 8 0 0;
     -fx-font-size: 14px;
@@ -669,11 +669,11 @@
 
 .radio-button:selected .radio {
     -fx-background-color: #ffffff;
-    -fx-border-color: #3574F0;
+    -fx-border-color: #0000FF;
 }
 
 .radio-button:selected .dot {
-    -fx-background-color: #3574F0;
+    -fx-background-color: #0000FF;
     -fx-background-insets: 0;
 }
 
@@ -775,7 +775,7 @@
 }
 
 .sftp-path-input:focused {
-    -fx-border-color: #3574f0;
+    -fx-border-color: #0000FF;
     -fx-border-width: 1px;
     -fx-border-style: solid;
     -fx-background-color: transparent;
@@ -787,8 +787,8 @@
 .flat-btn-secondary:hover,
 .dialog-pane .button:hover,
 .dialog-pane > .button-bar > .container > .button:hover {
-    -fx-border-color: #3574f0;
-    -fx-text-fill: #3574f0;
+    -fx-border-color: #0000FF;
+    -fx-text-fill: #0000FF;
     -fx-effect: none;
 }
 
@@ -813,7 +813,7 @@
     -fx-opacity: 0.7;
 }
 
-/* 推荐主操作 / 成功按钮 (如确定、保存 - 浅色主题下为 Emerald Green #00be55，参考 Image 1) */
+/* 推荐主操作 / 成功按钮 (如确定、保存 - 浅色主题下为 Emerald Green #00FF00，参考 Image 1) */
 .button:default,
 .flat-btn-success,
 .flat-btn-primary,
@@ -821,10 +821,10 @@
 .accent-button,
 .dialog-pane .button:default,
 .dialog-pane > .button-bar > .container > .button:default {
-    -fx-background-color: #00be55;
+    -fx-background-color: #00FF00;
     -fx-background-radius: 6px;
     -fx-border-radius: 6px;
-    -fx-border-color: #00be55;
+    -fx-border-color: #00FF00;
     -fx-border-width: 1px;
     -fx-text-fill: #ffffff;
     -fx-font-size: 13px;
@@ -843,8 +843,8 @@
 .accent-button:hover,
 .dialog-pane .button:default:hover,
 .dialog-pane > .button-bar > .container > .button:default:hover {
-    -fx-background-color: #00a84b;
-    -fx-border-color: #00a84b;
+    -fx-background-color: #00FF00;
+    -fx-border-color: #00FF00;
     -fx-text-fill: #ffffff;
 }
 
@@ -908,7 +908,7 @@
     -fx-border-radius: 6px;
     -fx-padding: 6px 12px;
     -fx-font-size: 12px;
-    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 8, 0, 0, 3);
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 3, 0, 0, 1);
 }
 
 /* ========================================================================= */
@@ -1001,7 +1001,7 @@
     -fx-fill: #333333;
 }
 .flat-list-view .history-item-text-highlighted {
-    -fx-fill: #34c759;
+    -fx-fill: #00FF00;
     -fx-font-weight: bold;
 }
 
@@ -1041,7 +1041,7 @@
     -fx-border-width: 1px 0 0 0;
 }
 .history-hint-label {
-    -fx-text-fill: #34c759;
+    -fx-text-fill: #00FF00;
     -fx-font-size: 12px;
 }
 .button.clear-history-btn {
@@ -1106,7 +1106,7 @@
     -fx-prompt-text-fill: #999999;
 }
 .bordered-text-field:focused {
-    -fx-border-color: #3b88d8;
+    -fx-border-color: #0000FF;
 }
 
 /* 统一的 JetBrains 风格全一体搜索框容器 (图标包含在同一个圆角高亮边框内部，参考 Image 1) */
@@ -1124,7 +1124,7 @@
 /* 当搜索输入框获取焦点或悬停时，外层 HBox 整体包裹高亮边框 */
 .settings-search-box:focused-within,
 .settings-search-box:hover {
-    -fx-border-color: #3b88d8;
+    -fx-border-color: #0000FF;
 }
 
 /* 设置窗口各布局面板分层 */
@@ -1183,7 +1183,7 @@
     -fx-border-color: #bbbbbb;
 }
 .flat-combo-box:showing, .flat-combo-box:focused {
-    -fx-border-color: #3b88d8;
+    -fx-border-color: #0000FF;
 }
 
 /* 设置左侧 TreeView 导航树极简风格 (完全覆盖 base.css，100% 左右充满无缝边距，箭头精准居中) */
@@ -1226,7 +1226,7 @@
 .settings-menu-tree:focused .tree-cell:filled:selected,
 .settings-menu-tree:focused .tree-cell:filled:focused:selected {
     -fx-background-color: #e8f0fe;
-    -fx-text-fill: #3b88d8;
+    -fx-text-fill: #0000FF;
     -fx-font-weight: bold;
 }
 
@@ -1266,13 +1266,13 @@
 .settings-menu-tree .tree-cell:expanded .tree-disclosure-node .arrow,
 .settings-menu-tree .tree-cell:expanded:selected .tree-disclosure-node .arrow {
     -fx-rotate: 90deg;
-    -fx-background-color: #3574f0;
+    -fx-background-color: #0000FF;
     -fx-stroke: transparent;
 }
 
 .tree-cell:selected .tree-disclosure-node .arrow,
 .settings-menu-tree .tree-cell:selected .tree-disclosure-node .arrow {
-    -fx-background-color: #3574f0;
+    -fx-background-color: #0000FF;
     -fx-stroke: transparent;
 }
 
@@ -1310,7 +1310,7 @@
 
 .session-tree-view .tree-cell:filled:hover {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
 }
 
@@ -1318,7 +1318,7 @@
 .session-tree-view:focused .tree-cell:filled:focused:selected,
 .session-tree-view:focused .tree-cell:filled:selected {
     -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-text-fill: -fx-color-text-default !important;
 }
