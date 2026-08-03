@@ -682,31 +682,56 @@
 .settings-root,
 .settings-main-pane,
 .settings-content-pane {
-    -fx-background-color: -fx-dark-bg-main;
+    -fx-background-color: #000000 !important;
 }
 .settings-sidebar,
 .settings-footer-bar {
-    -fx-background-color: #252629;
-    -fx-border-color: -fx-color-border-default;
+    -fx-background-color: #000000 !important;
+    -fx-border-color: -fx-color-border-default !important;
 }
 .settings-header-bar {
-    -fx-background-color: -fx-dark-bg-main;
-    -fx-border-color: -fx-color-border-default;
+    -fx-background-color: #000000 !important;
+    -fx-border-color: -fx-color-border-default !important;
 }
 .settings-header-title {
     -fx-text-fill: -fx-color-text-default;
 }
 .settings-menu-tree .tree-cell {
     -fx-text-fill: -fx-color-text-default;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
 }
 .settings-menu-tree .tree-cell:filled:hover {
-    -fx-background-color: -fx-dark-bg-card;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1px !important;
+    -fx-effect: none !important;
 }
 .settings-menu-tree .tree-cell:filled:selected,
 .settings-menu-tree:focused .tree-cell:filled:selected,
 .settings-menu-tree:focused .tree-cell:filled:focused:selected {
-    -fx-background-color: #264978;
-    -fx-text-fill: #ffffff;
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
+}
+
+/* 仅设置窗口内的列表选择框 (Settings Window Scoped) */
+.settings-root .flat-list-view .list-cell:filled:hover {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
+}
+.settings-root .flat-list-view .list-cell:filled:selected,
+.settings-root .flat-list-view:focused .list-cell:filled:selected {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
 }
 
 /* ========================================================================= */

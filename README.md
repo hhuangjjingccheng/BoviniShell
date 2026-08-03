@@ -174,7 +174,7 @@ BoviniShell 采用面向现代 IDE 的两套系统级设计规范（Light Mode &
   -fx-border-insets: 0 !important;
   -fx-padding: 0 !important;
   ```
-  锁定物理渲染体积，使状态切换仅发生颜色的重绘（如蓝色 `#3574f0` 边框），实现了**100% 像素级无缝平滑交互**。
+  锁定物理渲染体积，使状态切换仅发生颜色的重绘，实现了**100% 像素级无缝平滑交互**。
 
 ### 6.2 智能通知与右侧抽屉体系 (Smart Notification Drawer)
 

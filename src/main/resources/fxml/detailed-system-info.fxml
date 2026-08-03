@@ -13,19 +13,19 @@
             <ScrollPane fx:id="osScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
                 <GridPane fx:id="osGrid" hgap="40" vgap="12" style="-fx-padding: 0 0 5 0;">
                     <Label text="操作系统" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="osLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="osLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="内核" GridPane.columnIndex="2" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="kernelLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="kernelLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="内核版本" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="kernelVerLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="kernelVerLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="硬件架构" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="archLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="archLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="主机名称" GridPane.columnIndex="0" GridPane.rowIndex="2" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="hostnameLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="hostnameLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-text-fill: #000000;"/>
                 </GridPane>
             </ScrollPane>
         </VBox>
@@ -36,19 +36,19 @@
             <ScrollPane fx:id="cpuParamScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
                 <GridPane fx:id="cpuParamGrid" hgap="40" vgap="12" style="-fx-padding: 0 0 5 0;">
                     <Label text="名称" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuNameLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="cpuNameLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="核心数" GridPane.columnIndex="2" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuCoresLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="cpuCoresLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="频率" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuFreqLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="cpuFreqLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="缓存" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuCacheLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="cpuCacheLabel" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #000000;"/>
                     
                     <Label text="BogoMips" GridPane.columnIndex="0" GridPane.rowIndex="2" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuBogoLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-text-fill: #dcdcdc;"/>
+                    <Label fx:id="cpuBogoLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-text-fill: #000000;"/>
                 </GridPane>
             </ScrollPane>
         </VBox>
@@ -59,28 +59,28 @@
             <ScrollPane fx:id="cpuUsageScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
                 <GridPane fx:id="cpuUsageGrid" hgap="30" vgap="8" style="-fx-padding: 0 0 5 0;">
                     <Label text="用户 (User)" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuUser" text="-" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuUser" text="-" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                     
                     <Label text="系统 (Sys)" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuSys" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuSys" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                     
                     <Label text="空闲 (Idle)" GridPane.columnIndex="2" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
                     <Label fx:id="cpuIdle" text="-" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-text-fill: #a0ffa0; -fx-font-weight: bold;"/>
                     
                     <Label text="IO 等待" GridPane.columnIndex="3" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuIo" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuIo" text="-" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                     
                     <Label text="硬中断" GridPane.columnIndex="4" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuIrq" text="-" GridPane.columnIndex="4" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuIrq" text="-" GridPane.columnIndex="4" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                     
                     <Label text="软中断" GridPane.columnIndex="5" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuSoft" text="-" GridPane.columnIndex="5" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuSoft" text="-" GridPane.columnIndex="5" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                     
                     <Label text="Nice" GridPane.columnIndex="6" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuNice" text="-" GridPane.columnIndex="6" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuNice" text="-" GridPane.columnIndex="6" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                     
                     <Label text="实时 (Steal)" GridPane.columnIndex="7" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
-                    <Label fx:id="cpuSteal" text="-" GridPane.columnIndex="7" GridPane.rowIndex="1" style="-fx-text-fill: #dcdcdc; -fx-font-weight: bold;"/>
+                    <Label fx:id="cpuSteal" text="-" GridPane.columnIndex="7" GridPane.rowIndex="1" style="-fx-text-fill: #000000; -fx-font-weight: bold;"/>
                 </GridPane>
             </ScrollPane>
         </VBox>
@@ -92,9 +92,9 @@
                 <GridPane fx:id="memGrid" hgap="30" vgap="12" style="-fx-padding: 0 0 5 0;">
                     <Label text="物理内存" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
                     <HBox spacing="10" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                        <Label fx:id="memTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #dcdcdc;"/>
+                        <Label fx:id="memTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #000000;"/>
                         <Label text="已使用" style="-fx-text-fill: gray;"/>
-                        <Label fx:id="memUsed" text="-" style="-fx-text-fill: #dcdcdc;"/>
+                        <Label fx:id="memUsed" text="-" style="-fx-text-fill: #000000;"/>
                         <Label fx:id="memPercent" text="-" style="-fx-text-fill: #ffa500; -fx-font-weight: bold;"/>
                         <Label text="剩余" style="-fx-text-fill: gray;"/>
                         <Label fx:id="memFree" text="-" style="-fx-text-fill: #a0ffa0;"/>
@@ -102,9 +102,9 @@
                     
                     <Label text="交换分区" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-text-fill: gray;"/>
                     <HBox spacing="10" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                        <Label fx:id="swapTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #dcdcdc;"/>
+                        <Label fx:id="swapTotal" text="-" style="-fx-font-weight: bold; -fx-text-fill: #000000;"/>
                         <Label text="已使用" style="-fx-text-fill: gray;"/>
-                        <Label fx:id="swapUsed" text="-" style="-fx-text-fill: #dcdcdc;"/>
+                        <Label fx:id="swapUsed" text="-" style="-fx-text-fill: #000000;"/>
                         <Label fx:id="swapPercent" text="-" style="-fx-text-fill: #FF0000; -fx-font-weight: bold;"/>
                         <Label text="剩余" style="-fx-text-fill: gray;"/>
                         <Label fx:id="swapFree" text="-" style="-fx-text-fill: #a0ffa0;"/>
