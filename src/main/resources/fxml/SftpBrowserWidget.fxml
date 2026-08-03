@@ -26,12 +26,12 @@
     <TableView fx:id="fileTable" styleClass="sftp-table, flat-table-view" VBox.vgrow="ALWAYS">
         <columns>
             <!-- 名称列：不设 prefWidth，由约束策略自动撑满剩余宽度 -->
-            <TableColumn fx:id="nameCol" text="%sftp.table.name"/>
-            <TableColumn fx:id="sizeCol" prefWidth="80" text="%sftp.table.size"/>
-            <TableColumn fx:id="typeCol" prefWidth="80" text="%sftp.col.type"/>
-            <TableColumn fx:id="timeCol" prefWidth="140" text="%sftp.table.modified"/>
-            <TableColumn fx:id="permCol" prefWidth="100" text="%sftp.table.permissions"/>
-            <TableColumn fx:id="ownerCol" prefWidth="120" text="%sftp.col.owner"/>
+            <TableColumn fx:id="nameCol" text="%sftp.table.name" styleClass="first-data-col"/>
+            <TableColumn fx:id="sizeCol" prefWidth="80" text="%sftp.table.size" styleClass="mid-data-col"/>
+            <TableColumn fx:id="typeCol" prefWidth="80" text="%sftp.col.type" styleClass="mid-data-col"/>
+            <TableColumn fx:id="timeCol" prefWidth="140" text="%sftp.table.modified" styleClass="mid-data-col"/>
+            <TableColumn fx:id="permCol" prefWidth="100" text="%sftp.table.permissions" styleClass="mid-data-col"/>
+            <TableColumn fx:id="ownerCol" prefWidth="120" text="%sftp.col.owner" styleClass="last-data-col"/>
         </columns>
         <contextMenu>
             <ContextMenu fx:id="contextMenu">
