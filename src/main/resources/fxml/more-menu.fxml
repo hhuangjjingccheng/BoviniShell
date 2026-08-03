@@ -6,12 +6,12 @@
 
 <ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.MoreMenuController">
     <items>
-        <MenuItem fx:id="updateItem" text="%more.menu.update" styleClass="update-menu-item" onAction="#onUpdateClick"/>
+        <MenuItem fx:id="updateItem" text="%more.menu.update" styleClass="update-menu-item, idea-menu-first-item" onAction="#onUpdateClick"/>
         <SeparatorMenuItem />
         <MenuItem text="%more.menu.settings" onAction="#onSettingsClick"/>
         <MenuItem text="%more.menu.plugins" onAction="#onPluginsClick"/>
         <SeparatorMenuItem />
         <MenuItem text="%more.menu.theme" onAction="#onThemeClick"/>
-        <MenuItem text="%more.menu.keymap" onAction="#onKeymapClick"/>
+        <MenuItem text="%more.menu.keymap" styleClass="idea-menu-last-item" onAction="#onKeymapClick"/>
     </items>
 </ContextMenu>
