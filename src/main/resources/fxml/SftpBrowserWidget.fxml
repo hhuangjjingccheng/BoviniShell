@@ -14,7 +14,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <fx:root type="javafx.scene.layout.VBox" styleClass="sftp-browser-container" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
-    <HBox spacing="2" alignment="CENTER_LEFT" styleClass="sftp-path-bar">
+    <HBox spacing="4" alignment="CENTER_LEFT" styleClass="sftp-path-bar">
         <Button fx:id="backBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-cursor: hand; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;">
             <tooltip>
                 <Tooltip text="%sftp.btn.up"/>

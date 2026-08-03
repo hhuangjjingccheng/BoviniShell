@@ -749,7 +749,7 @@
     -fx-border-width: 0;
     -fx-border-radius: 0;
     -fx-background-radius: 0;
-    -fx-padding: 1px 1px 1px 6px;
+    -fx-padding: 1px 1px 1px 4px;
 }
 
 .sftp-table .table-cell {
