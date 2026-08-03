@@ -386,7 +386,7 @@ public class DetailedSystemInfoController {
 
     private Label createWhiteLabel(String text, double width) {
         Label lbl = new Label(text);
-        lbl.setStyle("-fx-text-fill: #000000;");
+        lbl.setStyle("-fx-text-fill: #ffffff;");
         lbl.setPrefWidth(width);
         return lbl;
     }

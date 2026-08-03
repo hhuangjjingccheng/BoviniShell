@@ -705,14 +705,21 @@
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
     -fx-effect: none !important;
 }
 .settings-menu-tree .tree-cell:filled:selected,
+.settings-menu-tree .tree-cell:filled:focused:selected,
 .settings-menu-tree:focused .tree-cell:filled:selected,
-.settings-menu-tree:focused .tree-cell:filled:focused:selected {
+.settings-menu-tree:focused .tree-cell:filled:focused:selected,
+.settings-root .tree-cell:filled:selected,
+.settings-root .tree-cell:filled:focused:selected,
+.settings-root .tree-view:focused .tree-cell:filled:selected,
+.settings-root .tree-view:focused .tree-cell:filled:focused:selected {
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
     -fx-text-fill: #ffffff !important;
     -fx-effect: none !important;
 }
@@ -722,6 +729,7 @@
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
     -fx-text-fill: #ffffff !important;
     -fx-effect: none !important;
 }
@@ -730,6 +738,7 @@
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
     -fx-text-fill: #ffffff !important;
     -fx-effect: none !important;
 }
