@@ -957,6 +957,10 @@
     -fx-background-color: transparent;
     -fx-border-color: transparent;
 }
+.flat-table-view .table-row-cell:empty .table-cell {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
 /* 强制整个表格内（含表头和内容行）所有的复选框盒子大小保持绝对一致的适中尺寸 */
 .flat-table-view .check-box .box {
     -fx-padding: 3px 3px 4px 4px;

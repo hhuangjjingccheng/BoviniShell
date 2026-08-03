@@ -736,6 +736,22 @@
     -fx-text-fill: #ffffff !important;
 }
 
+.table-view .table-row-cell:empty,
+.sftp-table .table-row-cell:empty,
+.system-table .table-row-cell:empty,
+.flat-table-view .table-row-cell:empty {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+}
+
+.table-view .table-row-cell:empty .table-cell,
+.sftp-table .table-row-cell:empty .table-cell,
+.system-table .table-row-cell:empty .table-cell,
+.flat-table-view .table-row-cell:empty .table-cell {
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+}
+
 /* 复选框列 (select-col / select-col-cell / check-box-table-cell) 绝无任何蓝框线 */
 .table-view .table-row-cell:filled:selected .select-col,
 .table-view .table-row-cell:filled:selected .select-col-cell,
