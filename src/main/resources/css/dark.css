@@ -601,7 +601,8 @@
     -fx-control-inner-background: transparent !important;
     -fx-background-insets: 0 !important;
     -fx-border-color: transparent !important;
-    -fx-border-width: 0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
     -fx-text-fill: #dfe1e5 !important;
     -fx-prompt-text-fill: #868a91 !important;
     -fx-effect: none !important;

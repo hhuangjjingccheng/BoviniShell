@@ -156,7 +156,8 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-border-color: transparent;
-    -fx-border-width: 0;
+    -fx-border-width: 1px;
+    -fx-border-style: solid;
     -fx-text-fill: #1d1d1f;
     -fx-prompt-text-fill: #8e8e93;
     -fx-padding: 0;
