@@ -1245,13 +1245,23 @@
 .session-tree-view:focused .tree-cell:filled:focused:selected,
 .session-tree-view:focused .tree-cell:filled:selected {
     -fx-alignment: center-left;
-    -fx-background-radius: 6px !important;
-    -fx-border-radius: 6px !important;
     -fx-background-insets: 1px 1px !important;
     -fx-border-insets: 1px 1px !important;
     -fx-indent: 0px !important;
     -fx-border-width: 1px !important;
     -fx-border-color: transparent;
+}
+
+.session-tree-view .session-root-node,
+.session-tree-view .session-root-node:filled {
+    -fx-background-radius: 6px 6px 0 0 !important;
+    -fx-border-radius: 6px 6px 0 0 !important;
+}
+
+.session-tree-view .session-leaf-node,
+.session-tree-view .session-leaf-node:filled {
+    -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 !important;
 }
 
 .session-tree-view .tree-cell:filled:hover {

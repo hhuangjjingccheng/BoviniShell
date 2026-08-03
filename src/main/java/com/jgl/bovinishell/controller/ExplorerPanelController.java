@@ -345,6 +345,9 @@ public class ExplorerPanelController {
                     setGraphic(null);
                 } else {
                     if (getTreeItem() != null && getTreeItem() != sessionTreeView.getRoot()) {
+                        if (!getStyleClass().contains("session-leaf-node")) getStyleClass().add("session-leaf-node");
+                        getStyleClass().remove("session-root-node");
+                        
                         setText(null); // 使用 HBox 内的 Label 显示名称
                         nameLabel.setText(item.getName());
                         
@@ -377,6 +380,9 @@ public class ExplorerPanelController {
                         setGraphic(hbox);
                     } else {
                         // 根文件夹节点
+                        if (!getStyleClass().contains("session-root-node")) getStyleClass().add("session-root-node");
+                        getStyleClass().remove("session-leaf-node");
+                        
                         Node dNode = getDisclosureNode();
                         if (dNode != null) {
                             dNode.setVisible(true);
