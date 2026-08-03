@@ -700,6 +700,7 @@
     -fx-text-fill: -fx-color-text-default;
     -fx-border-color: transparent;
     -fx-border-width: 1px;
+    -fx-border-insets: 0 0 -1px 0;
 }
 .settings-menu-tree .tree-cell:filled:hover {
     -fx-background-color: transparent !important;
@@ -1296,7 +1297,7 @@
 .session-tree-view:focused .tree-cell:filled:selected {
     -fx-alignment: center-left !important;
     -fx-background-insets: 0 0px 0 0px !important;
-    -fx-border-insets: 0 0px 1px 0px !important;
+    -fx-border-insets: 0 0px -1px 0px !important;
     -fx-indent: 0px !important;
     -fx-border-width: 1px !important;
     -fx-border-color: transparent;
@@ -1318,6 +1319,7 @@
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0px -1px 0px !important;
 }
 
 .session-tree-view .tree-cell:filled:selected,
@@ -1326,6 +1328,7 @@
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0px -1px 0px !important;
     -fx-text-fill: #ffffff !important;
 }
 
@@ -1427,6 +1430,8 @@
     -fx-text-fill: #ffffff !important;
     -fx-padding: 8px 12px !important;
     -fx-border-color: transparent !important;
+    -fx-border-width: 1px !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
 }
 .flat-list-view .list-cell:filled:hover {
     -fx-background-color: rgba(255, 255, 255, 0.05) !important;
