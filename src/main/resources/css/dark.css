@@ -1161,8 +1161,8 @@
     -fx-alignment: center-left !important;
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
-    -fx-background-insets: 1px 4px !important;
-    -fx-border-insets: 1px 4px !important;
+    -fx-background-insets: 1px 1px !important;
+    -fx-border-insets: 1px 1px !important;
     -fx-indent: 0px !important;
     -fx-border-width: 1px !important;
     -fx-border-color: transparent;
