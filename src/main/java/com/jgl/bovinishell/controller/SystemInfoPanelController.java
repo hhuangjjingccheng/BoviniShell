@@ -15,6 +15,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.paint.Color;
@@ -66,12 +67,8 @@ public class SystemInfoPanelController {
     @FXML private Label diskPercentLabel;
     @FXML private Label diskUsageLabel;
 
-    @FXML private TableView<ProcessInfo> processTable;
-    @FXML private TableColumn<ProcessInfo, String> pidCol;
-    @FXML private TableColumn<ProcessInfo, String> userCol;
-    @FXML private TableColumn<ProcessInfo, String> memCol;
-    @FXML private TableColumn<ProcessInfo, String> cpuCol;
-    @FXML private TableColumn<ProcessInfo, String> cmdCol;
+    @FXML private ScrollPane diskScroll;
+    @FXML private VBox diskContainer;
 
     @FXML private Label uploadSpeedLabel;
     @FXML private Label downloadSpeedLabel;
@@ -128,57 +125,6 @@ public class SystemInfoPanelController {
     public void init() {
         EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
         EventBusManager.subscribe(com.jgl.bovinishell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
-        pidCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPid()));
-        userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getUser()));
-        memCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMem()));
-        cpuCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCpu()));
-        cpuCol.setCellFactory(createPercentageColorCellFactory());
-        cmdCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCmd()));
-
-        // 移除限制，允许水平滚动
-        processTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-
-        // 动态绑定 cmdCol 宽度，使其填满剩余空间，但最小为250，这样就能消除右侧的空白列，同时在窗口变窄时允许水平滚动
-        cmdCol.prefWidthProperty().bind(
-            javafx.beans.binding.Bindings.max(250.0, 
-                processTable.widthProperty()
-                    .subtract(pidCol.widthProperty())
-                    .subtract(userCol.widthProperty())
-                    .subtract(memCol.widthProperty())
-                    .subtract(cpuCol.widthProperty())
-                    .subtract(2) // 减去边框等细微偏差
-            )
-        );
-
-        // 添加右键菜单：结束进程
-        ContextMenu contextMenu = new ContextMenu();
-        MenuItem killItem = new MenuItem(I18nUtils.getString(I18nKeys.SYSINFO_MENU_KILL_PROCESS));
-        killItem.setOnAction(e -> {
-            ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
-            if (selected != null && currentSshService != null) {
-                // 弹出二次确认框
-                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                alert.setTitle(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_TITLE));
-                alert.setHeaderText(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_HEADER));
-                alert.setContentText(I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_CONTENT_PID) + " " + selected.getPid() + "\n" +
-                                     I18nUtils.getString(I18nKeys.SYSINFO_ALERT_KILL_CONTENT_CMD) + " " + selected.getCmd());
-                
-                alert.showAndWait().ifPresent(response -> {
-                    if (response == ButtonType.OK) {
-                        try {
-                            currentSshService.executeRemoteCommand("kill -9 " + selected.getPid());
-                            // 立即刷新一下面板
-                            monitorService.fetchSystemInfo();
-                        } catch (Exception ex) {
-                            log.error("Failed to kill process: " + ex.getMessage());
-                        }
-                    }
-                });
-            }
-        });
-        contextMenu.getItems().add(killItem);
-        processTable.setContextMenu(contextMenu);
     }
 
     /**
@@ -356,9 +302,7 @@ public class SystemInfoPanelController {
                 diskProgress.setProgress(0);
                 diskPercentLabel.setText("0%");
                 diskUsageLabel.setText("0 / 0");
-
-                // 进程表
-                processTable.getItems().clear();
+                diskContainer.getChildren().clear();
 
                 // 网络速度
                 uploadSpeedLabel.setText("0 B/s");
@@ -398,18 +342,34 @@ public class SystemInfoPanelController {
                     updateProgressOnly(cpuProgress, cpuPercentLabel, data.getCpuPct());
                 }
                 
-                if (data.getProcesses() != null) {
-                    ProcessInfo selected = processTable.getSelectionModel().getSelectedItem();
-                    String selectedPid = selected != null ? selected.getPid() : null;
-
-                    processTable.setItems(FXCollections.observableArrayList(data.getProcesses()));
-
-                    if (selectedPid != null) {
-                        for (ProcessInfo p : processTable.getItems()) {
-                            if (selectedPid.equals(p.getPid())) {
-                                processTable.getSelectionModel().select(p);
-                                break;
-                            }
+                if (data.getDiskOutput() != null && !data.getDiskOutput().isEmpty()) {
+                    diskContainer.getChildren().clear();
+                    String[] lines = data.getDiskOutput().split("\\n");
+                    
+                    // Add header
+                    HBox header = new HBox(5);
+                    header.getChildren().addAll(
+                            createWhiteLabel(I18nUtils.getString(I18nKeys.SYSINFO_FILESYSTEM), 80),
+                            createWhiteLabel(I18nUtils.getString(I18nKeys.SYSINFO_MOUNTED_ON), 80),
+                            createWhiteLabel(I18nUtils.getString(I18nKeys.SYSINFO_TOTAL_SIZE), 50),
+                            createWhiteLabel(I18nUtils.getString(I18nKeys.SYSINFO_USED), 50),
+                            createWhiteLabel(I18nUtils.getString(I18nKeys.SYSINFO_AVAILABLE), 50)
+                    );
+                    diskContainer.getChildren().add(header);
+                    
+                    // Add rows
+                    for (int i = 1; i < lines.length; i++) {
+                        String[] p = lines[i].trim().split("\\s+");
+                        if (p.length >= 6) {
+                            HBox row = new HBox(5);
+                            row.getChildren().addAll(
+                                    createWhiteLabel(p[0], 80),
+                                    createWhiteLabel(p[5], 80),
+                                    createWhiteLabel(p[1], 50),
+                                    createWhiteLabel(p[2], 50),
+                                    createWhiteLabel(p[3], 50)
+                            );
+                            diskContainer.getChildren().add(row);
                         }
                     }
                 }
@@ -480,6 +440,16 @@ public class SystemInfoPanelController {
 
     /**
      * 执行 applyProgressColor 相关的操作逻辑。*/
+    private Label createWhiteLabel(String text, double width) {
+        Label label = new Label(text);
+        label.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 11px;");
+        if (width > 0) {
+            label.setPrefWidth(width);
+            label.setMinWidth(width);
+        }
+        return label;
+    }
+
     private void applyProgressColor(ProgressBar bar, double pct) {
         bar.getStyleClass().removeAll("progress-green", "progress-yellow", "progress-red");
         if (pct >= 0.60) {

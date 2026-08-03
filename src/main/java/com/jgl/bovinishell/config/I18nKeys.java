@@ -254,6 +254,12 @@ public interface I18nKeys {
     String SYSINFO_TITLE = "sysinfo.title";
     String SYSINFO_UP = "sysinfo.up";
     String SYSINFO_UPTIME = "sysinfo.uptime";
+    // Disk info
+    String SYSINFO_FILESYSTEM = "sysinfo.filesystem";
+    String SYSINFO_MOUNTED_ON = "sysinfo.mounted_on";
+    String SYSINFO_TOTAL_SIZE = "sysinfo.total_size";
+    String SYSINFO_USED = "sysinfo.used";
+    String SYSINFO_AVAILABLE = "sysinfo.available";
     String TERMINAL_WRITE_ERROR_CONTENT = "terminal.write_error.content";
     String TERMINAL_WRITE_ERROR_TITLE = "terminal.write_error.title";
     String TOPBAR_ALL_PROJECTS = "topbar.all_projects";
@@ -263,4 +269,3 @@ public interface I18nKeys {
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
 }
-

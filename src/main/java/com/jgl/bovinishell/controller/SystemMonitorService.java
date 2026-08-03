@@ -179,40 +179,37 @@ public class SystemMonitorService {
                 } catch (NumberFormatException ignored) {}
             }
 
-            // 6. 进程
-            String[] psLines = parts[6].trim().split("\\n");
-            List<SystemInfoPanelController.ProcessInfo> psList = new ArrayList<>();
-            for (String line : psLines) {
-                if (line.trim().isEmpty()) continue;
-                String[] tokens = line.trim().split("\\s+", 5);
-                if (tokens.length >= 5) {
-                    psList.add(new SystemInfoPanelController.ProcessInfo(tokens[0], tokens[1], tokens[2] + "%", tokens[3] + "%", tokens[4]));
+            // 6. 进程列表 -> 改为 Disk & Filesystem (df -h)
+            if (parts.length > 6) {
+                data.setDiskOutput(parts[6].trim());
+            }
+
+            // 7. 网络流量
+            if (parts.length > 7) {
+                String[] netTokens = parts[7].trim().split("\\n");
+                if (netTokens.length >= 2) {
+                    try {
+                        long rx = Long.parseLong(netTokens[0]);
+                        long tx = Long.parseLong(netTokens[1]);
+                        
+                        long now = System.currentTimeMillis();
+                        if (lastNetTime > 0) {
+                            double elapsedSec = (now - lastNetTime) / 1000.0;
+                            if (elapsedSec > 0) {
+                                data.setRxSpeed(Math.max(0, (long)((rx - lastRxBytes) / elapsedSec)));
+                                data.setTxSpeed(Math.max(0, (long)((tx - lastTxBytes) / elapsedSec)));
+                            }
+                        } else {
+                            data.setRxSpeed(0);
+                            data.setTxSpeed(0);
+                        }
+                        
+                        lastRxBytes = rx;
+                        lastTxBytes = tx;
+                        lastNetTime = now;
+                    } catch (NumberFormatException ignored) {}
                 }
             }
-            data.setProcesses(psList);
-
-            // 7. 网络
-            String[] netLines = parts[7].trim().split("\\n");
-            if (netLines.length >= 2) {
-                try {
-                    long rxBytes = Long.parseLong(netLines[0].trim());
-                    long txBytes = Long.parseLong(netLines[1].trim());
-                    long now = System.currentTimeMillis();
-
-                    if (lastRxBytes >= 0 && lastNetTime > 0) {
-                        double seconds = (now - lastNetTime) / 1000.0;
-                        long rxSpeed = (long) ((rxBytes - lastRxBytes) / seconds);
-                        long txSpeed = (long) ((txBytes - lastTxBytes) / seconds);
-                        data.setRxSpeed(rxSpeed);
-                        data.setTxSpeed(txSpeed);
-                    }
-
-                    lastRxBytes = rxBytes;
-                    lastTxBytes = txBytes;
-                    lastNetTime = now;
-                } catch (NumberFormatException ignored) {}
-            }
-            
             return data;
         } catch (Exception e) {
             log.error("Parse error in service: " + e.getMessage());

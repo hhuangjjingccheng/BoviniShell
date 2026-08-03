@@ -37,8 +37,8 @@ echo '---'
 df -kP / | tail -n 1 | awk '{printf "%.0f %.0f\n", $2*1024, $3*1024}'
 echo '---'
 
-# 7. Top 10 processes by memory usage
-ps aux --sort=-%mem | awk 'NR<=10 {print $2, $1, $4, $3, $11}' | tail -n +2
+# 7. Disk & Filesystem (df -h)
+df -h
 echo '---'
 
 # 8. Network traffic statistics

@@ -24,7 +24,7 @@ public class SystemMonitorData {
     private long rxSpeed;
     private long txSpeed;
     
-    private List<SystemInfoPanelController.ProcessInfo> processes;
+    private String diskOutput;
 
     // Getters and Setters
     public String getOsName() { return osName; }
@@ -63,6 +63,6 @@ public class SystemMonitorData {
     public long getTxSpeed() { return txSpeed; }
     public void setTxSpeed(long txSpeed) { this.txSpeed = txSpeed; }
 
-    public List<SystemInfoPanelController.ProcessInfo> getProcesses() { return processes; }
-    public void setProcesses(List<SystemInfoPanelController.ProcessInfo> processes) { this.processes = processes; }
+    public String getDiskOutput() { return diskOutput; }
+    public void setDiskOutput(String diskOutput) { this.diskOutput = diskOutput; }
 }

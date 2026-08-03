@@ -116,16 +116,10 @@
         </StackPane>
     </GridPane>
 
-    <!-- Process Table -->
-    <TableView fx:id="processTable" prefHeight="200" VBox.vgrow="ALWAYS" styleClass="system-table">
-        <columns>
-            <TableColumn fx:id="cmdCol" text="%sysinfo.command" prefWidth="250"/>
-            <TableColumn fx:id="pidCol" text="PID" prefWidth="50" style="-fx-alignment: CENTER;"/>
-            <TableColumn fx:id="userCol" text="USER" prefWidth="50" style="-fx-alignment: CENTER;"/>
-            <TableColumn fx:id="memCol" text="%sysinfo.memory" prefWidth="50" style="-fx-alignment: CENTER;"/>
-            <TableColumn fx:id="cpuCol" text="CPU" prefWidth="50" style="-fx-alignment: CENTER;"/>
-        </columns>
-    </TableView>
+    <!-- Disk & Filesystem -->
+    <ScrollPane fx:id="diskScroll" prefHeight="200" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: #3a3a3a; -fx-border-radius: 4; -fx-background-radius: 4;">
+        <VBox fx:id="diskContainer" spacing="8" style="-fx-padding: 10;" />
+    </ScrollPane>
 
 
     <!-- Network -->
