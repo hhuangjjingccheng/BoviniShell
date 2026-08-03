@@ -5,9 +5,9 @@
 
 .root {
     /* 基础结构色板 */
-    -fx-base: #1e1f22;
-    -fx-background: #1e1f22;
-    -fx-control-inner-background: #2b2d30;
+    -fx-base: #26282c;
+    -fx-background: #26282c;
+    -fx-control-inner-background: #000000;
     
     /* 矢量 SVG 图标暗色适应 */
     -fx-color-svg-icon-normal: #a9b7c6;
@@ -20,7 +20,7 @@
     -fx-color-border-default: #393b40;
     -fx-color-text-default: #dfe1e5;
     -fx-color-text-muted: #868a91;
-    -fx-color-bg-muted: #2b2d30;
+    -fx-color-bg-muted: #000000;
     
     /* IDEA Dark 风格交互反馈色板 */
     -fx-bg-hover: #35373c;
@@ -37,7 +37,7 @@
 /* 1. 主窗口画布与卡片面板 (Main Window Canvas & Floating Cards)              */
 /* ========================================================================= */
 
-/* 主窗口底色画布与边栏容器 (#1e1f22 深色背景画布) */
+/* 主窗口底色画布与边栏容器 (#26282c 深色背景画布) */
 .main-window-bg,
 .top-bar-container,
 .far-left-bar,
@@ -46,11 +46,11 @@
 .folder-tab-scroll > .viewport,
 .folder-tab-container,
 .sidebar-panel {
-    -fx-background-color: #1e1f22 !important;
-    -fx-background: #1e1f22 !important;
+    -fx-background-color: #26282c !important;
+    -fx-background: #26282c !important;
 }
 
-/* 浮动卡片面板 (Explorer/Terminal/SystemInfo/Notifications 卡片容器 #2b2d30) */
+/* 浮动卡片面板 (Explorer/Terminal/SystemInfo/Notifications 卡片容器 #000000) */
 .card-panel,
 .explorer-panel-card,
 .terminal-panel-card,
@@ -62,8 +62,8 @@
 .headless-tab-pane,
 .headless-tab-pane *.tab-header-area,
 .headless-tab-pane *.tab-content-area {
-    -fx-background-color: #2b2d30 !important;
-    -fx-background: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
+    -fx-background: #000000 !important;
 }
 
 .card-panel,
@@ -83,13 +83,13 @@
     -fx-border-width: 0 !important;
 }
 
-/* 确保卡片面板内部视图背景继承卡片的 #2b2d30 背景 */
+/* 确保卡片面板内部视图背景继承卡片的 #000000 背景 */
 .explorer-panel-card .tree-view,
 .explorer-panel-card .table-view,
 .explorer-panel-card .list-view,
 .explorer-panel-card .tree-cell {
     -fx-background-color: transparent !important;
-    -fx-control-inner-background: #2b2d30 !important;
+    -fx-control-inner-background: #000000 !important;
 }
 
 .status-bar,
@@ -136,7 +136,7 @@
 /* 2. 右键菜单与下拉菜单全面暗色化 (ContextMenu, MenuButton, MenuItem)         */
 /* ========================================================================= */
 .context-menu, .combo-box-popup > .list-view {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-border-color: #393b40 !important;
     -fx-border-width: 1px !important;
     -fx-background-radius: 6px !important;
@@ -464,11 +464,11 @@
 /* 3. 浮动弹窗与 PopOver (Notification & ControlsFX Popover)                 */
 /* ========================================================================= */
 .popover > .border {
-    -fx-fill: #2b2d30 !important;
+    -fx-fill: #000000 !important;
     -fx-stroke: #393b40 !important;
 }
 .popover > .content {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
 }
 .notification-popover-header,
 .notification-card-header {
@@ -481,7 +481,7 @@
 }
 .notification-item,
 .notification-card {
-    -fx-background-color: #2b2d30;
+    -fx-background-color: #000000;
     -fx-text-fill: #dfe1e5;
     -fx-border-color: transparent;
     -fx-border-radius: 6px;
@@ -515,14 +515,14 @@
 /* ========================================================================= */
 .cmd-editor-root,
 #rootPane {
-    -fx-background-color: #1e1f22;
+    -fx-background-color: #26282c;
 }
 .cmd-editor-header,
 .cmd-editor-footer,
 #categoryTabContainer,
 #categoryScrollPane {
-    -fx-background-color: #2b2d30;
-    -fx-background: #2b2d30;
+    -fx-background-color: #000000;
+    -fx-background: #000000;
     -fx-border-color: #393b40;
 }
 .cmd-editor-btn {
@@ -549,7 +549,7 @@
     -fx-effect: none !important;
 }
 .cmd-card-item {
-    -fx-background-color: #2b2d30;
+    -fx-background-color: #000000;
     -fx-border-color: transparent;
     -fx-border-width: 1px;
     -fx-border-radius: 6px;
@@ -604,7 +604,7 @@
 .terminal-bottom-bar,
 .search-overlay,
 .history-overlay {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-border-color: #393b40 !important;
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.35), 10, 0, 0, 3) !important;
 }
@@ -654,7 +654,7 @@
 .settings-root,
 .settings-main-pane,
 .settings-content-pane {
-    -fx-background-color: #1e1f22;
+    -fx-background-color: #26282c;
 }
 .settings-sidebar,
 .settings-footer-bar {
@@ -662,7 +662,7 @@
     -fx-border-color: #393b40;
 }
 .settings-header-bar {
-    -fx-background-color: #1e1f22;
+    -fx-background-color: #26282c;
     -fx-border-color: #393b40;
 }
 .settings-header-title {
@@ -672,7 +672,7 @@
     -fx-text-fill: #dfe1e5;
 }
 .settings-menu-tree .tree-cell:filled:hover {
-    -fx-background-color: #2b2d30;
+    -fx-background-color: #000000;
 }
 .settings-menu-tree .tree-cell:filled:selected,
 .settings-menu-tree:focused .tree-cell:filled:selected,
@@ -688,8 +688,8 @@
 .sftp-table,
 .system-table,
 .flat-table-view {
-    -fx-background-color: #2b2d30 !important;
-    -fx-control-inner-background: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
+    -fx-control-inner-background: #000000 !important;
     -fx-table-header-border-color: #393b40 !important;
     -fx-table-cell-border-color: #393b40 !important;
     -fx-border-color: #393b40 !important;
@@ -709,12 +709,12 @@
 .table-view .column-header-background,
 .sftp-table .column-header-background,
 .system-table .column-header-background {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
 }
 .table-view .column-header,
 .sftp-table .column-header,
 .system-table .column-header {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-border-color: transparent #393b40 #393b40 transparent !important;
 }
 .table-view .column-header:last-visible,
@@ -724,7 +724,7 @@
 .sftp-table .filler,
 .system-table .filler,
 .flat-table-view .filler {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-border-color: transparent transparent #393b40 transparent !important;
     -fx-border-width: 0 0 1 0 !important;
 }
@@ -737,7 +737,7 @@
 .table-view .table-row-cell,
 .sftp-table .table-row-cell,
 .system-table .table-row-cell {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-text-fill: #dfe1e5 !important;
 }
 .table-view .table-row-cell:filled:hover,
@@ -845,13 +845,13 @@
 .dialog-pane > .graphic-container,
 .dialog-pane > .button-bar,
 .dialog-pane > .button-bar > .container {
-    -fx-background-color: #2b2d30 !important;
-    -fx-control-inner-background: #2b2d30 !important;
-    -fx-base: #2b2d30 !important;
-    -fx-background: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
+    -fx-control-inner-background: #000000 !important;
+    -fx-base: #000000 !important;
+    -fx-background: #000000 !important;
     -fx-box-border: #393b40 !important;
     -fx-inner-border: transparent !important;
-    -fx-body-color: #2b2d30 !important;
+    -fx-body-color: #000000 !important;
     -fx-border-color: transparent !important;
     -fx-background-insets: 0 !important;
 }
@@ -889,8 +889,8 @@
 
 .dialog-pane .text-field,
 .dialog-pane .text-area {
-    -fx-background-color: #1e1f22 !important;
-    -fx-control-inner-background: #1e1f22 !important;
+    -fx-background-color: #26282c !important;
+    -fx-control-inner-background: #26282c !important;
     -fx-border-color: #393b40 !important;
     -fx-border-radius: 4px !important;
     -fx-background-radius: 4px !important;
@@ -911,8 +911,8 @@
 .bordered-text-area,
 .flat-combo-box,
 .settings-search-box {
-    -fx-background-color: #2b2d30 !important;
-    -fx-control-inner-background: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
+    -fx-control-inner-background: #000000 !important;
     -fx-border-color: #393b40 !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
@@ -936,8 +936,8 @@
 /* 扁平化 ComboBox 暗色模式完全覆盖 (解决下拉菜单文字看不清的问题) */
 .flat-combo-box,
 .flat-combo-box .list-view {
-    -fx-background-color: #2b2d30 !important;
-    -fx-control-inner-background: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
+    -fx-control-inner-background: #000000 !important;
     -fx-border-color: #393b40 !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
@@ -1091,7 +1091,7 @@
 .flat-btn-secondary:pressed,
 .dialog-pane .button:pressed,
 .dialog-pane > .button-bar > .container > .button:pressed {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-border-color: #393b40 !important;
     -fx-text-fill: #ffffff !important;
 }
@@ -1203,7 +1203,7 @@
 }
 
 .history-search-field {
-    -fx-background-color: #1e1f22 !important;
+    -fx-background-color: #26282c !important;
     -fx-border-color: #393b40 !important;
     -fx-text-fill: #dfe1e5 !important;
     -fx-prompt-text-fill: #868a91 !important;
@@ -1330,11 +1330,11 @@
 /* ========================================================================= */
 
 .dialog-pane {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-background-insets: 0 !important;
     -fx-box-border: #393b40 !important;
     -fx-inner-border: transparent !important;
-    -fx-body-color: #2b2d30 !important;
+    -fx-body-color: #000000 !important;
     -fx-border-color: transparent !important;
 }
 
@@ -1405,13 +1405,13 @@
 }
 
 .titled-pane > .content {
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
     -fx-border-color: #4a4d52 !important;
 }
 
 .permission-dialog-recursive {
     -fx-border-color: #4a4d52 !important;
-    -fx-background-color: #2b2d30 !important;
+    -fx-background-color: #000000 !important;
 }
 
 .radio-button .radio {

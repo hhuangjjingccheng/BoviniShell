@@ -287,7 +287,7 @@ public class JediTerminalWidget extends StackPane {
         boolean isDark = checkDarkTheme();
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
-                java.awt.Color bg = isDark ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
+                java.awt.Color bg = isDark ? new java.awt.Color(0, 0, 0) : java.awt.Color.WHITE;
                 java.awt.Color fg = isDark ? new java.awt.Color(223, 225, 229) : new java.awt.Color(30, 30, 30);
                 
                 jediTermWidget.setBackground(bg);
@@ -301,7 +301,7 @@ public class JediTerminalWidget extends StackPane {
                 
                 com.jediterm.terminal.TextStyle newStyle = new com.jediterm.terminal.TextStyle(
                     new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30)),
-                    new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255))
+                    new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(0, 0, 0) : new com.jediterm.core.Color(255, 255, 255))
                 );
                 
                 if (styleState != null) {
@@ -374,7 +374,7 @@ public class JediTerminalWidget extends StackPane {
     private void updateLinesBufferStyle(com.jediterm.terminal.model.LinesBuffer buffer, boolean isDark) {
         if (buffer == null) return;
         try {
-            com.jediterm.terminal.TerminalColor newBg = new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255));
+            com.jediterm.terminal.TerminalColor newBg = new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(0, 0, 0) : new com.jediterm.core.Color(255, 255, 255));
             com.jediterm.terminal.TerminalColor newFg = new com.jediterm.terminal.TerminalColor(isDark ? new com.jediterm.core.Color(223, 225, 229) : new com.jediterm.core.Color(30, 30, 30));
             com.jediterm.terminal.TextStyle newDefaultStyle = new com.jediterm.terminal.TextStyle(newFg, newBg);
 
@@ -458,7 +458,7 @@ public class JediTerminalWidget extends StackPane {
                     if (checkDarkTheme()) {
                         return new com.jediterm.terminal.TextStyle(
                             new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
-                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(43, 45, 48))
+                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(0, 0, 0))
                         );
                     }
                     return new com.jediterm.terminal.TextStyle(
@@ -476,7 +476,7 @@ public class JediTerminalWidget extends StackPane {
                             boolean isDark = checkDarkTheme();
                             com.jediterm.core.Color c = invokePaletteIndexMethod(basePalette, "getBackgroundByColorIndex", index);
                             if (c == null) {
-                                return isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255);
+                                return isDark ? new com.jediterm.core.Color(0, 0, 0) : new com.jediterm.core.Color(255, 255, 255);
                             }
                             return c;
                         }
@@ -495,16 +495,16 @@ public class JediTerminalWidget extends StackPane {
                         public com.jediterm.core.Color getBackground(com.jediterm.terminal.TerminalColor color) {
                             boolean isDark = checkDarkTheme();
                             if (color == null) {
-                                return isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255);
+                                return isDark ? new com.jediterm.core.Color(0, 0, 0) : new com.jediterm.core.Color(255, 255, 255);
                             }
                             com.jediterm.core.Color c = basePalette != null ? basePalette.getBackground(color) : null;
                             if (c == null) {
-                                return isDark ? new com.jediterm.core.Color(43, 45, 48) : new com.jediterm.core.Color(255, 255, 255);
+                                return isDark ? new com.jediterm.core.Color(0, 0, 0) : new com.jediterm.core.Color(255, 255, 255);
                             }
                             if (isDark && (c.getRed() > 240 && c.getGreen() > 240 && c.getBlue() > 240)) {
-                                return new com.jediterm.core.Color(43, 45, 48);
+                                return new com.jediterm.core.Color(0, 0, 0);
                             }
-                            if (!isDark && (c.getRed() == 43 && c.getGreen() == 45 && c.getBlue() == 48)) {
+                            if (!isDark && (c.getRed() == 0 && c.getGreen() == 0 && c.getBlue() == 0)) {
                                 return new com.jediterm.core.Color(255, 255, 255);
                             }
                             return c;
@@ -550,7 +550,7 @@ public class JediTerminalWidget extends StackPane {
                     com.jediterm.terminal.ui.TerminalPanel panel = new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
                         @Override
                         public java.awt.Color getBackground() {
-                            return checkDarkTheme() ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
+                            return checkDarkTheme() ? new java.awt.Color(0, 0, 0) : java.awt.Color.WHITE;
                         }
 
                         @Override
@@ -588,7 +588,7 @@ public class JediTerminalWidget extends StackPane {
             };
             
             if (isDark) {
-                jediTermWidget.setBackground(new java.awt.Color(43, 45, 48));
+                jediTermWidget.setBackground(new java.awt.Color(0, 0, 0));
             } else {
                 jediTermWidget.setBackground(java.awt.Color.WHITE);
             }
@@ -620,7 +620,7 @@ public class JediTerminalWidget extends StackPane {
      * 执行 applyModenaScrollBar 相关的操作逻辑。*/
     private void applyModenaScrollBar(Component c) {
         boolean isDark = checkDarkTheme();
-        java.awt.Color bgColor = isDark ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
+        java.awt.Color bgColor = isDark ? new java.awt.Color(0, 0, 0) : java.awt.Color.WHITE;
         
         if (c instanceof JScrollBar) {
             JScrollBar sb = (JScrollBar) c;

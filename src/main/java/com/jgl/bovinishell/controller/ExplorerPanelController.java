@@ -352,7 +352,7 @@ public class ExplorerPanelController {
                         nameLabel.setText(item.getName());
                         
                         // 动态更新终端图标
-                        Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, "#000000");
+                        Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, "#FFFFFF");
                         // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称，减小由于展开箭头造成的缩进
                         HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -16));
                         

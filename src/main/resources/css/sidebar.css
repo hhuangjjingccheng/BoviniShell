@@ -99,7 +99,7 @@
 
 /* 最左侧边栏文件夹图标 */
 .far-left-folder-icon {
-    -fx-background-color: #7a7a7a;
+    -fx-background-color: #FFFFFF;
     -fx-shape: 'M4 20q-.825 0-1.412-.587T2 18V6q0-.825.588-1.412T4 4h6l2 2h8q.825 0 1.413.588T22 8v10q0 .825-.587 1.413T20 20z';
 }
 

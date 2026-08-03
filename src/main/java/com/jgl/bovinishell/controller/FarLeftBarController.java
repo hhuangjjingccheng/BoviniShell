@@ -45,9 +45,9 @@ public class FarLeftBarController {
         // 文件夹图标 — 使用带有 -fx-shape 的 Region 以实现完美的居中
         if (folderBtn != null) {
             Region folderIcon = new Region();
-            folderIcon.setMinSize(18, 14);
-            folderIcon.setPrefSize(18, 14);
-            folderIcon.setMaxSize(18, 14);
+            folderIcon.setMinSize(com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize(), 16);
+            folderIcon.setPrefSize(com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize(), 16);
+            folderIcon.setMaxSize(com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize(), 16);
             folderIcon.getStyleClass().add("far-left-folder-icon");
             folderBtn.setGraphic(folderIcon);
             folderBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -84,7 +84,7 @@ public class FarLeftBarController {
         // SFTP 图标
         if (sftpBtn != null) {
             Node sftpIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/sftp.svg"), AppConstants.COLOR_ICON_NORMAL);
+                SvgUtils.parseSvg("/icon/sftp.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
             sftpBtn.setGraphic(sftpIcon);
             sftpBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             sftpBtn.setMaxWidth(Double.MAX_VALUE);
@@ -95,7 +95,7 @@ public class FarLeftBarController {
         // 脚本图标
         if (scriptBtn != null) {
             Node scriptIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/folder-and-script.svg"));
+                SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             scriptBtn.setMaxWidth(Double.MAX_VALUE);

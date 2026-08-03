@@ -37,7 +37,7 @@ public class FarRightBarController {
         EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
         if (keyManagerBtn != null) {
             SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
-            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData);
+            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             keyManagerBtn.setMaxWidth(Double.MAX_VALUE);
@@ -47,7 +47,7 @@ public class FarRightBarController {
 
         if (noticeBtn != null) {
             noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
-            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData);
+            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
             
             noticeBtn.setGraphic(noticeIcon);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -57,7 +57,7 @@ public class FarRightBarController {
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 if (newVal) {
-                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData);
+                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
                     noticeBtn.setGraphic(readIcon);
                 }
             });
@@ -65,7 +65,7 @@ public class FarRightBarController {
         
         if (systemInfoBtn != null) {
             SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
-            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData);
+            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             systemInfoBtn.setMaxWidth(Double.MAX_VALUE);
