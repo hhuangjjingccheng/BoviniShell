@@ -186,7 +186,7 @@
     -fx-background-radius: 0 !important;
     -fx-border-radius: 0 !important;
     -fx-background-insets: 0 !important;
-    -fx-border-insets: 0 !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
 }
 
 /* 菜单项首项 (Top Item) - 匹配上边缘 5px 圆角，且左右 100% 贴边 */
@@ -215,6 +215,7 @@
 .combo-box-popup .list-view .list-cell:last-child:selected {
     -fx-border-radius: 0 0 5px 5px !important;
     -fx-background-radius: 0 0 5px 5px !important;
+    -fx-border-insets: 0 !important;
 }
 
 /* 禁用分类标题项（如 "已打开的项目"、"全部项目"）的鼠标悬停与焦点高亮蓝框
@@ -271,8 +272,14 @@
     -fx-text-fill: #868a91 !important;
 }
 
+.context-menu .separator {
+    -fx-padding: 0 !important;
+}
+
 .context-menu .separator .line {
-    -fx-border-color: #393b40 !important;
+    -fx-border-color: transparent transparent #393b40 transparent !important;
+    -fx-border-width: 0 0 1px 0 !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
 }
 
 /* 通用下拉按钮 (深色模式) 基础样式 */

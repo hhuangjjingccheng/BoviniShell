@@ -706,6 +706,7 @@ public class TerminalAreaController {
 
         ContextMenu optionsMenu = new ContextMenu();
         CheckMenuItem clearAfterSendItem = new CheckMenuItem("发送后清空");
+        clearAfterSendItem.getStyleClass().addAll("idea-menu-first-item", "idea-menu-last-item");
         clearAfterSendItem.setSelected(true);
         clearAfterSendItem.selectedProperty().addListener((obs, oldVal, newVal) -> {
             clearAfterSend = newVal;

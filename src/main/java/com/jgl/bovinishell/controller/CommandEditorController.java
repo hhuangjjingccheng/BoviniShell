@@ -491,6 +491,7 @@ public class CommandEditorController {
         
         javafx.scene.control.MenuItem shortcutItem = com.jgl.bovinishell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_SHORTCUT), null, null);
         shortcutItem.setDisable(true);
+        shortcutItem.getStyleClass().add("idea-menu-first-item");
         optionsMenuBtn.getItems().add(shortcutItem);
         
         optionsMenuBtn.getItems().add(new javafx.scene.control.SeparatorMenuItem());
@@ -509,6 +510,7 @@ public class CommandEditorController {
             }
             setupOptionsMenu(); // 重新渲染刷新勾选状态
         });
+        crItem.getStyleClass().add("idea-menu-last-item");
         optionsMenuBtn.getItems().add(crItem);
     }
 

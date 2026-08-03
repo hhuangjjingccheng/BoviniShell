@@ -31,13 +31,20 @@ public class MenuUtils {
         menuButton.getItems().clear();
         menuButton.setText(defaultSelected);
         
-        for (String itemText : items) {
+        for (int i = 0; i < items.size(); i++) {
+            String itemText = items.get(i);
             MenuItem menuItem = createCustomMenuItem(itemText, null, () -> {
                 menuButton.setText(itemText);
                 if (onSelect != null) {
                     onSelect.accept(itemText);
                 }
             });
+            if (i == 0) {
+                menuItem.getStyleClass().add("idea-menu-first-item");
+            }
+            if (i == items.size() - 1) {
+                menuItem.getStyleClass().add("idea-menu-last-item");
+            }
             menuButton.getItems().add(menuItem);
         }
     }
