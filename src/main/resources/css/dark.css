@@ -160,6 +160,14 @@
     -fx-padding: 4px 11px !important;
     -fx-background-radius: 0 !important;
     -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 0 -1px 0 !important;
+}
+
+/* Base state for last items to prevent jitter */
+.context-menu .menu-item:last-child,
+.context-menu .menu-item.idea-menu-last-item,
+.context-menu .custom-menu-item.idea-menu-last-item,
+.combo-box-popup .list-view .list-cell:last-child {
     -fx-border-insets: 0 !important;
 }
 
@@ -231,7 +239,6 @@
     -fx-border-color: transparent !important;
     -fx-border-width: 1px !important;    /* 始终保持 1px，防止布局重排 */
     -fx-border-style: solid !important;
-    -fx-border-insets: 0 !important;
 }
 
 .context-menu .menu-item:focused > .label,
