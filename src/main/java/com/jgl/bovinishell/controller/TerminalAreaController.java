@@ -750,8 +750,15 @@ public class TerminalAreaController {
         searchBtn.setOnAction(e -> {
             JediTerminalWidget widget = getActiveTerminalWidget();
             if (widget != null) {
-                searchOverlay.setVisible(true);
-                searchField.requestFocus();
+                boolean show = !searchOverlay.isVisible();
+                searchOverlay.setVisible(show);
+                if (show) {
+                    searchBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 4px; -fx-cursor: hand; -fx-padding: 3; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;");
+                    searchField.requestFocus();
+                } else {
+                    searchBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4px; -fx-cursor: hand; -fx-padding: 3; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;");
+                    widget.clearSearch();
+                }
             }
         });
     }
@@ -760,24 +767,24 @@ public class TerminalAreaController {
         if (searchOverlay == null) return;
         searchField.textProperty().addListener((obs, oldV, newV) -> performSearch());
         try {
-            javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
-            javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
+            javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12);
+            javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12);
             searchMatchCaseBtn.setGraphic(searchMatchCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
             if (searchMatchCaseBtn.isSelected()) {
-                searchMatchCaseBtn.setStyle("-fx-background-color: #0000FF; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
+                searchMatchCaseBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
             } else {
-                searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
+                searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
             }
         } catch (Exception e) {}
 
         searchMatchCaseBtn.selectedProperty().addListener((obs, oldV, newV) -> {
             try {
                 if (newV) {
-                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
-                    searchMatchCaseBtn.setStyle("-fx-background-color: #0000FF; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12));
+                    searchMatchCaseBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
                 } else {
-                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
-                    searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12));
+                    searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
                 }
             } catch (Exception e) {}
             performSearch();
@@ -797,18 +804,19 @@ public class TerminalAreaController {
             }
         });
         try {
-            javafx.scene.Node prevIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
+            javafx.scene.Node prevIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 12);
             searchPrevBtn.setGraphic(prevIcon);
 
-            javafx.scene.Node nextIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
+            javafx.scene.Node nextIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 12);
             nextIcon.setRotate(180);
             searchNextBtn.setGraphic(nextIcon);
 
-            searchCloseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#ffffff", 12.0));
+            searchCloseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#ffffff", 9.0));
         } catch (Exception e) {}
 
         searchCloseBtn.setOnAction(e -> {
             searchOverlay.setVisible(false);
+            searchBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4px; -fx-cursor: hand; -fx-padding: 3; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;");
             JediTerminalWidget widget = getActiveTerminalWidget();
             if (widget != null) {
                 widget.clearSearch();

@@ -1435,11 +1435,29 @@
 
 /* 2. 终端底部浮动命令输入框 (terminalBottomBar, searchOverlay, historyOverlay) 深色模式适配 */
 .terminal-bottom-bar,
-.search-overlay,
+.search-overlay {
+    -fx-min-height: 28px !important;
+    -fx-pref-height: 28px !important;
+    -fx-max-height: 28px !important;
+    -fx-background-color: -fx-dark-bg-card !important;
+    -fx-border-color: -fx-color-border-default !important;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.25), 6, 0, 0, 2) !important;
+}
+
+.terminal-bottom-bar:hover,
+.search-overlay:hover {
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.35), 8, 0, 0, 3) !important;
+}
+
+.terminal-bottom-bar:focused-within,
+.search-overlay:focused-within {
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.35), 6, 0, 0, 2) !important;
+}
+
 .history-overlay {
     -fx-background-color: -fx-dark-bg-card !important;
     -fx-border-color: -fx-color-border-default !important;
-    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.5), 15, 0, 0, 5) !important;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.4), 10, 0, 0, 4) !important;
 }
 
 .history-search-field {

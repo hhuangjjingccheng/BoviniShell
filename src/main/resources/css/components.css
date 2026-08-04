@@ -132,18 +132,34 @@
 
 /* 终端底部浮动工具栏与输入框 (Light Mode) */
 .terminal-bottom-bar,
-.search-overlay,
+.search-overlay {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e5e5ea;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 2);
+}
+
+.terminal-bottom-bar:hover,
+.search-overlay:hover {
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.16), 7, 0, 0, 2);
+}
+
 .history-overlay {
     -fx-background-color: #ffffff;
     -fx-border-color: #e5e5ea;
     -fx-border-width: 1px;
     -fx-border-radius: 6px;
     -fx-background-radius: 6px;
-    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.12), 10, 0, 0, 3);
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 10, 0, 0, 3);
 }
 
 .terminal-bottom-bar,
 .search-overlay {
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
     -fx-padding: 0 10 0 0;
 }
 
