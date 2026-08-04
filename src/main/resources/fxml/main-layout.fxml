@@ -11,7 +11,9 @@
                 <Insets top="4" bottom="0" left="0" right="0"/>
             </padding>
             <fx:include fx:id="topBar" source="top-bar.fxml" />
-            <fx:include fx:id="folderTabBar" source="folder-tab-bar.fxml" />
+            <StackPane style="-fx-padding: 0 37 0 37;">
+                <fx:include fx:id="folderTabBar" source="folder-tab-bar.fxml" />
+            </StackPane>
         </VBox>
     </top>
 
