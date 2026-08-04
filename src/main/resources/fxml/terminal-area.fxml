@@ -39,8 +39,8 @@
                 <ToggleButton fx:id="searchMatchCaseBtn" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
                 
                 <HBox alignment="CENTER" spacing="0">
-                    <Button fx:id="searchPrevBtn" text="↑" styleClass="icon-button" style="-fx-background-color: transparent; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
-                    <Button fx:id="searchNextBtn" text="↓" styleClass="icon-button" style="-fx-background-color: transparent; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
+                    <Button fx:id="searchPrevBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
+                    <Button fx:id="searchNextBtn" styleClass="icon-button" style="-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;" />
                     <Button fx:id="searchCloseBtn" styleClass="custom-tab-close-btn" />
                 </HBox>
             </HBox>

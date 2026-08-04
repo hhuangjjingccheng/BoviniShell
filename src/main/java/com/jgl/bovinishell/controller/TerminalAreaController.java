@@ -653,8 +653,8 @@ public class TerminalAreaController {
         
         try {
             reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS, 16));
-            searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#666666", 16));
-            Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#666666", 16);
+            searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#ffffff", 16));
+            Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
             toggleBottomBarBtn.setGraphic(arrowUp);
         } catch (Exception e) {
             log.warn("Failed to load icons for bottom bar", e);
@@ -737,7 +737,7 @@ public class TerminalAreaController {
             if ("CommandEditor".equals(e.getToolWindowId())) {
                 javafx.application.Platform.runLater(() -> {
                     try {
-                        javafx.scene.Node arrow = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#666666", 16);
+                        javafx.scene.Node arrow = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
                         if (e.isVisible()) {
                             arrow.setRotate(180);
                         }
@@ -760,7 +760,7 @@ public class TerminalAreaController {
         if (searchOverlay == null) return;
         searchField.textProperty().addListener((obs, oldV, newV) -> performSearch());
         try {
-            javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16);
+            javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
             javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16);
             searchMatchCaseBtn.setGraphic(searchMatchCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
             if (searchMatchCaseBtn.isSelected()) {
@@ -776,7 +776,7 @@ public class TerminalAreaController {
                     searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
                     searchMatchCaseBtn.setStyle("-fx-background-color: #0000FF; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
                 } else {
-                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#666666", 16));
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 16));
                     searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4; -fx-cursor: hand; -fx-padding: 4; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center;");
                 }
             } catch (Exception e) {}
@@ -797,7 +797,14 @@ public class TerminalAreaController {
             }
         });
         try {
-            searchCloseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#999999", 12.0));
+            javafx.scene.Node prevIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
+            searchPrevBtn.setGraphic(prevIcon);
+
+            javafx.scene.Node nextIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
+            nextIcon.setRotate(180);
+            searchNextBtn.setGraphic(nextIcon);
+
+            searchCloseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), "#ffffff", 12.0));
         } catch (Exception e) {}
 
         searchCloseBtn.setOnAction(e -> {
