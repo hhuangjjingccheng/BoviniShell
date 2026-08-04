@@ -218,6 +218,45 @@ public class JediTerminalWidget extends StackPane {
                 return "";
             }
         });
+
+        // ── AI 右键菜单 ──────────────────────────────────────────────────────────
+        javafx.scene.control.ContextMenu aiContextMenu = new javafx.scene.control.ContextMenu();
+
+        javafx.scene.control.MenuItem explainItem = new javafx.scene.control.MenuItem("✦ 用 AI 解释选中内容");
+        explainItem.setStyle("-fx-font-size: 13px;");
+        explainItem.setOnAction(e -> {
+            String selected = getSelectedText();
+            if (selected != null && !selected.trim().isEmpty()) {
+                if (com.jgl.bovinishell.controller.MainController.getInstance() != null) {
+                    com.jgl.bovinishell.controller.MainController.getInstance().ensureAiChatSidebarVisible();
+                }
+                com.jgl.bovinishell.core.EventBusManager.post(
+                    new com.jgl.bovinishell.core.event.AiExplainEvent(selected));
+            }
+        });
+
+        javafx.scene.control.MenuItem screenItem = new javafx.scene.control.MenuItem("✦ 用 AI 分析当前屏幕输出");
+        screenItem.setStyle("-fx-font-size: 13px;");
+        screenItem.setOnAction(e -> {
+            String screenText = getVisibleText();
+            if (screenText != null && !screenText.trim().isEmpty()) {
+                if (com.jgl.bovinishell.controller.MainController.getInstance() != null) {
+                    com.jgl.bovinishell.controller.MainController.getInstance().ensureAiChatSidebarVisible();
+                }
+                com.jgl.bovinishell.core.EventBusManager.post(
+                    new com.jgl.bovinishell.core.event.AiExplainEvent(screenText));
+            }
+        });
+
+        aiContextMenu.getItems().addAll(
+            explainItem,
+            new javafx.scene.control.SeparatorMenuItem(),
+            screenItem
+        );
+        this.setOnContextMenuRequested(event -> {
+            aiContextMenu.show(this, event.getScreenX(), event.getScreenY());
+            event.consume();
+        });
     }
 
     /**
@@ -242,6 +281,65 @@ public class JediTerminalWidget extends StackPane {
                 jediTermWidget.repaint();
             }
         });
+    }
+
+    /**
+     * 获取终端当前选中的文本。
+     * 通过反射调用 JediTerm TerminalPanel 的 getSelection() 方法。
+     * @return 选中的文本，若无选中则返回 null
+     */
+    public String getSelectedText() {
+        if (jediTermWidget == null) return null;
+        try {
+            com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
+            if (panel == null) return null;
+            // JediTerm TerminalPanel 提供 getSelection 方法
+            java.lang.reflect.Method m = panel.getClass().getMethod("getSelectedText");
+            Object result = m.invoke(panel);
+            if (result != null) return result.toString();
+        } catch (NoSuchMethodException e) {
+            // 尝试通过 getSelection() + TerminalSelection
+            try {
+                com.jediterm.terminal.ui.TerminalPanel panel = jediTermWidget.getTerminalPanel();
+                java.lang.reflect.Method m2 = panel.getClass().getMethod("getSelection");
+                Object sel = m2.invoke(panel);
+                if (sel != null) {
+                    // TerminalSelection.makeString(TerminalTextBuffer)
+                    java.lang.reflect.Method toStr = sel.getClass().getMethod("makeString", jediTermWidget.getTerminalTextBuffer().getClass());
+                    return (String) toStr.invoke(sel, jediTermWidget.getTerminalTextBuffer());
+                }
+            } catch (Exception ex) {
+                log.debug("Could not get selected text via reflection", ex);
+            }
+        } catch (Exception e) {
+            log.debug("Could not get selected text", e);
+        }
+        return null;
+    }
+
+    /**
+     * 获取终端当前屏幕可见的全部文本内容（最近数行）。
+     * @return 可见区域的文本，最多 50 行
+     */
+    public String getVisibleText() {
+        if (jediTermWidget == null) return null;
+        try {
+            com.jediterm.terminal.model.TerminalTextBuffer buffer = jediTermWidget.getTerminalTextBuffer();
+            if (buffer == null) return null;
+            int height = buffer.getHeight();
+            int start = Math.max(0, height - 50);
+            StringBuilder sb = new StringBuilder();
+            for (int i = start; i < height; i++) {
+                String line = buffer.getLine(i).getText();
+                if (line != null) {
+                    sb.append(line.stripTrailing()).append("\n");
+                }
+            }
+            return sb.toString().trim();
+        } catch (Exception e) {
+            log.debug("Could not get visible text from terminal", e);
+            return null;
+        }
     }
 
     private boolean checkDarkTheme() {

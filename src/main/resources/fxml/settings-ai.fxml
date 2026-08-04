@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="20.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsAiController">
+    <padding>
+        <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+    </padding>
+
+    <Label style="-fx-font-size: 14px; -fx-font-weight: bold;" text="%settings.tree.ai" />
+    <Label style="-fx-text-fill: #8c8c8c; -fx-wrap-text: true;" text="Configure your AI Provider and API Key to enable AI features like Natural Language to Command (NL2Cmd) and intelligent error explanations." />
+
+    <GridPane hgap="15.0" vgap="15.0">
+        <columnConstraints>
+            <ColumnConstraints minWidth="120.0" prefWidth="120.0" halignment="RIGHT" />
+            <ColumnConstraints hgrow="ALWAYS" minWidth="200.0" />
+        </columnConstraints>
+        
+        <Label text="%settings.ai.provider" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+        <ComboBox fx:id="providerComboBox" prefWidth="250.0" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+        
+        <Label text="%settings.ai.base_url" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+        <TextField fx:id="baseUrlField" prefWidth="400.0" promptText="https://api.openai.com/v1" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+        
+        <Label text="%settings.ai.api_key" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+        <PasswordField fx:id="apiKeyField" prefWidth="400.0" promptText="sk-..." GridPane.columnIndex="1" GridPane.rowIndex="2" />
+        
+        <Label text="%settings.ai.model" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+        <TextField fx:id="modelNameField" prefWidth="250.0" promptText="gpt-4o-mini" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+    </GridPane>
+
+</VBox>

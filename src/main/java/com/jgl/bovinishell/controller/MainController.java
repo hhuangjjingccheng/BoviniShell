@@ -60,8 +60,45 @@ public class MainController {
     @FXML private SplitPane horizontalSplitPane;
     @FXML private SplitPane mainSplitPane;
 
+    @FXML private StackPane aiCommandPaletteContainer;
+    @FXML private AiCommandPaletteController aiCommandPaletteController;
+
     private ToggleGroup sidebarToggleGroup;
     private ToolWindowManager toolWindowManager;
+
+    public void toggleAiChatSidebar() {
+        if (toolWindowManager.isVisible("AiChatSidebar")) {
+            toolWindowManager.hideToolWindow("AiChatSidebar");
+        } else {
+            // 收起同侧其他窗口（保持同一时间只有一个右侧面板展开）
+            toolWindowManager.hideToolWindow("Notification");
+            toolWindowManager.hideToolWindow("SystemInfo");
+            toolWindowManager.showToolWindow("AiChatSidebar");
+        }
+    }
+
+    /** 确保 AI 侧边栏处于展开状态（若已展开则不重复切换）。 */
+    public void ensureAiChatSidebarVisible() {
+        if (!toolWindowManager.isVisible("AiChatSidebar")) {
+            toolWindowManager.hideToolWindow("Notification");
+            toolWindowManager.hideToolWindow("SystemInfo");
+            toolWindowManager.showToolWindow("AiChatSidebar");
+        }
+    }
+
+    public void toggleAiCommandPalette() {
+        if (aiCommandPaletteContainer != null && aiCommandPaletteController != null) {
+            if (aiCommandPaletteContainer.isVisible()) {
+                aiCommandPaletteContainer.setVisible(false);
+                aiCommandPaletteContainer.setManaged(false);
+                aiCommandPaletteController.hidePalette();
+            } else {
+                aiCommandPaletteContainer.setVisible(true);
+                aiCommandPaletteContainer.setManaged(true);
+                aiCommandPaletteController.showPalette();
+            }
+        }
+    }
 
     public ToggleGroup getSidebarToggleGroup() {
         return sidebarToggleGroup;
@@ -91,6 +128,7 @@ public class MainController {
         toolWindowManager.registerToolWindow(new SystemInfoToolWindowFactory());
         toolWindowManager.registerToolWindow(new CommandEditorToolWindowFactory());
         toolWindowManager.registerToolWindow(new com.jgl.bovinishell.ui.SftpToolWindowFactory());
+        toolWindowManager.registerToolWindow(new com.jgl.bovinishell.ui.AiChatSidebarToolWindowFactory());
 
         if (topBarController != null) topBarController.init(this);
         if (folderTabBarController != null) folderTabBarController.init(this);

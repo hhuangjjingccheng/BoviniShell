@@ -23,6 +23,7 @@ import javafx.geometry.Pos;
 public class FarRightBarController {
     private static final Logger log = LoggerFactory.getLogger(FarRightBarController.class);
     
+    @FXML private ToggleButton aiChatBtn;
     @FXML private ToggleButton keyManagerBtn;
     @FXML private ToggleButton noticeBtn;
     @FXML private ToggleButton systemInfoBtn;
@@ -39,6 +40,23 @@ public class FarRightBarController {
         final String TRANSPARENT_BTN_STYLE = "-fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
         final String HOVER_BTN_STYLE = "-fx-background-color: -fx-bg-hover; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
         final String PRESSED_BTN_STYLE = "-fx-background-color: -fx-bg-pressed; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
+        if (aiChatBtn != null) {
+            com.jgl.bovinishell.ui.icon.SvgIconData aiIconData = SvgUtils.parseSvg("/icon/ai-chat.svg");
+            Node aiIcon = SvgUtils.createSvgIconNode(aiIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            aiChatBtn.setStyle(TRANSPARENT_BTN_STYLE);
+            aiChatBtn.setGraphic(aiIcon);
+            aiChatBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            aiChatBtn.setMinSize(30, 30);
+            aiChatBtn.setPrefSize(30, 30);
+            aiChatBtn.setMaxSize(30, 30);
+            aiChatBtn.setToggleGroup(mainController.getSidebarToggleGroup());
+            aiChatBtn.setOnMouseEntered(e -> aiChatBtn.setStyle(HOVER_BTN_STYLE));
+            aiChatBtn.setOnMouseExited(e -> aiChatBtn.setStyle(aiChatBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
+            aiChatBtn.selectedProperty().addListener((obs, old, selected) -> {
+                if (!aiChatBtn.isHover()) aiChatBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
+            });
+            TooltipUtils.setupSidebarTooltip(aiChatBtn, aiChatBtn.getTooltip(), Pos.CENTER_LEFT);
+        }
         if (keyManagerBtn != null) {
             SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
             Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
@@ -96,6 +114,13 @@ public class FarRightBarController {
                 if (!systemInfoBtn.isHover()) systemInfoBtn.setStyle(selected ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
             });
             TooltipUtils.setupSidebarTooltip(systemInfoBtn, systemInfoBtn.getTooltip(), Pos.CENTER_LEFT);
+        }
+    }
+
+    @FXML
+    protected void openAiChat() {
+        if (MainController.getInstance() != null) {
+            MainController.getInstance().toggleAiChatSidebar();
         }
     }
 

@@ -29,6 +29,7 @@
    - [6.3 极简全局滚动条规范 (Minimalist Global Scrollbar)](#63-极简全局滚动条规范-minimalist-global-scrollbar)
    - [6.4 macOS 原生外观融合与无缝主题热切换](#64-macos-原生外观融合与无缝主题热切换)
 7. [构建、打包与部署规范 (Build & Distribution Specifications)](#7-构建打包与部署规范)
+8. [AI 助手与智能化运维 (AI Assistant & Intelligent Operations)](#8-ai-助手与智能化运维-ai-assistant--intelligent-operations)
 
 ---
 
@@ -254,6 +255,26 @@ java -jar target/BoviniShell-2.2.0-RELEASE.jar
 应用运行时数据与配置文件均妥善存储于用户 Home 目录下：
 - **macOS / Linux**: `~/.bovinishell/`
 - **Windows**: `C:\Users\<User>\.bovinishell\`
+
+---
+
+## 8. AI 助手与智能化运维 (AI Assistant & Intelligent Operations)
+
+BoviniShell 深度集成了智能化大模型能力（BYOK, Bring Your Own Key），提供上下文感知的自然语言运维助手，极大降低了 Linux 运维门槛并提高了排障效率。
+
+### 8.1 智能命令生成 (NL2Cmd)
+- **快捷唤醒**: 在任何终端页面按下全局快捷键 `Ctrl+K`，即可呼出悬浮的 AI 命令调色板（Command Palette）。
+- **自然语言转命令**: 输入你想要执行的操作（如“查找当前目录下大于 100M 的日志文件”），AI 会自动生成精准的 Bash 命令。
+- **一键注入终端**: 按下 Enter 键，生成的命令将安全、无缝地自动注入到当前活跃的 SSH 终端中，无需繁琐的复制粘贴。
+
+### 8.2 上下文感知 AI 侧边栏 (Context-Aware AI Sidebar)
+- **纯黑沉浸式 UI**: 点击最右侧工具栏的 `✦` (AI) 图标，即可平滑展开 AI 助手侧边栏。侧边栏采用了与全局通知/系统信息面板完全一致的极简卡片风格（`notification-panel`），并自动应用抗抖动布局引擎，无缝融合系统主题。
+- **多轮流式对话**: 基于 Server-Sent Events (SSE) 协议实现的流式响应输出，支持多轮对话上下文交互。底层复用 `DefaultLLMClient` 以非阻塞的方式进行网络通信。
+
+### 8.3 终端右键智能诊断 (Terminal Context Diagnosis)
+- **划词解释**: 在终端中选中文本（如报错堆栈），右键点击选择「✦ 用 AI 解释选中内容」。
+- **全屏分析**: 右键点击终端空白处，选择「✦ 用 AI 分析当前屏幕输出」，自动读取缓冲区最近的内容。
+- **事件总线联动**: 这类诊断操作会通过底层事件驱动架构发出 `AiExplainEvent`，系统将自动唤起 AI 侧边栏，并将上下文传递给模型进行根因分析与修复建议的输出。
 
 ---
 *BoviniShell 开发团队 架构委员会 保留所有权利。*

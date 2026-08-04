@@ -10,12 +10,11 @@ public interface I18nKeys {
     String CMDEDITOR_ADD_COMMAND_TITLE = "cmdeditor.add_command_title";
     String CMDEDITOR_ADD_CR = "cmdeditor.add_cr";
     String CMDEDITOR_ALL_SESSIONS = "cmdeditor.all_sessions";
-    String CMDEDITOR_FOLDER_SESSIONS = "cmdeditor.folder_sessions";
-
     String CMDEDITOR_CLEAR_AFTER_SEND = "cmdeditor.clear_after_send";
     String CMDEDITOR_CURRENT_SESSION = "cmdeditor.current_session";
     String CMDEDITOR_DEFAULT_CATEGORY = "cmdeditor.default_category";
     String CMDEDITOR_DELETE = "cmdeditor.delete";
+    String CMDEDITOR_FOLDER_SESSIONS = "cmdeditor.folder.sessions";
     String CMDEDITOR_MINIMIZE = "cmdeditor.minimize";
     String CMDEDITOR_NEW_CATEGORY = "cmdeditor.new_category";
     String CMDEDITOR_NEW_FOLDER = "cmdeditor.new_folder";
@@ -50,7 +49,7 @@ public interface I18nKeys {
     String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
     String EXCEPTION_STACKTRACE_TITLE = "exception.stacktrace.title";
     String EXPLORER_MENU_CONNECT = "explorer.menu.connect";
-    String EXPLORER_MENU_CONNECT_ALL = "explorer.menu.connectAll";
+    String EXPLORER_MENU_CONNECT_ALL = "explorer.menu.connect_all";
     String EXPLORER_MENU_EDIT = "explorer.menu.edit";
     String EXPLORER_MENU_RENAME = "explorer.menu.rename";
     String INDEX_DIALOG_AUTH_PASSWORD = "index.dialog.auth.password";
@@ -107,10 +106,12 @@ public interface I18nKeys {
     String INDEX_TAB_TOOLTIP_PROJECT = "index.tab.tooltip.project";
     String INDEX_WELCOME_DESC = "index.welcome.desc";
     String INDEX_WELCOME_TITLE = "index.welcome.title";
+    String KEYMANAGER_BTN_ADD = "keymanager.btn.add";
     String KEYMANAGER_BTN_CLOSE = "keymanager.btn.close";
     String KEYMANAGER_BTN_COPY_PUB = "keymanager.btn.copy_pub";
+    String KEYMANAGER_BTN_EXPORT = "keymanager.btn.export";
     String KEYMANAGER_BTN_GENERATE = "keymanager.btn.generate";
-    String KEYMANAGER_BTN_IMPORT = "keymanager.btn.add";
+    String KEYMANAGER_BTN_IMPORT = "keymanager.btn.import";
     String KEYMANAGER_BTN_REMOVE = "keymanager.btn.remove";
     String KEYMANAGER_COL_NAME = "keymanager.col.name";
     String KEYMANAGER_COL_PATH = "keymanager.col.path";
@@ -133,8 +134,8 @@ public interface I18nKeys {
     String KEYMANAGER_SEARCH = "keymanager.search";
     String KEYMANAGER_TITLE = "keymanager.title";
     String LANG_DIALOG_LABEL = "lang.dialog.label";
-    String LANG_DIALOG_THEME_LABEL = "lang.dialog.theme_label";
     String LANG_DIALOG_OK = "lang.dialog.ok";
+    String LANG_DIALOG_THEME_LABEL = "lang.dialog.theme_label";
     String LANG_DIALOG_TITLE = "lang.dialog.title";
     String LANG_DIALOG_WELCOME = "lang.dialog.welcome";
     String MAIN_OPTIMIZE_UI = "main.optimize_ui";
@@ -148,6 +149,10 @@ public interface I18nKeys {
     String SEARCH_PROMPT = "search.prompt";
     String SEARCH_TEST = "search.test";
     String SEARCH_TEST2 = "search.test2";
+    String SETTINGS_AI_API_KEY = "settings.ai.api_key";
+    String SETTINGS_AI_BASE_URL = "settings.ai.base_url";
+    String SETTINGS_AI_MODEL = "settings.ai.model";
+    String SETTINGS_AI_PROVIDER = "settings.ai.provider";
     String SETTINGS_DIALOG_APPLY = "settings.dialog.apply";
     String SETTINGS_DIALOG_CANCEL = "settings.dialog.cancel";
     String SETTINGS_DIALOG_OK = "settings.dialog.ok";
@@ -165,10 +170,11 @@ public interface I18nKeys {
     String SETTINGS_PLUGINS_VENDOR = "settings.plugins.vendor";
     String SETTINGS_PLUGINS_VERSION = "settings.plugins.version";
     String SETTINGS_SEARCH_PROMPT = "settings.search.prompt";
-    String SETTINGS_THEMES_LIGHT = "settings.themes.light";
     String SETTINGS_THEMES_DARK = "settings.themes.dark";
+    String SETTINGS_THEMES_LIGHT = "settings.themes.light";
     String SETTINGS_THEMES_SELECT = "settings.themes.select";
     String SETTINGS_THEMES_SYNC_OS = "settings.themes.sync_os";
+    String SETTINGS_TREE_AI = "settings.tree.ai";
     String SETTINGS_TREE_APPEARANCE = "settings.tree.appearance";
     String SETTINGS_TREE_APPEARANCEBEHAVIOR = "settings.tree.appearanceBehavior";
     String SETTINGS_TREE_EDITOR = "settings.tree.editor";
@@ -237,29 +243,28 @@ public interface I18nKeys {
     String SYSINFO_ALERT_KILL_CONTENT_PID = "sysinfo.alert.kill.content.pid";
     String SYSINFO_ALERT_KILL_HEADER = "sysinfo.alert.kill.header";
     String SYSINFO_ALERT_KILL_TITLE = "sysinfo.alert.kill.title";
+    String SYSINFO_AVAILABLE = "sysinfo.available";
     String SYSINFO_COMMAND = "sysinfo.command";
     String SYSINFO_COPY = "sysinfo.copy";
     String SYSINFO_DAYS = "sysinfo.days";
     String SYSINFO_DISK = "sysinfo.disk";
     String SYSINFO_DOWN = "sysinfo.down";
+    String SYSINFO_FILESYSTEM = "sysinfo.filesystem";
     String SYSINFO_HOURS = "sysinfo.hours";
     String SYSINFO_LOAD = "sysinfo.load";
     String SYSINFO_LOCALHOST = "sysinfo.localhost";
     String SYSINFO_MEMORY = "sysinfo.memory";
     String SYSINFO_MENU_KILL_PROCESS = "sysinfo.menu.kill_process";
     String SYSINFO_MINUTES = "sysinfo.minutes";
+    String SYSINFO_MOUNTED_ON = "sysinfo.mounted_on";
     String SYSINFO_SWAP = "sysinfo.swap";
     String SYSINFO_SYNC_STATUS = "sysinfo.sync_status";
     String SYSINFO_SYSTEM = "sysinfo.system";
     String SYSINFO_TITLE = "sysinfo.title";
+    String SYSINFO_TOTAL_SIZE = "sysinfo.total_size";
     String SYSINFO_UP = "sysinfo.up";
     String SYSINFO_UPTIME = "sysinfo.uptime";
-    // Disk info
-    String SYSINFO_FILESYSTEM = "sysinfo.filesystem";
-    String SYSINFO_MOUNTED_ON = "sysinfo.mounted_on";
-    String SYSINFO_TOTAL_SIZE = "sysinfo.total_size";
     String SYSINFO_USED = "sysinfo.used";
-    String SYSINFO_AVAILABLE = "sysinfo.available";
     String TERMINAL_WRITE_ERROR_CONTENT = "terminal.write_error.content";
     String TERMINAL_WRITE_ERROR_TITLE = "terminal.write_error.title";
     String TOPBAR_ALL_PROJECTS = "topbar.all_projects";
@@ -269,3 +274,4 @@ public interface I18nKeys {
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
 }
+

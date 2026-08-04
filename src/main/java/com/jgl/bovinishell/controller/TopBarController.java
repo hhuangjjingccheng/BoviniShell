@@ -83,6 +83,11 @@ public class TopBarController {
                     topBarIconColumn.setStyle(TRANSPARENT_STYLE);
                 }
             });
+            topBarIconColumn.setOnMouseClicked(e -> {
+                if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && mainController != null) {
+                    mainController.toggleAiCommandPalette();
+                }
+            });
 
             Tooltip aiTooltip = new Tooltip("Ai开发中。。。");
             Tooltip.install(topBarIconColumn, aiTooltip);

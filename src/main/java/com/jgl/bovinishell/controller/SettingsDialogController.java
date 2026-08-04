@@ -71,8 +71,9 @@ public class SettingsDialogController {
 
         TreeItem<String> editorItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR));
         TreeItem<String> pluginsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
+        TreeItem<String> aiItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI));
 
-        rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem);
+        rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem);
         menuTree.setRoot(rootItem);
 
         // 如有需要自定义 TreeCell 样式（默认使用基础字符串显示）
@@ -127,6 +128,8 @@ public class SettingsDialogController {
             fxmlFile = "/fxml/settings-general.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS).equals(itemName)) {
             fxmlFile = "/fxml/settings-plugins.fxml";
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
+            fxmlFile = "/fxml/settings-ai.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
                    I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {
             // IDEA 通常显示概览页，但目前我们可以先清空或显示占位符
@@ -157,6 +160,8 @@ public class SettingsDialogController {
                     ((SettingsThemesController) controller).init();
                 } else if (controller instanceof SettingsPluginsController) {
                     ((SettingsPluginsController) controller).init();
+                } else if (controller instanceof SettingsAiController) {
+                    ((SettingsAiController) controller).init();
                 }
                 
                 if (controller instanceof ISettingsPage) {

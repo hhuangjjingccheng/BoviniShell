@@ -9,6 +9,13 @@
     <padding>
         <Insets top="5" bottom="0"/>
     </padding>
+    <!-- AI 助手图标 -->
+    <ToggleButton fx:id="aiChatBtn" styleClass="sidebar-btn far-right-btn" onAction="#openAiChat">
+        <tooltip>
+            <Tooltip text="AI 助手"/>
+        </tooltip>
+    </ToggleButton>
+
     <!-- 通知图标 -->
     <ToggleButton fx:id="noticeBtn" styleClass="sidebar-btn far-right-btn" onAction="#openNotice">
         <tooltip>

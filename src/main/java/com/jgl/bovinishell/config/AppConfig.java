@@ -142,4 +142,43 @@ public class AppConfig {
     public void setCommandCategories(List<CommandCategory> commandCategories) {
         CommandManager.saveCategories(commandCategories);
     }
+
+    // ==================== AI 相关的配置 ====================
+
+    private String aiProvider = "OpenAI"; // 默认使用 OpenAI 或兼容其接口的服务
+    private String apiBaseUrl = "https://api.openai.com/v1";
+    private String apiKey = "";
+    private String modelName = "gpt-4o-mini";
+
+    public String getAiProvider() {
+        return aiProvider;
+    }
+
+    public void setAiProvider(String aiProvider) {
+        this.aiProvider = aiProvider;
+    }
+
+    public String getApiBaseUrl() {
+        return apiBaseUrl;
+    }
+
+    public void setApiBaseUrl(String apiBaseUrl) {
+        this.apiBaseUrl = apiBaseUrl;
+    }
+
+    public String getApiKey() {
+        return apiKey;
+    }
+
+    public void setApiKey(String apiKey) {
+        this.apiKey = apiKey;
+    }
+
+    public String getModelName() {
+        return modelName;
+    }
+
+    public void setModelName(String modelName) {
+        this.modelName = modelName;
+    }
 }

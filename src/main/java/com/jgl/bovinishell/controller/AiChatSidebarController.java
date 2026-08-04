@@ -1,0 +1,254 @@
+package com.jgl.bovinishell.controller;
+
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.ai.DefaultLLMClient;
+import com.jgl.bovinishell.core.ai.LLMClient;
+import com.jgl.bovinishell.core.event.AiExplainEvent;
+import javafx.application.Platform;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * AI 对话侧边栏控制器。
+ * 提供多轮对话能力，支持用户直接发送文本或接收来自终端的"AI 解释"事件。
+ */
+public class AiChatSidebarController {
+    private static final Logger log = LoggerFactory.getLogger(AiChatSidebarController.class);
+
+    @FXML private VBox rootVBox;
+    @FXML private ScrollPane chatScrollPane;
+    @FXML private VBox messageContainer;
+    @FXML private VBox welcomeHint;
+    @FXML private HBox thinkingBar;
+    @FXML private Label thinkingLabel;
+    @FXML private TextArea inputArea;
+
+    private LLMClient llmClient;
+    /** 保存多轮对话的消息历史（role + content），用于 system prompt 拼接 */
+    private final java.util.List<String[]> conversationHistory = new java.util.ArrayList<>();
+
+    // ── 样式常量 ─────────────────────────────────────────────────────────────
+    /** 用户气泡：蓝色背景（对应品牌色），与现有通知/系统信息面板的蓝色按钮一致 */
+    private static final String USER_BUBBLE_STYLE =
+            "-fx-background-color: #0000FF; -fx-background-radius: 10 10 2 10; " +
+            "-fx-padding: 8 12 8 12;";
+    private static final String USER_TEXT_STYLE =
+            "-fx-text-fill: white; -fx-font-size: 13px; -fx-wrap-text: true;";
+    /** AI 气泡：使用 notification-item 卡片背景色（透明 + 边框），融入纯黑卡片风格 */
+    private static final String AI_BUBBLE_STYLE =
+            "-fx-background-color: transparent; -fx-background-radius: 6; " +
+            "-fx-border-color: -fx-color-border-default; " +
+            "-fx-border-radius: 6; -fx-border-width: 1; -fx-padding: 8 12 8 12;";
+    private static final String AI_TEXT_STYLE =
+            "-fx-text-fill: -fx-color-text-default; -fx-font-size: 13px; -fx-wrap-text: true;";
+    private static final String AI_NAME_STYLE =
+            "-fx-text-fill: -fx-color-text-muted; -fx-font-size: 11px; -fx-font-weight: bold;";
+
+    @FXML
+    public void initialize() {
+        llmClient = new DefaultLLMClient();
+
+        // 监听来自终端右键菜单的 "AI 解释" 事件
+        EventBusManager.subscribe(AiExplainEvent.class, this::onExplainRequest);
+
+        // Enter 发送，Shift+Enter 换行
+        inputArea.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER && !event.isShiftDown()) {
+                event.consume();
+                onSendMessage();
+            }
+        });
+    }
+
+    /**
+     * 初始化方法，由 MainController 或 ToolWindowFactory 调用。
+     */
+    public void init() {
+        // 暂无需要额外初始化的内容
+    }
+
+    // ── 事件处理 ──────────────────────────────────────────────────────────────
+
+    @FXML
+    public void onSendMessage() {
+        String text = inputArea.getText().trim();
+        if (text.isEmpty()) return;
+        inputArea.clear();
+        sendMessage(text);
+    }
+
+    @FXML
+    public void onClearChat() {
+        conversationHistory.clear();
+        messageContainer.getChildren().clear();
+        messageContainer.getChildren().add(welcomeHint);
+        welcomeHint.setVisible(true);
+        welcomeHint.setManaged(true);
+    }
+
+    /**
+     * 接收来自终端的 "解释" 事件（通过 EventBus 触发）。
+     */
+    private void onExplainRequest(AiExplainEvent event) {
+        Platform.runLater(() -> {
+            String prompt = "请帮我解释以下终端输出或报错内容，给出原因分析和修复建议：\n\n```\n" + event.getText() + "\n```";
+            inputArea.clear();
+            sendMessage(prompt);
+        });
+    }
+
+    /**
+     * 核心发送方法：追加用户消息气泡 → 调用 LLM → 流式追加 AI 回复。
+     */
+    private void sendMessage(String userText) {
+        // 隐藏欢迎提示
+        welcomeHint.setVisible(false);
+        welcomeHint.setManaged(false);
+
+        // 添加用户气泡
+        appendUserBubble(userText);
+
+        // 构建历史 + 当前消息的完整 Prompt
+        conversationHistory.add(new String[]{"user", userText});
+        String fullPrompt = buildPromptWithHistory();
+
+        // 显示思考中状态
+        setThinking(true);
+
+        // 创建 AI 回复气泡 (流式填充)
+        Label aiTextLabel = createAiTextLabel("");
+        VBox aiBubble = createAiBubble(aiTextLabel);
+        VBox aiRow = createAiRow(aiBubble);
+        Platform.runLater(() -> messageContainer.getChildren().add(aiRow));
+
+        // 用于流式追加文本
+        final StringBuilder aiReply = new StringBuilder();
+
+        llmClient.streamChat(fullPrompt,
+                chunk -> Platform.runLater(() -> {
+                    aiReply.append(chunk);
+                    aiTextLabel.setText(aiReply.toString());
+                    scrollToBottom();
+                }),
+                error -> Platform.runLater(() -> {
+                    setThinking(false);
+                    String errText = "⚠️ 请求失败：" + error.getMessage();
+                    aiTextLabel.setText(errText);
+                    log.error("AI sidebar error", error);
+                }),
+                () -> Platform.runLater(() -> {
+                    setThinking(false);
+                    // 将 AI 回复加入历史
+                    conversationHistory.add(new String[]{"assistant", aiReply.toString()});
+                    scrollToBottom();
+                })
+        );
+    }
+
+    // ── 构建 Prompt ──────────────────────────────────────────────────────────
+
+    /**
+     * 将历史对话（最多保留最近 10 轮）拼接成单个 prompt 字符串传给 LLM。
+     * 注意：DefaultLLMClient 本身只接受单个 prompt，此处通过文本拼接模拟多轮上下文。
+     */
+    private String buildPromptWithHistory() {
+        if (conversationHistory.size() <= 1) {
+            // 只有当前这条消息，直接返回
+            return conversationHistory.get(conversationHistory.size() - 1)[1];
+        }
+        // 截取最近 10 轮对话
+        int start = Math.max(0, conversationHistory.size() - 10);
+        StringBuilder sb = new StringBuilder();
+        sb.append("以下是我们的对话历史，请在此基础上继续回答：\n\n");
+        for (int i = start; i < conversationHistory.size() - 1; i++) {
+            String[] entry = conversationHistory.get(i);
+            String role = "user".equals(entry[0]) ? "用户" : "AI";
+            sb.append(role).append(": ").append(entry[1]).append("\n\n");
+        }
+        // 最后一条是当前问题
+        sb.append("用户: ").append(conversationHistory.get(conversationHistory.size() - 1)[1]);
+        return sb.toString();
+    }
+
+    // ── UI 构建辅助 ────────────────────────────────────────────────────────────
+
+    private void appendUserBubble(String text) {
+        Label textLabel = new Label(text);
+        textLabel.setStyle(USER_TEXT_STYLE);
+        textLabel.setWrapText(true);
+        textLabel.setMaxWidth(Double.MAX_VALUE);
+
+        VBox bubble = new VBox(textLabel);
+        bubble.setStyle(USER_BUBBLE_STYLE);
+        bubble.setMaxWidth(230.0);
+
+        HBox row = new HBox(bubble);
+        row.setAlignment(Pos.CENTER_RIGHT);
+        row.setMaxWidth(Double.MAX_VALUE);
+
+        Platform.runLater(() -> {
+            messageContainer.getChildren().add(row);
+            scrollToBottom();
+        });
+    }
+
+    private VBox createAiBubble(Label textLabel) {
+        VBox bubble = new VBox(textLabel);
+        bubble.setStyle(AI_BUBBLE_STYLE);
+        bubble.setMaxWidth(240.0);
+        return bubble;
+    }
+
+    private Label createAiTextLabel(String text) {
+        Label label = new Label(text);
+        label.setStyle(AI_TEXT_STYLE);
+        label.setWrapText(true);
+        label.setMaxWidth(Double.MAX_VALUE);
+        return label;
+    }
+
+    private VBox createAiRow(Node bubble) {
+        Label nameLabel = new Label("✦ AI 助手");
+        nameLabel.setStyle(AI_NAME_STYLE);
+
+        VBox col = new VBox(2.0, nameLabel, bubble);
+        col.setMaxWidth(Double.MAX_VALUE);
+
+        HBox row = new HBox(col);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setMaxWidth(Double.MAX_VALUE);
+        HBox.setMargin(col, new Insets(0, 0, 0, 0));
+        return col;
+    }
+
+    private void setThinking(boolean thinking) {
+        thinkingBar.setVisible(thinking);
+        thinkingBar.setManaged(thinking);
+    }
+
+    private void scrollToBottom() {
+        chatScrollPane.layout();
+        chatScrollPane.setVvalue(1.0);
+    }
+
+    // ── 外部调用接口 ──────────────────────────────────────────────────────────
+
+    /**
+     * 外部调用：向侧边栏发送一段文本（例如终端选中的报错内容）并触发解释。
+     */
+    public void explainText(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        String prompt = "请帮我解释以下终端输出或报错内容，给出原因分析和修复建议：\n\n```\n" + text.trim() + "\n```";
+        sendMessage(prompt);
+    }
+}

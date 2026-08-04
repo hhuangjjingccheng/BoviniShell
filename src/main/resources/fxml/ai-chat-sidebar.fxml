@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!--
+    AI 对话侧边栏。
+    styleClass="notification-panel" 使其与通知/系统信息面板保持一致的纯黑卡片风格。
+-->
+<VBox xmlns="http://javafx.com/javafx/17"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.jgl.bovinishell.controller.AiChatSidebarController"
+      fx:id="rootVBox"
+      styleClass="notification-panel"
+      prefWidth="300.0"
+      minWidth="240.0">
+
+    <!-- 标题栏 -->
+    <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="notification-header">
+        <padding>
+            <Insets top="15" bottom="10" left="15" right="15"/>
+        </padding>
+        <Label text="✦" styleClass="notification-title" style="-fx-text-fill: -fx-color-text-brand;"/>
+        <Label text="AI 助手" styleClass="notification-title" HBox.hgrow="ALWAYS"/>
+        <Label fx:id="clearBtn" text="清空" styleClass="notification-clear-all" onMouseClicked="#onClearChat"/>
+    </HBox>
+
+    <!-- 对话内容区 -->
+    <ScrollPane fx:id="chatScrollPane" VBox.vgrow="ALWAYS"
+                styleClass="notification-scroll-pane"
+                fitToWidth="true"
+                hbarPolicy="NEVER">
+        <VBox fx:id="messageContainer" spacing="12.0" fillWidth="true"
+              styleClass="notification-list">
+            <padding>
+                <Insets top="10.0" bottom="10.0" left="12.0" right="12.0"/>
+            </padding>
+
+            <!-- 欢迎提示 -->
+            <VBox fx:id="welcomeHint" alignment="CENTER" spacing="10.0">
+                <padding>
+                    <Insets top="30.0" bottom="30.0"/>
+                </padding>
+                <Label text="✦" style="-fx-text-fill: -fx-color-text-brand; -fx-font-size: 28px;"/>
+                <Label text="AI 助手" style="-fx-text-fill: -fx-color-text-default; -fx-font-size: 14px; -fx-font-weight: bold;"/>
+                <Label text="问我任何 Linux 问题，或者把终端的&#xa;报错粘贴进来让我帮你分析。"
+                       style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-text-alignment: center;"
+                       wrapText="true"/>
+            </VBox>
+        </VBox>
+    </ScrollPane>
+
+    <!-- 思考中状态 -->
+    <HBox fx:id="thinkingBar" alignment="CENTER_LEFT" spacing="6.0"
+          visible="false" managed="false"
+          style="-fx-padding: 4 15 4 15;">
+        <Label fx:id="thinkingLabel" text="AI 正在思考..."
+               style="-fx-text-fill: -fx-color-text-brand; -fx-font-size: 11px;"/>
+    </HBox>
+
+    <!-- 输入区 -->
+    <VBox styleClass="notification-sub-header">
+        <padding>
+            <Insets top="8.0" bottom="10.0" left="12.0" right="12.0"/>
+        </padding>
+        <TextArea fx:id="inputArea"
+                  promptText="发送消息... (Shift+Enter 换行，Enter 发送)"
+                  wrapText="true"
+                  prefRowCount="2"
+                  maxHeight="100.0"
+                  style="-fx-background-color: -fx-color-bg-default; -fx-text-fill: -fx-color-text-default; -fx-font-size: 13px; -fx-border-color: -fx-color-border-default; -fx-border-radius: 6; -fx-background-radius: 6; -fx-border-width: 1; -fx-padding: 6 8 6 8;"/>
+        <HBox alignment="CENTER_RIGHT" spacing="8.0">
+            <padding>
+                <Insets top="6.0"/>
+            </padding>
+            <Label text="Enter 发送 · Shift+Enter 换行"
+                   styleClass="notification-timeline-label"
+                   HBox.hgrow="ALWAYS"/>
+            <Button fx:id="sendBtn" text="发送 ↑"
+                    onAction="#onSendMessage"
+                    style="-fx-background-color: #0000FF; -fx-text-fill: white; -fx-font-size: 12px; -fx-background-radius: 5; -fx-padding: 5 12 5 12; -fx-cursor: hand;"/>
+        </HBox>
+    </VBox>
+</VBox>
