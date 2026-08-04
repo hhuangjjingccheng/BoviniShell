@@ -29,7 +29,7 @@
     <!-- 项目下拉菜单 - 仅文本，无图标 (图标位于上方的列中) -->
     <MenuButton fx:id="projectDropdown" text="%topbar.default" styleClass="common-dropdown, project-dropdown">
         <HBox.margin>
-            <Insets left="6"/>
+            <Insets left="1"/>
         </HBox.margin>
         <!-- 菜单项在 Controller 中被动态填充 -->
     </MenuButton>
