@@ -145,10 +145,10 @@ public class AppConfig {
 
     // ==================== AI 相关的配置 ====================
 
-    private String aiProvider = "OpenAI"; // 默认使用 OpenAI 或兼容其接口的服务
-    private String apiBaseUrl = "https://api.openai.com/v1";
-    private String apiKey = "";
-    private String modelName = "gpt-4o-mini";
+    private String aiProvider = "Gemini"; // 默认使用 Gemini
+    private String apiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+    private String apiKey = "AQ.Ab8RN6JcLjigTbopi-xZ-4fP1v3UIJEV7e2FRIV3x-LX3mFwag";
+    private String modelName = "gemini-flash-latest";
 
     public String getAiProvider() {
         return aiProvider;

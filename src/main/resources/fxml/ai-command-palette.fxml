@@ -7,7 +7,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox fx:id="rootBox" prefWidth="600.0" spacing="10.0" style="-fx-background-color: -fx-color-bg-default; -fx-background-radius: 8; -fx-border-color: -fx-color-border-default; -fx-border-radius: 8; -fx-border-width: 1; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 10, 0, 0, 5);" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.AiCommandPaletteController">
+<VBox fx:id="rootBox" prefWidth="600.0" spacing="10.0" styleClass="card-panel" style="-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 10, 0, 0, 5);" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.AiCommandPaletteController">
     
     <padding>
         <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
@@ -15,16 +15,16 @@
 
     <!-- 顶部标题和输入框 -->
     <HBox alignment="CENTER_LEFT" spacing="10.0">
-        <Label style="-fx-text-fill: -fx-color-text-brand; -fx-font-weight: bold; -fx-font-size: 16px;" text="AI" />
-        <TextField fx:id="promptInput" promptText="What do you want to do? (e.g. Find files larger than 100M)" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-font-size: 14px; -fx-text-fill: -fx-color-text-default;" HBox.hgrow="ALWAYS" />
+        <Label style="-fx-text-fill: #3574f0; -fx-font-weight: bold; -fx-font-size: 16px;" text="AI" />
+        <TextField fx:id="promptInput" promptText="What do you want to do? (e.g. Find files larger than 100M)" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-font-size: 14px;" HBox.hgrow="ALWAYS" />
     </HBox>
 
     <!-- 分割线 -->
-    <Region style="-fx-background-color: -fx-color-border-default; -fx-pref-height: 1;" />
+    <Region style="-fx-background-color: #393b40; -fx-pref-height: 1;" />
 
     <!-- 结果预览区 -->
     <VBox fx:id="resultContainer" spacing="8.0" visible="false" managed="false">
-        <Label fx:id="commandPreview" style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 14px; -fx-text-fill: -fx-color-text-default; -fx-wrap-text: true;" text="ls -la" />
+        <Label fx:id="commandPreview" style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 14px; -fx-wrap-text: true;" text="ls -la" />
         <Label fx:id="statusLabel" style="-fx-text-fill: #8c8c8c; -fx-font-size: 12px;" text="Generating..." />
     </VBox>
 

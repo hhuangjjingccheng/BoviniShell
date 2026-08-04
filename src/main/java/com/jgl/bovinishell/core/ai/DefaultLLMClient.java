@@ -24,32 +24,71 @@ public class DefaultLLMClient implements LLMClient {
 
     public DefaultLLMClient() {
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
         this.gson = new Gson();
     }
 
-    private HttpRequest.Builder buildBaseRequest() {
+    private HttpRequest.Builder buildBaseRequest(boolean isGemini, boolean stream) {
         AppConfig config = AppConfigManager.loadConfig();
         String baseUrl = config.getApiBaseUrl();
         String apiKey = config.getApiKey();
+        String modelName = config.getModelName();
+        if (modelName == null || modelName.isEmpty()) {
+            modelName = isGemini ? "gemini-flash-latest" : "gpt-4o-mini";
+        }
         
         // Handle trailing slashes in baseUrl
         if (baseUrl != null && baseUrl.endsWith("/")) {
             baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
         }
         
-        String url = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl + "/chat/completions" : "https://api.openai.com/v1/chat/completions";
-        
-        return HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + (apiKey != null ? apiKey : ""));
+        if (isGemini) {
+             String defaultUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+             String base = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl : defaultUrl;
+             String url = base + "/" + modelName + ":" + (stream ? "streamGenerateContent?alt=sse" : "generateContent");
+             return HttpRequest.newBuilder()
+                     .uri(URI.create(url))
+                     .header("Content-Type", "application/json")
+                     .header("x-goog-api-key", (apiKey != null ? apiKey : ""));
+        } else {
+            String url = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl + "/chat/completions" : "https://api.openai.com/v1/chat/completions";
+            return HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + (apiKey != null ? apiKey : ""));
+        }
     }
 
-    private String buildPayload(String prompt, boolean stream) {
+    private String buildPayload(String prompt, boolean stream, boolean isGemini) {
         AppConfig config = AppConfigManager.loadConfig();
         String modelName = config.getModelName();
+
+        if (isGemini) {
+             JsonObject payload = new JsonObject();
+             
+             JsonObject systemInstruction = new JsonObject();
+             JsonArray sysParts = new JsonArray();
+             JsonObject sysPart = new JsonObject();
+             sysPart.addProperty("text", "You are an AI assistant integrated into a Linux SSH terminal (BoviniShell). Generate accurate bash commands when requested, and provide helpful explanations for terminal usage. Do not include markdown formatting if the user only asks for a command, unless explaining it.");
+             sysParts.add(sysPart);
+             systemInstruction.add("parts", sysParts);
+             payload.add("systemInstruction", systemInstruction);
+
+             JsonArray contents = new JsonArray();
+             JsonObject userMessage = new JsonObject();
+             userMessage.addProperty("role", "user");
+             JsonArray parts = new JsonArray();
+             JsonObject part = new JsonObject();
+             part.addProperty("text", prompt);
+             parts.add(part);
+             userMessage.add("parts", parts);
+             contents.add(userMessage);
+
+             payload.add("contents", contents);
+             return gson.toJson(payload);
+        }
 
         JsonObject payload = new JsonObject();
         payload.addProperty("model", modelName != null && !modelName.isEmpty() ? modelName : "gpt-4o-mini");
@@ -73,16 +112,19 @@ public class DefaultLLMClient implements LLMClient {
 
     @Override
     public void streamChat(String prompt, Consumer<String> onNext, Consumer<Throwable> onError, Runnable onComplete) {
-        String jsonPayload = buildPayload(prompt, true);
+        AppConfig config = AppConfigManager.loadConfig();
+        boolean isGemini = "Gemini".equalsIgnoreCase(config.getAiProvider());
+        String jsonPayload = buildPayload(prompt, true, isGemini);
         
-        HttpRequest request = buildBaseRequest()
+        HttpRequest request = buildBaseRequest(isGemini, true)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
 
         httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofLines())
                 .thenAccept(response -> {
                     if (response.statusCode() != 200) {
-                        onError.accept(new RuntimeException("API error: " + response.statusCode()));
+                        String bodyStr = response.body().reduce((a,b)->a+b).orElse("");
+                        onError.accept(new RuntimeException("API error: " + response.statusCode() + " " + bodyStr));
                         return;
                     }
                     
@@ -95,11 +137,27 @@ public class DefaultLLMClient implements LLMClient {
                             }
                             try {
                                 JsonObject obj = gson.fromJson(data, JsonObject.class);
-                                JsonArray choices = obj.getAsJsonArray("choices");
-                                if (choices != null && choices.size() > 0) {
-                                    JsonObject delta = choices.get(0).getAsJsonObject().getAsJsonObject("delta");
-                                    if (delta != null && delta.has("content")) {
-                                        onNext.accept(delta.get("content").getAsString());
+                                if (isGemini) {
+                                    JsonArray candidates = obj.getAsJsonArray("candidates");
+                                    if (candidates != null && candidates.size() > 0) {
+                                        JsonObject content = candidates.get(0).getAsJsonObject().getAsJsonObject("content");
+                                        if (content != null && content.has("parts")) {
+                                            JsonArray parts = content.getAsJsonArray("parts");
+                                            if (parts != null && parts.size() > 0) {
+                                                JsonObject part = parts.get(0).getAsJsonObject();
+                                                if (part.has("text")) {
+                                                    onNext.accept(part.get("text").getAsString());
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    JsonArray choices = obj.getAsJsonArray("choices");
+                                    if (choices != null && choices.size() > 0) {
+                                        JsonObject delta = choices.get(0).getAsJsonObject().getAsJsonObject("delta");
+                                        if (delta != null && delta.has("content")) {
+                                            onNext.accept(delta.get("content").getAsString());
+                                        }
                                     }
                                 }
                             } catch (Exception e) {
@@ -117,9 +175,11 @@ public class DefaultLLMClient implements LLMClient {
 
     @Override
     public CompletableFuture<String> chat(String prompt) {
-        String jsonPayload = buildPayload(prompt, false);
+        AppConfig config = AppConfigManager.loadConfig();
+        boolean isGemini = "Gemini".equalsIgnoreCase(config.getAiProvider());
+        String jsonPayload = buildPayload(prompt, false, isGemini);
         
-        HttpRequest request = buildBaseRequest()
+        HttpRequest request = buildBaseRequest(isGemini, false)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
 
@@ -130,14 +190,31 @@ public class DefaultLLMClient implements LLMClient {
                     }
                     try {
                         JsonObject obj = gson.fromJson(response.body(), JsonObject.class);
-                        JsonArray choices = obj.getAsJsonArray("choices");
-                        if (choices != null && choices.size() > 0) {
-                            JsonObject message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
-                            if (message != null && message.has("content")) {
-                                return message.get("content").getAsString();
+                        if (isGemini) {
+                            JsonArray candidates = obj.getAsJsonArray("candidates");
+                            if (candidates != null && candidates.size() > 0) {
+                                JsonObject content = candidates.get(0).getAsJsonObject().getAsJsonObject("content");
+                                if (content != null && content.has("parts")) {
+                                    JsonArray parts = content.getAsJsonArray("parts");
+                                    if (parts != null && parts.size() > 0) {
+                                        JsonObject part = parts.get(0).getAsJsonObject();
+                                        if (part.has("text")) {
+                                            return part.get("text").getAsString();
+                                        }
+                                    }
+                                }
                             }
+                            return "";
+                        } else {
+                            JsonArray choices = obj.getAsJsonArray("choices");
+                            if (choices != null && choices.size() > 0) {
+                                JsonObject message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                                if (message != null && message.has("content")) {
+                                    return message.get("content").getAsString();
+                                }
+                            }
+                            return "";
                         }
-                        return "";
                     } catch (Exception e) {
                         throw new RuntimeException("Failed to parse response body", e);
                     }

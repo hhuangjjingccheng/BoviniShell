@@ -73,19 +73,6 @@
             <artifactId>jediterm-ui</artifactId>
             <version>${jediterm.version}</version>
         </dependency>
-        <!-- ControlsFX 库，为 JavaFX 提供了更多高级的第三方 UI 控件扩展 -->
-<!--        <dependency>-->
-<!--            <groupId>org.controlsfx</groupId>-->
-<!--            <artifactId>controlsfx</artifactId>-->
-<!--            <version>11.2.1</version>-->
-<!--        </dependency>-->
-
-        <!-- Ikonli 图标库，用于在 JavaFX 界面中方便地集成和使用各类矢量字体图标 -->
-<!--        <dependency>-->
-<!--            <groupId>org.kordamp.ikonli</groupId>-->
-<!--            <artifactId>ikonli-javafx</artifactId>-->
-<!--            <version>12.3.1</version>-->
-<!--        </dependency>-->
 
         <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
         <dependency>
@@ -100,12 +87,6 @@
             <artifactId>sshd-sftp</artifactId>
             <version>${sshd.version}</version>
         </dependency>
-
-        <!--
-            [已移除] net.i2p.crypto:eddsa:0.3.0
-            原因：Java 21 已原生内置 EdDSA (JEP 339)，BouncyCastle 1.84 也完整覆盖 Ed25519。
-            该库已停止维护(最后更新2020年)，且项目中无任何直接引用，属于冗余依赖。
-        -->
 
         <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
         <dependency>

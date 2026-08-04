@@ -35,7 +35,7 @@ public class SettingsAiController implements ISettingsPage {
     private String originalModelName;
 
     public void init() {
-        providerComboBox.setItems(FXCollections.observableArrayList("OpenAI Compatible", "Ollama (Local)"));
+        providerComboBox.setItems(FXCollections.observableArrayList("OpenAI Compatible", "Ollama (Local)", "Gemini"));
         
         AppConfig config = AppConfigManager.loadConfig();
         
@@ -44,12 +44,36 @@ public class SettingsAiController implements ISettingsPage {
         originalApiKey = config.getApiKey();
         originalModelName = config.getModelName();
         
-        providerComboBox.setValue(originalProvider != null ? originalProvider : "OpenAI Compatible");
-        baseUrlField.setText(originalBaseUrl != null ? originalBaseUrl : "https://api.openai.com/v1");
-        apiKeyField.setText(originalApiKey != null ? originalApiKey : "");
-        modelNameField.setText(originalModelName != null ? originalModelName : "gpt-4o-mini");
+        providerComboBox.setValue(originalProvider != null ? originalProvider : "Gemini");
+        baseUrlField.setText(originalBaseUrl != null ? originalBaseUrl : "https://generativelanguage.googleapis.com/v1beta/models");
+        apiKeyField.setText(originalApiKey != null ? originalApiKey : "AQ.Ab8RN6JcLjigTbopi-xZ-4fP1v3UIJEV7e2FRIV3x-LX3mFwag");
+        modelNameField.setText(originalModelName != null ? originalModelName : "gemini-flash-latest");
         
-        providerComboBox.valueProperty().addListener((obs, oldVal, newVal) -> checkDirty());
+        providerComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if ("Gemini".equals(newVal)) {
+                if (baseUrlField.getText().contains("api.openai.com") || baseUrlField.getText().contains("localhost:11434") || baseUrlField.getText().isEmpty()) {
+                    baseUrlField.setText("https://generativelanguage.googleapis.com/v1beta/models");
+                }
+                if (modelNameField.getText().equals("gpt-4o-mini") || modelNameField.getText().equals("llama3") || modelNameField.getText().isEmpty()) {
+                    modelNameField.setText("gemini-flash-latest");
+                }
+            } else if ("Ollama (Local)".equals(newVal)) {
+                 if (baseUrlField.getText().contains("api.openai.com") || baseUrlField.getText().contains("googleapis.com") || baseUrlField.getText().isEmpty()) {
+                    baseUrlField.setText("http://localhost:11434/v1");
+                }
+                if (modelNameField.getText().equals("gpt-4o-mini") || modelNameField.getText().startsWith("gemini") || modelNameField.getText().isEmpty()) {
+                    modelNameField.setText("llama3");
+                }
+            } else {
+                 if (baseUrlField.getText().contains("googleapis.com") || baseUrlField.getText().contains("localhost:11434") || baseUrlField.getText().isEmpty()) {
+                    baseUrlField.setText("https://api.openai.com/v1");
+                }
+                if (modelNameField.getText().equals("llama3") || modelNameField.getText().startsWith("gemini") || modelNameField.getText().isEmpty()) {
+                    modelNameField.setText("gpt-4o-mini");
+                }
+            }
+            checkDirty();
+        });
         baseUrlField.textProperty().addListener((obs, oldVal, newVal) -> checkDirty());
         apiKeyField.textProperty().addListener((obs, oldVal, newVal) -> checkDirty());
         modelNameField.textProperty().addListener((obs, oldVal, newVal) -> checkDirty());
