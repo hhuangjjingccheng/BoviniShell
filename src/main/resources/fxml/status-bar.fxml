@@ -7,7 +7,7 @@
     </ScrollPane>
     <javafx.scene.layout.Region HBox.hgrow="ALWAYS"/>
     <HBox fx:id="progressContainer" alignment="CENTER_RIGHT" spacing="5" visible="false" managed="false" styleClass="status-progress-container" style="-fx-padding: 0 10 0 0;">
-        <javafx.scene.control.Label fx:id="progressTitleLabel" style="-fx-text-fill: #999999; -fx-font-size: 11px;" />
+        <javafx.scene.control.Label fx:id="progressTitleLabel" style="-fx-text-fill: #ffffff !important; -fx-font-size: 11px;" />
         <javafx.scene.control.ProgressBar fx:id="mainProgressBar" prefWidth="120" prefHeight="12" styleClass="status-progress-bar" />
     </HBox>
 </HBox>

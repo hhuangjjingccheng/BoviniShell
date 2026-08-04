@@ -32,10 +32,10 @@ public class ProgressManager {
             if (newStatus == ProgressTask.TaskStatus.DONE || 
                 newStatus == ProgressTask.TaskStatus.FAILED || 
                 newStatus == ProgressTask.TaskStatus.CANCELLED) {
-                // Schedule removal after 5 seconds to let the user see the final state
+                // Schedule removal after 1 second to let the user see the final state briefly then hide
                 cleanupExecutor.schedule(() -> {
                     Platform.runLater(() -> activeTasks.remove(task));
-                }, 5, TimeUnit.SECONDS);
+                }, 1, TimeUnit.SECONDS);
             }
         });
     }

@@ -123,6 +123,8 @@
     -fx-background-color: transparent !important;
     -fx-border-color: transparent !important;
     -fx-border-width: 0 !important;
+    -fx-border-radius: 0 0 7px 7px !important;
+    -fx-background-radius: 0 0 7px 7px !important;
 }
 
 /* 确保卡片面板内部视图背景继承卡片的 -fx-dark-bg-card 背景 */
@@ -554,6 +556,16 @@
     -fx-text-fill: #ffffff !important;
 }
 
+/* 传输进度弹窗与状态栏文本纯白样式 */
+.progress-popup-root .label,
+.progress-task-title,
+.progress-percent-label,
+.progress-popup-empty-label,
+.progress-task-status,
+#progressTitleLabel {
+    -fx-text-fill: #ffffff !important;
+}
+
 /* ========================================================================= */
 /* 3. 浮动弹窗与 PopOver (Notification & ControlsFX Popover)                 */
 /* ========================================================================= */
@@ -850,9 +862,17 @@
 }
 
 .sftp-table {
-    -fx-border-radius: 0 !important;
-    -fx-background-radius: 0 !important;
+    -fx-border-radius: 0 0 7px 7px !important;
+    -fx-background-radius: 0 0 7px 7px !important;
     -fx-border-width: 1px 0 0 0 !important;
+}
+
+.sftp-table .virtual-flow,
+.sftp-table .placeholder,
+.sftp-table .virtual-flow > .corner {
+    -fx-border-radius: 0 0 7px 7px !important;
+    -fx-background-radius: 0 0 7px 7px !important;
+    -fx-background-color: transparent !important;
 }
 .table-view .placeholder .label {
     -fx-text-fill: -fx-color-text-muted !important;

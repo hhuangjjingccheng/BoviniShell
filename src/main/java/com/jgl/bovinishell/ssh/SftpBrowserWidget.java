@@ -380,20 +380,12 @@ public class SftpBrowserWidget extends VBox {
         
         // 原有的双击事件已转移到 setRowFactory 中，以便更精确地只响应有效数据行的点击操作
 
-        // 表格行选择变化时同步路径框的内容（给路径追加被选中的文件名）
+        // 表格行选择变化时保持显示当前目录路径（不追加选中的具体文件名）
         fileTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
-                String separator = currentPath.endsWith("/") ? "" : "/";
-                String newText = currentPath + separator + newVal.getFilename();
-                pathField.setText(newText);
-                pathField.positionCaret(newText.length());
-                com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(newText, SftpBrowserWidget.this));
-            } else {
-                pathField.setText(currentPath);
-                if (currentPath != null) {
-                    pathField.positionCaret(currentPath.length());
-                    com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
-                }
+            pathField.setText(currentPath);
+            if (currentPath != null) {
+                pathField.positionCaret(currentPath.length());
+                com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
             }
         });
 

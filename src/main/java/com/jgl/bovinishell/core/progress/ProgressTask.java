@@ -39,6 +39,12 @@ public class ProgressTask {
     public String getTitle() { return title.get(); }
     public StringProperty titleProperty() { return title; }
 
+    public long getCurrentBytes() { return currentBytes.get(); }
+    public LongProperty currentBytesProperty() { return currentBytes; }
+
+    public long getTotalBytes() { return totalBytes.get(); }
+    public LongProperty totalBytesProperty() { return totalBytes; }
+
     public double getProgress() { return progress.get(); }
     public DoubleProperty progressProperty() { return progress; }
 
@@ -50,27 +56,46 @@ public class ProgressTask {
     }
 
     public void updateProgress(long bytesRead) {
-        if (totalBytes.get() > 0) {
-            Platform.runLater(() -> {
-                currentBytes.set(bytesRead);
-                progress.set((double) bytesRead / totalBytes.get());
-            });
-        } else {
-            // Indeterminate progress if total size is unknown
-            Platform.runLater(() -> progress.set(-1.0));
-        }
+        Platform.runLater(() -> {
+            currentBytes.set(bytesRead);
+            if (totalBytes.get() > 0) {
+                double p = (double) bytesRead / totalBytes.get();
+                progress.set(Math.min(1.0, Math.max(0.0, p)));
+            } else {
+                progress.set(-1.0);
+            }
+        });
     }
     
     public void addProgress(long bytesAdded) {
-        if (totalBytes.get() > 0) {
-            Platform.runLater(() -> {
-                long newTotal = currentBytes.get() + bytesAdded;
-                currentBytes.set(newTotal);
-                progress.set((double) newTotal / totalBytes.get());
-            });
-        }
+        Platform.runLater(() -> {
+            long newCurrent = currentBytes.get() + bytesAdded;
+            currentBytes.set(newCurrent);
+            long total = totalBytes.get();
+            if (total > 0) {
+                double p = (double) newCurrent / total;
+                progress.set(Math.min(1.0, Math.max(0.0, p)));
+            } else {
+                progress.set(-1.0);
+            }
+        });
         if (parentTask != null) {
             parentTask.addProgress(bytesAdded);
+        }
+    }
+
+    public void addTotalBytes(long bytesAdded) {
+        if (bytesAdded <= 0) return;
+        Platform.runLater(() -> {
+            long newTotal = totalBytes.get() + bytesAdded;
+            totalBytes.set(newTotal);
+            if (newTotal > 0) {
+                double p = (double) currentBytes.get() / newTotal;
+                progress.set(Math.min(1.0, Math.max(0.0, p)));
+            }
+        });
+        if (parentTask != null) {
+            parentTask.addTotalBytes(bytesAdded);
         }
     }
 

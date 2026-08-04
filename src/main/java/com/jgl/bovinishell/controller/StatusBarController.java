@@ -46,6 +46,8 @@ public class StatusBarController {
         setupProgressUI();
     }
 
+    private long popupLastHideTime = 0;
+
     private void setupProgressUI() {
         ProgressManager progressManager = ProgressManager.getInstance();
         
@@ -53,30 +55,134 @@ public class StatusBarController {
         progressContainer.visibleProperty().bind(Bindings.isNotEmpty(progressManager.getActiveTasks()));
         progressContainer.managedProperty().bind(progressContainer.visibleProperty());
         
-        // Update main progress bar when tasks change
         progressManager.getActiveTasks().addListener((ListChangeListener<ProgressTask>) c -> {
-            if (!progressManager.getActiveTasks().isEmpty()) {
-                ProgressTask activeTask = progressManager.getActiveTasks().get(0);
-                progressTitleLabel.textProperty().bind(activeTask.titleProperty());
-                mainProgressBar.progressProperty().bind(activeTask.progressProperty());
+            while (c.next()) {
+                if (c.wasAdded()) {
+                    for (ProgressTask pt : c.getAddedSubList()) {
+                        attachTaskListeners(pt);
+                    }
+                }
+            }
+            updateOverallProgress();
+        });
+
+        for (ProgressTask pt : progressManager.getActiveTasks()) {
+            attachTaskListeners(pt);
+        }
+        
+        progressContainer.setOnMouseClicked(e -> toggleProgressPopup());
+        updateOverallProgress();
+    }
+
+    private void toggleProgressPopup() {
+        if (System.currentTimeMillis() - popupLastHideTime < 250) {
+            return;
+        }
+        if (progressPopup != null && progressPopup.isShowing()) {
+            progressPopup.hide();
+        } else {
+            showProgressPopup();
+        }
+    }
+
+    private void attachTaskListeners(ProgressTask task) {
+        task.progressProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+        task.statusProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+        task.currentBytesProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+        task.totalBytesProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+        
+        task.getSubTasks().addListener((ListChangeListener<ProgressTask>) c -> {
+            while (c.next()) {
+                if (c.wasAdded()) {
+                    for (ProgressTask sub : c.getAddedSubList()) {
+                        sub.progressProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+                        sub.statusProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+                        sub.currentBytesProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+                        sub.totalBytesProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+                    }
+                }
+            }
+            updateOverallProgress();
+        });
+        for (ProgressTask sub : task.getSubTasks()) {
+            sub.progressProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+            sub.statusProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+            sub.currentBytesProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+            sub.totalBytesProperty().addListener((obs, oldV, newV) -> updateOverallProgress());
+        }
+    }
+
+    private void updateOverallProgress() {
+        Platform.runLater(() -> {
+            ProgressManager progressManager = ProgressManager.getInstance();
+            if (progressManager.getActiveTasks().isEmpty()) {
+                mainProgressBar.setProgress(0.0);
+                progressTitleLabel.setText("");
+                return;
+            }
+
+            long sumCurrent = 0;
+            long sumTotal = 0;
+            int totalSubTasks = 0;
+            int completedSubTasks = 0;
+            int runningSubTasks = 0;
+
+            for (ProgressTask task : progressManager.getActiveTasks()) {
+                if (task.getSubTasks().isEmpty()) {
+                    totalSubTasks++;
+                    if (task.getStatus() == ProgressTask.TaskStatus.DONE) {
+                        completedSubTasks++;
+                    } else if (task.getStatus() == ProgressTask.TaskStatus.RUNNING) {
+                        runningSubTasks++;
+                    }
+                    sumCurrent += Math.max(0, task.getCurrentBytes());
+                    sumTotal += Math.max(0, task.getTotalBytes());
+                } else {
+                    for (ProgressTask sub : task.getSubTasks()) {
+                        totalSubTasks++;
+                        if (sub.getStatus() == ProgressTask.TaskStatus.DONE) {
+                            completedSubTasks++;
+                        } else if (sub.getStatus() == ProgressTask.TaskStatus.RUNNING) {
+                            runningSubTasks++;
+                        }
+                        sumCurrent += Math.max(0, sub.getCurrentBytes());
+                        sumTotal += Math.max(0, sub.getTotalBytes());
+                    }
+                }
+            }
+
+            if (sumTotal > 0) {
+                double overall = (double) sumCurrent / sumTotal;
+                mainProgressBar.setProgress(Math.min(1.0, Math.max(0.0, overall)));
             } else {
-                progressTitleLabel.textProperty().unbind();
-                mainProgressBar.progressProperty().unbind();
+                mainProgressBar.setProgress(-1.0);
+            }
+
+            if (runningSubTasks > 0) {
+                if (totalSubTasks > 1) {
+                    progressTitleLabel.setText(String.format("传输中 (%d/%d)", completedSubTasks, totalSubTasks));
+                } else {
+                    ProgressTask firstTask = progressManager.getActiveTasks().get(0);
+                    progressTitleLabel.setText(firstTask.getTitle());
+                }
+            } else {
+                progressTitleLabel.setText("传输完成");
             }
         });
-        
-        progressContainer.setOnMouseClicked(e -> showProgressPopup());
     }
 
     private void showProgressPopup() {
         if (progressPopup == null) {
             progressPopup = new Popup();
             progressPopup.setAutoHide(true);
+            progressPopup.setOnHiding(e -> {
+                popupLastHideTime = System.currentTimeMillis();
+            });
             
             VBox popupRoot = new VBox(5);
             popupRoot.getStyleClass().add("progress-popup-root");
-            popupRoot.setPrefWidth(300);
-            popupRoot.setMaxHeight(300);
+            popupRoot.setPrefWidth(340);
+            popupRoot.setMaxHeight(320);
 
             HBox headerBox = new HBox();
             headerBox.setAlignment(Pos.CENTER_LEFT);
@@ -112,22 +218,45 @@ public class StatusBarController {
             }
             
             updatePopupContent(content);
-            
             progressPopup.getContent().add(popupRoot);
         }
         
         if (!progressPopup.isShowing()) {
-            javafx.scene.Node root = progressContainer.getParent();
-            javafx.geometry.Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
-            double popupX = rootBounds.getMaxX() - 300; // Popup width is 300
-            double popupY = rootBounds.getMinY() - 300; // Show above status bar
-            progressPopup.show(progressContainer.getScene().getWindow(), popupX, popupY);
-            
             VBox popupRoot = (VBox) progressPopup.getContent().get(0);
             ScrollPane scrollPane = (ScrollPane) popupRoot.getChildren().get(1);
             updatePopupContent((VBox) scrollPane.getContent());
+
+            javafx.scene.Node root = progressContainer.getParent();
+            if (root != null && root.getScene() != null) {
+                javafx.geometry.Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
+                double popupWidth = 340;
+                double calcHeight = popupRoot.prefHeight(popupWidth);
+                double popupHeight = Math.min(320, Math.max(80, calcHeight));
+                double popupX = rootBounds.getMaxX() - popupWidth - 10;
+                double popupY = rootBounds.getMinY() - popupHeight - 6;
+                progressPopup.show(progressContainer.getScene().getWindow(), popupX, popupY);
+            }
         } else {
             progressPopup.hide();
+        }
+    }
+
+    private void updatePopupPosition() {
+        if (progressPopup != null && progressPopup.isShowing() && progressContainer != null) {
+            javafx.scene.Node root = progressContainer.getParent();
+            if (root != null && root.getScene() != null) {
+                javafx.geometry.Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
+                if (rootBounds != null) {
+                    VBox popupRoot = (VBox) progressPopup.getContent().get(0);
+                    double popupWidth = 340;
+                    double calcHeight = popupRoot.prefHeight(popupWidth);
+                    double popupHeight = Math.min(320, Math.max(80, calcHeight));
+                    double popupX = rootBounds.getMaxX() - popupWidth - 10;
+                    double popupY = rootBounds.getMinY() - popupHeight - 6;
+                    progressPopup.setX(popupX);
+                    progressPopup.setY(popupY);
+                }
+            }
         }
     }
 
@@ -141,6 +270,7 @@ public class StatusBarController {
                 Label emptyLabel = new Label("No active tasks");
                 emptyLabel.getStyleClass().add("progress-popup-empty-label");
                 content.getChildren().add(emptyLabel);
+                updatePopupPosition();
                 return;
             }
             
@@ -153,31 +283,24 @@ public class StatusBarController {
                     }
                 }
             }
+            updatePopupPosition();
         });
     }
 
     private Node createTaskBox(ProgressTask task) {
-        HBox taskBox = new HBox(8);
-        taskBox.setAlignment(Pos.CENTER_LEFT);
+        VBox itemBox = new VBox(4);
+        itemBox.getStyleClass().add("progress-task-item");
         
-        VBox infoBox = new VBox(4);
+        // Row 1: Title & Cancel Button
+        HBox topRow = new HBox(8);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        
         Label titleLabel = new Label();
         titleLabel.textProperty().bind(task.titleProperty());
         titleLabel.getStyleClass().add("progress-task-title");
+        titleLabel.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(titleLabel, javafx.scene.layout.Priority.ALWAYS);
         
-        ProgressBar pb = new ProgressBar();
-        pb.progressProperty().bind(task.progressProperty());
-        pb.setPrefWidth(240);
-        pb.getStyleClass().add("status-progress-bar");
-        
-        infoBox.getChildren().addAll(titleLabel, pb);
-        
-        Label statusLabel = new Label();
-        statusLabel.getStyleClass().add("progress-task-status");
-        statusLabel.textProperty().bind(Bindings.createStringBinding(() -> {
-            return task.getStatus().name();
-        }, task.statusProperty()));
-                
         Label cancelBtn = new Label();
         Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_MUTED, 12.0);
         cancelBtn.setGraphic(cancelIcon);
@@ -190,8 +313,32 @@ public class StatusBarController {
         });
         cancelBtn.visibleProperty().bind(Bindings.createBooleanBinding(() -> task.getStatus() == ProgressTask.TaskStatus.RUNNING, task.statusProperty()));
         
-        taskBox.getChildren().addAll(infoBox, statusLabel, cancelBtn);
-        return taskBox;
+        topRow.getChildren().addAll(titleLabel, cancelBtn);
+        
+        // Row 2: Progress Bar with Centered Percentage Text Inside
+        javafx.scene.layout.StackPane progressStack = new javafx.scene.layout.StackPane();
+        progressStack.setMaxWidth(Double.MAX_VALUE);
+        
+        ProgressBar pb = new ProgressBar();
+        pb.progressProperty().bind(task.progressProperty());
+        pb.setMaxWidth(Double.MAX_VALUE);
+        pb.setPrefHeight(16);
+        pb.getStyleClass().add("status-progress-bar");
+        
+        Label percentLabel = new Label();
+        percentLabel.getStyleClass().add("progress-percent-label");
+        percentLabel.textProperty().bind(Bindings.createStringBinding(() -> {
+            double p = task.getProgress();
+            if (p < 0) return "";
+            int pct = (int) Math.round(p * 100);
+            return pct + "%";
+        }, task.progressProperty()));
+        
+        progressStack.getChildren().addAll(pb, percentLabel);
+        javafx.scene.layout.StackPane.setAlignment(percentLabel, Pos.CENTER);
+        
+        itemBox.getChildren().addAll(topRow, progressStack);
+        return itemBox;
     }
 
     public void onSftpPathChange(SftpPathChangeEvent event) {

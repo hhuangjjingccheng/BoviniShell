@@ -90,12 +90,14 @@ public class SftpContextMenuHandler {
                     
                     sftpService.downloadFiles(selectedItems, widget.getCurrentPath(), dir, task).thenRun(() -> {
                         Platform.runLater(() -> {
+                            task.complete();
                             String names = selectedItems.stream().map(SftpFileItem::getFilename).collect(java.util.stream.Collectors.joining(", "));
                             log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath());
                             com.jgl.bovinishell.config.NotificationManager.addInfo("Download Success", "Downloaded: " + names + " to " + dir.getName());
                         });
                     }).exceptionally(ex -> {
                         Platform.runLater(() -> {
+                            task.fail();
                             log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage());
                             com.jgl.bovinishell.config.NotificationManager.addError("Download Failed", ex.getMessage());
                         });
