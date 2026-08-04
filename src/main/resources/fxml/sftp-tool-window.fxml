@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.Group?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+<VBox fx:id="rootPane" styleClass="card-panel" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SftpToolWindowController">
+    <!-- 顶栏：标题与操作按钮栏 -->
+    <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 8; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 0 1 0;" spacing="6">
+        <Label text="SFTP 资源管理器" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-font-weight: bold;"/>
+        <Region HBox.hgrow="ALWAYS" />
+        <Button fx:id="sftpRefreshBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+        <Button fx:id="sftpUploadBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+        <Button fx:id="sftpDownloadBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+        <Button fx:id="minimizeBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" onAction="#minimizeSftp">
+            <graphic>
+                <Group scaleX="0.65" scaleY="0.65">
+                    <SVGPath content="M19 13H5v-2h14z" style="-fx-fill: -fx-color-svg-icon-normal;" />
+                </Group>
+            </graphic>
+            <tooltip>
+                <Tooltip text="%cmdeditor.minimize" />
+            </tooltip>
+        </Button>
+    </HBox>
+
+    <!-- SFTP 资源管理器表格视图组件容器 (整体视图，充满下半区) -->
+    <VBox fx:id="sftpContainer" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent;" />
+</VBox>

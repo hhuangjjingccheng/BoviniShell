@@ -57,7 +57,6 @@ public class FarLeftBarController {
             folderBtn.setMinSize(30, 30);
             folderBtn.setPrefSize(30, 30);
             folderBtn.setMaxSize(30, 30);
-            folderBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             folderBtn.setSelected(true);
             folderBtn.setOnMouseEntered(e -> folderBtn.setStyle(HOVER_BTN_STYLE));
             folderBtn.setOnMouseExited(e -> folderBtn.setStyle(folderBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
@@ -101,7 +100,6 @@ public class FarLeftBarController {
             sftpBtn.setMinSize(30, 30);
             sftpBtn.setPrefSize(30, 30);
             sftpBtn.setMaxSize(30, 30);
-            sftpBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             sftpBtn.setOnMouseEntered(e -> sftpBtn.setStyle(HOVER_BTN_STYLE));
             sftpBtn.setOnMouseExited(e -> sftpBtn.setStyle(sftpBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
             sftpBtn.selectedProperty().addListener((obs, old, selected) -> {
@@ -120,7 +118,6 @@ public class FarLeftBarController {
             scriptBtn.setMinSize(30, 30);
             scriptBtn.setPrefSize(30, 30);
             scriptBtn.setMaxSize(30, 30);
-            scriptBtn.setToggleGroup(mainController.getSidebarToggleGroup());
             scriptBtn.setOnMouseEntered(e -> scriptBtn.setStyle(HOVER_BTN_STYLE));
             scriptBtn.setOnMouseExited(e -> scriptBtn.setStyle(scriptBtn.isSelected() ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE));
             scriptBtn.selectedProperty().addListener((obs, old, selected) -> {
@@ -130,50 +127,32 @@ public class FarLeftBarController {
         }
 
         EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
-    }
-    /**
-     * 加载当前配置的文件夹列表，并自动选中“默认”文件夹以展开主视图。
-     */
-    public void loadFolders() {
-        // 已废弃的方法，保持为空或移除。
-        // 为防止 MainController 调用，在此处留空。
+        EventBusManager.subscribe(com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent.class, e -> {
+            javafx.application.Platform.runLater(() -> {
+                if ("Explorer".equals(e.getToolWindowId())) {
+                    if (folderBtn != null) folderBtn.setSelected(e.isVisible());
+                } else if ("Sftp".equals(e.getToolWindowId())) {
+                    if (sftpBtn != null) sftpBtn.setSelected(e.isVisible());
+                } else if ("CommandEditor".equals(e.getToolWindowId())) {
+                    if (scriptBtn != null) scriptBtn.setSelected(e.isVisible());
+                }
+            });
+        });
     }
 
-    /**
-     * 点击“会话(Sessions)”图标时触发。
-     * 作用是将主区域视图切换至会话浏览列表（默认页面）。
-     */
+    public void loadFolders() {
+    }
+
     @FXML
     protected void showSessionExplorer() {
-        if (folderBtn.isSelected()) {
-            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
-            AppContext.getService(ToolWindowManager.class)
-                .showToolWindow("Explorer");
-        } else {
-            AppContext.getService(ToolWindowManager.class)
-                .hideToolWindow("Explorer");
-        }
+        EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
     }
 
-    /**
-     * 点击“SFTP”图标时触发。
-     * 作用是将主区域视图切换至 SFTP 文件浏览器。
-     */
     @FXML
     protected void showSftpExplorer() {
-        if (sftpBtn.isSelected()) {
-            EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SFTP));
-            AppContext.getService(ToolWindowManager.class)
-                .showToolWindow("Explorer");
-        } else {
-            AppContext.getService(ToolWindowManager.class)
-                .hideToolWindow("Explorer");
-        }
+        EventBusManager.post(new ToggleToolWindowEvent("Sftp"));
     }
 
-    /**
-     * 切换底部命令编辑器的显示与隐藏
-     */
     @FXML
     protected void toggleCommandEditor() {
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
@@ -181,13 +160,9 @@ public class FarLeftBarController {
 
     public void onShowExplorerView(ShowExplorerViewEvent event) {
         if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
-            if (folderBtn != null && !folderBtn.isSelected()) {
-                folderBtn.setSelected(true);
-            }
+            AppContext.getService(ToolWindowManager.class).showToolWindow("Explorer");
         } else if (event.getViewType() == ShowExplorerViewEvent.ViewType.SFTP) {
-            if (sftpBtn != null && !sftpBtn.isSelected()) {
-                sftpBtn.setSelected(true);
-            }
+            AppContext.getService(ToolWindowManager.class).showToolWindow("Sftp");
         }
     }
 }

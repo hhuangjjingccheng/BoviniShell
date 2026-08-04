@@ -90,6 +90,7 @@ public class MainController {
         toolWindowManager.registerToolWindow(new NotificationToolWindowFactory());
         toolWindowManager.registerToolWindow(new SystemInfoToolWindowFactory());
         toolWindowManager.registerToolWindow(new CommandEditorToolWindowFactory());
+        toolWindowManager.registerToolWindow(new com.jgl.bovinishell.ui.SftpToolWindowFactory());
 
         if (topBarController != null) topBarController.init(this);
         if (folderTabBarController != null) folderTabBarController.init(this);

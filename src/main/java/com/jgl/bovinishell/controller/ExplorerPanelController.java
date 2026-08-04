@@ -454,57 +454,40 @@ public class ExplorerPanelController {
      * 切换显示为会话列表视图。
      */
     public void showSessionsView() {
-        sftpView.setVisible(false);
-        sftpView.setManaged(false);
-        sessionsView.setVisible(true);
-        sessionsView.setManaged(true);
+        if (sftpView != null) {
+            sftpView.setVisible(false);
+            sftpView.setManaged(false);
+        }
+        if (sessionsView != null) {
+            sessionsView.setVisible(true);
+            sessionsView.setManaged(true);
+        }
         EventBusManager.post(new com.jgl.bovinishell.core.event.ClearStatusBarEvent());
     }
     
     public void onSshSessionStatusChanged(com.jgl.bovinishell.core.event.SshSessionStatusEvent event) {
-        if (event.getStatus() == com.jgl.bovinishell.core.event.SshSessionStatusEvent.Status.DISCONNECTED) {
-            javafx.application.Platform.runLater(() -> {
-                if (currentSftpWidget != null && currentSftpWidget.getSshService() == event.getSshService()) {
-                    if (sftpView.isVisible()) {
-                        EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
-                    }
-                }
-            });
-        }
+        // Disconnection event handling
     }
     
-    /**
-     * 切换显示为 SFTP 文件浏览器视图。
-     */
     public void showSftpView() {
-        sessionsView.setVisible(false);
-        sessionsView.setManaged(false);
-        sftpView.setVisible(true);
-        sftpView.setManaged(true);
-        if (currentSftpWidget != null && currentSftpWidget.getCurrentPath() != null) {
-            EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(currentSftpWidget.getCurrentPath(), currentSftpWidget));
+        if (sftpView != null) {
+            sessionsView.setVisible(false);
+            sessionsView.setManaged(false);
+            sftpView.setVisible(true);
+            sftpView.setManaged(true);
         }
     }
     
-    /**
-     * 表示 currentSftpWidget 的字段。
-     */
     private SftpBrowserWidget currentSftpWidget;
     
-    /**
-     * 执行 mountSftp 相关的操作逻辑。*/
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         this.currentSftpWidget = sftpWidget;
-        sftpContainer.getChildren().clear();
-        if (sftpWidget != null) {
-            VBox.setVgrow(sftpWidget, Priority.ALWAYS);
-            sftpContainer.getChildren().add(sftpWidget);
-            if (sftpWidget.getCurrentPath() != null) {
-                EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(sftpWidget.getCurrentPath(), sftpWidget));
+        if (sftpContainer != null) {
+            sftpContainer.getChildren().clear();
+            if (sftpWidget != null) {
+                VBox.setVgrow(sftpWidget, Priority.ALWAYS);
+                sftpContainer.getChildren().add(sftpWidget);
             }
-        } else {
-            showSessionsView();
-            EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(null, null));
         }
     }
     

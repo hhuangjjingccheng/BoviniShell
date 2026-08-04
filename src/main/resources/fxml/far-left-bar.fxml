@@ -24,15 +24,15 @@
         </tooltip>
     </ToggleButton>
     
+    <!-- 占位符，将下方的按钮推至底部 -->
+    <Region VBox.vgrow="ALWAYS" />
+
     <!-- SFTP资源管理器开关图标 -->
     <ToggleButton fx:id="sftpBtn" styleClass="sidebar-btn far-left-btn" onAction="#showSftpExplorer">
         <tooltip>
             <Tooltip text="SFTP资源管理器" />
         </tooltip>
     </ToggleButton>
-
-    <!-- 占位符，将下方的按钮推至底部 -->
-    <Region VBox.vgrow="ALWAYS" />
 
     <!-- 底部：命令编辑器 -->
     <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn far-left-btn" onAction="#toggleCommandEditor">
