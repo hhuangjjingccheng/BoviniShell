@@ -768,7 +768,7 @@ public class TerminalAreaController {
         searchField.textProperty().addListener((obs, oldV, newV) -> performSearch());
         try {
             javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12);
-            javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12);
+            javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS, 12);
             searchMatchCaseBtn.setGraphic(searchMatchCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
             if (searchMatchCaseBtn.isSelected()) {
                 searchMatchCaseBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
@@ -780,7 +780,7 @@ public class TerminalAreaController {
         searchMatchCaseBtn.selectedProperty().addListener((obs, oldV, newV) -> {
             try {
                 if (newV) {
-                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12));
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS, 12));
                     searchMatchCaseBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
                 } else {
                     searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12));
