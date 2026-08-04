@@ -148,8 +148,52 @@ public class FarLeftBarController {
         EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
     }
 
+    private boolean hasActiveConnectedSession() {
+        try {
+            MainController mc = mainController != null ? mainController : AppContext.getService(MainController.class);
+            if (mc != null && mc.getTerminalAreaController() != null) {
+                javafx.scene.control.TabPane tabPane = mc.getTerminalAreaController().getTerminalTabPane();
+                if (tabPane != null && !tabPane.getTabs().isEmpty()) {
+                    for (javafx.scene.control.Tab tab : tabPane.getTabs()) {
+                        Object sftpObj = tab.getProperties().get("sftpBrowser");
+                        if (sftpObj instanceof com.jgl.bovinishell.ssh.SftpBrowserWidget) {
+                            com.jgl.bovinishell.ssh.SftpBrowserWidget widget = (com.jgl.bovinishell.ssh.SftpBrowserWidget) sftpObj;
+                            if (widget.getSshService() != null && widget.getSshService().isConnected()) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+        return false;
+    }
+
+    private Node getWelcomeCenterOwnerNode() {
+        try {
+            MainController mc = mainController != null ? mainController : AppContext.getService(MainController.class);
+            if (mc != null && mc.getTerminalAreaController() != null) {
+                Node area = mc.getTerminalAreaController().getTerminalContentArea();
+                if (area != null && area.getScene() != null) {
+                    return area;
+                }
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+        return sftpBtn;
+    }
+
     @FXML
     protected void showSftpExplorer() {
+        if (!hasActiveConnectedSession()) {
+            if (sftpBtn != null) sftpBtn.setSelected(false);
+            Node owner = getWelcomeCenterOwnerNode();
+            com.jgl.bovinishell.utils.ToastUtils.showToast(owner, "暂无连接的会话。", false);
+            return;
+        }
         EventBusManager.post(new ToggleToolWindowEvent("Sftp"));
     }
 

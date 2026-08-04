@@ -180,6 +180,10 @@ public class SshService {
         return session;
     }
 
+    public boolean isConnected() {
+        return session != null && session.isOpen();
+    }
+
     /**
      * 利用当前的 SSH 会话创建一个绑定的 SFTP 客户端，用于文件传输和文件树浏览。
      */

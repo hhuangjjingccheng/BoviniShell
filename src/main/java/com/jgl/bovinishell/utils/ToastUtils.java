@@ -15,8 +15,12 @@ import javafx.util.Duration;
 
 public class ToastUtils {
     public static void showToast(Node ownerNode, String message, boolean isSuccess) {
+        showToast(ownerNode, message, isSuccess, 0.35);
+    }
+
+    public static void showToast(Node ownerNode, String message, boolean isSuccess, double yRatio) {
         Platform.runLater(() -> {
-            if (ownerNode.getScene() == null || ownerNode.getScene().getWindow() == null) {
+            if (ownerNode == null || ownerNode.getScene() == null || ownerNode.getScene().getWindow() == null) {
                 return;
             }
             
@@ -48,7 +52,7 @@ public class ToastUtils {
                 Bounds bounds = ownerNode.localToScreen(ownerNode.getBoundsInLocal());
                 if (bounds != null) {
                     popup.setX(bounds.getMinX() + bounds.getWidth() / 2 - popup.getWidth() / 2);
-                    popup.setY(bounds.getMinY() + bounds.getHeight() / 2 - popup.getHeight() / 2); // Center of the area
+                    popup.setY(bounds.getMinY() + bounds.getHeight() * yRatio - popup.getHeight() / 2);
                 }
             });
             

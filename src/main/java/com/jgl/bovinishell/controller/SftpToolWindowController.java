@@ -82,9 +82,15 @@ public class SftpToolWindowController {
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         this.currentSftpWidget = sftpWidget;
         sftpContainer.getChildren().clear();
-        if (sftpWidget != null) {
+        if (sftpWidget != null && sftpWidget.getSshService() != null && sftpWidget.getSshService().isConnected()) {
+            sftpContainer.setAlignment(javafx.geometry.Pos.TOP_LEFT);
             VBox.setVgrow(sftpWidget, Priority.ALWAYS);
             sftpContainer.getChildren().add(sftpWidget);
+        } else {
+            sftpContainer.setAlignment(javafx.geometry.Pos.CENTER);
+            javafx.scene.control.Label emptyLabel = new javafx.scene.control.Label("暂无连接的会话。");
+            emptyLabel.setStyle("-fx-text-fill: -fx-color-text-muted; -fx-font-size: 14px;");
+            sftpContainer.getChildren().add(emptyLabel);
         }
     }
 
