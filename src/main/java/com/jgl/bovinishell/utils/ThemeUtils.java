@@ -283,4 +283,35 @@ public class ThemeUtils {
             }
         }
     }
+
+    /**
+     * 为指定的 ComboBox 设置单元格 Factory，动态为首项、末项以及单项注入 CSS class
+     * 解决 JavaFX ListView 虚拟化导致 CSS :first-child / :last-child 无法精准匹配的问题。
+     */
+    public static <T> void setupComboBoxCorners(javafx.scene.control.ComboBox<T> comboBox) {
+        if (comboBox == null) return;
+        comboBox.setCellFactory(lv -> new javafx.scene.control.ListCell<T>() {
+            @Override
+            protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    getStyleClass().removeAll("combo-first-item", "combo-last-item", "combo-single-item");
+                } else {
+                    setText(item.toString());
+                    getStyleClass().removeAll("combo-first-item", "combo-last-item", "combo-single-item");
+                    int idx = getIndex();
+                    int total = getListView() != null && getListView().getItems() != null ? getListView().getItems().size() : 0;
+                    if (total == 1) {
+                        getStyleClass().add("combo-single-item");
+                    } else if (idx == 0) {
+                        getStyleClass().add("combo-first-item");
+                    } else if (idx == total - 1) {
+                        getStyleClass().add("combo-last-item");
+                    }
+                }
+            }
+        });
+    }
 }

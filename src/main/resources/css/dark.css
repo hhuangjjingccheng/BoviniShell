@@ -205,7 +205,11 @@
     -fx-border-insets: 0 0 -1px 0 !important;
 }
 
-/* Base state for last items to prevent jitter */
+/* Base state for first and last items to prevent jitter */
+.context-menu .menu-item:first-child,
+.context-menu .menu-item.idea-menu-first-item,
+.context-menu .menu-item.idea-menu-item-new-session,
+.combo-box-popup .list-view .list-cell:first-child,
 .context-menu .menu-item:last-child,
 .context-menu .menu-item.idea-menu-last-item,
 .context-menu .custom-menu-item.idea-menu-last-item,
@@ -226,8 +230,7 @@
 .context-menu .menu-item:hover,
 .idea-menu-item:focused,
 .idea-menu-item:hover,
-.combo-box-popup .list-cell:filled:hover,
-.combo-box-popup .list-cell:filled:selected {
+.combo-box-popup .list-cell:filled:hover {
     -fx-background-color: transparent !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;    /* 始终 1px，和默认态一致 */
@@ -246,10 +249,11 @@
 .context-menu .menu-item.idea-menu-first-item:focused,
 .context-menu .menu-item.idea-menu-item-new-session:hover,
 .context-menu .menu-item.idea-menu-item-new-session:focused,
-.combo-box-popup .list-view .list-cell:first-child:hover,
-.combo-box-popup .list-view .list-cell:first-child:selected {
+.combo-box-popup .list-view .list-cell:filled:first-child:hover,
+.combo-box-popup .list-view .list-cell:filled:first:hover {
     -fx-border-radius: 5px 5px 0 0 !important;
     -fx-background-radius: 5px 5px 0 0 !important;
+    -fx-border-insets: 0 !important;
 }
 
 /* 菜单项末项 (Bottom Item) - 匹配下边缘 5px 圆角，且左右 100% 贴边 */
@@ -261,10 +265,18 @@
 .context-menu .custom-menu-item.idea-menu-last-item:focused,
 .context-menu .menu-item.idea-menu-last-item:hover .idea-menu-box,
 .context-menu .menu-item.idea-menu-last-item:focused .idea-menu-box,
-.combo-box-popup .list-view .list-cell:last-child:hover,
-.combo-box-popup .list-view .list-cell:last-child:selected {
+.combo-box-popup .list-view .list-cell:filled:last-child:hover,
+.combo-box-popup .list-view .list-cell:filled:last:hover {
     -fx-border-radius: 0 0 5px 5px !important;
     -fx-background-radius: 0 0 5px 5px !important;
+    -fx-border-insets: 0 !important;
+}
+
+/* 唯一单项 (Only Child) - 匹配上下四周 5px 圆角 */
+.combo-box-popup .list-view .list-cell:filled:only-child:hover,
+.combo-box-popup .list-view .list-cell:filled:only:hover {
+    -fx-border-radius: 5px !important;
+    -fx-background-radius: 5px !important;
     -fx-border-insets: 0 !important;
 }
 
@@ -332,7 +344,24 @@
 }
 
 /* 通用下拉按钮 (深色模式) 基础样式 */
-.common-dropdown,
+.common-dropdown {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
+    -fx-effect: none !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
 .project-dropdown {
     -fx-background-color: transparent !important;
     -fx-border-color: transparent !important;
@@ -352,7 +381,15 @@
 }
 
 .common-dropdown > .label,
-.common-dropdown .label,
+.common-dropdown .label {
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: normal !important;
+    -fx-font-size: 12px !important;
+    -fx-translate-x: 0 !important;
+    -fx-translate-y: 0 !important;
+    -fx-padding: 0 !important;
+}
+
 .project-dropdown > .label,
 .project-dropdown .label {
     -fx-text-fill: -fx-color-text-default !important;
@@ -369,7 +406,7 @@
 .project-dropdown > .arrow-button > .arrow {
     -fx-shape: "M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414z" !important;
     -fx-scale-shape: true !important;
-    -fx-background-color: -fx-color-text-muted !important;
+    -fx-background-color: #ffffff !important;
     -fx-stroke: transparent !important;
     -fx-min-width: 6px !important;
     -fx-min-height: 11px !important;
@@ -1008,7 +1045,6 @@
 .text-area,
 .bordered-text-field,
 .bordered-text-area,
-.flat-combo-box,
 .settings-search-box {
     -fx-background-color: -fx-dark-bg-card !important;
     -fx-control-inner-background: -fx-dark-bg-card !important;
@@ -1023,7 +1059,6 @@
 .text-field:focused,
 .text-area:focused,
 .bordered-text-field:focused,
-.flat-combo-box:focused,
 .settings-search-box:focused-within {
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
@@ -1032,35 +1067,85 @@
     -fx-border-insets: 0 !important;
 }
 
-/* 扁平化 ComboBox 暗色模式完全覆盖 (解决下拉菜单文字看不清的问题) */
-.flat-combo-box,
+/* 扁平化 ComboBox 暗色模式完全覆盖 (对齐参考图下拉按钮与 Popup 风格) */
+.flat-combo-box {
+    -fx-background-color: -fx-dark-bg-card !important;
+    -fx-control-inner-background: -fx-dark-bg-card !important;
+    -fx-border-color: -fx-color-border-default !important;
+    -fx-border-width: 1px !important;
+    -fx-border-style: solid !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+}
+
+.flat-combo-box:hover,
+.flat-combo-box:focused,
+.flat-combo-box:showing {
+    -fx-border-color: #0000FF !important;
+}
+
 .flat-combo-box .list-view {
     -fx-background-color: -fx-dark-bg-card !important;
     -fx-control-inner-background: -fx-dark-bg-card !important;
     -fx-border-color: -fx-color-border-default !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
     -fx-background-insets: 0 !important;
     -fx-border-insets: 0 !important;
+    -fx-padding: 0 !important;
 }
 
 .flat-combo-box > .list-cell,
 .flat-combo-box > .list-cell:filled {
     -fx-background-color: transparent !important;
-    -fx-text-fill: -fx-color-text-default !important;
-    -fx-padding: 0 !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-padding: 2px 6px !important;
 }
 
 .flat-combo-box .list-view .list-cell {
     -fx-background-color: transparent !important;
-    -fx-text-fill: -fx-color-text-default !important;
+    -fx-text-fill: #ffffff !important;
     -fx-border-color: transparent !important;
     -fx-border-width: 1px !important;
-    -fx-border-insets: 0 0 -1px 0 !important;
+    -fx-border-style: solid !important;
+    -fx-border-radius: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-padding: 6px 10px !important;
+}
+
+.flat-combo-box .list-view .list-cell.combo-first-item,
+.combo-box-popup .list-view .list-cell.combo-first-item {
+    -fx-border-radius: 5px 5px 0 0 !important;
+    -fx-background-radius: 5px 5px 0 0 !important;
+    -fx-border-insets: 0 !important;
+}
+
+.flat-combo-box .list-view .list-cell.combo-last-item,
+.combo-box-popup .list-view .list-cell.combo-last-item {
+    -fx-border-radius: 0 0 5px 5px !important;
+    -fx-background-radius: 0 0 5px 5px !important;
+    -fx-border-insets: 0 !important;
+}
+
+.flat-combo-box .list-view .list-cell.combo-single-item,
+.combo-box-popup .list-view .list-cell.combo-single-item {
+    -fx-border-radius: 5px !important;
+    -fx-background-radius: 5px !important;
+    -fx-border-insets: 0 !important;
 }
 
 .flat-combo-box > .arrow-button > .arrow {
-    -fx-background-color: -fx-color-text-muted !important;
+    -fx-background-color: #ffffff !important;
+}
+
+.flat-combo-box:showing > .arrow-button > .arrow {
+    -fx-rotate: 270deg !important;
+    -fx-background-color: #ffffff !important;
 }
 
 .flat-combo-box .list-view .list-cell:filled:hover {
@@ -1068,13 +1153,41 @@
     -fx-text-fill: #ffffff !important;
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
-    -fx-border-insets: 0 0 -1px 0 !important;
+    -fx-border-style: solid !important;
+    -fx-border-insets: 0 !important;
+}
+
+.flat-combo-box .list-view .list-cell:filled:first-child:hover,
+.flat-combo-box .list-view .list-cell:filled:first:hover,
+.flat-combo-box .list-view .list-cell.combo-first-item:filled:hover,
+.combo-box-popup .list-view .list-cell.combo-first-item:filled:hover {
+    -fx-border-radius: 5px 5px 0 0 !important;
+    -fx-background-radius: 5px 5px 0 0 !important;
+    -fx-border-insets: 0 !important;
+}
+
+.flat-combo-box .list-view .list-cell:filled:last-child:hover,
+.flat-combo-box .list-view .list-cell:filled:last:hover,
+.flat-combo-box .list-view .list-cell.combo-last-item:filled:hover,
+.combo-box-popup .list-view .list-cell.combo-last-item:filled:hover {
+    -fx-border-radius: 0 0 5px 5px !important;
+    -fx-background-radius: 0 0 5px 5px !important;
+    -fx-border-insets: 0 !important;
+}
+
+.flat-combo-box .list-view .list-cell:filled:only-child:hover,
+.flat-combo-box .list-view .list-cell:filled:only:hover,
+.flat-combo-box .list-view .list-cell.combo-single-item:filled:hover,
+.combo-box-popup .list-view .list-cell.combo-single-item:filled:hover {
+    -fx-border-radius: 5px !important;
+    -fx-background-radius: 5px !important;
+    -fx-border-insets: 0 !important;
 }
 
 .flat-combo-box .list-view .list-cell:filled:selected {
     -fx-background-color: transparent !important;
     -fx-text-fill: #ffffff !important;
-    -fx-border-color: #0000FF !important;
+    -fx-border-color: transparent !important;
     -fx-border-width: 1px !important;
     -fx-border-insets: 0 0 -1px 0 !important;
 }

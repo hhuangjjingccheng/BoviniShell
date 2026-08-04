@@ -23,6 +23,7 @@ public class SettingsGeneralController implements ISettingsPage {
         String enLang = I18nUtils.getString(I18nKeys.INDEX_SETTINGS_LANG_EN);
 
         langComboBox.getItems().addAll(zhLang, enLang);
+        com.jgl.bovinishell.utils.ThemeUtils.setupComboBoxCorners(langComboBox);
         
         AppConfig config = AppConfigManager.loadConfig();
         originalLangCode = config.getLanguage();
