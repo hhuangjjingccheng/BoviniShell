@@ -414,15 +414,22 @@
     -fx-background-color: rgba(120, 120, 120, 0.8);
 }
 
-/* 新建文件夹按钮样式 - 极简扁平风 */
+/* 新建文件夹按钮样式 - 极简扁平风 (对齐输入框高度 28px) */
 .add-folder-btn {
+    -fx-min-height: 28px !important;
+    -fx-pref-height: 28px !important;
+    -fx-max-height: 28px !important;
+    -fx-min-width: 28px !important;
+    -fx-pref-width: 28px !important;
     -fx-font-weight: bold;
     -fx-cursor: hand;
     -fx-background-color: transparent;
     -fx-border-color: #dcdcdc;
-    -fx-border-radius: 4;
-    -fx-padding: 3 8;
-    -fx-text-fill: #333333;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 0 !important;
+    -fx-alignment: center !important;
+    -fx-text-fill: #000000 !important;
 }
 .add-folder-btn:hover {
     -fx-background-color: rgba(0,0,0,0.05);
@@ -1314,6 +1321,12 @@
 .session-tree-view,
 .session-tree-view:focused {
     -fx-indent: 0px !important;
+}
+
+.session-tree-name-label,
+.session-tree-view .session-tree-name-label,
+.tree-cell .session-tree-name-label {
+    -fx-text-fill: #000000 !important;
 }
 
 .session-tree-view .tree-cell,

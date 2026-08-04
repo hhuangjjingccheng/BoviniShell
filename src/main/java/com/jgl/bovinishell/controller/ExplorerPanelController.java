@@ -129,7 +129,7 @@ public class ExplorerPanelController {
                 // 只有右侧弹性空白，使编辑按钮靠右，icon+IP 靠左
                 HBox.setHgrow(spacer, Priority.ALWAYS);
                 
-                nameLabel.textFillProperty().bind(this.textFillProperty()); // 保持选中时的字体颜色变化
+                nameLabel.getStyleClass().add("session-tree-name-label");
                 nameLabel.setTextOverrun(OverrunStyle.ELLIPSIS); // 超长 IP/名称自动省略
                 
                 // 限制底层 HBox 最大宽度，防止溢出产生横向滚动条
@@ -352,7 +352,8 @@ public class ExplorerPanelController {
                         nameLabel.setText(item.getName());
                         
                         // 动态更新终端图标
-                        Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, "#FFFFFF");
+                        String iconColor = com.jgl.bovinishell.config.AppConstants.THEME_DARK.equalsIgnoreCase(com.jgl.bovinishell.utils.ThemeUtils.getEffectiveTheme()) ? "#FFFFFF" : "#000000";
+                        Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, iconColor);
                         // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称，减小由于展开箭头造成的缩进
                         HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -16));
                         

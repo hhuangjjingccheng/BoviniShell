@@ -1170,6 +1170,9 @@
 
 /* 扁平化 ComboBox 暗色模式完全覆盖 (对齐参考图下拉按钮与 Popup 风格) */
 .flat-combo-box {
+    -fx-min-height: 28px !important;
+    -fx-pref-height: 28px !important;
+    -fx-max-height: 28px !important;
     -fx-background-color: -fx-dark-bg-card !important;
     -fx-control-inner-background: -fx-dark-bg-card !important;
     -fx-border-color: -fx-color-border-default !important;
@@ -1185,6 +1188,38 @@
 .flat-combo-box:focused,
 .flat-combo-box:showing {
     -fx-border-color: #0000FF !important;
+}
+
+/* 新建 SSH 会话弹窗内控件统一 28px 高度对齐 */
+.new-session-root .text-field,
+.new-session-root .password-field,
+.new-session-root .flat-combo-box,
+.new-session-root .add-folder-btn {
+    -fx-min-height: 28px !important;
+    -fx-pref-height: 28px !important;
+    -fx-max-height: 28px !important;
+}
+
+.add-folder-btn {
+    -fx-min-height: 28px !important;
+    -fx-pref-height: 28px !important;
+    -fx-max-height: 28px !important;
+    -fx-min-width: 28px !important;
+    -fx-pref-width: 28px !important;
+    -fx-background-color: -fx-dark-bg-card !important;
+    -fx-border-color: -fx-color-border-default !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-padding: 0 !important;
+    -fx-alignment: center !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.add-folder-btn:hover,
+.add-folder-btn:focused {
+    -fx-border-color: #0000FF !important;
+    -fx-background-color: -fx-bg-hover !important;
 }
 
 .flat-combo-box .list-view {
@@ -1573,6 +1608,9 @@
     -fx-indent: 0px !important;
 }
 
+.session-tree-name-label,
+.session-tree-view .session-tree-name-label,
+.tree-cell .session-tree-name-label,
 .session-tree-view .tree-cell,
 .session-tree-view .tree-cell:filled,
 .session-tree-view .tree-cell .label,
