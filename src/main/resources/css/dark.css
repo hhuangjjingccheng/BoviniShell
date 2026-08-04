@@ -11,7 +11,7 @@
     -fx-control-inner-background: -fx-dark-bg-card;
     
     /* 矢量 SVG 图标暗色适应 */
-    -fx-color-svg-icon-normal: #a9b7c6;
+    -fx-color-svg-icon-normal: #ffffff;
     -fx-color-svg-icon-active: #0000FF;
     -fx-color-svg-icon-dark: #cccccc;
     -fx-color-svg-icon-darker: #ffffff;
@@ -50,6 +50,20 @@
 .sidebar-panel {
     -fx-background-color: -fx-dark-bg-main !important;
     -fx-background: -fx-dark-bg-main !important;
+}
+
+/* 顶栏 AI 图标与设置图标纯白样式 */
+#topBarIconColumn SVGPath,
+#topBarIconColumn Circle,
+#moreBtn SVGPath,
+#moreBtn Circle,
+#moreBtn .svg-icon-normal,
+#moreBtn .svg-icon-stroke-normal {
+    -fx-stroke: #ffffff !important;
+}
+#topBarIconColumn Circle[radius="2"] {
+    -fx-fill: #ffffff !important;
+    -fx-stroke: transparent !important;
 }
 
 .sidebar-btn,
