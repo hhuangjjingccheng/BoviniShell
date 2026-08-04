@@ -124,18 +124,23 @@ public class SshTtyConnector implements TtyConnector {
         }
     }
 
+    private static final java.util.regex.Pattern ANSI_ESCAPE_PATTERN = java.util.regex.Pattern.compile("\u001b\\[[0-9;?]*[a-zA-Z~]|\u001bO[P-S]|\u001b");
+
     private void interceptCommand(String str) {
         if (str == null || str.isEmpty()) return;
 
-        // 如果包含转义字符 (Escape, ASCII 27)，说明用户按了方向键等控制键，
-        // 此时命令行可能已经发生了编辑/翻页，我们无法准确跟踪当前行状态，必须清空 buffer
-        if (str.contains("\u001B") || str.contains("\033")) {
+        // 如果用户按了 方向上/方向下 键 (\u001b[A / \u001b[B)，说明在终端翻阅了历史命令，清空本地缓冲
+        if (str.contains("\u001b[A") || str.contains("\u001b[B")) {
             commandBuf.setLength(0);
             return;
         }
 
-        for (int i = 0; i < str.length(); i++) {
-            char c = str.charAt(i);
+        // 过滤掉 Focus \u001b[I、括号粘贴 \u001b[200~ 等 ANSI 控制序列
+        String cleanStr = ANSI_ESCAPE_PATTERN.matcher(str).replaceAll("");
+        if (cleanStr.isEmpty()) return;
+
+        for (int i = 0; i < cleanStr.length(); i++) {
+            char c = cleanStr.charAt(i);
             if (c == '\r' || c == '\n') {
                 String cmd = commandBuf.toString().trim();
                 if (!cmd.isEmpty()) {
@@ -155,7 +160,7 @@ public class SshTtyConnector implements TtyConnector {
                 } else {
                     commandBuf.setLength(0);
                 }
-            } else if (c >= 32) { // 允许所有可打印字符，包括中文 (c >= 32)
+            } else if (c >= 32) { // 允许所有可打印字符，包括双引号、单引号、中文等 (c >= 32)
                 commandBuf.append(c);
             }
         }
