@@ -126,40 +126,41 @@
 
 /* Selectable TextField and TextArea in notifications */
 .notification-selectable-textfield,
-.notification-selectable-textarea {
+.notification-selectable-textfield:focused,
+.notification-selectable-textfield:hover,
+.notification-selectable-textarea,
+.notification-selectable-textarea:focused,
+.notification-selectable-textarea:hover {
     -fx-background-color: transparent !important;
+    -fx-control-inner-background: transparent !important;
     -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-style: none !important;
+    -fx-border-insets: 0 !important;
+    -fx-box-border: transparent !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+    -fx-padding: 0 !important;
+}
+
+.notification-selectable-textarea .content,
+.notification-selectable-textarea:focused .content,
+.notification-selectable-textarea:hover .content {
+    -fx-background-color: transparent !important;
     -fx-background-radius: 0 !important;
     -fx-border-width: 0 !important;
     -fx-border-color: transparent !important;
     -fx-padding: 0 !important;
 }
 
-.notification-selectable-textfield:focused,
-.notification-selectable-textarea:focused {
-    -fx-background-color: transparent !important;
-    -fx-background-insets: 0 !important;
-    -fx-border-width: 0 !important;
-    -fx-border-color: transparent !important;
-    -fx-focus-color: transparent !important;
-    -fx-faint-focus-color: transparent !important;
-}
-
-.notification-selectable-textarea .content {
-    -fx-background-color: transparent !important;
-    -fx-padding: 0 !important;
-}
-
-.notification-selectable-textarea:focused .content {
-    -fx-background-color: transparent !important;
-}
-
 .notification-selectable-textarea .scroll-bar:vertical,
 .notification-selectable-textarea .scroll-bar:horizontal {
-    -fx-opacity: 0;
-    -fx-padding: 0;
-    -fx-pref-width: 0;
-    -fx-pref-height: 0;
+    -fx-opacity: 0 !important;
+    -fx-padding: 0 !important;
+    -fx-pref-width: 0 !important;
+    -fx-pref-height: 0 !important;
 }
 
 /* 错误类型通知图标 */

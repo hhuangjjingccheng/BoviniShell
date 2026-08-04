@@ -197,7 +197,7 @@
     -fx-border-color: transparent !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
-    -fx-text-fill: -fx-color-text-default;
+    -fx-text-fill: #ffffff !important;
     -fx-font-size: 12px !important;
     -fx-padding: 4px 11px !important;
     -fx-background-radius: 0 !important;
@@ -218,10 +218,18 @@
 }
 
 .context-menu .menu-item > .label,
+.context-menu .menu-item .label,
+.context-menu .menu-item .text,
 .menu-item > .label,
 .menu-item .label,
-.idea-menu-title {
+.menu-item .text,
+.custom-menu-item .label,
+.custom-menu-item .text,
+.idea-menu-title,
+.idea-menu-box .idea-menu-title,
+.idea-menu-last-box .idea-menu-title {
     -fx-font-size: 12px !important;
+    -fx-text-fill: #ffffff !important;
 }
 
 /* 菜单项基础悬停规则 (4 边蓝框高亮)
@@ -317,7 +325,7 @@
 }
 
 .idea-menu-title {
-    -fx-text-fill: -fx-color-text-default;
+    -fx-text-fill: #ffffff !important;
     -fx-font-size: 12px !important;
     -fx-font-weight: normal !important;
 }
@@ -1107,6 +1115,59 @@
     -fx-prompt-text-fill: -fx-color-text-muted !important;
 }
 
+/* ------------------------------------------------------------- */
+/* 强制消除通知中心内部 TextField / TextArea 的灰边框与焦点高亮    */
+/* 规则位于 .text-field / .text-area 之后，且使用 2 级 Class 权重   */
+/* ------------------------------------------------------------- */
+.notification-item .text-field,
+.notification-item .text-field:focused,
+.notification-item .text-field:hover,
+.notification-item .text-area,
+.notification-item .text-area:focused,
+.notification-item .text-area:hover,
+.notification-selectable-textfield,
+.notification-selectable-textfield:focused,
+.notification-selectable-textfield:hover,
+.notification-selectable-textarea,
+.notification-selectable-textarea:focused,
+.notification-selectable-textarea:hover {
+    -fx-background-color: transparent !important;
+    -fx-control-inner-background: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-style: none !important;
+    -fx-border-insets: 0 !important;
+    -fx-box-border: transparent !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+    -fx-padding: 0 !important;
+}
+
+.notification-item .text-area .content,
+.notification-item .text-area:focused .content,
+.notification-item .text-area:hover .content,
+.notification-selectable-textarea .content,
+.notification-selectable-textarea:focused .content,
+.notification-selectable-textarea:hover .content {
+    -fx-background-color: transparent !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-padding: 0 !important;
+}
+
+.notification-item .text-area .scroll-bar:vertical,
+.notification-item .text-area .scroll-bar:horizontal,
+.notification-selectable-textarea .scroll-bar:vertical,
+.notification-selectable-textarea .scroll-bar:horizontal {
+    -fx-opacity: 0 !important;
+    -fx-padding: 0 !important;
+    -fx-pref-width: 0 !important;
+    -fx-pref-height: 0 !important;
+}
+
 /* 扁平化 ComboBox 暗色模式完全覆盖 (对齐参考图下拉按钮与 Popup 风格) */
 .flat-combo-box {
     -fx-background-color: -fx-dark-bg-card !important;
@@ -1448,9 +1509,11 @@
 
 /* 1. 资源管理器树节点 (TreeView Cell) 深色选中与悬停白线修复 */
 .tree-cell,
-.tree-cell:filled {
+.tree-cell:filled,
+.tree-cell .label,
+.tree-cell .text {
     -fx-background-color: transparent !important;
-    -fx-text-fill: -fx-color-text-default !important;
+    -fx-text-fill: #ffffff !important;
 }
 
 .tree-cell:filled:hover {
@@ -1512,6 +1575,8 @@
 
 .session-tree-view .tree-cell,
 .session-tree-view .tree-cell:filled,
+.session-tree-view .tree-cell .label,
+.session-tree-view .tree-cell .text,
 .session-tree-view .tree-cell:filled:hover,
 .session-tree-view .tree-cell:filled:selected,
 .session-tree-view:focused .tree-cell:filled:focused:selected,
@@ -1522,6 +1587,7 @@
     -fx-indent: 0px !important;
     -fx-border-width: 1px !important;
     -fx-border-color: transparent;
+    -fx-text-fill: #ffffff !important;
 }
 
 .session-tree-view .session-root-node,
@@ -1725,4 +1791,37 @@
 
 .radio-button:selected .dot {
     -fx-background-color: #0000FF;
+}
+
+/* ------------------------------------------------------------- */
+/* 插件页面暗色模式字体纯白覆盖                                    */
+/* ------------------------------------------------------------- */
+.plugin-main-title,
+.plugin-tab-button,
+.plugin-search-field,
+.plugin-list-view .list-cell,
+.plugin-list-name,
+.plugin-list-meta,
+.plugin-detail-empty,
+.plugin-detail-name,
+.plugin-detail-vendor,
+.plugin-detail-version,
+.plugin-detail-tab,
+.plugin-detail-desc,
+.plugin-action-button,
+.plugin-action-split-btn,
+.plugin-disable-btn,
+.plugin-enable-btn,
+.plugin-gear-btn {
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 1.0 !important;
+}
+
+.plugin-tab-button:selected {
+    -fx-text-fill: #ffffff !important;
+}
+
+.plugin-list-view .list-cell:selected .plugin-list-name,
+.plugin-list-view .list-cell:selected .plugin-list-meta {
+    -fx-text-fill: #ffffff !important;
 }

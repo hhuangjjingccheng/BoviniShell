@@ -8,7 +8,7 @@
 .plugin-main-title {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-tab-button {
@@ -16,13 +16,13 @@
     -fx-font-size: 14px;
     -fx-cursor: hand;
     -fx-padding: 5 10;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 1.0 !important;
 }
 
 .plugin-tab-button:selected {
     -fx-opacity: 1.0 !important;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #0000FF !important;
     -fx-border-color: transparent transparent #0000FF transparent;
     -fx-border-width: 0 0 2 0;
 }
@@ -44,14 +44,14 @@
     -fx-background-radius: 4;
     -fx-border-radius: 4;
     -fx-padding: 5 8;
-    -fx-text-fill: #ffffff !important;
-    -fx-prompt-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
+    -fx-prompt-text-fill: #666666 !important;
 }
 
 .plugin-enable-btn {
     -fx-background-color: transparent;
     -fx-border-color: #3c3f41;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .strikethrough {
@@ -69,7 +69,7 @@
     -fx-border-color: transparent transparent -fx-box-border transparent;
     -fx-border-width: 0 0 1 0;
     -fx-background-color: transparent;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-list-view .list-cell:selected {
@@ -80,15 +80,16 @@
 .plugin-list-name {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-list-meta {
     -fx-font-size: 11px;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 0.85;
 }
 
+.plugin-list-view .list-cell:selected .plugin-list-name,
 .plugin-list-view .list-cell:selected .plugin-list-meta {
     -fx-opacity: 1.0;
     -fx-text-fill: #ffffff !important;
@@ -100,19 +101,19 @@
 
 .plugin-detail-empty {
     -fx-font-size: 14px;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 1.0 !important;
 }
 
 .plugin-detail-name {
     -fx-font-size: 20px;
     -fx-font-weight: bold;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-detail-vendor, .plugin-detail-version {
     -fx-font-size: 12px;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 0.85;
 }
 
@@ -135,13 +136,13 @@
     -fx-font-size: 13px;
     -fx-padding: 5 12;
     -fx-cursor: hand;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 1.0 !important;
     -fx-background-radius: 6;
 }
 .plugin-detail-tab:hover {
     -fx-opacity: 1.0;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-background-color: rgba(128, 128, 128, 0.1);
 }
 .plugin-detail-tab.selected-tab {
@@ -153,7 +154,7 @@
 .plugin-detail-desc {
     -fx-font-size: 13px;
     -fx-line-spacing: 4px;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 1.0 !important;
 }
 
@@ -169,7 +170,7 @@
 .plugin-action-button, .plugin-action-split-btn {
     -fx-font-size: 13px;
     -fx-cursor: hand;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-install-btn {
@@ -183,11 +184,11 @@
 }
 
 .plugin-disable-btn {
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-enable-btn {
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }
 
 .plugin-gear-btn {
@@ -195,7 +196,7 @@
     -fx-padding: 4 8;
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
     -fx-opacity: 1.0 !important;
 }
 .plugin-gear-btn:hover {
@@ -203,5 +204,5 @@
     -fx-border-radius: 4;
     -fx-background-radius: 4;
     -fx-opacity: 1.0 !important;
-    -fx-text-fill: #ffffff !important;
+    -fx-text-fill: #000000 !important;
 }

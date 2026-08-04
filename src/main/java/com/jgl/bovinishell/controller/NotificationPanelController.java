@@ -73,6 +73,7 @@ public class NotificationPanelController {
         javafx.scene.control.TextField titleLabel = new javafx.scene.control.TextField(item.getTitle());
         titleLabel.setEditable(false);
         titleLabel.getStyleClass().addAll("notification-selectable-textfield", "notification-item-title");
+        titleLabel.setStyle("-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;");
         HBox.setHgrow(titleLabel, Priority.ALWAYS);
         
         // 占位符
@@ -82,6 +83,7 @@ public class NotificationPanelController {
         javafx.scene.control.TextField timeLabel = new javafx.scene.control.TextField(item.getTime());
         timeLabel.setEditable(false);
         timeLabel.getStyleClass().addAll("notification-selectable-textfield", "notification-item-time");
+        timeLabel.setStyle("-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;");
         timeLabel.setMinWidth(Region.USE_PREF_SIZE);
         timeLabel.setPrefWidth(60);
         
@@ -97,6 +99,7 @@ public class NotificationPanelController {
             subtitleArea.setEditable(false);
             subtitleArea.setWrapText(true);
             subtitleArea.getStyleClass().addAll("notification-selectable-textarea", "notification-item-subtitle");
+            subtitleArea.setStyle("-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;");
             
             subtitleArea.widthProperty().addListener((obs, oldW, newW) -> {
                 if (newW.doubleValue() > 0) {

@@ -305,14 +305,22 @@
     -fx-background-color: transparent;
     -fx-background-radius: 0;
     -fx-background-insets: 0;
-    -fx-text-fill: #333333;
+    -fx-text-fill: #000000 !important;
 }
 
 .context-menu .menu-item > .label,
+.context-menu .menu-item .label,
+.context-menu .menu-item .text,
 .menu-item > .label,
 .menu-item .label,
-.idea-menu-title {
+.menu-item .text,
+.custom-menu-item .label,
+.custom-menu-item .text,
+.idea-menu-title,
+.idea-menu-box .idea-menu-title,
+.idea-menu-last-box .idea-menu-title {
     -fx-font-size: 12px;
+    -fx-text-fill: #000000 !important;
 }
 
 /* 悬停及获取焦点时字体颜色 (IDEA Flat Row Selection Style) */
@@ -323,12 +331,12 @@
     -fx-background-color: -fx-bg-hover;
     -fx-background-radius: 0;
     -fx-background-insets: 0;
-    -fx-text-fill: #333333;
+    -fx-text-fill: #000000 !important;
 }
 
 .context-menu .menu-item:focused > .label,
 .context-menu .menu-item:hover > .label {
-    -fx-text-fill: #333333;
+    -fx-text-fill: #000000 !important;
 }
 
 /* 特殊菜单项（如更新提醒）*/
