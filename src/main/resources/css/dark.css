@@ -1051,8 +1051,7 @@
 .text-field,
 .text-area,
 .bordered-text-field,
-.bordered-text-area,
-.settings-search-box {
+.bordered-text-area {
     -fx-background-color: -fx-dark-bg-card !important;
     -fx-control-inner-background: -fx-dark-bg-card !important;
     -fx-border-color: -fx-color-border-default !important;
@@ -1065,13 +1064,47 @@
 }
 .text-field:focused,
 .text-area:focused,
-.bordered-text-field:focused,
-.settings-search-box:focused-within {
+.bordered-text-field:focused {
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
     -fx-background-insets: 0 !important;
     -fx-border-insets: 0 !important;
+}
+
+/* 设置页面搜索框 (消除内边框，仅保留外边框，搜索/焦点时外边框高亮) */
+.settings-search-box {
+    -fx-background-color: -fx-dark-bg-card !important;
+    -fx-border-color: -fx-color-border-default !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-border-style: solid !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-padding: 3px 8px 3px 8px !important;
+}
+
+.settings-search-box:focused-within,
+.settings-search-box:hover {
+    -fx-border-color: #0000FF !important;
+}
+
+.settings-search-input,
+.settings-search-input:focused,
+.settings-search-input:hover {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-insets: 0 !important;
+    -fx-box-border: transparent !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+    -fx-padding: 2px 4px 2px 6px !important;
+    -fx-text-fill: -fx-color-text-default !important;
+    -fx-prompt-text-fill: -fx-color-text-muted !important;
 }
 
 /* 扁平化 ComboBox 暗色模式完全覆盖 (对齐参考图下拉按钮与 Popup 风格) */

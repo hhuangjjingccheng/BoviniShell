@@ -8,6 +8,7 @@
 .plugin-main-title {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-tab-button {
@@ -15,11 +16,13 @@
     -fx-font-size: 14px;
     -fx-cursor: hand;
     -fx-padding: 5 10;
-    -fx-opacity: 0.7;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 1.0 !important;
 }
 
 .plugin-tab-button:selected {
-    -fx-opacity: 1.0;
+    -fx-opacity: 1.0 !important;
+    -fx-text-fill: #ffffff !important;
     -fx-border-color: transparent transparent #0000FF transparent;
     -fx-border-width: 0 0 2 0;
 }
@@ -41,16 +44,19 @@
     -fx-background-radius: 4;
     -fx-border-radius: 4;
     -fx-padding: 5 8;
+    -fx-text-fill: #ffffff !important;
+    -fx-prompt-text-fill: #ffffff !important;
 }
 
 .plugin-enable-btn {
     -fx-background-color: transparent;
     -fx-border-color: #3c3f41;
+    -fx-text-fill: #ffffff !important;
 }
 
 .strikethrough {
     -fx-strikethrough: true;
-    -fx-opacity: 0.5;
+    -fx-opacity: 0.7;
 }
 
 .plugin-list-view {
@@ -63,27 +69,29 @@
     -fx-border-color: transparent transparent -fx-box-border transparent;
     -fx-border-width: 0 0 1 0;
     -fx-background-color: transparent;
-    -fx-text-fill: -fx-text-base-color;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-list-view .list-cell:selected {
     -fx-background-color: -fx-selection-bar;
-    -fx-text-fill: -fx-selection-bar-text;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-list-name {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: inherit;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-list-meta {
     -fx-font-size: 11px;
-    -fx-opacity: 0.7;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 0.85;
 }
 
 .plugin-list-view .list-cell:selected .plugin-list-meta {
-    -fx-opacity: 0.9;
+    -fx-opacity: 1.0;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-detail-pane {
@@ -92,17 +100,20 @@
 
 .plugin-detail-empty {
     -fx-font-size: 14px;
-    -fx-opacity: 0.6;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 1.0 !important;
 }
 
 .plugin-detail-name {
     -fx-font-size: 20px;
     -fx-font-weight: bold;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-detail-vendor, .plugin-detail-version {
     -fx-font-size: 12px;
-    -fx-opacity: 0.6;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 0.85;
 }
 
 .plugin-homepage-link {
@@ -124,23 +135,26 @@
     -fx-font-size: 13px;
     -fx-padding: 5 12;
     -fx-cursor: hand;
-    -fx-opacity: 0.7;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 1.0 !important;
     -fx-background-radius: 6;
 }
 .plugin-detail-tab:hover {
     -fx-opacity: 1.0;
+    -fx-text-fill: #ffffff !important;
     -fx-background-color: rgba(128, 128, 128, 0.1);
 }
 .plugin-detail-tab.selected-tab {
     -fx-opacity: 1.0;
     -fx-background-color: #0000FF;
-    -fx-text-fill: white;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-detail-desc {
     -fx-font-size: 13px;
     -fx-line-spacing: 4px;
-    -fx-opacity: 0.85;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 1.0 !important;
 }
 
 .plugin-detail-scroll {
@@ -155,23 +169,25 @@
 .plugin-action-button, .plugin-action-split-btn {
     -fx-font-size: 13px;
     -fx-cursor: hand;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-install-btn {
     -fx-background-color: #0000FF;
-    -fx-text-fill: white;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-install-btn:hover {
     -fx-background-color: #45a2d4;
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-disable-btn {
-    /* Uses default button styling */
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-enable-btn {
-    /* Uses default button styling */
+    -fx-text-fill: #ffffff !important;
 }
 
 .plugin-gear-btn {
@@ -179,12 +195,13 @@
     -fx-padding: 4 8;
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-text-fill: -fx-text-base-color;
-    -fx-opacity: 0.6;
+    -fx-text-fill: #ffffff !important;
+    -fx-opacity: 1.0 !important;
 }
 .plugin-gear-btn:hover {
     -fx-background-color: rgba(128, 128, 128, 0.1);
     -fx-border-radius: 4;
     -fx-background-radius: 4;
-    -fx-opacity: 1.0;
+    -fx-opacity: 1.0 !important;
+    -fx-text-fill: #ffffff !important;
 }

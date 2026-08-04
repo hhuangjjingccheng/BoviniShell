@@ -1177,15 +1177,19 @@
     -fx-border-width: 1 0 0 0;
 }
 
-/* 内部 TextField：无边框、无背景、无单独焦点框 */
+/* 内部 TextField：消除一切内边框、背景及独立焦点框，仅保留外框 */
 .settings-search-input,
-.settings-search-input:focused {
-    -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-background-radius: 0;
-    -fx-border-width: 0;
-    -fx-border-color: transparent;
-    -fx-padding: 2px 4px 2px 6px;
+.settings-search-input:focused,
+.settings-search-input:hover {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-box-border: transparent !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+    -fx-padding: 2px 4px 2px 6px !important;
     -fx-text-fill: #333333;
     -fx-prompt-text-fill: #999999;
     -fx-font-size: 12px;
