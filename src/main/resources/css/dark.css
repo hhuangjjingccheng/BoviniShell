@@ -699,12 +699,16 @@
 .search-overlay .terminal-bottom-input {
     -fx-background-color: transparent !important;
     -fx-control-inner-background: transparent !important;
-    -fx-background-insets: 0 !important;
+    -fx-background-insets: -1px 0 -1px -1px !important;
+    -fx-border-insets: -1px 0 -1px -1px !important;
     -fx-border-color: transparent !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
+    -fx-border-radius: 6px 0 0 6px !important;
+    -fx-background-radius: 6px 0 0 6px !important;
     -fx-text-fill: -fx-color-text-default !important;
     -fx-prompt-text-fill: -fx-color-text-muted !important;
+    -fx-padding: 0 0 0 10 !important;
     -fx-effect: none !important;
 }
 
@@ -713,8 +717,11 @@
     -fx-border-color: #0000FF !important;
     -fx-border-width: 1px !important;
     -fx-border-style: solid !important;
+    -fx-border-insets: -1px 0 -1px -1px !important;
+    -fx-background-insets: -1px 0 -1px -1px !important;
+    -fx-border-radius: 6px 0 0 6px !important;
+    -fx-background-radius: 6px 0 0 6px !important;
     -fx-background-color: transparent !important;
-    -fx-background-insets: 0 !important;
 }
 
 .terminal-bottom-btn {
