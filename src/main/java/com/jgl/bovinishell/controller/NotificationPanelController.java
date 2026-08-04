@@ -69,19 +69,21 @@ public class NotificationPanelController {
             icon.getStyleClass().add("notification-icon-info");
         }
         
-        // 标题
-        Label titleLabel = new Label(item.getTitle());
-        titleLabel.setWrapText(true);
-        titleLabel.getStyleClass().add("notification-item-title");
+        // 标题 (允许选中复制)
+        javafx.scene.control.TextField titleLabel = new javafx.scene.control.TextField(item.getTitle());
+        titleLabel.setEditable(false);
+        titleLabel.getStyleClass().addAll("notification-selectable-textfield", "notification-item-title");
+        HBox.setHgrow(titleLabel, Priority.ALWAYS);
         
         // 占位符
         Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
         
-        // 时间
-        Label timeLabel = new Label(item.getTime());
-        timeLabel.getStyleClass().add("notification-item-time");
+        // 时间 (允许选中复制)
+        javafx.scene.control.TextField timeLabel = new javafx.scene.control.TextField(item.getTime());
+        timeLabel.setEditable(false);
+        timeLabel.getStyleClass().addAll("notification-selectable-textfield", "notification-item-time");
         timeLabel.setMinWidth(Region.USE_PREF_SIZE);
+        timeLabel.setPrefWidth(60);
         
         topHBox.getChildren().addAll(icon, titleLabel, spacer, timeLabel);
         itemContainer.getChildren().add(topHBox);
@@ -91,10 +93,23 @@ public class NotificationPanelController {
         contentBox.getStyleClass().add("notification-content-box");
         
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
-            Label subtitleLabel = new Label(item.getSubtitle());
-            subtitleLabel.setWrapText(true);
-            subtitleLabel.getStyleClass().add("notification-item-subtitle");
-            contentBox.getChildren().add(subtitleLabel);
+            javafx.scene.control.TextArea subtitleArea = new javafx.scene.control.TextArea(item.getSubtitle());
+            subtitleArea.setEditable(false);
+            subtitleArea.setWrapText(true);
+            subtitleArea.getStyleClass().addAll("notification-selectable-textarea", "notification-item-subtitle");
+            
+            subtitleArea.widthProperty().addListener((obs, oldW, newW) -> {
+                if (newW.doubleValue() > 0) {
+                    javafx.scene.text.Text helper = new javafx.scene.text.Text(item.getSubtitle());
+                    helper.setFont(subtitleArea.getFont() != null ? subtitleArea.getFont() : javafx.scene.text.Font.font(12));
+                    helper.setWrappingWidth(newW.doubleValue());
+                    double h = Math.max(18.0, helper.getLayoutBounds().getHeight() + 6.0);
+                    subtitleArea.setPrefHeight(h);
+                    subtitleArea.setMinHeight(h);
+                    subtitleArea.setMaxHeight(h);
+                }
+            });
+            contentBox.getChildren().add(subtitleArea);
         }
         
         if (item.getActionText() != null && !item.getActionText().isEmpty() && item.getAction() != null) {

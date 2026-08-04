@@ -118,6 +118,50 @@
     -fx-padding: 0 0 0 24;
 }
 
+/* 信息类型通知图标 */
+.notification-icon-info {
+    -fx-shape: "M8 0C3.58 0 0 3.58 0 8s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8zm1 12H7V7h2v5zm0-6H7V4h2v2z";
+    -fx-background-color: #0000FF;
+}
+
+/* Selectable TextField and TextArea in notifications */
+.notification-selectable-textfield,
+.notification-selectable-textarea {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-background-radius: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-padding: 0 !important;
+}
+
+.notification-selectable-textfield:focused,
+.notification-selectable-textarea:focused {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-width: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
+.notification-selectable-textarea .content {
+    -fx-background-color: transparent !important;
+    -fx-padding: 0 !important;
+}
+
+.notification-selectable-textarea:focused .content {
+    -fx-background-color: transparent !important;
+}
+
+.notification-selectable-textarea .scroll-bar:vertical,
+.notification-selectable-textarea .scroll-bar:horizontal {
+    -fx-opacity: 0;
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-pref-height: 0;
+}
+
 /* 错误类型通知图标 */
 .notification-icon-error {
     -fx-background-color: #FF0000;
