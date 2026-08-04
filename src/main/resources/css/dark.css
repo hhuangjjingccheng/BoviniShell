@@ -1430,7 +1430,7 @@
 .terminal-bottom-bar,
 .search-overlay,
 .history-overlay {
-    -fx-background-color: rgba(43, 45, 48, 0.95) !important;
+    -fx-background-color: -fx-dark-bg-card !important;
     -fx-border-color: -fx-color-border-default !important;
     -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.5), 15, 0, 0, 5) !important;
 }
