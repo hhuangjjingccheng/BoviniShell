@@ -126,8 +126,7 @@ public class AiChatSidebarController {
         setThinking(true);
 
         // 创建 AI 回复气泡 (流式填充)
-        Label aiTextLabel = createAiTextLabel("");
-        VBox aiBubble = createAiBubble(aiTextLabel);
+        VBox aiBubble = createAiBubble();
         VBox aiRow = createAiRow(aiBubble);
         Platform.runLater(() -> messageContainer.getChildren().add(aiRow));
 
@@ -137,14 +136,17 @@ public class AiChatSidebarController {
         llmClient.streamChat(fullPrompt,
                 chunk -> Platform.runLater(() -> {
                     aiReply.append(chunk);
-                    aiTextLabel.setText(aiReply.toString());
+                    updateMarkdownView(aiBubble, aiReply.toString());
                     scrollToBottom();
                 }),
                 error -> Platform.runLater(() -> {
                     setThinking(false);
                     String errText = "⚠️ 请求失败：" + error.getMessage();
-                    aiTextLabel.setText(errText);
+                    aiReply.append("\n\n").append(errText);
+                    updateMarkdownView(aiBubble, aiReply.toString());
                     log.error("AI sidebar error", error);
+                    conversationHistory.add(new String[]{"assistant", aiReply.toString()});
+                    scrollToBottom();
                 }),
                 () -> Platform.runLater(() -> {
                     setThinking(false);
@@ -202,19 +204,115 @@ public class AiChatSidebarController {
         });
     }
 
-    private VBox createAiBubble(Label textLabel) {
-        VBox bubble = new VBox(textLabel);
+    private VBox createAiBubble() {
+        VBox bubble = new VBox(2.0);
         bubble.setStyle(AI_BUBBLE_STYLE);
         bubble.setMaxWidth(240.0);
         return bubble;
     }
 
-    private Label createAiTextLabel(String text) {
-        Label label = new Label(text);
-        label.setStyle(AI_TEXT_STYLE);
-        label.setWrapText(true);
-        label.setMaxWidth(Double.MAX_VALUE);
-        return label;
+    private void updateMarkdownView(VBox container, String markdown) {
+        java.util.List<Block> blocks = parseMarkdown(markdown);
+        for (int i = 0; i < blocks.size(); i++) {
+            Block b = blocks.get(i);
+            if (i < container.getChildren().size()) {
+                javafx.scene.control.TextArea area = (javafx.scene.control.TextArea) container.getChildren().get(i);
+                if (!area.getText().equals(b.text)) {
+                    area.setText(b.text);
+                }
+            } else {
+                javafx.scene.control.TextArea area = createSelectableTextArea(b.isCode, b.language);
+                area.setText(b.text);
+                container.getChildren().add(area);
+            }
+        }
+        while (container.getChildren().size() > blocks.size()) {
+            container.getChildren().remove(container.getChildren().size() - 1);
+        }
+    }
+
+    private static class Block {
+        boolean isCode;
+        String text;
+        String language;
+        Block(boolean isCode, String text, String language) {
+            this.isCode = isCode;
+            this.text = text;
+            this.language = language;
+        }
+    }
+
+    private java.util.List<Block> parseMarkdown(String markdown) {
+        java.util.List<Block> blocks = new java.util.ArrayList<>();
+        String[] parts = markdown.split("```", -1);
+        for (int i = 0; i < parts.length; i++) {
+            boolean isCode = (i % 2 != 0);
+            String text = parts[i];
+            String language = "";
+            if (isCode) {
+                int firstNewline = text.indexOf('\n');
+                if (firstNewline != -1 && firstNewline < 20) {
+                    String firstLine = text.substring(0, firstNewline).trim();
+                    if (!firstLine.contains(" ")) {
+                        language = firstLine;
+                        text = text.substring(firstNewline + 1);
+                    }
+                }
+            }
+            blocks.add(new Block(isCode, text, language));
+        }
+        return blocks;
+    }
+
+    private javafx.scene.control.TextArea createSelectableTextArea(boolean isCode, String language) {
+        javafx.scene.control.TextArea area = new javafx.scene.control.TextArea();
+        area.setEditable(false);
+        area.setWrapText(!isCode);
+        area.getStyleClass().add("notification-selectable-textarea");
+        
+        String baseStyle = "-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;";
+        
+        if (isCode) {
+            area.setStyle(baseStyle + "-fx-text-fill: #A6ACCD !important; -fx-font-family: 'Monospaced' !important; -fx-font-size: 13px !important; -fx-background-color: #1a1b26 !important; -fx-padding: 8 !important; -fx-background-radius: 6 !important;");
+        } else {
+            area.setStyle(baseStyle + "-fx-text-fill: #D4D4D4 !important; -fx-font-size: 13px !important;");
+        }
+
+        area.widthProperty().addListener((obs, oldW, newW) -> {
+            if (newW.doubleValue() > 0) {
+                adjustHeight(area, isCode, newW.doubleValue());
+            }
+        });
+        
+        area.textProperty().addListener((obs, oldV, newV) -> {
+            if (area.getWidth() > 0) {
+                adjustHeight(area, isCode, area.getWidth());
+            }
+        });
+        
+        return area;
+    }
+
+    private void adjustHeight(javafx.scene.control.TextArea area, boolean isCode, double width) {
+        javafx.scene.text.Text helper = new javafx.scene.text.Text(area.getText());
+        helper.setFont(area.getFont() != null ? area.getFont() : javafx.scene.text.Font.font(13));
+        
+        if (area.isWrapText()) {
+            helper.setWrappingWidth(width);
+        } else {
+            helper.setWrappingWidth(0);
+        }
+        
+        double padding = isCode ? 25.0 : 6.0;
+        double h = Math.max(18.0, helper.getLayoutBounds().getHeight() + padding);
+        
+        if (isCode) {
+            int lines = area.getText().split("\r\n|\r|\n", -1).length;
+            h = Math.max(h, lines * 18.0 + 16.0);
+        }
+        
+        area.setPrefHeight(h);
+        area.setMinHeight(h);
     }
 
     private VBox createAiRow(Node bubble) {
