@@ -134,7 +134,7 @@ public class AiChatSidebarController {
 
         // 创建 AI 回复气泡 (流式填充)
         VBox aiBubble = createAiBubble();
-        VBox aiRow = createAiRow(aiBubble);
+        HBox aiRow = createAiRow(aiBubble);
         Platform.runLater(() -> messageContainer.getChildren().add(aiRow));
 
         // 用于流式追加文本
@@ -214,7 +214,6 @@ public class AiChatSidebarController {
     private VBox createAiBubble() {
         VBox bubble = new VBox(2.0);
         bubble.setStyle(AI_BUBBLE_STYLE);
-        bubble.setMaxWidth(240.0);
         return bubble;
     }
 
@@ -322,18 +321,22 @@ public class AiChatSidebarController {
         area.setMinHeight(h);
     }
 
-    private VBox createAiRow(Node bubble) {
+    private HBox createAiRow(Node bubble) {
         Label nameLabel = new Label("✦ AI 助手");
         nameLabel.setStyle(AI_NAME_STYLE);
 
         VBox col = new VBox(2.0, nameLabel, bubble);
+        // 让 col 的宽度由其内容决定（shrink-wrap），但限制最大宽度
         col.setMaxWidth(Double.MAX_VALUE);
-
+        
         HBox row = new HBox(col);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setMaxWidth(Double.MAX_VALUE);
-        HBox.setMargin(col, new Insets(0, 0, 0, 0));
-        return col;
+        
+        // 设置右侧边距约一个中文字符的宽度（14px），当内容过长时距离右侧有 14px 的空隙
+        HBox.setMargin(col, new Insets(0, 14, 0, 0));
+
+        return row;
     }
 
     private void setThinking(boolean thinking) {
