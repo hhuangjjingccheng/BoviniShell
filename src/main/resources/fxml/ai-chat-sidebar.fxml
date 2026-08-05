@@ -71,7 +71,6 @@
         </padding>
         <TextArea fx:id="inputArea"
                   styleClass="ai-chat-input"
-                  promptText="发送消息... (Shift+Enter 换行，Enter 发送)"
                   wrapText="true"
                   prefRowCount="2"
                   maxHeight="100.0"

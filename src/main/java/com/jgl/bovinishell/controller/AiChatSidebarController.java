@@ -77,6 +77,13 @@ public class AiChatSidebarController {
         // 暂无需要额外初始化的内容
     }
 
+    /**
+     * 外部调用：当面板显示时，自动将焦点置于输入框
+     */
+    public void focusInput() {
+        Platform.runLater(() -> inputArea.requestFocus());
+    }
+
     // ── 事件处理 ──────────────────────────────────────────────────────────────
 
     @FXML

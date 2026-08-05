@@ -38,7 +38,11 @@ public class AiChatSidebarToolWindowFactory implements ToolWindowFactory {
             }
 
             @Override
-            public void onShow() { /* no-op */ }
+            public void onShow() {
+                if (controller != null) {
+                    controller.focusInput();
+                }
+            }
 
             @Override
             public void onHide() { /* no-op */ }

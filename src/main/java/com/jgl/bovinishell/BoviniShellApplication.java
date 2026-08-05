@@ -153,7 +153,8 @@ public class BoviniShellApplication extends Application {
             langDialog.getDialogPane().setMinWidth(360);
             langDialog.getDialogPane().setPrefHeight(220);
             langDialog.getDialogPane().setMinHeight(220);
-            ThemeUtils.applyCurrentTheme(langDialog);
+            String initialTheme = themeDarkBtn.isSelected() ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+            ThemeUtils.applySpecificTheme(langDialog, initialTheme);
 
             // 当主题切换时，实时动态预览弹窗的深浅模式
             themeGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
