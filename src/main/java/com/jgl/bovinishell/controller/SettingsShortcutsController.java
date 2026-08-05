@@ -85,6 +85,7 @@ public class SettingsShortcutsController implements ISettingsPage {
         // 4. AI Chat
         TreeItem<ShortcutItem> aiChat = new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_CAT_AICHAT), "", true));
         aiChat.setExpanded(true);
+        aiChat.getChildren().add(new TreeItem<>(new ShortcutItem("BoviniShell AI", "⌘+A", false)));
         aiChat.getChildren().add(new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_AICHAT_SEND), "Enter", false)));
         aiChat.getChildren().add(new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_AICHAT_NEWLINE), "Shift+Enter", false)));
 
