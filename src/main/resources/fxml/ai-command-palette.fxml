@@ -19,8 +19,7 @@
         <TextField fx:id="promptInput" promptText="What do you want to do? (e.g. Find files larger than 100M)" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-font-size: 14px;" HBox.hgrow="ALWAYS" />
     </HBox>
 
-    <!-- 分割线 -->
-    <Region style="-fx-background-color: #393b40; -fx-pref-height: 1;" />
+
 
     <!-- 结果预览区 -->
     <VBox fx:id="resultContainer" spacing="8.0" visible="false" managed="false">
