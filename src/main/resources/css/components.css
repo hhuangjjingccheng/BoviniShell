@@ -1402,3 +1402,9 @@
     -fx-opacity: 0 !important;
     visibility: hidden !important;
 }
+
+/* AI 对话侧边栏输入框无内边距 */
+.ai-chat-input,
+.ai-chat-input .content {
+    -fx-padding: 0 !important;
+}

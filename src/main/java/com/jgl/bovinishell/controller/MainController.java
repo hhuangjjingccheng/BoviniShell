@@ -86,16 +86,33 @@ public class MainController {
         }
     }
 
+    private long lastAiPaletteToggleTime = 0;
+
     public void toggleAiCommandPalette() {
+        if (System.currentTimeMillis() - lastAiPaletteToggleTime < 200) {
+            return;
+        }
+        lastAiPaletteToggleTime = System.currentTimeMillis();
+
         if (aiCommandPaletteContainer != null && aiCommandPaletteController != null) {
             if (aiCommandPaletteContainer.isVisible()) {
-                aiCommandPaletteContainer.setVisible(false);
-                aiCommandPaletteContainer.setManaged(false);
-                aiCommandPaletteController.hidePalette();
+                hideAiCommandPalette();
             } else {
                 aiCommandPaletteContainer.setVisible(true);
                 aiCommandPaletteContainer.setManaged(true);
                 aiCommandPaletteController.showPalette();
+            }
+        }
+    }
+
+    public void hideAiCommandPalette() {
+        lastAiPaletteToggleTime = System.currentTimeMillis();
+        if (aiCommandPaletteContainer != null && aiCommandPaletteContainer.isVisible()) {
+            aiCommandPaletteContainer.setVisible(false);
+            aiCommandPaletteContainer.setManaged(false);
+            // Optionally tell controller it's hidden
+            if (aiCommandPaletteController != null) {
+                // aiCommandPaletteController.hidePalette(); // avoid loop
             }
         }
     }

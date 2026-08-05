@@ -66,10 +66,12 @@
     </BorderPane>
 
     <!-- 悬浮的 AI 命令调色板，初始不可见 -->
-    <StackPane fx:id="aiCommandPaletteContainer" visible="false" managed="false" alignment="TOP_CENTER">
-        <padding>
-            <Insets top="80.0" />
-        </padding>
-        <fx:include fx:id="aiCommandPalette" source="ai-command-palette.fxml" />
+    <StackPane fx:id="aiCommandPaletteContainer" visible="false" managed="false" alignment="TOP_CENTER" pickOnBounds="false">
+        <VBox pickOnBounds="false" alignment="TOP_CENTER">
+            <!-- 占位 50% 高度 -->
+            <Region VBox.vgrow="ALWAYS" pickOnBounds="false" />
+            <!-- AI 面板占用剩下的高度 -->
+            <fx:include fx:id="aiCommandPalette" source="ai-command-palette.fxml" VBox.vgrow="ALWAYS" />
+        </VBox>
     </StackPane>
 </StackPane>

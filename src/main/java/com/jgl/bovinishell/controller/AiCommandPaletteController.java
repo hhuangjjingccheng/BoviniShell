@@ -120,8 +120,10 @@ public class AiCommandPaletteController {
     }
 
     public void hidePalette() {
-        rootBox.setVisible(false);
-        rootBox.setManaged(false);
+        // Delegate hiding to MainController so the whole overlay container is hidden, preventing click blocking
+        if (MainController.getInstance() != null) {
+            MainController.getInstance().hideAiCommandPalette();
+        }
         
         // Return focus to terminal
         TerminalAreaController terminalAreaController = MainController.getInstance() != null ? MainController.getInstance().getTerminalAreaController() : null;

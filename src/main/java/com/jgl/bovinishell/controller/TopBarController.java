@@ -89,7 +89,7 @@ public class TopBarController {
                 }
             });
 
-            Tooltip aiTooltip = new Tooltip("Ai开发中。。。");
+            Tooltip aiTooltip = new Tooltip("BoviniShell AI");
             Tooltip.install(topBarIconColumn, aiTooltip);
             aiTooltip.setShowDelay(javafx.util.Duration.ZERO);
             aiTooltip.setHideDelay(javafx.util.Duration.ZERO);
