@@ -8,11 +8,10 @@
 
 <VBox spacing="10.0" styleClass="settings-page, settings-shortcuts-page" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsShortcutsController">
    <padding>
-      <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+      <Insets bottom="0.0" left="0.0" right="0.0" top="0.0" />
    </padding>
    <children>
-      <Label styleClass="settings-title-label" text="%settings.tree.shortcuts" />
-      <Label styleClass="settings-desc-label" text="%settings.shortcuts.desc" />
+
       <TreeTableView fx:id="shortcutsTable" showRoot="false" styleClass="shortcuts-table" VBox.vgrow="ALWAYS">
          <columnResizePolicy>
             <TreeTableView fx:constant="CONSTRAINED_RESIZE_POLICY" />

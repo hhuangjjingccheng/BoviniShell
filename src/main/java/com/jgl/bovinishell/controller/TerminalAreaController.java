@@ -878,12 +878,6 @@ public class TerminalAreaController {
                             textFlow.getChildren().add(t);
                         }
                         setGraphic(textFlow);
-                        
-                        if (isSelectedRow) {
-                            setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: -fx-selection-bg;");
-                        } else {
-                            setStyle("-fx-padding: 8 15; -fx-font-size: 14px; -fx-background-color: transparent;");
-                        }
                     }
                 }
             };
@@ -897,8 +891,10 @@ public class TerminalAreaController {
         });
 
         historyListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            historySelectedFieldIndex = -1;
-            historyListView.refresh();
+            if (historySelectedFieldIndex != -1) {
+                historySelectedFieldIndex = -1;
+                historyListView.refresh();
+            }
         });
 
         historyListView.setOnKeyPressed(e -> {
