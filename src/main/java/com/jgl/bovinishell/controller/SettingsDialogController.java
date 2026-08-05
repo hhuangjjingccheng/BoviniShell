@@ -76,8 +76,9 @@ public class SettingsDialogController {
         TreeItem<String> editorItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR));
         TreeItem<String> pluginsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
         TreeItem<String> aiItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI));
+        TreeItem<String> shortcutsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS));
 
-        rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem);
+        rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem, shortcutsItem);
         menuTree.setRoot(rootItem);
 
         // 自定义 TreeCell 工厂：完全接管图标与文本绘制，消除 JavaFX TreeCellSkin 底层不公允布局算法
@@ -224,6 +225,8 @@ public class SettingsDialogController {
             fxmlFile = "/fxml/settings-plugins.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
             fxmlFile = "/fxml/settings-ai.fxml";
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName)) {
+            fxmlFile = "/fxml/settings-shortcuts.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
                    I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {
             // IDEA 通常显示概览页，但目前我们可以先清空或显示占位符
@@ -256,6 +259,8 @@ public class SettingsDialogController {
                     ((SettingsPluginsController) controller).init();
                 } else if (controller instanceof SettingsAiController) {
                     ((SettingsAiController) controller).init();
+                } else if (controller instanceof SettingsShortcutsController) {
+                    ((SettingsShortcutsController) controller).init();
                 }
                 
                 if (controller instanceof ISettingsPage) {

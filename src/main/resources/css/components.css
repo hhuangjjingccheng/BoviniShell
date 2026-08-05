@@ -1415,3 +1415,62 @@
 .ai-chat-input .content {
     -fx-padding: 0 !important;
 }
+
+/* ========================================================================= */
+/* 快捷键设置页面样式 (Shortcuts Settings Page)                                */
+/* ========================================================================= */
+.settings-shortcuts-page {
+    -fx-background-color: transparent;
+}
+
+.shortcuts-table {
+    -fx-background-color: transparent;
+    -fx-border-color: #d1d1d1;
+    -fx-border-radius: 4px;
+}
+
+.shortcuts-table .column-header-background {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0 0 5 0;
+}
+
+.shortcuts-table .column-header {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.shortcuts-table .column-header .label {
+    -fx-text-fill: #999999;
+    -fx-font-size: 12px;
+}
+
+.shortcuts-table .tree-table-row-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.shortcuts-table .tree-table-row-cell:hover {
+    -fx-background-color: #f0f0f0;
+}
+
+.shortcuts-table .tree-table-cell {
+    -fx-border-color: transparent;
+    -fx-padding: 4 8;
+    -fx-font-size: 13px;
+    -fx-text-fill: #333333;
+}
+
+/* 键帽样式 (Keycap UI) */
+.keycap {
+    -fx-background-color: #f8f8f8;
+    -fx-border-color: #cccccc;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 2px 6px;
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: #555555;
+    -fx-effect: dropshadow(two-pass-box, rgba(0,0,0,0.1), 1, 0.0, 0, 1);
+}

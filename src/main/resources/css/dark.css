@@ -1737,6 +1737,30 @@
     -fx-border-color: #0000FF !important;
 }
 
+/* ========================================================================= */
+/* 快捷键设置页面样式 (Shortcuts Settings Page) Dark Mode                     */
+/* ========================================================================= */
+
+.shortcuts-table {
+    -fx-border-color: #444444;
+}
+
+.shortcuts-table .tree-table-row-cell:hover {
+    -fx-background-color: #2a2a2a;
+}
+
+.shortcuts-table .tree-table-cell {
+    -fx-text-fill: #cccccc;
+}
+
+.keycap {
+    -fx-background-color: transparent;
+    -fx-border-color: #555555;
+    -fx-text-fill: #cccccc;
+    -fx-effect: none;
+}
+
+
 .table-row-cell:selected .check-box:not(:selected) .box {
     -fx-background-color: -fx-bg-pressed !important;
     -fx-border-color: #6b6b6b !important;
