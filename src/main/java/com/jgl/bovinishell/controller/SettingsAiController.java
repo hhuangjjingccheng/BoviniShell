@@ -35,7 +35,7 @@ public class SettingsAiController implements ISettingsPage {
     private String originalModelName;
 
     public void init() {
-        providerComboBox.setItems(FXCollections.observableArrayList("OpenAI Compatible", "Ollama (Local)", "Gemini"));
+        providerComboBox.setItems(FXCollections.observableArrayList("OpenAI Compatible", "Ollama (Local)", "Gemini", "Custom Endpoint"));
         
         AppConfig config = AppConfigManager.loadConfig();
         
@@ -64,6 +64,8 @@ public class SettingsAiController implements ISettingsPage {
                 if (modelNameField.getText().equals("gpt-4o-mini") || modelNameField.getText().startsWith("gemini") || modelNameField.getText().isEmpty()) {
                     modelNameField.setText("llama3");
                 }
+            } else if ("Custom Endpoint".equals(newVal)) {
+                // 不自动覆盖用户自定义填写的内容，除非完全为空
             } else {
                  if (baseUrlField.getText().contains("googleapis.com") || baseUrlField.getText().contains("localhost:11434") || baseUrlField.getText().isEmpty()) {
                     baseUrlField.setText("https://api.openai.com/v1");

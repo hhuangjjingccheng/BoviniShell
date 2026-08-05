@@ -54,7 +54,16 @@ public class DefaultLLMClient implements LLMClient {
                      .header("x-goog-api-key", (apiKey != null ? apiKey : ""))
                      .timeout(Duration.ofSeconds(15));
         } else {
-            String url = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl + "/chat/completions" : "https://api.openai.com/v1/chat/completions";
+            String url;
+            if (baseUrl != null && !baseUrl.isEmpty()) {
+                if (baseUrl.endsWith("/chat/completions")) {
+                    url = baseUrl;
+                } else {
+                    url = baseUrl + "/chat/completions";
+                }
+            } else {
+                url = "https://api.openai.com/v1/chat/completions";
+            }
             return HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .header("Content-Type", "application/json")

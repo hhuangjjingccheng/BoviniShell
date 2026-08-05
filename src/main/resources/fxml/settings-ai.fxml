@@ -15,17 +15,16 @@
         <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
     </padding>
 
-    <Label style="-fx-font-size: 14px; -fx-font-weight: bold;" text="%settings.tree.ai" />
-    <Label style="-fx-text-fill: #8c8c8c; -fx-wrap-text: true;" text="Configure your AI Provider and API Key to enable AI features like Natural Language to Command (NL2Cmd) and intelligent error explanations." />
+    <Label style="-fx-text-fill: #8c8c8c; -fx-wrap-text: true;" text="配置您的 AI 服务商和 API 密钥，以启用自然语言生成命令 (NL2Cmd) 和智能报错解释等 AI 功能。" />
 
     <GridPane hgap="15.0" vgap="15.0">
         <columnConstraints>
-            <ColumnConstraints minWidth="120.0" prefWidth="120.0" halignment="RIGHT" />
+            <ColumnConstraints minWidth="120.0" prefWidth="120.0" halignment="LEFT" />
             <ColumnConstraints hgrow="ALWAYS" minWidth="200.0" />
         </columnConstraints>
         
         <Label text="%settings.ai.provider" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-        <ComboBox fx:id="providerComboBox" prefWidth="250.0" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+        <ComboBox fx:id="providerComboBox" prefWidth="250.0" styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="0" />
         
         <Label text="%settings.ai.base_url" GridPane.columnIndex="0" GridPane.rowIndex="1" />
         <TextField fx:id="baseUrlField" prefWidth="400.0" promptText="https://api.openai.com/v1" GridPane.columnIndex="1" GridPane.rowIndex="1" />

@@ -7,6 +7,7 @@
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!--
@@ -69,22 +70,22 @@
         <padding>
             <Insets top="8.0" bottom="10.0" left="12.0" right="12.0"/>
         </padding>
-        <TextArea fx:id="inputArea"
-                  styleClass="ai-chat-input"
-                  wrapText="true"
-                  prefRowCount="2"
-                  maxHeight="100.0"
-                  style="-fx-background-color: -fx-color-bg-default; -fx-text-fill: -fx-color-text-default; -fx-font-size: 13px; -fx-border-color: -fx-color-border-default; -fx-border-radius: 6; -fx-background-radius: 6; -fx-border-width: 1;"/>
-        <HBox alignment="CENTER_RIGHT" spacing="8.0">
-            <padding>
-                <Insets top="6.0"/>
-            </padding>
-            <Label text="Enter 发送 · Shift+Enter 换行"
-                   styleClass="notification-timeline-label"
-                   HBox.hgrow="ALWAYS"/>
-            <Button fx:id="sendBtn" text="发送 ↑"
-                    onAction="#onSendMessage"
-                    style="-fx-background-color: #0000FF; -fx-text-fill: white; -fx-font-size: 12px; -fx-background-radius: 5; -fx-padding: 5 12 5 12; -fx-cursor: hand;"/>
-        </HBox>
+        <StackPane>
+            <TextArea fx:id="inputArea"
+                      styleClass="ai-chat-input"
+                      wrapText="true"
+                      prefRowCount="3"
+                      maxHeight="150.0"
+                      style="-fx-background-color: -fx-color-bg-default; -fx-text-fill: -fx-color-text-default; -fx-font-size: 13px; -fx-border-color: -fx-color-border-default; -fx-border-radius: 6; -fx-background-radius: 6; -fx-border-width: 1; -fx-padding: 5 65 5 5;"/>
+            <HBox alignment="BOTTOM_RIGHT" pickOnBounds="false" spacing="12.0">
+                <padding>
+                    <Insets bottom="8.0" right="10.0"/>
+                </padding>
+                <Region fx:id="micIconBtn"
+                        style="-fx-shape: 'M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3m7 9c0 3.53-2.61 6.44-6 6.93V21h-2v-3.07c-3.39-.49-6-3.4-6-6.93h2a5 5 0 0 0 5 5a5 5 0 0 0 5-5z'; -fx-background-color: #8c8c8c; -fx-min-width: 16px; -fx-min-height: 20px; -fx-max-width: 16px; -fx-max-height: 20px; -fx-cursor: hand;"/>
+                <Region fx:id="sendIconBtn" onMouseClicked="#onSendIconClicked"
+                        style="-fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06'; -fx-background-color: #8c8c8c; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;"/>
+            </HBox>
+        </StackPane>
     </VBox>
 </VBox>

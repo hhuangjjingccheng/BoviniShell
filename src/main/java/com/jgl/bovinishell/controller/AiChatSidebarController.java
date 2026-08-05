@@ -12,6 +12,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -32,6 +33,10 @@ public class AiChatSidebarController {
     @FXML private HBox thinkingBar;
     @FXML private Label thinkingLabel;
     @FXML private TextArea inputArea;
+    @FXML private javafx.scene.layout.Region sendIconBtn;
+    @FXML private javafx.scene.layout.Region micIconBtn;
+    
+    private boolean isGenerating = false;
 
     private LLMClient llmClient;
     /** 保存多轮对话的消息历史（role + content），用于 system prompt 拼接 */
@@ -68,6 +73,11 @@ public class AiChatSidebarController {
                 onSendMessage();
             }
         });
+
+        // 麦克风图标悬停提示
+        if (micIconBtn != null) {
+            Tooltip.install(micIconBtn, new Tooltip("开发中。。。"));
+        }
     }
 
     /**
@@ -86,8 +96,23 @@ public class AiChatSidebarController {
 
     // ── 事件处理 ──────────────────────────────────────────────────────────────
 
+
+
+    @FXML
+    public void onSendIconClicked() {
+        if (isGenerating) {
+            // Cancel generation logic could go here if supported
+            // For now, it just shows stop icon during generation.
+            // If user clicks stop, we might just clear input area or log it.
+            log.info("Cancel generation clicked (not fully implemented in client)");
+        } else {
+            onSendMessage();
+        }
+    }
+
     @FXML
     public void onSendMessage() {
+        if (isGenerating) return;
         String text = inputArea.getText().trim();
         if (text.isEmpty()) return;
         inputArea.clear();
@@ -340,8 +365,19 @@ public class AiChatSidebarController {
     }
 
     private void setThinking(boolean thinking) {
+        this.isGenerating = thinking;
         thinkingBar.setVisible(thinking);
         thinkingBar.setManaged(thinking);
+        
+        if (sendIconBtn != null) {
+            if (thinking) {
+                // Pure red stop icon
+                sendIconBtn.setStyle("-fx-shape: 'M6 18V6h12v12z'; -fx-background-color: #FF0000; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");
+            } else {
+                // Grey arrow icon
+                sendIconBtn.setStyle("-fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06'; -fx-background-color: #8c8c8c; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");
+            }
+        }
     }
 
     private void scrollToBottom() {
