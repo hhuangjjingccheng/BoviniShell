@@ -65,7 +65,7 @@ public class SettingsShortcutsController implements ISettingsPage {
         // 1. Global
         TreeItem<ShortcutItem> global = new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_CAT_GLOBAL), "", true));
         global.setExpanded(true);
-        global.getChildren().add(new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_GLOBAL_PALETTE), "⌘+K", false)));
+        global.getChildren().add(new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_GLOBAL_PALETTE), "⌘+A", false)));
         global.getChildren().add(new TreeItem<>(new ShortcutItem(I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUTS_GLOBAL_SETTINGS), "⌘+,", false)));
 
         // 2. Terminal

@@ -213,9 +213,9 @@ public class BoviniShellApplication extends Application {
         fxmlLoader.setResources(I18nUtils.getBundle());
         Scene scene = new Scene(fxmlLoader.load(), 1000, 800);
         
-        // Add global shortcut (Ctrl+K or Cmd+K) for AI Command Palette
+        // Add global shortcut (⌘+A) for AI Command Palette
         scene.getAccelerators().put(
-            new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.K, javafx.scene.input.KeyCombination.SHORTCUT_DOWN),
+            new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.A, javafx.scene.input.KeyCombination.SHORTCUT_DOWN),
             () -> {
                 if (com.jgl.bovinishell.controller.MainController.getInstance() != null) {
                     com.jgl.bovinishell.controller.MainController.getInstance().toggleAiCommandPalette();

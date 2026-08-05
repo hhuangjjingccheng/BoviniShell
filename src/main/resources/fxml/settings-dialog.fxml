@@ -67,7 +67,7 @@
     <bottom>
         <HBox alignment="CENTER_LEFT" styleClass="settings-footer-bar">
             <padding>
-                <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
+                <Insets bottom="5.0" left="15.0" right="15.0" top="5.0" />
             </padding>
             <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-background-radius: 50%; -fx-border-radius: 50%; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-padding: 0; -fx-font-weight: bold;" text="?" />
             <Region HBox.hgrow="ALWAYS" />
