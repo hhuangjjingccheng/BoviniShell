@@ -15,6 +15,10 @@ import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.HBox;
+import javafx.geometry.Pos;
+import javafx.geometry.Insets;
+import javafx.beans.value.ChangeListener;
 import javafx.stage.Stage;
 import com.jgl.bovinishell.utils.SvgUtils;
 
@@ -76,8 +80,98 @@ public class SettingsDialogController {
         rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem);
         menuTree.setRoot(rootItem);
 
-        // 如有需要自定义 TreeCell 样式（默认使用基础字符串显示）
-        
+        // 自定义 TreeCell 工厂：完全接管图标与文本绘制，消除 JavaFX TreeCellSkin 底层不公允布局算法
+        // 1. 一级主标题（外观和行为、编辑器、插件、AI 设置）：文本统一从 X=22px 起始，绝对 100% 水平左对齐！
+        // 2. 二级子菜单（外观、系统设置、更新）：文本统一从 X=38px 起始，整齐缩进 16px
+        menuTree.setCellFactory(tv -> new TreeCell<String>() {
+            private final HBox container = new HBox(6);
+            private final StackPane arrowBox = new StackPane();
+            private final Region arrowNode = new Region();
+            private final Label titleLabel = new Label();
+            private TreeItem<String> boundTreeItem;
+            private final ChangeListener<Boolean> expandedListener = (obs, oldVal, newVal) -> {
+                if (newVal != null) {
+                    arrowNode.setRotate(newVal ? 90 : 0);
+                }
+            };
+
+            {
+                container.setAlignment(Pos.CENTER_LEFT);
+                arrowBox.setMinWidth(16);
+                arrowBox.setPrefWidth(16);
+                arrowBox.setMaxWidth(16);
+                arrowBox.setAlignment(Pos.CENTER);
+
+                arrowNode.getStyleClass().add("arrow");
+                arrowNode.setMinWidth(6);
+                arrowNode.setMinHeight(11);
+                arrowNode.setPrefWidth(6);
+                arrowNode.setPrefHeight(11);
+                arrowNode.setMaxWidth(6);
+                arrowNode.setMaxHeight(11);
+
+                titleLabel.setStyle("-fx-text-fill: inherit; -fx-font-size: 13px;");
+
+                container.getChildren().addAll(arrowBox, titleLabel);
+
+                arrowBox.setOnMouseClicked(e -> {
+                    TreeItem<String> item = getTreeItem();
+                    if (item != null && !item.isLeaf()) {
+                        item.setExpanded(!item.isExpanded());
+                        e.consume();
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                
+                // 彻底移除 JavaFX 原生的折叠箭头节点，避免其占用任何不可控的布局空间
+                setDisclosureNode(null);
+
+                if (boundTreeItem != null) {
+                    boundTreeItem.expandedProperty().removeListener(expandedListener);
+                    boundTreeItem = null;
+                }
+
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    setText(null); // 禁用原生 text
+                    titleLabel.setText(item);
+
+                    TreeItem<String> treeItem = getTreeItem();
+                    if (treeItem != null) {
+                        boundTreeItem = treeItem;
+                        if (!treeItem.isLeaf()) {
+                            arrowBox.getChildren().setAll(arrowNode);
+                            arrowNode.setRotate(treeItem.isExpanded() ? 90 : 0);
+                            treeItem.expandedProperty().addListener(expandedListener);
+                        } else {
+                            arrowBox.getChildren().clear();
+                        }
+
+                        // 层级缩进控制
+                        // JavaFX 内部强加了固定偏移量，直接用 TranslateX 负数强行拉回到最左侧边缘！
+                        container.setTranslateX(-12);
+
+                        if (treeItem.getParent() == tv.getRoot()) {
+                            // 一级主标题 (外观和行为、编辑器、插件、AI 设置) -> 文本统一于 X=22px 齐平
+                            container.setPadding(new Insets(0, 0, 0, 0));
+                        } else {
+                            // 二级子菜单 (外观、系统设置、更新) -> 文本统一于 X=38px 缩进
+                            container.setPadding(new Insets(0, 0, 0, 16));
+                        }
+                        setGraphic(container);
+                    } else {
+                        setGraphic(null);
+                    }
+                }
+            }
+        });
+
         menuTree.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 handleMenuSelection(newVal);

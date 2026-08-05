@@ -1250,7 +1250,7 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
-    -fx-indent: 12px;
+    -fx-indent: 0px !important;
 }
 
 .settings-menu-tree .scroll-pane,
@@ -1271,7 +1271,9 @@
     -fx-background-radius: 0;
     -fx-background-insets: 0;
     -fx-background-color: transparent;
-    -fx-padding: 6px 12px 6px 12px;
+    -fx-padding: 6px 12px 6px 2px;
+    -fx-indent: 0px !important;
+    -fx-graphic-text-gap: 0px !important;
     -fx-text-fill: #333333;
     -fx-font-size: 13px;
 }
@@ -1288,12 +1290,17 @@
     -fx-font-weight: bold;
 }
 
-/* 树形组件节点展开/折叠箭头容器 (往下移动 2px，使箭头中心与选中背景的中心在同一水平线上) */
+/* 彻底隐藏原生树形组件展开箭头容器，由自定义 Cell Graphic 控件精准控制与布局 */
 .settings-menu-tree .tree-disclosure-node {
-    -fx-padding: 0 6px 0 0px;
+    -fx-padding: 0px !important;
+    -fx-min-width: 0px !important;
+    -fx-pref-width: 0px !important;
+    -fx-max-width: 0px !important;
+    -fx-min-height: 0px !important;
+    -fx-pref-height: 0px !important;
+    -fx-max-height: 0px !important;
+    -fx-opacity: 0 !important;
     -fx-background-color: transparent;
-    -fx-alignment: center;
-    -fx-translate-y: 2px;
 }
 
 /* 保持 arrow.svg 原生 1:1.8 纵横宽高比 (6px x 11px)，应用于全应用所有 TreeView 组件 (如设置树、左侧会话树) */
