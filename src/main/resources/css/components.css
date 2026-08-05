@@ -1034,6 +1034,26 @@
 }
 
 /* ========================================================================= */
+/* ScrollBar related styles */
+/* ========================================================================= */
+.scroll-bar:vertical {
+    -fx-pref-width: 14;
+}
+.scroll-bar:horizontal {
+    -fx-pref-height: 14;
+}
+
+/* 隐藏快捷键页面的表格头部 */
+.shortcuts-table .column-header-background,
+.shortcuts-table .column-header {
+    -fx-max-height: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-padding: 0;
+    -fx-opacity: 0;
+}
+
+/* ========================================================================= */
 /* 历史记录下拉列表 (flat-list-view) */
 /* ========================================================================= */
 .flat-list-view {

@@ -1922,3 +1922,13 @@
 .plugin-list-view .list-cell:selected .plugin-list-meta {
     -fx-text-fill: #ffffff !important;
 }
+
+/* 隐藏快捷键页面的表格头部 */
+.shortcuts-table .column-header-background,
+.shortcuts-table .column-header {
+    -fx-max-height: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-padding: 0;
+    visibility: hidden;
+}

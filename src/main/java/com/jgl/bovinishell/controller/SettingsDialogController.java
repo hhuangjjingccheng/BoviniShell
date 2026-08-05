@@ -12,6 +12,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TreeView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
@@ -54,15 +55,24 @@ public class SettingsDialogController {
     @FXML
     private Button btnApply;
 
+    @FXML
+    private HBox headerExtraBox;
+
     private final Map<String, Node> cachedPages = new HashMap<>();
     private final Map<String, ISettingsPage> cachedControllers = new HashMap<>();
     private String originalThemeId;
+    private ComboBox<String> osComboBox;
 
     public void init() {
         originalThemeId = AppConfigManager.loadConfig().getTheme();
         if (searchIconContainer != null) {
             searchIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#8c8c8c", 14.0));
         }
+
+        osComboBox = new ComboBox<>();
+        osComboBox.getItems().addAll("Mac", "Windows");
+        osComboBox.getStyleClass().add("flat-combo-box");
+        osComboBox.getSelectionModel().select("Mac");
 
         // 初始化 TreeView 结构
         TreeItem<String> rootItem = new TreeItem<>("Root");
@@ -227,14 +237,23 @@ public class SettingsDialogController {
             fxmlFile = "/fxml/settings-ai.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName)) {
             fxmlFile = "/fxml/settings-shortcuts.fxml";
+            if (headerExtraBox != null && !headerExtraBox.getChildren().contains(osComboBox)) {
+                headerExtraBox.getChildren().add(osComboBox);
+                HBox.setMargin(osComboBox, new Insets(0, 0, 0, 15));
+            }
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
                    I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {
             // IDEA 通常显示概览页，但目前我们可以先清空或显示占位符
             contentPane.getChildren().clear();
             contentTitle.setText(itemName);
+            if (headerExtraBox != null) headerExtraBox.getChildren().clear();
             return;
         } else {
             return;
+        }
+
+        if (headerExtraBox != null && !I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName)) {
+            headerExtraBox.getChildren().clear();
         }
 
         contentTitle.setText(title);
