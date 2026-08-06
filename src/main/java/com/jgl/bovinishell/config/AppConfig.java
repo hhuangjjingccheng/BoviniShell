@@ -145,40 +145,13 @@ public class AppConfig {
 
     // ==================== AI 相关的配置 ====================
 
-    private String aiProvider = "Gemini"; // 默认使用 Gemini
-    private String apiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
-    private String apiKey = "AQ.Ab8RN6JcLjigTbopi-xZ-4fP1v3UIJEV7e2FRIV3x-LX3mFwag";
-    private String modelName = "gemini-flash-latest";
+    private ActiveAiConfig ai_config = new ActiveAiConfig("Gemini", "别名"); // 默认使用的配置 Key (对应 ai_config.json 中的 key)
 
-    public String getAiProvider() {
-        return aiProvider;
+    public ActiveAiConfig getAi_config() {
+        return ai_config;
     }
 
-    public void setAiProvider(String aiProvider) {
-        this.aiProvider = aiProvider;
-    }
-
-    public String getApiBaseUrl() {
-        return apiBaseUrl;
-    }
-
-    public void setApiBaseUrl(String apiBaseUrl) {
-        this.apiBaseUrl = apiBaseUrl;
-    }
-
-    public String getApiKey() {
-        return apiKey;
-    }
-
-    public void setApiKey(String apiKey) {
-        this.apiKey = apiKey;
-    }
-
-    public String getModelName() {
-        return modelName;
-    }
-
-    public void setModelName(String modelName) {
-        this.modelName = modelName;
+    public void setAi_config(ActiveAiConfig ai_config) {
+        this.ai_config = ai_config;
     }
 }

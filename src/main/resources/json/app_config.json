@@ -1,5 +1,9 @@
 {
   "language": "zh_CN",
   "theme": "light",
-  "activeSessions": []
+  "activeSessions": [],
+  "ai_config": {
+    "providerName": "Gemini",
+    "name": "别名"
+  }
 }

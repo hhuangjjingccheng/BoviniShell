@@ -3,6 +3,9 @@ package com.jgl.bovinishell.core.ai;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.jgl.bovinishell.config.ActiveAiConfig;
+import com.jgl.bovinishell.config.AiConfig;
+import com.jgl.bovinishell.config.AiConfigManager;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import org.slf4j.Logger;
@@ -13,6 +16,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -29,12 +34,50 @@ public class DefaultLLMClient implements LLMClient {
                 .build();
         this.gson = new Gson();
     }
-
-    private HttpRequest.Builder buildBaseRequest(boolean isGemini, boolean stream) {
+    
+    private AiConfig getActiveAiConfig() {
         AppConfig config = AppConfigManager.loadConfig();
-        String baseUrl = config.getApiBaseUrl();
-        String apiKey = config.getApiKey();
-        String modelName = config.getModelName();
+        ActiveAiConfig activeAiConfig = config.getAi_config();
+        
+        String activeProvider = (activeAiConfig != null && activeAiConfig.getProviderName() != null) ? activeAiConfig.getProviderName() : "Gemini";
+        String activeAlias = (activeAiConfig != null && activeAiConfig.getName() != null) ? activeAiConfig.getName() : "默认";
+        
+        Map<String, List<AiConfig>> configs = AiConfigManager.loadConfigs();
+        List<AiConfig> providerConfigs = configs.get(activeProvider);
+        
+        AiConfig aiConfig = null;
+        if (providerConfigs != null) {
+            aiConfig = providerConfigs.stream().filter(c -> activeAlias.equals(c.getName())).findFirst().orElse(null);
+        }
+        
+        if (aiConfig == null) {
+            aiConfig = new AiConfig();
+            aiConfig.setName(activeAlias);
+            if ("Gemini".equals(activeProvider)) {
+                aiConfig.setApiBaseUrl("https://generativelanguage.googleapis.com/v1beta/models");
+                aiConfig.setModelName("gemini-flash-latest");
+            } else if ("Ollama (Local)".equals(activeProvider)) {
+                aiConfig.setApiBaseUrl("http://localhost:11434/v1");
+                aiConfig.setModelName("llama3");
+            } else {
+                aiConfig.setApiBaseUrl("https://api.openai.com/v1");
+                aiConfig.setModelName("gpt-4o-mini");
+            }
+        }
+        return aiConfig;
+    }
+    
+    private boolean isGeminiProvider() {
+        AppConfig config = AppConfigManager.loadConfig();
+        ActiveAiConfig activeAiConfig = config.getAi_config();
+        String activeProvider = (activeAiConfig != null && activeAiConfig.getProviderName() != null) ? activeAiConfig.getProviderName() : "Gemini";
+        return "Gemini".equalsIgnoreCase(activeProvider);
+    }
+
+    private HttpRequest.Builder buildBaseRequest(boolean isGemini, boolean stream, AiConfig aiConfig) {
+        String baseUrl = aiConfig.getApiBaseUrl();
+        String apiKey = aiConfig.getApiKey();
+        String modelName = aiConfig.getModelName();
         if (modelName == null || modelName.isEmpty()) {
             modelName = isGemini ? "gemini-flash-latest" : "gpt-4o-mini";
         }
@@ -72,14 +115,15 @@ public class DefaultLLMClient implements LLMClient {
         }
     }
 
-    private String buildPayload(String prompt, boolean stream, boolean isGemini) {
-        AppConfig config = AppConfigManager.loadConfig();
-        String modelName = config.getModelName();
-
+    private String buildPayload(String prompt, boolean stream, boolean isGemini, AiConfig aiConfig) {
+        String modelName = aiConfig.getModelName();
+        
         if (isGemini) {
              JsonObject payload = new JsonObject();
              
              JsonObject systemInstruction = new JsonObject();
+             JsonObject sysRole = new JsonObject();
+             sysRole.addProperty("role", "system");
              JsonArray sysParts = new JsonArray();
              JsonObject sysPart = new JsonObject();
              sysPart.addProperty("text", "You are an AI assistant integrated into a Linux SSH terminal (BoviniShell). Generate accurate bash commands when requested, and provide helpful explanations for terminal usage. Do not include markdown formatting if the user only asks for a command, unless explaining it.");
@@ -123,11 +167,11 @@ public class DefaultLLMClient implements LLMClient {
 
     @Override
     public void streamChat(String prompt, Consumer<String> onNext, Consumer<Throwable> onError, Runnable onComplete) {
-        AppConfig config = AppConfigManager.loadConfig();
-        boolean isGemini = "Gemini".equalsIgnoreCase(config.getAiProvider());
-        String jsonPayload = buildPayload(prompt, true, isGemini);
+        boolean isGemini = isGeminiProvider();
+        AiConfig aiConfig = getActiveAiConfig();
+        String jsonPayload = buildPayload(prompt, true, isGemini, aiConfig);
         
-        HttpRequest request = buildBaseRequest(isGemini, true)
+        HttpRequest request = buildBaseRequest(isGemini, true, aiConfig)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
 
@@ -186,11 +230,11 @@ public class DefaultLLMClient implements LLMClient {
 
     @Override
     public CompletableFuture<String> chat(String prompt) {
-        AppConfig config = AppConfigManager.loadConfig();
-        boolean isGemini = "Gemini".equalsIgnoreCase(config.getAiProvider());
-        String jsonPayload = buildPayload(prompt, false, isGemini);
+        boolean isGemini = isGeminiProvider();
+        AiConfig aiConfig = getActiveAiConfig();
+        String jsonPayload = buildPayload(prompt, false, isGemini, aiConfig);
         
-        HttpRequest request = buildBaseRequest(isGemini, false)
+        HttpRequest request = buildBaseRequest(isGemini, false, aiConfig)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
 

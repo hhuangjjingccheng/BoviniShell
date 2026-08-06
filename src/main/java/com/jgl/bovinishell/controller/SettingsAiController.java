@@ -1,91 +1,272 @@
 package com.jgl.bovinishell.controller;
 
+import com.jgl.bovinishell.config.ActiveAiConfig;
+import com.jgl.bovinishell.config.AiConfig;
+import com.jgl.bovinishell.config.AiConfigManager;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
+import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class SettingsAiController implements ISettingsPage {
     private static final Logger log = LoggerFactory.getLogger(SettingsAiController.class);
 
     @FXML
     private ComboBox<String> providerComboBox;
-
+    @FXML
+    private ComboBox<String> aliasComboBox;
     @FXML
     private TextField baseUrlField;
-
     @FXML
     private PasswordField apiKeyField;
-
     @FXML
     private TextField modelNameField;
+    @FXML
+    private Button testConnBtn;
+    @FXML
+    private Label testResultLabel;
 
     private final BooleanProperty dirty = new SimpleBooleanProperty(false);
     
-    private String originalProvider;
-    private String originalBaseUrl;
-    private String originalApiKey;
-    private String originalModelName;
+    private ActiveAiConfig originalAiConfig;
+    private Map<String, List<AiConfig>> allAiConfigs;
+    
+    private boolean isUpdatingUi = false;
 
     public void init() {
         providerComboBox.setItems(FXCollections.observableArrayList("OpenAI Compatible", "Ollama (Local)", "Gemini", "Custom Endpoint"));
         
         AppConfig config = AppConfigManager.loadConfig();
+        originalAiConfig = config.getAi_config();
         
-        originalProvider = config.getAiProvider();
-        originalBaseUrl = config.getApiBaseUrl();
-        originalApiKey = config.getApiKey();
-        originalModelName = config.getModelName();
+        allAiConfigs = AiConfigManager.loadConfigs();
         
-        providerComboBox.setValue(originalProvider != null ? originalProvider : "Gemini");
-        baseUrlField.setText(originalBaseUrl != null ? originalBaseUrl : "https://generativelanguage.googleapis.com/v1beta/models");
-        apiKeyField.setText(originalApiKey != null ? originalApiKey : "AQ.Ab8RN6JcLjigTbopi-xZ-4fP1v3UIJEV7e2FRIV3x-LX3mFwag");
-        modelNameField.setText(originalModelName != null ? originalModelName : "gemini-flash-latest");
+        String provider = (originalAiConfig != null && originalAiConfig.getProviderName() != null) ? originalAiConfig.getProviderName() : "Gemini";
+        String alias = (originalAiConfig != null && originalAiConfig.getName() != null) ? originalAiConfig.getName() : "默认";
+        
+        providerComboBox.setValue(provider);
+        loadProviderAliases(provider);
+        aliasComboBox.setValue(alias);
+        
+        loadAiConfig(provider, alias);
         
         providerComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
-            if ("Gemini".equals(newVal)) {
-                if (baseUrlField.getText().contains("api.openai.com") || baseUrlField.getText().contains("localhost:11434") || baseUrlField.getText().isEmpty()) {
-                    baseUrlField.setText("https://generativelanguage.googleapis.com/v1beta/models");
-                }
-                if (modelNameField.getText().equals("gpt-4o-mini") || modelNameField.getText().equals("llama3") || modelNameField.getText().isEmpty()) {
-                    modelNameField.setText("gemini-flash-latest");
-                }
-            } else if ("Ollama (Local)".equals(newVal)) {
-                 if (baseUrlField.getText().contains("api.openai.com") || baseUrlField.getText().contains("googleapis.com") || baseUrlField.getText().isEmpty()) {
-                    baseUrlField.setText("http://localhost:11434/v1");
-                }
-                if (modelNameField.getText().equals("gpt-4o-mini") || modelNameField.getText().startsWith("gemini") || modelNameField.getText().isEmpty()) {
-                    modelNameField.setText("llama3");
-                }
-            } else if ("Custom Endpoint".equals(newVal)) {
-                // 不自动覆盖用户自定义填写的内容，除非完全为空
-            } else {
-                 if (baseUrlField.getText().contains("googleapis.com") || baseUrlField.getText().contains("localhost:11434") || baseUrlField.getText().isEmpty()) {
-                    baseUrlField.setText("https://api.openai.com/v1");
-                }
-                if (modelNameField.getText().equals("llama3") || modelNameField.getText().startsWith("gemini") || modelNameField.getText().isEmpty()) {
-                    modelNameField.setText("gpt-4o-mini");
-                }
-            }
+            if (isUpdatingUi) return;
+            loadProviderAliases(newVal);
+            String firstAlias = aliasComboBox.getItems().isEmpty() ? "默认" : aliasComboBox.getItems().get(0);
+            aliasComboBox.setValue(firstAlias);
+            loadAiConfig(newVal, firstAlias);
             checkDirty();
         });
+        
+        aliasComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (isUpdatingUi) return;
+            loadAiConfig(providerComboBox.getValue(), newVal);
+            checkDirty();
+        });
+        
+        aliasComboBox.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
+            if (isUpdatingUi) return;
+            checkDirty();
+        });
+
         baseUrlField.textProperty().addListener((obs, oldVal, newVal) -> checkDirty());
         apiKeyField.textProperty().addListener((obs, oldVal, newVal) -> checkDirty());
         modelNameField.textProperty().addListener((obs, oldVal, newVal) -> checkDirty());
     }
 
+    private void loadProviderAliases(String provider) {
+        isUpdatingUi = true;
+        List<AiConfig> configs = allAiConfigs.get(provider);
+        if (configs != null && !configs.isEmpty()) {
+            aliasComboBox.setItems(FXCollections.observableArrayList(
+                    configs.stream().map(AiConfig::getName).collect(Collectors.toList())
+            ));
+        } else {
+            aliasComboBox.setItems(FXCollections.observableArrayList());
+        }
+        isUpdatingUi = false;
+    }
+
+    private void loadAiConfig(String provider, String alias) {
+        if (provider == null || alias == null) return;
+        List<AiConfig> configs = allAiConfigs.get(provider);
+        AiConfig targetConfig = null;
+        if (configs != null) {
+            targetConfig = configs.stream().filter(c -> alias.equals(c.getName())).findFirst().orElse(null);
+        }
+        
+        isUpdatingUi = true;
+        if (targetConfig != null) {
+            baseUrlField.setText(targetConfig.getApiBaseUrl());
+            apiKeyField.setText(targetConfig.getApiKey());
+            modelNameField.setText(targetConfig.getModelName());
+        } else {
+            // Default fallbacks for a new alias
+            if ("Gemini".equals(provider)) {
+                baseUrlField.setText("https://generativelanguage.googleapis.com/v1beta/models");
+                modelNameField.setText("gemini-flash-latest");
+            } else if ("Ollama (Local)".equals(provider)) {
+                baseUrlField.setText("http://localhost:11434/v1");
+                modelNameField.setText("llama3");
+            } else if ("Custom Endpoint".equals(provider)) {
+                baseUrlField.setText("");
+                modelNameField.setText("");
+            } else {
+                baseUrlField.setText("https://api.openai.com/v1");
+                modelNameField.setText("gpt-4o-mini");
+            }
+            apiKeyField.setText("");
+        }
+        isUpdatingUi = false;
+    }
+    
+    private void saveCurrentConfigToMemory() {
+        String provider = providerComboBox.getValue();
+        String alias = aliasComboBox.getValue();
+        if (alias == null || alias.isEmpty()) alias = aliasComboBox.getEditor().getText();
+        if (alias == null || alias.trim().isEmpty()) alias = "默认";
+        
+        List<AiConfig> configs = allAiConfigs.computeIfAbsent(provider, k -> new ArrayList<>());
+        String finalAlias = alias;
+        AiConfig targetConfig = configs.stream().filter(c -> finalAlias.equals(c.getName())).findFirst().orElse(null);
+        if (targetConfig == null) {
+            targetConfig = new AiConfig(alias, baseUrlField.getText(), apiKeyField.getText(), modelNameField.getText());
+            configs.add(targetConfig);
+        } else {
+            targetConfig.setApiBaseUrl(baseUrlField.getText());
+            targetConfig.setApiKey(apiKeyField.getText());
+            targetConfig.setModelName(modelNameField.getText());
+        }
+    }
+
+    @FXML
+    private void handleTestConnection(ActionEvent event) {
+        testConnBtn.setDisable(true);
+        testResultLabel.setText("测试中...");
+        testResultLabel.setStyle("-fx-text-fill: #3574f0;");
+        
+        String provider = providerComboBox.getValue();
+        String baseUrl = baseUrlField.getText();
+        String apiKey = apiKeyField.getText();
+        String modelName = modelNameField.getText();
+        
+        boolean isGemini = "Gemini".equalsIgnoreCase(provider);
+        
+        String url;
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15));
+        
+        if (isGemini) {
+             String defaultUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+             String base = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl : defaultUrl;
+             url = base + "/" + (modelName != null && !modelName.isEmpty() ? modelName : "gemini-flash-latest") + ":generateContent";
+             requestBuilder.uri(URI.create(url))
+                     .header("Content-Type", "application/json")
+                     .header("x-goog-api-key", (apiKey != null ? apiKey : ""));
+        } else {
+            if (baseUrl != null && !baseUrl.isEmpty()) {
+                if (baseUrl.endsWith("/chat/completions")) {
+                    url = baseUrl;
+                } else if (baseUrl.endsWith("/")) {
+                    url = baseUrl + "chat/completions";
+                } else {
+                    url = baseUrl + "/chat/completions";
+                }
+            } else {
+                url = "https://api.openai.com/v1/chat/completions";
+            }
+            requestBuilder.uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + (apiKey != null ? apiKey : ""));
+        }
+        
+        // Simple payload
+        String jsonPayload = "{\"model\": \"" + (modelName != null && !modelName.isEmpty() ? modelName : "gpt-4o-mini") + "\", \"messages\": [{\"role\": \"user\", \"content\": \"hello\"}]}";
+        if (isGemini) {
+            jsonPayload = "{\"contents\": [{\"parts\": [{\"text\": \"hello\"}]}]}";
+        }
+        
+        HttpRequest request = requestBuilder.POST(HttpRequest.BodyPublishers.ofString(jsonPayload)).build();
+        
+        HttpClient.newHttpClient().sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenAccept(response -> {
+                    Platform.runLater(() -> {
+                        testConnBtn.setDisable(false);
+                        if (response.statusCode() == 200) {
+                            testResultLabel.setText("测试成功");
+                            testResultLabel.setStyle("-fx-text-fill: #00FF00;");
+                            
+                            saveCurrentConfigToMemory();
+                            AiConfigManager.saveConfigs(allAiConfigs);
+                            
+                            // Reload aliases in UI if it's a new alias
+                            String currentAlias = aliasComboBox.getValue() != null ? aliasComboBox.getValue() : aliasComboBox.getEditor().getText();
+                            loadProviderAliases(providerComboBox.getValue());
+                            aliasComboBox.setValue(currentAlias);
+                            
+                        } else {
+                            testResultLabel.setText("失败: " + response.statusCode());
+                            testResultLabel.setStyle("-fx-text-fill: #FF0000;");
+                        }
+                    });
+                })
+                .exceptionally(ex -> {
+                    Platform.runLater(() -> {
+                        testConnBtn.setDisable(false);
+                        testResultLabel.setText("失败: " + ex.getMessage());
+                        testResultLabel.setStyle("-fx-text-fill: #FF0000;");
+                    });
+                    return null;
+                });
+    }
+
     private void checkDirty() {
-        boolean isDirty = !providerComboBox.getValue().equals(originalProvider) ||
-                !baseUrlField.getText().equals(originalBaseUrl) ||
-                !apiKeyField.getText().equals(originalApiKey) ||
-                !modelNameField.getText().equals(originalModelName);
+        if (isUpdatingUi) return;
+        
+        String currentProvider = providerComboBox.getValue();
+        String currentAlias = aliasComboBox.getValue();
+        if (currentAlias == null || currentAlias.isEmpty()) currentAlias = aliasComboBox.getEditor().getText();
+        
+        boolean isDirty = true;
+        if (originalAiConfig != null) {
+            if (currentProvider.equals(originalAiConfig.getProviderName()) && 
+                currentAlias != null && currentAlias.equals(originalAiConfig.getName())) {
+                
+                List<AiConfig> configs = allAiConfigs.get(currentProvider);
+                if (configs != null) {
+                    String finalAlias = currentAlias;
+                    AiConfig config = configs.stream().filter(c -> finalAlias.equals(c.getName())).findFirst().orElse(null);
+                    if (config != null) {
+                        if (baseUrlField.getText().equals(config.getApiBaseUrl()) &&
+                            apiKeyField.getText().equals(config.getApiKey()) &&
+                            modelNameField.getText().equals(config.getModelName())) {
+                            isDirty = false;
+                        }
+                    }
+                }
+            }
+        }
         dirty.set(isDirty);
     }
 
@@ -96,18 +277,21 @@ public class SettingsAiController implements ISettingsPage {
 
     @Override
     public void applyChanges() {
-        AppConfig config = AppConfigManager.loadConfig();
-        config.setAiProvider(providerComboBox.getValue());
-        config.setApiBaseUrl(baseUrlField.getText());
-        config.setApiKey(apiKeyField.getText());
-        config.setModelName(modelNameField.getText());
+        saveCurrentConfigToMemory();
+        AiConfigManager.saveConfigs(allAiConfigs);
         
+        String provider = providerComboBox.getValue();
+        String alias = aliasComboBox.getValue();
+        if (alias == null || alias.isEmpty()) alias = aliasComboBox.getEditor().getText();
+        if (alias == null || alias.trim().isEmpty()) alias = "默认";
+        
+        AppConfig config = AppConfigManager.loadConfig();
+        originalAiConfig = new ActiveAiConfig(provider, alias);
+        config.setAi_config(originalAiConfig);
         AppConfigManager.saveConfig(config);
         
-        originalProvider = config.getAiProvider();
-        originalBaseUrl = config.getApiBaseUrl();
-        originalApiKey = config.getApiKey();
-        originalModelName = config.getModelName();
+        loadProviderAliases(provider);
+        aliasComboBox.setValue(alias);
         
         dirty.set(false);
         log.info("AI settings applied and saved.");
@@ -115,10 +299,12 @@ public class SettingsAiController implements ISettingsPage {
 
     @Override
     public void cancelChanges() {
-        providerComboBox.setValue(originalProvider);
-        baseUrlField.setText(originalBaseUrl);
-        apiKeyField.setText(originalApiKey);
-        modelNameField.setText(originalModelName);
+        if (originalAiConfig != null) {
+            providerComboBox.setValue(originalAiConfig.getProviderName());
+            loadProviderAliases(originalAiConfig.getProviderName());
+            aliasComboBox.setValue(originalAiConfig.getName());
+            loadAiConfig(originalAiConfig.getProviderName(), originalAiConfig.getName());
+        }
         dirty.set(false);
     }
 }

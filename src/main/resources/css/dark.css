@@ -1211,6 +1211,17 @@
     -fx-border-color: #0000FF !important;
 }
 
+.flat-combo-box > .text-field,
+.flat-combo-box > .text-field:hover,
+.flat-combo-box > .text-field:focused {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-effect: none !important;
+    -fx-text-fill: -fx-color-text-default !important;
+}
+
 /* 新建 SSH 会话弹窗内控件统一 28px 高度对齐 */
 .new-session-root .text-field,
 .new-session-root .password-field,

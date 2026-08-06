@@ -5,8 +5,10 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
@@ -26,14 +28,20 @@
         <Label text="%settings.ai.provider" GridPane.columnIndex="0" GridPane.rowIndex="0" />
         <ComboBox fx:id="providerComboBox" prefWidth="250.0" styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="0" />
         
-        <Label text="%settings.ai.base_url" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-        <TextField fx:id="baseUrlField" prefWidth="400.0" promptText="https://api.openai.com/v1" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+        <Label text="别名" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+        <ComboBox fx:id="aliasComboBox" editable="true" prefWidth="250.0" styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="1" />
         
-        <Label text="%settings.ai.api_key" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-        <PasswordField fx:id="apiKeyField" prefWidth="400.0" promptText="sk-..." GridPane.columnIndex="1" GridPane.rowIndex="2" />
+        <Label text="%settings.ai.base_url" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+        <TextField fx:id="baseUrlField" prefWidth="400.0" promptText="https://api.openai.com/v1" GridPane.columnIndex="1" GridPane.rowIndex="2" />
         
-        <Label text="%settings.ai.model" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-        <TextField fx:id="modelNameField" prefWidth="250.0" promptText="gpt-4o-mini" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+        <Label text="%settings.ai.api_key" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+        <PasswordField fx:id="apiKeyField" prefWidth="400.0" promptText="sk-..." GridPane.columnIndex="1" GridPane.rowIndex="3" />
+        
+        <Label text="%settings.ai.model" GridPane.columnIndex="0" GridPane.rowIndex="4" />
+        <TextField fx:id="modelNameField" prefWidth="250.0" promptText="gpt-4o-mini" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+        
+        <Button fx:id="testConnBtn" onAction="#handleTestConnection" styleClass="flat-btn, flat-btn-secondary" text="测试链接" GridPane.columnIndex="0" GridPane.rowIndex="5" />
+        <Label fx:id="testResultLabel" text="" style="-fx-text-fill: #3574f0;" GridPane.columnIndex="1" GridPane.rowIndex="5" />
     </GridPane>
 
 </VBox>
