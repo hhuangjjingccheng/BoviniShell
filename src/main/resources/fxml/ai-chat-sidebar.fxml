@@ -28,7 +28,8 @@
             <Insets top="15" bottom="10" left="15" right="15"/>
         </padding>
         <Label text="✦" styleClass="notification-title" style="-fx-text-fill: #3574f0;"/>
-        <Label text="AI 助手" styleClass="notification-title" HBox.hgrow="ALWAYS"/>
+        <Label text="BoviniShell Chat" styleClass="notification-title"/>
+        <Region HBox.hgrow="ALWAYS"/>
         <Label fx:id="clearBtn" text="清空" styleClass="notification-clear-all" onMouseClicked="#onClearChat"/>
     </HBox>
 
@@ -49,7 +50,7 @@
                     <Insets top="30.0" bottom="30.0"/>
                 </padding>
                 <Label text="✦" style="-fx-text-fill: #3574f0; -fx-font-size: 28px;"/>
-                <Label text="AI 助手" style="-fx-text-fill: -fx-color-text-default; -fx-font-size: 14px; -fx-font-weight: bold;"/>
+                <Label text="BoviniShell Chat" style="-fx-text-fill: -fx-color-text-default; -fx-font-size: 14px; -fx-font-weight: bold;"/>
                 <Label text="问我任何 Linux 问题，或者把终端的&#xa;报错粘贴进来让我帮你分析。"
                        style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-text-alignment: center;"
                        wrapText="true"/>
@@ -62,7 +63,7 @@
     <!-- 输入区 -->
     <VBox styleClass="notification-sub-header">
         <padding>
-            <Insets top="8.0" bottom="10.0" left="12.0" right="12.0"/>
+            <Insets top="8.0" bottom="10.0" left="6.0" right="6.0"/>
         </padding>
         <StackPane>
             <TextArea fx:id="inputArea"

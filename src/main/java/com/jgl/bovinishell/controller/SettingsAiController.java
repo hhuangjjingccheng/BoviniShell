@@ -32,14 +32,12 @@ import java.util.stream.Collectors;
 public class SettingsAiController implements ISettingsPage {
     private static final Logger log = LoggerFactory.getLogger(SettingsAiController.class);
 
-    @FXML
-    private ComboBox<String> providerComboBox;
-    @FXML
-    private ComboBox<String> aliasComboBox;
-    @FXML
-    private TextField baseUrlField;
-    @FXML
-    private PasswordField apiKeyField;
+    @FXML private ComboBox<String> providerComboBox;
+    @FXML private Button addProviderBtn;
+    @FXML private ComboBox<String> aliasComboBox;
+    @FXML private Button generateAliasBtn;
+    @FXML private TextField baseUrlField;
+    @FXML private PasswordField apiKeyField;
     @FXML
     private TextField modelNameField;
     @FXML
@@ -88,6 +86,11 @@ public class SettingsAiController implements ISettingsPage {
         });
         
         aliasComboBox.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
+            if (isUpdatingUi) return;
+            checkDirty();
+        });
+
+        providerComboBox.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
             if (isUpdatingUi) return;
             checkDirty();
         });
@@ -145,6 +148,7 @@ public class SettingsAiController implements ISettingsPage {
     
     private void saveCurrentConfigToMemory() {
         String provider = providerComboBox.getValue();
+        if (provider == null || provider.isEmpty()) provider = providerComboBox.getEditor().getText();
         String alias = aliasComboBox.getValue();
         if (alias == null || alias.isEmpty()) alias = aliasComboBox.getEditor().getText();
         if (alias == null || alias.trim().isEmpty()) alias = generateUniqueAlias(provider);
@@ -169,6 +173,7 @@ public class SettingsAiController implements ISettingsPage {
         testResultLabel.setStyle("-fx-text-fill: #3574f0;");
         
         String provider = providerComboBox.getValue();
+        if (provider == null || provider.isEmpty()) provider = providerComboBox.getEditor().getText();
         String baseUrl = baseUrlField.getText();
         String apiKey = apiKeyField.getText();
         String modelName = modelNameField.getText();
@@ -221,7 +226,9 @@ public class SettingsAiController implements ISettingsPage {
                             
                             // Reload aliases in UI if it's a new alias
                             String currentAlias = aliasComboBox.getValue() != null ? aliasComboBox.getValue() : aliasComboBox.getEditor().getText();
-                            loadProviderAliases(providerComboBox.getValue());
+                            String p = providerComboBox.getValue();
+                            if (p == null || p.isEmpty()) p = providerComboBox.getEditor().getText();
+                            loadProviderAliases(p);
                             aliasComboBox.setValue(currentAlias);
                             
                         } else {
@@ -240,10 +247,31 @@ public class SettingsAiController implements ISettingsPage {
                 });
     }
 
+    @FXML
+    private void onGenerateAlias(ActionEvent event) {
+        String provider = providerComboBox.getValue();
+        if (provider == null || provider.isEmpty()) {
+            provider = providerComboBox.getEditor().getText();
+        }
+        if (provider != null && !provider.isEmpty()) {
+            String newAlias = generateUniqueAlias(provider);
+            aliasComboBox.setValue(newAlias);
+            aliasComboBox.getEditor().setText(newAlias);
+        }
+    }
+
+    @FXML
+    private void onAddProvider(ActionEvent event) {
+        providerComboBox.setValue(null);
+        providerComboBox.getEditor().clear();
+        providerComboBox.requestFocus();
+    }
+
     private void checkDirty() {
         if (isUpdatingUi) return;
         
         String currentProvider = providerComboBox.getValue();
+        if (currentProvider == null || currentProvider.isEmpty()) currentProvider = providerComboBox.getEditor().getText();
         String currentAlias = aliasComboBox.getValue();
         if (currentAlias == null || currentAlias.isEmpty()) currentAlias = aliasComboBox.getEditor().getText();
         
@@ -280,6 +308,7 @@ public class SettingsAiController implements ISettingsPage {
         AiConfigManager.saveConfigs(allAiConfigs);
         
         String provider = providerComboBox.getValue();
+        if (provider == null || provider.isEmpty()) provider = providerComboBox.getEditor().getText();
         String alias = aliasComboBox.getValue();
         if (alias == null || alias.isEmpty()) alias = aliasComboBox.getEditor().getText();
         if (alias == null || alias.trim().isEmpty()) alias = generateUniqueAlias(provider);

@@ -11,6 +11,9 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.Group?>
+<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.control.Tooltip?>
 
 <VBox spacing="20.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsAiController">
     <padding>
@@ -26,10 +29,34 @@
         </columnConstraints>
         
         <Label text="%settings.ai.provider" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-        <ComboBox fx:id="providerComboBox" prefWidth="250.0" styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+        <HBox spacing="8.0" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="0">
+            <ComboBox fx:id="providerComboBox" editable="true" prefWidth="250.0" styleClass="flat-combo-box" />
+            <Button fx:id="addProviderBtn" styleClass="flat-button" onAction="#onAddProvider" prefWidth="28" prefHeight="28">
+                <graphic>
+                    <Group scaleX="0.75" scaleY="0.75">
+                        <SVGPath content="M11 13H6q-.425 0-.712-.288T5 12t.288-.712T6 11h5V6q0-.425.288-.712T12 5t.713.288T13 6v5h5q.425 0 .713.288T19 12t-.288.713T18 13h-5v5q0 .425-.288.713T12 19t-.712-.288T11 18z" style="-fx-fill: -fx-color-svg-icon-normal;" />
+                    </Group>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="新增服务商" />
+                </tooltip>
+            </Button>
+        </HBox>
         
         <Label text="别名" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-        <ComboBox fx:id="aliasComboBox" editable="true" prefWidth="250.0" styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+        <HBox spacing="8.0" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
+            <ComboBox fx:id="aliasComboBox" editable="true" prefWidth="250.0" styleClass="flat-combo-box" />
+            <Button fx:id="generateAliasBtn" styleClass="flat-button" onAction="#onGenerateAlias" prefWidth="28" prefHeight="28">
+                <graphic>
+                    <Group scaleX="0.75" scaleY="0.75">
+                        <SVGPath content="M11 13H6q-.425 0-.712-.288T5 12t.288-.712T6 11h5V6q0-.425.288-.712T12 5t.713.288T13 6v5h5q.425 0 .713.288T19 12t-.288.713T18 13h-5v5q0 .425-.288.713T12 19t-.712-.288T11 18z" style="-fx-fill: -fx-color-svg-icon-normal;" />
+                    </Group>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="自动生成别名" />
+                </tooltip>
+            </Button>
+        </HBox>
         
         <Label text="%settings.ai.base_url" GridPane.columnIndex="0" GridPane.rowIndex="2" />
         <TextField fx:id="baseUrlField" prefWidth="400.0" promptText="https://api.openai.com/v1" GridPane.columnIndex="1" GridPane.rowIndex="2" />
