@@ -214,15 +214,22 @@ public class BoviniShellApplication extends Application {
         fxmlLoader.setResources(I18nUtils.getBundle());
         Scene scene = new Scene(fxmlLoader.load(), 1000, 800);
         
-        // Add global shortcut (⌘+A) for AI Command Palette
-        scene.getAccelerators().put(
-            new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.A, javafx.scene.input.KeyCombination.SHORTCUT_DOWN),
-            () -> {
+        // Add global shortcut (⌘+A) for AI Command Palette via EventFilter to prevent bleeding to SwingNode
+        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            if (new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.A, javafx.scene.input.KeyCombination.SHORTCUT_DOWN).match(event)) {
+                // Allow "Select All" in JavaFX TextInputs
+                javafx.scene.Node focusOwner = scene.getFocusOwner();
+                if (focusOwner instanceof javafx.scene.control.TextInputControl) {
+                    return;
+                }
+                
                 if (com.jgl.bovinishell.controller.MainController.getInstance() != null) {
                     com.jgl.bovinishell.controller.MainController.getInstance().toggleAiCommandPalette();
                 }
+                // Consume the event so it doesn't propagate to SwingNode (JediTerm) and leak the 'a' character
+                event.consume();
             }
-        );
+        });
         
         ThemeUtils.applyCurrentTheme(scene);
         

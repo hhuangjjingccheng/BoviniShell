@@ -13,6 +13,10 @@ import javafx.scene.layout.VBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.HBox;
+import javafx.geometry.Insets;
+
 public class AiCommandPaletteController {
     private static final Logger log = LoggerFactory.getLogger(AiCommandPaletteController.class);
 
@@ -30,6 +34,12 @@ public class AiCommandPaletteController {
 
     @FXML
     private Label statusLabel;
+    
+    @FXML
+    private ScrollPane historyScrollPane;
+    
+    @FXML
+    private VBox historyContainer;
 
     private LLMClient llmClient;
     
@@ -40,6 +50,14 @@ public class AiCommandPaletteController {
         llmClient = new DefaultLLMClient();
 
         promptInput.setOnKeyPressed(this::handleInputKeyPress);
+        
+        promptInput.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (resultContainer.isVisible()) {
+                resultContainer.setVisible(false);
+                resultContainer.setManaged(false);
+                generatedCommand = "";
+            }
+        });
         
         // Hide the palette if it loses focus
         rootBox.focusedProperty().addListener((obs, oldVal, newVal) -> {
@@ -54,11 +72,17 @@ public class AiCommandPaletteController {
             hidePalette();
             event.consume();
         } else if (event.getCode() == KeyCode.ENTER) {
-            if (resultContainer.isVisible() && !generatedCommand.isEmpty()) {
+            if (resultContainer.isVisible() && !generatedCommand.isEmpty() && statusLabel.getText().startsWith("Done")) {
                 // Execute command
                 executeCommand(generatedCommand);
-                hidePalette();
-            } else if (!promptInput.getText().trim().isEmpty()) {
+                addHistoryItem(promptInput.getText().trim(), generatedCommand);
+                
+                // Clear state for continuous asking
+                promptInput.setText("");
+                resultContainer.setVisible(false);
+                resultContainer.setManaged(false);
+                generatedCommand = "";
+            } else if (!promptInput.getText().trim().isEmpty() && !resultContainer.isVisible()) {
                 // Generate command
                 generateCommand(promptInput.getText().trim());
             }
@@ -89,6 +113,26 @@ public class AiCommandPaletteController {
                 }));
     }
 
+    private void addHistoryItem(String prompt, String command) {
+        historyScrollPane.setVisible(true);
+        historyScrollPane.setManaged(true);
+        
+        VBox itemBox = new VBox(4.0);
+        itemBox.setPadding(new Insets(5, 0, 5, 0));
+        
+        Label promptLabel = new Label("Q: " + prompt);
+        promptLabel.setStyle("-fx-text-fill: #b0b0b0; -fx-font-size: 13px; -fx-wrap-text: true;");
+        
+        Label cmdLabel = new Label("> " + command);
+        cmdLabel.setStyle("-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 14px; -fx-text-fill: #ffffff; -fx-wrap-text: true;");
+        
+        itemBox.getChildren().addAll(promptLabel, cmdLabel);
+        historyContainer.getChildren().add(itemBox);
+        
+        // Auto scroll to bottom
+        Platform.runLater(() -> historyScrollPane.setVvalue(1.0));
+    }
+
     private void executeCommand(String command) {
         // Assume TerminalAreaController manages active terminals
         // We will call the active widget to send the command
@@ -115,6 +159,10 @@ public class AiCommandPaletteController {
         resultContainer.setVisible(false);
         resultContainer.setManaged(false);
         generatedCommand = "";
+        
+        historyContainer.getChildren().clear();
+        historyScrollPane.setVisible(false);
+        historyScrollPane.setManaged(false);
         
         Platform.runLater(() -> promptInput.requestFocus());
     }

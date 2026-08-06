@@ -57,10 +57,10 @@ public class DefaultLLMClient implements LLMClient {
                 aiConfig.setApiBaseUrl("https://generativelanguage.googleapis.com/v1beta/models");
                 aiConfig.setModelName("gemini-flash-latest");
             } else if ("Ollama (Local)".equals(activeProvider)) {
-                aiConfig.setApiBaseUrl("http://localhost:11434/v1");
+                aiConfig.setApiBaseUrl("http://localhost:11434/v1/chat/completions");
                 aiConfig.setModelName("llama3");
             } else {
-                aiConfig.setApiBaseUrl("https://api.openai.com/v1");
+                aiConfig.setApiBaseUrl("https://api.openai.com/v1/chat/completions");
                 aiConfig.setModelName("gpt-4o-mini");
             }
         }
@@ -90,7 +90,13 @@ public class DefaultLLMClient implements LLMClient {
         if (isGemini) {
              String defaultUrl = "https://generativelanguage.googleapis.com/v1beta/models";
              String base = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl : defaultUrl;
-             String url = base + "/" + modelName + ":" + (stream ? "streamGenerateContent?alt=sse" : "generateContent");
+             String suffix = stream ? "streamGenerateContent?alt=sse" : "generateContent";
+             String url;
+             if (base.contains(":generateContent") || base.contains(":streamGenerateContent")) {
+                 url = base;
+             } else {
+                 url = base + "/" + modelName + ":" + suffix;
+             }
              return HttpRequest.newBuilder()
                      .uri(URI.create(url))
                      .header("Content-Type", "application/json")
@@ -99,11 +105,7 @@ public class DefaultLLMClient implements LLMClient {
         } else {
             String url;
             if (baseUrl != null && !baseUrl.isEmpty()) {
-                if (baseUrl.endsWith("/chat/completions")) {
-                    url = baseUrl;
-                } else {
-                    url = baseUrl + "/chat/completions";
-                }
+                url = baseUrl;
             } else {
                 url = "https://api.openai.com/v1/chat/completions";
             }

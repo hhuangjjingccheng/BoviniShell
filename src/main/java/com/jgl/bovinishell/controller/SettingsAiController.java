@@ -63,7 +63,8 @@ public class SettingsAiController implements ISettingsPage {
         allAiConfigs = AiConfigManager.loadConfigs();
         
         String provider = (originalAiConfig != null && originalAiConfig.getProviderName() != null) ? originalAiConfig.getProviderName() : "Gemini";
-        String alias = (originalAiConfig != null && originalAiConfig.getName() != null) ? originalAiConfig.getName() : "默认";
+        String alias = (originalAiConfig != null && originalAiConfig.getName() != null) ? originalAiConfig.getName() : null;
+        if (alias == null || alias.isEmpty()) alias = generateUniqueAlias(provider);
         
         providerComboBox.setValue(provider);
         loadProviderAliases(provider);
@@ -74,7 +75,7 @@ public class SettingsAiController implements ISettingsPage {
         providerComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (isUpdatingUi) return;
             loadProviderAliases(newVal);
-            String firstAlias = aliasComboBox.getItems().isEmpty() ? "默认" : aliasComboBox.getItems().get(0);
+            String firstAlias = aliasComboBox.getItems().isEmpty() ? generateUniqueAlias(newVal) : aliasComboBox.getItems().get(0);
             aliasComboBox.setValue(firstAlias);
             loadAiConfig(newVal, firstAlias);
             checkDirty();
@@ -128,13 +129,13 @@ public class SettingsAiController implements ISettingsPage {
                 baseUrlField.setText("https://generativelanguage.googleapis.com/v1beta/models");
                 modelNameField.setText("gemini-flash-latest");
             } else if ("Ollama (Local)".equals(provider)) {
-                baseUrlField.setText("http://localhost:11434/v1");
+                baseUrlField.setText("http://localhost:11434/v1/chat/completions");
                 modelNameField.setText("llama3");
             } else if ("Custom Endpoint".equals(provider)) {
                 baseUrlField.setText("");
                 modelNameField.setText("");
             } else {
-                baseUrlField.setText("https://api.openai.com/v1");
+                baseUrlField.setText("https://api.openai.com/v1/chat/completions");
                 modelNameField.setText("gpt-4o-mini");
             }
             apiKeyField.setText("");
@@ -146,7 +147,7 @@ public class SettingsAiController implements ISettingsPage {
         String provider = providerComboBox.getValue();
         String alias = aliasComboBox.getValue();
         if (alias == null || alias.isEmpty()) alias = aliasComboBox.getEditor().getText();
-        if (alias == null || alias.trim().isEmpty()) alias = "默认";
+        if (alias == null || alias.trim().isEmpty()) alias = generateUniqueAlias(provider);
         
         List<AiConfig> configs = allAiConfigs.computeIfAbsent(provider, k -> new ArrayList<>());
         String finalAlias = alias;
@@ -180,19 +181,17 @@ public class SettingsAiController implements ISettingsPage {
         if (isGemini) {
              String defaultUrl = "https://generativelanguage.googleapis.com/v1beta/models";
              String base = (baseUrl != null && !baseUrl.isEmpty()) ? baseUrl : defaultUrl;
-             url = base + "/" + (modelName != null && !modelName.isEmpty() ? modelName : "gemini-flash-latest") + ":generateContent";
+             if (base.contains(":generateContent")) {
+                 url = base;
+             } else {
+                 url = base + "/" + (modelName != null && !modelName.isEmpty() ? modelName : "gemini-flash-latest") + ":generateContent";
+             }
              requestBuilder.uri(URI.create(url))
                      .header("Content-Type", "application/json")
                      .header("x-goog-api-key", (apiKey != null ? apiKey : ""));
         } else {
             if (baseUrl != null && !baseUrl.isEmpty()) {
-                if (baseUrl.endsWith("/chat/completions")) {
-                    url = baseUrl;
-                } else if (baseUrl.endsWith("/")) {
-                    url = baseUrl + "chat/completions";
-                } else {
-                    url = baseUrl + "/chat/completions";
-                }
+                url = baseUrl;
             } else {
                 url = "https://api.openai.com/v1/chat/completions";
             }
@@ -283,7 +282,7 @@ public class SettingsAiController implements ISettingsPage {
         String provider = providerComboBox.getValue();
         String alias = aliasComboBox.getValue();
         if (alias == null || alias.isEmpty()) alias = aliasComboBox.getEditor().getText();
-        if (alias == null || alias.trim().isEmpty()) alias = "默认";
+        if (alias == null || alias.trim().isEmpty()) alias = generateUniqueAlias(provider);
         
         AppConfig config = AppConfigManager.loadConfig();
         originalAiConfig = new ActiveAiConfig(provider, alias);
@@ -306,5 +305,22 @@ public class SettingsAiController implements ISettingsPage {
             loadAiConfig(originalAiConfig.getProviderName(), originalAiConfig.getName());
         }
         dirty.set(false);
+    }
+
+    private String generateUniqueAlias(String provider) {
+        String timestamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        List<AiConfig> configs = allAiConfigs.get(provider);
+        if (configs == null || configs.isEmpty()) return timestamp;
+        
+        String alias = timestamp;
+        int counter = 1;
+        while (true) {
+            String finalAlias = alias;
+            boolean exists = configs.stream().anyMatch(c -> finalAlias.equals(c.getName()));
+            if (!exists) break;
+            alias = timestamp + "_" + counter;
+            counter++;
+        }
+        return alias;
     }
 }

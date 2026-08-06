@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.shape.SVGPath?>
 <?import javafx.scene.layout.HBox?>
@@ -25,12 +26,20 @@
         <TextField fx:id="promptInput" promptText="What do you want to do? (e.g. Find files larger than 100M)" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-font-size: 14px;" HBox.hgrow="ALWAYS" />
     </HBox>
 
-    <!-- 结果预览区 -->
+    <!-- 历史记录展示区 -->
+    <ScrollPane fx:id="historyScrollPane" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;" vbarPolicy="NEVER" hbarPolicy="NEVER" maxHeight="300.0" visible="false" managed="false">
+        <VBox.margin>
+            <Insets left="37.0" />
+        </VBox.margin>
+        <VBox fx:id="historyContainer" spacing="12.0" />
+    </ScrollPane>
+
+    <!-- 当前结果预览区 -->
     <VBox fx:id="resultContainer" spacing="8.0" visible="false" managed="false">
         <VBox.margin>
             <Insets left="37.0" />
         </VBox.margin>
-        <Label fx:id="commandPreview" style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 14px; -fx-wrap-text: true;" text="ls -la" />
+        <Label fx:id="commandPreview" style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 14px; -fx-wrap-text: true;" text="" />
         <Label fx:id="statusLabel" style="-fx-text-fill: #8c8c8c; -fx-font-size: 12px;" text="Generating..." />
     </VBox>
 
