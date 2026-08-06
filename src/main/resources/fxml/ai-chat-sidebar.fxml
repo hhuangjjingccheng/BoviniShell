@@ -27,7 +27,6 @@
         <padding>
             <Insets top="15" bottom="10" left="15" right="15"/>
         </padding>
-        <Label text="✦" styleClass="notification-title" style="-fx-text-fill: #3574f0;"/>
         <HBox alignment="CENTER_LEFT" spacing="6.0">
             <Label text="BoviniShell Chat" styleClass="notification-title"/>
             <Label fx:id="currentEnvLabel" text="无连接" style="-fx-text-fill: #737b83; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;"/>

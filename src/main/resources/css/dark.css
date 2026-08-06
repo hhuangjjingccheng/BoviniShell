@@ -1180,13 +1180,10 @@
 }
 
 .notification-item .text-area .scroll-bar:vertical,
-.notification-item .text-area .scroll-bar:horizontal,
-.notification-selectable-textarea .scroll-bar:vertical,
-.notification-selectable-textarea .scroll-bar:horizontal {
+.notification-selectable-textarea .scroll-bar:vertical {
     -fx-opacity: 0 !important;
     -fx-padding: 0 !important;
     -fx-pref-width: 0 !important;
-    -fx-pref-height: 0 !important;
 }
 
 /* 扁平化 ComboBox 暗色模式完全覆盖 (对齐参考图下拉按钮与 Popup 风格) */

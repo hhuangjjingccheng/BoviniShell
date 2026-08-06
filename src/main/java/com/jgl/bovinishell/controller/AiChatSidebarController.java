@@ -490,7 +490,8 @@ public class AiChatSidebarController {
         
         if (isCode) {
             int lines = area.getText().split("\r\n|\r|\n", -1).length;
-            h = Math.max(h, lines * 18.0 + 16.0);
+            // 为每一行代码预留充足的高度 (约 19px)，并加上上下内边距及横向滚动条的高度 (约 25px)
+            h = Math.max(h, lines * 19.0 + 25.0);
         }
         
         area.setPrefHeight(h);
