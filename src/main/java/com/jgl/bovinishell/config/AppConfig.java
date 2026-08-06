@@ -35,9 +35,9 @@ public class AppConfig {
 
     /**
      * 当前选中的界面主题。
-     * 默认值为 AppConstants.THEME_LIGHT。
+     * 默认值为 AppConstants.THEME_DARK。
      */
-    private String theme = AppConstants.THEME_LIGHT;
+    private String theme = AppConstants.THEME_DARK;
 
     /**
      * 获取当前主题设置。

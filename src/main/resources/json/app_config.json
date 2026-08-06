@@ -1,6 +1,6 @@
 {
   "language": "zh_CN",
-  "theme": "light",
+  "theme": "dark",
   "activeSessions": [],
   "ai_config": {
     "providerName": "Gemini",
