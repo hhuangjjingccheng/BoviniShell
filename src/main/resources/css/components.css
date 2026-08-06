@@ -362,56 +362,56 @@
 
 /* --- 通用滚动条样式（Antigravity 风格） --- */
 .scroll-bar {
-    -fx-background-color: transparent;
-    -fx-padding: 0;
+    -fx-background-color: transparent !important;
+    -fx-padding: 0 !important;
 }
 
 /* 垂直与水平滚动条尺寸 */
 .scroll-bar:vertical {
-    -fx-pref-width: 6;
+    -fx-pref-width: 6px !important;
 }
 .scroll-bar:horizontal {
-    -fx-pref-height: 6;
+    -fx-pref-height: 6px !important;
 }
 
 /* 滚动条轨道透明化 */
 .scroll-bar .track,
 .scroll-bar .track-background {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
 }
 
 /* 隐藏滚动条步进按钮 */
 .scroll-bar .increment-button,
 .scroll-bar .decrement-button {
-    -fx-background-color: transparent;
-    -fx-padding: 0;
-    -fx-pref-width: 0;
-    -fx-pref-height: 0;
-    -fx-min-width: 0;
-    -fx-min-height: 0;
-    -fx-max-width: 0;
-    -fx-max-height: 0;
+    -fx-background-color: transparent !important;
+    -fx-padding: 0 !important;
+    -fx-pref-width: 0 !important;
+    -fx-pref-height: 0 !important;
+    -fx-min-width: 0 !important;
+    -fx-min-height: 0 !important;
+    -fx-max-width: 0 !important;
+    -fx-max-height: 0 !important;
 }
 
 /* 隐藏滚动条步进箭头 */
 .scroll-bar .increment-arrow,
 .scroll-bar .decrement-arrow {
-    -fx-shape: " ";
-    -fx-padding: 0;
+    -fx-shape: " " !important;
+    -fx-padding: 0 !important;
 }
 
 /* 滚动条滑块样式 */
 .scroll-bar .thumb {
-    -fx-background-color: rgba(160, 160, 160, 0.7);
-    -fx-background-radius: 3;
-    -fx-background-insets: 1;
+    -fx-background-color: rgba(160, 160, 160, 0.7) !important;
+    -fx-background-radius: 3px !important;
+    -fx-background-insets: 0 !important;
 }
 
 /* 滚动条滑块悬停与按下状态 */
 .scroll-bar .thumb:hover,
 .scroll-bar .thumb:pressed {
-    -fx-background-color: rgba(120, 120, 120, 0.8);
+    -fx-background-color: rgba(120, 120, 120, 0.8) !important;
 }
 
 /* 新建文件夹按钮样式 - 极简扁平风 (对齐输入框高度 28px) */

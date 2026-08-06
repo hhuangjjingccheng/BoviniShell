@@ -20,9 +20,9 @@ public class TerminalContextAnalyzer {
     
     private static final TerminalContextAnalyzer INSTANCE = new TerminalContextAnalyzer();
     
-    // 报错特征正则，这里主要匹配常见的异常，避免过于宽泛导致误报
+    // 报错特征正则，这里主要匹配常见的异常，包含中英文常见报错，避免过于宽泛导致误报
     private static final Pattern ERROR_PATTERN = Pattern.compile(
-        "(?i).*(Exception|Error|Traceback|failed|command not found|Permission denied|No such file|SyntaxError).*"
+        "(?i).*(Exception|Error|Traceback|failed|command not found|Permission denied|No such file|SyntaxError|未找到命令|没有那个文件或目录|权限不够|失败|错误|异常).*"
     );
     
     // 用于剔除 ANSI 转义序列的正则

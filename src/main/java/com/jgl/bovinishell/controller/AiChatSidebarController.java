@@ -144,14 +144,17 @@ public class AiChatSidebarController {
         desc.setWrapText(true);
         
         javafx.scene.control.Button analyzeBtn = new javafx.scene.control.Button("分析并解决");
-        analyzeBtn.setStyle("-fx-background-color: #3574f0; -fx-text-fill: white; -fx-cursor: hand; -fx-background-radius: 4; -fx-padding: 5 10;");
+        analyzeBtn.setStyle("-fx-background-color: transparent !important; -fx-border-color: #3574f0 !important; -fx-border-radius: 4 !important; -fx-text-fill: #FF0000 !important; -fx-cursor: hand !important; -fx-background-radius: 4 !important; -fx-padding: 5 10 !important;");
         analyzeBtn.setOnAction(e -> {
             messageContainer.getChildren().remove(card.getParent());
             String prompt = "终端出现异常，请帮我分析原因并提供解决建议。\n\n异常上下文：\n" + contextText;
             sendMessage(prompt);
         });
         
-        card.getChildren().addAll(title, desc, analyzeBtn);
+        javafx.scene.layout.HBox btnContainer = new javafx.scene.layout.HBox(analyzeBtn);
+        btnContainer.setAlignment(javafx.geometry.Pos.CENTER);
+        
+        card.getChildren().addAll(title, desc, btnContainer);
         
         javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(card);
         row.setAlignment(javafx.geometry.Pos.CENTER);
@@ -354,11 +357,15 @@ public class AiChatSidebarController {
 
         VBox bubble = new VBox(textLabel);
         bubble.setStyle(USER_BUBBLE_STYLE);
-        bubble.setMaxWidth(230.0);
+        // 让气泡最大宽度随侧边栏宽度动态变化，减去两侧留白和滚动条等安全边距 (约 45px)
+        bubble.maxWidthProperty().bind(messageContainer.widthProperty().subtract(45));
 
         HBox row = new HBox(bubble);
         row.setAlignment(Pos.CENTER_RIGHT);
         row.setMaxWidth(Double.MAX_VALUE);
+
+        // 设置左侧边距约一个中文字符的宽度（14px），当内容过长时距离左侧有 14px 的空隙
+        HBox.setMargin(bubble, new Insets(0, 0, 0, 14));
 
         Platform.runLater(() -> {
             messageContainer.getChildren().add(row);
