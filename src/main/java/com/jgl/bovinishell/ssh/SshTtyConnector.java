@@ -108,7 +108,12 @@ public class SshTtyConnector implements TtyConnector {
     @Override
     public int read(char[] chars, int offset, int length) throws IOException {
         if (reader != null) {
-            return reader.read(chars, offset, length);
+            int len = reader.read(chars, offset, length);
+            if (len > 0 && name != null) {
+                String chunk = new String(chars, offset, len);
+                com.jgl.bovinishell.ai.TerminalContextAnalyzer.getInstance().onDataReceived(name, chunk);
+            }
+            return len;
         }
         return -1;
     }

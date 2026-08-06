@@ -180,3 +180,64 @@
     -fx-background-color: #0000FF;
     -fx-shape: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z';
 }
+
+/* AI Chat 侧边栏滚动条样式 (参考 Terminal) */
+.notification-scroll-pane .scroll-bar,
+.ai-chat-input .scroll-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.notification-scroll-pane .scroll-bar:vertical,
+.ai-chat-input .scroll-bar:vertical {
+    -fx-pref-width: 6px !important;
+}
+
+.notification-scroll-pane .scroll-bar:horizontal,
+.ai-chat-input .scroll-bar:horizontal {
+    -fx-pref-height: 6px !important;
+}
+
+.notification-scroll-pane .scroll-bar .track,
+.notification-scroll-pane .scroll-bar .track-background,
+.ai-chat-input .scroll-bar .track,
+.ai-chat-input .scroll-bar .track-background {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+}
+
+.notification-scroll-pane .scroll-bar .increment-button,
+.notification-scroll-pane .scroll-bar .decrement-button,
+.ai-chat-input .scroll-bar .increment-button,
+.ai-chat-input .scroll-bar .decrement-button {
+    -fx-background-color: transparent !important;
+    -fx-padding: 0 !important;
+    -fx-pref-width: 0 !important;
+    -fx-pref-height: 0 !important;
+    -fx-min-width: 0 !important;
+    -fx-min-height: 0 !important;
+    -fx-max-width: 0 !important;
+    -fx-max-height: 0 !important;
+}
+
+.notification-scroll-pane .scroll-bar .increment-arrow,
+.notification-scroll-pane .scroll-bar .decrement-arrow,
+.ai-chat-input .scroll-bar .increment-arrow,
+.ai-chat-input .scroll-bar .decrement-arrow {
+    -fx-shape: " " !important;
+    -fx-padding: 0 !important;
+}
+
+.notification-scroll-pane .scroll-bar .thumb,
+.ai-chat-input .scroll-bar .thumb {
+    -fx-background-color: rgba(160, 160, 160, 0.7) !important;
+    -fx-background-radius: 3px !important;
+    -fx-background-insets: 0 !important;
+}
+
+.notification-scroll-pane .scroll-bar .thumb:hover,
+.notification-scroll-pane .scroll-bar .thumb:pressed,
+.ai-chat-input .scroll-bar .thumb:hover,
+.ai-chat-input .scroll-bar .thumb:pressed {
+    -fx-background-color: rgba(120, 120, 120, 0.8) !important;
+}

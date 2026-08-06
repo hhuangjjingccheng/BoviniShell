@@ -68,7 +68,8 @@ public class AiChatSidebarController {
         EventBusManager.subscribe(AiExplainEvent.class, this::onExplainRequest);
         
         // 监听终端 Session 切换事件
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.ActiveSessionChangedEvent.class, this::onActiveSessionChanged);
+        com.jgl.bovinishell.core.EventBusManager.subscribe(com.jgl.bovinishell.core.event.ActiveSessionChangedEvent.class, this::onActiveSessionChanged);
+        com.jgl.bovinishell.core.EventBusManager.subscribe(com.jgl.bovinishell.core.event.TerminalErrorDetectedEvent.class, this::onTerminalErrorDetected);
 
         // Enter 发送，Shift+Enter 换行
         inputArea.setOnKeyPressed(event -> {
@@ -118,6 +119,46 @@ public class AiChatSidebarController {
                 }
             }
         });
+    }
+
+    private void onTerminalErrorDetected(com.jgl.bovinishell.core.event.TerminalErrorDetectedEvent event) {
+        javafx.application.Platform.runLater(() -> {
+            // Only show prompt if the active terminal matches the error IP
+            if (currentTerminalWidget != null && currentTerminalWidget.getSessionConfig() != null) {
+                if (event.getIp().equals(currentTerminalWidget.getSessionConfig().getHost())) {
+                    showErrorPromptCard(event.getErrorSummary(), event.getErrorContext());
+                }
+            }
+        });
+    }
+
+    private void showErrorPromptCard(String summary, String contextText) {
+        javafx.scene.layout.VBox card = new javafx.scene.layout.VBox(8);
+        card.setStyle("-fx-background-color: #2b2d31; -fx-background-radius: 8; -fx-padding: 12; -fx-border-color: #3f4147; -fx-border-radius: 8; -fx-border-width: 1;");
+        
+        javafx.scene.control.Label title = new javafx.scene.control.Label("💡 发现终端异常");
+        title.setStyle("-fx-text-fill: #e5c07b; -fx-font-weight: bold; -fx-font-size: 13px;");
+        
+        javafx.scene.control.Label desc = new javafx.scene.control.Label(summary);
+        desc.setStyle("-fx-text-fill: #abb2bf; -fx-font-size: 12px;");
+        desc.setWrapText(true);
+        
+        javafx.scene.control.Button analyzeBtn = new javafx.scene.control.Button("分析并解决");
+        analyzeBtn.setStyle("-fx-background-color: #3574f0; -fx-text-fill: white; -fx-cursor: hand; -fx-background-radius: 4; -fx-padding: 5 10;");
+        analyzeBtn.setOnAction(e -> {
+            messageContainer.getChildren().remove(card.getParent());
+            String prompt = "终端出现异常，请帮我分析原因并提供解决建议。\n\n异常上下文：\n" + contextText;
+            sendMessage(prompt);
+        });
+        
+        card.getChildren().addAll(title, desc, analyzeBtn);
+        
+        javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(card);
+        row.setAlignment(javafx.geometry.Pos.CENTER);
+        row.setMaxWidth(Double.MAX_VALUE);
+        
+        messageContainer.getChildren().add(row);
+        scrollToBottom();
     }
 
     @FXML
