@@ -267,6 +267,12 @@ public class TerminalAreaController {
                     btn.setSelected(true);
                     tabManager.scrollToButton(btn);
                 }
+                
+                JediTerminalWidget widget = getJediTerminalWidget(newTab);
+                String ip = widget != null && widget.getSessionConfig() != null ? widget.getSessionConfig().getHost() : null;
+                EventBusManager.post(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(ip, widget));
+            } else {
+                EventBusManager.post(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(null, null));
             }
             
             updateReconnectButtonState();
@@ -601,7 +607,7 @@ public class TerminalAreaController {
         openTerminalTab(event.getSessionConfig());
     }
 
-    private JediTerminalWidget getActiveTerminalWidget() {
+    public JediTerminalWidget getActiveTerminalWidget() {
         Tab activeTab = terminalTabPane.getSelectionModel().getSelectedItem();
         return getJediTerminalWidget(activeTab);
     }

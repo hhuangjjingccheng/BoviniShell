@@ -363,6 +363,9 @@ public class TerminalSessionManager {
 
                     terminal.requestFocus();
                     terminal.requestFocusInSwing();
+                    
+                    // Trigger active session changed event so that UI like AI Sidebar can update the IP
+                    EventBusManager.post(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(config.getHost(), terminal));
 
                     // Force SwingNode repaint to avoid blank terminal when replacing loadingBox on an already selected tab
                     terminal.scheduleDelayedRepaint(50);

@@ -33,7 +33,10 @@ public class AiChatSidebarController {
     @FXML private TextArea inputArea;
     @FXML private javafx.scene.layout.Region sendIconBtn;
     @FXML private javafx.scene.layout.Region micIconBtn;
+    @FXML private Label currentEnvLabel;
+    @FXML private javafx.scene.layout.Region extractIconBtn;
     
+    private com.jgl.bovinishell.ssh.JediTerminalWidget currentTerminalWidget;
     private boolean isGenerating = false;
 
     private LLMClient llmClient;
@@ -63,6 +66,9 @@ public class AiChatSidebarController {
 
         // 监听来自终端右键菜单的 "AI 解释" 事件
         EventBusManager.subscribe(AiExplainEvent.class, this::onExplainRequest);
+        
+        // 监听终端 Session 切换事件
+        EventBusManager.subscribe(com.jgl.bovinishell.core.event.ActiveSessionChangedEvent.class, this::onActiveSessionChanged);
 
         // Enter 发送，Shift+Enter 换行
         inputArea.setOnKeyPressed(event -> {
@@ -75,6 +81,73 @@ public class AiChatSidebarController {
         // 麦克风图标悬停提示
         if (micIconBtn != null) {
             Tooltip.install(micIconBtn, new Tooltip("开发中。。。"));
+        }
+        
+        // 提取终端内容图标悬停提示
+        if (extractIconBtn != null) {
+            Tooltip.install(extractIconBtn, new Tooltip("自动提取当前终端屏幕内容"));
+        }
+        
+        // 初始化时获取当前已有的激活终端（如果有）
+        javafx.application.Platform.runLater(() -> {
+            try {
+                com.jgl.bovinishell.controller.MainController mainController = com.jgl.bovinishell.controller.MainController.getInstance();
+                if (mainController != null && mainController.getTerminalAreaController() != null) {
+                    com.jgl.bovinishell.ssh.JediTerminalWidget widget = mainController.getTerminalAreaController().getActiveTerminalWidget();
+                    if (widget != null) {
+                        String ip = widget.getSessionConfig() != null ? widget.getSessionConfig().getHost() : null;
+                        onActiveSessionChanged(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(ip, widget));
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Failed to fetch initial active terminal", e);
+            }
+        });
+    }
+    
+    private void onActiveSessionChanged(com.jgl.bovinishell.core.event.ActiveSessionChangedEvent event) {
+        javafx.application.Platform.runLater(() -> {
+            this.currentTerminalWidget = event.getTerminalWidget();
+            if (currentEnvLabel != null) {
+                if (event.getIp() != null) {
+                    currentEnvLabel.setText(event.getIp());
+                    currentEnvLabel.setStyle("-fx-text-fill: #3574f0; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;");
+                } else {
+                    currentEnvLabel.setText("无连接");
+                    currentEnvLabel.setStyle("-fx-text-fill: #737b83; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;");
+                }
+            }
+        });
+    }
+
+    @FXML
+    private void onExtractTerminalContext() {
+        if (currentTerminalWidget == null) {
+            com.jgl.bovinishell.controller.MainController mainController = com.jgl.bovinishell.controller.MainController.getInstance();
+            if (mainController != null && mainController.getTerminalAreaController() != null) {
+                currentTerminalWidget = mainController.getTerminalAreaController().getActiveTerminalWidget();
+                if (currentTerminalWidget != null) {
+                    String ip = currentTerminalWidget.getSessionConfig() != null ? currentTerminalWidget.getSessionConfig().getHost() : null;
+                    onActiveSessionChanged(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(ip, currentTerminalWidget));
+                }
+            }
+        }
+        
+        if (currentTerminalWidget == null) {
+            log.info("Extract terminal context triggered, currentTerminalWidget is STILL null");
+            return;
+        }
+        String selected = currentTerminalWidget.getSelectedText();
+        String contextText = (selected != null && !selected.trim().isEmpty()) ? selected.trim() : currentTerminalWidget.getVisibleText();
+        
+        if (contextText != null && !contextText.trim().isEmpty()) {
+            String currentText = inputArea.getText();
+            if (currentText.isEmpty()) {
+                inputArea.setText("请分析以下终端输出：\n```\n" + contextText.trim() + "\n```\n");
+            } else {
+                inputArea.setText(currentText + "\n\n请参考以下终端内容：\n```\n" + contextText.trim() + "\n```\n");
+            }
+            inputArea.positionCaret(inputArea.getText().length());
         }
     }
 
