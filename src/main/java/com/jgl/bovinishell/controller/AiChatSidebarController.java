@@ -30,8 +30,6 @@ public class AiChatSidebarController {
     @FXML private ScrollPane chatScrollPane;
     @FXML private VBox messageContainer;
     @FXML private VBox welcomeHint;
-    @FXML private HBox thinkingBar;
-    @FXML private Label thinkingLabel;
     @FXML private TextArea inputArea;
     @FXML private javafx.scene.layout.Region sendIconBtn;
     @FXML private javafx.scene.layout.Region micIconBtn;
@@ -159,6 +157,12 @@ public class AiChatSidebarController {
 
         // 创建 AI 回复气泡 (流式填充)
         VBox aiBubble = createAiBubble();
+        
+        // 插入占位符
+        Label thinkingPlaceholder = new Label("AI 正在思考...");
+        thinkingPlaceholder.setStyle("-fx-text-fill: #8c8c8c; -fx-font-style: italic; -fx-padding: 8 12 8 12;");
+        aiBubble.getChildren().add(thinkingPlaceholder);
+        
         HBox aiRow = createAiRow(aiBubble);
         Platform.runLater(() -> messageContainer.getChildren().add(aiRow));
 
@@ -167,6 +171,9 @@ public class AiChatSidebarController {
 
         llmClient.streamChat(fullPrompt,
                 chunk -> Platform.runLater(() -> {
+                    if (aiBubble.getChildren().contains(thinkingPlaceholder)) {
+                        aiBubble.getChildren().remove(thinkingPlaceholder);
+                    }
                     aiReply.append(chunk);
                     String textToRender = aiReply.toString().replaceAll("^\\s+", "");
                     updateMarkdownView(aiBubble, textToRender);
@@ -174,6 +181,9 @@ public class AiChatSidebarController {
                 }),
                 error -> Platform.runLater(() -> {
                     setThinking(false);
+                    if (aiBubble.getChildren().contains(thinkingPlaceholder)) {
+                        aiBubble.getChildren().remove(thinkingPlaceholder);
+                    }
                     String errText = "⚠️ 请求失败：" + error.getMessage();
                     aiReply.append("\n\n").append(errText);
                     String textToRender = aiReply.toString().replaceAll("^\\s+", "");
@@ -184,6 +194,9 @@ public class AiChatSidebarController {
                 }),
                 () -> Platform.runLater(() -> {
                     setThinking(false);
+                    if (aiBubble.getChildren().contains(thinkingPlaceholder)) {
+                        aiBubble.getChildren().remove(thinkingPlaceholder);
+                    }
                     // 将 AI 回复加入历史
                     String textToRender = aiReply.toString().replaceAll("^\\s+", "");
                     conversationHistory.add(new String[]{"assistant", textToRender});
@@ -383,13 +396,11 @@ public class AiChatSidebarController {
 
     private void setThinking(boolean thinking) {
         this.isGenerating = thinking;
-        thinkingBar.setVisible(thinking);
-        thinkingBar.setManaged(thinking);
         
         if (sendIconBtn != null) {
             if (thinking) {
-                // Pure red stop icon
-                sendIconBtn.setStyle("-fx-shape: 'M6 18V6h12v12z'; -fx-background-color: #FF0000; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");
+                // Soft red rounded square stop icon
+                sendIconBtn.setStyle("-fx-shape: 'M8 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H8z'; -fx-background-color: #e06c75; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");
             } else {
                 // Grey arrow icon
                 sendIconBtn.setStyle("-fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06'; -fx-background-color: #8c8c8c; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");

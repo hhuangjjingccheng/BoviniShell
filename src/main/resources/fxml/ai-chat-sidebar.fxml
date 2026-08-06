@@ -57,13 +57,7 @@
         </VBox>
     </ScrollPane>
 
-    <!-- 思考中状态 -->
-    <HBox fx:id="thinkingBar" alignment="CENTER_LEFT" spacing="6.0"
-          visible="false" managed="false"
-          style="-fx-padding: 4 15 4 15;">
-        <Label fx:id="thinkingLabel" text="AI 正在思考..."
-               style="-fx-text-fill: #3574f0; -fx-font-size: 11px;"/>
-    </HBox>
+    <!-- 思考中状态已移入内部占位符 -->
 
     <!-- 输入区 -->
     <VBox styleClass="notification-sub-header">
