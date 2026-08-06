@@ -79,16 +79,12 @@ public class AiChatSidebarController {
             }
         });
 
-        // 麦克风图标悬停提示
-        if (micIconBtn != null) {
-            Tooltip.install(micIconBtn, new Tooltip("开发中。。。"));
-        }
+
         
-        // 提取终端内容图标悬停提示
-        if (extractIconBtn != null) {
-            Tooltip.install(extractIconBtn, new Tooltip("自动提取当前终端屏幕内容"));
+        if (currentEnvLabel != null) {
+            currentEnvLabel.setTooltip(createFastTooltip(currentEnvLabel.getText()));
         }
-        
+
         // 初始化时获取当前已有的激活终端（如果有）
         javafx.application.Platform.runLater(() -> {
             try {
@@ -112,9 +108,11 @@ public class AiChatSidebarController {
             if (currentEnvLabel != null) {
                 if (event.getIp() != null) {
                     currentEnvLabel.setText(event.getIp());
+                    currentEnvLabel.setTooltip(createFastTooltip(event.getIp()));
                     currentEnvLabel.setStyle("-fx-text-fill: #3574f0; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;");
                 } else {
                     currentEnvLabel.setText("无连接");
+                    currentEnvLabel.setTooltip(createFastTooltip("无连接"));
                     currentEnvLabel.setStyle("-fx-text-fill: #737b83; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;");
                 }
             }
@@ -544,5 +542,11 @@ public class AiChatSidebarController {
         if (text == null || text.trim().isEmpty()) return;
         String prompt = "请帮我解释以下终端输出或报错内容，给出原因分析和修复建议：\n\n```\n" + text.trim() + "\n```";
         sendMessage(prompt);
+    }
+
+    private Tooltip createFastTooltip(String text) {
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setShowDelay(javafx.util.Duration.millis(200));
+        return tooltip;
     }
 }

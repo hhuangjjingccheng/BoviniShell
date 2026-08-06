@@ -28,11 +28,11 @@
             <Insets top="15" bottom="10" left="15" right="15"/>
         </padding>
         <HBox alignment="CENTER_LEFT" spacing="6.0">
-            <Label text="BoviniShell Chat" styleClass="notification-title"/>
+            <Label text="BoviniShell Chat" styleClass="notification-title" minWidth="-Infinity"/>
             <Label fx:id="currentEnvLabel" text="无连接" style="-fx-text-fill: #737b83; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;"/>
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="clearBtn" text="清空" styleClass="notification-clear-all" onMouseClicked="#onClearChat"/>
+        <Label fx:id="clearBtn" text="清空" styleClass="notification-clear-all" onMouseClicked="#onClearChat" minWidth="-Infinity"/>
     </HBox>
 
     <SplitPane orientation="VERTICAL" VBox.vgrow="ALWAYS" dividerPositions="0.85" style="-fx-background-color: transparent; -fx-padding: 0; -fx-box-border: transparent;">
