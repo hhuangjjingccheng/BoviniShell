@@ -168,22 +168,25 @@ public class AiChatSidebarController {
         llmClient.streamChat(fullPrompt,
                 chunk -> Platform.runLater(() -> {
                     aiReply.append(chunk);
-                    updateMarkdownView(aiBubble, aiReply.toString());
+                    String textToRender = aiReply.toString().replaceAll("^\\s+", "");
+                    updateMarkdownView(aiBubble, textToRender);
                     scrollToBottom();
                 }),
                 error -> Platform.runLater(() -> {
                     setThinking(false);
                     String errText = "⚠️ 请求失败：" + error.getMessage();
                     aiReply.append("\n\n").append(errText);
-                    updateMarkdownView(aiBubble, aiReply.toString());
+                    String textToRender = aiReply.toString().replaceAll("^\\s+", "");
+                    updateMarkdownView(aiBubble, textToRender);
                     log.error("AI sidebar error", error);
-                    conversationHistory.add(new String[]{"assistant", aiReply.toString()});
+                    conversationHistory.add(new String[]{"assistant", textToRender});
                     scrollToBottom();
                 }),
                 () -> Platform.runLater(() -> {
                     setThinking(false);
                     // 将 AI 回复加入历史
-                    conversationHistory.add(new String[]{"assistant", aiReply.toString()});
+                    String textToRender = aiReply.toString().replaceAll("^\\s+", "");
+                    conversationHistory.add(new String[]{"assistant", textToRender});
                     scrollToBottom();
                 })
         );
@@ -300,6 +303,9 @@ public class AiChatSidebarController {
         area.setEditable(false);
         area.setWrapText(!isCode);
         area.getStyleClass().add("notification-selectable-textarea");
+        // Ensure TextArea can shrink horizontally without overflowing its parent
+        area.setMinWidth(10);
+        area.setPrefColumnCount(1);
         
         String baseStyle = "-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;";
         
@@ -311,31 +317,42 @@ public class AiChatSidebarController {
 
         area.widthProperty().addListener((obs, oldW, newW) -> {
             if (newW.doubleValue() > 0) {
-                adjustHeight(area, isCode, newW.doubleValue());
+                adjustSize(area, isCode, newW.doubleValue());
             }
         });
         
         area.textProperty().addListener((obs, oldV, newV) -> {
             if (area.getWidth() > 0) {
-                adjustHeight(area, isCode, area.getWidth());
+                adjustSize(area, isCode, area.getWidth());
+            } else {
+                adjustSize(area, isCode, 0);
             }
         });
         
         return area;
     }
 
-    private void adjustHeight(javafx.scene.control.TextArea area, boolean isCode, double width) {
+    private void adjustSize(javafx.scene.control.TextArea area, boolean isCode, double width) {
         javafx.scene.text.Text helper = new javafx.scene.text.Text(area.getText());
         helper.setFont(area.getFont() != null ? area.getFont() : javafx.scene.text.Font.font(13));
         
+        // 1. Calculate and set prefWidth based on unbounded text
+        helper.setWrappingWidth(0);
+        double unboundedWidth = helper.getLayoutBounds().getWidth();
+        double paddingX = isCode ? 20.0 : 10.0;
+        double desiredWidth = unboundedWidth + paddingX + 5.0; // slight buffer
+        area.setPrefWidth(desiredWidth);
+        
+        // 2. Calculate and set prefHeight based on ACTUAL current width (or desired if 0)
+        // Subtract a safety margin (e.g. 15px) for internal padding/scrollbars so helper calculates a taller height, preventing auto-scrolling
+        double wrapWidth = (width > 0 ? width : desiredWidth) - 15.0;
+        if (wrapWidth < 10) wrapWidth = 10;
         if (area.isWrapText()) {
-            helper.setWrappingWidth(width);
-        } else {
-            helper.setWrappingWidth(0);
+            helper.setWrappingWidth(wrapWidth);
         }
         
-        double padding = isCode ? 25.0 : 6.0;
-        double h = Math.max(18.0, helper.getLayoutBounds().getHeight() + padding);
+        double paddingY = isCode ? 25.0 : 10.0;
+        double h = Math.max(18.0, helper.getLayoutBounds().getHeight() + paddingY);
         
         if (isCode) {
             int lines = area.getText().split("\r\n|\r|\n", -1).length;
