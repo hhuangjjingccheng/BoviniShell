@@ -57,6 +57,21 @@
                     <Label text="问我任何 Linux 问题，或者把终端的&#xa;报错粘贴进来让我帮你分析。"
                            style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-text-alignment: center;"
                            wrapText="true"/>
+                           
+                    <VBox spacing="12.0" alignment="CENTER_LEFT" style="-fx-padding: 30 0 0 0; -fx-max-width: 180px;">
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                            <Region style="-fx-shape: 'M928 161H699.2c-49.1 0-97.1 14.1-138.4 40.7L512 233l-48.8-31.3A255.2 255.2 0 0 0 324.8 161H96c-17.7 0-32 14.3-32 32v568c0 17.7 14.3 32 32 32h228.8c49.1 0 97.1 14.1 138.4 40.7l44.4 28.6c1.3.8 2.8 1.3 4.3 1.3s3-.4 4.3-1.3l44.4-28.6C602 807.1 650.1 793 699.2 793H928c17.7 0 32-14.3 32-32V193c0-17.7-14.3-32-32-32M404 553.5c0 4.1-3.2 7.5-7.1 7.5H211.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H211.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm416 140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45z'; -fx-background-color: #8c8c8c; -fx-min-width: 14px; -fx-min-height: 14px; -fx-max-width: 14px; -fx-max-height: 14px;"/>
+                            <Label text="自动提取屏幕内容" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px;"/>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                            <Region style="-fx-shape: 'M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3m7 9c0 3.53-2.61 6.44-6 6.93V21h-2v-3.07c-3.39-.49-6-3.4-6-6.93h2a5 5 0 0 0 5 5a5 5 0 0 0 5-5z'; -fx-background-color: #8c8c8c; -fx-min-width: 13px; -fx-min-height: 16px; -fx-max-width: 13px; -fx-max-height: 16px;"/>
+                            <Label text="语音输入 (开发中)" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px;"/>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                            <Region style="-fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06'; -fx-background-color: #8c8c8c; -fx-min-width: 16px; -fx-min-height: 16px; -fx-max-width: 16px; -fx-max-height: 16px;"/>
+                            <Label text="发送提问" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px;"/>
+                        </HBox>
+                    </VBox>
                 </VBox>
             </VBox>
         </ScrollPane>
