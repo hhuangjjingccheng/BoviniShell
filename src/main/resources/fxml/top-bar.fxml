@@ -9,12 +9,15 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.*?>
 <HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.TopBarController"
-      style="-fx-background-color: transparent; -fx-padding: 0 0 0 0;" alignment="CENTER_LEFT">
+      style="-fx-background-color: transparent; -fx-padding: 10 0 2 0;" alignment="CENTER_LEFT">
+
+    <!-- macOS 原生窗口控件（红绿灯）占位符，仅在 macOS 且开启沉浸式标题栏时动态显示 -->
+    <Region fx:id="macWindowControlsPlaceholder" managed="false" visible="false" minWidth="75" prefWidth="75" maxWidth="75" />
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示 AI 图标 -->
     <StackPane prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
-        <StackPane fx:id="topBarIconColumn" prefWidth="30" minWidth="30" maxWidth="30" prefHeight="30" minHeight="30" maxHeight="30" alignment="CENTER" style="-fx-cursor: hand;">
-            <Group scaleX="0.45" scaleY="0.45">
+        <StackPane fx:id="topBarIconColumn" prefWidth="24" minWidth="24" maxWidth="24" prefHeight="24" minHeight="24" maxHeight="24" alignment="CENTER" style="-fx-cursor: hand;">
+            <Group scaleX="0.38" scaleY="0.38">
                 <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" />
                 <SVGPath content="M4 40h40" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" strokeLineJoin="ROUND" />
                 <Circle centerX="30" centerY="17" radius="9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" />
@@ -39,7 +42,7 @@
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示更多操作图标 -->
     <StackPane prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
-        <Button fx:id="moreBtn" styleClass="icon-button" onAction="#onSettingsClick" style="-fx-padding: 0; -fx-min-width: 30px; -fx-min-height: 30px; -fx-max-width: 30px; -fx-max-height: 30px; -fx-cursor: hand; -fx-alignment: center;">
+        <Button fx:id="moreBtn" styleClass="icon-button" onAction="#onSettingsClick" style="-fx-padding: 0; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;">
             <tooltip>
                 <Tooltip text="%topbar.more" />
             </tooltip>

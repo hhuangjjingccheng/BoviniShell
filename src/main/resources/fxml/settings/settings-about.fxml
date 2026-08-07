@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+
+<VBox spacing="20" styleClass="settings-page" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.jgl.bovinishell.controller.SettingsAboutController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <HBox spacing="20" alignment="CENTER_LEFT">
+        <ImageView fitWidth="64" fitHeight="64" preserveRatio="true">
+            <Image url="@../icons/logo.png" />
+        </ImageView>
+        <VBox spacing="5" alignment="CENTER_LEFT">
+            <Label text="BoviniShell" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
+            <Label fx:id="versionLabel" text="Version: 1.0.0" style="-fx-text-fill: -fx-color-text-secondary;" />
+            <Label text="Copyright © 2026. All rights reserved." style="-fx-text-fill: -fx-color-text-secondary;" />
+        </VBox>
+    </HBox>
+
+    <VBox VBox.vgrow="ALWAYS" spacing="10">
+        <Label text="Third-Party Open Source Licenses:" style="-fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
+        <TextArea fx:id="noticesArea" VBox.vgrow="ALWAYS" editable="false" wrapText="true" 
+                  style="-fx-font-family: 'Monospaced'; -fx-font-size: 12px; -fx-background-color: transparent;" />
+    </VBox>
+</VBox>

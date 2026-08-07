@@ -87,12 +87,14 @@ public class SettingsDialogController {
         TreeItem<String> pluginsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
         TreeItem<String> aiItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI));
         TreeItem<String> shortcutsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS));
+        TreeItem<String> aboutItem = new TreeItem<>("关于 (About)");
+        TreeItem<String> licenseItem = new TreeItem<>("授权与激活 (License)");
 
-        rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem, shortcutsItem);
+        rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem, shortcutsItem, licenseItem, aboutItem);
         menuTree.setRoot(rootItem);
 
         // 自定义 TreeCell 工厂：完全接管图标与文本绘制，消除 JavaFX TreeCellSkin 底层不公允布局算法
-        // 1. 一级主标题（外观和行为、编辑器、插件、AI 设置）：文本统一从 X=22px 起始，绝对 100% 水平左对齐！
+        // 1. 一级主标题（外观和行为、编辑器、插件、AI 设置等）：文本统一从 X=22px 起始，绝对 100% 水平左对齐！
         // 2. 二级子菜单（外观、系统设置、更新）：文本统一从 X=38px 起始，整齐缩进 16px
         menuTree.setCellFactory(tv -> new TreeCell<String>() {
             private final HBox container = new HBox(6);
@@ -241,6 +243,10 @@ public class SettingsDialogController {
                 headerExtraBox.getChildren().add(osComboBox);
                 HBox.setMargin(osComboBox, new Insets(0, 0, 0, 15));
             }
+        } else if ("关于 (About)".equals(itemName)) {
+            fxmlFile = "/fxml/settings/settings-about.fxml";
+        } else if ("授权与激活 (License)".equals(itemName)) {
+            fxmlFile = "/fxml/settings/settings-license.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
                    I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {
             // IDEA 通常显示概览页，但目前我们可以先清空或显示占位符
@@ -280,6 +286,10 @@ public class SettingsDialogController {
                     ((SettingsAiController) controller).init();
                 } else if (controller instanceof SettingsShortcutsController) {
                     ((SettingsShortcutsController) controller).init();
+                } else if (controller instanceof SettingsAboutController) {
+                    ((SettingsAboutController) controller).init();
+                } else if (controller instanceof SettingsLicenseController) {
+                    ((SettingsLicenseController) controller).init();
                 }
                 
                 if (controller instanceof ISettingsPage) {

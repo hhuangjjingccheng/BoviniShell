@@ -47,6 +47,11 @@ public class TopBarController {
      */
     private MainController mainController;
 
+    @FXML private Region macWindowControlsPlaceholder;
+
+    private double xOffset = 0;
+    private double yOffset = 0;
+
     /**
      * 初始化顶栏。
      * @param mainController 主控制器
@@ -55,6 +60,30 @@ public class TopBarController {
         this.mainController = mainController;
         // AI 图标不再关联打开下拉菜单
         updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
+
+        if (macWindowControlsPlaceholder != null) {
+            if (System.getProperty("os.name").toLowerCase().contains("mac")) {
+                macWindowControlsPlaceholder.setManaged(true);
+                macWindowControlsPlaceholder.setVisible(true);
+            }
+        }
+
+        // 实现窗口拖拽
+        if (projectDropdown != null && projectDropdown.getParent() != null) {
+            Node topBarHBox = projectDropdown.getParent();
+            topBarHBox.setOnMousePressed(event -> {
+                xOffset = event.getSceneX();
+                yOffset = event.getSceneY();
+            });
+            topBarHBox.setOnMouseDragged(event -> {
+                if (topBarHBox.getScene() != null && topBarHBox.getScene().getWindow() != null) {
+                    javafx.stage.Window window = topBarHBox.getScene().getWindow();
+                    // 仅当窗口未处于全屏状态时才允许拖拽，但 JavaFX 原生没有提供可靠的原生全屏检查，所以这里直接设置坐标
+                    window.setX(event.getScreenX() - xOffset);
+                    window.setY(event.getScreenY() - yOffset);
+                }
+            });
+        }
 
         if (moreBtn != null) {
             SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");

@@ -50,6 +50,8 @@
 .sidebar-panel {
     -fx-background-color: -fx-dark-bg-main !important;
     -fx-background: -fx-dark-bg-main !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
 }
 
 /* 顶栏 AI 图标与设置图标纯白样式 */
@@ -376,7 +378,7 @@
 .project-dropdown {
     -fx-background-color: transparent !important;
     -fx-border-color: transparent !important;
-    -fx-border-width: 1px !important;
+    -fx-border-width: 0 !important;
     -fx-border-radius: 6px !important;
     -fx-background-radius: 6px !important;
     -fx-background-insets: 0 !important;
@@ -389,6 +391,8 @@
     -fx-effect: none !important;
     -fx-focus-color: transparent !important;
     -fx-faint-focus-color: transparent !important;
+    -fx-max-width: USE_PREF_SIZE !important;
+    -fx-padding: 4px 8px !important;
 }
 
 .common-dropdown > .label,

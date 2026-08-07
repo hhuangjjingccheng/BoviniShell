@@ -36,6 +36,12 @@ public class BoviniShellApplication extends Application {
     
     private static Stage primaryStage;
 
+    /**
+     * macOS 窗口改造器。以静态字段强引用，确保其内部的每帧状态调和守护循环
+     * （AnimationTimer）在整个应用生命周期内不被 GC。
+     */
+    private static com.jgl.bovinishell.mac.MacWindowHacker macWindowHacker;
+
     public static Stage getPrimaryStage() {
         return primaryStage;
     }
@@ -75,6 +81,18 @@ public class BoviniShellApplication extends Application {
         
         stage.setScene(scene);
         stage.show();
+
+        // macOS 平台下：透明标题栏 + 内容铺满 + 原生全屏 + 红绿灯偏移对齐自定义顶部栏。
+        // install() 内部启动每帧状态调和守护，进出全屏后红绿灯与窗口属性会被自动修复，不再复位。
+        // 以静态字段持有，保证守护循环在整个应用生命周期内强可达。
+        if (System.getProperty("os.name").toLowerCase().contains("mac")) {
+            macWindowHacker = new com.jgl.bovinishell.mac.MacWindowHacker(stage);
+            macWindowHacker.install(8.0);
+            // 无人值守自检：-Dbovini.trafficlight.selftest=true 时自动往返全屏并 dump 原生状态后退出
+            if (Boolean.getBoolean("bovini.trafficlight.selftest")) {
+                macWindowHacker.runTrafficLightSelfTest();
+            }
+        }
     }
 
     /**
