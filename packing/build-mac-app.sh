@@ -13,8 +13,8 @@ echo "=== 2. 使用 JPackage 构建 macOS 原生 pkg 安装包 ==="
 rm -rf target/pkg
 mkdir -p target/pkg
 
-# 将主程序 jar 也放入 input 目录
-cp target/BoviniShell-1.0.0.jar target/jpackage-input/
+# 将混淆后的主程序 jar 放入 input 目录（重命名为原名以匹配 jpackage 配置）
+cp target/BoviniShell-1.0.0-obfuscated.jar target/jpackage-input/BoviniShell-1.0.0.jar
 
 # 运行 jpackage
 jpackage \

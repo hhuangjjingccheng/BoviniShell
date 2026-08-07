@@ -169,6 +169,10 @@
                     </compilerArgs>
                 </configuration>
             </plugin>
+            <!-- 
+                 混淆打包插件 (proguard-maven-plugin)
+                 作用：在打包时混淆核心 Java 代码，保护商业逻辑和知识产权，并移除死代码减小包体积。
+            -->
             <plugin>
                 <groupId>com.github.wvengen</groupId>
                 <artifactId>proguard-maven-plugin</artifactId>
@@ -180,10 +184,14 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <!-- 开启混淆功能 -->
                     <obfuscate>true</obfuscate>
+                    <!-- 输入为原始打包出的 jar，输出为带 -obfuscated 后缀的混淆 jar -->
                     <injar>${project.build.finalName}.jar</injar>
                     <outjar>${project.build.finalName}-obfuscated.jar</outjar>
+                    <!-- 引用混淆规则配置文件，定义了 JNA、JavaFX 等反射相关的类必须被保留原名 -->
                     <proguardInclude>${project.basedir}/proguard.conf</proguardInclude>
+                    <!-- 提供 JDK 核心库的模块位置，让 ProGuard 能够解析依赖 -->
                     <libs>
                         <lib>${java.home}/jmods/java.base.jmod</lib>
                         <lib>${java.home}/jmods/java.desktop.jmod</lib>
@@ -191,6 +199,11 @@
                     </libs>
                 </configuration>
                 <dependencies>
+                    <!-- 
+                         强制升级插件底层的 ProGuard 核心引擎版本到 7.3.2 / 9.0.5。
+                         因为插件自带的旧版 ProGuard 不支持 Java 9+ 的模块化系统（无法读取 .jmod）以及 Java 21 的字节码，
+                         需要覆盖其依赖为新版引擎才能成功混淆该项目。
+                    -->
                     <dependency>
                         <groupId>com.guardsquare</groupId>
                         <artifactId>proguard-base</artifactId>

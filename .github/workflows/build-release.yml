@@ -41,13 +41,13 @@ jobs:
     - name: Prepare jpackage input (macOS / Linux)
       if: runner.os == 'macOS' || runner.os == 'Linux'
       run: |
-        cp target/BoviniShell-1.0.0.jar target/jpackage-input/
+        cp target/BoviniShell-1.0.0-obfuscated.jar target/jpackage-input/BoviniShell-1.0.0.jar
       shell: bash
 
     - name: Prepare jpackage input (Windows)
       if: runner.os == 'Windows'
       run: |
-        Copy-Item target/BoviniShell-1.0.0.jar -Destination target/jpackage-input/
+        Copy-Item target/BoviniShell-1.0.0-obfuscated.jar -Destination target/jpackage-input/BoviniShell-1.0.0.jar
       shell: pwsh
 
     - name: Run jpackage (macOS - dmg)
