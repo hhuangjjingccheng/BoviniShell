@@ -29,6 +29,8 @@ public class FarRightBarController {
     @FXML private ToggleButton systemInfoBtn;
 
     private SvgIconData noticeIconData;
+    private SvgIconData bellBadgeData;
+    private String currentBadgeColor = "#FFFFFF";
 
     /**
      * 初始化控制器。
@@ -76,10 +78,15 @@ public class FarRightBarController {
         }
 
         if (noticeBtn != null) {
-            noticeIconData = SvgUtils.parseSvg("/icon/notice-active.svg");
-            Node noticeIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            noticeIconData = SvgUtils.parseSvg("/icon/bell.svg");
+            bellBadgeData = SvgUtils.parseSvg("/icon/bell-badge.svg");
+            
+            Node noticeBody = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            Node noticeBadge = SvgUtils.createSvgIconNode(bellBadgeData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            javafx.scene.layout.StackPane iconStack = new javafx.scene.layout.StackPane(noticeBody, noticeBadge);
+            
             noticeBtn.setStyle(TRANSPARENT_BTN_STYLE);
-            noticeBtn.setGraphic(noticeIcon);
+            noticeBtn.setGraphic(iconStack);
             noticeBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             noticeBtn.setMinSize(30, 30);
             noticeBtn.setPrefSize(30, 30);
@@ -91,10 +98,6 @@ public class FarRightBarController {
             
             noticeBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 if (!noticeBtn.isHover()) noticeBtn.setStyle(newVal ? PRESSED_BTN_STYLE : TRANSPARENT_BTN_STYLE);
-                if (newVal) {
-                    Node readIcon = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-                    noticeBtn.setGraphic(readIcon);
-                }
             });
         }
         
@@ -150,13 +153,16 @@ public class FarRightBarController {
     }
     
     public void onNewNotification(NewNotificationEvent event) {
-        if (noticeBtn != null && !noticeBtn.isSelected()) {
-            int unread = com.jgl.bovinishell.config.NotificationManager.getNotifications().size();
-            if (unread > 0) {
-                Node unreadIcon = SvgUtils.createSvgIconNode(noticeIconData, com.jgl.bovinishell.config.AppConstants.COLOR_DANGER, com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-                noticeBtn.setGraphic(unreadIcon);
-                noticeBtn.setText(""); // 避免隐藏文本占用布局空间导致图标偏移
+        if (noticeBtn != null) {
+            if (event.getItem().getType() == com.jgl.bovinishell.model.NotificationItem.NotificationType.ERROR) {
+                currentBadgeColor = "#FF0000"; // 纯红
+            } else {
+                currentBadgeColor = "#00FF00"; // 纯绿
             }
+            Node unreadBody = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            Node unreadBadge = SvgUtils.createSvgIconNode(bellBadgeData, currentBadgeColor, com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            noticeBtn.setGraphic(new javafx.scene.layout.StackPane(unreadBody, unreadBadge));
+            noticeBtn.setText(""); // 避免隐藏文本占用布局空间导致图标偏移
         }
     }
 }
