@@ -25,6 +25,9 @@ import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -148,6 +151,30 @@ public class MainController {
         toolWindowManager.registerToolWindow(new com.jgl.bovinishell.ui.AiChatSidebarToolWindowFactory());
 
         if (topBarController != null) topBarController.init(this);
+        
+        // macOS 原生菜单栏测试（红绿灯旁边）
+        if (System.getProperty("os.name").toLowerCase().contains("mac")) {
+            MenuBar menuBar = new MenuBar();
+            menuBar.setUseSystemMenuBar(true);
+            
+            Menu helpMenu = new Menu("help");
+            MenuItem baiduItem = new MenuItem("www.baidu.com(测试使用)");
+            baiduItem.setOnAction(e -> {
+                try {
+                    Runtime.getRuntime().exec(new String[]{"open", "https://www.baidu.com"});
+                } catch (Exception ex) {
+                    log.error("Failed to open browser", ex);
+                }
+            });
+            
+            helpMenu.getItems().add(baiduItem);
+            menuBar.getMenus().add(helpMenu);
+            
+            if (topBar != null) {
+                topBar.getChildren().add(menuBar);
+            }
+        }
+        
         if (folderTabBarController != null) folderTabBarController.init(this);
         if (farLeftBarController != null) farLeftBarController.init(this);
         if (terminalAreaController != null) terminalAreaController.init(this);
