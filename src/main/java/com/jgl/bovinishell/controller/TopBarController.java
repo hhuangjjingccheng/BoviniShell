@@ -371,4 +371,17 @@ public class TopBarController {
             log.error("Exception occurred: ", e);
         }
     }
+
+    /**
+     * 根据激活状态锁定或解锁顶栏元素。
+     * 未激活时，禁用项目切换和 AI 按钮，仅保留“设置”按钮可用。
+     */
+    public void setActivationState(boolean activated) {
+        if (projectDropdown != null) {
+            projectDropdown.setDisable(!activated);
+        }
+        if (topBarIconColumn != null) {
+            topBarIconColumn.setDisable(!activated);
+        }
+    }
 }

@@ -63,6 +63,9 @@ public class MainController {
     @FXML private SplitPane horizontalSplitPane;
     @FXML private SplitPane mainSplitPane;
 
+    @FXML private HBox statusBar;
+    @FXML private StatusBarController statusBarController;
+
     @FXML private StackPane aiCommandPaletteContainer;
     @FXML private AiCommandPaletteController aiCommandPaletteController;
 
@@ -124,12 +127,36 @@ public class MainController {
         return sidebarToggleGroup;
     }
 
+    @com.google.common.eventbus.Subscribe
+    public void onLicenseActivated(com.jgl.bovinishell.core.event.LicenseActivatedEvent event) {
+        javafx.application.Platform.runLater(this::unlockUI);
+    }
+
+    private void lockUI() {
+        if (verticalSplitPane != null) verticalSplitPane.setDisable(true);
+        if (folderTabBar != null) folderTabBar.setDisable(true);
+        if (farLeftBar != null) farLeftBar.setDisable(true);
+        if (farRightBar != null) farRightBar.setDisable(true);
+        if (statusBar != null) statusBar.setDisable(true);
+        if (topBarController != null) topBarController.setActivationState(false);
+    }
+
+    private void unlockUI() {
+        if (verticalSplitPane != null) verticalSplitPane.setDisable(false);
+        if (folderTabBar != null) folderTabBar.setDisable(false);
+        if (farLeftBar != null) farLeftBar.setDisable(false);
+        if (farRightBar != null) farRightBar.setDisable(false);
+        if (statusBar != null) statusBar.setDisable(false);
+        if (topBarController != null) topBarController.setActivationState(true);
+    }
+
     @FXML
     public void initialize() {
         instance = this;
         log.info("Initializing MainController");
         EventBusManager.subscribe(EditSessionEvent.class, this::onEditSession);
         EventBusManager.subscribe(com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent.class, this::onOpenNewSessionDialog);
+        EventBusManager.subscribe(com.jgl.bovinishell.core.event.LicenseActivatedEvent.class, this::onLicenseActivated);
         sidebarToggleGroup = new ToggleGroup();
         
         // 从 AppContext 初始化 ToolWindowManager
@@ -201,6 +228,11 @@ public class MainController {
             }
             config.setActiveSessions(new ArrayList<>());
             AppConfigManager.saveConfig(config);
+        }
+        
+        // 检查全局激活状态，未激活则锁定界面
+        if (!com.jgl.bovinishell.utils.LicenseManager.isActivated()) {
+            javafx.application.Platform.runLater(this::lockUI);
         }
     }
 

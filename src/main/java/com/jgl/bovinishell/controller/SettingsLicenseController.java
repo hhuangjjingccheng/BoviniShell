@@ -84,6 +84,7 @@ public class SettingsLicenseController implements ISettingsPage {
             updateStatusLabel(true);
             originalActivatedState = true;
             dirty.set(false); // Applied immediately
+            com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.LicenseActivatedEvent());
         } else {
             msgLabel.setText("无效的激活密钥！");
             msgLabel.setStyle("-fx-text-fill: #e57373;");
