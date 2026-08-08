@@ -14,12 +14,10 @@
         <Insets top="0" right="0" bottom="0" left="0"/>
     </padding>
 
-    <Label text="授权与激活" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
-    
-    <VBox spacing="5" style="-fx-background-color: -fx-color-bg-secondary; -fx-background-radius: 6; -fx-padding: 15;">
-        <Label text="激活状态" style="-fx-font-weight: bold; -fx-text-fill: -fx-color-text-secondary;" />
-        <Label fx:id="statusLabel" text="未激活" style="-fx-font-size: 14px; -fx-text-fill: #e57373;" />
-    </VBox>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="激活状态：" style="-fx-font-weight: bold; -fx-text-fill: -fx-color-text-secondary; -fx-font-size: 14px;" />
+        <Label fx:id="statusLabel" text="未激活" style="-fx-font-size: 14px; -fx-text-fill: #e57373; -fx-font-weight: bold;" />
+    </HBox>
 
     <VBox spacing="5">
         <Label text="本机标识码 (Machine ID)" style="-fx-text-fill: -fx-color-text-secondary;" />
@@ -27,16 +25,19 @@
             <TextField fx:id="machineIdField" HBox.hgrow="ALWAYS" editable="false" style="-fx-font-family: 'Monospaced';" />
             <Button fx:id="copyBtn" text="复制" onAction="#onCopyMachineId" styleClass="button-primary" />
         </HBox>
-        <Label text="请向管理员提供此标识码以获取激活密钥。" style="-fx-text-fill: -fx-color-text-secondary; -fx-font-size: 12px;" />
     </VBox>
     
-    <VBox spacing="5" VBox.vgrow="ALWAYS">
-        <Label text="激活密钥 (License Key)" style="-fx-text-fill: -fx-color-text-secondary;" />
-        <TextArea fx:id="licenseArea" VBox.vgrow="ALWAYS" minHeight="0" wrapText="true" promptText="在此粘贴您的激活密钥..." style="-fx-font-family: 'Monospaced';" />
-    </VBox>
+    <VBox fx:id="activationBox" spacing="15" VBox.vgrow="ALWAYS">
+        <Label text="请向管理员提供此标识码以获取激活密钥。" style="-fx-text-fill: -fx-color-text-secondary; -fx-font-size: 12px;" />
+        
+        <VBox spacing="5" VBox.vgrow="ALWAYS">
+            <Label text="激活密钥 (License Key)" style="-fx-text-fill: -fx-color-text-secondary;" />
+            <TextArea fx:id="licenseArea" VBox.vgrow="ALWAYS" minHeight="0" wrapText="true" promptText="在此粘贴您的激活密钥..." style="-fx-font-family: 'Monospaced';" />
+        </VBox>
 
-    <HBox alignment="CENTER_RIGHT" spacing="10">
-        <Label fx:id="msgLabel" text="" style="-fx-text-fill: #e57373;" />
-        <Button fx:id="activateBtn" text="立即激活" onAction="#onActivate" styleClass="button-primary" />
-    </HBox>
+        <HBox alignment="CENTER_RIGHT" spacing="10">
+            <Label fx:id="msgLabel" text="" style="-fx-text-fill: #e57373;" />
+            <Button fx:id="activateBtn" text="立即激活" onAction="#onActivate" styleClass="button-primary" />
+        </HBox>
+    </VBox>
 </VBox>

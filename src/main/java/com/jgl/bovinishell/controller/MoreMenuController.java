@@ -45,22 +45,22 @@ public class MoreMenuController {
 
     @FXML
     public void onSettingsClick() {
-        openSettingsDialog("System Settings");
+        openSettingsDialog(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
     }
 
     @FXML
     public void onPluginsClick() {
-        openSettingsDialog("Plugins");
+        openSettingsDialog(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
     }
 
     @FXML
     public void onThemeClick() {
-        openSettingsDialog("Appearance");
+        openSettingsDialog(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
     }
 
     @FXML
     public void onKeymapClick() {
-        openSettingsDialog("Editor");
+        openSettingsDialog(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR));
     }
 
     private void openSettingsDialog(String targetMenu) {

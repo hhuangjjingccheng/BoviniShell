@@ -87,8 +87,8 @@ public class SettingsDialogController {
         TreeItem<String> pluginsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
         TreeItem<String> aiItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI));
         TreeItem<String> shortcutsItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS));
-        TreeItem<String> aboutItem = new TreeItem<>("关于 (About)");
-        TreeItem<String> licenseItem = new TreeItem<>("授权与激活 (License)");
+        TreeItem<String> aboutItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT));
+        TreeItem<String> licenseItem = new TreeItem<>(I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE));
 
         rootItem.getChildren().addAll(appearanceBehaviorItem, editorItem, pluginsItem, aiItem, shortcutsItem, licenseItem, aboutItem);
         menuTree.setRoot(rootItem);
@@ -191,9 +191,14 @@ public class SettingsDialogController {
             }
         });
         
-        // 默认选中 外观与行为 -> 外观
+        // 默认选中 插件
         // 我们推迟此项选择，以防调用者想要选择特定的菜单。
         // 如果还没有选中任何项，它将被选中。
+        javafx.application.Platform.runLater(() -> {
+            if (menuTree.getSelectionModel().getSelectedItem() == null) {
+                selectMenu(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
+            }
+        });
     }
 
     public void selectMenu(String itemName) {
@@ -243,9 +248,9 @@ public class SettingsDialogController {
                 headerExtraBox.getChildren().add(osComboBox);
                 HBox.setMargin(osComboBox, new Insets(0, 0, 0, 15));
             }
-        } else if ("关于 (About)".equals(itemName)) {
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT).equals(itemName)) {
             fxmlFile = "/fxml/settings/settings-about.fxml";
-        } else if ("授权与激活 (License)".equals(itemName)) {
+        } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE).equals(itemName)) {
             fxmlFile = "/fxml/settings/settings-license.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCEBEHAVIOR).equals(itemName) || 
                    I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR).equals(itemName)) {

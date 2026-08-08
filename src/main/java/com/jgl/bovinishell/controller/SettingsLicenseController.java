@@ -12,6 +12,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.VBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,6 +25,7 @@ public class SettingsLicenseController implements ISettingsPage {
     @FXML private TextArea licenseArea;
     @FXML private Label msgLabel;
     @FXML private Button activateBtn;
+    @FXML private VBox activationBox;
 
     private final BooleanProperty dirty = new SimpleBooleanProperty(false);
     
@@ -48,14 +50,22 @@ public class SettingsLicenseController implements ISettingsPage {
     private void updateStatusLabel(boolean activated) {
         if (activated) {
             statusLabel.setText("已激活");
-            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #4caf50;");
+            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #4caf50; -fx-font-weight: bold;");
+            if (activationBox != null) {
+                activationBox.setVisible(false);
+                activationBox.setManaged(false);
+            }
             licenseArea.setDisable(true);
             activateBtn.setDisable(true);
             msgLabel.setText("软件已成功激活。");
             msgLabel.setStyle("-fx-text-fill: #4caf50;");
         } else {
             statusLabel.setText("未激活");
-            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #e57373;");
+            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #e57373; -fx-font-weight: bold;");
+            if (activationBox != null) {
+                activationBox.setVisible(true);
+                activationBox.setManaged(true);
+            }
             licenseArea.setDisable(false);
             activateBtn.setDisable(false);
         }
