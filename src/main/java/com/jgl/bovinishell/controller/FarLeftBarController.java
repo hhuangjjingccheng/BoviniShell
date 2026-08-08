@@ -111,7 +111,7 @@ public class FarLeftBarController {
         // 脚本图标
         if (scriptBtn != null) {
             Node scriptIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/folder-and-script.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+                SvgUtils.parseSvg("/icon/shell-solid.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
             scriptBtn.setStyle(TRANSPARENT_BTN_STYLE);
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);

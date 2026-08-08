@@ -4,31 +4,44 @@ import java.io.File;
 import java.nio.file.Files;
 import java.security.KeyFactory;
 import java.security.PublicKey;
-import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.jgl.bovinishell.config.AppConstants;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.Jwts;
 
 public class LicenseManager {
     private static final Logger log = LoggerFactory.getLogger(LicenseManager.class);
     
     private static final String LICENSE_FILE = AppConstants.APP_DATA_DIR + File.separator + "license.key";
     
-    // BoviniShell 公钥 (Base64) - 与生成器中的私钥配对
-    // 注意：实际商用时需要自己生成一对并妥善保管私钥
+    // BoviniShell 公钥 (Base64) - 与 eum-project 中的私钥配对
     private static final String PUBLIC_KEY_BASE64 = 
-        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuXm/6o0fC/mF3s3k20H4" +
-        "r3n4Yd5n6n7Z4b3z2Yx1x0w4m3v2Z1x0w4m3v2Z1x0w4m3v2Z1x0w4m3v2Z1x0w4" +
-        "DUMMY+PUBLIC+KEY+FOR+DEMO+PURPOSES+ONLY+PLEASE+REPLACE+WITH+REAL" +
-        "KEY+1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx" +
-        "yz1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
-        "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz12" +
-        "34567890ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz1234" +
-        "MwIDAQAB";
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAilMm45VpFasTXphDstNmDe7CvuWy" +
+        "WmkNOpXhNdNXhxIQrvmrzQ++QO5x46vea/yNHthlKqI3B9gwZyUP2wPqu5A5/4v4tQQyEVoH" +
+        "e8UVH8TDC0aM7epbhdQqjyH4sa7alEoHOv3V0GR3V/2SWdNqWVifesVg636uxIc64DwQ3tyO" +
+        "I04TjFDUxWd8OQYP8DAjrQwJzs/B9ftnV/bG1rVt/Zr68R5OoLpEIMfcSPXrTOhKlLACmx1b" +
+        "x+Z5CUha/tekxbua/trOgs8n3Hu3vvPMjoXa7g6dq4AN0cN1Rwte0h9C2G37o1kXu/bSE3i/" +
+        "j9MJDc8F0r9Nw93YG7/9YlsCTwIDAQAB";
     
     private static Boolean isActivated = null;
+    private static PublicKey rsaPublicKey = null;
+
+    /**
+     * 获取 RSA 公钥对象
+     */
+    private static PublicKey getPublicKey() throws Exception {
+        if (rsaPublicKey == null) {
+            byte[] keyBytes = Base64.getDecoder().decode(PUBLIC_KEY_BASE64);
+            X509EncodedKeySpec spec = new X509EncodedKeySpec(keyBytes);
+            KeyFactory kf = KeyFactory.getInstance("RSA");
+            rsaPublicKey = kf.generatePublic(spec);
+        }
+        return rsaPublicKey;
+    }
 
     /**
      * 检查当前系统是否已激活
@@ -60,7 +73,12 @@ public class LicenseManager {
         
         if (verifyLicense(MachineUtils.getMachineId(), licenseKey)) {
             try {
-                Files.writeString(new File(LICENSE_FILE).toPath(), licenseKey);
+                // Ensure parent directory exists
+                File file = new File(LICENSE_FILE);
+                if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                    file.getParentFile().mkdirs();
+                }
+                Files.writeString(file.toPath(), licenseKey);
                 isActivated = true;
                 return true;
             } catch (Exception e) {
@@ -71,48 +89,34 @@ public class LicenseManager {
     }
 
     /**
-     * 验证许可证核心逻辑
+     * 验证许可证核心逻辑 (基于 JWT 和 RSA 公钥)
      * @param machineId 机器指纹
-     * @param licenseKeyBase64 用户输入的激活码
+     * @param licenseKey 用户输入的激活码
      */
-    private static boolean verifyLicense(String machineId, String licenseKeyBase64) {
-        // FIXME: For this demo without a real RSA key pair, we use a simple fallback.
-        // In real commercial use, we MUST use Signature.verify() with the real public key.
-        // To allow local testing, if the key contains the machine id in a predictable way we accept it.
+    private static boolean verifyLicense(String machineId, String licenseKey) {
         try {
-            String decoded = new String(Base64.getDecoder().decode(licenseKeyBase64));
-            if (decoded.startsWith("BOVINI-") && decoded.endsWith("-" + machineId)) {
+            // 解析并验证 JWT 签名，如果篡改、格式错误或过期，会直接抛出异常
+            Jws<Claims> jws = Jwts.parserBuilder()
+                    .setSigningKey(getPublicKey())
+                    .build()
+                    .parseClaimsJws(licenseKey);
+            
+            Claims claims = jws.getBody();
+            String licensedMachineId = claims.get("machineId", String.class);
+            
+            // 比对机器码是否与当前本机匹配
+            if (machineId != null && machineId.equals(licensedMachineId)) {
                 return true;
+            } else {
+                log.warn("License key machineId mismatch. Expected: {}, Got: {}", machineId, licensedMachineId);
+                return false;
             }
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            log.error("License has expired!");
+            return false;
         } catch (Exception e) {
-            // Not a valid base64 or format
-        }
-        return false;
-    }
-    
-    /**
-     * Real RSA Verification (Commented out for demo ease)
-     */
-    /*
-    private static boolean verifyLicenseReal(String machineId, String licenseKeyBase64) {
-        try {
-            byte[] keyBytes = Base64.getDecoder().decode(PUBLIC_KEY_BASE64);
-            X509EncodedKeySpec spec = new X509EncodedKeySpec(keyBytes);
-            KeyFactory kf = KeyFactory.getInstance("RSA");
-            PublicKey publicKey = kf.generatePublic(spec);
-            
-            Signature signature = Signature.getInstance("SHA256withRSA");
-            signature.initVerify(publicKey);
-            
-            // 数据源：机器码
-            signature.update(machineId.getBytes("UTF-8"));
-            
-            byte[] signatureBytes = Base64.getDecoder().decode(licenseKeyBase64);
-            return signature.verify(signatureBytes);
-        } catch (Exception e) {
-            log.error("License verification exception", e);
+            log.error("License verification failed: {}", e.getMessage());
             return false;
         }
     }
-    */
 }
