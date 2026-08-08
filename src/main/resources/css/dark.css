@@ -392,7 +392,7 @@
     -fx-focus-color: transparent !important;
     -fx-faint-focus-color: transparent !important;
     -fx-max-width: USE_PREF_SIZE !important;
-    -fx-padding: 4px 8px !important;
+    -fx-padding: 4px 10px 4px 10px !important;
 }
 
 .common-dropdown > .label,
