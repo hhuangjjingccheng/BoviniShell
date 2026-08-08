@@ -66,13 +66,13 @@
     
     <!-- 底部操作按钮区域 -->
     <bottom>
-        <HBox alignment="CENTER_LEFT" styleClass="settings-footer-bar">
+        <HBox alignment="CENTER_LEFT" styleClass="settings-footer-bar" minHeight="50.0" prefHeight="50.0">
             <padding>
                 <Insets bottom="5.0" left="15.0" right="15.0" top="5.0" />
             </padding>
             <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-background-radius: 50%; -fx-border-radius: 50%; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-padding: 0; -fx-font-weight: bold;" text="?" />
             <Region HBox.hgrow="ALWAYS" />
-            <HBox spacing="10.0">
+            <HBox alignment="CENTER" spacing="10.0">
                 <Button cancelButton="true" onAction="#onCancel" prefWidth="80.0" styleClass="flat-btn, flat-btn-secondary" text="%settings.dialog.cancel" />
                 <Button fx:id="btnApply" disable="true" onAction="#onApply" prefWidth="80.0" styleClass="flat-btn, flat-btn-secondary" text="%settings.dialog.apply" />
                 <Button defaultButton="true" onAction="#onOk" prefWidth="80.0" styleClass="flat-btn, flat-btn-success" text="%settings.dialog.ok" />

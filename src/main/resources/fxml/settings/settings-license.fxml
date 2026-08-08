@@ -11,7 +11,7 @@
 <VBox spacing="15" styleClass="settings-page" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.jgl.bovinishell.controller.SettingsLicenseController">
     <padding>
-        <Insets top="20" right="20" bottom="20" left="20"/>
+        <Insets top="0" right="0" bottom="0" left="0"/>
     </padding>
 
     <Label text="授权与激活" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
@@ -32,7 +32,7 @@
     
     <VBox spacing="5" VBox.vgrow="ALWAYS">
         <Label text="激活密钥 (License Key)" style="-fx-text-fill: -fx-color-text-secondary;" />
-        <TextArea fx:id="licenseArea" VBox.vgrow="ALWAYS" wrapText="true" promptText="在此粘贴您的激活密钥..." style="-fx-font-family: 'Monospaced';" />
+        <TextArea fx:id="licenseArea" VBox.vgrow="ALWAYS" minHeight="0" wrapText="true" promptText="在此粘贴您的激活密钥..." style="-fx-font-family: 'Monospaced';" />
     </VBox>
 
     <HBox alignment="CENTER_RIGHT" spacing="10">
