@@ -18,6 +18,32 @@ public class Launcher {
     /**
      * 执行 main 相关的操作逻辑。*/
     public static void main(String[] args) {
+        // =========================================================================
+        // [macOS 专有极客黑科技] 修改 macOS 菜单栏显示的默认程序名称
+        // 原因分析：Java 9+ 的 JavaFX 彻底脱离了 AWT，底层运行的是全新的 Glass 视窗系统。
+        // Glass 中的 MacApplication.m 在初始化时，会先尝试读取 Info.plist 中的 CFBundleName，
+        // 如果是在本地开发环境 (非打包形态)，读不到 Info.plist，它就会退化使用 Cocoa 的
+        // [[NSProcessInfo processInfo] processName]，这会导致应用名强行显示为底层的二进制进程名 "java"。
+        // 传统的 -Xdock:name 和 apple.awt.application.name 都已经被 Glass 彻底无视。
+        //
+        // 破局方案：在 JavaFX Glass 初始化（Application.launch）之前，通过 JNA C API
+        // 直接向 Objective-C 的运行库发送消息，强行把当前进程的内部名称从 "java" 篡改为 "BoviniShell"。
+        // =========================================================================
+        if (System.getProperty("os.name").toLowerCase().contains("mac")) {
+            try {
+                com.sun.jna.Pointer nsProcessInfoClass = com.jgl.bovinishell.mac.Objc.getClass("NSProcessInfo");
+                com.sun.jna.Pointer processInfo = com.jgl.bovinishell.mac.Objc.msgSend(nsProcessInfoClass, com.jgl.bovinishell.mac.Objc.sel("processInfo"));
+
+                com.sun.jna.Pointer nsStringClass = com.jgl.bovinishell.mac.Objc.getClass("NSString");
+                com.sun.jna.Pointer nameStr = com.jgl.bovinishell.mac.Objc.msgSend(nsStringClass, com.jgl.bovinishell.mac.Objc.sel("stringWithUTF8String:"), "BoviniShell");
+
+                com.jgl.bovinishell.mac.Objc.msgSendVoid(processInfo, com.jgl.bovinishell.mac.Objc.sel("setProcessName:"), nameStr);
+                System.out.println("[macOS Hack] 成功通过 JNA 将 NSProcessInfo processName 篡改为 BoviniShell");
+            } catch (Throwable e) {
+                System.err.println("[macOS Hack] 修改应用名称失败: " + e.getMessage());
+            }
+        }
+
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
         

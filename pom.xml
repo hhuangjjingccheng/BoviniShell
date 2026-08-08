@@ -235,6 +235,9 @@
                             <options>
                                 <option>--add-exports</option>
                                 <option>javafx.graphics/com.sun.glass.ui=ALL-UNNAMED</option>
+                                <!-- 修改本地开发运行时的 macOS 菜单栏应用名称 -->
+                                <option>-Xdock:name=BoviniShell</option>
+                                <option>-Xdock:icon=src/main/resources/icon/app/bovinishell.icns</option>
                             </options>
                         </configuration>
                     </execution>
