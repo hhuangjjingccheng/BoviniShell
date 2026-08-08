@@ -378,7 +378,7 @@
 .project-dropdown {
     -fx-background-color: transparent !important;
     -fx-border-color: transparent !important;
-    -fx-border-width: 0 !important;
+    -fx-border-width: 1px !important;
     -fx-border-radius: 6px !important;
     -fx-background-radius: 6px !important;
     -fx-background-insets: 0 !important;
@@ -1699,7 +1699,7 @@
 .session-tree-view .tree-disclosure-node {
     -fx-alignment: center !important;
     -fx-translate-y: 3px !important;
-    -fx-padding: 0 6px 0 0 !important;
+    -fx-padding: 0 11px 0 0 !important;
 }
 .session-tree-view .scroll-bar:horizontal,
 .session-tree-view .scroll-bar:horizontal .thumb,
