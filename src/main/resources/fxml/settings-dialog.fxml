@@ -40,11 +40,10 @@
             <top>
                 <HBox alignment="CENTER_LEFT" styleClass="settings-header-bar">
                     <padding>
-                        <Insets bottom="6.0" left="0.0" right="20.0" top="6.0" />
+                        <Insets bottom="6.0" left="0.0" right="16.0" top="6.0" />
                     </padding>
-                    <Label fx:id="contentTitle" styleClass="settings-header-title" text="Appearance &amp; Behavior" />
-                    <HBox fx:id="headerExtraBox" alignment="CENTER_LEFT" />
-                    <Region HBox.hgrow="ALWAYS" />
+                    <Label fx:id="contentTitle" styleClass="settings-header-title" style="-fx-translate-x: 16px;" text="Appearance &amp; Behavior" />
+                    <HBox fx:id="headerExtraBox" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" />
                 </HBox>
             </top>
             

@@ -40,12 +40,16 @@ public class PluginListCell extends ListCell<PluginItem> {
         
         nameLabel = new Label();
         nameLabel.getStyleClass().add("plugin-list-name");
+        nameLabel.setMaxWidth(Double.MAX_VALUE);
+        nameLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         
         vendorVersionLabel = new Label();
         vendorVersionLabel.getStyleClass().add("plugin-list-meta");
         vendorVersionLabel.setMaxWidth(Double.MAX_VALUE);
+        vendorVersionLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         
         VBox textBox = new VBox(2, nameLabel, vendorVersionLabel);
+        HBox.setHgrow(textBox, Priority.ALWAYS);
         
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -95,14 +99,10 @@ public class PluginListCell extends ListCell<PluginItem> {
                 iconLabel.setGraphic(null);
             }
             
-            if (item.isInstalled() && !item.isMock() && !item.isUninstallPending()) {
-                enableCheckBox.setVisible(true);
-                enableCheckBox.setManaged(true);
-                enableCheckBox.setSelected(item.isEnabled());
-            } else {
-                enableCheckBox.setVisible(false);
-                enableCheckBox.setManaged(false);
-            }
+            // Checkbox 永远显示，选中表示正在使用/已启用
+            enableCheckBox.setVisible(true);
+            enableCheckBox.setManaged(true);
+            enableCheckBox.setSelected(item.isEnabled());
             
             if (item.isUninstallPending()) {
                 nameLabel.getStyleClass().add("strikethrough");
@@ -112,7 +112,34 @@ public class PluginListCell extends ListCell<PluginItem> {
                 vendorVersionLabel.getStyleClass().remove("strikethrough");
             }
             
+            if (isSelected()) {
+                if (!root.getStyleClass().contains("selected")) {
+                    root.getStyleClass().add("selected");
+                }
+            } else {
+                root.getStyleClass().remove("selected");
+            }
+
+            if (getListView() != null) {
+                root.prefWidthProperty().bind(getListView().widthProperty().subtract(20));
+                root.maxWidthProperty().bind(getListView().widthProperty().subtract(20));
+            }
+            
             setGraphic(root);
+        }
+    }
+
+    @Override
+    public void updateSelected(boolean selected) {
+        super.updateSelected(selected);
+        if (root != null) {
+            if (selected) {
+                if (!root.getStyleClass().contains("selected")) {
+                    root.getStyleClass().add("selected");
+                }
+            } else {
+                root.getStyleClass().remove("selected");
+            }
         }
     }
 }

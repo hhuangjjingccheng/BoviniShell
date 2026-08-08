@@ -13,6 +13,8 @@ import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.input.ScrollEvent;
 import org.pf4j.PluginWrapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,6 +53,9 @@ public class SettingsPluginsController implements ISettingsPage {
     @FXML private ToggleButton installedTab;
     @FXML private Button installDiskBtn;
     @FXML private TextField searchField;
+    @FXML private StackPane searchIconContainer;
+    @FXML private Button filterBtn;
+    @FXML private StackPane filterIconContainer;
     @FXML private ListView<PluginItem> pluginsListView;
     
     @FXML private VBox detailPane;
@@ -78,11 +83,28 @@ public class SettingsPluginsController implements ISettingsPage {
             ((VBox) headerNode.getParent()).getChildren().remove(headerNode);
         }
 
+        if (searchIconContainer != null) {
+            searchIconContainer.getChildren().clear();
+            searchIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#7f8288", 14.0));
+        }
+
+        if (filterIconContainer != null) {
+            filterIconContainer.getChildren().clear();
+            filterIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/filter.svg"), "#3574f0", 12.0));
+        }
+
         tabGroup = new ToggleGroup();
         marketplaceTab.setToggleGroup(tabGroup);
         installedTab.setToggleGroup(tabGroup);
         
         pluginsListView.setCellFactory(listView -> new PluginListCell(this::handlePluginToggle));
+        
+        // 绝对禁止插件列表左右滑动/横向手势滚动
+        pluginsListView.addEventFilter(ScrollEvent.SCROLL, event -> {
+            if (event.getDeltaX() != 0) {
+                event.consume();
+            }
+        });
         
         filteredPlugins = new FilteredList<>(allPlugins, p -> true);
         pluginsListView.setItems(filteredPlugins);

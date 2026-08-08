@@ -17,6 +17,7 @@ import javafx.scene.control.TreeView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.geometry.Pos;
 import javafx.geometry.Insets;
 import javafx.beans.value.ChangeListener;
@@ -357,11 +358,17 @@ public class SettingsDialogController {
                     if (headerNode != null && !headerExtraBox.getChildren().contains(headerNode)) {
                         headerExtraBox.getChildren().add(headerNode);
                         HBox.setMargin(headerNode, new Insets(0, 0, 0, 20));
+                        HBox.setHgrow(headerNode, Priority.ALWAYS);
                     }
                 }
             }
 
             contentPane.getChildren().clear();
+            if ("/fxml/settings-plugins.fxml".equals(fxmlFile)) {
+                contentPane.setStyle("-fx-padding: 0;");
+            } else {
+                contentPane.setStyle("-fx-padding: 20px;");
+            }
             contentPane.getChildren().add(page);
         } catch (IOException e) {
             log.error("Exception occurred: ", e);

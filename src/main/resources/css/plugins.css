@@ -11,47 +11,141 @@
     -fx-text-fill: #000000 !important;
 }
 
-.plugin-tab-button {
-    -fx-background-color: transparent;
+.plugin-tab-button,
+.plugin-tab-button:focused,
+.plugin-tab-button:armed {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-effect: none !important;
     -fx-font-size: 14px;
     -fx-cursor: hand;
-    -fx-padding: 5 10;
-    -fx-text-fill: #000000;
+    -fx-padding: 4 10;
+    -fx-text-fill: #888888 !important;
     -fx-opacity: 1.0;
 }
 
-.plugin-tab-button:selected {
+.plugin-tab-button:hover {
+    -fx-background-color: transparent !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+.plugin-tab-button:selected,
+.plugin-tab-button:selected:focused,
+.plugin-tab-button:selected:hover {
+    -fx-background-color: transparent !important;
+    -fx-background-insets: 0 !important;
     -fx-opacity: 1.0 !important;
-    -fx-text-fill: #0000FF;
-    -fx-border-color: transparent transparent #0000FF transparent;
-    -fx-border-width: 0 0 2 0;
+    -fx-text-fill: #ffffff !important;
+    -fx-font-weight: bold;
+    -fx-border-color: transparent transparent #0000FF transparent !important;
+    -fx-border-width: 0 0 2px 0 !important;
+    -fx-effect: none !important;
 }
 
 .plugin-split-pane {
     -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.plugin-split-pane > .split-pane-divider {
+    -fx-background-color: #36383c !important;
+    -fx-padding: 0 !important;
+    -fx-pref-width: 1px !important;
+    -fx-min-width: 1px !important;
+    -fx-max-width: 1px !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-width: 0 !important;
 }
 
 .plugin-left-pane {
     -fx-background-color: transparent;
+    -fx-border-width: 0 !important;
 }
 
 .plugin-search-container {
-    -fx-border-color: transparent transparent -fx-box-border transparent;
-    -fx-border-width: 0 0 1 0;
-}
-
-.plugin-search-field {
-    -fx-background-radius: 4;
-    -fx-border-radius: 4;
-    -fx-padding: 5 8;
-    -fx-text-fill: #000000 !important;
-    -fx-prompt-text-fill: #666666 !important;
-}
-
-.plugin-enable-btn {
+    -fx-border-color: transparent transparent #36383c transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 6px 8px 6px 8px !important;
     -fx-background-color: transparent;
-    -fx-border-color: #3c3f41;
-    -fx-text-fill: #000000 !important;
+}
+
+.plugin-search-box-inner {
+    -fx-background-color: #2b2d30;
+    -fx-border-color: #4e5157;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 2px 4px 2px 6px !important;
+    -fx-alignment: center-left;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
+.plugin-search-box-inner:focused-within {
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+}
+
+.plugin-search-field-inner {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+    -fx-padding: 3px 6px 3px 6px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-prompt-text-fill: #7f8288 !important;
+    -fx-font-size: 13px;
+}
+
+.plugin-search-field-inner:focused {
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
+.plugin-filter-btn {
+    -fx-background-color: #36383c;
+    -fx-background-radius: 3px;
+    -fx-border-radius: 3px;
+    -fx-padding: 2px 4px !important;
+    -fx-cursor: hand;
+    -fx-min-width: 20px;
+    -fx-min-height: 18px;
+    -fx-max-height: 18px;
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+.plugin-filter-btn:hover {
+    -fx-background-color: #45474d;
+}
+.plugin-filter-btn:focused {
+    -fx-focus-color: transparent !important;
+    -fx-faint-focus-color: transparent !important;
+}
+
+.plugin-enable-checkbox .box {
+    -fx-background-color: #2b2d30;
+    -fx-border-color: #6b6b6b;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+}
+
+.plugin-enable-checkbox:selected .box {
+    -fx-background-color: #3574f0 !important;
+    -fx-border-color: #3574f0 !important;
+}
+
+.plugin-enable-checkbox:selected .mark {
+    -fx-background-color: #ffffff !important;
 }
 
 .strikethrough {
@@ -64,17 +158,51 @@
     -fx-border-width: 0;
 }
 
-.plugin-list-view .list-cell {
-    -fx-padding: 8 10;
-    -fx-border-color: transparent transparent -fx-box-border transparent;
-    -fx-border-width: 0 0 1 0;
-    -fx-background-color: transparent;
-    -fx-text-fill: #000000 !important;
+/* 禁用插件列表水平滚动条，仅支持垂直滚动 */
+.plugin-list-view .scroll-bar:horizontal,
+.plugin-list-view .scroll-bar:horizontal .thumb,
+.plugin-list-view .scroll-bar:horizontal .track {
+    -fx-min-height: 0px !important;
+    -fx-pref-height: 0px !important;
+    -fx-max-height: 0px !important;
+    -fx-padding: 0px !important;
+    -fx-opacity: 0 !important;
+    visibility: hidden !important;
 }
 
-.plugin-list-view .list-cell:selected {
-    -fx-background-color: -fx-selection-bar;
+.plugin-list-view .list-cell,
+.settings-root .plugin-list-view .list-cell,
+.settings-root .plugin-list-view .list-cell:filled:selected,
+.settings-root .plugin-list-view:focused .list-cell:filled:selected,
+.plugin-list-view .list-cell:filled:selected,
+.plugin-list-view:focused .list-cell:filled:selected {
+    -fx-padding: 3px 4px !important;
+    -fx-background-color: transparent !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
     -fx-text-fill: #ffffff !important;
+    -fx-effect: none !important;
+}
+
+.plugin-list-cell-root {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
+    -fx-padding: 6px 10px !important;
+}
+
+.plugin-list-cell-root.selected,
+.plugin-list-view .list-cell:filled:selected .plugin-list-cell-root,
+.plugin-list-view:focused .list-cell:filled:selected .plugin-list-cell-root {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 6px !important;
+    -fx-background-radius: 6px !important;
 }
 
 .plugin-list-name {
