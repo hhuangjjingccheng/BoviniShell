@@ -350,6 +350,17 @@ public class SettingsDialogController {
                 cachedPages.put(fxmlFile, page);
             }
 
+            if (headerExtraBox != null && "/fxml/settings-plugins.fxml".equals(fxmlFile)) {
+                ISettingsPage ctrl = cachedControllers.get(fxmlFile);
+                if (ctrl instanceof SettingsPluginsController) {
+                    Node headerNode = ((SettingsPluginsController) ctrl).getHeaderNode();
+                    if (headerNode != null && !headerExtraBox.getChildren().contains(headerNode)) {
+                        headerExtraBox.getChildren().add(headerNode);
+                        HBox.setMargin(headerNode, new Insets(0, 0, 0, 20));
+                    }
+                }
+            }
+
             contentPane.getChildren().clear();
             contentPane.getChildren().add(page);
         } catch (IOException e) {

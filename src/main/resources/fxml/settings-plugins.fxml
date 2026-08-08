@@ -11,7 +11,7 @@
 <VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
     
     <!-- Top Tab Area -->
-    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="plugin-tabs-container">
+    <HBox fx:id="headerNode" spacing="10" alignment="CENTER_LEFT" styleClass="plugin-tabs-container">
         <padding>
             <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
         </padding>

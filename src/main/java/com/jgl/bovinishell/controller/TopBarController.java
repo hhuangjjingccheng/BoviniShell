@@ -89,8 +89,9 @@ public class TopBarController {
             SvgIconData iconData = SvgUtils.parseSvg("/icon/more-vertical.svg");
             Node icon = SvgUtils.createSvgIconNode(iconData, AppConstants.COLOR_ICON_NORMAL, 18);
             moreBtn.setGraphic(icon);
-            // 更多按钮使用 .icon-button (无内边距)，而 TooltipUtils 默认针对带有 4px insets 的按钮补偿了 +4 宽度
-            // 所以这里传入 -4 来抵消 TooltipUtils 内部的 +4，确保 Tooltip 绝对对齐下方的 36px 图标
+            // 更多按钮使用 .icon-button (无内边距)
+            // xOffset=-4 用于补偿 TooltipUtils 内部的宽度偏移
+            // yOffset 用于修正 macOS 菜单栏导致 tooltip 被系统下推的问题
             TooltipUtils.setupSidebarTooltip(moreBtn, moreBtn.getTooltip(), javafx.geometry.Pos.CENTER_LEFT, -4);
         }
 

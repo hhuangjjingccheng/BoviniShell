@@ -2,83 +2,150 @@ package com.jgl.bovinishell.utils;
 
 import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Control;
+import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.util.Duration;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 
 public class TooltipUtils {
 
+    private static final String OVERLAY_KEY = "BOVINI_TOOLTIP_OVERLAY";
+
     /**
-     * 配置侧边栏的 Tooltip，使其呈现类似 IDE 的瞬间弹出、固定位置的效果。
-     * @param control 触发 Tooltip 的控件
-     * @param tooltip 对应的 Tooltip
-     * @param position 对齐位置（例如 Pos.CENTER_RIGHT 表示显示在控件右侧）
+     * 配置侧边栏/顶栏的 Tooltip，使其呈现类似 IDE 的瞬间弹出、固定位置的效果。
+     * <p>
+     * 解决 macOS 系统下原生 NSPopupWindow 窗口无法跨越 Y < 25 (系统菜单栏)
+     * 导致顶栏 Tooltip 被 macOS 强制下推到按钮下方的物理机制限制。
+     * 通过在 Scene 根 StackPane 绑定并挂载全屏透明 Scene Overlay，
+     * 并使用 applyCss() + autosize() 即时测量节点精确宽高，
+     * 实现提示语与按钮在同一水平线上 100% 像素级对齐。
+     * </p>
      */
     public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position) {
-        setupSidebarTooltip(control, tooltip, position, 0);
+        setupSidebarTooltip(control, tooltip, position, 0, 0);
     }
 
     public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position, double xOffset) {
-        if (tooltip == null || control == null) return;
-        
-        // 消除延迟，实现类似 IDE 的瞬间响应
-        tooltip.setShowDelay(Duration.ZERO);
-        tooltip.setHideDelay(Duration.ZERO);
-        tooltip.setShowDuration(Duration.seconds(30)); // 保持较长的显示时间
+        setupSidebarTooltip(control, tooltip, position, xOffset, 0);
+    }
 
-        // 拦截显示事件，重新计算位置，使其依附于按钮侧边
-        tooltip.setOnShowing(event -> {
-            Bounds bounds = control.localToScreen(control.getBoundsInLocal());
+    public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position, double xOffset, double yOffset) {
+        if (tooltip == null || control == null) return;
+
+        // 解除 JavaFX 原生 Tooltip 绑定
+        Tooltip.uninstall(control, tooltip);
+        control.setTooltip(null);
+
+        control.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_ENTERED, event -> {
+            Scene scene = control.getScene();
+            if (scene == null) return;
+
+            Pane overlayPane = getOrCreateOverlayPane(scene);
+            if (overlayPane == null) return;
+
+            Bounds bounds = control.localToScene(control.getBoundsInLocal());
             if (bounds == null) return;
-            
-            double x = 0;
-            double y = bounds.getMinY() + (bounds.getHeight() / 2);
-            // JavaFX Tooltip 的 width 包含了 dropshadow 产生的透明边界。
-            // 之前的负间距会导致 Tooltip 透明窗口与按钮物理重叠，当鼠标在边缘移动时会引发事件劫持导致闪烁。
-            // 现设为正间距 7，适当减小图标与提示语的间隙
+
+            Label tooltipNode = new Label(tooltip.getText());
+            tooltipNode.getStyleClass().add("sidebar-tooltip-node");
+            tooltipNode.setStyle(
+                "-fx-background-color: #2D3139; " +
+                "-fx-text-fill: #FFFFFF; " +
+                "-fx-background-radius: 6px; " +
+                "-fx-padding: 4px 10px; " +
+                "-fx-font-size: 12px; " +
+                "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 4, 0, 0, 2);"
+            );
+            tooltipNode.setMouseTransparent(true);
+            tooltipNode.setManaged(false);
+
+            // 1. 先加入 Scene Overlay 层，确保挂载到 Scene 节点树
+            overlayPane.getChildren().add(tooltipNode);
+            overlayPane.toFront();
+            tooltipNode.toFront();
+
+            // 2. 挂载后同步应用 CSS 样式并进行控件自适应测量 (autosize)
+            tooltipNode.applyCss();
+            tooltipNode.autosize();
+
+            double w = tooltipNode.getWidth();
+            double h = tooltipNode.getHeight();
+            if (w <= 0) w = tooltipNode.prefWidth(-1);
+            if (h <= 0) h = tooltipNode.prefHeight(-1);
+
             double gap = 7;
-            
+            double finalX = 0;
+            double finalY = 0;
+
             if (position == Pos.CENTER_RIGHT) {
-                x = bounds.getMaxX() + gap + xOffset;
+                finalX = bounds.getMaxX() + gap + xOffset;
+                finalY = bounds.getMinY() + (bounds.getHeight() / 2.0) - (h / 2.0) + yOffset;
             } else if (position == Pos.CENTER_LEFT) {
-                x = bounds.getMinX() - 80 - gap + xOffset; 
+                finalX = bounds.getMinX() - w - gap + xOffset;
+                finalY = bounds.getMinY() + (bounds.getHeight() / 2.0) - (h / 2.0) + yOffset;
             } else if (position == Pos.BOTTOM_CENTER) {
-                x = bounds.getMinX() + (bounds.getWidth() / 2) + xOffset;
-                y = bounds.getMaxY() + gap;
+                finalX = bounds.getMinX() + (bounds.getWidth() / 2.0) - (w / 2.0) + xOffset;
+                finalY = bounds.getMaxY() + gap + yOffset;
             }
-            
-            tooltip.setX(x);
-            // 粗略垂直居中对齐 (Tooltip 默认高度大概 24-30)
-            if (position == Pos.CENTER_RIGHT || position == Pos.CENTER_LEFT) {
-                tooltip.setY(y - 14); 
-            } else {
-                tooltip.setY(y);
+
+            tooltipNode.setLayoutX(finalX);
+            tooltipNode.setLayoutY(finalY);
+
+            control.getProperties().put("ACTIVE_TOOLTIP_NODE", tooltipNode);
+        });
+
+        control.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_EXITED, event -> {
+            Object activeNode = control.getProperties().remove("ACTIVE_TOOLTIP_NODE");
+            if (activeNode instanceof Node) {
+                Scene scene = control.getScene();
+                if (scene != null) {
+                    Pane overlayPane = getOrCreateOverlayPane(scene);
+                    if (overlayPane != null) {
+                        overlayPane.getChildren().remove((Node) activeNode);
+                    }
+                }
             }
         });
-        
-        // 当真正显示后，可以获取准确宽高，进行精确定位
-        tooltip.setOnShown(event -> {
-            Bounds bounds = control.localToScreen(control.getBoundsInLocal());
-            if (bounds == null) return;
-            
-            double gap = 7; // 确保透明边界不重叠，并适当减小间距
-            
-            if (position == Pos.CENTER_RIGHT) {
-                double x = bounds.getMaxX() + gap + xOffset;
-                double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
-                tooltip.setX(x);
-                tooltip.setY(y);
-            } else if (position == Pos.CENTER_LEFT) {
-                double x = bounds.getMinX() - tooltip.getWidth() - gap + xOffset;
-                double y = bounds.getMinY() + (bounds.getHeight() / 2) - (tooltip.getHeight() / 2);
-                tooltip.setX(x);
-                tooltip.setY(y);
-            } else if (position == Pos.BOTTOM_CENTER) {
-                double x = bounds.getMinX() + (bounds.getWidth() / 2) - (tooltip.getWidth() / 2) + xOffset;
-                double y = bounds.getMaxY() + gap;
-                tooltip.setX(x);
-                tooltip.setY(y);
+    }
+
+    private static Pane getOrCreateOverlayPane(Scene scene) {
+        Parent root = scene.getRoot();
+        if (root == null) return null;
+
+        Pane overlay = null;
+        if (root instanceof StackPane) {
+            StackPane stackPane = (StackPane) root;
+            overlay = (Pane) stackPane.getProperties().get(OVERLAY_KEY);
+            if (overlay == null) {
+                overlay = new Pane();
+                overlay.setMouseTransparent(true);
+                overlay.setPickOnBounds(false);
+                overlay.prefWidthProperty().bind(scene.widthProperty());
+                overlay.prefHeightProperty().bind(scene.heightProperty());
+                StackPane.setAlignment(overlay, Pos.TOP_LEFT);
+                stackPane.getChildren().add(overlay);
+                stackPane.getProperties().put(OVERLAY_KEY, overlay);
             }
-        });
+        } else if (root instanceof Pane) {
+            Pane paneRoot = (Pane) root;
+            overlay = (Pane) paneRoot.getProperties().get(OVERLAY_KEY);
+            if (overlay == null) {
+                overlay = new Pane();
+                overlay.setMouseTransparent(true);
+                overlay.setPickOnBounds(false);
+                overlay.prefWidthProperty().bind(scene.widthProperty());
+                overlay.prefHeightProperty().bind(scene.heightProperty());
+                paneRoot.getChildren().add(overlay);
+                paneRoot.getProperties().put(OVERLAY_KEY, overlay);
+            }
+        }
+        if (overlay != null) {
+            overlay.toFront();
+        }
+        return overlay;
     }
 }

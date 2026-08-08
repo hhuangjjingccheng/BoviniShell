@@ -30,6 +30,8 @@ import java.util.stream.Collectors;
 
 import javafx.stage.FileChooser;
 import javafx.scene.Scene;
+import javafx.scene.Node;
+import javafx.scene.layout.HBox;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
@@ -44,6 +46,7 @@ public class SettingsPluginsController implements ISettingsPage {
 
     private static final Logger log = LoggerFactory.getLogger(SettingsPluginsController.class);
 
+    @FXML private HBox headerNode;
     @FXML private ToggleButton marketplaceTab;
     @FXML private ToggleButton installedTab;
     @FXML private Button installDiskBtn;
@@ -71,6 +74,10 @@ public class SettingsPluginsController implements ISettingsPage {
     private final Set<String> pendingDisables = new HashSet<>();
 
     public void init() {
+        if (headerNode != null && headerNode.getParent() instanceof VBox) {
+            ((VBox) headerNode.getParent()).getChildren().remove(headerNode);
+        }
+
         tabGroup = new ToggleGroup();
         marketplaceTab.setToggleGroup(tabGroup);
         installedTab.setToggleGroup(tabGroup);
@@ -411,5 +418,8 @@ public class SettingsPluginsController implements ISettingsPage {
     @Override
     public javafx.beans.property.BooleanProperty dirtyProperty() {
         return dirty;
+    }
+    public Node getHeaderNode() {
+        return headerNode;
     }
 }

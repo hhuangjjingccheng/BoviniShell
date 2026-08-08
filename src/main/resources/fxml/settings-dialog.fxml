@@ -40,16 +40,11 @@
             <top>
                 <HBox alignment="CENTER_LEFT" styleClass="settings-header-bar">
                     <padding>
-                        <Insets bottom="12.0" left="20.0" right="20.0" top="12.0" />
+                        <Insets bottom="6.0" left="0.0" right="20.0" top="6.0" />
                     </padding>
                     <Label fx:id="contentTitle" styleClass="settings-header-title" text="Appearance &amp; Behavior" />
                     <HBox fx:id="headerExtraBox" alignment="CENTER_LEFT" />
                     <Region HBox.hgrow="ALWAYS" />
-                    <!-- 前进后退箭头 -->
-                    <HBox spacing="6.0">
-                        <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-padding: 3 8 3 8;" text="←" />
-                        <Button styleClass="flat-btn, flat-btn-secondary" style="-fx-padding: 3 8 3 8;" text="→" />
-                    </HBox>
                 </HBox>
             </top>
             
