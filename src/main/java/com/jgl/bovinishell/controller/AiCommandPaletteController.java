@@ -106,7 +106,17 @@ public class AiCommandPaletteController {
                     generatedCommand = cleanCmd; // keep it clean
                 }),
                 error -> Platform.runLater(() -> {
-                    statusLabel.setText("Error: " + error.getMessage());
+                    Throwable cause = error.getCause();
+                    String errText = error.getMessage();
+                    if (cause instanceof java.net.ConnectException || errText.contains("ConnectException")) {
+                        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+                        if (config.isAiEnableProxy()) {
+                            errText = "Proxy connection failed: " + config.getAiProxyHost() + ":" + config.getAiProxyPort();
+                        } else {
+                            errText = "Network connection failed. Try enabling Proxy in AI Settings.";
+                        }
+                    }
+                    statusLabel.setText("Error: " + errText);
                 }),
                 () -> Platform.runLater(() -> {
                     statusLabel.setText("Done. Press Enter to run.");

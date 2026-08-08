@@ -12,6 +12,28 @@ import java.util.List;
 public class AppConfig {
     
     /**
+     * 是否开启 AI 网络代理
+     */
+    private boolean aiEnableProxy = false;
+    
+    /**
+     * AI 网络代理主机地址
+     */
+    private String aiProxyHost = "127.0.0.1";
+    
+    /**
+     * AI 网络代理端口
+     */
+    private int aiProxyPort = 7890;
+
+    public boolean isAiEnableProxy() { return aiEnableProxy; }
+    public void setAiEnableProxy(boolean aiEnableProxy) { this.aiEnableProxy = aiEnableProxy; }
+    public String getAiProxyHost() { return aiProxyHost; }
+    public void setAiProxyHost(String aiProxyHost) { this.aiProxyHost = aiProxyHost; }
+    public int getAiProxyPort() { return aiProxyPort; }
+    public void setAiProxyPort(int aiProxyPort) { this.aiProxyPort = aiProxyPort; }
+    
+    /**
      * 当前选中的界面语言。
      * 默认值为 AppConstants.LANG_ZH_CN。
      */

@@ -258,8 +258,52 @@ public class SettingsDialogController {
             return;
         }
 
-        if (headerExtraBox != null && !I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName)) {
-            headerExtraBox.getChildren().clear();
+        if (headerExtraBox != null) {
+            if (!I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName) &&
+                !I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
+                headerExtraBox.getChildren().clear();
+            } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
+                headerExtraBox.getChildren().clear();
+                com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+                
+                javafx.scene.control.CheckBox proxyToggle = new javafx.scene.control.CheckBox("开启代理");
+                proxyToggle.setStyle("-fx-text-fill: #a9b7c6;");
+                proxyToggle.setSelected(config.isAiEnableProxy());
+
+                javafx.scene.control.TextField proxyInput = new javafx.scene.control.TextField(config.getAiProxyHost() + ":" + config.getAiProxyPort());
+                proxyInput.setPrefWidth(125);
+                proxyInput.setStyle("-fx-background-color: #2b2d31; -fx-text-fill: #a9b7c6; -fx-border-color: #45494a; -fx-border-radius: 4; -fx-padding: 2 6;");
+                proxyInput.disableProperty().bind(proxyToggle.selectedProperty().not());
+
+                Runnable saveProxyInfo = () -> {
+                    String[] parts = proxyInput.getText().split(":");
+                    if (parts.length == 2) {
+                        config.setAiProxyHost(parts[0].trim());
+                        try {
+                            config.setAiProxyPort(Integer.parseInt(parts[1].trim()));
+                            com.jgl.bovinishell.config.AppConfigManager.saveConfig(config);
+                        } catch (NumberFormatException ignored) {}
+                    }
+                };
+
+                proxyToggle.selectedProperty().addListener((obs, oldVal, newVal) -> {
+                    config.setAiEnableProxy(newVal);
+                    saveProxyInfo.run();
+                });
+
+                proxyInput.focusedProperty().addListener((obs, oldVal, newVal) -> {
+                    if (!newVal) saveProxyInfo.run();
+                });
+                
+                proxyInput.setOnAction(e -> {
+                    saveProxyInfo.run();
+                    headerExtraBox.requestFocus();
+                });
+
+                headerExtraBox.getChildren().addAll(proxyToggle, proxyInput);
+                HBox.setMargin(proxyToggle, new Insets(0, 5, 0, 15));
+                HBox.setMargin(proxyInput, new Insets(0, 0, 0, 0));
+            }
         }
 
         contentTitle.setText(title);

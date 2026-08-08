@@ -24,15 +24,42 @@ import java.util.stream.Stream;
 
 public class DefaultLLMClient implements LLMClient {
     private static final Logger log = LoggerFactory.getLogger(DefaultLLMClient.class);
-    private final HttpClient httpClient;
+    private HttpClient httpClient;
+    private boolean lastProxyState = false;
+    private String lastProxyHost = "";
+    private int lastProxyPort = 0;
     private final Gson gson;
 
     public DefaultLLMClient() {
-        this.httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
         this.gson = new Gson();
+    }
+
+    private HttpClient getHttpClient() {
+        AppConfig config = AppConfigManager.loadConfig();
+        boolean currentProxyState = config.isAiEnableProxy();
+        String currentProxyHost = config.getAiProxyHost();
+        int currentProxyPort = config.getAiProxyPort();
+
+        if (httpClient == null || currentProxyState != lastProxyState 
+            || (currentProxyHost != null && !currentProxyHost.equals(lastProxyHost)) 
+            || currentProxyPort != lastProxyPort) {
+            
+            HttpClient.Builder builder = HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(Duration.ofSeconds(10));
+                    
+            if (currentProxyState && currentProxyHost != null && !currentProxyHost.isEmpty()) {
+                builder.proxy(java.net.ProxySelector.of(new java.net.InetSocketAddress(currentProxyHost, currentProxyPort)));
+            } else {
+                builder.proxy(HttpClient.Builder.NO_PROXY);
+            }
+            
+            this.httpClient = builder.build();
+            this.lastProxyState = currentProxyState;
+            this.lastProxyHost = currentProxyHost;
+            this.lastProxyPort = currentProxyPort;
+        }
+        return httpClient;
     }
     
     private AiConfig getActiveAiConfig() {
@@ -177,7 +204,7 @@ public class DefaultLLMClient implements LLMClient {
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
 
-        httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofLines())
+        getHttpClient().sendAsync(request, HttpResponse.BodyHandlers.ofLines())
                 .thenAccept(response -> {
                     if (response.statusCode() != 200) {
                         String bodyStr = response.body().reduce((a,b)->a+b).orElse("");
@@ -240,7 +267,7 @@ public class DefaultLLMClient implements LLMClient {
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
 
-        return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        return getHttpClient().sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> {
                     if (response.statusCode() != 200) {
                         throw new RuntimeException("API error: " + response.statusCode() + " " + response.body());

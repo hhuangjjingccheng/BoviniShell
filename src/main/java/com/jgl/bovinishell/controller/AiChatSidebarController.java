@@ -300,6 +300,15 @@ public class AiChatSidebarController {
                         aiBubble.getChildren().remove(thinkingPlaceholder);
                     }
                     String errText = "⚠️ 请求失败：" + error.getMessage();
+                    Throwable cause = error.getCause();
+                    if (cause instanceof java.net.ConnectException || error.getMessage().contains("ConnectException")) {
+                        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+                        if (config.isAiEnableProxy()) {
+                            errText = "⚠️ 网络连接失败：无法连接到代理服务器 " + config.getAiProxyHost() + ":" + config.getAiProxyPort() + "。请检查代理工具是否已开启并监听该端口，或者在「AI 设置」中关闭代理。";
+                        } else {
+                            errText = "⚠️ 网络连接失败：无法连接到 AI 服务商接口。请检查网络状态或考虑在「AI 设置」中开启代理。";
+                        }
+                    }
                     aiReply.append("\n\n").append(errText);
                     String textToRender = aiReply.toString().replaceAll("^\\s+", "");
                     updateMarkdownView(aiBubble, textToRender);
