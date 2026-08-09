@@ -2,7 +2,6 @@ package com.jgl.bovinishell.controller;
 
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.PluginItem;
-import com.jgl.bovinishell.plugin.MockPluginMarketService;
 import com.jgl.bovinishell.ui.PluginListCell;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -144,6 +143,7 @@ public class SettingsPluginsController implements ISettingsPage {
         searchField.clear();
         
         if (!isMarketplaceActive) {
+            java.util.Map<String, com.google.gson.JsonObject> pluginConfigs = getPluginConfigs();
             List<PluginWrapper> localPlugins = AppContext.getPluginManager().getPlugins();
             List<PluginItem> items = localPlugins.stream()
                 .filter(pw -> !pendingUninstalls.contains(pw.getPluginId()))
@@ -185,6 +185,20 @@ public class SettingsPluginsController implements ISettingsPage {
                         isEnabled,
                         false
                     );
+                    
+                    if (pluginConfigs.containsKey(id)) {
+                        com.google.gson.JsonObject config = pluginConfigs.get(id);
+                        if (config.has("hotPlugSupport")) {
+                            item.setHotPlugSupport(config.get("hotPlugSupport").getAsBoolean());
+                        }
+                        if (config.has("sessionBound")) {
+                            item.setSessionBound(config.get("sessionBound").getAsBoolean());
+                        }
+                    }
+                    
+                    if (!item.isHotPlugSupport()) {
+                        requiresRestart = true;
+                    }
                     item.setRequiresRestart(requiresRestart);
                     if (pendingDisables.contains(id)) {
                         item.setDisablePending(true);
@@ -193,7 +207,51 @@ public class SettingsPluginsController implements ISettingsPage {
                 }).collect(Collectors.toList());
             allPlugins.addAll(items);
         } else {
-            allPlugins.addAll(MockPluginMarketService.getMarketPlugins());
+            try {
+                java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+                java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:9000/plugins/market/list"))
+                        .GET()
+                        .build();
+                java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                
+                if (response.statusCode() == 200) {
+                    com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(response.body()).getAsJsonObject();
+                    if (root.has("code") && root.get("code").getAsInt() == 200) {
+                        com.google.gson.JsonArray data = root.getAsJsonArray("data");
+                        List<PluginItem> marketItems = new ArrayList<>();
+                        for (com.google.gson.JsonElement el : data) {
+                            com.google.gson.JsonObject obj = el.getAsJsonObject();
+                            PluginItem p = new PluginItem(
+                                obj.has("pluginId") ? obj.get("pluginId").getAsString() : "",
+                                obj.has("name") ? obj.get("name").getAsString() : "",
+                                obj.has("version") && !obj.get("version").isJsonNull() ? obj.get("version").getAsString() : "",
+                                obj.has("vendor") && !obj.get("vendor").isJsonNull() ? obj.get("vendor").getAsString() : "",
+                                obj.has("description") && !obj.get("description").isJsonNull() ? obj.get("description").getAsString() : "",
+                                obj.has("iconUrl") && !obj.get("iconUrl").isJsonNull() ? obj.get("iconUrl").getAsString() : "",
+                                false,
+                                false,
+                                true
+                            );
+                            if (obj.has("requiresRestart") && !obj.get("requiresRestart").isJsonNull()) {
+                                p.setRequiresRestart(obj.get("requiresRestart").getAsBoolean());
+                                p.setHotPlugSupport(!p.isRequiresRestart());
+                            }
+                            if (obj.has("sessionBound") && !obj.get("sessionBound").isJsonNull()) {
+                                p.setSessionBound(obj.get("sessionBound").getAsBoolean());
+                            }
+                            marketItems.add(p);
+                        }
+                        allPlugins.addAll(marketItems);
+                    } else {
+                        log.error("Failed to load market plugins, backend returned error: {}", response.body());
+                    }
+                } else {
+                    log.error("Failed to load market plugins, HTTP status: {}", response.statusCode());
+                }
+            } catch (Exception e) {
+                log.error("Exception loading market plugins", e);
+            }
         }
     }
 
@@ -506,5 +564,24 @@ public class SettingsPluginsController implements ISettingsPage {
     }
     public Node getHeaderNode() {
         return headerNode;
+    }
+
+    private java.util.Map<String, com.google.gson.JsonObject> getPluginConfigs() {
+        java.util.Map<String, com.google.gson.JsonObject> map = new java.util.HashMap<>();
+        try (java.io.InputStream is = getClass().getResourceAsStream("/json/plugins.json")) {
+            if (is != null) {
+                String json = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                com.google.gson.JsonArray arr = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
+                for (com.google.gson.JsonElement el : arr) {
+                    com.google.gson.JsonObject obj = el.getAsJsonObject();
+                    if (obj.has("pluginName")) {
+                        map.put(obj.get("pluginName").getAsString(), obj);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to load plugins.json for metadata", e);
+        }
+        return map;
     }
 }

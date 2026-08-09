@@ -1,0 +1,13 @@
+[
+  {
+    "pluginName": "port-forwarding-plugin",
+    "version": "1.0.0",
+    "installPath": "/usr/local/bin/port-forwarding-plugin",
+    "description": "A plugin that enables port forwarding for Kubernetes pods.",
+    "author": "Your Name",
+    "license": "MIT",
+    "enabled": true,
+    "hotPlugSupport": false,
+    "sessionBound": true
+  }
+]

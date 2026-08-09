@@ -17,7 +17,12 @@ public class PluginItem {
     private boolean uninstallPending;
     private boolean requiresRestart;
     private boolean disablePending;
-
+    
+    // 方案A标识：是否支持热插拔 (如果为false，则在停用/卸载时需要强制重启)
+    private boolean hotPlugSupport = true;
+    
+    // 方案B标识：是否与 SSH 终端 Tab 生命周期绑定 (如果为true，则关闭SSH Tab时会通知插件清理资源)
+    private boolean sessionBound = false;
     public PluginItem(String id, String name, String version, String vendor, String description, String iconPath, boolean installed, boolean enabled, boolean isMock) {
         this.id = id;
         this.name = name;
@@ -68,4 +73,10 @@ public class PluginItem {
     
     public boolean isDisablePending() { return disablePending; }
     public void setDisablePending(boolean pending) { this.disablePending = pending; }
+    
+    public boolean isHotPlugSupport() { return hotPlugSupport; }
+    public void setHotPlugSupport(boolean hotPlugSupport) { this.hotPlugSupport = hotPlugSupport; }
+    
+    public boolean isSessionBound() { return sessionBound; }
+    public void setSessionBound(boolean sessionBound) { this.sessionBound = sessionBound; }
 }

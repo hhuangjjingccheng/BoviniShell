@@ -1847,10 +1847,10 @@
     -fx-background-color: transparent !important;
     -fx-text-fill: #ffffff !important;
     -fx-padding: 6px 10px !important;
-    -fx-border-width: 1px !important;
-    -fx-background-insets: 2px 6px 2px 6px !important;
-    -fx-border-insets: 2px 6px 2px 6px !important;
-    -fx-border-color: #3574f0 !important;
+    -fx-border-width: 0 !important;
+    -fx-background-insets: 0 !important;
+    -fx-border-insets: 0 !important;
+    -fx-border-color: transparent !important;
     -fx-background-radius: 6px !important;
     -fx-border-radius: 6px !important;
 }
@@ -1963,10 +1963,11 @@
 
 .plugin-list-cell-root.selected,
 .plugin-list-view .list-cell:filled:selected .plugin-list-cell-root,
-.plugin-list-view:focused .list-cell:filled:selected .plugin-list-cell-root {
-    -fx-background-color: transparent !important;
-    -fx-border-color: #3574f0 !important;
-    -fx-border-width: 1px !important;
+.plugin-list-view:focused .list-cell:filled:selected .plugin-list-cell-root,
+.plugin-list-view .list-cell:filled:hover .plugin-list-cell-root {
+    -fx-background-color: -fx-bg-hover !important;
+    -fx-border-color: transparent !important;
+    -fx-border-width: 0 !important;
     -fx-border-radius: 6px !important;
     -fx-background-radius: 6px !important;
 }
