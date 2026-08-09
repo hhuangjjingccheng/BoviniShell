@@ -13,10 +13,10 @@
     <!-- Top Tab Area -->
     <HBox fx:id="headerNode" spacing="10" alignment="CENTER_LEFT" styleClass="plugin-tabs-container">
         <padding>
-            <Insets bottom="10.0" left="15.0" right="0.0" top="10.0" />
+            <Insets />
         </padding>
-        <ToggleButton fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button"/>
-        <ToggleButton fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button"/>
+        <Button fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button" onAction="#onMarketplaceTabClick"/>
+        <Button fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button" onAction="#onInstalledTabClick"/>
         <Region HBox.hgrow="ALWAYS" />
         <Button fx:id="installDiskBtn" text="⚙" styleClass="plugin-action-button, plugin-gear-btn" onAction="#handleInstallFromDisk">
             <tooltip>

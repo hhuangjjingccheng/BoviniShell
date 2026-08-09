@@ -49,8 +49,8 @@ public class SettingsPluginsController implements ISettingsPage {
     private static final Logger log = LoggerFactory.getLogger(SettingsPluginsController.class);
 
     @FXML private HBox headerNode;
-    @FXML private ToggleButton marketplaceTab;
-    @FXML private ToggleButton installedTab;
+    @FXML private Button marketplaceTab;
+    @FXML private Button installedTab;
     @FXML private Button installDiskBtn;
     @FXML private TextField searchField;
     @FXML private StackPane searchIconContainer;
@@ -70,7 +70,7 @@ public class SettingsPluginsController implements ISettingsPage {
 
     private final ObservableList<PluginItem> allPlugins = FXCollections.observableArrayList();
     private FilteredList<PluginItem> filteredPlugins;
-    private ToggleGroup tabGroup;
+    private boolean isMarketplaceActive = false;
     
     // Pending actions
     private final List<String> pendingInstalls = new ArrayList<>();
@@ -93,10 +93,6 @@ public class SettingsPluginsController implements ISettingsPage {
             filterIconContainer.getChildren().add(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/filter.svg"), "#3574f0", 12.0));
         }
 
-        tabGroup = new ToggleGroup();
-        marketplaceTab.setToggleGroup(tabGroup);
-        installedTab.setToggleGroup(tabGroup);
-        
         pluginsListView.setCellFactory(listView -> new PluginListCell(this::handlePluginToggle));
         
         // 绝对禁止插件列表左右滑动/横向手势滚动
@@ -109,22 +105,37 @@ public class SettingsPluginsController implements ISettingsPage {
         filteredPlugins = new FilteredList<>(allPlugins, p -> true);
         pluginsListView.setItems(filteredPlugins);
         
-        // 监听器
-        tabGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal == null) {
-                oldVal.setSelected(true); // 防止两者都未被选中
-                return;
-            }
-            loadData();
-        });
-        
         searchField.textProperty().addListener((obs, oldVal, newVal) -> filterList(newVal));
         
         pluginsListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> showDetail(newVal));
         
         // 初始状态
         clearDetail();
-        installedTab.setSelected(true);
+        selectTab(false); // 默认选中已安装
+    }
+    
+    private void selectTab(boolean isMarketplace) {
+        this.isMarketplaceActive = isMarketplace;
+        
+        javafx.css.PseudoClass selectedClass = javafx.css.PseudoClass.getPseudoClass("selected");
+        marketplaceTab.pseudoClassStateChanged(selectedClass, isMarketplace);
+        installedTab.pseudoClassStateChanged(selectedClass, !isMarketplace);
+        
+        loadData();
+    }
+
+    @FXML
+    private void onMarketplaceTabClick() {
+        if (!isMarketplaceActive) {
+            selectTab(true);
+        }
+    }
+
+    @FXML
+    private void onInstalledTabClick() {
+        if (isMarketplaceActive) {
+            selectTab(false);
+        }
     }
 
     private void loadData() {
@@ -132,7 +143,7 @@ public class SettingsPluginsController implements ISettingsPage {
         clearDetail();
         searchField.clear();
         
-        if (installedTab.isSelected()) {
+        if (!isMarketplaceActive) {
             List<PluginWrapper> localPlugins = AppContext.getPluginManager().getPlugins();
             List<PluginItem> items = localPlugins.stream()
                 .filter(pw -> !pendingUninstalls.contains(pw.getPluginId()))
@@ -142,7 +153,28 @@ public class SettingsPluginsController implements ISettingsPage {
                     if (pendingEnables.contains(id)) isEnabled = true;
                     if (pendingDisables.contains(id)) isEnabled = false;
                     
-                    return new PluginItem(
+                    boolean requiresRestart = false;
+                    try {
+                        java.io.File file = pw.getPluginPath().toFile();
+                        if (file.isDirectory()) {
+                            java.io.File mf = new java.io.File(file, "META-INF/MANIFEST.MF");
+                            if (mf.exists()) {
+                                java.util.jar.Manifest manifest = new java.util.jar.Manifest(new java.io.FileInputStream(mf));
+                                String attr = manifest.getMainAttributes().getValue("Plugin-Requires-Restart");
+                                if ("true".equalsIgnoreCase(attr)) requiresRestart = true;
+                            }
+                        } else if (file.isFile() && file.getName().endsWith(".jar")) {
+                            java.util.jar.JarFile jar = new java.util.jar.JarFile(file);
+                            java.util.jar.Manifest manifest = jar.getManifest();
+                            if (manifest != null) {
+                                String attr = manifest.getMainAttributes().getValue("Plugin-Requires-Restart");
+                                if ("true".equalsIgnoreCase(attr)) requiresRestart = true;
+                            }
+                            jar.close();
+                        }
+                    } catch (Exception ignored) {}
+                    
+                    PluginItem item = new PluginItem(
                         id,
                         pw.getDescriptor().getPluginId(),
                         pw.getDescriptor().getVersion().toString(),
@@ -153,6 +185,11 @@ public class SettingsPluginsController implements ISettingsPage {
                         isEnabled,
                         false
                     );
+                    item.setRequiresRestart(requiresRestart);
+                    if (pendingDisables.contains(id)) {
+                        item.setDisablePending(true);
+                    }
+                    return item;
                 }).collect(Collectors.toList());
             allPlugins.addAll(items);
         } else {
@@ -223,6 +260,12 @@ public class SettingsPluginsController implements ISettingsPage {
             return;
         }
         
+        if (item.isDisablePending() && item.isRequiresRestart()) {
+            actionMenuBtn.setText("Restart to Apply");
+            actionMenuBtn.setDisable(true);
+            return;
+        }
+        
         actionMenuBtn.setDisable(false);
         
         if (!item.isInstalled()) {
@@ -243,7 +286,24 @@ public class SettingsPluginsController implements ISettingsPage {
                 actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_DISABLE));
                 actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-disable-btn");
                 actionMenuBtn.setOnAction(e -> {
-                    handlePluginToggle(item);
+                    if (item.isRequiresRestart()) {
+                        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                        alert.setTitle("Restart Required");
+                        alert.setHeaderText(null);
+                        alert.setContentText("This plugin contains system-level features and cannot be hot-swapped. It will be disabled after restarting BoviniShell.");
+                        if (pluginsListView != null && pluginsListView.getScene() != null) {
+                            alert.getDialogPane().getStylesheets().addAll(pluginsListView.getScene().getStylesheets());
+                        }
+                        alert.showAndWait();
+                        item.setDisablePending(true);
+                        item.setEnabled(false);
+                        pendingDisables.add(item.getId());
+                        updateDirtyState();
+                    } else {
+                        handlePluginToggle(item);
+                    }
+                    setupActionButton(item);
                     pluginsListView.refresh();
                 });
             } else {
@@ -251,6 +311,9 @@ public class SettingsPluginsController implements ISettingsPage {
                 actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-enable-btn");
                 actionMenuBtn.setOnAction(e -> {
                     handlePluginToggle(item);
+                    if (item.isRequiresRestart()) {
+                        item.setDisablePending(false);
+                    }
                     pluginsListView.refresh();
                 });
             }
@@ -350,7 +413,7 @@ public class SettingsPluginsController implements ISettingsPage {
                     pendingUninstalls.remove(pluginId);
                     updateDirtyState();
                     
-                    installedTab.setSelected(true);
+                    selectTab(false);
                     loadData();
                 } else {
                     log.warn("无法加载插件，可能缺少 plugin.properties 描述文件: {}", selectedFile.getName());

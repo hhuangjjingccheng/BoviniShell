@@ -38,9 +38,9 @@
         <BorderPane styleClass="settings-main-pane">
             <!-- 右侧顶部 Header -->
             <top>
-                <HBox alignment="CENTER_LEFT" styleClass="settings-header-bar">
+                <HBox alignment="CENTER_LEFT" styleClass="settings-header-bar" minHeight="45.0" prefHeight="45.0" maxHeight="45.0">
                     <padding>
-                        <Insets bottom="6.0" left="0.0" right="16.0" top="6.0" />
+                        <Insets left="0.0" right="16.0" />
                     </padding>
                     <Label fx:id="contentTitle" styleClass="settings-header-title" style="-fx-translate-x: 16px;" text="Appearance &amp; Behavior" />
                     <HBox fx:id="headerExtraBox" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" />

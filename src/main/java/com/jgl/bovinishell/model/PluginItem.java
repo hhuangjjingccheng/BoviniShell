@@ -15,6 +15,8 @@ public class PluginItem {
     private javafx.beans.property.BooleanProperty enabledProperty = new javafx.beans.property.SimpleBooleanProperty();
     private boolean isMock;
     private boolean uninstallPending;
+    private boolean requiresRestart;
+    private boolean disablePending;
 
     public PluginItem(String id, String name, String version, String vendor, String description, String iconPath, boolean installed, boolean enabled, boolean isMock) {
         this.id = id;
@@ -60,4 +62,10 @@ public class PluginItem {
     
     public boolean isUninstallPending() { return uninstallPending; }
     public void setUninstallPending(boolean pending) { this.uninstallPending = pending; }
+    
+    public boolean isRequiresRestart() { return requiresRestart; }
+    public void setRequiresRestart(boolean requiresRestart) { this.requiresRestart = requiresRestart; }
+    
+    public boolean isDisablePending() { return disablePending; }
+    public void setDisablePending(boolean pending) { this.disablePending = pending; }
 }
