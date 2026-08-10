@@ -47,7 +47,7 @@ public class SettingsPluginsController implements ISettingsPage {
 
     private static final Logger log = LoggerFactory.getLogger(SettingsPluginsController.class);
 
-    @FXML private javafx.scene.layout.StackPane headerNode;
+    @FXML private javafx.scene.layout.HBox headerNode;
     @FXML private Button marketplaceTab;
     @FXML private Button installedTab;
     @FXML private Button installDiskBtn;
@@ -449,7 +449,7 @@ public class SettingsPluginsController implements ISettingsPage {
         AppConfig config = AppConfigManager.loadConfig();
         String currentTheme = config.getTheme();
         
-        if (AppConstants.THEME_LIGHT.equals(currentTheme)) {
+        if (AppConstants.THEME_LIGHT.equals(currentTheme) || AppConstants.THEME_DARK.equals(currentTheme)) {
             return;
         }
         

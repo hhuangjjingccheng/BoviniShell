@@ -11,14 +11,26 @@
 <VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
     
     <!-- Top Tab Area -->
-    <StackPane fx:id="headerNode" styleClass="plugin-tabs-container">
+    <HBox fx:id="headerNode" alignment="CENTER" styleClass="plugin-tabs-container">
+        <!-- Left counterweight -->
+        <HBox alignment="CENTER_LEFT" minWidth="60" prefWidth="60">
+            <padding>
+                <Insets left="20" />
+            </padding>
+        </HBox>
+        
+        <Region HBox.hgrow="ALWAYS" />
+        
         <!-- Tabs centered -->
         <HBox spacing="10" alignment="CENTER">
             <Button fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button" onAction="#onMarketplaceTabClick"/>
             <Button fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button" onAction="#onInstalledTabClick"/>
         </HBox>
+        
+        <Region HBox.hgrow="ALWAYS" />
+        
         <!-- Gear button on the right -->
-        <HBox alignment="CENTER_RIGHT" pickOnBounds="false">
+        <HBox alignment="CENTER_RIGHT" minWidth="60" prefWidth="60">
             <padding>
                 <Insets right="20" />
             </padding>
@@ -28,7 +40,7 @@
                 </tooltip>
             </Button>
         </HBox>
-    </StackPane>
+    </HBox>
 
     <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.5" styleClass="plugin-split-pane">
         

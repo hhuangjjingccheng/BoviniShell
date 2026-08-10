@@ -50,19 +50,20 @@ public class PluginListCell extends ListCell<PluginItem> {
         
         nameLabel = new Label();
         nameLabel.getStyleClass().add("plugin-list-name");
+        nameLabel.setMinWidth(0);
         nameLabel.setMaxWidth(Double.MAX_VALUE);
         nameLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         
         vendorVersionLabel = new Label();
         vendorVersionLabel.getStyleClass().add("plugin-list-meta");
+        vendorVersionLabel.setMinWidth(0);
         vendorVersionLabel.setMaxWidth(Double.MAX_VALUE);
         vendorVersionLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         
         VBox textBox = new VBox(2, nameLabel, vendorVersionLabel);
+        textBox.setMinWidth(0);
+        textBox.setPrefWidth(0);
         HBox.setHgrow(textBox, Priority.ALWAYS);
-        
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
         
         enableCheckBox = new CheckBox();
         enableCheckBox.getStyleClass().add("plugin-enable-checkbox");
@@ -74,7 +75,7 @@ public class PluginListCell extends ListCell<PluginItem> {
             }
         });
         
-        root = new HBox(10, iconLabel, textBox, spacer, enableCheckBox);
+        root = new HBox(10, iconLabel, textBox, enableCheckBox);
         root.setAlignment(Pos.CENTER_LEFT);
         root.getStyleClass().add("plugin-list-cell-root");
         
