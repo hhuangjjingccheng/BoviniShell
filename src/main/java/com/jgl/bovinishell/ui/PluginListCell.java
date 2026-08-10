@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui;
 import com.jgl.bovinishell.model.PluginItem;
 import com.jgl.bovinishell.utils.SvgUtils;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.layout.HBox;
@@ -12,6 +13,9 @@ import javafx.scene.layout.Region;
 import javafx.scene.control.CheckBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 插件列表的自定义单元格渲染器。
@@ -27,6 +31,12 @@ public class PluginListCell extends ListCell<PluginItem> {
     private final Label vendorVersionLabel;
     private final CheckBox enableCheckBox;
     private java.util.function.Consumer<PluginItem> onToggleEnable;
+    
+    // 全局静态缓存，避免重复解析同一个 SVG 资源 (缓存数据而不是 Node，避免 JavaFX 父节点冲突)
+    private static final Map<String, com.jgl.bovinishell.ui.icon.SvgIconData> SVG_DATA_CACHE = new HashMap<>();
+    
+    // 针对每个 PluginItem 缓存其渲染好的 Node，防止滚动时重复调用耗时的 createSvgIconNode 导致 ListView 重新 layout 产生卡顿
+    private static final Map<PluginItem, Node> ITEM_GRAPHIC_CACHE = new java.util.WeakHashMap<>();
 
     public PluginListCell(java.util.function.Consumer<PluginItem> onToggleEnable) {
         super();
@@ -58,15 +68,26 @@ public class PluginListCell extends ListCell<PluginItem> {
         enableCheckBox.getStyleClass().add("plugin-enable-checkbox");
         enableCheckBox.setOnAction(e -> {
             PluginItem currentItem = getItem();
-            if (currentItem != null && onToggleEnable != null) {
+            if (currentItem != null && this.onToggleEnable != null) {
                 // Notifying controller to handle toggle logic
-                onToggleEnable.accept(currentItem);
+                this.onToggleEnable.accept(currentItem);
             }
         });
         
         root = new HBox(10, iconLabel, textBox, spacer, enableCheckBox);
         root.setAlignment(Pos.CENTER_LEFT);
         root.getStyleClass().add("plugin-list-cell-root");
+        
+        // 性能优化：仅在 Cell 创建时监听 ListView 并绑定一次宽度，避免每次 updateItem 重复绑定导致内存泄漏
+        listViewProperty().addListener((obs, oldList, newList) -> {
+            if (newList != null) {
+                root.prefWidthProperty().bind(newList.widthProperty().subtract(20));
+                root.maxWidthProperty().bind(newList.widthProperty().subtract(20));
+            } else {
+                root.prefWidthProperty().unbind();
+                root.maxWidthProperty().unbind();
+            }
+        });
     }
 
     @Override
@@ -89,13 +110,52 @@ public class PluginListCell extends ListCell<PluginItem> {
             vendorVersionLabel.setText(vText);
             
             try {
-                if (item.getIconPath() != null && !item.getIconPath().isEmpty()) {
-                    iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg(item.getIconPath()), com.jgl.bovinishell.config.AppConstants.COLOR_BORDER, 24.0));
+                String path = item.getIconPath();
+                if (path != null && !path.isEmpty()) {
+                    // Check if node is already fully cached for THIS specific item to avoid any JavaFX node creation during scroll
+                    if (ITEM_GRAPHIC_CACHE.containsKey(item)) {
+                        iconLabel.setGraphic(ITEM_GRAPHIC_CACHE.get(item));
+                    } else if (SVG_DATA_CACHE.containsKey(path)) {
+                        // Data is cached but node is not created for this item yet
+                        com.jgl.bovinishell.ui.icon.SvgIconData cachedData = SVG_DATA_CACHE.get(path);
+                        if (cachedData != null) {
+                            Node newGraphic = SvgUtils.createSvgIconNode(cachedData, com.jgl.bovinishell.config.AppConstants.COLOR_BORDER, 24.0);
+                            ITEM_GRAPHIC_CACHE.put(item, newGraphic);
+                            iconLabel.setGraphic(newGraphic);
+                        } else {
+                            iconLabel.setGraphic(null);
+                        }
+                    } else {
+                        // Not cached, clear current graphic and load asynchronously
+                        iconLabel.setGraphic(null);
+                        java.util.concurrent.CompletableFuture.runAsync(() -> {
+                            try {
+                                com.jgl.bovinishell.ui.icon.SvgIconData parsedData = SvgUtils.parseSvg(path);
+                                SVG_DATA_CACHE.put(path, parsedData);
+                                
+                                javafx.application.Platform.runLater(() -> {
+                                    // Ensure cell is still rendering the same item
+                                    if (getItem() == item) {
+                                        if (parsedData != null) {
+                                            Node asyncGraphic = SvgUtils.createSvgIconNode(parsedData, com.jgl.bovinishell.config.AppConstants.COLOR_BORDER, 24.0);
+                                            ITEM_GRAPHIC_CACHE.put(item, asyncGraphic);
+                                            iconLabel.setGraphic(asyncGraphic);
+                                        } else {
+                                            iconLabel.setGraphic(null);
+                                        }
+                                    }
+                                });
+                            } catch (Exception ex) {
+                                SVG_DATA_CACHE.put(path, null); // mark as failed
+                                log.warn("渲染插件图标(异步)失败: {}", path, ex);
+                            }
+                        });
+                    }
                 } else {
-                    iconLabel.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/app.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_BORDER, 24.0));
+                    iconLabel.setGraphic(null);
                 }
             } catch (Exception e) {
-                log.warn("渲染插件列表图标失败, 插件名称: {}", item.getName(), e);
+                log.warn("渲染插件图标过程中出错, 插件名称: {}", item.getName(), e);
                 iconLabel.setGraphic(null);
             }
             
@@ -105,8 +165,12 @@ public class PluginListCell extends ListCell<PluginItem> {
             enableCheckBox.setSelected(item.isEnabled());
             
             if (item.isUninstallPending()) {
-                nameLabel.getStyleClass().add("strikethrough");
-                vendorVersionLabel.getStyleClass().add("strikethrough");
+                if (!nameLabel.getStyleClass().contains("strikethrough")) {
+                    nameLabel.getStyleClass().add("strikethrough");
+                }
+                if (!vendorVersionLabel.getStyleClass().contains("strikethrough")) {
+                    vendorVersionLabel.getStyleClass().add("strikethrough");
+                }
             } else {
                 nameLabel.getStyleClass().remove("strikethrough");
                 vendorVersionLabel.getStyleClass().remove("strikethrough");
@@ -118,11 +182,6 @@ public class PluginListCell extends ListCell<PluginItem> {
                 }
             } else {
                 root.getStyleClass().remove("selected");
-            }
-
-            if (getListView() != null) {
-                root.prefWidthProperty().bind(getListView().widthProperty().subtract(20));
-                root.maxWidthProperty().bind(getListView().widthProperty().subtract(20));
             }
             
             setGraphic(root);

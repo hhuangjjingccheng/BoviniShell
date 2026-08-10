@@ -1947,30 +1947,7 @@
     -fx-text-fill: #ffffff !important;
 }
 
-.settings-root .plugin-list-view .list-cell,
-.settings-root .plugin-list-view .list-cell:filled:selected,
-.settings-root .plugin-list-view:focused .list-cell:filled:selected,
-.plugin-list-view .list-cell:filled:selected,
-.plugin-list-view:focused .list-cell:filled:selected {
-    -fx-background-color: transparent !important;
-    -fx-border-color: transparent !important;
-    -fx-border-width: 0 !important;
-    -fx-background-insets: 0 !important;
-    -fx-border-insets: 0 !important;
-    -fx-text-fill: #ffffff !important;
-    -fx-effect: none !important;
-}
 
-.plugin-list-cell-root.selected,
-.plugin-list-view .list-cell:filled:selected .plugin-list-cell-root,
-.plugin-list-view:focused .list-cell:filled:selected .plugin-list-cell-root,
-.plugin-list-view .list-cell:filled:hover .plugin-list-cell-root {
-    -fx-background-color: -fx-bg-hover !important;
-    -fx-border-color: transparent !important;
-    -fx-border-width: 0 !important;
-    -fx-border-radius: 6px !important;
-    -fx-background-radius: 6px !important;
-}
 
 /* 隐藏快捷键页面的表格头部 */
 .shortcuts-table .column-header-background,

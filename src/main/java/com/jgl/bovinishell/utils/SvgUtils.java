@@ -13,8 +13,9 @@ public class SvgUtils {
     private static final SvgParser parser;
 
     static {
-        // 使用组合策略模式初始化 SVG 加载器：先尝试 PluginLoader，再尝试 ClasspathLoader
+        // 使用组合策略模式初始化 SVG 加载器：先尝试 UrlLoader，再尝试 PluginLoader，最后尝试 ClasspathLoader
         SvgResourceLoader loader = new CompositeSvgLoader(
+            new UrlSvgLoader(),
             new PluginSvgLoader(),
             new ClasspathSvgLoader()
         );

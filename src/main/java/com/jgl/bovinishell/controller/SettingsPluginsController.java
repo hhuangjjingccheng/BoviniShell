@@ -65,7 +65,7 @@ public class SettingsPluginsController implements ISettingsPage {
     @FXML private Label detailVendor;
     @FXML private Label detailVersion;
     @FXML private Label detailDesc;
-    @FXML private SplitMenuButton actionMenuBtn;
+    @FXML private Button actionBtn;
 
     private final ObservableList<PluginItem> allPlugins = FXCollections.observableArrayList();
     private FilteredList<PluginItem> filteredPlugins;
@@ -94,12 +94,7 @@ public class SettingsPluginsController implements ISettingsPage {
 
         pluginsListView.setCellFactory(listView -> new PluginListCell(this::handlePluginToggle));
         
-        // 绝对禁止插件列表左右滑动/横向手势滚动
-        pluginsListView.addEventFilter(ScrollEvent.SCROLL, event -> {
-            if (event.getDeltaX() != 0) {
-                event.consume();
-            }
-        });
+
         
         filteredPlugins = new FilteredList<>(allPlugins, p -> true);
         pluginsListView.setItems(filteredPlugins);
@@ -309,72 +304,35 @@ public class SettingsPluginsController implements ISettingsPage {
     }
 
     private void setupActionButton(PluginItem item) {
-        actionMenuBtn.setOnAction(null);
-        actionMenuBtn.getItems().clear();
+        actionBtn.setOnAction(null);
         
         if (item.isUninstallPending()) {
-            actionMenuBtn.setText("Restart to Uninstall");
-            actionMenuBtn.setDisable(true);
+            actionBtn.setText("Restart to Uninstall");
+            actionBtn.setDisable(true);
             return;
         }
         
         if (item.isDisablePending() && item.isRequiresRestart()) {
-            actionMenuBtn.setText("Restart to Apply");
-            actionMenuBtn.setDisable(true);
+            actionBtn.setText("Restart to Apply");
+            actionBtn.setDisable(true);
             return;
         }
         
-        actionMenuBtn.setDisable(false);
+        actionBtn.setDisable(false);
         
         if (!item.isInstalled()) {
-            actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
-            actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-install-btn");
-            actionMenuBtn.setOnAction(e -> {
+            actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
+            actionBtn.getStyleClass().setAll("button", "plugin-action-btn", "plugin-install-btn");
+            actionBtn.setOnAction(e -> {
                 item.setInstalled(true);
                 item.setEnabled(true);
                 setupActionButton(item);
                 pluginsListView.refresh();
             });
         } else {
-            MenuItem uninstallItem = new MenuItem(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_UNINSTALL));
-            uninstallItem.setOnAction(e -> handleUninstall(item));
-            actionMenuBtn.getItems().add(uninstallItem);
-            
-            if (item.isEnabled()) {
-                actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_DISABLE));
-                actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-disable-btn");
-                actionMenuBtn.setOnAction(e -> {
-                    if (item.isRequiresRestart()) {
-                        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                        alert.setTitle("Restart Required");
-                        alert.setHeaderText(null);
-                        alert.setContentText("This plugin contains system-level features and cannot be hot-swapped. It will be disabled after restarting BoviniShell.");
-                        if (pluginsListView != null && pluginsListView.getScene() != null) {
-                            alert.getDialogPane().getStylesheets().addAll(pluginsListView.getScene().getStylesheets());
-                        }
-                        alert.showAndWait();
-                        item.setDisablePending(true);
-                        item.setEnabled(false);
-                        pendingDisables.add(item.getId());
-                        updateDirtyState();
-                    } else {
-                        handlePluginToggle(item);
-                    }
-                    setupActionButton(item);
-                    pluginsListView.refresh();
-                });
-            } else {
-                actionMenuBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_ENABLE));
-                actionMenuBtn.getStyleClass().setAll("split-menu-button", "plugin-action-split-btn", "plugin-enable-btn");
-                actionMenuBtn.setOnAction(e -> {
-                    handlePluginToggle(item);
-                    if (item.isRequiresRestart()) {
-                        item.setDisablePending(false);
-                    }
-                    pluginsListView.refresh();
-                });
-            }
+            actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_UNINSTALL));
+            actionBtn.getStyleClass().setAll("button", "plugin-action-btn", "plugin-uninstall-btn");
+            actionBtn.setOnAction(e -> handleUninstall(item));
         }
     }
 
