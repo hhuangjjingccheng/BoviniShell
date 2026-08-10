@@ -47,7 +47,7 @@ public class SettingsPluginsController implements ISettingsPage {
 
     private static final Logger log = LoggerFactory.getLogger(SettingsPluginsController.class);
 
-    @FXML private HBox headerNode;
+    @FXML private javafx.scene.layout.StackPane headerNode;
     @FXML private Button marketplaceTab;
     @FXML private Button installedTab;
     @FXML private Button installDiskBtn;
@@ -217,13 +217,17 @@ public class SettingsPluginsController implements ISettingsPage {
                         List<PluginItem> marketItems = new ArrayList<>();
                         for (com.google.gson.JsonElement el : data) {
                             com.google.gson.JsonObject obj = el.getAsJsonObject();
+                            String iconPath = obj.has("iconUrl") && !obj.get("iconUrl").isJsonNull() ? obj.get("iconUrl").getAsString() : "";
+                            if (iconPath.startsWith("/")) {
+                                iconPath = "http://localhost:9000" + iconPath;
+                            }
                             PluginItem p = new PluginItem(
                                 obj.has("pluginId") ? obj.get("pluginId").getAsString() : "",
                                 obj.has("name") ? obj.get("name").getAsString() : "",
                                 obj.has("version") && !obj.get("version").isJsonNull() ? obj.get("version").getAsString() : "",
                                 obj.has("vendor") && !obj.get("vendor").isJsonNull() ? obj.get("vendor").getAsString() : "",
                                 obj.has("description") && !obj.get("description").isJsonNull() ? obj.get("description").getAsString() : "",
-                                obj.has("iconUrl") && !obj.get("iconUrl").isJsonNull() ? obj.get("iconUrl").getAsString() : "",
+                                iconPath,
                                 false,
                                 false,
                                 true
@@ -348,10 +352,7 @@ public class SettingsPluginsController implements ISettingsPage {
         actionBtn.setText("Downloading...");
         new Thread(() -> {
             try {
-                Path pluginsDir = Paths.get(AppConstants.PLUGINS_DIR);
-                if (!Files.exists(pluginsDir)) {
-                    Files.createDirectories(pluginsDir);
-                }
+                Path pluginsDir = com.jgl.bovinishell.config.LocalDataManager.getPluginsDir().toPath();
                 
                 String fileName = item.getId() + "-" + item.getVersion() + ".jar";
                 if (item.getDownloadUrl().endsWith(".zip")) {
@@ -480,10 +481,7 @@ public class SettingsPluginsController implements ISettingsPage {
         File selectedFile = fileChooser.showOpenDialog(marketplaceTab.getScene().getWindow());
         if (selectedFile != null) {
             try {
-                Path pluginsDir = Paths.get(AppConstants.PLUGINS_DIR);
-                if (!Files.exists(pluginsDir)) {
-                    Files.createDirectories(pluginsDir);
-                }
+                Path pluginsDir = com.jgl.bovinishell.config.LocalDataManager.getPluginsDir().toPath();
                 
                 Path targetPath = pluginsDir.resolve(selectedFile.getName());
                 Files.copy(selectedFile.toPath(), targetPath, StandardCopyOption.REPLACE_EXISTING);

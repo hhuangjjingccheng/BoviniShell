@@ -11,20 +11,24 @@
 <VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
     
     <!-- Top Tab Area -->
-    <HBox fx:id="headerNode" spacing="10" alignment="CENTER_LEFT" styleClass="plugin-tabs-container">
-        <padding>
-            <Insets />
-        </padding>
-        <Region HBox.hgrow="ALWAYS" />
-        <Button fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button" onAction="#onMarketplaceTabClick"/>
-        <Button fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button" onAction="#onInstalledTabClick"/>
-        <Region HBox.hgrow="ALWAYS" />
-        <Button fx:id="installDiskBtn" text="⚙" styleClass="plugin-action-button, plugin-gear-btn" onAction="#handleInstallFromDisk">
-            <tooltip>
-                <Tooltip text="%settings.plugins.btn.install_from_disk"/>
-            </tooltip>
-        </Button>
-    </HBox>
+    <StackPane fx:id="headerNode" styleClass="plugin-tabs-container">
+        <!-- Tabs centered -->
+        <HBox spacing="10" alignment="CENTER">
+            <Button fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button" onAction="#onMarketplaceTabClick"/>
+            <Button fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button" onAction="#onInstalledTabClick"/>
+        </HBox>
+        <!-- Gear button on the right -->
+        <HBox alignment="CENTER_RIGHT">
+            <padding>
+                <Insets right="20" />
+            </padding>
+            <Button fx:id="installDiskBtn" text="⚙" styleClass="plugin-action-button, plugin-gear-btn" onAction="#handleInstallFromDisk">
+                <tooltip>
+                    <Tooltip text="%settings.plugins.btn.install_from_disk"/>
+                </tooltip>
+            </Button>
+        </HBox>
+    </StackPane>
 
     <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.5" styleClass="plugin-split-pane">
         

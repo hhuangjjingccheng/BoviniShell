@@ -140,6 +140,19 @@ public class LocalDataManager {
     }
 
     /**
+     * 获取并初始化插件目录。
+     *
+     * @return 插件目录对象
+     */
+    public static File getPluginsDir() {
+        File dir = new File(AppConstants.PLUGINS_DIR);
+        if (!dir.exists() && !dir.mkdirs()) {
+            log.warn("Failed to create plugins directory: {}", dir.getAbsolutePath());
+        }
+        return dir;
+    }
+
+    /**
      * 初始化环境，并尝试将默认模板拷贝到用户数据目录。
      *
      * @param fileName     目标文件名

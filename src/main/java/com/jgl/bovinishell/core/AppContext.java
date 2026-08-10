@@ -20,13 +20,10 @@ public class AppContext {
         injector = Guice.createInjector(new AppModule());
         
         // 初始化插件目录 (参考 JSON 初始化逻辑)
-        java.io.File pluginsDir = new java.io.File(AppConstants.PLUGINS_DIR);
-        if (!pluginsDir.exists()) {
-            pluginsDir.mkdirs();
-        }
+        java.io.File pluginsDir = com.jgl.bovinishell.config.LocalDataManager.getPluginsDir();
         
         // 初始化 PF4J 插件管理器，使用绝对路径
-        pluginManager = new DefaultPluginManager(Paths.get(AppConstants.PLUGINS_DIR));
+        pluginManager = new DefaultPluginManager(pluginsDir.toPath());
         pluginManager.loadPlugins();
         pluginManager.startPlugins();
     }

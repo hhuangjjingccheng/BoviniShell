@@ -78,16 +78,7 @@ public class PluginListCell extends ListCell<PluginItem> {
         root.setAlignment(Pos.CENTER_LEFT);
         root.getStyleClass().add("plugin-list-cell-root");
         
-        // 性能优化：仅在 Cell 创建时监听 ListView 并绑定一次宽度，避免每次 updateItem 重复绑定导致内存泄漏
-        listViewProperty().addListener((obs, oldList, newList) -> {
-            if (newList != null) {
-                root.prefWidthProperty().bind(newList.widthProperty().subtract(20));
-                root.maxWidthProperty().bind(newList.widthProperty().subtract(20));
-            } else {
-                root.prefWidthProperty().unbind();
-                root.maxWidthProperty().unbind();
-            }
-        });
+        // Removed the width binding code that causes layout thrashing during trackpad scroll.
     }
 
     @Override

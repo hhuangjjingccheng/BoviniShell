@@ -187,27 +187,29 @@ public class SftpServiceImpl implements SftpService {
     public CompletableFuture<Void> uploadFiles(List<File> localFiles, String remoteDir, ProgressTask parentTask) {
         CompletableFuture<Void> future = new CompletableFuture<>();
         Thread t = new Thread(() -> {
-            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-                Semaphore semaphore = new Semaphore(5);
-                for (File file : localFiles) {
-                    if (parentTask.isCancelled()) break;
-                    if (file.isDirectory()) {
-                        uploadFolderSync(file, remoteDir, parentTask, executor, semaphore);
-                    } else {
-                        executor.submit(() -> {
-                            try {
-                                semaphore.acquire();
+            try {
+                try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                    Semaphore semaphore = new Semaphore(5);
+                    for (File file : localFiles) {
+                        if (parentTask.isCancelled()) break;
+                        if (file.isDirectory()) {
+                            uploadFolderSync(file, remoteDir, parentTask, executor, semaphore);
+                        } else {
+                            executor.submit(() -> {
                                 try {
-                                    uploadFileSync(file, remoteDir, parentTask);
-                                } finally {
-                                    semaphore.release();
+                                    semaphore.acquire();
+                                    try {
+                                        uploadFileSync(file, remoteDir, parentTask);
+                                    } finally {
+                                        semaphore.release();
+                                    }
+                                } catch (Exception e) {
+                                    if (!"Cancelled".equals(e.getMessage())) {
+                                        log.error(e.getMessage(), e);
+                                    }
                                 }
-                            } catch (Exception e) {
-                                if (!"Cancelled".equals(e.getMessage())) {
-                                    log.error(e.getMessage(), e);
-                                }
-                            }
-                        });
+                            });
+                        }
                     }
                 }
                 future.complete(null);
@@ -285,27 +287,29 @@ public class SftpServiceImpl implements SftpService {
     public CompletableFuture<Void> downloadFiles(List<SftpFileItem> remoteFiles, String remoteBaseDir, File localBaseDir, ProgressTask parentTask) {
         CompletableFuture<Void> future = new CompletableFuture<>();
         Thread t = new Thread(() -> {
-            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-                Semaphore semaphore = new Semaphore(5);
-                for (SftpFileItem entry : remoteFiles) {
-                    if (parentTask.isCancelled()) break;
-                    if (entry.isDirectory()) {
-                        downloadFolderSync(entry.getFilename(), remoteBaseDir, localBaseDir, parentTask, executor, semaphore);
-                    } else {
-                        executor.submit(() -> {
-                            try {
-                                semaphore.acquire();
+            try {
+                try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                    Semaphore semaphore = new Semaphore(5);
+                    for (SftpFileItem entry : remoteFiles) {
+                        if (parentTask.isCancelled()) break;
+                        if (entry.isDirectory()) {
+                            downloadFolderSync(entry.getFilename(), remoteBaseDir, localBaseDir, parentTask, executor, semaphore);
+                        } else {
+                            executor.submit(() -> {
                                 try {
-                                    downloadFileSync(entry.getFilename(), remoteBaseDir, localBaseDir, parentTask, entry.getSize());
-                                } finally {
-                                    semaphore.release();
+                                    semaphore.acquire();
+                                    try {
+                                        downloadFileSync(entry.getFilename(), remoteBaseDir, localBaseDir, parentTask, entry.getSize());
+                                    } finally {
+                                        semaphore.release();
+                                    }
+                                } catch (Exception e) {
+                                    if (!"Cancelled".equals(e.getMessage())) {
+                                        log.error(e.getMessage(), e);
+                                    }
                                 }
-                            } catch (Exception e) {
-                                if (!"Cancelled".equals(e.getMessage())) {
-                                    log.error(e.getMessage(), e);
-                                }
-                            }
-                        });
+                            });
+                        }
                     }
                 }
                 future.complete(null);

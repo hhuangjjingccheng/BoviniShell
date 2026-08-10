@@ -14,14 +14,11 @@
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
 
-    <HBox spacing="20" alignment="CENTER_LEFT">
-
-        <VBox spacing="5" alignment="CENTER_LEFT">
-            <Label text="BoviniShell" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
-            <Label fx:id="versionLabel" text="Version: 1.0.0" style="-fx-text-fill: -fx-color-text-secondary;" />
-            <Label text="Copyright © 2026. All rights reserved." style="-fx-text-fill: -fx-color-text-secondary;" />
-        </VBox>
-    </HBox>
+    <VBox spacing="5" alignment="CENTER_LEFT">
+        <Label text="BoviniShell" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
+        <Label fx:id="versionLabel" text="Version: 1.0.0" style="-fx-text-fill: -fx-color-text-secondary;" />
+        <Label text="Copyright © 2026. All rights reserved." style="-fx-text-fill: -fx-color-text-secondary;" />
+    </VBox>
 
     <VBox VBox.vgrow="ALWAYS" spacing="10">
         <Label text="Third-Party Open Source Licenses:" style="-fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />

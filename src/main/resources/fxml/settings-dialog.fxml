@@ -38,13 +38,17 @@
         <BorderPane styleClass="settings-main-pane">
             <!-- 右侧顶部 Header -->
             <top>
-                <HBox alignment="CENTER_LEFT" styleClass="settings-header-bar" minHeight="45.0" prefHeight="45.0" maxHeight="45.0">
-                    <padding>
-                        <Insets left="0.0" right="16.0" />
-                    </padding>
-                    <Label fx:id="contentTitle" styleClass="settings-header-title" style="-fx-translate-x: 16px;" text="Appearance &amp; Behavior" />
-                    <HBox fx:id="headerExtraBox" alignment="CENTER" HBox.hgrow="ALWAYS" />
-                </HBox>
+                <StackPane styleClass="settings-header-bar" minHeight="45.0" prefHeight="45.0" maxHeight="45.0">
+                    <!-- Title on the left -->
+                    <HBox alignment="CENTER_LEFT" pickOnBounds="false">
+                        <padding>
+                            <Insets left="16.0" right="16.0" />
+                        </padding>
+                        <Label fx:id="contentTitle" styleClass="settings-header-title" text="Appearance &amp; Behavior" />
+                    </HBox>
+                    <!-- Extra controls perfectly centered -->
+                    <HBox fx:id="headerExtraBox" alignment="CENTER" pickOnBounds="false" />
+                </StackPane>
             </top>
             
             <!-- 动态面板区域 -->
