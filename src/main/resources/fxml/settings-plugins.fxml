@@ -18,7 +18,7 @@
             <Button fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button" onAction="#onInstalledTabClick"/>
         </HBox>
         <!-- Gear button on the right -->
-        <HBox alignment="CENTER_RIGHT">
+        <HBox alignment="CENTER_RIGHT" pickOnBounds="false">
             <padding>
                 <Insets right="20" />
             </padding>
