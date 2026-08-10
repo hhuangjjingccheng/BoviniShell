@@ -217,13 +217,13 @@ public class ExceptionAlertUtils {
         // 4. 异步 HTTP POST 发送
         try {
             java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                    .connectTimeout(java.time.Duration.ofSeconds(5))
+                    .connectTimeout(java.time.Duration.ofSeconds(3))
                     .build();
 
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
                     .uri(java.net.URI.create("http://47.116.42.175:9000/eum_bovinishell/insert"))
                     .header("Content-Type", "application/json; charset=utf-8")
-                    .timeout(java.time.Duration.ofSeconds(8))
+                    .timeout(java.time.Duration.ofSeconds(3))
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload, java.nio.charset.StandardCharsets.UTF_8))
                     .build();
 

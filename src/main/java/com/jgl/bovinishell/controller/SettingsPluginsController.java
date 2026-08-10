@@ -203,9 +203,12 @@ public class SettingsPluginsController implements ISettingsPage {
             allPlugins.addAll(items);
         } else {
             try {
-                java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+                java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                        .connectTimeout(java.time.Duration.ofSeconds(3))
+                        .build();
                 java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                        .uri(java.net.URI.create("http://localhost:9000/plugins/market/list"))
+                        .uri(java.net.URI.create("http://47.116.42.175:9000/plugins/market/list"))
+                        .timeout(java.time.Duration.ofSeconds(3))
                         .GET()
                         .build();
                 java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
@@ -251,6 +254,16 @@ public class SettingsPluginsController implements ISettingsPage {
                 } else {
                     log.error("Failed to load market plugins, HTTP status: {}", response.statusCode());
                 }
+            } catch (java.net.http.HttpTimeoutException | java.net.ConnectException e) {
+                log.error("Plugin market request timeout or connection error", e);
+                javafx.application.Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                    alert.setTitle("请求超时");
+                    alert.setHeaderText(null);
+                    alert.setContentText("接口请求超时或无法连接（超过3秒），请检查网络！");
+                    alert.showAndWait();
+                });
             } catch (Exception e) {
                 log.error("Exception loading market plugins", e);
             }

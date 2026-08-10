@@ -211,9 +211,12 @@ public class SettingsAiController implements ISettingsPage {
             jsonPayload = "{\"contents\": [{\"parts\": [{\"text\": \"hello\"}]}]}";
         }
         
-        HttpRequest request = requestBuilder.POST(HttpRequest.BodyPublishers.ofString(jsonPayload)).build();
+        HttpRequest request = requestBuilder
+                .timeout(java.time.Duration.ofSeconds(3))
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                .build();
         
-        HttpClient.newHttpClient().sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build().sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(response -> {
                     Platform.runLater(() -> {
                         testConnBtn.setDisable(false);
@@ -242,6 +245,15 @@ public class SettingsAiController implements ISettingsPage {
                         testConnBtn.setDisable(false);
                         testResultLabel.setText("失败: " + ex.getMessage());
                         testResultLabel.setStyle("-fx-text-fill: #FF0000;");
+                        Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                        if (cause instanceof java.net.http.HttpTimeoutException || cause instanceof java.net.ConnectException || cause instanceof java.util.concurrent.TimeoutException) {
+                            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                            alert.setTitle("请求超时");
+                            alert.setHeaderText(null);
+                            alert.setContentText("接口请求超时或无法连接（超过3秒），请检查网络连接！");
+                            alert.showAndWait();
+                        }
                     });
                     return null;
                 });
