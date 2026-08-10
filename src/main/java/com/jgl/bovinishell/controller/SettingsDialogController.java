@@ -245,10 +245,6 @@ public class SettingsDialogController {
             fxmlFile = "/fxml/settings-ai.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName)) {
             fxmlFile = "/fxml/settings-shortcuts.fxml";
-            if (headerExtraBox != null && !headerExtraBox.getChildren().contains(osComboBox)) {
-                headerExtraBox.getChildren().add(osComboBox);
-                HBox.setMargin(osComboBox, new Insets(0, 0, 0, 15));
-            }
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT).equals(itemName)) {
             fxmlFile = "/fxml/settings/settings-about.fxml";
         } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE).equals(itemName)) {
@@ -265,11 +261,12 @@ public class SettingsDialogController {
         }
 
         if (headerExtraBox != null) {
-            if (!I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName) &&
-                !I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
-                headerExtraBox.getChildren().clear();
+            headerExtraBox.getChildren().clear();
+            
+            if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_SHORTCUTS).equals(itemName)) {
+                headerExtraBox.getChildren().add(osComboBox);
+                HBox.setMargin(osComboBox, new Insets(0, 0, 0, 0));
             } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
-                headerExtraBox.getChildren().clear();
                 com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
                 
                 javafx.scene.control.CheckBox proxyToggle = new javafx.scene.control.CheckBox("开启代理");
@@ -307,7 +304,7 @@ public class SettingsDialogController {
                 });
 
                 headerExtraBox.getChildren().addAll(proxyToggle, proxyInput);
-                HBox.setMargin(proxyToggle, new Insets(0, 5, 0, 15));
+                HBox.setMargin(proxyToggle, new Insets(0, 5, 0, 0));
                 HBox.setMargin(proxyInput, new Insets(0, 0, 0, 0));
             }
         }

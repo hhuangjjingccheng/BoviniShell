@@ -15,9 +15,7 @@
     </padding>
 
     <HBox spacing="20" alignment="CENTER_LEFT">
-        <ImageView fitWidth="64" fitHeight="64" preserveRatio="true">
-            <Image url="@../icons/logo.png" />
-        </ImageView>
+
         <VBox spacing="5" alignment="CENTER_LEFT">
             <Label text="BoviniShell" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
             <Label fx:id="versionLabel" text="Version: 1.0.0" style="-fx-text-fill: -fx-color-text-secondary;" />

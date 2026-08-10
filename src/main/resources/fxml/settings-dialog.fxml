@@ -43,7 +43,7 @@
                         <Insets left="0.0" right="16.0" />
                     </padding>
                     <Label fx:id="contentTitle" styleClass="settings-header-title" style="-fx-translate-x: 16px;" text="Appearance &amp; Behavior" />
-                    <HBox fx:id="headerExtraBox" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" />
+                    <HBox fx:id="headerExtraBox" alignment="CENTER" HBox.hgrow="ALWAYS" />
                 </HBox>
             </top>
             
