@@ -231,9 +231,15 @@ public class MainController {
         }
         
         // 检查全局激活状态，未激活则锁定界面
+
+
         if (!com.jgl.bovinishell.utils.LicenseManager.isActivated()) {
-            javafx.application.Platform.runLater(this::lockUI);
+            javafx.application.Platform.runLater(() -> {
+                this.lockUI();
+            });
         }
+
+
     }
 
     public void refreshData() {

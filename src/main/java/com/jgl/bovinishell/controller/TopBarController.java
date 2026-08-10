@@ -169,6 +169,17 @@ public class TopBarController {
                 lbl.setTranslateY(0);
             }
         });
+
+        // Debug trigger
+        Platform.runLater(() -> {
+            new Thread(() -> {
+                try { Thread.sleep(2000); } catch (Exception e) {}
+                Platform.runLater(() -> {
+                    System.out.println("===> SIMULATING SETTINGS CLICK <===");
+                    onSettingsClick();
+                });
+            }).start();
+        });
     }
 
 

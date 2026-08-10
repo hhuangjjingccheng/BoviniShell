@@ -138,7 +138,9 @@ public class SettingsPluginsController implements ISettingsPage {
         searchField.clear();
         
         if (!isMarketplaceActive) {
-            java.util.Map<String, com.google.gson.JsonObject> pluginConfigs = getPluginConfigs();
+            final java.util.Map<String, com.google.gson.JsonObject> pluginConfigs = com.jgl.bovinishell.utils.LicenseManager.isActivated() 
+                ? getPluginConfigs() 
+                : java.util.Collections.emptyMap();
             List<PluginWrapper> localPlugins = AppContext.getPluginManager().getPlugins();
             List<PluginItem> items = localPlugins.stream()
                 .filter(pw -> !pendingUninstalls.contains(pw.getPluginId()))
@@ -254,7 +256,7 @@ public class SettingsPluginsController implements ISettingsPage {
                 } else {
                     log.error("Failed to load market plugins, HTTP status: {}", response.statusCode());
                 }
-            } catch (java.net.http.HttpTimeoutException | java.net.ConnectException e) {
+            } catch (java.io.IOException e) {
                 log.error("Plugin market request timeout or connection error", e);
                 javafx.application.Platform.runLater(() -> {
                     javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);

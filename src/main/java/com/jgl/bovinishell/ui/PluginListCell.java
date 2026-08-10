@@ -62,7 +62,6 @@ public class PluginListCell extends ListCell<PluginItem> {
         
         VBox textBox = new VBox(2, nameLabel, vendorVersionLabel);
         textBox.setMinWidth(0);
-        textBox.setPrefWidth(0);
         HBox.setHgrow(textBox, Priority.ALWAYS);
         
         enableCheckBox = new CheckBox();
@@ -79,7 +78,14 @@ public class PluginListCell extends ListCell<PluginItem> {
         root.setAlignment(Pos.CENTER_LEFT);
         root.getStyleClass().add("plugin-list-cell-root");
         
-        // Removed the width binding code that causes layout thrashing during trackpad scroll.
+        listViewProperty().addListener((obs, oldList, newList) -> {
+            if (newList != null) {
+                prefWidthProperty().bind(newList.widthProperty().subtract(15));
+                setMaxWidth(javafx.scene.control.Control.USE_PREF_SIZE);
+            } else {
+                prefWidthProperty().unbind();
+            }
+        });
     }
 
     @Override

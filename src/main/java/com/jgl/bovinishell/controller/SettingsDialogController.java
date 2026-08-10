@@ -197,7 +197,11 @@ public class SettingsDialogController {
         // 如果还没有选中任何项，它将被选中。
         javafx.application.Platform.runLater(() -> {
             if (menuTree.getSelectionModel().getSelectedItem() == null) {
-                selectMenu(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
+                if (com.jgl.bovinishell.utils.LicenseManager.isActivated()) {
+                    selectMenu(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
+                } else {
+                    selectMenu(I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE));
+                }
             }
         });
     }
