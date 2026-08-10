@@ -228,6 +228,9 @@ public class SettingsPluginsController implements ISettingsPage {
                                 false,
                                 true
                             );
+                            if (obj.has("downloadUrl") && !obj.get("downloadUrl").isJsonNull()) {
+                                p.setDownloadUrl(obj.get("downloadUrl").getAsString());
+                            }
                             if (obj.has("requiresRestart") && !obj.get("requiresRestart").isJsonNull()) {
                                 p.setRequiresRestart(obj.get("requiresRestart").getAsBoolean());
                                 p.setHotPlugSupport(!p.isRequiresRestart());
@@ -324,16 +327,81 @@ public class SettingsPluginsController implements ISettingsPage {
             actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
             actionBtn.getStyleClass().setAll("button", "plugin-action-btn", "plugin-install-btn");
             actionBtn.setOnAction(e -> {
-                item.setInstalled(true);
-                item.setEnabled(true);
-                setupActionButton(item);
-                pluginsListView.refresh();
+                if (isMarketplaceActive && item.getDownloadUrl() != null && !item.getDownloadUrl().isEmpty()) {
+                    downloadAndInstallMarketPlugin(item);
+                } else {
+                    item.setInstalled(true);
+                    item.setEnabled(true);
+                    setupActionButton(item);
+                    pluginsListView.refresh();
+                }
             });
         } else {
             actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_UNINSTALL));
             actionBtn.getStyleClass().setAll("button", "plugin-action-btn", "plugin-uninstall-btn");
             actionBtn.setOnAction(e -> handleUninstall(item));
         }
+    }
+
+    private void downloadAndInstallMarketPlugin(PluginItem item) {
+        actionBtn.setDisable(true);
+        actionBtn.setText("Downloading...");
+        new Thread(() -> {
+            try {
+                Path pluginsDir = Paths.get(AppConstants.PLUGINS_DIR);
+                if (!Files.exists(pluginsDir)) {
+                    Files.createDirectories(pluginsDir);
+                }
+                
+                String fileName = item.getId() + "-" + item.getVersion() + ".jar";
+                if (item.getDownloadUrl().endsWith(".zip")) {
+                    fileName = item.getId() + "-" + item.getVersion() + ".zip";
+                }
+                
+                Path targetPath = pluginsDir.resolve(fileName);
+                try (java.io.InputStream in = new java.net.URL(item.getDownloadUrl()).openStream()) {
+                    Files.copy(in, targetPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                
+                javafx.application.Platform.runLater(() -> {
+                    String pluginId = AppContext.installPlugin(targetPath);
+                    if (pluginId != null) {
+                        log.info("成功从市场安装插件: {}", pluginId);
+                        pendingInstalls.add(pluginId);
+                        pendingEnables.add(pluginId);
+                        pendingDisables.remove(pluginId);
+                        pendingUninstalls.remove(pluginId);
+                        updateDirtyState();
+                        
+                        item.setInstalled(true);
+                        item.setEnabled(true);
+                        setupActionButton(item);
+                        pluginsListView.refresh();
+                    } else {
+                        actionBtn.setDisable(false);
+                        actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
+                        Alert alert = new Alert(Alert.AlertType.ERROR);
+                        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                        alert.setTitle("Install Failed");
+                        alert.setHeaderText(null);
+                        alert.setContentText("Failed to install plugin from marketplace.");
+                        alert.showAndWait();
+                    }
+                });
+            } catch (Exception ex) {
+                log.error("Failed to download plugin", ex);
+                javafx.application.Platform.runLater(() -> {
+                    actionBtn.setDisable(false);
+                    actionBtn.setText(I18nUtils.getString(I18nKeys.SETTINGS_PLUGINS_BTN_INSTALL));
+                    Alert alert = new Alert(Alert.AlertType.ERROR);
+                    com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                    alert.setTitle("Download Failed");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Failed to download plugin: " + ex.getMessage());
+                    alert.showAndWait();
+                });
+            }
+        }).start();
     }
 
     private void handleUninstall(PluginItem item) {

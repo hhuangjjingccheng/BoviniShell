@@ -11,6 +11,7 @@ public class PluginItem {
     private String vendor;
     private String description;
     private String iconPath; // SVG 路径
+    private String downloadUrl; // 插件下载链接
     private boolean installed;
     private javafx.beans.property.BooleanProperty enabledProperty = new javafx.beans.property.SimpleBooleanProperty();
     private boolean isMock;
@@ -30,6 +31,7 @@ public class PluginItem {
         this.vendor = vendor;
         this.description = description;
         this.iconPath = iconPath;
+        this.downloadUrl = "";
         this.installed = installed;
         this.enabledProperty.set(enabled);
         this.isMock = isMock;
@@ -37,6 +39,8 @@ public class PluginItem {
     }
 
     // Getter 和 Setter
+    public String getDownloadUrl() { return downloadUrl; }
+    public void setDownloadUrl(String downloadUrl) { this.downloadUrl = downloadUrl; }
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     
