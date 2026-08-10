@@ -387,9 +387,14 @@ public class FolderTabBarController {
             );
             btn.setContextMenu(contextMenu);
             
-            // 关键：让按钮自动扩展填满可用空间，但不被挤压变形
+            folderLabel.setMinWidth(0);
+            subTabLabel.setMinWidth(0);
+            textBox.setMinWidth(0);
+
+            // 让所有标签的 prefWidth 和 minWidth 保持一致，从而保证在 HBox 分配空间时永远等分
+            btn.setPrefWidth(200);
             btn.setMaxWidth(Double.MAX_VALUE);
-            btn.setMinWidth(Region.USE_PREF_SIZE);
+            btn.setMinWidth(80);
             btn.setAlignment(Pos.CENTER);
             HBox.setHgrow(btn, Priority.ALWAYS);
             
