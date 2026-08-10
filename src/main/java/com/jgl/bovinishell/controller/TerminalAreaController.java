@@ -48,11 +48,17 @@ public class TerminalAreaController {
     
     @FXML private StackPane rootPane;
     @FXML private VBox welcomeView;
+    @FXML private Button welcomeNewSessionBtn;
     @FXML private TabPane terminalTabPane;
     @FXML private StackPane terminalContentArea;
     @FXML private VBox terminalAreaView;
     @FXML private ScrollPane customTabScrollPane;
     @FXML private HBox customTabContainer;
+    
+    @FXML
+    private void handleNewSessionAction() {
+        com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent());
+    }
     @FXML private HBox terminalBottomBar;
     @FXML private TextField commandInputField;
     @FXML private Button historyBtn;

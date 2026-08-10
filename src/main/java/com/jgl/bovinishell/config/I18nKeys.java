@@ -105,6 +105,8 @@ public interface I18nKeys {
     String INDEX_TAB_MENU_RECONNECT = "index.tab.menu.reconnect";
     String INDEX_TAB_TOOLTIP_PROJECT = "index.tab.tooltip.project";
     String INDEX_WELCOME_DESC = "index.welcome.desc";
+    String INDEX_WELCOME_NEW_SESSION = "index.welcome.new_session";
+
     String INDEX_WELCOME_TITLE = "index.welcome.title";
     String KEYMANAGER_BTN_ADD = "keymanager.btn.add";
     String KEYMANAGER_BTN_CLOSE = "keymanager.btn.close";

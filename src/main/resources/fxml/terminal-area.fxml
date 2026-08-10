@@ -5,9 +5,10 @@
 <?import javafx.scene.layout.*?>
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.TerminalAreaController" styleClass="terminal-panel-card">
     <!-- 欢迎屏幕，用于在未连接任何会话时给用户的初始引导界面 -->
-    <VBox fx:id="welcomeView" alignment="CENTER" spacing="10">
+    <VBox fx:id="welcomeView" alignment="CENTER" spacing="15">
         <Label text="%index.welcome.title" styleClass="welcome-title-label" />
         <Label text="%index.welcome.desc" />
+        <Button fx:id="welcomeNewSessionBtn" text="%index.welcome.new_session" onAction="#handleNewSessionAction" />
     </VBox>
 
     <!-- 自定义终端区域，包含我们自绘的标签页头部以及原生的 TabPane -->

@@ -87,7 +87,7 @@
 .common-dropdown:showing > .arrow-button > .arrow,
 .project-dropdown:showing > .arrow-button > .arrow {
     -fx-rotate: 270deg; /* 展开时向上翻转 ˄ */
-    -fx-background-color: #0000FF;
+    -fx-background-color: #0000FF !important;
 }
 
 /* 针对 ComboBox 的特定调整 */
@@ -356,7 +356,7 @@
 
 /* 上下文菜单选中项的勾选图标样式 */
 .context-menu .check-menu-item:selected > .left-container > .check {
-    -fx-background-color: #0000FF;
+    -fx-background-color: #0000FF !important;
     -fx-shape: "M0,5 L3,8 L8,0 L9,1 L3,10 L-1,6 Z"; 
 }
 
@@ -482,8 +482,8 @@
 /* 选中态：鲜艳主色背景（浅色主题对齐 README 6.1 主操作按钮 #00FF00 的风格，
    此处用 IDEA蓝 #0000FF 保持与 CheckBox/RadioButton 选中态一致）*/
 .seg-btn:selected {
-    -fx-background-color: #0000FF;
-    -fx-text-fill: #ffffff;
+    -fx-background-color: #0000FF !important;
+    -fx-text-fill: #ffffff !important;
     -fx-font-weight: bold;
     -fx-border-color: #0000FF;
     -fx-z-value: 2;
@@ -491,7 +491,7 @@
 
 /* 不允许取消选中（ToggleGroup 必须有选中项） */
 .seg-btn:selected:hover {
-    -fx-background-color: #0000FF;
+    -fx-background-color: #0000FF !important;
     -fx-border-color: #0000FF;
 }
 
@@ -727,7 +727,7 @@
 }
 
 .radio-button:selected .dot {
-    -fx-background-color: #0000FF;
+    -fx-background-color: #0000FF !important;
     -fx-background-insets: 0;
 }
 
@@ -880,7 +880,7 @@
     -fx-border-radius: 6px;
     -fx-border-color: #00FF00;
     -fx-border-width: 1px;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: #ffffff !important;
     -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-padding: 6px 16px;
@@ -899,7 +899,7 @@
 .dialog-pane > .button-bar > .container > .button:default:hover {
     -fx-background-color: #00FF00;
     -fx-border-color: #00FF00;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: #ffffff !important;
 }
 
 .button:default:pressed,
@@ -911,7 +911,7 @@
 .dialog-pane > .button-bar > .container > .button:default:pressed {
     -fx-background-color: #009241;
     -fx-border-color: #009241;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: #ffffff !important;
 }
 
 .button:default:disabled,
@@ -923,7 +923,7 @@
 .dialog-pane > .button-bar > .container > .button:default:disabled {
     -fx-background-color: #9be8b9;
     -fx-border-color: #9be8b9;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: #ffffff !important;
     -fx-opacity: 0.8;
 }
 
@@ -1370,13 +1370,13 @@
 .settings-menu-tree .tree-cell:expanded .tree-disclosure-node .arrow,
 .settings-menu-tree .tree-cell:expanded:selected .tree-disclosure-node .arrow {
     -fx-rotate: 90deg;
-    -fx-background-color: #0000FF;
+    -fx-background-color: #0000FF !important;
     -fx-stroke: transparent;
 }
 
 .tree-cell:selected .tree-disclosure-node .arrow,
 .settings-menu-tree .tree-cell:selected .tree-disclosure-node .arrow {
-    -fx-background-color: #0000FF;
+    -fx-background-color: #0000FF !important;
     -fx-stroke: transparent;
 }
 
@@ -1511,4 +1511,40 @@
     -fx-font-size: 12px;
     -fx-text-fill: #555555;
     -fx-effect: dropshadow(two-pass-box, rgba(0,0,0,0.1), 1, 0.0, 0, 1);
+}
+
+/* Welcome Screen New Session Button */
+#welcomeNewSessionBtn {
+    -fx-font-size: 14px;
+    -fx-padding: 8px 30px;
+    -fx-min-width: 160px;
+    -fx-alignment: center;
+}
+
+
+
+#welcomeNewSessionBtn {
+    -fx-background-color: #0000FF !important;
+    -fx-border-color: #0000FF !important;
+    -fx-border-width: 1px !important;
+    -fx-border-radius: 4px !important;
+    -fx-background-radius: 4px !important;
+    -fx-text-fill: #ffffff !important;
+    -fx-font-size: 14px !important;
+    -fx-padding: 8px 30px !important;
+    -fx-cursor: hand !important;
+    -fx-min-width: 160px !important;
+    -fx-alignment: center !important;
+}
+
+#welcomeNewSessionBtn:hover {
+    -fx-background-color: #3333ff !important;
+    -fx-border-color: #3333ff !important;
+    -fx-text-fill: #ffffff !important;
+}
+
+#welcomeNewSessionBtn:pressed {
+    -fx-background-color: #0000cc !important;
+    -fx-border-color: #0000cc !important;
+    -fx-text-fill: #ffffff !important;
 }
