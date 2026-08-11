@@ -1,34 +1,34 @@
 {
   "Gemini": [
     {
-      "name": "别名",
+      "name": "默认",
       "apiBaseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
-      "apiKey": "AQ.Ab8RN6JcLjigTbopi-xZ-4fP1v3UIJEV7e2FRIV3x-LX3mFwag",
+      "apiKey": "",
       "modelName": "gemini-flash-latest"
     }
   ],
-  "OpenAI Compatible": [
-    {
-      "name": "默认",
-      "apiBaseUrl": "https://api.openai.com/v1",
-      "apiKey": "",
-      "modelName": "gpt-4o-mini"
-    }
-  ],
-  "Ollama (Local)": [
-    {
-      "name": "默认",
-      "apiBaseUrl": "http://localhost:11434/v1",
-      "apiKey": "ollama",
-      "modelName": "llama3"
-    }
-  ],
-  "Custom Endpoint": [
+  "OpenAI": [
     {
       "name": "默认",
       "apiBaseUrl": "",
       "apiKey": "",
       "modelName": ""
+    }
+  ],
+  "Ollama": [
+    {
+      "name": "默认",
+      "apiBaseUrl": "",
+      "apiKey": "",
+      "modelName": ""
+    }
+  ],
+  "CustomEndpoint": [
+    {
+      "name": "默认",
+      "apiBaseUrl": "https://integrate.api.nvidia.com/v1/chat/completions",
+      "apiKey": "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",
+      "modelName": "nvidia/nemotron-3-super-120b-a12"
     }
   ]
 }

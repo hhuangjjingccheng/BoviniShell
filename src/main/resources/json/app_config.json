@@ -3,7 +3,7 @@
   "theme": "dark",
   "activeSessions": [],
   "ai_config": {
-    "providerName": "Gemini",
-    "name": "别名"
+    "providerName": "CustomEndpoint",
+    "name": "默认"
   }
 }
