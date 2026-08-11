@@ -22,6 +22,7 @@
    - [4.7 矢量 SVG 图标加载与解析引擎 (`com.jgl.bovinishell.ui.icon`)](#47-矢量-svg-图标加载与解析引擎-comjglbovinishelluiicon)
    - [4.8 通用基础工具库 (`com.jgl.bovinishell.utils`)](#48-通用基础工具库-comjglbovinishellutils)
    - [4.9 插件生态与微核框架 (`com.jgl.bovinishell.plugin`)](#49-插件生态与微核框架-comjglbovinishellplugin)
+   - [4.10 AI 大模型通信与代理引擎 (`com.jgl.bovinishell.core.ai`)](#410-ai-大模型通信与代理引擎-comjglbovinishellcoreai)
 5. [重构：三类统一异常处理规范 (Exception System Standard)](#5-重构三类统一异常处理规范)
 6. [设计系统与现代化 UI 范式 (Design System & UI Guidelines)](#6-设计系统与现代化-ui-范式)
    - [6.1 抗抖动布局引擎与极简 CSS (Anti-Jitter Layout Engine)](#61-抗抖动布局引擎与极简-css-anti-jitter-layout-engine)
@@ -134,6 +135,11 @@
 - **`MockPluginMarketService.java`**: 插件市场数据服务，为未来的插件化生态提供接入点。
 - **`LanguageExtensionPoint.java`**: 多语言扩展点接口。
 - **`ThemeExtensionPoint.java`**: 允许通过第三方插件提供自定义 CSS 深浅主题扩展。
+
+### 4.10 AI 大模型通信与代理引擎 (`com.jgl.bovinishell.core.ai`)
+本模块是支撑终端智能化（NL2Cmd、上下文诊断等）的底层大脑，负责屏蔽多云端厂商异构协议，提供高度容错与敏捷的网络通信枢纽：
+- **`LLMClient.java` / `DefaultLLMClient.java`**: 统一的大模型客户端实现。内置双轨解析引擎，无缝兼容标准 OpenAI 协议（含 Nvidia Nemotron、Ollama 等）与 Google Gemini 特化协议（`contents/parts`）。支持通过异步 Server-Sent Events (SSE) 协议完成极低延迟的流式渲染，并自动向模型注入运维系统级指令 (System Prompt)。
+- **智能代理调度与动态超时控制**: 深度结合自研的 `AiProxyUtils`，能够动态感知用户的代理状态切换（支持透明转发 HTTP/SOCKS5 协议），并在不重启应用的前提下即刻热重载 `HttpClient` 会话。针对拥有超长推理时间的大规模模型（如 `nemotron-3-super-120b`），实装了自适应的异步长连接等待机制（如针对测试场景 30s+ 的 timeout 控制），彻底根除因首字延迟 (TTFT) 过长造成的连接截断异常。
 
 ---
 

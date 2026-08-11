@@ -212,16 +212,46 @@ public class SettingsAiController implements ISettingsPage {
         }
         
         HttpRequest request = requestBuilder
-                .timeout(java.time.Duration.ofSeconds(3))
+                .timeout(java.time.Duration.ofSeconds(30))
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
         
-        HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build().sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        HttpClient.Builder clientBuilder = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10));
+        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+        com.jgl.bovinishell.config.ProxyConfig proxy = config.getAi_config().getProxy();
+        
+        // Attempt to read the live proxy settings from the dialog header if available
+        javafx.scene.control.CheckBox headerToggle = null;
+        javafx.scene.control.TextField headerInput = null;
+        if (testConnBtn.getScene() != null) {
+            headerToggle = (javafx.scene.control.CheckBox) testConnBtn.getScene().lookup("#headerProxyToggle");
+            headerInput = (javafx.scene.control.TextField) testConnBtn.getScene().lookup("#headerProxyInput");
+        }
+        
+        if (headerToggle != null && headerInput != null) {
+            boolean enabled = headerToggle.isSelected();
+            String[] parts = headerInput.getText().split(":");
+            String host = parts.length > 0 ? parts[0].trim() : proxy.getHost();
+            int port = proxy.getPort();
+            if (parts.length == 2) {
+                try { port = Integer.parseInt(parts[1].trim()); } catch (Exception ignored){}
+            }
+            proxy = new com.jgl.bovinishell.config.ProxyConfig();
+            proxy.setEnabled(enabled);
+            proxy.setHost(host);
+            proxy.setPort(port);
+        }
+        
+        com.jgl.bovinishell.utils.AiProxyUtils.applyProxy(clientBuilder, proxy);
+        
+        final com.jgl.bovinishell.config.ProxyConfig finalProxy = proxy;
+        
+        clientBuilder.build().sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(response -> {
                     Platform.runLater(() -> {
                         testConnBtn.setDisable(false);
                         if (response.statusCode() == 200) {
-                            testResultLabel.setText("测试成功");
+                            testResultLabel.setText("成功 ( " + response.statusCode() + " )");
                             testResultLabel.setStyle("-fx-text-fill: #00FF00;");
                             
                             saveCurrentConfigToMemory();
@@ -246,12 +276,19 @@ public class SettingsAiController implements ISettingsPage {
                         testResultLabel.setText("失败: " + ex.getMessage());
                         testResultLabel.setStyle("-fx-text-fill: #FF0000;");
                         Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                        if (cause instanceof java.net.http.HttpTimeoutException || cause instanceof java.net.ConnectException || cause instanceof java.util.concurrent.TimeoutException) {
+                        if (cause instanceof java.net.http.HttpTimeoutException || cause instanceof java.util.concurrent.TimeoutException) {
                             javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
                             com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
                             alert.setTitle("请求超时");
                             alert.setHeaderText(null);
-                            alert.setContentText("接口请求超时或无法连接（超过3秒），请检查网络连接！");
+                            alert.setContentText("接口请求超时（超过30秒），请检查网络连接或模型响应是否过慢！");
+                            alert.showAndWait();
+                        } else if (cause instanceof java.net.ConnectException) {
+                            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                            alert.setTitle("连接失败");
+                            alert.setHeaderText(null);
+                            alert.setContentText("无法连接到服务器或代理。请检查您的网络以及代理地址（" + finalProxy.getHost() + ":" + finalProxy.getPort() + "）是否正确！");
                             alert.showAndWait();
                         }
                     });

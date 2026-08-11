@@ -62,6 +62,8 @@ public class SettingsDialogController {
     private final Map<String, Node> cachedPages = new HashMap<>();
     private final Map<String, ISettingsPage> cachedControllers = new HashMap<>();
     private String originalThemeId;
+    private final javafx.beans.property.BooleanProperty proxyDirty = new javafx.beans.property.SimpleBooleanProperty(false);
+    private Runnable saveProxyAction = null;
     private ComboBox<String> osComboBox;
 
     public void init() {
@@ -273,37 +275,68 @@ public class SettingsDialogController {
             } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
                 com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
                 
+                boolean[] initialEnabled = {config.getAi_config().getProxy().isEnabled()};
+                String[] initialHost = {config.getAi_config().getProxy().getHost()};
+                int[] initialPort = {config.getAi_config().getProxy().getPort()};
+                
                 javafx.scene.control.CheckBox proxyToggle = new javafx.scene.control.CheckBox("开启代理");
+                proxyToggle.setId("headerProxyToggle");
                 proxyToggle.setStyle("-fx-text-fill: #a9b7c6;");
-                proxyToggle.setSelected(config.getAi_config().getProxy().isEnabled());
+                proxyToggle.setSelected(initialEnabled[0]);
 
-                javafx.scene.control.TextField proxyInput = new javafx.scene.control.TextField(config.getAi_config().getProxy().getHost() + ":" + config.getAi_config().getProxy().getPort());
+                javafx.scene.control.TextField proxyInput = new javafx.scene.control.TextField(initialHost[0] + ":" + initialPort[0]);
+                proxyInput.setId("headerProxyInput");
                 proxyInput.setPrefWidth(125);
                 proxyInput.setStyle("-fx-background-color: #2b2d31; -fx-text-fill: #a9b7c6; -fx-border-color: #45494a; -fx-border-radius: 4; -fx-padding: 2 6;");
                 proxyInput.disableProperty().bind(proxyToggle.selectedProperty().not());
 
-                Runnable saveProxyInfo = () -> {
+                Runnable checkProxyDirty = () -> {
                     String[] parts = proxyInput.getText().split(":");
+                    boolean enabledChanged = (proxyToggle.isSelected() != initialEnabled[0]);
+                    boolean hostChanged = false;
+                    boolean portChanged = false;
                     if (parts.length == 2) {
-                        config.getAi_config().getProxy().setHost(parts[0].trim());
+                        hostChanged = !parts[0].trim().equals(initialHost[0]);
                         try {
-                            config.getAi_config().getProxy().setPort(Integer.parseInt(parts[1].trim()));
-                            com.jgl.bovinishell.config.AppConfigManager.saveConfig(config);
+                            portChanged = (Integer.parseInt(parts[1].trim()) != initialPort[0]);
                         } catch (NumberFormatException ignored) {}
+                    }
+                    proxyDirty.set(enabledChanged || hostChanged || portChanged);
+                    
+                    if (proxyDirty.get()) {
+                        saveProxyAction = () -> {
+                            AppConfig c = AppConfigManager.loadConfig();
+                            c.getAi_config().getProxy().setEnabled(proxyToggle.isSelected());
+                            initialEnabled[0] = proxyToggle.isSelected();
+                            if (parts.length == 2) {
+                                c.getAi_config().getProxy().setHost(parts[0].trim());
+                                initialHost[0] = parts[0].trim();
+                                try {
+                                    int port = Integer.parseInt(parts[1].trim());
+                                    c.getAi_config().getProxy().setPort(port);
+                                    initialPort[0] = port;
+                                } catch (NumberFormatException ignored) {}
+                            }
+                            AppConfigManager.saveConfig(c);
+                            proxyDirty.set(false);
+                        };
+                    } else {
+                        saveProxyAction = null;
                     }
                 };
 
+                proxyDirty.addListener((obs, oldVal, newVal) -> updateApplyButtonState());
+
                 proxyToggle.selectedProperty().addListener((obs, oldVal, newVal) -> {
-                    config.getAi_config().getProxy().setEnabled(newVal);
-                    saveProxyInfo.run();
+                    checkProxyDirty.run();
                 });
 
                 proxyInput.focusedProperty().addListener((obs, oldVal, newVal) -> {
-                    if (!newVal) saveProxyInfo.run();
+                    if (!newVal) checkProxyDirty.run();
                 });
                 
                 proxyInput.setOnAction(e -> {
-                    saveProxyInfo.run();
+                    checkProxyDirty.run();
                     headerExtraBox.requestFocus();
                 });
 
@@ -378,7 +411,7 @@ public class SettingsDialogController {
 
     private void updateApplyButtonState() {
         if (btnApply == null) return;
-        boolean anyDirty = false;
+        boolean anyDirty = proxyDirty.get();
         for (ISettingsPage page : cachedControllers.values()) {
             if (page.dirtyProperty().get()) {
                 anyDirty = true;
@@ -408,6 +441,10 @@ public class SettingsDialogController {
     public void onApply() {
         for (ISettingsPage page : cachedControllers.values()) {
             page.applyChanges();
+        }
+        
+        if (proxyDirty.get() && saveProxyAction != null) {
+            saveProxyAction.run();
         }
         
         AppConfig config = AppConfigManager.loadConfig(); // Load the config that was just saved by individual pages

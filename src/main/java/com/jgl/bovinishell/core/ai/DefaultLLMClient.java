@@ -48,11 +48,7 @@ public class DefaultLLMClient implements LLMClient {
                     .version(HttpClient.Version.HTTP_1_1)
                     .connectTimeout(Duration.ofSeconds(10));
                     
-            if (currentProxyState && currentProxyHost != null && !currentProxyHost.isEmpty()) {
-                builder.proxy(java.net.ProxySelector.of(new java.net.InetSocketAddress(currentProxyHost, currentProxyPort)));
-            } else {
-                builder.proxy(HttpClient.Builder.NO_PROXY);
-            }
+            com.jgl.bovinishell.utils.AiProxyUtils.applyProxy(builder, config.getAi_config().getProxy());
             
             this.httpClient = builder.build();
             this.lastProxyState = currentProxyState;
