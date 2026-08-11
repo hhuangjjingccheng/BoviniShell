@@ -363,7 +363,15 @@ public class SettingsAiController implements ISettingsPage {
         if (alias == null || alias.trim().isEmpty()) alias = generateUniqueAlias(provider);
         
         AppConfig config = AppConfigManager.loadConfig();
+        com.jgl.bovinishell.config.ProxyConfig existingProxy = null;
+        if (config.getAi_config() != null && config.getAi_config().getProxy() != null) {
+            existingProxy = config.getAi_config().getProxy();
+        }
+        
         originalAiConfig = new ActiveAiConfig(provider, alias);
+        if (existingProxy != null) {
+            originalAiConfig.setProxy(existingProxy);
+        }
         config.setAi_config(originalAiConfig);
         AppConfigManager.saveConfig(config);
         

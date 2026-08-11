@@ -4,7 +4,7 @@ package com.jgl.bovinishell.config;
  * AI 网络代理配置
  */
 public class ProxyConfig {
-    private boolean enabled = true;
+    private boolean enabled = false;
     private String host = "127.0.0.1";
     private int port = 7890;
 
