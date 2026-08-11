@@ -4,6 +4,11 @@
   "activeSessions": [],
   "ai_config": {
     "providerName": "CustomEndpoint",
-    "name": "默认"
+    "name": "默认",
+    "proxy": {
+      "enabled": true,
+      "host": "127.0.0.1",
+      "port": 7890
+    }
   }
 }

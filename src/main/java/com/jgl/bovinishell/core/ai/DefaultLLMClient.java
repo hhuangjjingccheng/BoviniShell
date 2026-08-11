@@ -36,9 +36,9 @@ public class DefaultLLMClient implements LLMClient {
 
     private HttpClient getHttpClient() {
         AppConfig config = AppConfigManager.loadConfig();
-        boolean currentProxyState = config.isAiEnableProxy();
-        String currentProxyHost = config.getAiProxyHost();
-        int currentProxyPort = config.getAiProxyPort();
+        boolean currentProxyState = config.getAi_config().getProxy().isEnabled();
+        String currentProxyHost = config.getAi_config().getProxy().getHost();
+        int currentProxyPort = config.getAi_config().getProxy().getPort();
 
         if (httpClient == null || currentProxyState != lastProxyState 
             || (currentProxyHost != null && !currentProxyHost.equals(lastProxyHost)) 

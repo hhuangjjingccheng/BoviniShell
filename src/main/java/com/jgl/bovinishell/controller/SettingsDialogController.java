@@ -275,9 +275,9 @@ public class SettingsDialogController {
                 
                 javafx.scene.control.CheckBox proxyToggle = new javafx.scene.control.CheckBox("开启代理");
                 proxyToggle.setStyle("-fx-text-fill: #a9b7c6;");
-                proxyToggle.setSelected(config.isAiEnableProxy());
+                proxyToggle.setSelected(config.getAi_config().getProxy().isEnabled());
 
-                javafx.scene.control.TextField proxyInput = new javafx.scene.control.TextField(config.getAiProxyHost() + ":" + config.getAiProxyPort());
+                javafx.scene.control.TextField proxyInput = new javafx.scene.control.TextField(config.getAi_config().getProxy().getHost() + ":" + config.getAi_config().getProxy().getPort());
                 proxyInput.setPrefWidth(125);
                 proxyInput.setStyle("-fx-background-color: #2b2d31; -fx-text-fill: #a9b7c6; -fx-border-color: #45494a; -fx-border-radius: 4; -fx-padding: 2 6;");
                 proxyInput.disableProperty().bind(proxyToggle.selectedProperty().not());
@@ -285,16 +285,16 @@ public class SettingsDialogController {
                 Runnable saveProxyInfo = () -> {
                     String[] parts = proxyInput.getText().split(":");
                     if (parts.length == 2) {
-                        config.setAiProxyHost(parts[0].trim());
+                        config.getAi_config().getProxy().setHost(parts[0].trim());
                         try {
-                            config.setAiProxyPort(Integer.parseInt(parts[1].trim()));
+                            config.getAi_config().getProxy().setPort(Integer.parseInt(parts[1].trim()));
                             com.jgl.bovinishell.config.AppConfigManager.saveConfig(config);
                         } catch (NumberFormatException ignored) {}
                     }
                 };
 
                 proxyToggle.selectedProperty().addListener((obs, oldVal, newVal) -> {
-                    config.setAiEnableProxy(newVal);
+                    config.getAi_config().getProxy().setEnabled(newVal);
                     saveProxyInfo.run();
                 });
 

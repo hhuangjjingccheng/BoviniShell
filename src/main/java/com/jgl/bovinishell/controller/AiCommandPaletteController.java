@@ -110,8 +110,8 @@ public class AiCommandPaletteController {
                     String errText = error.getMessage();
                     if (cause instanceof java.net.ConnectException || errText.contains("ConnectException")) {
                         com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
-                        if (config.isAiEnableProxy()) {
-                            errText = "Proxy connection failed: " + config.getAiProxyHost() + ":" + config.getAiProxyPort();
+                        if (config.getAi_config().getProxy().isEnabled()) {
+                            errText = "Proxy connection failed: " + config.getAi_config().getProxy().getHost() + ":" + config.getAi_config().getProxy().getPort();
                         } else {
                             errText = "Network connection failed. Try enabling Proxy in AI Settings.";
                         }

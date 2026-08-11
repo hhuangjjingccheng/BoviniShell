@@ -30,4 +30,14 @@ public class ActiveAiConfig {
     public void setName(String name) {
         this.name = name;
     }
+
+    private ProxyConfig proxy = new ProxyConfig();
+
+    public ProxyConfig getProxy() {
+        return proxy;
+    }
+
+    public void setProxy(ProxyConfig proxy) {
+        this.proxy = proxy;
+    }
 }
