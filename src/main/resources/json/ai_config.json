@@ -28,7 +28,7 @@
       "name": "默认",
       "apiBaseUrl": "https://integrate.api.nvidia.com/v1/chat/completions",
       "apiKey": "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",
-      "modelName": "nvidia/nemotron-3-super-120b-a12"
+      "modelName": "nvidia/nemotron-3-super-120b-a12b"
     }
   ]
 }
