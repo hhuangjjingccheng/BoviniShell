@@ -3,23 +3,20 @@
     "name": "默认分类",
     "commands": [
       {
-        "name": "测试",
-        "commandText": "echo 'test'",
+        "name": "清屏1",
+        "commandText": "clear",
         "appendCr": true
       },
       {
-        "name": "测试1",
-        "commandText": "echo 'test1'",
+        "name": "清屏2",
+        "commandText": "clear -x",
+        "appendCr": true
+      },
+      {
+        "name": "清屏3",
+        "commandText": "print(\"\\033c\", end=\"\")",
         "appendCr": true
       }
     ]
-  },
-  {
-    "name": "12",
-    "commands": []
-  },
-  {
-    "name": "新分类",
-    "commands": []
   }
 ]
