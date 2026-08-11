@@ -53,7 +53,7 @@ public class SettingsAiController implements ISettingsPage {
     private boolean isUpdatingUi = false;
 
     public void init() {
-        providerComboBox.setItems(FXCollections.observableArrayList("OpenAI Compatible", "Ollama (Local)", "Gemini", "Custom Endpoint"));
+        providerComboBox.setItems(FXCollections.observableArrayList("OpenAI", "Ollama", "Gemini", "CustomEndpoint"));
         
         AppConfig config = AppConfigManager.loadConfig();
         originalAiConfig = config.getAi_config();
