@@ -135,15 +135,27 @@ public class FarRightBarController {
     }
 
     /**
-     * 打开快捷键管理对话框。
+     * 打开或关闭密钥管理器对话框（切换行为）。
+     * 若对话框已处于打开状态，则关闭它；否则打开新对话框。
      */
     @FXML
     protected void openKeyManager() {
+        // 若对话框已打开，再次点击图标则关闭它（Toggle-to-close）
+        if (KeyManagerDialog.isShowing()) {
+            KeyManagerDialog.closeIfOpen();
+            return;
+        }
         Window owner = null;
         if (keyManagerBtn != null && keyManagerBtn.getScene() != null) {
             owner = keyManagerBtn.getScene().getWindow();
         }
         KeyManagerDialog.show(owner);
+        // 对话框关闭后（showAndWait 返回），主动复位按钮选中状态。
+        // 密钥管理器是模态对话框，不是持久性侧边栏面板，
+        // 若不复位，按钮将永久保持"高亮选中"的视觉状态，与实际无面板打开的状态不符。
+        if (keyManagerBtn != null) {
+            keyManagerBtn.setSelected(false);
+        }
     }
 
     /**
