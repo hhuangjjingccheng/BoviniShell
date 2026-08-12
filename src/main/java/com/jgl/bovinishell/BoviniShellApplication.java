@@ -33,6 +33,10 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.Node;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.text.Font;
+import java.awt.FontFormatException;
+import java.awt.GraphicsEnvironment;
+import java.io.InputStream;
 /**
  * JavaFX 应用程序的实际主类，继承自 Application。
  * 负责加载主界面布局文件并显示主窗口。
@@ -128,9 +132,42 @@ public class BoviniShellApplication extends Application {
     }
 
     /**
+     * 在应用启动时将字体文件注册到 JavaFX 和 AWT 两套字体系统。
+     * JavaFX 的 Font.loadFont() 只注册到 JavaFX 渲染管线；
+     * AWT 的 GraphicsEnvironment.registerFont() 只注册到 Swing/AWT 渲染管线（供 JediTerm 使用）。
+     */
+    public static void loadAppFonts() {
+        // 注册思源黑体到 JavaFX（UI 界面使用）
+        Font.loadFont(BoviniShellApplication.class.getResourceAsStream("/font/SourceHanSansCN-Regular.otf"), 14);
+        Font.loadFont(BoviniShellApplication.class.getResourceAsStream("/font/SourceHanSansCN-Medium.otf"), 14);
+
+        // 注册 JetBrains Mono Nerd Font Mono 到 JavaFX（用于 CSS 引用）
+        // Mono 变体将所有字形约束为单格宽度，终端渲染间距正常，无字符间距过宽问题
+        Font.loadFont(BoviniShellApplication.class.getResourceAsStream("/font/JetBrainsMonoNerdFontMono-Regular.ttf"), 14);
+        Font.loadFont(BoviniShellApplication.class.getResourceAsStream("/font/JetBrainsMonoNerdFontMono-Bold.ttf"), 14);
+
+        // 同时将 JetBrains Mono Nerd Font Mono 注册到 AWT 字体系统，供 JediTerm (Swing) 的终端渲染使用
+        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        try (InputStream regularStream = BoviniShellApplication.class.getResourceAsStream("/font/JetBrainsMonoNerdFontMono-Regular.ttf");
+             InputStream boldStream   = BoviniShellApplication.class.getResourceAsStream("/font/JetBrainsMonoNerdFontMono-Bold.ttf")) {
+            if (regularStream != null) {
+                ge.registerFont(java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, regularStream));
+            }
+            if (boldStream != null) {
+                ge.registerFont(java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, boldStream));
+            }
+        } catch (FontFormatException | IOException e) {
+            log.warn("注册 JetBrains Mono Nerd Font 到 AWT 字体系统失败，终端将使用系统等宽字体回退", e);
+        }
+    }
+
+    /**
      * 辅助方法：统一加载主界面布局、资源字典和全局样式表，消除重复代码。
      */
     public static Scene createMainScene() throws IOException {
+        // 加载并注册内嵌字体资源
+        loadAppFonts();
+
         FXMLLoader fxmlLoader = new FXMLLoader(BoviniShellApplication.class.getResource("/fxml/main-layout.fxml"));
         fxmlLoader.setResources(I18nUtils.getBundle());
         Scene scene = new Scene(fxmlLoader.load(), 1200, 960);

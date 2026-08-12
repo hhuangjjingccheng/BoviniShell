@@ -584,9 +584,14 @@ public class JediTerminalWidget extends StackPane {
             jediTermWidget = new JediTermWidget(120, 40, new DefaultSettingsProvider() {
                 @Override
                 public Font getTerminalFont() {
-                    String os = System.getProperty("os.name").toLowerCase();
-                    String fontName = os.contains("win") ? Font.MONOSPACED : (os.contains("mac") ? "Menlo" : Font.MONOSPACED);
-                    return new Font(fontName, Font.PLAIN, (int) getTerminalFontSize());
+                    // 使用打包进 JAR 的 JetBrains Mono Nerd Font 作为终端显示字体。
+                    // 该字体已在 BoviniShellApplication.loadAppFonts() 中通过
+                    // GraphicsEnvironment.registerFont() 注册到 AWT 字体系统。
+                    // Nerd Font 变体内嵌了大量图标字形（如文件图标、分支符号等），
+                    // 可在终端中直接渲染来自 oh-my-zsh、Powerlevel10k 等主题的图标。
+                    // Mono 变体将所有字形（包括 Nerd Font 图标）约束为单格宽度，
+                    // 可避免标准变体中字符间距过宽的问题，适合终端环境使用。
+                    return new Font("JetBrainsMono NFM", Font.PLAIN, (int) getTerminalFontSize());
                 }
                 
                 @Override

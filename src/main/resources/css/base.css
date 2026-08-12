@@ -56,12 +56,11 @@
 /* ====== 通用基础样式 (Base Styles) ====== */
 /* 设置全局默认字体为系统默认，防止中文字符乱码或排版异常 */
 .root {
-    /* JavaFX 的 -fx-font-family 不支持 CSS 逗号 fallback 列表，只能填单一字体名。
-       "System" 是 JavaFX 内置关键字，自动映射到操作系统默认字体：
-       - macOS: San Francisco（完整支持中文，清晰渲染）
-       - Windows: Segoe UI / 微软雅黑
-       这样可以避免中文乱码，同时获得最佳本地化渲染效果。 */
-    -fx-font-family: "System";
+    /* 使用打包进 JAR 的思源黑体（Source Han Sans CN）作为全局 UI 字体。
+       该字体在 BoviniShellApplication.loadAppFonts() 中通过 Font.loadFont() 预注册。
+       思源黑体由 Adobe 与 Google 联合设计，对中文字形渲染效果极佳，
+       同时对英文、数字的显示也保持了良好的可读性。 */
+    -fx-font-family: "Source Han Sans CN";
     
     /* 动态 SVG 图标的基础颜色变量 */
     -fx-color-svg-icon-normal: #7a7a7a;
