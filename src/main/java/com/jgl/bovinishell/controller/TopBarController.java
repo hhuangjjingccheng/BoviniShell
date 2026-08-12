@@ -26,6 +26,13 @@ import javafx.geometry.Side;
 
 import java.io.IOException;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
+import com.jgl.bovinishell.utils.MenuUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import javafx.geometry.Bounds;
+import javafx.scene.input.MouseButton;
+import javafx.stage.Window;
+import javafx.util.Duration;
 import java.util.*;
 
 /**
@@ -37,13 +44,13 @@ public class TopBarController {
     private static final Logger log = LoggerFactory.getLogger(TopBarController.class);
 
     /**
-     * 表示 BUNDLE 的字段。
+     * 项目文件夹下拉菜单按钮。
      */
     @FXML private MenuButton projectDropdown;
     @FXML private StackPane topBarIconColumn;
     @FXML private Button moreBtn;
     /**
-     * 表示 mainController 的字段。
+     * 主控制器实例，用于跨组件通信与状态管理。
      */
     private MainController mainController;
 
@@ -77,7 +84,7 @@ public class TopBarController {
             });
             topBarHBox.setOnMouseDragged(event -> {
                 if (topBarHBox.getScene() != null && topBarHBox.getScene().getWindow() != null) {
-                    javafx.stage.Window window = topBarHBox.getScene().getWindow();
+                    Window window = topBarHBox.getScene().getWindow();
                     // 仅当窗口未处于全屏状态时才允许拖拽，但 JavaFX 原生没有提供可靠的原生全屏检查，所以这里直接设置坐标
                     window.setX(event.getScreenX() - xOffset);
                     window.setY(event.getScreenY() - yOffset);
@@ -92,7 +99,7 @@ public class TopBarController {
             // 更多按钮使用 .icon-button (无内边距)
             // xOffset=-4 用于补偿 TooltipUtils 内部的宽度偏移
             // yOffset 用于修正 macOS 菜单栏导致 tooltip 被系统下推的问题
-            TooltipUtils.setupSidebarTooltip(moreBtn, moreBtn.getTooltip(), javafx.geometry.Pos.CENTER_LEFT, -4);
+            TooltipUtils.setupSidebarTooltip(moreBtn, moreBtn.getTooltip(), Pos.CENTER_LEFT, -4);
         }
 
         // AI 图标在左上角，Tooltip 显示在图标右侧偏上（与左侧栏资源管理器一致）
@@ -114,20 +121,20 @@ public class TopBarController {
                 }
             });
             topBarIconColumn.setOnMouseClicked(e -> {
-                if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && mainController != null) {
+                if (e.getButton() == MouseButton.PRIMARY && mainController != null) {
                     mainController.toggleAiCommandPalette();
                 }
             });
 
             Tooltip aiTooltip = new Tooltip("BoviniShell AI");
             Tooltip.install(topBarIconColumn, aiTooltip);
-            aiTooltip.setShowDelay(javafx.util.Duration.ZERO);
-            aiTooltip.setHideDelay(javafx.util.Duration.ZERO);
-            aiTooltip.setShowDuration(javafx.util.Duration.seconds(30));
+            aiTooltip.setShowDelay(Duration.ZERO);
+            aiTooltip.setHideDelay(Duration.ZERO);
+            aiTooltip.setShowDuration(Duration.seconds(30));
             // CENTER_RIGHT 定位：显示在图标右侧，垂直居中偏上
             double gap = 7;
             aiTooltip.setOnShowing(evt -> {
-                javafx.geometry.Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
+                Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
                 if (b != null) {
                     double x = b.getMaxX() + gap;
                     double y = b.getMinY() + (b.getHeight() / 2);
@@ -136,7 +143,7 @@ public class TopBarController {
                 }
             });
             aiTooltip.setOnShown(evt -> {
-                javafx.geometry.Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
+                Bounds b = topBarIconColumn.localToScreen(topBarIconColumn.getBoundsInLocal());
                 if (b != null) {
                     double x = b.getMaxX() + gap;
                     double y = b.getMinY() + (b.getHeight() / 2) - (aiTooltip.getHeight() / 2);
@@ -170,16 +177,7 @@ public class TopBarController {
             }
         });
 
-        // Debug trigger
-        Platform.runLater(() -> {
-            new Thread(() -> {
-                try { Thread.sleep(2000); } catch (Exception e) {}
-                Platform.runLater(() -> {
-                    System.out.println("===> SIMULATING SETTINGS CLICK <===");
-                    onSettingsClick();
-                });
-            }).start();
-        });
+
     }
 
 
@@ -192,7 +190,7 @@ public class TopBarController {
         String displayCurrentFolder = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : currentFolder;
         
         projectDropdown.setText(displayCurrentFolder);
-        Label badge = com.jgl.bovinishell.utils.MenuUtils.createProjectBadge(currentFolder);
+        Label badge = MenuUtils.createProjectBadge(currentFolder);
         projectDropdown.setGraphic(badge);
     }
 
@@ -204,8 +202,8 @@ public class TopBarController {
         projectDropdown.getItems().clear();
 
         // 1. 新建会话
-        Node openIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/computer.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_ACTIVE, 14.0);
-        MenuItem newSessionItem = com.jgl.bovinishell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION), openIcon, this::onNewSessionClick);
+        Node openIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/computer.svg"), AppConstants.COLOR_ACTIVE, 14.0);
+        MenuItem newSessionItem = MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION), openIcon, this::onNewSessionClick);
         newSessionItem.getStyleClass().addAll("idea-menu-item-new-session", "idea-menu-first-item");
         projectDropdown.getItems().addAll(newSessionItem);
 
@@ -233,7 +231,7 @@ public class TopBarController {
         projectDropdown.getItems().add(allProjItem);
 
         AppConfig config = AppConfigManager.loadConfig();
-        java.util.List<String> inactiveFolders = new java.util.ArrayList<>();
+        List<String> inactiveFolders = new ArrayList<>();
         for (String folder : config.getFolders()) {
             if (!activeFolders.contains(folder)) {
                 inactiveFolders.add(folder);
@@ -248,7 +246,7 @@ public class TopBarController {
 
     private MenuItem createFolderMenuItem(String folder, boolean isLast) {
         String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folder) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
-        Label badge = com.jgl.bovinishell.utils.MenuUtils.createProjectBadge(folder);
+        Label badge = MenuUtils.createProjectBadge(folder);
         Label titleLabel = new Label(displayFolder);
         titleLabel.getStyleClass().add("idea-menu-title");
 
@@ -257,7 +255,7 @@ public class TopBarController {
         projectBox.getStyleClass().add("idea-menu-box");
 
         // 使用 CustomMenuItem 并设置 hideOnClick = false 以阻止右键点击时菜单消失
-        javafx.scene.control.CustomMenuItem customMenuItem = new javafx.scene.control.CustomMenuItem(projectBox, false);
+        CustomMenuItem customMenuItem = new CustomMenuItem(projectBox, false);
         customMenuItem.getStyleClass().add("idea-menu-item");
         if (isLast) {
             customMenuItem.getStyleClass().add("idea-menu-last-item");
@@ -265,9 +263,9 @@ public class TopBarController {
         }
 
         projectBox.setOnMouseClicked(e -> {
-            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+            if (e.getButton() == MouseButton.PRIMARY) {
                 projectDropdown.setText(displayFolder);
-                Label newBadge = com.jgl.bovinishell.utils.MenuUtils.createProjectBadge(folder);
+                Label newBadge = MenuUtils.createProjectBadge(folder);
                 projectDropdown.setGraphic(newBadge);
 
                 mainController.switchFolder(folder);
@@ -275,13 +273,13 @@ public class TopBarController {
                     ShowExplorerViewEvent.ViewType.SESSIONS));
                 
                 projectDropdown.hide(); // 左键点击后手动隐藏下拉菜单
-            } else if (e.getButton() == javafx.scene.input.MouseButton.SECONDARY) {
+            } else if (e.getButton() == MouseButton.SECONDARY) {
                 ContextMenu contextMenu = new ContextMenu();
                 
                 MenuItem connectItem = new MenuItem("连接");
                 connectItem.setOnAction(connectEvent -> {
                     projectDropdown.hide();
-                    java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                    List<SessionConfig> sessions = SessionManager.loadSessions();
                     for (SessionConfig sc : sessions) {
                         if (folder.equals(sc.getFolderName())) {
                             mainController.getTerminalAreaController().openTerminalTab(sc);
@@ -296,15 +294,15 @@ public class TopBarController {
 
                     renameItem.setOnAction(renameEvent -> {
                         projectDropdown.hide(); // 弹出对话框前先隐藏菜单
-                        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(folder);
-                        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+                        TextInputDialog dialog = new TextInputDialog(folder);
+                        ThemeUtils.applyCurrentTheme(dialog);
                         dialog.setTitle("重命名文件夹");
                         dialog.setHeaderText(null);
                         dialog.setContentText("请输入新的文件夹名称：");
                         dialog.showAndWait().ifPresent(newName -> {
                             if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
                                 if (SessionManager.loadFolderNames().contains(newName)) {
-                                    com.jgl.bovinishell.config.NotificationManager.addError("重命名失败", "文件夹名称已存在");
+                                    NotificationManager.addError("重命名失败", "文件夹名称已存在");
                                     return;
                                 }
                                 SessionManager.renameFolder(folder, newName);
@@ -320,13 +318,13 @@ public class TopBarController {
                     deleteItem.setOnAction(deleteEvent -> {
                         projectDropdown.hide(); // 弹出对话框前先隐藏菜单
 
-                        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
-                        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                        ThemeUtils.applyCurrentTheme(alert);
                         alert.setTitle("删除文件夹");
                         alert.setHeaderText(null);
                         alert.setContentText("确定要删除文件夹 [" + folder + "] 吗？(会话将被移至默认文件夹)");
                         alert.showAndWait().ifPresent(response -> {
-                            if (response == javafx.scene.control.ButtonType.OK) {
+                            if (response == ButtonType.OK) {
                                 SessionManager.deleteFolder(folder);
                                 
                                 if (folder.equals(mainController.getTerminalAreaController().getCurrentFolder())) {
@@ -354,7 +352,7 @@ public class TopBarController {
      */
     @FXML
     protected void onNewSessionClick() {
-        com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent());
+        EventBusManager.post(new OpenNewSessionDialogEvent());
     }
 
     /**

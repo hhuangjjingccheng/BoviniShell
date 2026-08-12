@@ -15,13 +15,16 @@
 <?import javafx.scene.shape.SVGPath?>
 <?import javafx.scene.control.Tooltip?>
 
+<!-- AI 服务设置主容器 -->
 <VBox spacing="20.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsAiController">
     <padding>
         <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
     </padding>
 
+    <!-- 说明标签 -->
     <Label style="-fx-text-fill: #8c8c8c; -fx-wrap-text: true;" text="配置您的 AI 服务商和 API 密钥，以启用自然语言生成命令 (NL2Cmd) 和智能报错解释等 AI 功能。" />
 
+    <!-- AI 设置表单布局容器 -->
     <GridPane hgap="15.0" vgap="15.0">
         <columnConstraints>
             <ColumnConstraints minWidth="120.0" prefWidth="120.0" halignment="LEFT" />
@@ -30,7 +33,9 @@
         
         <Label text="%settings.ai.provider" GridPane.columnIndex="0" GridPane.rowIndex="0" />
         <HBox spacing="8.0" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="0">
+            <!-- 服务商选择下拉框 -->
             <ComboBox fx:id="providerComboBox" editable="true" prefWidth="250.0" styleClass="flat-combo-box" />
+            <!-- 添加新服务商按钮 -->
             <Button fx:id="addProviderBtn" styleClass="flat-button" onAction="#onAddProvider" prefWidth="28" prefHeight="28">
                 <graphic>
                     <Group scaleX="0.75" scaleY="0.75">
@@ -45,7 +50,9 @@
         
         <Label text="别名" GridPane.columnIndex="0" GridPane.rowIndex="1" />
         <HBox spacing="8.0" alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
+            <!-- 服务商别名选择下拉框 -->
             <ComboBox fx:id="aliasComboBox" editable="true" prefWidth="250.0" styleClass="flat-combo-box" />
+            <!-- 自动生成别名按钮 -->
             <Button fx:id="generateAliasBtn" styleClass="flat-button" onAction="#onGenerateAlias" prefWidth="28" prefHeight="28">
                 <graphic>
                     <Group scaleX="0.75" scaleY="0.75">
@@ -59,15 +66,20 @@
         </HBox>
         
         <Label text="%settings.ai.base_url" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+        <!-- API 基础 URL 输入框 -->
         <TextField fx:id="baseUrlField" prefWidth="400.0" promptText="https://api.openai.com/v1" GridPane.columnIndex="1" GridPane.rowIndex="2" />
         
         <Label text="%settings.ai.api_key" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+        <!-- API 密钥密码输入框 -->
         <PasswordField fx:id="apiKeyField" prefWidth="400.0" promptText="sk-..." GridPane.columnIndex="1" GridPane.rowIndex="3" />
         
         <Label text="%settings.ai.model" GridPane.columnIndex="0" GridPane.rowIndex="4" />
+        <!-- 模型名称输入框 -->
         <TextField fx:id="modelNameField" prefWidth="250.0" promptText="gpt-4o-mini" GridPane.columnIndex="1" GridPane.rowIndex="4" />
         
+        <!-- 测试连接按钮 -->
         <Button fx:id="testConnBtn" onAction="#handleTestConnection" styleClass="flat-btn, flat-btn-secondary" text="测试链接" GridPane.columnIndex="0" GridPane.rowIndex="5" />
+        <!-- 测试连接结果标签 -->
         <Label fx:id="testResultLabel" text="" style="-fx-text-fill: #3574f0;" GridPane.columnIndex="1" GridPane.rowIndex="5" />
     </GridPane>
 

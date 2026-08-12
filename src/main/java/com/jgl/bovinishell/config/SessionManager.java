@@ -30,12 +30,16 @@ public class SessionManager {
     private static final Logger log = LoggerFactory.getLogger(SessionManager.class);
     private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
 
-    // 存放会话信息的本地 JSON 配置文件名称
+    /**
+     * 存放会话信息的本地 JSON 配置文件名称。
+     */
     public static final String SESSIONS_FILE = AppConstants.APP_DATA_DIR + File.separator + "sessions.json";
 
     /**
      * 加载 SessionContainer（包含所有文件夹及子会话）。
      * 自动处理新格式对象、合并预设模板文件夹（包含空文件夹），并兼容旧格式 JSON 数组。
+     *
+     * @return 包含所有文件夹及会话配置的容器对象
      */
     public static SessionContainer loadContainer() {
         File file = new File(AppConstants.APP_DATA_DIR, "sessions.json");
@@ -95,6 +99,9 @@ public class SessionManager {
 
     /**
      * 将资源文件 /json/sessions.json 中预设的文件夹合并到容器中（包含空的文件夹）。
+     *
+     * @param container 当前的会话容器对象
+     * @return 如果发生合并且数据有变化，则返回 true；否则返回 false
      */
     private static boolean mergeTemplateFolders(SessionContainer container) {
         boolean modified = false;
@@ -131,6 +138,11 @@ public class SessionManager {
         return modified;
     }
 
+    /**
+     * 确保容器中存在默认文件夹，如果不存在则在首位添加。
+     *
+     * @param container 会话容器对象
+     */
     private static void ensureDefaultFolder(SessionContainer container) {
         boolean hasDefault = container.getFolders().stream()
                 .anyMatch(f -> AppConstants.DEFAULT_FOLDER.equals(f.getName()));
@@ -141,6 +153,9 @@ public class SessionManager {
 
     /**
      * 将旧版的扁平 SessionConfig 列表转为包含 SessionFolder 的 SessionContainer。
+     *
+     * @param legacySessions 旧版格式的会话配置列表
+     * @return 转换后的会话容器对象
      */
     private static SessionContainer convertLegacySessionsToContainer(List<SessionConfig> legacySessions) {
         Map<String, SessionFolder> map = new LinkedHashMap<>();
@@ -156,6 +171,8 @@ public class SessionManager {
 
     /**
      * 从本地文件中加载所有保存的 SSH 会话配置（平铺列表，每个配置补全其 folderName）。
+     *
+     * @return 包含所有会话配置的扁平化列表
      */
     public static List<SessionConfig> loadSessions() {
         SessionContainer container = loadContainer();
@@ -172,6 +189,8 @@ public class SessionManager {
 
     /**
      * 加载所有文件夹名称（包含无会话的空文件夹）。
+     *
+     * @return 包含所有文件夹名称的列表，保证默认文件夹位于列表第一位
      */
     public static List<String> loadFolderNames() {
         SessionContainer container = loadContainer();
@@ -189,6 +208,8 @@ public class SessionManager {
 
     /**
      * 添加新的文件夹。
+     *
+     * @param folderName 要添加的文件夹名称
      */
     public static void addFolder(String folderName) {
         if (folderName == null || folderName.trim().isEmpty()) return;
@@ -203,6 +224,9 @@ public class SessionManager {
 
     /**
      * 重命名文件夹。
+     *
+     * @param oldName 旧文件夹名称
+     * @param newName 新文件夹名称
      */
     public static void renameFolder(String oldName, String newName) {
         if (oldName == null || newName == null || newName.trim().isEmpty()) return;
@@ -221,6 +245,8 @@ public class SessionManager {
 
     /**
      * 删除文件夹并将其中会话转移至默认文件夹。
+     *
+     * @param folderName 要删除的文件夹名称
      */
     public static void deleteFolder(String folderName) {
         if (folderName == null || AppConstants.DEFAULT_FOLDER.equals(folderName)) return;
@@ -253,6 +279,8 @@ public class SessionManager {
     /**
      * 将当前的会话配置列表保存到本地 JSON 文件中（保存为 { "folders": [...] } 结构）。
      * 自动保留现有的空文件夹。
+     *
+     * @param sessions 需要保存的扁平化会话配置列表
      */
     public static void saveSessions(List<SessionConfig> sessions) {
         SessionContainer existingContainer = loadContainer();
@@ -277,6 +305,8 @@ public class SessionManager {
 
     /**
      * 保存完整的 SessionContainer 到本地 JSON 文件。
+     *
+     * @param container 需要保存的会话容器对象
      */
     public static void saveContainer(SessionContainer container) {
         LocalDataManager.saveData("sessions.json", container);

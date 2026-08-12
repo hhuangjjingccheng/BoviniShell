@@ -25,6 +25,9 @@ public class SvgUtils {
     /**
      * 解析指定资源路径下的 SVG 文件，并提取其中的矢量路径及样式信息。
      * 门面模式：代理给底层的 SvgParser
+     * 
+     * @param resourcePath SVG 文件的资源路径
+     * @return 解析后的 SVG 图标数据
      */
     public static SvgIconData parseSvg(String resourcePath) {
         return parser.parse(resourcePath);
@@ -32,6 +35,9 @@ public class SvgUtils {
 
     /**
      * 门面模式：代理给 SvgIconBuilder，使用全局默认尺寸和颜色
+     * 
+     * @param data 解析后的 SVG 图标数据
+     * @return 构建好的 JavaFX 节点
      */
     public static Node createSvgIconNode(SvgIconData data) {
         return SvgIconBuilder.from(data).build();
@@ -39,6 +45,10 @@ public class SvgUtils {
 
     /**
      * 门面模式：代理给 SvgIconBuilder，使用默认 16px 尺寸
+     * 
+     * @param data 解析后的 SVG 图标数据
+     * @param defaultColor 默认填充颜色
+     * @return 构建好的 JavaFX 节点
      */
     public static Node createSvgIconNode(SvgIconData data, String defaultColor) {
         return SvgIconBuilder.from(data).color(defaultColor).size(16.0).build();
@@ -46,6 +56,10 @@ public class SvgUtils {
 
     /**
      * 门面模式：代理给 SvgIconBuilder，使用自定义尺寸
+     * 
+     * @param data 解析后的 SVG 图标数据
+     * @param targetSize 目标尺寸大小
+     * @return 构建好的 JavaFX 节点
      */
     public static Node createSvgIconNode(SvgIconData data, double targetSize) {
         return SvgIconBuilder.from(data).size(targetSize).build();
@@ -53,6 +67,11 @@ public class SvgUtils {
 
     /**
      * 门面模式：代理给 SvgIconBuilder，全量自定义参数
+     * 
+     * @param data 解析后的 SVG 图标数据
+     * @param defaultColor 默认填充颜色
+     * @param targetSize 目标尺寸大小
+     * @return 构建好的 JavaFX 节点
      */
     public static Node createSvgIconNode(SvgIconData data, String defaultColor, double targetSize) {
         return SvgIconBuilder.from(data).color(defaultColor).size(targetSize).build();

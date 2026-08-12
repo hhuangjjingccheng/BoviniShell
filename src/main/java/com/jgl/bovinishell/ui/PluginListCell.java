@@ -16,6 +16,16 @@ import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+import javafx.application.Platform;
+import javafx.scene.control.Control;
+import javafx.scene.control.OverrunStyle;
+
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.ui.icon.SvgIconData;
 
 /**
  * 插件列表的自定义单元格渲染器。
@@ -30,15 +40,20 @@ public class PluginListCell extends ListCell<PluginItem> {
     private final Label nameLabel;
     private final Label vendorVersionLabel;
     private final CheckBox enableCheckBox;
-    private java.util.function.Consumer<PluginItem> onToggleEnable;
+    private Consumer<PluginItem> onToggleEnable;
     
     // 全局静态缓存，避免重复解析同一个 SVG 资源 (缓存数据而不是 Node，避免 JavaFX 父节点冲突)
-    private static final Map<String, com.jgl.bovinishell.ui.icon.SvgIconData> SVG_DATA_CACHE = new HashMap<>();
+    private static final Map<String, SvgIconData> SVG_DATA_CACHE = new HashMap<>();
     
     // 针对每个 PluginItem 缓存其渲染好的 Node，防止滚动时重复调用耗时的 createSvgIconNode 导致 ListView 重新 layout 产生卡顿
-    private static final Map<PluginItem, Node> ITEM_GRAPHIC_CACHE = new java.util.WeakHashMap<>();
+    private static final Map<PluginItem, Node> ITEM_GRAPHIC_CACHE = new WeakHashMap<>();
 
-    public PluginListCell(java.util.function.Consumer<PluginItem> onToggleEnable) {
+    /**
+     * 构造插件列表单元格实例。
+     *
+     * @param onToggleEnable 当启用/禁用复选框状态改变时的回调函数
+     */
+    public PluginListCell(Consumer<PluginItem> onToggleEnable) {
         super();
         this.onToggleEnable = onToggleEnable;
         
@@ -52,15 +67,16 @@ public class PluginListCell extends ListCell<PluginItem> {
         nameLabel.getStyleClass().add("plugin-list-name");
         nameLabel.setMinWidth(0);
         nameLabel.setMaxWidth(Double.MAX_VALUE);
-        nameLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        nameLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
         
         vendorVersionLabel = new Label();
         vendorVersionLabel.getStyleClass().add("plugin-list-meta");
         vendorVersionLabel.setMinWidth(0);
         vendorVersionLabel.setMaxWidth(Double.MAX_VALUE);
-        vendorVersionLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        vendorVersionLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
         
-        VBox textBox = new VBox(2, nameLabel, vendorVersionLabel);
+        HBox textBox = new HBox(10, nameLabel, vendorVersionLabel);
+        textBox.setAlignment(Pos.CENTER_LEFT);
         textBox.setMinWidth(0);
         HBox.setHgrow(textBox, Priority.ALWAYS);
         
@@ -69,7 +85,7 @@ public class PluginListCell extends ListCell<PluginItem> {
         enableCheckBox.setOnAction(e -> {
             PluginItem currentItem = getItem();
             if (currentItem != null && this.onToggleEnable != null) {
-                // Notifying controller to handle toggle logic
+                // 通知控制器处理切换逻辑
                 this.onToggleEnable.accept(currentItem);
             }
         });
@@ -81,7 +97,7 @@ public class PluginListCell extends ListCell<PluginItem> {
         listViewProperty().addListener((obs, oldList, newList) -> {
             if (newList != null) {
                 prefWidthProperty().bind(newList.widthProperty().subtract(15));
-                setMaxWidth(javafx.scene.control.Control.USE_PREF_SIZE);
+                setMaxWidth(Control.USE_PREF_SIZE);
             } else {
                 prefWidthProperty().unbind();
             }
@@ -98,7 +114,7 @@ public class PluginListCell extends ListCell<PluginItem> {
         } else {
             nameLabel.setText(item.getName());
             
-            // Format version and vendor like IDEA: "2026.1.0520  Gerry"
+            // 按照 IDEA 的风格格式化版本和供应商信息，例如："2026.1.0520  Gerry"
             String vText = "";
             if (item.getVersion() != null) vText += item.getVersion();
             if (item.getVendor() != null && !item.getVendor().isEmpty()) {
@@ -110,32 +126,32 @@ public class PluginListCell extends ListCell<PluginItem> {
             try {
                 String path = item.getIconPath();
                 if (path != null && !path.isEmpty()) {
-                    // Check if node is already fully cached for THIS specific item to avoid any JavaFX node creation during scroll
+                    // 检查当前特定的 item 是否已经完全缓存了节点，避免在滚动时创建任何 JavaFX 节点
                     if (ITEM_GRAPHIC_CACHE.containsKey(item)) {
                         iconLabel.setGraphic(ITEM_GRAPHIC_CACHE.get(item));
                     } else if (SVG_DATA_CACHE.containsKey(path)) {
-                        // Data is cached but node is not created for this item yet
-                        com.jgl.bovinishell.ui.icon.SvgIconData cachedData = SVG_DATA_CACHE.get(path);
+                        // 数据已缓存，但尚未为此 item 创建节点
+                        SvgIconData cachedData = SVG_DATA_CACHE.get(path);
                         if (cachedData != null) {
-                            Node newGraphic = SvgUtils.createSvgIconNode(cachedData, com.jgl.bovinishell.config.AppConstants.COLOR_BORDER, 24.0);
+                            Node newGraphic = SvgUtils.createSvgIconNode(cachedData, AppConstants.COLOR_BORDER, 24.0);
                             ITEM_GRAPHIC_CACHE.put(item, newGraphic);
                             iconLabel.setGraphic(newGraphic);
                         } else {
                             iconLabel.setGraphic(null);
                         }
                     } else {
-                        // Not cached, clear current graphic and load asynchronously
+                        // 未缓存，清除当前图形并异步加载
                         iconLabel.setGraphic(null);
-                        java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        CompletableFuture.runAsync(() -> {
                             try {
-                                com.jgl.bovinishell.ui.icon.SvgIconData parsedData = SvgUtils.parseSvg(path);
+                                SvgIconData parsedData = SvgUtils.parseSvg(path);
                                 SVG_DATA_CACHE.put(path, parsedData);
                                 
-                                javafx.application.Platform.runLater(() -> {
-                                    // Ensure cell is still rendering the same item
+                                Platform.runLater(() -> {
+                                    // 确保单元格仍在渲染相同的 item
                                     if (getItem() == item) {
                                         if (parsedData != null) {
-                                            Node asyncGraphic = SvgUtils.createSvgIconNode(parsedData, com.jgl.bovinishell.config.AppConstants.COLOR_BORDER, 24.0);
+                                            Node asyncGraphic = SvgUtils.createSvgIconNode(parsedData, AppConstants.COLOR_BORDER, 24.0);
                                             ITEM_GRAPHIC_CACHE.put(item, asyncGraphic);
                                             iconLabel.setGraphic(asyncGraphic);
                                         } else {
@@ -144,7 +160,7 @@ public class PluginListCell extends ListCell<PluginItem> {
                                     }
                                 });
                             } catch (Exception ex) {
-                                SVG_DATA_CACHE.put(path, null); // mark as failed
+                                SVG_DATA_CACHE.put(path, null); // 标记为失败
                                 log.warn("渲染插件图标(异步)失败: {}", path, ex);
                             }
                         });
@@ -186,6 +202,11 @@ public class PluginListCell extends ListCell<PluginItem> {
         }
     }
 
+    /**
+     * 更新单元格的选择状态。
+     *
+     * @param selected 是否被选中
+     */
     @Override
     public void updateSelected(boolean selected) {
         super.updateSelected(selected);

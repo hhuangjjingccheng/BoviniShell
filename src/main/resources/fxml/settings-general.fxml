@@ -6,13 +6,17 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.VBox?>
 
+<!-- 通用设置页面的根布局容器 -->
 <VBox prefHeight="400.0" prefWidth="500.0" spacing="15.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsGeneralController">
     <padding>
         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
     </padding>
     
+    <!-- 表单网格布局 -->
     <GridPane hgap="10.0" vgap="10.0">
+        <!-- 语言设置标签 -->
         <Label text="%index.settings.label.language" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+        <!-- 语言选择下拉框，绑定 langComboBox -->
         <ComboBox fx:id="langComboBox" prefWidth="200.0" styleClass="flat-combo-box" GridPane.columnIndex="1" GridPane.rowIndex="0" />
     </GridPane>
 </VBox>

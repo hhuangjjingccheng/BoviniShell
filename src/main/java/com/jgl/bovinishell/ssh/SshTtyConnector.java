@@ -12,6 +12,12 @@ import org.apache.sshd.client.channel.ChannelShell;
 import java.awt.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.ai.TerminalContextAnalyzer;
+import java.util.regex.Pattern;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.config.AppConstants;
 
 @SuppressWarnings("deprecation")
 /**
@@ -22,36 +28,40 @@ public class SshTtyConnector implements TtyConnector {
 
 
     /**
-     * 表示 sshService 的字段。
+     * SSH 服务对象引用，提供会话管理和通道创建能力。
      */
     private final SshService sshService;
     /**
-     * 表示 channel 的字段。
+     * SSH Shell 通道。
      */
     private ChannelShell channel;
     /**
-     * 表示 reader 的字段。
+     * 字符输入读取器，用于从 Shell 接收数据。
      */
     private InputStreamReader reader;
     /**
-     * 表示 writer 的字段。
+     * 字节输出流，用于向 Shell 发送数据。
      */
     private OutputStream writer;
     /**
-     * 表示 isConnected 的字段。
+     * 标记当前通道是否处于连接状态。
      */
     private boolean isConnected = false;
     /**
-     * 表示 name 的字段。
+     * 连接名称，通常为目标主机名或 IP。
      */
     private final String name;
     /**
-     * 表示 pendingTermSize 的字段。
+     * 待处理的终端大小配置。
      */
     private Dimension pendingTermSize;
 
     /**
-     * 构造一个新的 SshTtyConnector 实例。*/
+     * 构造一个新的 SshTtyConnector 实例。
+     *
+     * @param config 会话配置信息
+     * @param sshService SSH 服务实例
+     */
     public SshTtyConnector(SessionConfig config, SshService sshService) {
         this.sshService = sshService;
         this.name = config.getHost();
@@ -78,7 +88,7 @@ public class SshTtyConnector implements TtyConnector {
                 channel.open();
                 isConnected = true;
             } catch (Exception e) {
-                throw new com.jgl.bovinishell.exception.ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "Failed to open shell channel", e);
+                throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "Failed to open shell channel", e);
             }
         }
     }
@@ -111,7 +121,7 @@ public class SshTtyConnector implements TtyConnector {
             int len = reader.read(chars, offset, length);
             if (len > 0 && name != null) {
                 String chunk = new String(chars, offset, len);
-                com.jgl.bovinishell.ai.TerminalContextAnalyzer.getInstance().onDataReceived(name, chunk);
+                TerminalContextAnalyzer.getInstance().onDataReceived(name, chunk);
             }
             return len;
         }
@@ -129,7 +139,7 @@ public class SshTtyConnector implements TtyConnector {
         }
     }
 
-    private static final java.util.regex.Pattern ANSI_ESCAPE_PATTERN = java.util.regex.Pattern.compile("\u001b\\[[0-9;?]*[a-zA-Z~]|\u001bO[P-S]|\u001b");
+    private static final Pattern ANSI_ESCAPE_PATTERN = Pattern.compile("\u001b\\[[0-9;?]*[a-zA-Z~]|\u001bO[P-S]|\u001b");
 
     private void interceptCommand(String str) {
         if (str == null || str.isEmpty()) return;
@@ -149,16 +159,16 @@ public class SshTtyConnector implements TtyConnector {
             if (c == '\r' || c == '\n') {
                 String cmd = commandBuf.toString().trim();
                 if (!cmd.isEmpty()) {
-                    com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.event.CommandExecutedEvent(cmd));
+                    EventBusManager.post(new CommandExecutedEvent(cmd));
                 }
                 commandBuf.setLength(0);
-            } else if (c == '\b' || c == '\u007F') { // Backspace or Delete
+            } else if (c == '\b' || c == '\u007F') { // 退格或删除键
                 if (commandBuf.length() > 0) {
                     commandBuf.setLength(commandBuf.length() - 1);
                 }
-            } else if (c == '\u0003' || c == '\u0015') { // Ctrl+C or Ctrl+U
+            } else if (c == '\u0003' || c == '\u0015') { // 快捷键 Ctrl+C 或 Ctrl+U
                 commandBuf.setLength(0);
-            } else if (c == '\u0017') { // Ctrl+W
+            } else if (c == '\u0017') { // 快捷键 Ctrl+W
                 int lastSpace = commandBuf.lastIndexOf(" ");
                 if (lastSpace >= 0) {
                     commandBuf.setLength(lastSpace);
@@ -185,7 +195,7 @@ public class SshTtyConnector implements TtyConnector {
     public int waitFor() throws InterruptedException {
         // 等待进程结束。SSH 通道我们可以直接返回 0
         while (isConnected) {
-            Thread.sleep(100);
+            Thread.sleep(AppConstants.SSH_TTY_CONNECT_DELAY_MS);
         }
         return 0;
     }

@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Security;
+import com.jgl.bovinishell.config.AppConstants;
 
 /**
  * 密钥管理核心服务类。
@@ -19,7 +20,7 @@ import java.security.Security;
 public class KeyManagerService {
     
     /** 用户根目录下的 .ssh 文件夹路径，作为默认的密钥生成落地目录 */
-    private static final String SSH_DIR = com.jgl.bovinishell.config.AppConstants.SSH_CONFIG_DIR;
+    private static final String SSH_DIR = AppConstants.SSH_CONFIG_DIR;
 
     /**
      * 生成 Ed25519 类型的 SSH 密钥对。

@@ -10,41 +10,54 @@ import java.util.List;
  */
 public class CommandCategory {
     /**
-     * 表示 name 的字段。
+     * 命令分类的名称。
      */
     private String name;
     /**
-     * 表示 commands 的字段。
+     * 该分类下的命令项列表。
      */
     private List<CommandItem> commands;
 
     /**
-     * 构造一个新的 CommandCategory 实例。*/
+     * 构造一个新的 CommandCategory 实例。
+     */
     public CommandCategory() {
         this.commands = FXCollections.observableArrayList();
     }
 
     /**
-     * 构造一个新的 CommandCategory 实例。*/
+     * 构造一个新的 CommandCategory 实例。
+     *
+     * @param name 命令分类的名称
+     */
     public CommandCategory(String name) {
         this.name = name;
         this.commands = FXCollections.observableArrayList();
     }
 
     /**
-     * 获取 Name 的值。*/
+     * 获取命令分类的名称。
+     *
+     * @return 命令分类的名称
+     */
     public String getName() {
         return name;
     }
 
     /**
-     * 设置 Name 的值。*/
+     * 设置命令分类的名称。
+     *
+     * @param name 命令分类的名称
+     */
     public void setName(String name) {
         this.name = name;
     }
 
     /**
-     * 获取 Commands 的值。*/
+     * 获取该分类下的命令项列表。
+     *
+     * @return 包含命令项的可观察列表
+     */
     public ObservableList<CommandItem> getCommands() {
         if (commands == null) {
             commands = FXCollections.observableArrayList();
@@ -55,7 +68,10 @@ public class CommandCategory {
     }
 
     /**
-     * 设置 Commands 的值。*/
+     * 设置该分类下的命令项列表。
+     *
+     * @param commands 命令项列表
+     */
     public void setCommands(List<CommandItem> commands) {
         if (commands instanceof ObservableList) {
             this.commands = commands;

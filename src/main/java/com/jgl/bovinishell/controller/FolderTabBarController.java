@@ -8,7 +8,10 @@ import com.jgl.bovinishell.utils.ThemeUtils;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.beans.binding.Bindings;
+import com.jgl.bovinishell.ui.MacThemeHelper;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -106,9 +109,12 @@ public class FolderTabBarController {
     }
     
     /**
-     * 执行 closeFolder 相关的操作逻辑。*/
+     * 关闭指定文件夹，移除该文件夹下的所有终端会话并更新状态。
+     * @param folder 要关闭的文件夹名称
+     */
     private void closeFolder(String folder) {
         if (mainController.getTerminalAreaController() != null) {
+            // 关闭目标文件夹下所有的终端实例
             mainController.getTerminalAreaController().closeFolderTerminals(folder);
         }
         activeFolders.remove(folder);
@@ -139,8 +145,8 @@ public class FolderTabBarController {
                 Scene scene = new Scene(page);
                 ThemeUtils.applyCurrentTheme(scene);
                 if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
-                    boolean isDark = com.jgl.bovinishell.config.AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
-                    com.jgl.bovinishell.ui.MacThemeHelper.setAppearance(isDark);
+                    boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
+                    MacThemeHelper.setAppearance(isDark);
                 }
                 dialogStage.setScene(scene);
                 
@@ -206,7 +212,8 @@ public class FolderTabBarController {
     }
     
     /**
-     * 兼容性别名方法，等同于 setActiveFolder。
+     * 更新标签栏，兼容性别名方法，等同于 setActiveFolder。
+     * @param newCurrentFolder 新的当前文件夹名称
      */
     public void updateTabs(String newCurrentFolder) {
         setActiveFolder(newCurrentFolder);
@@ -242,7 +249,8 @@ public class FolderTabBarController {
     }
 
     /**
-     * 滚动到指定的按钮使其可见
+     * 滚动标签栏到指定的按钮使其可见。
+     * @param btn 需要滚动到可视区域的按钮对象
      */
     private void scrollToButton(ToggleButton btn) {
         Platform.runLater(() -> {
@@ -318,11 +326,11 @@ public class FolderTabBarController {
                 handleFolderClose(folder);
             });
             
-            javafx.scene.layout.Region spacer1 = new javafx.scene.layout.Region();
-            javafx.scene.layout.HBox.setHgrow(spacer1, javafx.scene.layout.Priority.ALWAYS);
+            Region spacer1 = new Region();
+            HBox.setHgrow(spacer1, Priority.ALWAYS);
             
-            javafx.scene.layout.Region spacer2 = new javafx.scene.layout.Region();
-            javafx.scene.layout.HBox.setHgrow(spacer2, javafx.scene.layout.Priority.ALWAYS);
+            Region spacer2 = new Region();
+            HBox.setHgrow(spacer2, Priority.ALWAYS);
             
             graphicBox.getChildren().addAll(closeBtn, spacer1, textBox, spacer2);
             btn.setGraphic(graphicBox);
@@ -415,13 +423,13 @@ public class FolderTabBarController {
                 Region separator = new Region();
                 separator.getStyleClass().add("folder-tab-separator");
                 // 移除外边距，使其高度与标签栏一致
-                HBox.setMargin(separator, new javafx.geometry.Insets(2, 0, 2, 0));
+                HBox.setMargin(separator, new Insets(2, 0, 2, 0));
                 
                 Node lastNode = tabContainer.getChildren().get(tabContainer.getChildren().size() - 1);
                 if (lastNode instanceof ToggleButton) {
                     ToggleButton prevBtn = (ToggleButton) lastNode;
                     separator.opacityProperty().bind(
-                        javafx.beans.binding.Bindings.when(prevBtn.selectedProperty().or(btn.selectedProperty())).then(0.0).otherwise(1.0)
+                        Bindings.when(prevBtn.selectedProperty().or(btn.selectedProperty())).then(0.0).otherwise(1.0)
                     );
                 }
                 tabContainer.getChildren().add(separator);

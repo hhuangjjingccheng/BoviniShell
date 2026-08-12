@@ -19,16 +19,17 @@ public class CloseConfirmDialogController {
     @FXML private Button exitBtn;
     
     /**
-     * 表示 dialogStage 的字段。
+     * 当前绑定的对话框窗口对象。
      */
     private Stage dialogStage;
-    /**
-     * 表示 result 的字段。
-     */
-    private String result = "CANCEL"; // 默认返回取消状态，防止意外关闭
     
     /**
-     * 表示 bundle 的字段。
+     * 用户的选择结果，默认为取消状态，以防意外关闭。
+     */
+    private String result = "CANCEL";
+    
+    /**
+     * 用于渲染文本的国际化资源包。
      */
     private ResourceBundle bundle;
     

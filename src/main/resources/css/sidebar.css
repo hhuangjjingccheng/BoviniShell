@@ -137,3 +137,122 @@
 .idea-badge-6 { -fx-background-color: -fx-color-badge-6; }
 .idea-badge-7 { -fx-background-color: -fx-color-badge-7; }
 .idea-badge-8 { -fx-background-color: -fx-color-badge-8; }
+
+/* AI 对话侧边栏环境标签 */
+.ai-env-label {
+    -fx-font-size: 10px;
+    -fx-padding: 1 5 1 5;
+    -fx-background-radius: 4;
+}
+
+.ai-env-label-connected {
+    -fx-text-fill: #3574f0;
+    -fx-background-color: #2b2d31;
+}
+
+.ai-env-label-disconnected {
+    -fx-text-fill: #737b83;
+    -fx-background-color: #2b2d31;
+}
+
+/* AI 对话错误提示卡片 */
+.ai-error-card {
+    -fx-background-color: #2b2d31;
+    -fx-background-radius: 8;
+    -fx-padding: 12;
+    -fx-border-color: #3f4147;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+}
+
+.ai-error-title {
+    -fx-text-fill: #e5c07b;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+}
+
+.ai-error-desc {
+    -fx-text-fill: #abb2bf;
+    -fx-font-size: 12px;
+}
+
+.ai-error-btn {
+    -fx-background-color: transparent !important;
+    -fx-border-color: #3574f0 !important;
+    -fx-border-radius: 4 !important;
+    -fx-text-fill: #FF0000 !important;
+    -fx-cursor: hand !important;
+    -fx-padding: 5 10 !important;
+}
+
+/* AI 聊天气泡 */
+.ai-chat-bubble-user {
+    -fx-background-color: #0000FF;
+    -fx-background-radius: 10 10 2 10;
+    -fx-padding: 8 12 8 12;
+}
+.ai-chat-text-user {
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+}
+.ai-chat-bubble-ai {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: -fx-color-border-default;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-padding: 8 12 8 12;
+}
+.ai-chat-text-ai {
+    -fx-text-fill: -fx-color-text-default;
+    -fx-font-size: 13px;
+}
+.ai-chat-name-ai {
+    -fx-text-fill: -fx-color-text-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+/* AI 对话侧边栏占位符 */
+.ai-chat-thinking {
+    -fx-text-fill: #8c8c8c;
+    -fx-font-style: italic;
+    -fx-padding: 8 12 8 12;
+}
+
+/* AI 代码块内容 */
+.ai-chat-code-block {
+    -fx-text-fill: #A6ACCD !important;
+    -fx-font-family: 'Monospaced' !important;
+    -fx-font-size: 13px !important;
+    -fx-background-color: #1a1b26 !important;
+    -fx-padding: 8 !important;
+    -fx-background-radius: 6 !important;
+}
+
+/* AI 普通文本块 */
+.ai-chat-text-block {
+    -fx-text-fill: #D4D4D4 !important;
+    -fx-font-size: 13px !important;
+}
+
+/* 发送按钮状态 */
+.ai-send-btn-stop {
+    -fx-shape: 'M8 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H8z';
+    -fx-background-color: #e06c75;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-max-width: 22px;
+    -fx-max-height: 22px;
+    -fx-cursor: hand;
+}
+
+.ai-send-btn-normal {
+    -fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06';
+    -fx-background-color: #8c8c8c;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-max-width: 22px;
+    -fx-max-height: 22px;
+    -fx-cursor: hand;
+}

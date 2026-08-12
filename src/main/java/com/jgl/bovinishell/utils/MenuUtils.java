@@ -7,6 +7,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.HBox;
 
 import java.util.List;
@@ -114,19 +115,25 @@ public class MenuUtils {
 
     /**
      * 生成并返回一个文件夹 Badge 节点
+     * 
+     * @param folderName 文件夹名称
+     * @return 包含徽标文字的 Label 节点
      */
     public static Label createProjectBadge(String folderName) {
         String displayFolder = AppConstants.DEFAULT_FOLDER.equals(folderName) ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folderName;
         String initials = generateInitials(displayFolder);
         String bgColor = getBadgeColor(displayFolder);
         Label badge = new Label(initials);
-        badge.setTextOverrun(javafx.scene.control.OverrunStyle.CLIP);
+        badge.setTextOverrun(OverrunStyle.CLIP);
         badge.getStyleClass().addAll("idea-menu-badge", bgColor);
         return badge;
     }
 
     /**
      * 提取名称中的首字母作为徽标文字。
+     * 
+     * @param name 需要提取首字母的名称
+     * @return 提取出的徽标文字
      */
     public static String generateInitials(String name) {
         if (name == null || name.isEmpty()) return "P";
@@ -146,6 +153,9 @@ public class MenuUtils {
 
     /**
      * 根据名称的哈希值分配颜色样式类。
+     * 
+     * @param name 需要分配颜色的名称
+     * @return 颜色样式类名
      */
     public static String getBadgeColor(String name) {
         String[] classes = {"idea-badge-1", "idea-badge-2", "idea-badge-3", "idea-badge-4", "idea-badge-5", "idea-badge-6", "idea-badge-7", "idea-badge-8"};

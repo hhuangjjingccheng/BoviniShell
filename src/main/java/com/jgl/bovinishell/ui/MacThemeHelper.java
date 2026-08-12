@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 
 /**
  * 通过 JNA 与 macOS 原生 API 交互的工具类。
@@ -31,6 +33,8 @@ public class MacThemeHelper {
 
     /**
      * 检测 macOS 系统当前是否处于深色 (Dark Mode) 主题。
+     *
+     * @return 如果系统处于深色模式则返回 true，否则返回 false。
      */
     public static boolean isSystemDarkMode() {
         if (!System.getProperty("os.name", "").toLowerCase().contains("mac")) {
@@ -64,7 +68,7 @@ public class MacThemeHelper {
         
         try {
             Process process = Runtime.getRuntime().exec(new String[]{"defaults", "read", "-g", "AppleInterfaceStyle"});
-            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(process.getInputStream()));
+            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
             String line = reader.readLine();
             return line != null && line.trim().equalsIgnoreCase("Dark");
         } catch (Exception ignored) {

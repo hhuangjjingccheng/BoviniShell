@@ -8,20 +8,25 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.layout.HBox?>
 
+<!-- 关于页面主容器 -->
 <VBox spacing="20" styleClass="settings-page" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.jgl.bovinishell.controller.SettingsAboutController">
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
 
+    <!-- 软件基本信息区域（名称、版本、版权） -->
     <VBox spacing="5" alignment="CENTER_LEFT">
         <Label text="BoviniShell" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
+        <!-- 软件版本号标签，后续可动态绑定真实版本 -->
         <Label fx:id="versionLabel" text="Version: 1.0.0" style="-fx-text-fill: -fx-color-text-secondary;" />
         <Label text="Copyright © 2026. All rights reserved." style="-fx-text-fill: -fx-color-text-secondary;" />
     </VBox>
 
+    <!-- 第三方开源协议信息区域 -->
     <VBox VBox.vgrow="ALWAYS" spacing="10">
         <Label text="Third-Party Open Source Licenses:" style="-fx-font-weight: bold; -fx-text-fill: -fx-color-text-primary;" />
+        <!-- 开源协议文本展示区，不可编辑 -->
         <TextArea fx:id="noticesArea" VBox.vgrow="ALWAYS" editable="false" wrapText="true" 
                   style="-fx-font-family: 'Monospaced'; -fx-font-size: 12px; -fx-background-color: transparent;" />
     </VBox>

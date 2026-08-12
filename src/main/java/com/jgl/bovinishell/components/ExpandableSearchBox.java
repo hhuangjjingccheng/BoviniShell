@@ -38,33 +38,33 @@ public class ExpandableSearchBox extends HBox {
 
     // ── 状态 ──────────────────────────────────────────────────────────────
     /**
-     * 表示 searchBtn 的字段。
+     * 搜索按钮组件。
      */
     private Button searchBtn;
     /**
-     * 表示 searchField 的字段。
+     * 搜索输入框组件。
      */
     private TextField searchField;
 
     /**
-     * 表示 onSearch 的字段。
+     * 触发搜索的回调函数。
      */
     private Consumer<String> onSearch;
     /**
-     * 表示 onCommit 的字段。
+     * 用户确认提交时的回调函数。
      */
     private Consumer<String> onCommit;
     /**
-     * 表示 onCancel 的字段。
+     * 用户取消输入时的回调函数。
      */
     private Runnable onCancel;
 
     /**
-     * 表示 promptText 的字段。
+     * 搜索框的占位符文本。
      */
     private String promptText = I18nUtils.getString(I18nKeys.SEARCH_PROMPT);
     /**
-     * 表示 alwaysExpanded 的字段。
+     * 标识搜索框是否始终处于展开状态。
      */
     private boolean alwaysExpanded = false;
 
@@ -73,16 +73,16 @@ public class ExpandableSearchBox extends HBox {
     /** 开始输入法组合时的光标偏移量。 */
     private int startPositionOfCompose = -1;
 
-    // 300 毫秒防抖动以保证响应性；如果卡住则重置为 false
     /**
-     * 表示 debounce 的字段。
+     * 300 毫秒的防抖动定时器，用于优化输入响应性能。
      */
     private final PauseTransition debounce = new PauseTransition(Duration.millis(300));
 
     // ── 构造函数 ────────────────────────────────────────────────────────
 
     /**
-     * 构造一个新的 ExpandableSearchBox 实例。*/
+     * 构造一个新的 ExpandableSearchBox 实例。
+     */
     public ExpandableSearchBox() {
         setAlignment(Pos.CENTER_RIGHT);
         debounce.setOnFinished(e -> fireSearch());
@@ -92,7 +92,8 @@ public class ExpandableSearchBox extends HBox {
     // ── 私有辅助方法 ────────────────────────────────────────────────────
 
     /**
-     * 执行 initSearchButton 相关的操作逻辑。*/
+     * 初始化搜索按钮的默认状态及样式。
+     */
     private void initSearchButton() {
         getChildren().clear();
         searchField = null;
@@ -106,7 +107,8 @@ public class ExpandableSearchBox extends HBox {
     }
 
     /**
-     * 执行 expandToTextField 相关的操作逻辑。*/
+     * 将按钮展开为文本输入框，并配置输入法兼容及快捷键处理逻辑。
+     */
     private void expandToTextField() {
         getChildren().clear();
 
@@ -211,7 +213,12 @@ public class ExpandableSearchBox extends HBox {
         }
     }
 
-    /** 寻找 {@code s} 中尾随的 ASCII（拼音）字母开始的索引。 */
+    /**
+     * 寻找 {@code s} 中尾随的 ASCII（拼音）字母开始的索引。
+     *
+     * @param s 要搜索的输入字符串
+     * @return 尾随的 ASCII 字母开始的索引
+     */
     private static int findTrailingAsciiStart(String s) {
         int i = s.length();
         while (i > 0) {
@@ -237,35 +244,57 @@ public class ExpandableSearchBox extends HBox {
 
     // ── 公开 API ─────────────────────────────────────────────────────────
 
-    /** 只要确认的搜索文本发生更改（经过 300 毫秒防抖后）即触发。 */
+    /**
+     * 只要确认的搜索文本发生更改（经过 300 毫秒防抖后）即触发回调。
+     *
+     * @param onSearch 文本改变时触发的回调函数
+     */
     public void setOnSearch(Consumer<String> onSearch) {
         this.onSearch = onSearch;
     }
 
-    /** 当用户按回车键选择顶部结果时触发。 */
+    /**
+     * 当用户按回车键确认选择结果时触发。
+     *
+     * @param onCommit 用户按回车键时触发的回调函数
+     */
     public void setOnCommit(Consumer<String> onCommit) {
         this.onCommit = onCommit;
     }
 
-    /** 当用户按 Esc 键取消时触发。 */
+    /**
+     * 当用户按 Esc 键取消搜索时触发。
+     *
+     * @param onCancel 用户取消操作时触发的回调函数
+     */
     public void setOnCancel(Runnable onCancel) {
         this.onCancel = onCancel;
     }
 
-    /** 设置在搜索框中显示的占位符文本。 */
+    /**
+     * 设置在搜索框中显示的占位符文本。
+     *
+     * @param prompt 要显示的占位符文本
+     */
     public void setPromptText(String prompt) {
         this.promptText = prompt;
         if (searchField != null) searchField.setPromptText(prompt);
     }
 
     /**
-     * 获取 PromptText 的值。*/
+     * 获取当前搜索框的占位符文本。
+     *
+     * @return 占位符文本字符串
+     */
     public String getPromptText() {
         return promptText;
     }
 
     /**
-     * 设置 AlwaysExpanded 的值。*/
+     * 设置搜索框是否始终处于展开状态。
+     *
+     * @param alwaysExpanded 若为 true，则搜索框始终展开
+     */
     public void setAlwaysExpanded(boolean alwaysExpanded) {
         this.alwaysExpanded = alwaysExpanded;
         if (alwaysExpanded) {

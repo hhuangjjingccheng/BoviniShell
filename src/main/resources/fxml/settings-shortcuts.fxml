@@ -12,12 +12,15 @@
    </padding>
    <children>
 
+      <!-- 快捷键树形表格视图，绑定shortcutsTable，用于展示和编辑快捷键 -->
       <TreeTableView fx:id="shortcutsTable" showRoot="false" styleClass="shortcuts-table" VBox.vgrow="ALWAYS">
          <columnResizePolicy>
             <TreeTableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
          </columnResizePolicy>
          <columns>
+            <!-- 动作列，绑定actionColumn -->
             <TreeTableColumn fx:id="actionColumn" minWidth="200.0" prefWidth="400.0" text="%settings.shortcuts.action" />
+            <!-- 快捷键列，绑定shortcutColumn -->
             <TreeTableColumn fx:id="shortcutColumn" minWidth="150.0" prefWidth="250.0" text="%settings.shortcuts.shortcut" />
          </columns>
       </TreeTableView>

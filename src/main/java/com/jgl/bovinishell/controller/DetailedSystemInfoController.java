@@ -12,6 +12,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.concurrent.Executors;
@@ -22,7 +25,16 @@ import java.util.regex.Pattern;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * 详细系统信息控制器类 (Detailed System Info Controller)。
+ * <p>
+ * 负责通过 SSH 连接到远程服务器，定期获取系统的详细信息（操作系统、CPU、内存、网络、磁盘），
+ * 并动态更新到 JavaFX 的界面组件上。
+ */
 public class DetailedSystemInfoController {
+
+    private static final Logger log = LoggerFactory.getLogger(DetailedSystemInfoController.class);
+
 
     private final String ip;
     private final SshService sshService;
@@ -59,8 +71,8 @@ public class DetailedSystemInfoController {
     @FXML private Label swapPercent;
     @FXML private Label swapFree;
 
-    @FXML private javafx.scene.layout.VBox netContainer;
-    @FXML private javafx.scene.layout.VBox diskContainer;
+    @FXML private VBox netContainer;
+    @FXML private VBox diskContainer;
 
     @FXML private ScrollPane osScroll;
     @FXML private GridPane osGrid;
@@ -77,6 +89,14 @@ public class DetailedSystemInfoController {
     private long[] lastCpuStats = null;
     private long lastFetchTime = 0;
 
+    /**
+     * 构造一个新的详细系统信息控制器。
+     * 加载 FXML 布局并绑定 UI 组件，同时启动定期监控。
+     *
+     * @param ip 服务器的 IP 地址
+     * @param sshService 用于执行远程命令的 SSH 服务实例
+     * @throws IOException 如果加载 FXML 布局失败
+     */
     public DetailedSystemInfoController(String ip, SshService sshService) throws IOException {
         this.ip = ip;
         this.sshService = sshService;
@@ -105,24 +125,40 @@ public class DetailedSystemInfoController {
         startMonitoring();
     }
 
+    /**
+     * 获取当前控制器的根视图节点。
+     *
+     * @return 包含系统信息的根节点 (Node)
+     */
     public Node getView() {
         return view;
     }
 
+    /**
+     * 启动系统状态监控。
+     * 启动一个单线程的定时任务，每隔 3 秒执行一次数据拉取。
+     */
     public void startMonitoring() {
         scheduler = Executors.newSingleThreadScheduledExecutor();
         scheduler.scheduleAtFixedRate(this::fetchData, 0, 3, TimeUnit.SECONDS);
     }
 
+    /**
+     * 停止系统状态监控，并关闭定时任务。
+     */
     public void stop() {
         if (scheduler != null && !scheduler.isShutdown()) {
             scheduler.shutdownNow();
         }
     }
 
+    /**
+     * 通过 SSH 执行远程命令以抓取系统状态数据，并调用解析方法更新界面。
+     */
     private void fetchData() {
         if (sshService == null || sshService.getSession() == null || sshService.getSession().isClosed()) return;
 
+        // 构建聚合命令，一次性获取所有所需信息，减少 SSH 调用开销
         String cmd = "export LC_ALL=C; echo '---OS---'; cat /etc/os-release 2>/dev/null | grep PRETTY_NAME || cat /etc/centos-release 2>/dev/null || cat /etc/redhat-release 2>/dev/null; " +
                 "echo '---SYS---'; uname -s; uname -r; uname -m; hostname; " +
                 "echo '---CPU---'; cat /proc/cpuinfo | grep -E '^(model name|cpu MHz|cache size|bogomips)' | head -n 4; nproc; " +
@@ -137,7 +173,7 @@ public class DetailedSystemInfoController {
                 parseAndUpdate(output);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to fetch detailed system info", e);
         }
     }
 
@@ -261,7 +297,7 @@ public class DetailedSystemInfoController {
                     String[] netLines = extractSection(output, "---NET---", "---DISK---").trim().split("\n");
                     netContainer.getChildren().clear();
 
-                    javafx.scene.layout.GridPane header = new javafx.scene.layout.GridPane();
+                    GridPane header = new GridPane();
                     header.setHgap(30); header.setVgap(8);
                     header.add(createGrayLabel("名称", 120), 0, 0);
                     header.add(createGrayLabel("发送总量", 100), 1, 0);
@@ -289,7 +325,7 @@ public class DetailedSystemInfoController {
                             }
                             lastNetStats.put(name, new Long[]{rx, tx});
                             
-                            javafx.scene.layout.GridPane row = new javafx.scene.layout.GridPane();
+                            GridPane row = new GridPane();
                             row.setHgap(30); row.setVgap(8);
                             row.add(createWhiteLabel(name, 120), 0, 0);
                             row.add(createWhiteLabel(formatBytes(tx), 100), 1, 0);
@@ -305,7 +341,7 @@ public class DetailedSystemInfoController {
                     String[] diskLines = extractSection(output, "---DISK---", "END_OF_STRING").trim().split("\n");
                     diskContainer.getChildren().clear();
 
-                    javafx.scene.layout.GridPane header = new javafx.scene.layout.GridPane();
+                    GridPane header = new GridPane();
                     header.setHgap(20); header.setVgap(8);
                     header.add(createGrayLabel("文件系统", 150), 0, 0);
                     header.add(createGrayLabel("名称", 120), 1, 0);
@@ -328,7 +364,7 @@ public class DetailedSystemInfoController {
                             String usePercent = p[4];
                             String mount = p[5];
                             
-                            javafx.scene.layout.GridPane row = new javafx.scene.layout.GridPane();
+                            GridPane row = new GridPane();
                             row.setHgap(20); row.setVgap(8);
                             row.add(createWhiteLabel(fs, 150), 0, 0);
                             row.add(createWhiteLabel(name, 120), 1, 0);
@@ -350,7 +386,7 @@ public class DetailedSystemInfoController {
                     }
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                log.error("Failed to parse detailed system info", e);
             }
         });
     }

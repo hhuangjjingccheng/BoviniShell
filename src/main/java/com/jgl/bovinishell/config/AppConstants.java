@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.config;
 import java.io.File;
+import java.nio.file.Paths;
 
 
 /**
@@ -68,7 +69,7 @@ public class AppConstants {
     public static final String APP_DATA_DIR = determineAppDataDir();
 
     /** SSH 配置相关 */
-    public static final String SSH_CONFIG_DIR = java.nio.file.Paths.get(System.getProperty("user.home"), ".ssh").toString();
+    public static final String SSH_CONFIG_DIR = Paths.get(System.getProperty("user.home"), ".ssh").toString();
     
     /** 插件存放目录 */
     public static final String PLUGINS_DIR = APP_DATA_DIR + File.separator + "plugins";
@@ -76,24 +77,33 @@ public class AppConstants {
     /** 设备激活接口地址 */
     public static final String API_ACTIVATION_URL = "http://47.116.42.175:9000/licenses/activate";
     
+    /** SSH Client 延迟关闭时间，避免 Windows 平台下的异常 (ms) */
+    public static final int SSH_CLIENT_CLOSE_DELAY_MS = 500;
+    
+    /** SSH 终端分配延迟等待时间 (ms) */
+    public static final int SSH_TTY_CONNECT_DELAY_MS = 100;
+    
     /**
      * 根据不同的操作系统，决定合适的数据存储目录。
      * Mac 路径: ~/Library/Application Support/BoviniShell
      * Windows/Linux 路径: ~/.bovinishell
+     * 
+     * @return 应用程序数据存储目录的路径字符串
      */
     private static String determineAppDataDir() {
         String os = System.getProperty("os.name").toLowerCase();
         String userHome = System.getProperty("user.home");
         if (os.contains("mac")) {
-            return java.nio.file.Paths.get(userHome, "Library", "Application Support", "BoviniShell").toString();
+            return Paths.get(userHome, "Library", "Application Support", "BoviniShell").toString();
         } else {
-            return java.nio.file.Paths.get(userHome, ".bovinishell").toString();
+            return Paths.get(userHome, ".bovinishell").toString();
         }
     }
     
-    // 私有化构造方法，防止被实例化
     /**
-     * 构造一个新的 AppConstants 实例。*/
+     * 构造一个新的 AppConstants 实例。
+     * 这是一个工具类，不能被实例化。
+     */
     private AppConstants() {
         throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }

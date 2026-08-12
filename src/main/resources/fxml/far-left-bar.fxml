@@ -17,7 +17,7 @@
         <Insets top="5" bottom="0"/>
     </padding>
 
-    <!-- 文件夹资源管理器开关图标 -->
+    <!-- 文件夹资源管理器开关图标 (fx:id="folderBtn" 绑定资源管理器侧边栏切换) -->
     <ToggleButton fx:id="folderBtn" styleClass="sidebar-btn far-left-btn" onAction="#showSessionExplorer">
         <tooltip>
             <Tooltip text="资源管理器" />
@@ -27,14 +27,14 @@
     <!-- 占位符，将下方的按钮推至底部 -->
     <Region VBox.vgrow="ALWAYS" />
 
-    <!-- SFTP资源管理器开关图标 -->
+    <!-- SFTP资源管理器开关图标 (fx:id="sftpBtn" 绑定SFTP界面切换) -->
     <ToggleButton fx:id="sftpBtn" styleClass="sidebar-btn far-left-btn" onAction="#showSftpExplorer">
         <tooltip>
             <Tooltip text="SFTP资源管理器" />
         </tooltip>
     </ToggleButton>
 
-    <!-- 底部：命令编辑器 -->
+    <!-- 底部：命令编辑器开关 (fx:id="scriptBtn" 绑定命令编辑面板切换) -->
     <ToggleButton fx:id="scriptBtn" styleClass="sidebar-btn far-left-btn" onAction="#toggleCommandEditor">
         <tooltip>
             <Tooltip text="命令编辑器" />

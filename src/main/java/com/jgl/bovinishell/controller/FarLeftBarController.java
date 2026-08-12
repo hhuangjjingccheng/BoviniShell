@@ -18,6 +18,17 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.Region;
 import com.jgl.bovinishell.utils.TooltipUtils;
 import javafx.geometry.Pos;
+import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
+import com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
+import javafx.application.Platform;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.stage.Stage;
 
 
 /**
@@ -25,10 +36,7 @@ import javafx.geometry.Pos;
  * 负责应用级功能切换（如会话视图、设置弹窗等）。
  */
 public class FarLeftBarController {
-    /** 绑定到国际化资源包，用于界面文字动态展示 */
-    /**
-     * 表示 mainController 的字段。
-     */
+    /** 表示 mainController 的字段，用于跨组件通讯 */
     private MainController mainController;
 
     @FXML private ToggleButton folderBtn;
@@ -37,6 +45,7 @@ public class FarLeftBarController {
 
     /**
      * 初始化控制器。
+     *
      * @param mainController 主控制器，用于跨组件通讯
      */
     public void init(MainController mainController) {
@@ -50,7 +59,7 @@ public class FarLeftBarController {
         // 文件夹图标 — 统一使用 SvgUtils 渲染，与其他图标保持一致
         if (folderBtn != null) {
             Node folderIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/folder.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+                SvgUtils.parseSvg("/icon/folder.svg"), "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
             folderBtn.setStyle(TRANSPARENT_BTN_STYLE);
             folderBtn.setGraphic(folderIcon);
             folderBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -66,24 +75,24 @@ public class FarLeftBarController {
             TooltipUtils.setupSidebarTooltip(folderBtn, folderBtn.getTooltip(), Pos.CENTER_RIGHT);
 
             ContextMenu folderContextMenu = new ContextMenu();
-            MenuItem newSessionItem = new MenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.TOPBAR_NEW_SESSION));
-            newSessionItem.setOnAction(e -> EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent()));
+            MenuItem newSessionItem = new MenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
+            newSessionItem.setOnAction(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
 
             MenuItem importItem = new MenuItem("导入会话配置...");
             importItem.setOnAction(e -> {
-                javafx.stage.Stage stage = (javafx.stage.Stage) folderBtn.getScene().getWindow();
-                com.jgl.bovinishell.config.SessionImportExportManager.importSessions(stage, () -> mainController.refreshData());
+                Stage stage = (Stage) folderBtn.getScene().getWindow();
+                SessionImportExportManager.importSessions(stage, () -> mainController.refreshData());
             });
 
             MenuItem exportItem = new MenuItem("导出会话配置...");
             exportItem.setOnAction(e -> {
-                javafx.stage.Stage stage = (javafx.stage.Stage) folderBtn.getScene().getWindow();
+                Stage stage = (Stage) folderBtn.getScene().getWindow();
                 String currentFolder = mainController.getTerminalAreaController() != null ? 
                     mainController.getTerminalAreaController().getCurrentFolder() : AppConstants.DEFAULT_FOLDER;
-                com.jgl.bovinishell.config.SessionImportExportManager.exportSessions(currentFolder, stage, () -> mainController.refreshData());
+                SessionImportExportManager.exportSessions(currentFolder, stage, () -> mainController.refreshData());
             });
 
-            folderContextMenu.getItems().addAll(newSessionItem, new javafx.scene.control.SeparatorMenuItem(), importItem, exportItem);
+            folderContextMenu.getItems().addAll(newSessionItem, new SeparatorMenuItem(), importItem, exportItem);
 
             folderBtn.setOnContextMenuRequested(e -> {
                 folderContextMenu.show(folderBtn, e.getScreenX(), e.getScreenY());
@@ -93,7 +102,7 @@ public class FarLeftBarController {
         // SFTP 图标
         if (sftpBtn != null) {
             Node sftpIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/sftp.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+                SvgUtils.parseSvg("/icon/sftp.svg"), "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
             sftpBtn.setStyle(TRANSPARENT_BTN_STYLE);
             sftpBtn.setGraphic(sftpIcon);
             sftpBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -111,7 +120,7 @@ public class FarLeftBarController {
         // 脚本图标
         if (scriptBtn != null) {
             Node scriptIcon = SvgUtils.createSvgIconNode(
-                SvgUtils.parseSvg("/icon/shell-solid.svg"), "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+                SvgUtils.parseSvg("/icon/shell-solid.svg"), "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
             scriptBtn.setStyle(TRANSPARENT_BTN_STYLE);
             scriptBtn.setGraphic(scriptIcon);
             scriptBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -127,8 +136,8 @@ public class FarLeftBarController {
         }
 
         EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent.class, e -> {
-            javafx.application.Platform.runLater(() -> {
+        EventBusManager.subscribe(ToolWindowStateChangedEvent.class, e -> {
+            Platform.runLater(() -> {
                 if ("Explorer".equals(e.getToolWindowId())) {
                     if (folderBtn != null) folderBtn.setSelected(e.isVisible());
                 } else if ("Sftp".equals(e.getToolWindowId())) {
@@ -140,11 +149,18 @@ public class FarLeftBarController {
         });
     }
 
+    /**
+     * 加载文件夹配置。
+     */
     public void loadFolders() {
     }
 
+    /**
+     * 显示会话资源管理器工具窗口。
+     */
     @FXML
     protected void showSessionExplorer() {
+        // 触发切换资源管理器窗口事件
         EventBusManager.post(new ToggleToolWindowEvent("Explorer"));
     }
 
@@ -152,12 +168,12 @@ public class FarLeftBarController {
         try {
             MainController mc = mainController != null ? mainController : AppContext.getService(MainController.class);
             if (mc != null && mc.getTerminalAreaController() != null) {
-                javafx.scene.control.TabPane tabPane = mc.getTerminalAreaController().getTerminalTabPane();
+                TabPane tabPane = mc.getTerminalAreaController().getTerminalTabPane();
                 if (tabPane != null && !tabPane.getTabs().isEmpty()) {
-                    for (javafx.scene.control.Tab tab : tabPane.getTabs()) {
+                    for (Tab tab : tabPane.getTabs()) {
                         Object sftpObj = tab.getProperties().get("sftpBrowser");
-                        if (sftpObj instanceof com.jgl.bovinishell.ssh.SftpBrowserWidget) {
-                            com.jgl.bovinishell.ssh.SftpBrowserWidget widget = (com.jgl.bovinishell.ssh.SftpBrowserWidget) sftpObj;
+                        if (sftpObj instanceof SftpBrowserWidget) {
+                            SftpBrowserWidget widget = (SftpBrowserWidget) sftpObj;
                             if (widget.getSshService() != null && widget.getSshService().isConnected()) {
                                 return true;
                             }
@@ -166,7 +182,7 @@ public class FarLeftBarController {
                 }
             }
         } catch (Exception e) {
-            // ignore
+            // 忽略异常
         }
         return false;
     }
@@ -181,27 +197,40 @@ public class FarLeftBarController {
                 }
             }
         } catch (Exception e) {
-            // ignore
+            // 忽略异常
         }
         return sftpBtn;
     }
 
+    /**
+     * 显示 SFTP 资源管理器工具窗口。
+     */
     @FXML
     protected void showSftpExplorer() {
         if (!hasActiveConnectedSession()) {
             if (sftpBtn != null) sftpBtn.setSelected(false);
             Node owner = getWelcomeCenterOwnerNode();
-            com.jgl.bovinishell.utils.ToastUtils.showToast(owner, "暂无连接的会话。", false);
+            ToastUtils.showToast(owner, "暂无连接的会话。", false);
             return;
         }
+        // 触发切换 SFTP 窗口事件
         EventBusManager.post(new ToggleToolWindowEvent("Sftp"));
     }
 
+    /**
+     * 切换命令编辑器工具窗口。
+     */
     @FXML
     protected void toggleCommandEditor() {
+        // 触发切换命令编辑器窗口事件
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
+    /**
+     * 处理显示资源管理器视图事件。
+     *
+     * @param event 显示资源管理器视图事件
+     */
     public void onShowExplorerView(ShowExplorerViewEvent event) {
         if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
             AppContext.getService(ToolWindowManager.class).showToolWindow("Explorer");

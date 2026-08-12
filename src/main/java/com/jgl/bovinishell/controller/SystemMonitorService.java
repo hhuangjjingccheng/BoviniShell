@@ -54,6 +54,12 @@ public class SystemMonitorService {
     private long lastTxBytes = -1;
     private long lastNetTime = -1;
 
+    /**
+     * 开始轮询监控系统状态。
+     * @param sshService 提供 SSH 连接的服务实例
+     * @param onDataParsed 数据解析完成后的回调
+     * @param onError 发生异常时的回调
+     */
     public void startMonitoring(SshService sshService, Consumer<SystemMonitorData> onDataParsed, Consumer<Exception> onError) {
         stopMonitoring();
         this.currentSshService = sshService;
@@ -78,6 +84,9 @@ public class SystemMonitorService {
         scheduler.scheduleAtFixedRate(this::fetchSystemInfo, 0, 3, TimeUnit.SECONDS);
     }
 
+    /**
+     * 停止监控系统状态并关闭调度器。
+     */
     public void stopMonitoring() {
         if (scheduler != null && !scheduler.isShutdown()) {
             scheduler.shutdown();
@@ -85,6 +94,9 @@ public class SystemMonitorService {
         }
     }
 
+    /**
+     * 获取系统信息，执行远程脚本并触发解析流程。
+     */
     public void fetchSystemInfo() {
         if (currentSshService == null || systemInfoScript.isEmpty()) return;
         try {

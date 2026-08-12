@@ -8,35 +8,45 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.layout.HBox?>
 
+<!-- 许可证设置页面主容器 -->
 <VBox spacing="15" styleClass="settings-page" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.jgl.bovinishell.controller.SettingsLicenseController">
     <padding>
         <Insets top="0" right="0" bottom="0" left="0"/>
     </padding>
 
+    <!-- 激活状态显示区域 -->
     <HBox spacing="10" alignment="CENTER_LEFT">
         <Label text="激活状态：" style="-fx-font-weight: bold; -fx-text-fill: -fx-color-text-secondary; -fx-font-size: 14px;" />
+        <!-- 动态显示当前激活状态的标签 -->
         <Label fx:id="statusLabel" text="未激活" style="-fx-font-size: 14px; -fx-text-fill: #e57373; -fx-font-weight: bold;" />
     </HBox>
 
+    <!-- 本机标识码显示与复制区域 -->
     <VBox spacing="5">
         <Label text="本机标识码 (Machine ID)" style="-fx-text-fill: -fx-color-text-secondary;" />
         <HBox spacing="10">
+            <!-- 显示本机标识码的不可编辑文本框 -->
             <TextField fx:id="machineIdField" HBox.hgrow="ALWAYS" editable="false" style="-fx-font-family: 'Monospaced';" />
+            <!-- 复制本机标识码按钮 -->
             <Button fx:id="copyBtn" text="复制" onAction="#onCopyMachineId" styleClass="button-primary" />
         </HBox>
     </VBox>
     
+    <!-- 激活操作区域，包含密钥输入与激活按钮 -->
     <VBox fx:id="activationBox" spacing="15" VBox.vgrow="ALWAYS">
         <Label text="请向管理员提供此标识码以获取激活密钥。" style="-fx-text-fill: -fx-color-text-secondary; -fx-font-size: 12px;" />
         
         <VBox spacing="5" VBox.vgrow="ALWAYS">
             <Label text="激活密钥 (License Key)" style="-fx-text-fill: -fx-color-text-secondary;" />
+            <!-- 激活密钥输入框 -->
             <TextField fx:id="licenseField" VBox.vgrow="ALWAYS" promptText="在此粘贴您的激活密钥 (例如: XXXX-XXXX-XXXX-XXXX)" style="-fx-font-family: 'Monospaced';" />
         </VBox>
 
         <HBox alignment="CENTER_RIGHT" spacing="10">
+            <!-- 激活结果或错误信息提示标签 -->
             <Label fx:id="msgLabel" text="" style="-fx-text-fill: #e57373;" />
+            <!-- 立即激活操作按钮 -->
             <Button fx:id="activateBtn" text="立即激活" onAction="#onActivate" styleClass="button-primary" />
         </HBox>
     </VBox>

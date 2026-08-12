@@ -12,10 +12,14 @@ import com.jgl.bovinishell.ssh.SftpBrowserWidget;
 import com.jgl.bovinishell.ui.icon.SvgIconData;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.SvgUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.MouseButton;
+import javafx.stage.Stage;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
 
@@ -44,7 +48,7 @@ public class ExplorerPanelController {
         EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
         EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
         EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
+        EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
         
         Rectangle clip = new Rectangle();
         clip.setX(1);
@@ -72,14 +76,14 @@ public class ExplorerPanelController {
         initSftpButtons();
         
         ContextMenu emptySpaceMenu = new ContextMenu();
-        MenuItem newSessionItem = new MenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.TOPBAR_NEW_SESSION));
+        MenuItem newSessionItem = new MenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
         newSessionItem.setOnAction(e -> {
-            com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent());
+            EventBusManager.post(new OpenNewSessionDialogEvent());
         });
 
         MenuItem importItem = new MenuItem("导入会话配置...");
         importItem.setOnAction(e -> {
-            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+            Stage stage = (Stage) rootPane.getScene().getWindow();
             SessionImportExportManager.importSessions(stage, () -> {
                 EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
             });
@@ -87,7 +91,7 @@ public class ExplorerPanelController {
 
         MenuItem exportItem = new MenuItem("导出会话配置...");
         exportItem.setOnAction(e -> {
-            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+            Stage stage = (Stage) rootPane.getScene().getWindow();
             String currentFolder = sessionTreeView.getRoot() != null && sessionTreeView.getRoot().getValue() != null ? 
                 sessionTreeView.getRoot().getValue().getName() : AppConstants.DEFAULT_FOLDER;
             SessionImportExportManager.exportSessions(currentFolder, stage, null);
@@ -99,7 +103,7 @@ public class ExplorerPanelController {
         // 禁用横向滚动条
         sessionTreeView.setFocusTraversable(true);
         sessionTreeView.widthProperty().addListener((obs, oldW, newW) -> {
-            javafx.scene.Node scrollBar = sessionTreeView.lookup(".scroll-bar:horizontal");
+            Node scrollBar = sessionTreeView.lookup(".scroll-bar:horizontal");
             if (scrollBar != null) {
                 scrollBar.setVisible(false);
                 scrollBar.setManaged(false);
@@ -139,7 +143,7 @@ public class ExplorerPanelController {
                 
                 // 单击文件夹卡片区域（包含文本、箭头与右侧空白），统一单次点击实现收放折叠
                 this.setOnMouseClicked(e -> {
-                    if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 1) {
+                    if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 1) {
                         TreeItem<SessionConfig> treeItem = getTreeItem();
                         if (treeItem != null && (treeItem == sessionTreeView.getRoot() || !treeItem.isLeaf())) {
                             // 若点击目标在 dNode 内部，由 TreeCellSkin 原生单次点击事件处理，防止双重切换导致抵消
@@ -173,7 +177,7 @@ public class ExplorerPanelController {
                     e.consume();
                 });
                 
-                // Context Menu setup
+                // 设置上下文菜单
                 MenuItem connectItem = new MenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_CONNECT));
                 connectItem.setOnAction(e -> {
                     SessionConfig config = getItem();
@@ -194,14 +198,14 @@ public class ExplorerPanelController {
                 renameItem.setOnAction(e -> {
                     SessionConfig config = getItem();
                     if (config != null) {
-                        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(config.getName());
-                        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+                        TextInputDialog dialog = new TextInputDialog(config.getName());
+                        ThemeUtils.applyCurrentTheme(dialog);
                         dialog.setTitle(I18nUtils.getString(I18nKeys.EXPLORER_MENU_RENAME));
                         dialog.setHeaderText(null);
                         dialog.showAndWait().ifPresent(newName -> {
                             if (!newName.trim().isEmpty() && !newName.equals(config.getName())) {
                                 config.setName(newName.trim());
-                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                List<SessionConfig> sessions = SessionManager.loadSessions();
                                 for (int i = 0; i < sessions.size(); i++) {
                                     if (sessions.get(i).getId() != null && sessions.get(i).getId().equals(config.getId())) {
                                         sessions.get(i).setName(newName.trim());
@@ -219,9 +223,9 @@ public class ExplorerPanelController {
                 moveItem.setOnAction(e -> {
                     SessionConfig config = getItem();
                     if (config != null) {
-                        java.util.List<String> folders = SessionManager.loadFolderNames();
-                        String currentFolder = config.getFolderName() != null ? config.getFolderName() : com.jgl.bovinishell.config.AppConstants.DEFAULT_FOLDER;
-                        javafx.scene.control.Dialog<String> dialog = new javafx.scene.control.Dialog<>();
+                        List<String> folders = SessionManager.loadFolderNames();
+                        String currentFolder = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
+                        Dialog<String> dialog = new Dialog<>();
                         dialog.setTitle("移动会话");
                         dialog.setHeaderText(null);
                         
@@ -232,17 +236,17 @@ public class ExplorerPanelController {
                         try {
                             dialog.getDialogPane().getStylesheets().add(getClass().getResource("/css/main.css").toExternalForm());
                         } catch (Exception ex) {
-                            // ignore
+                            // 忽略异常
                         }
 
-                        javafx.scene.control.ButtonType okButtonType = new javafx.scene.control.ButtonType("确定", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-                        dialog.getDialogPane().getButtonTypes().addAll(okButtonType, javafx.scene.control.ButtonType.CANCEL);
+                        ButtonType okButtonType = new ButtonType("确定", ButtonBar.ButtonData.OK_DONE);
+                        dialog.getDialogPane().getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
 
-                        javafx.scene.layout.HBox hbox = new javafx.scene.layout.HBox();
+                        HBox hbox = new HBox();
                         hbox.setSpacing(10);
-                        hbox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-                        javafx.scene.control.Label label = new javafx.scene.control.Label("请选择目标文件夹：");
-                        javafx.scene.control.ComboBox<String> comboBox = new javafx.scene.control.ComboBox<>();
+                        hbox.setAlignment(Pos.CENTER_LEFT);
+                        Label label = new Label("请选择目标文件夹：");
+                        ComboBox<String> comboBox = new ComboBox<>();
                         comboBox.getItems().addAll(folders);
                         comboBox.setValue(currentFolder);
                         comboBox.getStyleClass().add("flat-combo-box");
@@ -251,11 +255,11 @@ public class ExplorerPanelController {
 
                         dialog.getDialogPane().setContent(hbox);
 
-                        javafx.scene.Node okButton = dialog.getDialogPane().lookupButton(okButtonType);
+                        Node okButton = dialog.getDialogPane().lookupButton(okButtonType);
                         if (okButton != null) {
                             okButton.getStyleClass().addAll("flat-btn", "flat-btn-success");
                         }
-                        javafx.scene.Node cancelBtnNode = dialog.getDialogPane().lookupButton(javafx.scene.control.ButtonType.CANCEL);
+                        Node cancelBtnNode = dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
                         if (cancelBtnNode != null) {
                             cancelBtnNode.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
                         }
@@ -269,7 +273,7 @@ public class ExplorerPanelController {
 
                         dialog.showAndWait().ifPresent(newFolder -> {
                             if (!newFolder.equals(currentFolder)) {
-                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                List<SessionConfig> sessions = SessionManager.loadSessions();
                                 for (int i = 0; i < sessions.size(); i++) {
                                     if (sessions.get(i).getId() != null && sessions.get(i).getId().equals(config.getId())) {
                                         sessions.get(i).setFolderName(newFolder);
@@ -277,10 +281,10 @@ public class ExplorerPanelController {
                                     }
                                 }
                                 SessionManager.saveSessions(sessions);
-                                config.setFolderName(newFolder); // update current instance
+                                config.setFolderName(newFolder); // 更新当前实例
                                 
-                                com.jgl.bovinishell.core.EventBusManager.post(
-                                    new com.jgl.bovinishell.core.event.FolderSwitchedEvent(currentFolder)
+                                EventBusManager.post(
+                                    new FolderSwitchedEvent(currentFolder)
                                 );
                             }
                         });
@@ -291,7 +295,7 @@ public class ExplorerPanelController {
                 deleteItem.setOnAction(e -> {
                     SessionConfig config = getItem();
                     if (config != null) {
-                        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                         alert.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_TITLE));
                         alert.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_HEADER));
                         alert.setContentText(String.format(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_CONTENT), config.getName()));
@@ -301,16 +305,16 @@ public class ExplorerPanelController {
                         }
 
                         alert.showAndWait().ifPresent(response -> {
-                            if (response == javafx.scene.control.ButtonType.OK) {
-                                com.jgl.bovinishell.core.EventBusManager.post(
-                                    new com.jgl.bovinishell.core.event.CloseSessionTerminalsEvent(config.getName())
+                            if (response == ButtonType.OK) {
+                                EventBusManager.post(
+                                    new CloseSessionTerminalsEvent(config.getName())
                                 );
-                                java.util.List<SessionConfig> sessions = SessionManager.loadSessions();
+                                List<SessionConfig> sessions = SessionManager.loadSessions();
                                 sessions.removeIf(s -> s.getId() != null && s.getId().equals(config.getId()));
                                 SessionManager.saveSessions(sessions);
-                                com.jgl.bovinishell.core.EventBusManager.post(
-                                    new com.jgl.bovinishell.core.event.FolderSwitchedEvent(
-                                        config.getFolderName() != null ? config.getFolderName() : com.jgl.bovinishell.config.AppConstants.DEFAULT_FOLDER
+                                EventBusManager.post(
+                                    new FolderSwitchedEvent(
+                                        config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER
                                     )
                                 );
                             }
@@ -320,7 +324,7 @@ public class ExplorerPanelController {
                 
                 MenuItem itemImportItem = new MenuItem("导入会话配置...");
                 itemImportItem.setOnAction(e -> {
-                    javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                    Stage stage = (Stage) rootPane.getScene().getWindow();
                     SessionImportExportManager.importSessions(stage, () -> {
                         EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
                     });
@@ -328,13 +332,13 @@ public class ExplorerPanelController {
 
                 MenuItem itemExportItem = new MenuItem("导出会话配置...");
                 itemExportItem.setOnAction(e -> {
-                    javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                    Stage stage = (Stage) rootPane.getScene().getWindow();
                     SessionConfig config = getItem();
                     String folder = config != null && config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
                     SessionImportExportManager.exportSessions(folder, stage, null);
                 });
 
-                contextMenu.getItems().addAll(connectItem, editItem, renameItem, moveItem, new javafx.scene.control.SeparatorMenuItem(), itemImportItem, itemExportItem, new javafx.scene.control.SeparatorMenuItem(), deleteItem);
+                contextMenu.getItems().addAll(connectItem, editItem, renameItem, moveItem, new SeparatorMenuItem(), itemImportItem, itemExportItem, new SeparatorMenuItem(), deleteItem);
             }
 
             @Override
@@ -352,10 +356,10 @@ public class ExplorerPanelController {
                         nameLabel.setText(item.getName());
                         
                         // 动态更新终端图标
-                        String iconColor = com.jgl.bovinishell.config.AppConstants.THEME_DARK.equalsIgnoreCase(com.jgl.bovinishell.utils.ThemeUtils.getEffectiveTheme()) ? "#FFFFFF" : "#000000";
+                        String iconColor = AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme()) ? "#FFFFFF" : "#000000";
                         Node terminalIcon = SvgUtils.createSvgIconNode(terminalIconData, iconColor);
                         // 设置负的左边距，使其进一步向左移动，从而与右侧图标对称，减小由于展开箭头造成的缩进
-                        HBox.setMargin(terminalIcon, new javafx.geometry.Insets(0, 0, 0, -16));
+                        HBox.setMargin(terminalIcon, new Insets(0, 0, 0, -16));
                         
                         // hbox 结构：[terminalIcon, nameLabel, spacer, editBtn]
                         // 第 0 位固定为 terminalIcon
@@ -406,7 +410,7 @@ public class ExplorerPanelController {
 
                         MenuItem rootImportItem = new MenuItem("导入会话配置...");
                         rootImportItem.setOnAction(e -> {
-                            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                            Stage stage = (Stage) rootPane.getScene().getWindow();
                             SessionImportExportManager.importSessions(stage, () -> {
                                 EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
                             });
@@ -414,7 +418,7 @@ public class ExplorerPanelController {
 
                         MenuItem rootExportItem = new MenuItem("导出会话配置...");
                         rootExportItem.setOnAction(e -> {
-                            javafx.stage.Stage stage = (javafx.stage.Stage) rootPane.getScene().getWindow();
+                            Stage stage = (Stage) rootPane.getScene().getWindow();
                             String currentFolder = item.getName() != null ? item.getName() : AppConstants.DEFAULT_FOLDER;
                             SessionImportExportManager.exportSessions(currentFolder, stage, null);
                         });
@@ -463,13 +467,21 @@ public class ExplorerPanelController {
             sessionsView.setVisible(true);
             sessionsView.setManaged(true);
         }
-        EventBusManager.post(new com.jgl.bovinishell.core.event.ClearStatusBarEvent());
+        EventBusManager.post(new ClearStatusBarEvent());
     }
     
-    public void onSshSessionStatusChanged(com.jgl.bovinishell.core.event.SshSessionStatusEvent event) {
-        // Disconnection event handling
+    /**
+     * 处理 SSH 会话状态变更事件。
+     *
+     * @param event SSH 会话状态变更事件
+     */
+    public void onSshSessionStatusChanged(SshSessionStatusEvent event) {
+        // 处理断开连接事件
     }
     
+    /**
+     * 切换显示为 SFTP 视图。
+     */
     public void showSftpView() {
         if (sftpView != null) {
             sessionsView.setVisible(false);
@@ -481,6 +493,11 @@ public class ExplorerPanelController {
     
     private SftpBrowserWidget currentSftpWidget;
     
+    /**
+     * 挂载 SFTP 浏览器组件。
+     *
+     * @param sftpWidget 要挂载的 SFTP 浏览器组件
+     */
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         this.currentSftpWidget = sftpWidget;
         if (sftpContainer != null) {
@@ -493,7 +510,8 @@ public class ExplorerPanelController {
     }
     
     /**
-     * 执行 initSftpButtons 相关的操作逻辑。*/
+     * 初始化 SFTP 相关的操作按钮。
+     */
     private void initSftpButtons() {
         if (sftpRefreshBtn != null) {
             sftpRefreshBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/refresh.svg"), AppConstants.COLOR_ICON_NORMAL, 16));
@@ -515,6 +533,11 @@ public class ExplorerPanelController {
         }
     }
 
+    /**
+     * 处理显示资源管理器视图事件。
+     *
+     * @param event 显示资源管理器视图事件
+     */
     public void onShowExplorerView(ShowExplorerViewEvent event) {
         if (event.getViewType() == ShowExplorerViewEvent.ViewType.SESSIONS) {
             showSessionsView();
@@ -523,14 +546,31 @@ public class ExplorerPanelController {
         }
     }
 
+    /**
+     * 处理挂载 SFTP 浏览器组件事件。
+     *
+     * @param event 挂载 SFTP 浏览器组件事件
+     */
     public void onMountSftp(MountSftpEvent event) {
         mountSftp(event.getSftpBrowserWidget());
     }
 
+    /**
+     * 处理文件夹切换事件。
+     *
+     * @param event 文件夹切换事件
+     */
     public void onFolderSwitched(FolderSwitchedEvent event) {
         loadFolder(event.getFolderName());
     }
 
+    /**
+     * 判断目标节点是否为父节点或其子节点。
+     *
+     * @param target 目标对象
+     * @param parent 父节点
+     * @return 如果是父节点或其子节点返回 true，否则返回 false
+     */
     private static boolean isNodeOrChildOf(Object target, Node parent) {
         if (!(target instanceof Node)) return false;
         Node current = (Node) target;

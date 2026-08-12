@@ -21,15 +21,17 @@
         <Insets top="15" right="15" bottom="15" left="15"/>
     </padding>
 
-    <!-- Header: Sync status -->
+    <!-- 头部区域：同步状态 -->
     <HBox alignment="CENTER_LEFT" spacing="10">
         <Label text="%sysinfo.sync_status" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -fx-color-text-default;"/>
+        <!-- 同步状态指示灯，绑定syncStatusDot -->
         <Circle fx:id="syncStatusDot" radius="5" fill="gray"/>
     </HBox>
 
-    <!-- IP & Copy -->
+    <!-- IP地址与复制操作 -->
     <HBox alignment="CENTER_LEFT" spacing="10">
         <Label text="IP" style="-fx-font-size: 14px; -fx-text-fill: -fx-color-text-default;"/>
+        <!-- IP显示标签，绑定ipLabel -->
         <Label fx:id="ipLabel" text="-" style="-fx-font-size: 14px; -fx-text-fill: -fx-color-text-default;"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Label text="%sysinfo.copy" style="-fx-text-fill: -fx-color-text-muted; -fx-cursor: hand;" onMouseClicked="#copyIp"/>
@@ -37,23 +39,26 @@
 
     <Label text="%sysinfo.title" alignment="CENTER" onMouseClicked="#openDetailedTab" style="-fx-text-fill: white; -fx-background-color: #0000FF; -fx-padding: 5 10 5 10; -fx-font-weight: bold; -fx-background-radius: 4; -fx-cursor: hand;" maxWidth="Infinity"/>
 
-    <!-- OS, Uptime and Load -->
+    <!-- 操作系统、运行时间与负载信息 -->
     <VBox spacing="5">
         <HBox spacing="10">
             <Label text="%sysinfo.system" minWidth="35" style="-fx-text-fill: -fx-color-text-muted;"/>
+            <!-- 操作系统标签，绑定osLabel -->
             <Label fx:id="osLabel" text="-" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
         <HBox spacing="10">
             <Label text="%sysinfo.uptime" minWidth="35" style="-fx-text-fill: -fx-color-text-muted;"/>
+            <!-- 运行时间标签，绑定uptimeLabel -->
             <Label fx:id="uptimeLabel" text="-" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
         <HBox spacing="10">
             <Label text="%sysinfo.load" minWidth="35" style="-fx-text-fill: -fx-color-text-muted;"/>
+            <!-- 负载标签，绑定loadLabel -->
             <Label fx:id="loadLabel" text="-" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
     </VBox>
 
-    <!-- CPU, Mem, Swap -->
+    <!-- CPU、内存与交换空间监控 -->
     <GridPane vgap="10" hgap="10">
         <columnConstraints>
             <ColumnConstraints minWidth="35"/>
@@ -62,7 +67,9 @@
 
         <Label text="CPU" GridPane.rowIndex="0" GridPane.columnIndex="0" style="-fx-text-fill: -fx-color-text-muted;"/>
         <StackPane GridPane.rowIndex="0" GridPane.columnIndex="1">
+            <!-- CPU使用率进度条，绑定cpuProgress -->
             <ProgressBar fx:id="cpuProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
+            <!-- CPU使用百分比标签，绑定cpuPercentLabel -->
             <Label fx:id="cpuPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default; -fx-font-weight: bold;" StackPane.alignment="CENTER_LEFT">
                 <StackPane.margin>
                     <javafx.geometry.Insets left="8"/>
@@ -72,12 +79,15 @@
 
         <Label text="%sysinfo.memory" GridPane.rowIndex="1" GridPane.columnIndex="0" style="-fx-text-fill: -fx-color-text-muted;"/>
         <StackPane GridPane.rowIndex="1" GridPane.columnIndex="1">
+            <!-- 内存使用率进度条，绑定memProgress -->
             <ProgressBar fx:id="memProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
+            <!-- 内存使用百分比标签，绑定memPercentLabel -->
             <Label fx:id="memPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default; -fx-font-weight: bold;" StackPane.alignment="CENTER_LEFT">
                 <StackPane.margin>
                     <javafx.geometry.Insets left="8"/>
                 </StackPane.margin>
             </Label>
+            <!-- 内存使用量标签，绑定memUsageLabel -->
             <Label fx:id="memUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default;" StackPane.alignment="CENTER_RIGHT">
                 <StackPane.margin>
                     <javafx.geometry.Insets right="8"/>
@@ -87,12 +97,15 @@
 
         <Label text="%sysinfo.swap" GridPane.rowIndex="2" GridPane.columnIndex="0" style="-fx-text-fill: -fx-color-text-muted;"/>
         <StackPane GridPane.rowIndex="2" GridPane.columnIndex="1">
+            <!-- 交换空间使用率进度条，绑定swapProgress -->
             <ProgressBar fx:id="swapProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
+            <!-- 交换空间使用百分比标签，绑定swapPercentLabel -->
             <Label fx:id="swapPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default; -fx-font-weight: bold;" StackPane.alignment="CENTER_LEFT">
                 <StackPane.margin>
                     <javafx.geometry.Insets left="8"/>
                 </StackPane.margin>
             </Label>
+            <!-- 交换空间使用量标签，绑定swapUsageLabel -->
             <Label fx:id="swapUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default;" StackPane.alignment="CENTER_RIGHT">
                 <StackPane.margin>
                     <javafx.geometry.Insets right="8"/>
@@ -102,12 +115,15 @@
 
         <Label text="%sysinfo.disk" GridPane.rowIndex="3" GridPane.columnIndex="0" style="-fx-text-fill: -fx-color-text-muted;"/>
         <StackPane GridPane.rowIndex="3" GridPane.columnIndex="1">
+            <!-- 磁盘使用率进度条，绑定diskProgress -->
             <ProgressBar fx:id="diskProgress" progress="0" prefWidth="200" maxWidth="Infinity" styleClass="system-progress-bar"/>
+            <!-- 磁盘使用百分比标签，绑定diskPercentLabel -->
             <Label fx:id="diskPercentLabel" text="0%" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default; -fx-font-weight: bold;" StackPane.alignment="CENTER_LEFT">
                 <StackPane.margin>
                     <javafx.geometry.Insets left="8"/>
                 </StackPane.margin>
             </Label>
+            <!-- 磁盘使用量标签，绑定diskUsageLabel -->
             <Label fx:id="diskUsageLabel" text="0/0" style="-fx-font-size: 11px; -fx-text-fill: -fx-color-text-default;" StackPane.alignment="CENTER_RIGHT">
                 <StackPane.margin>
                     <javafx.geometry.Insets right="8"/>
@@ -116,23 +132,28 @@
         </StackPane>
     </GridPane>
 
-    <!-- Disk & Filesystem -->
+    <!-- 磁盘与文件系统监控区 -->
+    <!-- 磁盘列表滚动区域，绑定diskScroll -->
     <ScrollPane fx:id="diskScroll" prefHeight="200" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: #3a3a3a; -fx-border-radius: 4; -fx-background-radius: 4;">
+        <!-- 磁盘列表容器，绑定diskContainer -->
         <VBox fx:id="diskContainer" spacing="8" style="-fx-padding: 10;" />
     </ScrollPane>
 
 
-    <!-- Network -->
+    <!-- 网络监控区 -->
     <VBox spacing="5" style="-fx-font-family: monospace;">
         <HBox spacing="10">
             <Label text="%sysinfo.up" style="-fx-text-fill: #FF0000; -fx-font-weight: bold;"/>
+            <!-- 上传速度标签，绑定uploadSpeedLabel -->
             <Label fx:id="uploadSpeedLabel" text="0 B/s" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
         <HBox spacing="10">
             <Label text="%sysinfo.down" style="-fx-text-fill: -fx-color-badge-1; -fx-font-weight: bold;"/>
+            <!-- 下载速度标签，绑定downloadSpeedLabel -->
             <Label fx:id="downloadSpeedLabel" text="0 B/s" style="-fx-text-fill: -fx-color-text-default;"/>
         </HBox>
         <HBox spacing="10" alignment="CENTER_LEFT">
+            <!-- Ping延迟标签，绑定pingLabel -->
             <Label fx:id="pingLabel" text="0ms" style="-fx-text-fill: #0000FF; -fx-font-size: 14px;"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label text="%sysinfo.localhost" style="-fx-text-fill: #0000FF; -fx-font-size: 14px;"/>

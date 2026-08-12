@@ -16,6 +16,18 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.control.Button;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
+import javafx.util.Duration;
+import java.net.ConnectException;
+import java.util.ArrayList;
+import java.util.List;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.core.event.ActiveSessionChangedEvent;
+import com.jgl.bovinishell.core.event.TerminalErrorDetectedEvent;
+import com.jgl.bovinishell.ssh.JediTerminalWidget;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,30 +48,25 @@ public class AiChatSidebarController {
     @FXML private Label currentEnvLabel;
     @FXML private javafx.scene.layout.Region extractIconBtn;
     
-    private com.jgl.bovinishell.ssh.JediTerminalWidget currentTerminalWidget;
+    private JediTerminalWidget currentTerminalWidget;
     private boolean isGenerating = false;
 
     private LLMClient llmClient;
     /** 保存多轮对话的消息历史（role + content），用于 system prompt 拼接 */
-    private final java.util.List<String[]> conversationHistory = new java.util.ArrayList<>();
+    private final List<String[]> conversationHistory = new ArrayList<>();
 
-    // ── 样式常量 ─────────────────────────────────────────────────────────────
-    /** 用户气泡：蓝色背景（对应品牌色），与现有通知/系统信息面板的蓝色按钮一致 */
-    private static final String USER_BUBBLE_STYLE =
-            "-fx-background-color: #0000FF; -fx-background-radius: 10 10 2 10; " +
-            "-fx-padding: 8 12 8 12;";
-    private static final String USER_TEXT_STYLE =
-            "-fx-text-fill: white; -fx-font-size: 13px; -fx-wrap-text: true;";
-    /** AI 气泡：使用 notification-item 卡片背景色（透明 + 边框），融入纯黑卡片风格 */
-    private static final String AI_BUBBLE_STYLE =
-            "-fx-background-color: transparent; -fx-background-radius: 6; " +
-            "-fx-border-color: -fx-color-border-default; " +
-            "-fx-border-radius: 6; -fx-border-width: 1; -fx-padding: 8 12 8 12;";
-    private static final String AI_TEXT_STYLE =
-            "-fx-text-fill: -fx-color-text-default; -fx-font-size: 13px; -fx-wrap-text: true;";
-    private static final String AI_NAME_STYLE =
-            "-fx-text-fill: -fx-color-text-muted; -fx-font-size: 11px; -fx-font-weight: bold;";
+    /** 用户气泡样式类名 */
+    private static final String USER_BUBBLE_STYLE_CLASS = "ai-chat-bubble-user";
+    private static final String USER_TEXT_STYLE_CLASS = "ai-chat-text-user";
+    
+    /** AI 气泡样式类名 */
+    private static final String AI_BUBBLE_STYLE_CLASS = "ai-chat-bubble-ai";
+    private static final String AI_TEXT_STYLE_CLASS = "ai-chat-text-ai";
+    private static final String AI_NAME_STYLE_CLASS = "ai-chat-name-ai";
 
+    /**
+     * 初始化控制器，绑定事件并设置初始状态。
+     */
     @FXML
     public void initialize() {
         llmClient = new DefaultLLMClient();
@@ -68,8 +75,8 @@ public class AiChatSidebarController {
         EventBusManager.subscribe(AiExplainEvent.class, this::onExplainRequest);
         
         // 监听终端 Session 切换事件
-        com.jgl.bovinishell.core.EventBusManager.subscribe(com.jgl.bovinishell.core.event.ActiveSessionChangedEvent.class, this::onActiveSessionChanged);
-        com.jgl.bovinishell.core.EventBusManager.subscribe(com.jgl.bovinishell.core.event.TerminalErrorDetectedEvent.class, this::onTerminalErrorDetected);
+        EventBusManager.subscribe(ActiveSessionChangedEvent.class, this::onActiveSessionChanged);
+        EventBusManager.subscribe(TerminalErrorDetectedEvent.class, this::onTerminalErrorDetected);
 
         // Enter 发送，Shift+Enter 换行
         inputArea.setOnKeyPressed(event -> {
@@ -86,14 +93,14 @@ public class AiChatSidebarController {
         }
 
         // 初始化时获取当前已有的激活终端（如果有）
-        javafx.application.Platform.runLater(() -> {
+        Platform.runLater(() -> {
             try {
-                com.jgl.bovinishell.controller.MainController mainController = com.jgl.bovinishell.controller.MainController.getInstance();
+                MainController mainController = MainController.getInstance();
                 if (mainController != null && mainController.getTerminalAreaController() != null) {
-                    com.jgl.bovinishell.ssh.JediTerminalWidget widget = mainController.getTerminalAreaController().getActiveTerminalWidget();
+                    JediTerminalWidget widget = mainController.getTerminalAreaController().getActiveTerminalWidget();
                     if (widget != null) {
                         String ip = widget.getSessionConfig() != null ? widget.getSessionConfig().getHost() : null;
-                        onActiveSessionChanged(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(ip, widget));
+                        onActiveSessionChanged(new ActiveSessionChangedEvent(ip, widget));
                     }
                 }
             } catch (Exception e) {
@@ -102,26 +109,36 @@ public class AiChatSidebarController {
         });
     }
     
-    private void onActiveSessionChanged(com.jgl.bovinishell.core.event.ActiveSessionChangedEvent event) {
-        javafx.application.Platform.runLater(() -> {
+    /**
+     * 处理激活会话变更事件。
+     *
+     * @param event 激活会话变更事件
+     */
+    private void onActiveSessionChanged(ActiveSessionChangedEvent event) {
+        Platform.runLater(() -> {
             this.currentTerminalWidget = event.getTerminalWidget();
             if (currentEnvLabel != null) {
                 if (event.getIp() != null) {
                     currentEnvLabel.setText(event.getIp());
                     currentEnvLabel.setTooltip(createFastTooltip(event.getIp()));
-                    currentEnvLabel.setStyle("-fx-text-fill: #3574f0; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;");
+                    currentEnvLabel.getStyleClass().setAll("ai-env-label", "ai-env-label-connected");
                 } else {
                     currentEnvLabel.setText("无连接");
                     currentEnvLabel.setTooltip(createFastTooltip("无连接"));
-                    currentEnvLabel.setStyle("-fx-text-fill: #737b83; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;");
+                    currentEnvLabel.getStyleClass().setAll("ai-env-label", "ai-env-label-disconnected");
                 }
             }
         });
     }
 
-    private void onTerminalErrorDetected(com.jgl.bovinishell.core.event.TerminalErrorDetectedEvent event) {
-        javafx.application.Platform.runLater(() -> {
-            // Only show prompt if the active terminal matches the error IP
+    /**
+     * 处理终端错误检测事件。
+     *
+     * @param event 终端错误检测事件
+     */
+    private void onTerminalErrorDetected(TerminalErrorDetectedEvent event) {
+        Platform.runLater(() -> {
+            // 只有当活动终端与报错 IP 匹配时才显示提示
             if (currentTerminalWidget != null && currentTerminalWidget.getSessionConfig() != null) {
                 if (event.getIp().equals(currentTerminalWidget.getSessionConfig().getHost())) {
                     showErrorPromptCard(event.getErrorSummary(), event.getErrorContext());
@@ -130,47 +147,56 @@ public class AiChatSidebarController {
         });
     }
 
+    /**
+     * 显示错误提示卡片。
+     *
+     * @param summary 错误摘要
+     * @param contextText 错误上下文文本
+     */
     private void showErrorPromptCard(String summary, String contextText) {
-        javafx.scene.layout.VBox card = new javafx.scene.layout.VBox(8);
-        card.setStyle("-fx-background-color: #2b2d31; -fx-background-radius: 8; -fx-padding: 12; -fx-border-color: #3f4147; -fx-border-radius: 8; -fx-border-width: 1;");
+        VBox card = new VBox(8);
+        card.getStyleClass().add("ai-error-card");
         
-        javafx.scene.control.Label title = new javafx.scene.control.Label("💡 发现终端异常");
-        title.setStyle("-fx-text-fill: #e5c07b; -fx-font-weight: bold; -fx-font-size: 13px;");
+        Label title = new Label("💡 发现终端异常");
+        title.getStyleClass().add("ai-error-title");
         
-        javafx.scene.control.Label desc = new javafx.scene.control.Label(summary);
-        desc.setStyle("-fx-text-fill: #abb2bf; -fx-font-size: 12px;");
+        Label desc = new Label(summary);
+        desc.getStyleClass().add("ai-error-desc");
         desc.setWrapText(true);
         
-        javafx.scene.control.Button analyzeBtn = new javafx.scene.control.Button("分析并解决");
-        analyzeBtn.setStyle("-fx-background-color: transparent !important; -fx-border-color: #3574f0 !important; -fx-border-radius: 4 !important; -fx-text-fill: #FF0000 !important; -fx-cursor: hand !important; -fx-background-radius: 4 !important; -fx-padding: 5 10 !important;");
+        Button analyzeBtn = new Button("分析并解决");
+        analyzeBtn.getStyleClass().add("ai-error-btn");
         analyzeBtn.setOnAction(e -> {
             messageContainer.getChildren().remove(card.getParent());
             String prompt = "终端出现异常，请帮我分析原因并提供解决建议。\n\n异常上下文：\n" + contextText;
             sendMessage(prompt);
         });
         
-        javafx.scene.layout.HBox btnContainer = new javafx.scene.layout.HBox(analyzeBtn);
-        btnContainer.setAlignment(javafx.geometry.Pos.CENTER);
+        HBox btnContainer = new HBox(analyzeBtn);
+        btnContainer.setAlignment(Pos.CENTER);
         
         card.getChildren().addAll(title, desc, btnContainer);
         
-        javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(card);
-        row.setAlignment(javafx.geometry.Pos.CENTER);
+        HBox row = new HBox(card);
+        row.setAlignment(Pos.CENTER);
         row.setMaxWidth(Double.MAX_VALUE);
         
         messageContainer.getChildren().add(row);
         scrollToBottom();
     }
 
+    /**
+     * 提取当前终端的上下文内容。
+     */
     @FXML
     private void onExtractTerminalContext() {
         if (currentTerminalWidget == null) {
-            com.jgl.bovinishell.controller.MainController mainController = com.jgl.bovinishell.controller.MainController.getInstance();
+            MainController mainController = MainController.getInstance();
             if (mainController != null && mainController.getTerminalAreaController() != null) {
                 currentTerminalWidget = mainController.getTerminalAreaController().getActiveTerminalWidget();
                 if (currentTerminalWidget != null) {
                     String ip = currentTerminalWidget.getSessionConfig() != null ? currentTerminalWidget.getSessionConfig().getHost() : null;
-                    onActiveSessionChanged(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(ip, currentTerminalWidget));
+                    onActiveSessionChanged(new ActiveSessionChangedEvent(ip, currentTerminalWidget));
                 }
             }
         }
@@ -201,7 +227,7 @@ public class AiChatSidebarController {
     }
 
     /**
-     * 外部调用：当面板显示时，自动将焦点置于输入框
+     * 外部调用：当面板显示时，自动将焦点置于输入框。
      */
     public void focusInput() {
         Platform.runLater(() -> inputArea.requestFocus());
@@ -209,20 +235,24 @@ public class AiChatSidebarController {
 
     // ── 事件处理 ──────────────────────────────────────────────────────────────
 
-
-
+    /**
+     * 处理点击发送图标事件。
+     */
     @FXML
     public void onSendIconClicked() {
         if (isGenerating) {
-            // Cancel generation logic could go here if supported
-            // For now, it just shows stop icon during generation.
-            // If user clicks stop, we might just clear input area or log it.
+            // 如果支持，这里可以放置取消生成的逻辑
+            // 目前，它只是在生成期间显示停止图标。
+            // 如果用户点击停止，我们可能只是清除输入区域或记录它。
             log.info("Cancel generation clicked (not fully implemented in client)");
         } else {
             onSendMessage();
         }
     }
 
+    /**
+     * 处理发送消息事件。
+     */
     @FXML
     public void onSendMessage() {
         if (isGenerating) return;
@@ -232,6 +262,9 @@ public class AiChatSidebarController {
         sendMessage(text);
     }
 
+    /**
+     * 处理清空聊天记录事件。
+     */
     @FXML
     public void onClearChat() {
         conversationHistory.clear();
@@ -274,9 +307,10 @@ public class AiChatSidebarController {
         VBox aiBubble = createAiBubble();
         
         // 插入占位符
-        Label thinkingPlaceholder = new Label("AI 正在思考...");
-        thinkingPlaceholder.setStyle("-fx-text-fill: #8c8c8c; -fx-font-style: italic; -fx-padding: 8 12 8 12;");
-        aiBubble.getChildren().add(thinkingPlaceholder);
+        Label thinkingPlaceholder = new Label("思考中...");
+        thinkingPlaceholder.getStyleClass().add("ai-chat-thinking");
+        VBox placeholderBox = new VBox(thinkingPlaceholder);
+        aiBubble.getChildren().add(placeholderBox);
         
         HBox aiRow = createAiRow(aiBubble);
         Platform.runLater(() -> messageContainer.getChildren().add(aiRow));
@@ -286,8 +320,8 @@ public class AiChatSidebarController {
 
         llmClient.streamChat(fullPrompt,
                 chunk -> Platform.runLater(() -> {
-                    if (aiBubble.getChildren().contains(thinkingPlaceholder)) {
-                        aiBubble.getChildren().remove(thinkingPlaceholder);
+                    if (aiBubble.getChildren().contains(placeholderBox)) {
+                        aiBubble.getChildren().remove(placeholderBox);
                     }
                     aiReply.append(chunk);
                     String textToRender = aiReply.toString().replaceAll("^\\s+", "");
@@ -296,13 +330,13 @@ public class AiChatSidebarController {
                 }),
                 error -> Platform.runLater(() -> {
                     setThinking(false);
-                    if (aiBubble.getChildren().contains(thinkingPlaceholder)) {
-                        aiBubble.getChildren().remove(thinkingPlaceholder);
+                    if (aiBubble.getChildren().contains(placeholderBox)) {
+                        aiBubble.getChildren().remove(placeholderBox);
                     }
                     String errText = "⚠️ 请求失败：" + error.getMessage();
                     Throwable cause = error.getCause();
-                    if (cause instanceof java.net.ConnectException || error.getMessage().contains("ConnectException")) {
-                        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+                    if (cause instanceof ConnectException || error.getMessage().contains("ConnectException")) {
+                        AppConfig config = AppConfigManager.loadConfig();
                         if (config.getAi_config().getProxy().isEnabled()) {
                             errText = "⚠️ 网络连接失败：无法连接到代理服务器 " + config.getAi_config().getProxy().getHost() + ":" + config.getAi_config().getProxy().getPort() + "。请检查代理工具是否已开启并监听该端口，或者在「AI 设置」中关闭代理。";
                         } else {
@@ -318,8 +352,8 @@ public class AiChatSidebarController {
                 }),
                 () -> Platform.runLater(() -> {
                     setThinking(false);
-                    if (aiBubble.getChildren().contains(thinkingPlaceholder)) {
-                        aiBubble.getChildren().remove(thinkingPlaceholder);
+                    if (aiBubble.getChildren().contains(placeholderBox)) {
+                        aiBubble.getChildren().remove(placeholderBox);
                     }
                     // 将 AI 回复加入历史
                     String textToRender = aiReply.toString().replaceAll("^\\s+", "");
@@ -358,12 +392,12 @@ public class AiChatSidebarController {
 
     private void appendUserBubble(String text) {
         Label textLabel = new Label(text);
-        textLabel.setStyle(USER_TEXT_STYLE);
+        textLabel.getStyleClass().add(USER_TEXT_STYLE_CLASS);
         textLabel.setWrapText(true);
         textLabel.setMaxWidth(Double.MAX_VALUE);
 
         VBox bubble = new VBox(textLabel);
-        bubble.setStyle(USER_BUBBLE_STYLE);
+        bubble.getStyleClass().add(USER_BUBBLE_STYLE_CLASS);
         // 让气泡最大宽度随侧边栏宽度动态变化，减去两侧留白和滚动条等安全边距 (约 45px)
         bubble.maxWidthProperty().bind(messageContainer.widthProperty().subtract(45));
 
@@ -382,21 +416,21 @@ public class AiChatSidebarController {
 
     private VBox createAiBubble() {
         VBox bubble = new VBox(2.0);
-        bubble.setStyle(AI_BUBBLE_STYLE);
+        bubble.getStyleClass().add(AI_BUBBLE_STYLE_CLASS);
         return bubble;
     }
 
     private void updateMarkdownView(VBox container, String markdown) {
-        java.util.List<Block> blocks = parseMarkdown(markdown);
+        List<Block> blocks = parseMarkdown(markdown);
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
             if (i < container.getChildren().size()) {
-                javafx.scene.control.TextArea area = (javafx.scene.control.TextArea) container.getChildren().get(i);
+                TextArea area = (TextArea) container.getChildren().get(i);
                 if (!area.getText().equals(b.text)) {
                     area.setText(b.text);
                 }
             } else {
-                javafx.scene.control.TextArea area = createSelectableTextArea(b.isCode, b.language);
+                TextArea area = createSelectableTextArea(b.isCode, b.language);
                 area.setText(b.text);
                 container.getChildren().add(area);
             }
@@ -417,8 +451,8 @@ public class AiChatSidebarController {
         }
     }
 
-    private java.util.List<Block> parseMarkdown(String markdown) {
-        java.util.List<Block> blocks = new java.util.ArrayList<>();
+    private List<Block> parseMarkdown(String markdown) {
+        List<Block> blocks = new ArrayList<>();
         String[] parts = markdown.split("```", -1);
         for (int i = 0; i < parts.length; i++) {
             boolean isCode = (i % 2 != 0);
@@ -439,21 +473,19 @@ public class AiChatSidebarController {
         return blocks;
     }
 
-    private javafx.scene.control.TextArea createSelectableTextArea(boolean isCode, String language) {
-        javafx.scene.control.TextArea area = new javafx.scene.control.TextArea();
+    private TextArea createSelectableTextArea(boolean isCode, String language) {
+        TextArea area = new TextArea();
         area.setEditable(false);
         area.setWrapText(!isCode);
         area.getStyleClass().add("notification-selectable-textarea");
-        // Ensure TextArea can shrink horizontally without overflowing its parent
+        // 确保 TextArea 可以水平收缩而不会溢出其父容器
         area.setMinWidth(10);
         area.setPrefColumnCount(1);
         
-        String baseStyle = "-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;";
-        
         if (isCode) {
-            area.setStyle(baseStyle + "-fx-text-fill: #A6ACCD !important; -fx-font-family: 'Monospaced' !important; -fx-font-size: 13px !important; -fx-background-color: #1a1b26 !important; -fx-padding: 8 !important; -fx-background-radius: 6 !important;");
+            area.getStyleClass().add("ai-chat-code-block");
         } else {
-            area.setStyle(baseStyle + "-fx-text-fill: #D4D4D4 !important; -fx-font-size: 13px !important;");
+            area.getStyleClass().add("ai-chat-text-block");
         }
 
         area.widthProperty().addListener((obs, oldW, newW) -> {
@@ -473,19 +505,19 @@ public class AiChatSidebarController {
         return area;
     }
 
-    private void adjustSize(javafx.scene.control.TextArea area, boolean isCode, double width) {
-        javafx.scene.text.Text helper = new javafx.scene.text.Text(area.getText());
-        helper.setFont(area.getFont() != null ? area.getFont() : javafx.scene.text.Font.font(13));
+    private void adjustSize(TextArea area, boolean isCode, double width) {
+        Text helper = new Text(area.getText());
+        helper.setFont(area.getFont() != null ? area.getFont() : Font.font(13));
         
-        // 1. Calculate and set prefWidth based on unbounded text
+        // 1. 基于无限制的文本计算并设置首选宽度
         helper.setWrappingWidth(0);
         double unboundedWidth = helper.getLayoutBounds().getWidth();
         double paddingX = isCode ? 20.0 : 10.0;
-        double desiredWidth = unboundedWidth + paddingX + 5.0; // slight buffer
+        double desiredWidth = unboundedWidth + paddingX + 5.0; // 轻微缓冲
         area.setPrefWidth(desiredWidth);
         
-        // 2. Calculate and set prefHeight based on ACTUAL current width (or desired if 0)
-        // Subtract a safety margin (e.g. 15px) for internal padding/scrollbars so helper calculates a taller height, preventing auto-scrolling
+        // 2. 基于实际当前宽度（或所需的宽度如果为 0）计算并设置首选高度
+        // 减去安全边距（例如 15px）用于内部内边距/滚动条，以便助手计算出更高的高度，防止自动滚动
         double wrapWidth = (width > 0 ? width : desiredWidth) - 15.0;
         if (wrapWidth < 10) wrapWidth = 10;
         if (area.isWrapText()) {
@@ -507,7 +539,7 @@ public class AiChatSidebarController {
 
     private HBox createAiRow(Node bubble) {
         Label nameLabel = new Label("✦ AI 助手");
-        nameLabel.setStyle(AI_NAME_STYLE);
+        nameLabel.getStyleClass().add(AI_NAME_STYLE_CLASS);
 
         VBox col = new VBox(2.0, nameLabel, bubble);
         // 让 col 的宽度由其内容决定（shrink-wrap），但限制最大宽度
@@ -528,11 +560,11 @@ public class AiChatSidebarController {
         
         if (sendIconBtn != null) {
             if (thinking) {
-                // Soft red rounded square stop icon
-                sendIconBtn.setStyle("-fx-shape: 'M8 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H8z'; -fx-background-color: #e06c75; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");
+                // 柔和的红色圆角矩形停止图标
+                sendIconBtn.getStyleClass().setAll("ai-send-btn-stop");
             } else {
-                // Grey arrow icon
-                sendIconBtn.setStyle("-fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06'; -fx-background-color: #8c8c8c; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;");
+                // 灰色箭头图标
+                sendIconBtn.getStyleClass().setAll("ai-send-btn-normal");
             }
         }
     }
@@ -545,7 +577,9 @@ public class AiChatSidebarController {
     // ── 外部调用接口 ──────────────────────────────────────────────────────────
 
     /**
-     * 外部调用：向侧边栏发送一段文本（例如终端选中的报错内容）并触发解释。
+     * 向侧边栏发送一段文本（例如终端选中的报错内容）并触发解释。
+     *
+     * @param text 终端输出或报错内容
      */
     public void explainText(String text) {
         if (text == null || text.trim().isEmpty()) return;
@@ -555,7 +589,7 @@ public class AiChatSidebarController {
 
     private Tooltip createFastTooltip(String text) {
         Tooltip tooltip = new Tooltip(text);
-        tooltip.setShowDelay(javafx.util.Duration.millis(200));
+        tooltip.setShowDelay(Duration.millis(200));
         return tooltip;
     }
 }

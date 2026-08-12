@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.security.KeyPair;
+import java.io.File;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import java.time.Duration;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -37,9 +39,13 @@ import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 public class SshService {
     private static final Logger log = LoggerFactory.getLogger(SshService.class);
 
-    /** 底层 SSH 引擎实例 */
+    /**
+     * 底层 SSH 引擎实例，负责网络层通信。
+     */
     private SshClient client;
-    /** 与目标服务器建立的会话连接上下文 */
+    /**
+     * 与目标服务器建立的会话连接上下文。
+     */
     private ClientSession session;
     
     private volatile boolean manualDisconnect = false;
@@ -107,7 +113,7 @@ public class SshService {
 
                     // 1. 优先使用匹配到的 keyPath 文件进行校验
                     if (keyPath != null && !keyPath.trim().isEmpty()) {
-                        java.io.File keyFile = new java.io.File(keyPath.trim());
+                        File keyFile = new File(keyPath.trim());
                         if (keyFile.exists()) {
                             FileKeyPairProvider provider = new FileKeyPairProvider(Paths.get(keyPath.trim()));
                             session.setKeyIdentityProvider(provider);
@@ -175,17 +181,27 @@ public class SshService {
 
     /**
      * 获取当前处于活动状态的客户端会话实例。
+     *
+     * @return 当前的客户端会话（ClientSession），如果尚未连接可能为 null
      */
     public ClientSession getSession() {
         return session;
     }
 
+    /**
+     * 检查当前 SSH 会话是否处于已连接和开放状态。
+     *
+     * @return 如果已连接且通道开放则返回 true，否则返回 false
+     */
     public boolean isConnected() {
         return session != null && session.isOpen();
     }
 
     /**
      * 利用当前的 SSH 会话创建一个绑定的 SFTP 客户端，用于文件传输和文件树浏览。
+     *
+     * @return 新建的 SFTP 客户端实例
+     * @throws IOException 如果底层会话发生 I/O 错误
      */
     public SftpClient createSftpClient() throws IOException {
         return SftpClientFactory.instance().createSftpClient(session);
@@ -228,7 +244,7 @@ public class SshService {
             client = null;
             Thread closer = new Thread(() -> {
                 try {
-                    Thread.sleep(500);
+                    Thread.sleep(AppConstants.SSH_CLIENT_CLOSE_DELAY_MS);
                 } catch (InterruptedException ignored) {
                     Thread.currentThread().interrupt();
                 }

@@ -10,9 +10,9 @@
 -->
 <VBox prefHeight="600.0" prefWidth="800.0" spacing="0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsPluginsController" stylesheets="@../css/plugins.css">
     
-    <!-- Top Tab Area -->
+    <!-- 顶部导航区域 -->
     <HBox fx:id="headerNode" alignment="CENTER" styleClass="plugin-tabs-container">
-        <!-- Left counterweight -->
+        <!-- 左侧占位 -->
         <HBox alignment="CENTER_LEFT" minWidth="60" prefWidth="60">
             <padding>
                 <Insets left="20" />
@@ -21,7 +21,7 @@
         
         <Region HBox.hgrow="ALWAYS" />
         
-        <!-- Tabs centered -->
+        <!-- 中间标签页，包含市场和已安装标签 -->
         <HBox spacing="10" alignment="CENTER">
             <Button fx:id="marketplaceTab" text="%settings.plugins.tab.marketplace" styleClass="plugin-tab-button" onAction="#onMarketplaceTabClick"/>
             <Button fx:id="installedTab" text="%settings.plugins.tab.installed" styleClass="plugin-tab-button" onAction="#onInstalledTabClick"/>
@@ -29,7 +29,7 @@
         
         <Region HBox.hgrow="ALWAYS" />
         
-        <!-- Gear button on the right -->
+        <!-- 右侧齿轮按钮（从磁盘安装） -->
         <HBox alignment="CENTER_RIGHT" minWidth="60" prefWidth="60">
             <padding>
                 <Insets right="20" />
@@ -42,17 +42,22 @@
         </HBox>
     </HBox>
 
+    <!-- 主分割面板 -->
     <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.5" styleClass="plugin-split-pane">
         
-        <!-- Left Side: Search & List -->
+        <!-- 左侧：搜索与插件列表 -->
         <VBox styleClass="plugin-left-pane">
+            <!-- 搜索框容器 -->
             <HBox alignment="CENTER_LEFT" styleClass="plugin-search-container">
                 <padding>
                     <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
                 </padding>
                 <HBox alignment="CENTER_LEFT" styleClass="plugin-search-box-inner" HBox.hgrow="ALWAYS">
+                    <!-- 搜索图标，绑定searchIconContainer -->
                     <StackPane fx:id="searchIconContainer" minWidth="20.0" prefWidth="20.0" alignment="CENTER" />
+                    <!-- 搜索输入框，绑定searchField -->
                     <TextField fx:id="searchField" promptText="Type / to see options" styleClass="plugin-search-field-inner" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                    <!-- 过滤按钮，绑定filterBtn -->
                     <Button fx:id="filterBtn" styleClass="plugin-filter-btn">
                         <graphic>
                             <StackPane fx:id="filterIconContainer" alignment="CENTER" />
@@ -61,35 +66,40 @@
                 </HBox>
             </HBox>
             
+            <!-- 插件列表视图，绑定pluginsListView -->
             <ListView fx:id="pluginsListView" VBox.vgrow="ALWAYS" styleClass="plugin-list-view, flat-list-view" />
         </VBox>
 
-        <!-- Right Side: Details Pane -->
+        <!-- 右侧：插件详情面板，绑定detailPane -->
         <VBox fx:id="detailPane" styleClass="plugin-detail-pane" spacing="15">
             <padding>
                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
             </padding>
             
-            <!-- Empty State -->
+            <!-- 空状态提示，绑定emptyDetailLabel -->
             <Label fx:id="emptyDetailLabel" text="%settings.plugins.desc.empty" styleClass="plugin-detail-empty" alignment="CENTER" maxWidth="Infinity" maxHeight="Infinity" VBox.vgrow="ALWAYS"/>
             
-            <!-- Detail Header -->
+            <!-- 详情头部，绑定detailContent -->
             <VBox fx:id="detailContent" spacing="15" VBox.vgrow="ALWAYS">
                 <HBox spacing="15" alignment="TOP_LEFT">
                     <VBox spacing="8" HBox.hgrow="ALWAYS">
+                        <!-- 插件名称，绑定detailName -->
                         <Label fx:id="detailName" styleClass="plugin-detail-name" wrapText="true"/>
                         <HBox spacing="10" alignment="CENTER_LEFT">
+                            <!-- 插件作者/供应商，绑定detailVendor -->
                             <Label fx:id="detailVendor" styleClass="plugin-detail-vendor"/>
                             <Hyperlink text="Plugin homepage ↗" styleClass="plugin-homepage-link"/>
                         </HBox>
                         <HBox spacing="10" alignment="CENTER_LEFT" style="-fx-padding: 5 0 0 0;">
+                            <!-- 操作按钮（安装/卸载等），绑定actionBtn -->
                             <Button fx:id="actionBtn" styleClass="plugin-action-btn"/>
+                            <!-- 插件版本，绑定detailVersion -->
                             <Label fx:id="detailVersion" styleClass="plugin-detail-version" style="-fx-padding: 0 0 0 5;"/>
                         </HBox>
                     </VBox>
                 </HBox>
                 
-                <!-- Fake Tabs -->
+                <!-- 伪标签页 -->
                 <HBox spacing="15" styleClass="plugin-detail-tabs">
                     <VBox.margin>
                         <Insets left="-20.0" right="-20.0" />
@@ -98,8 +108,9 @@
                     <Label text="Reviews" styleClass="plugin-detail-tab" minWidth="-Infinity"/>
                 </HBox>
                 
-                <!-- Detail Body -->
+                <!-- 详情正文（滚动区域） -->
                 <ScrollPane VBox.vgrow="ALWAYS" fitToWidth="true" styleClass="plugin-detail-scroll">
+                    <!-- 插件详细描述，绑定detailDesc -->
                     <Label fx:id="detailDesc" styleClass="plugin-detail-desc" wrapText="true"/>
                 </ScrollPane>
             </VBox>

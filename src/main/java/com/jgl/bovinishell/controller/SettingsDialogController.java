@@ -25,6 +25,8 @@ import javafx.stage.Stage;
 import com.jgl.bovinishell.utils.SvgUtils;
 
 import java.io.IOException;
+import java.net.URI;
+import java.awt.Desktop;
 import java.util.HashMap;
 import java.util.Map;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -32,6 +34,15 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import javafx.application.Platform;
+import com.jgl.bovinishell.utils.LicenseManager;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
+import com.jgl.bovinishell.utils.AppUtils;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 
 /**
  * 主设置对话框的控制器。
@@ -62,10 +73,13 @@ public class SettingsDialogController {
     private final Map<String, Node> cachedPages = new HashMap<>();
     private final Map<String, ISettingsPage> cachedControllers = new HashMap<>();
     private String originalThemeId;
-    private final javafx.beans.property.BooleanProperty proxyDirty = new javafx.beans.property.SimpleBooleanProperty(false);
+    private final BooleanProperty proxyDirty = new SimpleBooleanProperty(false);
     private Runnable saveProxyAction = null;
     private ComboBox<String> osComboBox;
 
+    /**
+     * 初始化控制器，设置菜单树和界面。
+     */
     public void init() {
         originalThemeId = AppConfigManager.loadConfig().getTheme();
         if (searchIconContainer != null) {
@@ -126,7 +140,7 @@ public class SettingsDialogController {
                 arrowNode.setMaxWidth(6);
                 arrowNode.setMaxHeight(11);
 
-                titleLabel.setStyle("-fx-text-fill: inherit; -fx-font-size: 13px;");
+                titleLabel.getStyleClass().add("settings-dialog-title");
 
                 container.getChildren().addAll(arrowBox, titleLabel);
 
@@ -197,9 +211,9 @@ public class SettingsDialogController {
         // 默认选中 插件
         // 我们推迟此项选择，以防调用者想要选择特定的菜单。
         // 如果还没有选中任何项，它将被选中。
-        javafx.application.Platform.runLater(() -> {
+        Platform.runLater(() -> {
             if (menuTree.getSelectionModel().getSelectedItem() == null) {
-                if (com.jgl.bovinishell.utils.LicenseManager.isActivated()) {
+                if (LicenseManager.isActivated()) {
                     selectMenu(I18nUtils.getString(I18nKeys.SETTINGS_TREE_PLUGINS));
                 } else {
                     selectMenu(I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE));
@@ -208,6 +222,11 @@ public class SettingsDialogController {
         });
     }
 
+    /**
+     * 选择指定的菜单项。
+     *
+     * @param itemName 菜单项的名称
+     */
     public void selectMenu(String itemName) {
         selectTreeItem(menuTree.getRoot(), itemName);
     }
@@ -230,7 +249,7 @@ public class SettingsDialogController {
         
         if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_UPDATES).equals(itemName)) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+            ThemeUtils.applyCurrentTheme(alert);
             alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));
             alert.setHeaderText(null);
             alert.setContentText(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_CONTENT));
@@ -273,21 +292,21 @@ public class SettingsDialogController {
                 headerExtraBox.getChildren().add(osComboBox);
                 HBox.setMargin(osComboBox, new Insets(0, 0, 0, 0));
             } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_AI).equals(itemName)) {
-                com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+                AppConfig config = AppConfigManager.loadConfig();
                 
                 boolean[] initialEnabled = {config.getAi_config().getProxy().isEnabled()};
                 String[] initialHost = {config.getAi_config().getProxy().getHost()};
                 int[] initialPort = {config.getAi_config().getProxy().getPort()};
                 
-                javafx.scene.control.CheckBox proxyToggle = new javafx.scene.control.CheckBox("开启代理");
+                CheckBox proxyToggle = new CheckBox("开启代理");
                 proxyToggle.setId("headerProxyToggle");
-                proxyToggle.setStyle("-fx-text-fill: #a9b7c6;");
+                proxyToggle.getStyleClass().add("settings-proxy-toggle");
                 proxyToggle.setSelected(initialEnabled[0]);
 
-                javafx.scene.control.TextField proxyInput = new javafx.scene.control.TextField(initialHost[0] + ":" + initialPort[0]);
+                TextField proxyInput = new TextField(initialHost[0] + ":" + initialPort[0]);
                 proxyInput.setId("headerProxyInput");
                 proxyInput.setPrefWidth(125);
-                proxyInput.setStyle("-fx-background-color: #2b2d31; -fx-text-fill: #a9b7c6; -fx-border-color: #45494a; -fx-border-radius: 4; -fx-padding: 2 6;");
+                proxyInput.getStyleClass().add("settings-proxy-input");
                 proxyInput.disableProperty().bind(proxyToggle.selectedProperty().not());
 
                 Runnable checkProxyDirty = () -> {
@@ -344,12 +363,12 @@ public class SettingsDialogController {
                 HBox.setMargin(proxyToggle, new Insets(0, 5, 0, 0));
                 HBox.setMargin(proxyInput, new Insets(0, 0, 0, 0));
             } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE).equals(itemName)) {
-                javafx.scene.control.Button applyBtn = new javafx.scene.control.Button("申请");
+                Button applyBtn = new Button("申请");
                 applyBtn.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
-                applyBtn.setStyle("-fx-padding: 4 12;");
+                applyBtn.getStyleClass().add("settings-apply-btn");
                 applyBtn.setOnAction(e -> {
                     try {
-                        java.awt.Desktop.getDesktop().browse(new java.net.URI("http://47.116.42.175:9001/app/device/apply"));
+                        Desktop.getDesktop().browse(new URI("http://47.116.42.175:9001/app/device/apply"));
                     } catch (Exception ex) {
                         ex.printStackTrace();
                     }
@@ -411,9 +430,9 @@ public class SettingsDialogController {
 
             contentPane.getChildren().clear();
             if ("/fxml/settings-plugins.fxml".equals(fxmlFile)) {
-                contentPane.setStyle("-fx-padding: 0;");
+                contentPane.getStyleClass().setAll("settings-content-pane-plugins");
             } else {
-                contentPane.setStyle("-fx-padding: 20px;");
+                contentPane.getStyleClass().setAll("settings-content-pane-default");
             }
             contentPane.getChildren().add(page);
         } catch (IOException e) {
@@ -433,13 +452,16 @@ public class SettingsDialogController {
         btnApply.setDisable(!anyDirty);
     }
 
+    /**
+     * 取消所有更改并关闭对话框。
+     */
     @FXML
     public void onCancel() {
         for (ISettingsPage page : cachedControllers.values()) {
             page.cancelChanges();
         }
         
-        // Revert to original theme if it was changed
+        // 如果主题发生变化，则恢复原始主题
         AppConfig config = AppConfigManager.loadConfig();
         if (!originalThemeId.equals(config.getTheme())) {
             config.setTheme(originalThemeId);
@@ -449,6 +471,9 @@ public class SettingsDialogController {
         closeDialog();
     }
 
+    /**
+     * 应用所有设置的更改。
+     */
     @FXML
     public void onApply() {
         for (ISettingsPage page : cachedControllers.values()) {
@@ -459,22 +484,23 @@ public class SettingsDialogController {
             saveProxyAction.run();
         }
         
-        AppConfig config = AppConfigManager.loadConfig(); // Load the config that was just saved by individual pages
+        // 加载刚刚由各个页面保存的配置
+        AppConfig config = AppConfigManager.loadConfig();
         
         if (!originalThemeId.equals(config.getTheme())) {
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-            com.jgl.bovinishell.utils.ThemeUtils.applySpecificTheme(alert, originalThemeId);
+            ThemeUtils.applySpecificTheme(alert, originalThemeId);
             alert.setTitle(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
             alert.setHeaderText(null);
             alert.setContentText("主题设置已保存。\n为了让新主题完全生效，应用需要重启。\n是否立即重启应用？");
             
-            javafx.scene.control.ButtonType exitBtn = new javafx.scene.control.ButtonType("立即重启", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-            javafx.scene.control.ButtonType laterBtn = new javafx.scene.control.ButtonType("稍后", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+            ButtonType exitBtn = new ButtonType("立即重启", ButtonBar.ButtonData.OK_DONE);
+            ButtonType laterBtn = new ButtonType("稍后", ButtonBar.ButtonData.CANCEL_CLOSE);
             alert.getButtonTypes().setAll(exitBtn, laterBtn);
             
             alert.showAndWait().ifPresent(type -> {
                 if (type == exitBtn) {
-                    com.jgl.bovinishell.utils.AppUtils.restartApplication();
+                    AppUtils.restartApplication();
                 }
             });
         }
@@ -483,6 +509,9 @@ public class SettingsDialogController {
         originalThemeId = config.getTheme();
     }
 
+    /**
+     * 确认并应用更改，然后关闭对话框。
+     */
     @FXML
     public void onOk() {
         onApply();

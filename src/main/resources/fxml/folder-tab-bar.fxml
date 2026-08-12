@@ -5,7 +5,9 @@
 -->
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.HBox?>
+<!-- 标签页滚动区域，绑定tabScrollPane -->
 <ScrollPane fx:id="tabScrollPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.FolderTabBarController"
             vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" styleClass="folder-tab-scroll">
+    <!-- 标签页容器，绑定tabContainer，用于动态添加各个文件夹标签 -->
     <HBox fx:id="tabContainer" alignment="CENTER_LEFT" styleClass="folder-tab-container" />
 </ScrollPane>

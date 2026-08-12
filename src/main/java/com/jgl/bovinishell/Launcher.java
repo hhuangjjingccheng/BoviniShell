@@ -4,6 +4,8 @@ import java.io.File;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.utils.BCSecurityInitializer;
 import javafx.application.Application;
+import com.sun.jna.Pointer;
+import com.jgl.bovinishell.mac.Objc;
 
 /**
  * 程序的独立启动器类。
@@ -16,7 +18,10 @@ import javafx.application.Application;
 public class Launcher {
 
     /**
-     * 执行 main 相关的操作逻辑。*/
+     * 应用程序主入口，间接启动 JavaFX 主类。
+     *
+     * @param args 命令行参数
+     */
     public static void main(String[] args) {
         // =========================================================================
         // [macOS 专有极客黑科技] 修改 macOS 菜单栏显示的默认程序名称
@@ -31,13 +36,13 @@ public class Launcher {
         // =========================================================================
         if (System.getProperty("os.name").toLowerCase().contains("mac")) {
             try {
-                com.sun.jna.Pointer nsProcessInfoClass = com.jgl.bovinishell.mac.Objc.getClass("NSProcessInfo");
-                com.sun.jna.Pointer processInfo = com.jgl.bovinishell.mac.Objc.msgSend(nsProcessInfoClass, com.jgl.bovinishell.mac.Objc.sel("processInfo"));
+                Pointer nsProcessInfoClass = Objc.getClass("NSProcessInfo");
+                Pointer processInfo = Objc.msgSend(nsProcessInfoClass, Objc.sel("processInfo"));
 
-                com.sun.jna.Pointer nsStringClass = com.jgl.bovinishell.mac.Objc.getClass("NSString");
-                com.sun.jna.Pointer nameStr = com.jgl.bovinishell.mac.Objc.msgSend(nsStringClass, com.jgl.bovinishell.mac.Objc.sel("stringWithUTF8String:"), "BoviniShell");
+                Pointer nsStringClass = Objc.getClass("NSString");
+                Pointer nameStr = Objc.msgSend(nsStringClass, Objc.sel("stringWithUTF8String:"), "BoviniShell");
 
-                com.jgl.bovinishell.mac.Objc.msgSendVoid(processInfo, com.jgl.bovinishell.mac.Objc.sel("setProcessName:"), nameStr);
+                Objc.msgSendVoid(processInfo, Objc.sel("setProcessName:"), nameStr);
                 System.out.println("[macOS Hack] 成功通过 JNA 将 NSProcessInfo processName 篡改为 BoviniShell");
             } catch (Throwable e) {
                 System.err.println("[macOS Hack] 修改应用名称失败: " + e.getMessage());

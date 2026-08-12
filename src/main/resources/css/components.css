@@ -1548,3 +1548,94 @@
     -fx-border-color: #0000cc !important;
     -fx-text-fill: #ffffff !important;
 }
+
+/* === Terminal Area Styles === */
+
+/* History Menu */
+.terminal-history-menu {
+    -fx-base: #ffffff;
+    -fx-control-inner-background: rgba(255,255,255,0.95);
+    -fx-background-color: rgba(255,255,255,0.95);
+    -fx-text-fill: #333333;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5);
+    -fx-background-radius: 8;
+    -fx-padding: 4;
+}
+
+/* Terminal Search Buttons */
+.terminal-search-btn-active {
+    -fx-background-color: rgba(255, 255, 255, 0.18);
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+    -fx-padding: 3;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-max-width: 22px;
+    -fx-max-height: 22px;
+    -fx-alignment: center;
+}
+
+.terminal-search-btn-inactive {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+    -fx-padding: 3;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-max-width: 22px;
+    -fx-max-height: 22px;
+    -fx-alignment: center;
+}
+
+.terminal-search-match-btn-active {
+    -fx-background-color: rgba(255, 255, 255, 0.18);
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 2;
+    -fx-min-width: 17px;
+    -fx-min-height: 17px;
+    -fx-max-width: 17px;
+    -fx-max-height: 17px;
+    -fx-alignment: center;
+}
+
+.terminal-search-match-btn-inactive {
+    -fx-background-color: transparent;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 2;
+    -fx-min-width: 17px;
+    -fx-min-height: 17px;
+    -fx-max-width: 17px;
+    -fx-max-height: 17px;
+    -fx-alignment: center;
+}
+
+.terminal-transparent-bg {
+    -fx-background-color: transparent;
+}
+
+/* Settings Dialog Styles */
+.settings-dialog-title {
+    -fx-text-fill: inherit;
+    -fx-font-size: 13px;
+}
+.settings-proxy-toggle {
+    -fx-text-fill: #a9b7c6;
+}
+.settings-proxy-input {
+    -fx-background-color: #2b2d31;
+    -fx-text-fill: #a9b7c6;
+    -fx-border-color: #45494a;
+    -fx-border-radius: 4;
+    -fx-padding: 2 6;
+}
+.settings-apply-btn {
+    -fx-padding: 4 12;
+}
+.settings-content-pane-plugins {
+    -fx-padding: 0;
+}
+.settings-content-pane-default {
+    -fx-padding: 20px;
+}

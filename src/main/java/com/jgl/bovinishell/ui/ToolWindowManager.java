@@ -1,7 +1,9 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent;
 import com.jgl.bovinishell.core.EventBusManager;
+import javafx.application.Platform;
 import javafx.scene.control.SplitPane;
 import java.util.ArrayList;
 
@@ -29,6 +31,16 @@ public class ToolWindowManager {
     private SplitPane rightAnchorParent;
     private SplitPane bottomAnchorParent;
 
+    /**
+     * 设置工具窗口的锚点窗格及对应的父级分割窗格。
+     *
+     * @param left         左侧停靠的窗格
+     * @param leftParent   左侧停靠窗格的父级 SplitPane
+     * @param right        右侧停靠的窗格
+     * @param rightParent  右侧停靠窗格的父级 SplitPane
+     * @param bottom       底部停靠的窗格
+     * @param bottomParent 底部停靠窗格的父级 SplitPane
+     */
     public void setAnchors(Pane left, SplitPane leftParent, 
                            Pane right, SplitPane rightParent, 
                            Pane bottom, SplitPane bottomParent) {
@@ -40,17 +52,35 @@ public class ToolWindowManager {
         this.rightAnchorParent = rightParent;
         this.bottomAnchorParent = bottomParent;
         
+        // 订阅工具窗口切换事件，接收到事件后进行对应窗口状态的切换
         EventBusManager.subscribe(ToggleToolWindowEvent.class, this::onToggleToolWindow);
     }
 
+    /**
+     * 处理切换工具窗口事件。
+     *
+     * @param event 触发切换操作的事件对象
+     */
     public void onToggleToolWindow(ToggleToolWindowEvent event) {
         toggleToolWindow(event.getToolWindowId());
     }
 
+    /**
+     * 注册新的工具窗口工厂。
+     *
+     * @param factory 用于创建具体工具窗口的工厂对象
+     */
     public void registerToolWindow(ToolWindowFactory factory) {
         factories.put(factory.getId(), factory);
     }
 
+    /**
+     * 根据工具窗口 ID 获取对应的工具窗口实例。
+     * 如果窗口还未被实例化，则调用其对应的工厂创建新实例。
+     *
+     * @param id 工具窗口的唯一标识符
+     * @return 获取或创建后的 ToolWindow 实例
+     */
     public ToolWindow getToolWindow(String id) {
         if (!windows.containsKey(id)) {
             ToolWindowFactory factory = factories.get(id);
@@ -61,6 +91,12 @@ public class ToolWindowManager {
         return windows.get(id);
     }
 
+    /**
+     * 显示指定的工具窗口。
+     * 如果同一锚点上有其它工具窗口显示，会将其隐藏。并调整所在的 SplitPane 比例。
+     *
+     * @param id 需要显示的工具窗口 ID
+     */
     public void showToolWindow(String id) {
         ToolWindow window = getToolWindow(id);
         if (window == null) return;
@@ -96,17 +132,24 @@ public class ToolWindowManager {
                                 parent.setDividerPositions(1.0);
                             } else if (factory.getAnchor() == ToolWindowAnchor.BOTTOM) {
                                 parent.setDividerPositions(0.625);
-                                javafx.application.Platform.runLater(() -> parent.setDividerPositions(0.625));
+                                Platform.runLater(() -> parent.setDividerPositions(0.625));
                             }
                         }
                     }
                 }
                 targetAnchor.setVisible(true);
                 targetAnchor.setManaged(true);
-                EventBusManager.post(new com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent(id, true));
+                // 发布工具窗口状态改变的事件，通知其他组件窗口已打开
+                EventBusManager.post(new ToolWindowStateChangedEvent(id, true));
             }
     }
 
+    /**
+     * 隐藏指定的工具窗口。
+     * 将其组件从对应锚点中移除，并在锚点为空时隐藏锚点面板。
+     *
+     * @param id 需要隐藏的工具窗口 ID
+     */
     public void hideToolWindow(String id) {
         ToolWindow window = getToolWindow(id);
         if (window == null) return;
@@ -125,10 +168,17 @@ public class ToolWindowManager {
                 targetAnchor.setVisible(false);
                 targetAnchor.setManaged(false);
             }
-            EventBusManager.post(new com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent(id, false));
+            // 发布工具窗口状态改变的事件，通知其他组件窗口已关闭
+            EventBusManager.post(new ToolWindowStateChangedEvent(id, false));
         }
     }
     
+    /**
+     * 检查给定的工具窗口是否正在显示。
+     *
+     * @param id 工具窗口的 ID
+     * @return 如果窗口可见，则返回 true；否则返回 false
+     */
     public boolean isVisible(String id) {
         ToolWindow window = windows.get(id);
         if (window == null) return false;
@@ -137,6 +187,12 @@ public class ToolWindowManager {
         return targetAnchor != null && targetAnchor.getChildren().contains(window.getComponent());
     }
     
+    /**
+     * 切换指定工具窗口的显示状态。
+     * 隐藏当前可见的窗口，或显示当前隐藏的窗口。
+     *
+     * @param id 需要切换状态的工具窗口 ID
+     */
     public void toggleToolWindow(String id) {
         if (isVisible(id)) {
             hideToolWindow(id);

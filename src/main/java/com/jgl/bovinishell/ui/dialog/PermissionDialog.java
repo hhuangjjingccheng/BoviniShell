@@ -9,13 +9,28 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
+/**
+ * 文件或目录权限设置对话框。
+ * 用于展示和修改目标文件或目录的读、写、执行权限。
+ */
 public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> {
 
+    /**
+     * 权限设置结果实体类。
+     * 封装了最终选定的权限值及递归应用的相关选项。
+     */
     public static class PermissionResult {
         public final int permissions;
         public final boolean recursive;
-        public final int targetFlag; // 0=all, 1=files, 2=dirs
+        public final int targetFlag; // 0=所有, 1=仅文件, 2=仅目录
 
+        /**
+         * 构造权限结果对象。
+         *
+         * @param permissions 最终确定的权限整型值
+         * @param recursive 是否递归应用到子文件/子目录
+         * @param targetFlag 递归应用目标标识（0=所有, 1=仅文件, 2=仅目录）
+         */
         public PermissionResult(int permissions, boolean recursive, int targetFlag) {
             this.permissions = permissions;
             this.recursive = recursive;
@@ -40,6 +55,14 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
     private final RadioButton applyFileRadio;
     private final RadioButton applyDirRadio;
 
+    /**
+     * 构造权限对话框实例。
+     *
+     * @param owner 所属父窗口
+     * @param filename 目标文件名或目录名
+     * @param currentPerms 当前的权限值
+     * @param isDirectory 目标是否为目录
+     */
     public PermissionDialog(Window owner, String filename, int currentPerms, boolean isDirectory) {
         if (owner != null) {
             initOwner(owner);
@@ -58,7 +81,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
         nameLabel.getStyleClass().add("permission-dialog-name");
         content.getChildren().add(nameLabel);
 
-        // helper to create a checkbox group
+        // 辅助方法，用于创建复选框组
         ownerRead = new CheckBox(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERM_READ));
         ownerWrite = new CheckBox(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERM_WRITE));
         ownerExecute = new CheckBox(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERM_EXECUTE));
@@ -74,7 +97,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
         otherExecute = new CheckBox(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERM_EXECUTE));
         content.getChildren().add(createPermGroup(I18nUtils.getString(I18nKeys.SFTP_DIALOG_PERM_OTHER), otherRead, otherWrite, otherExecute));
 
-        // recursive section
+        // 递归应用部分
         VBox recursiveBox = new VBox(10);
         recursiveBox.getStyleClass().add("permission-dialog-recursive");
 
@@ -93,7 +116,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
         VBox radioBox = new VBox(8, applyAllRadio, applyFileRadio, applyDirRadio);
         radioBox.setPadding(new Insets(0, 0, 0, 25));
 
-        // bind disable property
+        // 绑定禁用属性
         radioBox.disableProperty().bind(recursiveCheck.selectedProperty().not());
 
         recursiveBox.getChildren().addAll(recursiveCheck, radioBox);
@@ -106,7 +129,7 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
 
         getDialogPane().setContent(content);
 
-        // initialize checkboxes
+        // 初始化复选框状态
         initializeCheckboxes(currentPerms);
 
         setResultConverter(dialogButton -> {
@@ -137,17 +160,17 @@ public class PermissionDialog extends Dialog<PermissionDialog.PermissionResult> 
     }
 
     private void initializeCheckboxes(int perms) {
-        // Owner: bit 6,7,8 (0400, 0200, 0100)
+        // 拥有者：位 6,7,8 (0400, 0200, 0100)
         ownerRead.setSelected((perms & 0400) != 0);
         ownerWrite.setSelected((perms & 0200) != 0);
         ownerExecute.setSelected((perms & 0100) != 0);
 
-        // Group: bit 3,4,5 (0040, 0020, 0010)
+        // 用户组：位 3,4,5 (0040, 0020, 0010)
         groupRead.setSelected((perms & 0040) != 0);
         groupWrite.setSelected((perms & 0020) != 0);
         groupExecute.setSelected((perms & 0010) != 0);
 
-        // Other: bit 0,1,2 (0004, 0002, 0001)
+        // 其他人：位 0,1,2 (0004, 0002, 0001)
         otherRead.setSelected((perms & 0004) != 0);
         otherWrite.setSelected((perms & 0002) != 0);
         otherExecute.setSelected((perms & 0001) != 0);

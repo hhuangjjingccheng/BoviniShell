@@ -14,11 +14,34 @@ public enum ExceptionCategory {
     /** 其他异常：未捕获的运行时异常、系统级错误、插件异常以及架构预留的扩展处理 */
     OTHER("其他异常", "OTHER_ERROR", "#5BC0DE", "Other System Error");
 
+    /**
+     * 分类显示名称。
+     */
     private final String displayName;
+
+    /**
+     * 分类代码。
+     */
     private final String categoryCode;
+
+    /**
+     * 徽标颜色。
+     */
     private final String badgeColor;
+
+    /**
+     * 分类的英文名称。
+     */
     private final String englishName;
 
+    /**
+     * 构造一个新的 ExceptionCategory 枚举。
+     *
+     * @param displayName  分类显示名称
+     * @param categoryCode 分类代码
+     * @param badgeColor   徽标颜色（如 "#FF0000"）
+     * @param englishName  分类的英文名称
+     */
     ExceptionCategory(String displayName, String categoryCode, String badgeColor, String englishName) {
         this.displayName = displayName;
         this.categoryCode = categoryCode;
@@ -26,18 +49,38 @@ public enum ExceptionCategory {
         this.englishName = englishName;
     }
 
+    /**
+     * 获取分类显示名称。
+     *
+     * @return 分类显示名称
+     */
     public String getDisplayName() {
         return displayName;
     }
 
+    /**
+     * 获取分类代码。
+     *
+     * @return 分类代码字符串
+     */
     public String getCategoryCode() {
         return categoryCode;
     }
 
+    /**
+     * 获取徽标颜色。
+     *
+     * @return 颜色值的字符串
+     */
     public String getBadgeColor() {
         return badgeColor;
     }
 
+    /**
+     * 获取分类的英文名称。
+     *
+     * @return 英文名称字符串
+     */
     public String getEnglishName() {
         return englishName;
     }

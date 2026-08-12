@@ -13,15 +13,20 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.Callable;
 
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.exception.BaseException;
 
+/**
+ * SFTP 核心服务接口的具体实现类。
+ * 负责执行文件传输与目录管理等网络 IO 逻辑。
+ */
 public class SftpServiceImpl implements SftpService {
     private static final Logger log = LoggerFactory.getLogger(SftpServiceImpl.class);
 
-    private final com.jgl.bovinishell.ssh.SshService sshService;
+    private final SshService sshService;
     private SftpClient primarySftpClient;
     
     // 串行化所有元数据操作，防止 MINA Sshd 抛出 WritePendingException
@@ -31,7 +36,11 @@ public class SftpServiceImpl implements SftpService {
         return t;
     });
 
-    public SftpServiceImpl(com.jgl.bovinishell.ssh.SshService sshService) {
+    /**
+     * 构造一个新的 SftpServiceImpl 实例。
+     * @param sshService 关联的 SSH 服务对象
+     */
+    public SftpServiceImpl(SshService sshService) {
         this.sshService = sshService;
         try {
             this.primarySftpClient = sshService.createSftpClient();
@@ -40,7 +49,7 @@ public class SftpServiceImpl implements SftpService {
         }
     }
 
-    private <T> CompletableFuture<T> submitSerial(java.util.concurrent.Callable<T> task) {
+    private <T> CompletableFuture<T> submitSerial(Callable<T> task) {
         CompletableFuture<T> future = new CompletableFuture<>();
         serialExecutor.execute(() -> {
             try {
@@ -60,11 +69,21 @@ public class SftpServiceImpl implements SftpService {
         return future;
     }
 
+    /**
+     * 获取规范化绝对路径 (处理 '..' 等符号)。
+     * @param path 目标路径
+     * @return 包含规范化绝对路径的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<String> canonicalPath(String path) {
         return submitSerial(() -> primarySftpClient.canonicalPath(path));
     }
 
+    /**
+     * 异步读取远程目录列表。
+     * @param path 远程目录路径
+     * @return 包含文件列表的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<List<SftpFileItem>> listDir(String path) {
         return submitSerial(() -> {
@@ -76,6 +95,11 @@ public class SftpServiceImpl implements SftpService {
         });
     }
 
+    /**
+     * 创建远程目录。
+     * @param path 要创建的远程目录路径
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> mkdir(String path) {
         return submitSerial(() -> {
@@ -84,6 +108,11 @@ public class SftpServiceImpl implements SftpService {
         });
     }
 
+    /**
+     * 递归删除远程文件或目录。
+     * @param path 要删除的远程路径
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> delete(String path) {
         return submitSerial(() -> {
@@ -105,6 +134,12 @@ public class SftpServiceImpl implements SftpService {
         }
     }
 
+    /**
+     * 重命名文件或目录。
+     * @param oldPath 旧路径
+     * @param newPath 新路径
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> rename(String oldPath, String newPath) {
         return submitSerial(() -> {
@@ -113,6 +148,14 @@ public class SftpServiceImpl implements SftpService {
         });
     }
 
+    /**
+     * 修改文件权限。
+     * @param path 目标路径
+     * @param permissions 新的权限位数字
+     * @param recursive 是否递归修改子目录
+     * @param targetFlag 目标标志位
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> chmod(String path, int permissions, boolean recursive, int targetFlag) {
         return submitSerial(() -> {
@@ -122,7 +165,7 @@ public class SftpServiceImpl implements SftpService {
     }
 
     private void applyPermissionsRecursively(String path, int perms, boolean recursive, int targetFlag) throws Exception {
-        org.apache.sshd.sftp.client.SftpClient.Attributes attrs = primarySftpClient.stat(path);
+        SftpClient.Attributes attrs = primarySftpClient.stat(path);
         boolean isDir = attrs.isDirectory();
         
         if (targetFlag == 0 || (targetFlag == 1 && !isDir) || (targetFlag == 2 && isDir)) {
@@ -131,7 +174,7 @@ public class SftpServiceImpl implements SftpService {
         }
         
         if (recursive && isDir) {
-            for (org.apache.sshd.sftp.client.SftpClient.DirEntry entry : primarySftpClient.readDir(path)) {
+            for (SftpClient.DirEntry entry : primarySftpClient.readDir(path)) {
                 String name = entry.getFilename();
                 if (!name.equals(".") && !name.equals("..")) {
                     applyPermissionsRecursively(path + "/" + name, perms, true, targetFlag);
@@ -140,6 +183,11 @@ public class SftpServiceImpl implements SftpService {
         }
     }
 
+    /**
+     * 读取小文件的文本内容 (用于远程编辑)。
+     * @param remotePath 远程文件路径
+     * @return 包含文件文本内容的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<String> readTextFile(String remotePath) {
         return submitSerial(() -> {
@@ -155,6 +203,12 @@ public class SftpServiceImpl implements SftpService {
         });
     }
 
+    /**
+     * 将文本内容写入小文件 (用于远程编辑)。
+     * @param remotePath 远程文件路径
+     * @param content 要写入的文本内容
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> writeTextFile(String remotePath, String content) {
         return submitSerial(() -> {
@@ -165,6 +219,11 @@ public class SftpServiceImpl implements SftpService {
         });
     }
 
+    /**
+     * 获取远程目录或文件的总大小。
+     * @param remotePath 远程文件或目录路径
+     * @return 包含总大小的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Long> calculateSize(String remotePath) {
         return submitSerial(() -> calculateRemoteFolderSizeSync(remotePath));
@@ -183,6 +242,13 @@ public class SftpServiceImpl implements SftpService {
         return total;
     }
 
+    /**
+     * 异步批量上传本地文件或文件夹到远程目录。
+     * @param localFiles 本地文件列表
+     * @param remoteDir 远程目标目录
+     * @param parentTask 进度任务对象
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> uploadFiles(List<File> localFiles, String remoteDir, ProgressTask parentTask) {
         CompletableFuture<Void> future = new CompletableFuture<>();
@@ -225,7 +291,7 @@ public class SftpServiceImpl implements SftpService {
     private void uploadFolderSync(File localFolder, String remoteBaseDir, ProgressTask task, ExecutorService executor, Semaphore semaphore) throws Exception {
         if (task.isCancelled()) throw new RuntimeException("Cancelled");
         String newRemoteDir = remoteBaseDir + "/" + localFolder.getName();
-        // create dir sequentially
+        // 按顺序串行创建目录
         try {
             submitSerial(() -> { primarySftpClient.mkdir(newRemoteDir); return null; }).get();
         } catch (Exception ignored) {} 
@@ -283,6 +349,14 @@ public class SftpServiceImpl implements SftpService {
         }
     }
 
+    /**
+     * 异步批量下载远程文件或文件夹到本地目录。
+     * @param remoteFiles 远程文件列表
+     * @param remoteBaseDir 远程基础目录
+     * @param localBaseDir 本地基础目录
+     * @param parentTask 进度任务对象
+     * @return 表示操作完成的 CompletableFuture 对象
+     */
     @Override
     public CompletableFuture<Void> downloadFiles(List<SftpFileItem> remoteFiles, String remoteBaseDir, File localBaseDir, ProgressTask parentTask) {
         CompletableFuture<Void> future = new CompletableFuture<>();
@@ -386,6 +460,9 @@ public class SftpServiceImpl implements SftpService {
         }
     }
 
+    /**
+     * 释放服务相关资源。
+     */
     @Override
     public void shutdown() {
         serialExecutor.shutdownNow();

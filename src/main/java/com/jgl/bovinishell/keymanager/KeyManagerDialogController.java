@@ -11,6 +11,9 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.KeyManager;
+import com.jgl.bovinishell.utils.DialogUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.config.I18nKeys;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
@@ -26,6 +29,13 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.GridPane;
 import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+import javafx.scene.input.MouseButton;
+import javafx.scene.Node;
+
+import java.nio.file.Files;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.config.AppConstants;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -65,9 +75,14 @@ public class KeyManagerDialogController {
     @FXML private Button removeBtn;
     @FXML private Button closeBtn;
 
-    private javafx.stage.Stage dialogStage;
+    private Stage dialogStage;
 
-    public void setDialogStage(javafx.stage.Stage dialogStage) {
+    /**
+     * 设置当前对话框的 Stage 对象，用于在需要时关闭窗口。
+     *
+     * @param dialogStage 当前的对话框窗口对象
+     */
+    public void setDialogStage(Stage dialogStage) {
         this.dialogStage = dialogStage;
     }
 
@@ -125,12 +140,14 @@ public class KeyManagerDialogController {
         items = FXCollections.observableArrayList(param -> new Observable[]{param.selectedProperty()});
         keyTableView.setItems(items);
 
+        // 自定义表格行行为：点击行即可切换选中状态，但如果点击的是 CheckBox 则交由 CheckBox 自身处理
         keyTableView.setRowFactory(tv -> {
             TableRow<KeyConfig> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
-                if (!row.isEmpty() && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
-                    javafx.scene.Node target = (javafx.scene.Node) event.getTarget();
+                if (!row.isEmpty() && event.getButton() == MouseButton.PRIMARY) {
+                    Node target = (Node) event.getTarget();
                     boolean clickedOnCheckBox = false;
+                    // 向上回溯节点，判断点击事件是否发生在 CheckBox 内
                     while (target != null && target != row) {
                         if (target instanceof CheckBox) {
                             clickedOnCheckBox = true;
@@ -208,10 +225,7 @@ public class KeyManagerDialogController {
                 ClipboardContent clipboardContent = new ClipboardContent();
                 clipboardContent.putString(pubKeyArea.getText());
                 clipboard.setContent(clipboardContent);
-
-                Alert alert = new Alert(Alert.AlertType.INFORMATION, bundle != null ? bundle.getString("keymanager.msg.copied") : "复制成功");
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                alert.showAndWait();
+                DialogUtils.showInformationDirectly(bundle != null ? bundle.getString("keymanager.msg.copied") : "复制成功");
             }
         });
 
@@ -223,7 +237,7 @@ public class KeyManagerDialogController {
 
             if (file != null) {
                 TextInputDialog nameDialog = new TextInputDialog(file.getName());
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(nameDialog);
+                ThemeUtils.applyCurrentTheme(nameDialog);
                 nameDialog.setTitle(bundle != null ? bundle.getString("keymanager.dialog.name.title") : "输入服务器 IP");
                 nameDialog.setHeaderText("请输入该密钥对应的服务器 IP 或别名：");
                 nameDialog.setContentText("服务器 IP / 别名:");
@@ -231,15 +245,13 @@ public class KeyManagerDialogController {
                 nameDialog.showAndWait().ifPresent(ipStr -> {
                     if (!ipStr.trim().isEmpty()) {
                         try {
-                            String keyContent = java.nio.file.Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                            String keyContent = Files.readString(file.toPath(), StandardCharsets.UTF_8);
                             List<KeyConfig> keys = KeyManager.loadKeys();
                             keys.add(new KeyConfig(ipStr.trim(), file.getAbsolutePath(), keyContent.trim()));
                             KeyManager.saveKeys(keys);
                             refreshList();
                         } catch (Exception ex) {
-                            Alert alert = new Alert(Alert.AlertType.ERROR, "读取私钥文件失败：" + ex.getMessage());
-                            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                            alert.showAndWait();
+                            DialogUtils.showErrorDirectly(String.format(I18nUtils.getString(I18nKeys.KEYMANAGER_IMPORT_READ_ERROR), ex.getMessage()));
                         }
                     }
                 });
@@ -370,10 +382,7 @@ public class KeyManagerDialogController {
             }
 
             if (importedKeys.isEmpty()) {
-                Alert alert = new Alert(Alert.AlertType.WARNING, "未能在选中的 JSON 文件中读取到有效的密钥配置。", ButtonType.OK);
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                if (dialogStage != null) alert.initOwner(dialogStage);
-                alert.showAndWait();
+                DialogUtils.showWarningDirectly(I18nUtils.getString(I18nKeys.KEYMANAGER_IMPORT_INVALID_JSON));
                 return;
             }
 
@@ -404,19 +413,15 @@ public class KeyManagerDialogController {
             KeyManager.saveKeys(currentKeys);
             refreshList();
 
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-            alert.setTitle("导入密钥成功");
-            alert.setHeaderText("导入密钥配置文件成功！");
-            alert.setContentText("文件名称：" + file.getName() + "\n成功合并导入 " + importedCount + " 个密钥配置。");
-            if (dialogStage != null) alert.initOwner(dialogStage);
-            alert.showAndWait();
+            DialogUtils.showInformationDirectly(
+                I18nUtils.getString(I18nKeys.KEYMANAGER_IMPORT_SUCCESS_HEADER) + "\n\n" +
+                String.format(I18nUtils.getString(I18nKeys.KEYMANAGER_IMPORT_SUCCESS),
+                    file.getName(),
+                    importedCount)
+            );
 
         } catch (Exception ex) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, "导入密钥文件失败：" + ex.getMessage(), ButtonType.OK);
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-            if (dialogStage != null) alert.initOwner(dialogStage);
-            alert.showAndWait();
+            DialogUtils.showErrorDirectly(String.format(I18nUtils.getString(I18nKeys.KEYMANAGER_IMPORT_FAILED), ex.getMessage()));
         }
     }
 
@@ -434,10 +439,7 @@ public class KeyManagerDialogController {
         }
 
         if (keysToExport.isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION, "暂无可导出的密钥配置。", ButtonType.OK);
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-            if (dialogStage != null) alert.initOwner(dialogStage);
-            alert.showAndWait();
+            DialogUtils.showInformationDirectly(I18nUtils.getString(I18nKeys.KEYMANAGER_EXPORT_NO_DATA));
             return;
         }
 
@@ -463,19 +465,16 @@ public class KeyManagerDialogController {
             }
             gson.toJson(exportList, writer);
 
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-            alert.setTitle("导出密钥成功");
-            alert.setHeaderText("导出密钥配置文件成功！");
-            alert.setContentText("文件名称：" + targetFile.getName() + "\n保存路径：" + targetFile.getAbsolutePath() + "\n共计导出 " + exportList.size() + " 个密钥配置。");
-            if (dialogStage != null) alert.initOwner(dialogStage);
-            alert.showAndWait();
+            DialogUtils.showInformationDirectly(
+                I18nUtils.getString(I18nKeys.KEYMANAGER_EXPORT_SUCCESS_HEADER) + "\n\n" +
+                String.format(I18nUtils.getString(I18nKeys.KEYMANAGER_EXPORT_SUCCESS),
+                    targetFile.getName(),
+                    targetFile.getAbsolutePath(),
+                    exportList.size())
+            );
 
         } catch (Exception ex) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, "导出密钥文件失败：" + ex.getMessage(), ButtonType.OK);
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-            if (dialogStage != null) alert.initOwner(dialogStage);
-            alert.showAndWait();
+            DialogUtils.showErrorDirectly(String.format(I18nUtils.getString(I18nKeys.KEYMANAGER_EXPORT_FAILED), ex.getMessage()));
         }
     }
 
@@ -495,7 +494,7 @@ public class KeyManagerDialogController {
      */
     private void showGenerateDialog() {
         Dialog<Void> dialog = new Dialog<>();
-        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+        ThemeUtils.applyCurrentTheme(dialog);
         if (dialogStage != null) {
             dialog.initOwner(dialogStage);
         }
@@ -505,6 +504,7 @@ public class KeyManagerDialogController {
         ButtonType generateBtnType = new ButtonType(bundle != null ? bundle.getString("keymanager.dialog.generate.btn") : "生成", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(generateBtnType, ButtonType.CANCEL);
 
+        // 动态构建生成密钥的子对话框表单视图
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(10);
@@ -516,6 +516,7 @@ public class KeyManagerDialogController {
         algoBox.getItems().addAll("Ed25519", "RSA");
         algoBox.getSelectionModel().select("Ed25519");
 
+        // 将各输入组件添加到网格布局中
         grid.add(new Label(bundle != null ? bundle.getString("keymanager.dialog.generate.algo") : "算法:"), 0, 0);
         grid.add(algoBox, 1, 0);
         grid.add(new Label(bundle != null ? bundle.getString("keymanager.dialog.generate.filename") : "服务器 IP / 名称:"), 0, 1);
@@ -542,24 +543,20 @@ public class KeyManagerDialogController {
                     KeyManagerService.generateRSAKey(comment, filename);
                 }
 
-                String sshDir = com.jgl.bovinishell.config.AppConstants.SSH_CONFIG_DIR;
+                String sshDir = AppConstants.SSH_CONFIG_DIR;
                 File privFile = new File(sshDir, filename);
-                String keyContent = java.nio.file.Files.readString(privFile.toPath(), StandardCharsets.UTF_8);
+                String keyContent = Files.readString(privFile.toPath(), StandardCharsets.UTF_8);
 
                 List<KeyConfig> keys = KeyManager.loadKeys();
                 keys.add(new KeyConfig(filename, privFile.getAbsolutePath(), keyContent));
                 KeyManager.saveKeys(keys);
 
-                Alert alert = new Alert(Alert.AlertType.INFORMATION, bundle != null ? bundle.getString("keymanager.msg.gen_success") : "密钥生成成功");
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                alert.showAndWait();
+                DialogUtils.showInformationDirectly(bundle != null ? bundle.getString("keymanager.msg.gen_success") : "密钥生成成功");
 
                 refreshList();
             } catch (Exception ex) {
                 event.consume();
-                Alert alert = new Alert(Alert.AlertType.ERROR, (bundle != null ? bundle.getString("keymanager.msg.gen_failed") : "生成失败：") + ex.getMessage());
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
-                alert.showAndWait();
+                DialogUtils.showErrorDirectly((bundle != null ? bundle.getString("keymanager.msg.gen_failed") : "生成失败：") + ex.getMessage());
             }
         });
 

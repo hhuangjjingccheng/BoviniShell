@@ -33,6 +33,11 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.model.CommandEditorModel;
+import com.jgl.bovinishell.core.CommandService;
+import java.util.Arrays;
+import com.jgl.bovinishell.utils.MenuUtils;
+import com.jgl.bovinishell.ui.MacThemeHelper;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -89,13 +94,14 @@ public class CommandEditorController {
     @FXML private MenuButton optionsMenuBtn;
     
     // 状态记录
-    private final com.jgl.bovinishell.model.CommandEditorModel model = new com.jgl.bovinishell.model.CommandEditorModel();
-    private final com.jgl.bovinishell.core.CommandService commandService = new com.jgl.bovinishell.core.CommandService();
+    private final CommandEditorModel model = new CommandEditorModel();
+    private final CommandService commandService = new CommandService();
     private CommandStorageManager storageManager;
-/** 本组件绑定的 FXML 根级 SplitPane 容器 */
+    /** 本组件绑定的 FXML 根级 SplitPane 容器 */
     @FXML private SplitPane rootPane;
-/**
-     * 基础初始化。
+
+    /**
+     * 初始化命令编辑器。
      */
     public void init() {
     }
@@ -113,13 +119,13 @@ public class CommandEditorController {
         applyRoundedClip(rightCardPanel, 16);
         
         // 初始化发送目标下拉选项：当前会话 / 文件夹会话 / 全部会话
-        List<String> targets = java.util.Arrays.asList(
+        List<String> targets = Arrays.asList(
             I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION),
             I18nUtils.getString(I18nKeys.CMDEDITOR_FOLDER_SESSIONS),
             I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
         );
         model.setCurrentSendTarget(targets.get(0));
-        com.jgl.bovinishell.utils.MenuUtils.setupSelectableMenu(sendTargetMenuBtn, targets, model.getCurrentSendTarget(), selected -> {
+        MenuUtils.setupSelectableMenu(sendTargetMenuBtn, targets, model.getCurrentSendTarget(), selected -> {
             model.setCurrentSendTarget(selected);
         });
 
@@ -152,8 +158,8 @@ public class CommandEditorController {
         });
 
         // 初始化切换按钮图标
-        javafx.scene.Node switchLeftIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18);
-        javafx.scene.Node switchRightIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-right-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18);
+        Node switchLeftIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-left-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18);
+        Node switchRightIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/switch-right-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 18);
         sendModeToggleBtn.setGraphic(switchLeftIcon);
         
         sendModeToggleBtn.setOnAction(e -> {
@@ -187,10 +193,6 @@ public class CommandEditorController {
         setupContextMenu();
     }
 
-    /**
-     * 执行 saveCategories 相关的操作逻辑。*/
-    
-    
     /**
      * 无参刷新分类选项卡：全量重新渲染。
      */
@@ -254,19 +256,6 @@ public class CommandEditorController {
         }
     }
 
-    /**
-     * 根据搜索查询条件对选项卡按钮进行过滤和重新排序。
-     *
-     * <p>该方法仅由防抖回调调用（用户停止输入后 300 毫秒执行），因此执行时输入法的组合已始终完成
-     * —— 这意味着使用 {@code setAll()} 和重新排序是安全的，并且不会中断输入法状态。
-     *
-     * <ul>
-     *   <li>空查询：以完全不透明的状态恢复原始分类顺序。</li>
-     *   <li>非空查询：匹配到的文件夹移至最前方并保持完全不透明；未匹配的文件夹随之其后并设为 40% 不透明度。</li>
-     * </ul>
-     * @param searchQuery 搜索关键词
-     */
-    
     /**
      * 根据当前所选中的类别（model.getCurrentCategory()），重新生成该类别下的所有命令按钮。
      */
@@ -340,7 +329,7 @@ public class CommandEditorController {
                 try {
                     FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/add-command-dialog.fxml"));
                     loader.setResources(I18nUtils.getBundle());
-                    javafx.scene.layout.VBox page = loader.load();
+                    VBox page = loader.load();
                     
                     Stage dialogStage = new Stage();
                     dialogStage.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME)); // 可以复用这个Title或者写死，其实重命名也不完全对，就叫编辑吧
@@ -349,8 +338,8 @@ public class CommandEditorController {
                     Scene scene = new Scene(page);
                     ThemeUtils.applyCurrentTheme(scene);
                     if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
-                        boolean isDark = com.jgl.bovinishell.config.AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
-                        com.jgl.bovinishell.ui.MacThemeHelper.setAppearance(isDark);
+                        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(ThemeUtils.getEffectiveTheme());
+                        MacThemeHelper.setAppearance(isDark);
                     }
                     dialogStage.setScene(scene);
                     
@@ -370,7 +359,7 @@ public class CommandEditorController {
             });
             
             renameItem.setOnAction(e -> {
-                javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(cmd.getName());
+                TextInputDialog dialog = new TextInputDialog(cmd.getName());
                 dialog.setTitle(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME));
                 dialog.setHeaderText("请输入新的命令名称");
                 ThemeUtils.applyCurrentTheme(dialog.getDialogPane().getScene());
@@ -489,20 +478,20 @@ public class CommandEditorController {
     private void setupOptionsMenu() {
         optionsMenuBtn.getItems().clear();
         
-        javafx.scene.control.MenuItem shortcutItem = com.jgl.bovinishell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_SHORTCUT), null, null);
+        MenuItem shortcutItem = MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_SHORTCUT), null, null);
         shortcutItem.setDisable(true);
         shortcutItem.getStyleClass().add("idea-menu-first-item");
         optionsMenuBtn.getItems().add(shortcutItem);
         
-        optionsMenuBtn.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+        optionsMenuBtn.getItems().add(new SeparatorMenuItem());
 
-        javafx.scene.control.MenuItem clearItem = com.jgl.bovinishell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND) + (model.isClearAfterSend() ? " (√)" : ""), null, () -> {
+        MenuItem clearItem = MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND) + (model.isClearAfterSend() ? " (√)" : ""), null, () -> {
             model.setClearAfterSend(!model.isClearAfterSend());
             setupOptionsMenu(); // 重新渲染刷新勾选状态
         });
         optionsMenuBtn.getItems().add(clearItem);
 
-        javafx.scene.control.MenuItem crItem = com.jgl.bovinishell.utils.MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR) + (model.isAddCR() ? " (√)" : ""), null, () -> {
+        MenuItem crItem = MenuUtils.createCustomMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR) + (model.isAddCR() ? " (√)" : ""), null, () -> {
             model.setAddCR(!model.isAddCR());
             if (model.getCurrentCommand() != null) {
                 CommandItem updated = new CommandItem(model.getCurrentCommand().getName(), model.getCurrentCommand().getCommandText(), model.isAddCR());

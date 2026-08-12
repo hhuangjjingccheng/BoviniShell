@@ -11,8 +11,10 @@
                 <padding>
                     <Insets top="0" bottom="0" left="0" right="0"/>
                 </padding>
+                <!-- 顶部导航栏包含引入 -->
                 <fx:include fx:id="topBar" source="top-bar.fxml" />
                 <StackPane style="-fx-padding: 0 37 0 37;">
+                    <!-- 文件夹标签栏包含引入 -->
                     <fx:include fx:id="folderTabBar" source="folder-tab-bar.fxml" />
                 </StackPane>
             </VBox>
@@ -24,6 +26,7 @@
                 <!-- 区域 3 和 6：最左侧边栏 (资源管理器开关等) -->
                 <left>
                     <StackPane prefWidth="36" minWidth="36" maxWidth="36">
+                        <!-- 最左侧边栏包含引入 -->
                         <fx:include fx:id="farLeftBar" source="far-left-bar.fxml" />
                     </StackPane>
                 </left>
@@ -31,6 +34,7 @@
                 <!-- 区域 7：最右侧边栏 (设置或扩展工具) -->
                 <right>
                     <StackPane prefWidth="36" minWidth="36" maxWidth="36">
+                        <!-- 最右侧边栏包含引入 -->
                         <fx:include fx:id="farRightBar" source="far-right-bar.fxml" />
                     </StackPane>
                 </right>
@@ -45,7 +49,7 @@
                                     <!-- 左侧锚点 (资源管理器等，无溢出无省略极致对齐) -->
                                     <StackPane fx:id="leftAnchor" prefWidth="175" minWidth="160" maxWidth="240" />
                                     
-                                    <!-- 主终端区域 -->
+                                    <!-- 主终端区域包含引入 -->
                                     <fx:include fx:id="terminalArea" source="terminal-area.fxml" />
                                 </SplitPane>
                                 
@@ -61,6 +65,7 @@
             </BorderPane>
         </center>
         <bottom>
+            <!-- 状态栏包含引入 -->
             <fx:include fx:id="statusBar" source="status-bar.fxml" />
         </bottom>
     </BorderPane>
@@ -70,7 +75,7 @@
         <VBox pickOnBounds="false" alignment="TOP_CENTER">
             <!-- 占位 50% 高度 -->
             <Region VBox.vgrow="ALWAYS" pickOnBounds="false" />
-            <!-- AI 面板占用剩下的高度 -->
+            <!-- AI 面板包含引入，占用剩下的高度 -->
             <fx:include fx:id="aiCommandPalette" source="ai-command-palette.fxml" VBox.vgrow="ALWAYS" />
         </VBox>
     </StackPane>

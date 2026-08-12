@@ -12,6 +12,11 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.core.progress.ProgressManager;
+import com.jgl.bovinishell.core.progress.ProgressTask;
+import java.util.stream.Collectors;
+import com.jgl.bovinishell.config.NotificationManager;
 
 /**
  * 提取自 SftpBrowserWidget，专门负责右键菜单的事件绑定与核心业务逻辑转发。
@@ -22,12 +27,26 @@ public class SftpContextMenuHandler {
     
     private final SftpBrowserWidget widget;
     
+    /**
+     * 构造一个新的 SftpContextMenuHandler 实例。
+     * @param widget 关联的 SftpBrowserWidget 实例
+     */
     public SftpContextMenuHandler(SftpBrowserWidget widget) {
         this.widget = widget;
     }
 
     /**
-     * 绑定所有的上下文菜单事件
+     * 绑定所有的上下文菜单事件。
+     * @param contextMenu    右键菜单对象
+     * @param fileTable      显示文件的表格视图
+     * @param newFolderItem  新建文件夹菜单项
+     * @param newFileItem    新建文件菜单项
+     * @param menuSeparator  菜单分隔线
+     * @param downloadItem   下载菜单项
+     * @param editItem       编辑菜单项
+     * @param renameItem     重命名菜单项
+     * @param deleteItem     删除菜单项
+     * @param permissionItem 修改权限菜单项
      */
     public void bindContextMenuEvents(ContextMenu contextMenu, TableView<SftpFileItem> fileTable,
                                       MenuItem newFolderItem, MenuItem newFileItem, SeparatorMenuItem menuSeparator,
@@ -56,7 +75,7 @@ public class SftpContextMenuHandler {
         // 新建文件夹操作
         newFolderItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+            ThemeUtils.applyCurrentTheme(dialog);
             dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER));
             dialog.setHeaderText(null);
             dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FOLDER));
@@ -66,7 +85,7 @@ public class SftpContextMenuHandler {
         // 新建文件操作
         newFileItem.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+            ThemeUtils.applyCurrentTheme(dialog);
             dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE));
             dialog.setHeaderText(null);
             dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_NEW_FILE));
@@ -83,23 +102,23 @@ public class SftpContextMenuHandler {
                 chooser.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_SAVE_DIR));
                 File dir = chooser.showDialog(widget.getScene().getWindow());
                 if (dir != null) {
-                    com.jgl.bovinishell.core.progress.ProgressManager progressManager = com.jgl.bovinishell.core.progress.ProgressManager.getInstance();
+                    ProgressManager progressManager = ProgressManager.getInstance();
                     long totalSize = selectedItems.stream().mapToLong(SftpFileItem::getSize).sum();
-                    com.jgl.bovinishell.core.progress.ProgressTask task = new com.jgl.bovinishell.core.progress.ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD) + "...", totalSize);
+                    ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD) + "...", totalSize);
                     progressManager.registerTask(task);
                     
                     sftpService.downloadFiles(selectedItems, widget.getCurrentPath(), dir, task).thenRun(() -> {
                         Platform.runLater(() -> {
                             task.complete();
-                            String names = selectedItems.stream().map(SftpFileItem::getFilename).collect(java.util.stream.Collectors.joining(", "));
+                            String names = selectedItems.stream().map(SftpFileItem::getFilename).collect(Collectors.joining(", "));
                             log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + dir.getAbsolutePath());
-                            com.jgl.bovinishell.config.NotificationManager.addInfo("Download Success", "Downloaded: " + names + " to " + dir.getName());
+                            NotificationManager.addInfo("Download Success", "Downloaded: " + names + " to " + dir.getName());
                         });
                     }).exceptionally(ex -> {
                         Platform.runLater(() -> {
                             task.fail();
                             log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + ex.getMessage());
-                            com.jgl.bovinishell.config.NotificationManager.addError("Download Failed", ex.getMessage());
+                            NotificationManager.addError("Download Failed", ex.getMessage());
                         });
                         return null;
                     });
@@ -121,7 +140,7 @@ public class SftpContextMenuHandler {
             if (selected != null) {
                 // 回显当前的文件名以方便局部修改
                 TextInputDialog dialog = new TextInputDialog(selected.getFilename());
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialog);
+                ThemeUtils.applyCurrentTheme(dialog);
                 dialog.setTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_RENAME));
                 dialog.setHeaderText(null);
                 dialog.setContentText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_RENAME));
@@ -144,7 +163,7 @@ public class SftpContextMenuHandler {
                 String cmd = isDir ? ("rm -rf \"" + targetPath + "\"") : ("rm \"" + targetPath + "\"");
                 
                 Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-                com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(confirm);
+                ThemeUtils.applyCurrentTheme(confirm);
                 confirm.setTitle(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_TITLE));
                 confirm.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_HEADER));
                 confirm.setContentText(String.format(I18nUtils.getString(I18nKeys.SFTP_DIALOG_DELETE_CONTENT), cmd));
@@ -156,12 +175,12 @@ public class SftpContextMenuHandler {
                             sftpService.delete(targetPath).thenRun(() -> {
                                 Platform.runLater(() -> {
                                     widget.refresh();
-                                    com.jgl.bovinishell.config.NotificationManager.addInfo("Delete Success", "Deleted: " + filename);
+                                    NotificationManager.addInfo("Delete Success", "Deleted: " + filename);
                                 });
                             }).exceptionally(ex -> {
                                 Platform.runLater(() -> {
                                     log.error("Delete failed: " + ex.getMessage());
-                                    com.jgl.bovinishell.config.NotificationManager.addError("Delete Failed", ex.getMessage());
+                                    NotificationManager.addError("Delete Failed", ex.getMessage());
                                 });
                                 return null;
                             });

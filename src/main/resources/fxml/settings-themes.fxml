@@ -6,6 +6,7 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.layout.VBox?>
 
+<!-- 主题设置主容器 -->
 <VBox prefHeight="400.0" prefWidth="500.0" spacing="15.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.SettingsThemesController">
     <padding>
         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
@@ -13,7 +14,9 @@
     
     <Label text="%settings.themes.select" />
     
+    <!-- 主题选择列表 -->
     <ListView fx:id="themeListView" prefHeight="250.0" prefWidth="200.0" styleClass="flat-list-view" />
 
+    <!-- 同步系统主题复选框 -->
     <CheckBox fx:id="syncOsThemeCheckBox" text="%settings.themes.sync_os" />
 </VBox>

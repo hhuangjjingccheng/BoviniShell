@@ -21,6 +21,7 @@
             <!-- 文件夹选择 -->
             <Label text="文件夹" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
             <HBox spacing="5" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="1">
+                <!-- 文件夹选择下拉框 (fx:id="folderBox") -->
                 <ComboBox fx:id="folderBox" prefWidth="150" styleClass="flat-combo-box"/>
                 <Button fx:id="newFolderBtn" styleClass="add-folder-btn"/>
                 <TextField fx:id="newFolderField" visible="false" managed="false"/>
@@ -29,10 +30,12 @@
 
             <!-- 主机名 (IP) -->
             <Label fx:id="hostLabel" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <!-- 主机名输入框 (fx:id="hostField") -->
             <TextField fx:id="hostField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
             <!-- 会话名 -->
             <Label fx:id="nameLabel" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <!-- 会话名输入框 (fx:id="nameField") -->
             <TextField fx:id="nameField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
             <!-- 端口 -->
@@ -61,12 +64,14 @@
 
             <!-- 用户名 -->
             <Label fx:id="userLabel" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <!-- 用户名输入框 (fx:id="userField") -->
             <TextField fx:id="userField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
             <!-- 密码 -->
             <Label fx:id="passLabel" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
             <StackPane GridPane.rowIndex="2" GridPane.columnIndex="1" alignment="CENTER_RIGHT">
                 <TextField fx:id="passTextField" managed="false" visible="false"/>
+                <!-- 密码输入框 (fx:id="passField") -->
                 <PasswordField fx:id="passField" />
                 <Button fx:id="togglePassBtn" focusTraversable="false" style="-fx-background-color: transparent; -fx-padding: 0 8 0 0;" styleClass="icon-btn"/>
             </StackPane>

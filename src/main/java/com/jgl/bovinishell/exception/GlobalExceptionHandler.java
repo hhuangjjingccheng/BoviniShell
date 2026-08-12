@@ -10,6 +10,12 @@ import org.slf4j.LoggerFactory;
 public class GlobalExceptionHandler implements Thread.UncaughtExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /**
+     * 处理未捕获的异常。
+     *
+     * @param t 发生异常的线程
+     * @param e 未捕获的异常
+     */
     @Override
     public void uncaughtException(Thread t, Throwable e) {
         log.error("Uncaught exception in thread [{}]: {}", t.getName(), e.getMessage(), e);

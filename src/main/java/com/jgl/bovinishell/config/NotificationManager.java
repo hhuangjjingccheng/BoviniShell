@@ -6,6 +6,8 @@ import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
 
 import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -34,6 +36,8 @@ public class NotificationManager {
 
     /**
      * 获取所有通知。
+     *
+     * @return 通知列表
      */
     public static List<NotificationItem> getNotifications() {
         return notifications;
@@ -41,10 +45,13 @@ public class NotificationManager {
 
     /**
      * 新增一条通知并持久化。
+     *
+     * @param item 通知项对象
      */
     public static void addNotification(NotificationItem item) {
-        notifications.add(0, item); // 新通知在最上面
-        // 限制最多保存100条通知，防止文件过大
+        // 新通知在最上面
+        notifications.add(0, item);
+        // 限制最多保存 100 条通知，防止文件过大
         if (notifications.size() > 100) {
             notifications.remove(notifications.size() - 1);
         }
@@ -52,13 +59,25 @@ public class NotificationManager {
         EventBusManager.post(new NewNotificationEvent(item));
     }
 
+    /**
+     * 新增一条普通信息通知。
+     *
+     * @param title    通知标题
+     * @param subtitle 通知副标题或内容
+     */
     public static void addInfo(String title, String subtitle) {
-        String time = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
         addNotification(new NotificationItem(title, subtitle, time, null, null, NotificationItem.NotificationType.INFO));
     }
 
+    /**
+     * 新增一条错误信息通知。
+     *
+     * @param title    通知标题
+     * @param subtitle 通知副标题或内容
+     */
     public static void addError(String title, String subtitle) {
-        String time = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
         addNotification(new NotificationItem(title, subtitle, time, null, null, NotificationItem.NotificationType.ERROR));
     }
 

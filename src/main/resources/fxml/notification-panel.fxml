@@ -4,6 +4,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.*?>
+<!-- 通知面板主容器 -->
 <VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.NotificationPanelController"
       styleClass="notification-panel" prefWidth="350" minWidth="200" maxWidth="800"
       BorderPane.alignment="CENTER">
@@ -28,6 +29,7 @@
     
     <!-- 通知列表 -->
     <ScrollPane fitToWidth="true" styleClass="notification-scroll-pane" VBox.vgrow="ALWAYS">
+        <!-- 通知列表容器，用于动态添加具体的通知条目组件 -->
         <VBox fx:id="notificationList" spacing="10" styleClass="notification-list">
             <padding>
                 <Insets top="10" right="15" bottom="10" left="15"/>

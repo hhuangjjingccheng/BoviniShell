@@ -7,18 +7,42 @@ package com.jgl.bovinishell.exception;
  */
 public class OtherException extends BaseException {
 
+    /**
+     * 构造函数，基于错误码。
+     *
+     * @param errorCode 错误码
+     */
     public OtherException(ErrorCode errorCode) {
         super(ExceptionCategory.OTHER, errorCode);
     }
 
+    /**
+     * 构造函数，基于错误码和自定义信息。
+     *
+     * @param errorCode 错误码
+     * @param customMessage 自定义错误信息
+     */
     public OtherException(ErrorCode errorCode, String customMessage) {
         super(ExceptionCategory.OTHER, errorCode, customMessage);
     }
 
+    /**
+     * 构造函数，基于错误码和异常原因。
+     *
+     * @param errorCode 错误码
+     * @param cause 异常原因
+     */
     public OtherException(ErrorCode errorCode, Throwable cause) {
         super(ExceptionCategory.OTHER, errorCode, cause);
     }
 
+    /**
+     * 构造函数，基于错误码、自定义信息和异常原因。
+     *
+     * @param errorCode 错误码
+     * @param customMessage 自定义错误信息
+     * @param cause 异常原因
+     */
     public OtherException(ErrorCode errorCode, String customMessage, Throwable cause) {
         super(ExceptionCategory.OTHER, errorCode, customMessage, cause);
     }

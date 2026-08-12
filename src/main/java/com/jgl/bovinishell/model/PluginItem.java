@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.model;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 
 /**
  * 插件数据模型。
@@ -13,7 +15,7 @@ public class PluginItem {
     private String iconPath; // SVG 路径
     private String downloadUrl; // 插件下载链接
     private boolean installed;
-    private javafx.beans.property.BooleanProperty enabledProperty = new javafx.beans.property.SimpleBooleanProperty();
+    private BooleanProperty enabledProperty = new SimpleBooleanProperty();
     private boolean isMock;
     private boolean uninstallPending;
     private boolean requiresRestart;
@@ -64,7 +66,7 @@ public class PluginItem {
     
     public boolean isEnabled() { return enabledProperty.get(); }
     public void setEnabled(boolean enabled) { this.enabledProperty.set(enabled); }
-    public javafx.beans.property.BooleanProperty enabledProperty() { return enabledProperty; }
+    public BooleanProperty enabledProperty() { return enabledProperty; }
     
     public boolean isMock() { return isMock; }
     public void setMock(boolean mock) { isMock = mock; }

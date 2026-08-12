@@ -16,6 +16,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.jgl.bovinishell.utils.TooltipUtils;
 import javafx.geometry.Pos;
+import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.model.NotificationItem;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Window;
 
 /**
  * 最右侧工具栏控制器，负责处理快捷系统信息面板按钮等的事件交互。
@@ -43,8 +47,8 @@ public class FarRightBarController {
         final String HOVER_BTN_STYLE = "-fx-background-color: -fx-bg-hover; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
         final String PRESSED_BTN_STYLE = "-fx-background-color: -fx-bg-pressed; -fx-background-insets: 0; -fx-background-radius: 6; -fx-border-color: transparent; -fx-border-width: 0; -fx-border-radius: 6; -fx-border-insets: 0; -fx-padding: 0;";
         if (aiChatBtn != null) {
-            com.jgl.bovinishell.ui.icon.SvgIconData aiIconData = SvgUtils.parseSvg("/icon/ai-chat.svg");
-            Node aiIcon = SvgUtils.createSvgIconNode(aiIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            SvgIconData aiIconData = SvgUtils.parseSvg("/icon/ai-chat.svg");
+            Node aiIcon = SvgUtils.createSvgIconNode(aiIconData, "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
             aiChatBtn.setStyle(TRANSPARENT_BTN_STYLE);
             aiChatBtn.setGraphic(aiIcon);
             aiChatBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -61,7 +65,7 @@ public class FarRightBarController {
         }
         if (keyManagerBtn != null) {
             SvgIconData keyIconData = SvgUtils.parseSvg("/icon/key.svg");
-            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            Node keyIcon = SvgUtils.createSvgIconNode(keyIconData, "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
             keyManagerBtn.setStyle(TRANSPARENT_BTN_STYLE);
             keyManagerBtn.setGraphic(keyIcon);
             keyManagerBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -81,9 +85,9 @@ public class FarRightBarController {
             noticeIconData = SvgUtils.parseSvg("/icon/bell.svg");
             bellBadgeData = SvgUtils.parseSvg("/icon/bell-badge.svg");
             
-            Node noticeBody = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-            Node noticeBadge = SvgUtils.createSvgIconNode(bellBadgeData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-            javafx.scene.layout.StackPane iconStack = new javafx.scene.layout.StackPane(noticeBody, noticeBadge);
+            Node noticeBody = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
+            Node noticeBadge = SvgUtils.createSvgIconNode(bellBadgeData, "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
+            StackPane iconStack = new StackPane(noticeBody, noticeBadge);
             
             noticeBtn.setStyle(TRANSPARENT_BTN_STYLE);
             noticeBtn.setGraphic(iconStack);
@@ -103,7 +107,7 @@ public class FarRightBarController {
         
         if (systemInfoBtn != null) {
             SvgIconData sysIconData = SvgUtils.parseSvg("/icon/boxicons--computer.svg");
-            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
+            Node sysIcon = SvgUtils.createSvgIconNode(sysIconData, "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
             systemInfoBtn.setStyle(TRANSPARENT_BTN_STYLE);
             systemInfoBtn.setGraphic(sysIcon);
             systemInfoBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -120,6 +124,9 @@ public class FarRightBarController {
         }
     }
 
+    /**
+     * 打开或切换 AI 对话框面板。
+     */
     @FXML
     protected void openAiChat() {
         if (MainController.getInstance() != null) {
@@ -128,40 +135,47 @@ public class FarRightBarController {
     }
 
     /**
-     * 执行 openKeyManager 相关的操作逻辑。
+     * 打开快捷键管理对话框。
      */
     @FXML
     protected void openKeyManager() {
-        javafx.stage.Window owner = null;
+        Window owner = null;
         if (keyManagerBtn != null && keyManagerBtn.getScene() != null) {
             owner = keyManagerBtn.getScene().getWindow();
         }
         KeyManagerDialog.show(owner);
     }
 
+    /**
+     * 打开或切换通知工具窗口。
+     */
     @FXML
     protected void openNotice() {
         EventBusManager.post(new ToggleToolWindowEvent("Notification"));
     }
 
     /**
-     * 执行 openSystemInfo 相关的操作逻辑。
+     * 打开或切换系统信息工具窗口。
      */
     @FXML
     protected void openSystemInfo() {
         EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
     }
     
+    /**
+     * 处理新通知事件，更新通知图标的状态（红点或绿点）。
+     * @param event 新通知事件对象
+     */
     public void onNewNotification(NewNotificationEvent event) {
         if (noticeBtn != null) {
-            if (event.getItem().getType() == com.jgl.bovinishell.model.NotificationItem.NotificationType.ERROR) {
+            if (event.getItem().getType() == NotificationItem.NotificationType.ERROR) {
                 currentBadgeColor = "#FF0000"; // 纯红
             } else {
                 currentBadgeColor = "#00FF00"; // 纯绿
             }
-            Node unreadBody = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-            Node unreadBadge = SvgUtils.createSvgIconNode(bellBadgeData, currentBadgeColor, com.jgl.bovinishell.config.AppConfigManager.loadConfig().getSvgSize());
-            noticeBtn.setGraphic(new javafx.scene.layout.StackPane(unreadBody, unreadBadge));
+            Node unreadBody = SvgUtils.createSvgIconNode(noticeIconData, "#FFFFFF", AppConfigManager.loadConfig().getSvgSize());
+            Node unreadBadge = SvgUtils.createSvgIconNode(bellBadgeData, currentBadgeColor, AppConfigManager.loadConfig().getSvgSize());
+            noticeBtn.setGraphic(new StackPane(unreadBody, unreadBadge));
             noticeBtn.setText(""); // 避免隐藏文本占用布局空间导致图标偏移
         }
     }

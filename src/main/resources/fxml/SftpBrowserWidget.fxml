@@ -13,36 +13,53 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
+<!-- SFTP浏览器根容器 -->
 <fx:root type="javafx.scene.layout.VBox" styleClass="sftp-browser-container" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
+    <!-- 顶部路径栏 -->
     <HBox spacing="4" alignment="CENTER_LEFT" styleClass="sftp-path-bar">
+        <!-- 返回上级目录按钮，绑定backBtn -->
         <Button fx:id="backBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-cursor: hand; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;">
             <tooltip>
                 <Tooltip text="%sftp.btn.up"/>
             </tooltip>
         </Button>
+        <!-- 当前路径输入框，绑定pathField -->
         <TextField fx:id="pathField" HBox.hgrow="ALWAYS" styleClass="sftp-path-input" />
     </HBox>
-    <!-- columnResizePolicy 须在 Java 代码中设置，FXML 无法将字符串强转为 Callback 接口 -->
+    <!-- 文件列表表格，绑定fileTable。columnResizePolicy 须在 Java 代码中设置，FXML 无法将字符串强转为 Callback 接口 -->
     <TableView fx:id="fileTable" styleClass="sftp-table, flat-table-view" VBox.vgrow="ALWAYS">
         <columns>
-            <!-- 名称列：不设 prefWidth，由约束策略自动撑满剩余宽度 -->
+            <!-- 名称列：不设 prefWidth，由约束策略自动撑满剩余宽度，绑定nameCol -->
             <TableColumn fx:id="nameCol" text="%sftp.table.name" styleClass="first-data-col"/>
+            <!-- 大小列，绑定sizeCol -->
             <TableColumn fx:id="sizeCol" prefWidth="80" text="%sftp.table.size" styleClass="mid-data-col"/>
+            <!-- 类型列，绑定typeCol -->
             <TableColumn fx:id="typeCol" prefWidth="80" text="%sftp.col.type" styleClass="mid-data-col"/>
+            <!-- 修改时间列，绑定timeCol -->
             <TableColumn fx:id="timeCol" prefWidth="140" text="%sftp.table.modified" styleClass="mid-data-col"/>
+            <!-- 权限列，绑定permCol -->
             <TableColumn fx:id="permCol" prefWidth="100" text="%sftp.table.permissions" styleClass="mid-data-col"/>
+            <!-- 所有者列，绑定ownerCol -->
             <TableColumn fx:id="ownerCol" prefWidth="120" text="%sftp.col.owner" styleClass="last-data-col"/>
         </columns>
+        <!-- 右键菜单区 -->
         <contextMenu>
             <ContextMenu fx:id="contextMenu">
                 <items>
+                    <!-- 新建文件夹，绑定newFolderItem -->
                     <MenuItem fx:id="newFolderItem" text="%sftp.menu.new_folder"/>
+                    <!-- 新建文件，绑定newFileItem -->
                     <MenuItem fx:id="newFileItem" text="%sftp.menu.new_file"/>
                     <SeparatorMenuItem fx:id="menuSeparator"/>
+                    <!-- 下载，绑定downloadItem -->
                     <MenuItem fx:id="downloadItem" text="%sftp.menu.download"/>
+                    <!-- 编辑，绑定editItem -->
                     <MenuItem fx:id="editItem" text="%sftp.menu.edit"/>
+                    <!-- 重命名，绑定renameItem -->
                     <MenuItem fx:id="renameItem" text="%sftp.menu.rename"/>
+                    <!-- 删除，绑定deleteItem -->
                     <MenuItem fx:id="deleteItem" text="%sftp.menu.delete"/>
+                    <!-- 权限设置，绑定permissionItem -->
                     <MenuItem fx:id="permissionItem" text="%sftp.menu.permission"/>
                 </items>
             </ContextMenu>

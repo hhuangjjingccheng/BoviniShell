@@ -25,7 +25,14 @@ import java.io.IOException;
 import java.util.Locale;
 import java.util.Optional;
 import com.jgl.bovinishell.config.I18nKeys;
-
+import com.jgl.bovinishell.mac.MacWindowHacker;
+import com.jgl.bovinishell.controller.MainController;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.Node;
+import javafx.scene.control.TextInputControl;
 /**
  * JavaFX 应用程序的实际主类，继承自 Application。
  * 负责加载主界面布局文件并显示主窗口。
@@ -40,7 +47,7 @@ public class BoviniShellApplication extends Application {
      * macOS 窗口改造器。以静态字段强引用，确保其内部的每帧状态调和守护循环
      * （AnimationTimer）在整个应用生命周期内不被 GC。
      */
-    private static com.jgl.bovinishell.mac.MacWindowHacker macWindowHacker;
+    private static MacWindowHacker macWindowHacker;
 
     public static Stage getPrimaryStage() {
         return primaryStage;
@@ -86,7 +93,7 @@ public class BoviniShellApplication extends Application {
         // install() 内部启动每帧状态调和守护，进出全屏后红绿灯与窗口属性会被自动修复，不再复位。
         // 以静态字段持有，保证守护循环在整个应用生命周期内强可达。
         if (System.getProperty("os.name").toLowerCase().contains("mac")) {
-            macWindowHacker = new com.jgl.bovinishell.mac.MacWindowHacker(stage);
+            macWindowHacker = new MacWindowHacker(stage);
             macWindowHacker.install(8.0);
             // 无人值守自检：-Dbovini.trafficlight.selftest=true 时自动往返全屏并 dump 原生状态后退出
             if (Boolean.getBoolean("bovini.trafficlight.selftest")) {
@@ -128,19 +135,19 @@ public class BoviniShellApplication extends Application {
         fxmlLoader.setResources(I18nUtils.getBundle());
         Scene scene = new Scene(fxmlLoader.load(), 1200, 960);
         
-        // Add global shortcut (⌘+A) for AI Command Palette via EventFilter to prevent bleeding to SwingNode
-        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
-            if (new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.A, javafx.scene.input.KeyCombination.SHORTCUT_DOWN).match(event)) {
-                // Allow "Select All" in JavaFX TextInputs
-                javafx.scene.Node focusOwner = scene.getFocusOwner();
-                if (focusOwner instanceof javafx.scene.control.TextInputControl) {
+        // 通过 EventFilter 增加全局快捷键 (⌘+A) 唤起 AI 命令面板，避免事件泄漏到 SwingNode
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (new KeyCodeCombination(KeyCode.A, KeyCombination.SHORTCUT_DOWN).match(event)) {
+                // 如果当前焦点在输入框中（例如全局搜索框或终端输入），则不要拦截
+                Node focusOwner = scene.getFocusOwner();
+                if (focusOwner instanceof TextInputControl) {
                     return;
                 }
                 
-                if (com.jgl.bovinishell.controller.MainController.getInstance() != null) {
-                    com.jgl.bovinishell.controller.MainController.getInstance().toggleAiCommandPalette();
+                if (MainController.getInstance() != null) {
+                    MainController.getInstance().toggleAiCommandPalette();
                 }
-                // Consume the event so it doesn't propagate to SwingNode (JediTerm) and leak the 'a' character
+                // 消费该事件，使其不会传播到 SwingNode (JediTerm)，从而避免输入 'a' 字符泄漏
                 event.consume();
             }
         });

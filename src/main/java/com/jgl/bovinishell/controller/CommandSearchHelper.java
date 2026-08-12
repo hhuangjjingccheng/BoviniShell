@@ -25,6 +25,13 @@ public class CommandSearchHelper {
     private final HBox categoryTabContainer;
     private final ScrollPane categoryScrollPane;
 
+    /**
+     * 构造函数。
+     * @param controller 命令编辑器控制器
+     * @param model 命令编辑器模型
+     * @param categoryTabContainer 分类选项卡容器
+     * @param categoryScrollPane 分类滚动面板
+     */
     public CommandSearchHelper(CommandEditorController controller, CommandEditorModel model,
                                HBox categoryTabContainer, ScrollPane categoryScrollPane) {
         this.controller = controller;
@@ -74,7 +81,9 @@ public class CommandSearchHelper {
     }
 
     /**
-     * 为搜索框安装事件监听器。
+     * 为搜索框安装事件监听器并设置相关逻辑。
+     *
+     * @param searchContainer 搜索框的容器节点
      */
     public void setupSearchContainer(HBox searchContainer) {
         searchContainer.getChildren().clear();

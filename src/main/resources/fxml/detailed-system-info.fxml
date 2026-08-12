@@ -10,7 +10,9 @@
         <!-- 卡片 1: 基础系统信息 -->
         <VBox spacing="10" style="-fx-background-color: #000000; -fx-background-radius: 8; -fx-padding: 15; -fx-border-color: #3a3a3a; -fx-border-radius: 8;">
             <Label text="系统信息" style="-fx-font-weight: bold; -fx-text-fill: #e0e0e0; -fx-font-size: 14px;"/>
+            <!-- 系统信息内容滚动区域 (fx:id="osScroll") -->
             <ScrollPane fx:id="osScroll" vbarPolicy="NEVER" hbarPolicy="AS_NEEDED" style="-fx-background-color: transparent; -fx-background: transparent;">
+                <!-- 系统信息网格布局 (fx:id="osGrid") 用于动态显示属性 -->
                 <GridPane fx:id="osGrid" hgap="40" vgap="12" style="-fx-padding: 0 0 5 0;">
                     <Label text="操作系统" GridPane.columnIndex="0" GridPane.rowIndex="0" style="-fx-text-fill: gray;"/>
                     <Label fx:id="osLabel" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" style="-fx-text-fill: #ffffff;"/>

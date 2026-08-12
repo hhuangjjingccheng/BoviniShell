@@ -9,11 +9,11 @@ import java.awt.*;
  */
 public class ModenaScrollBarUI extends BasicScrollBarUI {
     /**
-     * 表示 CUSTOM_THUMB_COLOR 的字段。
+     * 自定义滑块颜色（半透明灰色）。
      */
     private final Color CUSTOM_THUMB_COLOR = new Color(160, 160, 160, 180); // 半透明灰色
     /**
-     * 表示 CUSTOM_TRACK_COLOR 的字段。
+     * 自定义滑道颜色（透明，隐藏滑道背景）。
      */
     private final Color CUSTOM_TRACK_COLOR = new Color(0, 0, 0, 0); // 透明滑道
 
@@ -39,7 +39,10 @@ public class ModenaScrollBarUI extends BasicScrollBarUI {
     }
 
     /**
-     * 执行 createEmptyButton 相关的操作逻辑。*/
+     * 创建一个不占空间且不可见的空按钮，用于隐藏默认的滚动条箭头按钮。
+     *
+     * @return 配置为不可见和零尺寸的按钮实例
+     */
     private JButton createEmptyButton() {
         JButton button = new JButton();
         button.setPreferredSize(new Dimension(0, 0));

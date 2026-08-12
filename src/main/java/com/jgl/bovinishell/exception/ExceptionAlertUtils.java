@@ -13,6 +13,32 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Optional;
+import java.util.Map;
+import java.util.HashMap;
+import java.io.StringWriter;
+import java.io.PrintWriter;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+
+import com.google.gson.Gson;
+import com.jgl.bovinishell.config.NotificationManager;
+import com.jgl.bovinishell.utils.ThemeUtils;
+
+import javafx.event.ActionEvent;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 
 /**
  * 异常弹窗工具类。
@@ -34,6 +60,11 @@ public class ExceptionAlertUtils {
         }
     }
 
+    /**
+     * 内部显示对话框的方法。
+     *
+     * @param t 抛出的异常
+     */
     private static void showDialogInternal(Throwable t) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
@@ -58,32 +89,34 @@ public class ExceptionAlertUtils {
             try {
                 loader.setResources(ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, Locale.getDefault()));
             } catch (Exception ignored) {
+                // 忽略资源包加载异常
             }
 
             DialogPane fxmlDialogPane = loader.load();
             ExceptionDialogController controller = loader.getController();
             controller.setException(baseEx);
 
-            ButtonType sendButtonType = new ButtonType("发送日志", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+            ButtonType sendButtonType = new ButtonType("发送日志", ButtonBar.ButtonData.CANCEL_CLOSE);
             fxmlDialogPane.getButtonTypes().setAll(sendButtonType);
 
             fxmlDialogPane.setHeaderText(alert.getHeaderText());
-            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(fxmlDialogPane);
+            ThemeUtils.applyCurrentTheme(fxmlDialogPane);
             alert.setDialogPane(fxmlDialogPane);
 
-            javafx.scene.control.ButtonBar buttonBar = (javafx.scene.control.ButtonBar) fxmlDialogPane.lookup(".button-bar");
+            ButtonBar buttonBar = (ButtonBar) fxmlDialogPane.lookup(".button-bar");
             if (buttonBar != null) {
                 buttonBar.setButtonMinWidth(0);
             }
 
-            javafx.scene.control.Button sendBtn = (javafx.scene.control.Button) fxmlDialogPane.lookupButton(sendButtonType);
+            Button sendBtn = (Button) fxmlDialogPane.lookupButton(sendButtonType);
 
             if (sendBtn != null) {
+                // 定制发送日志按钮的样式
                 sendBtn.setText("发送日志");
                 sendBtn.getStyleClass().removeAll("button");
                 sendBtn.getStyleClass().addAll("flat-btn", "flat-btn-success");
                 sendBtn.setStyle("-fx-padding: 6 16; -fx-min-width: 90px; -fx-pref-width: 90px;");
-                sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
+                sendBtn.addEventFilter(ActionEvent.ACTION, ev -> {
                     ev.consume(); // 阻止默认关闭弹窗
                     openSendLogEmailDialog(t);
                 });
@@ -99,44 +132,46 @@ public class ExceptionAlertUtils {
 
     /**
      * 弹出电子邮箱输入对话框（选填），允许用户选择直接发送或填入邮箱后发送错误日志。
+     *
+     * @param t 抛出的异常
      */
     private static void openSendLogEmailDialog(Throwable t) {
-        javafx.scene.control.Dialog<String> emailDialog = new javafx.scene.control.Dialog<>();
+        Dialog<String> emailDialog = new Dialog<>();
         emailDialog.setTitle("发送错误日志");
         
         DialogPane dialogPane = emailDialog.getDialogPane();
-        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(dialogPane);
+        ThemeUtils.applyCurrentTheme(dialogPane);
         if (BoviniShellApplication.getPrimaryStage() != null) {
             emailDialog.initOwner(BoviniShellApplication.getPrimaryStage());
         }
 
-        ButtonType sendBtnType = new ButtonType("发送", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        ButtonType sendBtnType = new ButtonType("发送", ButtonBar.ButtonData.OK_DONE);
         dialogPane.getButtonTypes().addAll(sendBtnType);
 
-        javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(14);
-        content.setPadding(new javafx.geometry.Insets(20, 24, 16, 24));
+        VBox content = new VBox(14);
+        content.setPadding(new Insets(20, 24, 16, 24));
         content.getStyleClass().add("dialog-vbox-root");
 
-        javafx.scene.control.Label titleLabel = new javafx.scene.control.Label("发送错误日志到开发团队");
+        Label titleLabel = new Label("发送错误日志到开发团队");
         titleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
 
-        javafx.scene.control.Label subLabel = new javafx.scene.control.Label("填写您的电子邮箱（选填），以便我们在修复问题后与您联系；也可以留空直接发送。");
+        Label subLabel = new Label("填写您的电子邮箱（选填），以便我们在修复问题后与您联系；也可以留空直接发送。");
         subLabel.setWrapText(true);
         subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: -fx-color-text-muted;");
 
-        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(10);
-        grid.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        grid.setAlignment(Pos.CENTER_LEFT);
 
-        javafx.scene.control.Label emailLabel = new javafx.scene.control.Label("电子邮箱（选填）：");
+        Label emailLabel = new Label("电子邮箱（选填）：");
         emailLabel.setStyle("-fx-font-size: 12px;");
-        javafx.scene.control.TextField emailField = new javafx.scene.control.TextField();
+        TextField emailField = new TextField();
         emailField.setPromptText("如: yourname@example.com");
         emailField.setPrefWidth(220);
         emailField.getStyleClass().add("search-field-custom");
 
-        javafx.scene.control.Label errorTipLabel = new javafx.scene.control.Label();
+        Label errorTipLabel = new Label();
         errorTipLabel.setStyle("-fx-text-fill: #FF0000; -fx-font-size: 11px;");
         errorTipLabel.setVisible(false);
         errorTipLabel.setManaged(false);
@@ -148,12 +183,12 @@ public class ExceptionAlertUtils {
         content.getChildren().addAll(titleLabel, subLabel, grid);
         dialogPane.setContent(content);
 
-        com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(emailDialog);
+        ThemeUtils.applyCurrentTheme(emailDialog);
 
-        // 绑定按钮过滤器拦截非法的 Email 输入
-        javafx.scene.control.Button sendBtn = (javafx.scene.control.Button) dialogPane.lookupButton(sendBtnType);
+        // 绑定按钮过滤器拦截非法的电子邮箱输入
+        Button sendBtn = (Button) dialogPane.lookupButton(sendBtnType);
         if (sendBtn != null) {
-            sendBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            sendBtn.addEventFilter(ActionEvent.ACTION, event -> {
                 String input = emailField.getText() != null ? emailField.getText().trim() : "";
                 if (!input.isEmpty()) {
                     String emailRegex = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$";
@@ -186,66 +221,69 @@ public class ExceptionAlertUtils {
             return null;
         });
 
-        java.util.Optional<String> result = emailDialog.showAndWait();
+        Optional<String> result = emailDialog.showAndWait();
         result.ifPresent(email -> sendLogToRemoteServer(t, email));
     }
 
     /**
-     * 将错误堆栈、操作系统平台与邮箱打成 JSON 报文，异步 POST 请求发送至 http://47.116.42.175:9000/eum_bovinishell/insert
+     * 将错误堆栈、操作系统平台与邮箱打成 JSON 报文，异步 POST 请求发送至远程服务器。
+     *
+     * @param t 抛出的异常
+     * @param email 用户输入的邮箱
      */
     private static void sendLogToRemoteServer(Throwable t, String email) {
-        // 1. 判断 platform
+        // 1. 判断操作系统平台
         String os = System.getProperty("os.name", "").toLowerCase();
         String platform = os.contains("mac") ? "mac" : (os.contains("win") ? "windows" : "linux");
 
         // 2. 提取完整错误日志
-        java.io.StringWriter sw = new java.io.StringWriter();
-        java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+        StringWriter sw = new StringWriter();
+        PrintWriter pw = new PrintWriter(sw);
         if (t != null) {
             t.printStackTrace(pw);
         }
         String errorLog = sw.toString();
 
         // 3. 构造 JSON
-        java.util.Map<String, String> payload = new java.util.HashMap<>();
+        Map<String, String> payload = new HashMap<>();
         payload.put("errorLog", errorLog);
         payload.put("platform", platform);
         payload.put("email", email != null ? email : "");
 //        payload.put("create_time", String.valueOf(System.currentTimeMillis()));
-        String jsonPayload = new com.google.gson.Gson().toJson(payload);
+        String jsonPayload = new Gson().toJson(payload);
 
         // 4. 异步 HTTP POST 发送
         try {
-            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                    .connectTimeout(java.time.Duration.ofSeconds(3))
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(3))
                     .build();
 
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://47.116.42.175:9000/eum_bovinishell/insert"))
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("http://47.116.42.175:9000/eum_bovinishell/insert"))
                     .header("Content-Type", "application/json; charset=utf-8")
-                    .timeout(java.time.Duration.ofSeconds(3))
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload, java.nio.charset.StandardCharsets.UTF_8))
+                    .timeout(Duration.ofSeconds(3))
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
                     .build();
 
-            client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+            client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                     .thenAccept(response -> {
                         Platform.runLater(() -> {
                             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                                com.jgl.bovinishell.config.NotificationManager.addInfo("日志发送", "日志发送成功！感谢您的反馈。");
+                                NotificationManager.addInfo("日志发送", "日志发送成功！感谢您的反馈。");
                             } else {
-                                com.jgl.bovinishell.config.NotificationManager.addError("日志发送", "日志发送失败，服务器响应 HTTP " + response.statusCode());
+                                NotificationManager.addError("日志发送", "日志发送失败，服务器响应 HTTP " + response.statusCode());
                             }
                         });
                     })
                     .exceptionally(ex -> {
                         Platform.runLater(() -> {
-                            com.jgl.bovinishell.config.NotificationManager.addError("日志发送", "日志发送失败：无法连接至接收端服务 (http://127.0.0.1:9000/eum_bovinishell/insert)");
+                            NotificationManager.addError("日志发送", "日志发送失败：无法连接至接收端服务 (http://127.0.0.1:9000/eum_bovinishell/insert)");
                         });
                         return null;
                     });
         } catch (Exception e) {
             log.error("Failed to execute log submission request", e);
-            com.jgl.bovinishell.config.NotificationManager.addError("日志发送", "日志发送异常：" + e.getMessage());
+            NotificationManager.addError("日志发送", "日志发送异常：" + e.getMessage());
         }
     }
 }

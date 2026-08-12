@@ -106,7 +106,6 @@ public interface I18nKeys {
     String INDEX_TAB_TOOLTIP_PROJECT = "index.tab.tooltip.project";
     String INDEX_WELCOME_DESC = "index.welcome.desc";
     String INDEX_WELCOME_NEW_SESSION = "index.welcome.new_session";
-
     String INDEX_WELCOME_TITLE = "index.welcome.title";
     String KEYMANAGER_BTN_ADD = "keymanager.btn.add";
     String KEYMANAGER_BTN_CLOSE = "keymanager.btn.close";
@@ -127,6 +126,17 @@ public interface I18nKeys {
     String KEYMANAGER_DIALOG_NAME_HEADER = "keymanager.dialog.name.header";
     String KEYMANAGER_DIALOG_NAME_PROMPT = "keymanager.dialog.name.prompt";
     String KEYMANAGER_DIALOG_NAME_TITLE = "keymanager.dialog.name.title";
+    String KEYMANAGER_EXPORT_FAILED = "keymanager.export.failed";
+    String KEYMANAGER_EXPORT_NO_DATA = "keymanager.export.no_data";
+    String KEYMANAGER_EXPORT_SUCCESS = "keymanager.export.success";
+    String KEYMANAGER_EXPORT_SUCCESS_HEADER = "keymanager.export.success.header";
+    String KEYMANAGER_EXPORT_SUCCESS_TITLE = "keymanager.export.success.title";
+    String KEYMANAGER_IMPORT_FAILED = "keymanager.import.failed";
+    String KEYMANAGER_IMPORT_INVALID_JSON = "keymanager.import.invalid_json";
+    String KEYMANAGER_IMPORT_READ_ERROR = "keymanager.import.read_error";
+    String KEYMANAGER_IMPORT_SUCCESS = "keymanager.import.success";
+    String KEYMANAGER_IMPORT_SUCCESS_HEADER = "keymanager.import.success.header";
+    String KEYMANAGER_IMPORT_SUCCESS_TITLE = "keymanager.import.success.title";
     String KEYMANAGER_LIST_IMPORTED = "keymanager.list.imported";
     String KEYMANAGER_LIST_PUBLIC_KEY = "keymanager.list.public_key";
     String KEYMANAGER_MSG_COPIED = "keymanager.msg.copied";
@@ -151,6 +161,16 @@ public interface I18nKeys {
     String SEARCH_PROMPT = "search.prompt";
     String SEARCH_TEST = "search.test";
     String SEARCH_TEST2 = "search.test2";
+    String SESSION_EXPORT_FAILED = "session.export.failed";
+    String SESSION_EXPORT_NO_DATA = "session.export.no_data";
+    String SESSION_EXPORT_SUCCESS_CONTENT = "session.export.success_content";
+    String SESSION_EXPORT_SUCCESS_HEADER = "session.export.success_header";
+    String SESSION_EXPORT_SUCCESS_TITLE = "session.export.success_title";
+    String SESSION_IMPORT_FAILED = "session.import.failed";
+    String SESSION_IMPORT_NO_DATA = "session.import.no_data";
+    String SESSION_IMPORT_SUCCESS_CONTENT = "session.import.success_content";
+    String SESSION_IMPORT_SUCCESS_HEADER = "session.import.success_header";
+    String SESSION_IMPORT_SUCCESS_TITLE = "session.import.success_title";
     String SETTINGS_AI_API_KEY = "settings.ai.api_key";
     String SETTINGS_AI_BASE_URL = "settings.ai.base_url";
     String SETTINGS_AI_MODEL = "settings.ai.model";
@@ -295,5 +315,8 @@ public interface I18nKeys {
     String TOPBAR_NEW_SESSION = "topbar.new_session";
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
+    String ______2_S = "保存路径：%2$s";
+    String ______3_D_______4_D________ = "共计导出 %3$d 个文件夹，%4$d 个服务器配置。";
+    String _________2_D______________3_D___ = "导入新增文件夹 %2$d 个，合并导入服务器会话 %3$d 个。";
 }
 

@@ -22,11 +22,11 @@
         <StackPane prefWidth="36.0" minWidth="36.0" maxWidth="36.0">
             <SVGPath content="M16.4 21h-2.154l-2-5H5.754l-2 5H1.6L8 5h2zm4.6-9v9h-2v-9zM6.554 14h4.892L9 7.885zM19.529 2.32a.507.507 0 0 1 .942 0l.253.61a4.37 4.37 0 0 0 2.25 2.327l.717.32a.53.53 0 0 1 0 .962l-.758.338a4.36 4.36 0 0 0-2.22 2.25l-.246.566a.506.506 0 0 1-.934 0l-.247-.565a4.36 4.36 0 0 0-2.219-2.251l-.76-.338a.53.53 0 0 1 0-.963l.718-.32a4.37 4.37 0 0 0 2.251-2.325z" fill="#3574f0" />
         </StackPane>
-        <!-- 输入框间距 1px，使其左侧精确在 37px 处，与上方的主区域对齐 -->
+        <!-- 输入框间距 1px，使其左侧精确在 37px 处，与上方的主区域对齐。 promptInput用于接收用户的AI命令 -->
         <TextField fx:id="promptInput" promptText="What do you want to do? (e.g. Find files larger than 100M)" style="-fx-background-color: transparent; -fx-border-width: 0; -fx-font-size: 14px;" HBox.hgrow="ALWAYS" />
     </HBox>
 
-    <!-- 历史记录展示区 -->
+    <!-- 历史记录展示区。 historyScrollPane控制历史记录滚动，historyContainer存放具体的历史记录条目 -->
     <ScrollPane fx:id="historyScrollPane" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;" vbarPolicy="NEVER" hbarPolicy="NEVER" maxHeight="300.0" visible="false" managed="false">
         <VBox.margin>
             <Insets left="37.0" />
@@ -34,7 +34,7 @@
         <VBox fx:id="historyContainer" spacing="12.0" />
     </ScrollPane>
 
-    <!-- 当前结果预览区 -->
+    <!-- 当前结果预览区。 resultContainer为预览区容器，commandPreview显示生成的命令，statusLabel显示当前状态 -->
     <VBox fx:id="resultContainer" spacing="8.0" visible="false" managed="false">
         <VBox.margin>
             <Insets left="37.0" />

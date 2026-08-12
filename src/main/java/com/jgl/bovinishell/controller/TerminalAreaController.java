@@ -33,6 +33,27 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.google.gson.reflect.TypeToken;
+import com.jediterm.terminal.SubstringFinder;
+import com.jgl.bovinishell.config.LocalDataManager;
+import com.jgl.bovinishell.config.NotificationManager;
+import com.jgl.bovinishell.core.TerminalSessionManager;
+import com.jgl.bovinishell.core.TerminalTabManager;
+import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.model.TerminalModel;
+import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Side;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 
 /**
  * 终端主区域控制器 (Terminal Area)。
@@ -57,7 +78,7 @@ public class TerminalAreaController {
     
     @FXML
     private void handleNewSessionAction() {
-        com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent());
+        EventBusManager.post(new OpenNewSessionDialogEvent());
     }
     @FXML private HBox terminalBottomBar;
     @FXML private TextField commandInputField;
@@ -81,7 +102,7 @@ public class TerminalAreaController {
     @FXML private TextField historySearchField;
     
     private boolean clearAfterSend = true;
-    private final javafx.collections.ObservableList<String> commandHistory = javafx.collections.FXCollections.observableArrayList();
+    private final ObservableList<String> commandHistory = FXCollections.observableArrayList();
     private int historyIndex = -1;
     private int historySelectedFieldIndex = -1;
     
@@ -105,9 +126,9 @@ public class TerminalAreaController {
     
     
     /** 当前激活的文件夹，默认为 AppConstants.DEFAULT_FOLDER */
-    private final com.jgl.bovinishell.model.TerminalModel model = new com.jgl.bovinishell.model.TerminalModel();
-    private com.jgl.bovinishell.core.TerminalTabManager tabManager;
-    private com.jgl.bovinishell.core.TerminalSessionManager sessionManager;
+    private final TerminalModel model = new TerminalModel();
+    private TerminalTabManager tabManager;
+    private TerminalSessionManager sessionManager;
 
     /** 监听当前激活标签的文本变化 */
     private final ChangeListener<String> activeTabTextListener = (obs, oldText, newText) -> {
@@ -122,14 +143,16 @@ public class TerminalAreaController {
     };
 
     /**
-     * 获取 CurrentFolder 的值。*/
+     * 获取当前文件夹的名称。
+     *
+     * @return 当前文件夹名称
+     */
     public String getCurrentFolder() {
         return model.getCurrentFolder();
     }
 
     /**
-     * 初始化终端区域控制器，绑定 TabPane 的变化监听器。
-     * @param mainController 主控制器实例
+     * 初始化终端区域控制器，绑定键盘事件和点击事件。
      */
     public void initialize() {
         // 设置底部状态栏为空的区域，后续可以在此添加状态信息
@@ -141,13 +164,13 @@ public class TerminalAreaController {
         loadHistory();
 
         // 监听双击 'Ctrl' 键，快速聚焦到命令输入框
-        rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == javafx.scene.input.KeyCode.CONTROL) {
+        rootPane.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.CONTROL) {
                 long currentTime = System.currentTimeMillis();
                 // 400ms 适合修饰键双击
                 if (currentTime - lastCtrlPressTime < 400) {
-                    javafx.scene.Node focusOwner = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : null;
-                    boolean inTextField = focusOwner instanceof javafx.scene.control.TextInputControl;
+                    Node focusOwner = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : null;
+                    boolean inTextField = focusOwner instanceof TextInputControl;
                     if (!inTextField) {
                         commandInputField.requestFocus();
                         event.consume();
@@ -162,12 +185,12 @@ public class TerminalAreaController {
         });
 
         // 监听整个 rootPane 的鼠标点击事件，用于实现点击 historyOverlay 外部关闭面板
-        rootPane.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
+        rootPane.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if (historyOverlay != null && historyOverlay.isVisible()) {
-                javafx.scene.Node target = (javafx.scene.Node) event.getTarget();
+                Node target = (Node) event.getTarget();
                 boolean insideOverlay = false;
                 boolean insideBtn = false;
-                javafx.scene.Node current = target;
+                Node current = target;
                 while (current != null) {
                     if (current == historyOverlay) {
                         insideOverlay = true;
@@ -188,7 +211,12 @@ public class TerminalAreaController {
         });
     }
     
-    public com.jgl.bovinishell.core.TerminalSessionManager getTerminalSessionManager() {
+    /**
+     * 获取终端会话管理器。
+     *
+     * @return 终端会话管理器实例
+     */
+    public TerminalSessionManager getTerminalSessionManager() {
         return this.sessionManager;
     }
 
@@ -203,14 +231,14 @@ public class TerminalAreaController {
 
     public void init(MainController mainController) {
         this.mainController = mainController;
-        this.tabManager = new com.jgl.bovinishell.core.TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);
-        this.sessionManager = new com.jgl.bovinishell.core.TerminalSessionManager(model, terminalTabPane, mainController);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
+        this.tabManager = new TerminalTabManager(customTabScrollPane, customTabContainer, terminalTabPane);
+        this.sessionManager = new TerminalSessionManager(model, terminalTabPane, mainController);
+        EventBusManager.subscribe(CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
         EventBusManager.subscribe(CheckSessionEvent.class, this::onCheckSession);
         EventBusManager.subscribe(SendCommandEvent.class, this::onSendCommand);
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
         EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
-        EventBusManager.subscribe(com.jgl.bovinishell.event.CommandExecutedEvent.class, this::onCommandExecuted);
+        EventBusManager.subscribe(CommandExecutedEvent.class, this::onCommandExecuted);
         
         Rectangle clip = new Rectangle();
         clip.setX(1);
@@ -247,8 +275,8 @@ public class TerminalAreaController {
                         tabManager.removeTabButton(tab);
                         // 从内容区域中移除对应的真实节点
                         Object nodeObj = tab.getProperties().get("contentNode");
-                        if (nodeObj instanceof javafx.scene.Node && terminalContentArea != null) {
-                            terminalContentArea.getChildren().remove((javafx.scene.Node) nodeObj);
+                        if (nodeObj instanceof Node && terminalContentArea != null) {
+                            terminalContentArea.getChildren().remove((Node) nodeObj);
                         }
                     }
                 }
@@ -259,8 +287,8 @@ public class TerminalAreaController {
             if (oldTab != null) {
                 oldTab.textProperty().removeListener(activeTabTextListener);
                 Object oldContentObj = oldTab.getProperties().get("contentNode");
-                if (oldContentObj instanceof javafx.scene.Node) {
-                    javafx.scene.Node oldNode = (javafx.scene.Node) oldContentObj;
+                if (oldContentObj instanceof Node) {
+                    Node oldNode = (Node) oldContentObj;
                     oldNode.setVisible(false);
                     oldNode.setMouseTransparent(true);
                     oldNode.setOpacity(0);
@@ -276,9 +304,9 @@ public class TerminalAreaController {
                 
                 JediTerminalWidget widget = getJediTerminalWidget(newTab);
                 String ip = widget != null && widget.getSessionConfig() != null ? widget.getSessionConfig().getHost() : null;
-                EventBusManager.post(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(ip, widget));
+                EventBusManager.post(new ActiveSessionChangedEvent(ip, widget));
             } else {
-                EventBusManager.post(new com.jgl.bovinishell.core.event.ActiveSessionChangedEvent(null, null));
+                EventBusManager.post(new ActiveSessionChangedEvent(null, null));
             }
             
             updateReconnectButtonState();
@@ -294,8 +322,8 @@ public class TerminalAreaController {
                 terminalBottomBar.setVisible(folderHasActiveSession);
                 terminalBottomBar.setManaged(folderHasActiveSession);
                 
-                if (contentObj instanceof javafx.scene.Node) {
-                    javafx.scene.Node contentNode = (javafx.scene.Node) contentObj;
+                if (contentObj instanceof Node) {
+                    Node contentNode = (Node) contentObj;
                     // 文件夹切换时 wasRemoved 会将节点从 contentArea 移除，
                     // 切回时需要重新挂载，否则节点不在场景图中导致黑屏。
                     if (terminalContentArea != null && !terminalContentArea.getChildren().contains(contentNode)) {
@@ -312,7 +340,7 @@ public class TerminalAreaController {
                 if (contentObj instanceof JediTerminalWidget) {
                     JediTerminalWidget widget = (JediTerminalWidget) contentObj;
                     
-                    javafx.application.Platform.runLater(() -> {
+                    Platform.runLater(() -> {
                         widget.requestFocus();
                         widget.requestFocusInSwing();
 
@@ -327,8 +355,8 @@ public class TerminalAreaController {
 
                 
                 Object sftpObj = newTab.getProperties().get("sftpBrowser");
-                if (sftpObj instanceof com.jgl.bovinishell.ssh.SftpBrowserWidget) {
-                    EventBusManager.post(new com.jgl.bovinishell.core.event.MountSftpEvent((com.jgl.bovinishell.ssh.SftpBrowserWidget) sftpObj));
+                if (sftpObj instanceof SftpBrowserWidget) {
+                    EventBusManager.post(new MountSftpEvent((SftpBrowserWidget) sftpObj));
                 }
                 
                 if (mainController != null && mainController.getFolderTabBarController() != null) {
@@ -344,7 +372,7 @@ public class TerminalAreaController {
                     EventBusManager.post(new SessionSwitchedEvent(null, null));
                 }
                 if (!model.isSwitchingFolder()) {
-                    EventBusManager.post(new com.jgl.bovinishell.core.event.MountSftpEvent(null));
+                    EventBusManager.post(new MountSftpEvent(null));
                 }
             }
         });
@@ -373,12 +401,18 @@ public class TerminalAreaController {
         return terminalTabPane;
     }
 
+    /**
+     * 获取终端内容区域的 StackPane。
+     *
+     * @return 终端内容区域
+     */
     public StackPane getTerminalContentArea() {
         return terminalContentArea;
     }
     
     /**
-     * 执行 showWelcome 相关的操作逻辑。*/
+     * 显示欢迎视图，如果当前没有打开的终端标签。
+     */
     public void showWelcome() {
         if (terminalTabPane.getTabs().isEmpty()) {
             welcomeView.setVisible(true);
@@ -387,21 +421,24 @@ public class TerminalAreaController {
     }
     
     /**
-     * 执行 scrollToButton 相关的操作逻辑。*/
+     * 处理 SSH 会话状态变更事件，更新 UI 和底部状态栏。
+     *
+     * @param event SSH 会话状态变更事件
+     */
     public void onSshSessionStatusChanged(SshSessionStatusEvent event) {
         log.info("TerminalAreaController onSshSessionStatusChanged received event: " + event.getStatus() + " for server: " + event.getConfig().getName());
         String serverName = event.getConfig().getName();
         boolean hasOpenEditor = false;
         
-        for (java.util.List<Tab> folderTabs : model.getFolderTabsMap().values()) {
+        for (List<Tab> folderTabs : model.getFolderTabsMap().values()) {
             for (Tab tab : folderTabs) {
                 SshService tabSshService = (SshService) tab.getProperties().get("sshService");
                 
-                // Only update if it's the exact same SSH connection that disconnected
+                // 只有当断开连接的是完全相同的 SSH 连接时才更新
                 if (tabSshService == event.getSshService()) {
                     String tabType = (String) tab.getProperties().get("tabType");
                     log.info("Matched tab of type: " + tabType + " for server: " + serverName);
-                    if (com.jgl.bovinishell.config.AppConstants.TAB_TYPE_TERMINAL.equals(tabType)) {
+                    if (AppConstants.TAB_TYPE_TERMINAL.equals(tabType)) {
                         JediTerminalWidget widget = getJediTerminalWidget(tab);
                         if (widget != null) {
                             if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
@@ -416,7 +453,7 @@ public class TerminalAreaController {
                         }
                         StackPane stackPane = (StackPane) tab.getProperties().get("numStackPane");
                         if (stackPane != null) {
-                            String color = event.getStatus() == SshSessionStatusEvent.Status.CONNECTED ? com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS : com.jgl.bovinishell.config.AppConstants.COLOR_DANGER;
+                            String color = event.getStatus() == SshSessionStatusEvent.Status.CONNECTED ? AppConstants.COLOR_SUCCESS : AppConstants.COLOR_DANGER;
                             Platform.runLater(() -> {
                                 Node newCircle = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/hollow--circle.svg"), color, 20.0);
                                 if (stackPane.getChildren().size() > 0) {
@@ -424,7 +461,7 @@ public class TerminalAreaController {
                                 }
                             });
                         }
-                    } else if (com.jgl.bovinishell.config.AppConstants.TAB_TYPE_EDITOR.equals(tabType)) {
+                    } else if (AppConstants.TAB_TYPE_EDITOR.equals(tabType)) {
                         hasOpenEditor = true;
                     }
                 }
@@ -442,7 +479,7 @@ public class TerminalAreaController {
             }
             final String finalSubtitle = subtitle;
             log.info("Posting notification for disconnect: " + finalSubtitle);
-            Platform.runLater(() -> com.jgl.bovinishell.config.NotificationManager.addError(title, finalSubtitle));
+            Platform.runLater(() -> NotificationManager.addError(title, finalSubtitle));
         }
     }
 
@@ -450,32 +487,35 @@ public class TerminalAreaController {
      * 关闭所有终端，彻底清理资源。
      * 通常在系统退出或重启界面时调用。
      */
-        public void closeAllTerminals() {
+    public void closeAllTerminals() {
         sessionManager.closeAllTerminals();
     }
 
     /**
-     * 关闭指定文件夹下的所有终端会话
+     * 关闭指定文件夹下的所有终端会话。
+     *
      * @param folderName 文件夹名称
      */
-        public void closeFolderTerminals(String folderName) {
+    public void closeFolderTerminals(String folderName) {
         sessionManager.closeFolderTerminals(folderName);
     }
     
     /**
-     * 切换当前激活的文件夹，显示该文件夹下的所有会话
+     * 切换当前激活的文件夹，显示该文件夹下的所有会话。
      * 隐藏其他文件夹下的终端，恢复该文件夹下的终端。
+     *
      * @param folderName 目标文件夹名称
      */
-        public void switchFolder(String folderName) {
+    public void switchFolder(String folderName) {
         sessionManager.switchFolder(folderName);
     }
 
     /**
      * 打开一个新的 SSH 终端 Tab，并自动进行分组挂载与 SFTP 挂载。
+     *
      * @param config 会话配置参数
      */
-        public void openTerminalTab(SessionConfig config) {
+    public void openTerminalTab(SessionConfig config) {
         sessionManager.openTerminalTab(config);
     }
     
@@ -495,8 +535,10 @@ public class TerminalAreaController {
     
 
     /**
-     * 获取当前处于活动状态的 SSH 服务对象。
-     * @return 当前选中的 SshService 实例，若无则返回 null
+     * 从给定的 Tab 中获取 JediTerminalWidget 实例。
+     *
+     * @param tab 目标标签页
+     * @return JediTerminalWidget 实例，如果不存在则返回 null
      */
     public static JediTerminalWidget getJediTerminalWidget(Tab tab) {
         if (tab == null) return null;
@@ -541,7 +583,7 @@ public class TerminalAreaController {
             event.setHasSession(hasSession);
         } else if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
             boolean hasSession = false;
-            for (java.util.List<Tab> folderTabs : model.getFolderTabsMap().values()) {
+            for (List<Tab> folderTabs : model.getFolderTabsMap().values()) {
                 for (Tab tab : folderTabs) {
                     if (getJediTerminalWidget(tab) != null) {
                         hasSession = true;
@@ -597,10 +639,10 @@ public class TerminalAreaController {
         return snapshots;
     }
 
-    private void onCommandExecuted(com.jgl.bovinishell.event.CommandExecutedEvent event) {
+    private void onCommandExecuted(CommandExecutedEvent event) {
         String cmd = event.getCommand();
         if (cmd != null && cmd.trim().length() > 0) {
-            javafx.application.Platform.runLater(() -> {
+            Platform.runLater(() -> {
                 commandHistory.remove(cmd);
                 commandHistory.add(cmd);
                 historyIndex = commandHistory.size();
@@ -626,7 +668,7 @@ public class TerminalAreaController {
             JediTerminalWidget widget = getActiveTerminalWidget();
             if (widget != null) {
                 boolean isConnected = widget.isConnected();
-                String color = isConnected ? com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS : com.jgl.bovinishell.config.AppConstants.COLOR_DANGER;
+                String color = isConnected ? AppConstants.COLOR_SUCCESS : AppConstants.COLOR_DANGER;
                 try {
                     reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), color, 16));
                 } catch (Exception e) {
@@ -661,10 +703,10 @@ public class TerminalAreaController {
     private void initBottomBar() {
         if (terminalBottomBar == null) return;
         
-        historyMenu.setStyle("-fx-base: #ffffff; -fx-control-inner-background: rgba(255,255,255,0.95); -fx-background-color: rgba(255,255,255,0.95); -fx-text-fill: #333333; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5); -fx-background-radius: 8; -fx-padding: 4;");
+        historyMenu.getStyleClass().add("terminal-history-menu");
         
         try {
-            reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS, 16));
+            reconnectBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/flash.svg"), AppConstants.COLOR_SUCCESS, 16));
             searchBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/search.svg"), "#ffffff", 16));
             Node arrowUp = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
             toggleBottomBarBtn.setGraphic(arrowUp);
@@ -726,7 +768,7 @@ public class TerminalAreaController {
         optionsMenu.getItems().add(clearAfterSendItem);
 
         optionsBtn.setOnMouseClicked(event -> {
-            optionsMenu.show(optionsBtn, javafx.geometry.Side.TOP, 0, 0);
+            optionsMenu.show(optionsBtn, Side.TOP, 0, 0);
         });
 
         reconnectBtn.setOnAction(e -> {
@@ -745,11 +787,11 @@ public class TerminalAreaController {
             EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
         });
 
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.ToolWindowStateChangedEvent.class, e -> {
+        EventBusManager.subscribe(ToolWindowStateChangedEvent.class, e -> {
             if ("CommandEditor".equals(e.getToolWindowId())) {
-                javafx.application.Platform.runLater(() -> {
+                Platform.runLater(() -> {
                     try {
-                        javafx.scene.Node arrow = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
+                        Node arrow = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 16);
                         if (e.isVisible()) {
                             arrow.setRotate(180);
                         }
@@ -765,10 +807,10 @@ public class TerminalAreaController {
                 boolean show = !searchOverlay.isVisible();
                 searchOverlay.setVisible(show);
                 if (show) {
-                    searchBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 4px; -fx-cursor: hand; -fx-padding: 3; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;");
+                    searchBtn.getStyleClass().setAll("terminal-search-btn-active");
                     searchField.requestFocus();
                 } else {
-                    searchBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4px; -fx-cursor: hand; -fx-padding: 3; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;");
+                    searchBtn.getStyleClass().setAll("terminal-search-btn-inactive");
                     widget.clearSearch();
                 }
             }
@@ -779,20 +821,20 @@ public class TerminalAreaController {
         if (searchOverlay == null) return;
         searchField.textProperty().addListener((obs, oldV, newV) -> performSearch());
         try {
-            javafx.scene.Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12);
-            javafx.scene.Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS, 12);
+            Node unselectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12);
+            Node selectedIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), AppConstants.COLOR_SUCCESS, 12);
             searchMatchCaseBtn.setGraphic(searchMatchCaseBtn.isSelected() ? selectedIcon : unselectedIcon);
             if (searchMatchCaseBtn.isSelected()) {
-                searchMatchCaseBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
+                searchMatchCaseBtn.getStyleClass().setAll("terminal-search-match-btn-active");
             } else {
-                searchMatchCaseBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
+                searchMatchCaseBtn.getStyleClass().setAll("terminal-search-match-btn-inactive");
             }
         } catch (Exception e) {}
 
         searchMatchCaseBtn.selectedProperty().addListener((obs, oldV, newV) -> {
             try {
                 if (newV) {
-                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_SUCCESS, 12));
+                    searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), AppConstants.COLOR_SUCCESS, 12));
                     searchMatchCaseBtn.setStyle("-fx-background-color: rgba(255, 255, 255, 0.18); -fx-background-radius: 3px; -fx-cursor: hand; -fx-padding: 2; -fx-min-width: 17px; -fx-min-height: 17px; -fx-max-width: 17px; -fx-max-height: 17px; -fx-alignment: center;");
                 } else {
                     searchMatchCaseBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/case.svg"), "#ffffff", 12));
@@ -816,10 +858,10 @@ public class TerminalAreaController {
             }
         });
         try {
-            javafx.scene.Node prevIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 12);
+            Node prevIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 12);
             searchPrevBtn.setGraphic(prevIcon);
 
-            javafx.scene.Node nextIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 12);
+            Node nextIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), "#ffffff", 12);
             nextIcon.setRotate(180);
             searchNextBtn.setGraphic(nextIcon);
 
@@ -828,7 +870,7 @@ public class TerminalAreaController {
 
         searchCloseBtn.setOnAction(e -> {
             searchOverlay.setVisible(false);
-            searchBtn.setStyle("-fx-background-color: transparent; -fx-background-radius: 4px; -fx-cursor: hand; -fx-padding: 3; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-alignment: center;");
+            searchBtn.getStyleClass().setAll("terminal-search-btn-inactive");
             JediTerminalWidget widget = getActiveTerminalWidget();
             if (widget != null) {
                 widget.clearSearch();
@@ -843,7 +885,7 @@ public class TerminalAreaController {
         historyListView.setFixedCellSize(34.0);
         historyListView.setCellFactory(lv -> {
             ListCell<String> cell = new ListCell<String>() {
-                private javafx.scene.text.TextFlow textFlow = new javafx.scene.text.TextFlow();
+                private TextFlow textFlow = new TextFlow();
                 private ContextMenu contextMenu;
                 
                 {
@@ -866,15 +908,15 @@ public class TerminalAreaController {
                     if (empty || item == null) {
                         setGraphic(null);
                         setText(null);
-                        setStyle("-fx-background-color: transparent;");
+                        getStyleClass().add("terminal-transparent-bg");
                         setContextMenu(null);
                     } else {
                         setContextMenu(contextMenu);
                         setText(null);
                         textFlow.getChildren().clear();
                         
-                        java.util.List<String> tokens = new java.util.ArrayList<>();
-                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(item);
+                        List<String> tokens = new ArrayList<>();
+                        Matcher m = Pattern.compile("\\S+|\\s+").matcher(item);
                         while (m.find()) {
                             tokens.add(m.group());
                         }
@@ -882,7 +924,7 @@ public class TerminalAreaController {
                         boolean isSelectedRow = isSelected();
                         for (int i = 0; i < tokens.size(); i++) {
                             String token = tokens.get(i);
-                            javafx.scene.text.Text t = new javafx.scene.text.Text(token);
+                            Text t = new Text(token);
                             t.getStyleClass().add("history-item-text");
                             if (!token.trim().isEmpty() && isSelectedRow && i == historySelectedFieldIndex) {
                                 t.getStyleClass().add("history-item-text-highlighted");
@@ -911,12 +953,12 @@ public class TerminalAreaController {
 
         historyListView.setOnKeyPressed(e -> {
             String selectedItem = historyListView.getSelectionModel().getSelectedItem();
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+            if (e.getCode() == KeyCode.ENTER) {
                 if (selectedItem != null) {
                     String toInsert = selectedItem;
                     if (historySelectedFieldIndex >= 0) {
-                        java.util.List<String> tokens = new java.util.ArrayList<>();
-                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                        List<String> tokens = new ArrayList<>();
+                        Matcher m = Pattern.compile("\\S+|\\s+").matcher(selectedItem);
                         while (m.find()) tokens.add(m.group());
                         if (historySelectedFieldIndex < tokens.size()) {
                             toInsert = tokens.get(historySelectedFieldIndex);
@@ -928,14 +970,14 @@ public class TerminalAreaController {
                     commandInputField.requestFocus();
                 }
                 e.consume();
-            } else if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+            } else if (e.getCode() == KeyCode.ESCAPE) {
                 historyOverlay.setVisible(false);
                 commandInputField.requestFocus();
                 e.consume();
-            } else if (e.getCode() == javafx.scene.input.KeyCode.LEFT) {
+            } else if (e.getCode() == KeyCode.LEFT) {
                 if (selectedItem != null) {
-                    java.util.List<String> tokens = new java.util.ArrayList<>();
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                    List<String> tokens = new ArrayList<>();
+                    Matcher m = Pattern.compile("\\S+|\\s+").matcher(selectedItem);
                     while (m.find()) tokens.add(m.group());
                     
                     int nextIndex = historySelectedFieldIndex;
@@ -952,10 +994,10 @@ public class TerminalAreaController {
                     historyListView.refresh();
                 }
                 e.consume();
-            } else if (e.getCode() == javafx.scene.input.KeyCode.RIGHT) {
+            } else if (e.getCode() == KeyCode.RIGHT) {
                 if (selectedItem != null) {
-                    java.util.List<String> tokens = new java.util.ArrayList<>();
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                    List<String> tokens = new ArrayList<>();
+                    Matcher m = Pattern.compile("\\S+|\\s+").matcher(selectedItem);
                     while (m.find()) tokens.add(m.group());
                     
                     int nextIndex = historySelectedFieldIndex;
@@ -975,13 +1017,13 @@ public class TerminalAreaController {
         });
 
         historyListView.setOnMouseClicked(e -> {
-            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && (e.getClickCount() == 1 || e.getClickCount() == 2)) {
+            if (e.getButton() == MouseButton.PRIMARY && (e.getClickCount() == 1 || e.getClickCount() == 2)) {
                 String selectedItem = historyListView.getSelectionModel().getSelectedItem();
                 if (selectedItem != null) {
                     String toInsert = selectedItem;
                     if (historySelectedFieldIndex >= 0) {
-                        java.util.List<String> tokens = new java.util.ArrayList<>();
-                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\S+|\\s+").matcher(selectedItem);
+                        List<String> tokens = new ArrayList<>();
+                        Matcher m = Pattern.compile("\\S+|\\s+").matcher(selectedItem);
                         while (m.find()) tokens.add(m.group());
                         if (historySelectedFieldIndex < tokens.size()) {
                             toInsert = tokens.get(historySelectedFieldIndex);
@@ -1007,12 +1049,12 @@ public class TerminalAreaController {
         historySearchField.textProperty().addListener((obs, oldV, newV) -> updateHistoryListView());
         
         historySearchField.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.DOWN || e.getCode() == javafx.scene.input.KeyCode.UP) {
+            if (e.getCode() == KeyCode.DOWN || e.getCode() == KeyCode.UP) {
                 historyListView.requestFocus();
                 if (historyListView.getSelectionModel().getSelectedIndex() < 0 && !historyListView.getItems().isEmpty()) {
                     historyListView.getSelectionModel().select(0);
                 }
-            } else if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+            } else if (e.getCode() == KeyCode.ENTER) {
                 String selected = historyListView.getSelectionModel().getSelectedItem();
                 if (selected != null) {
                     commandInputField.setText(selected);
@@ -1020,7 +1062,7 @@ public class TerminalAreaController {
                 }
                 historyOverlay.setVisible(false);
                 commandInputField.requestFocus();
-            } else if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+            } else if (e.getCode() == KeyCode.ESCAPE) {
                 historyOverlay.setVisible(false);
                 commandInputField.requestFocus();
             }
@@ -1062,11 +1104,11 @@ public class TerminalAreaController {
     }
 
     private void loadHistory() {
-        java.util.List<String> lines = com.jgl.bovinishell.config.LocalDataManager.loadData(
+        List<String> lines = LocalDataManager.loadData(
             "command_history.json",
             null,
-            new com.google.gson.reflect.TypeToken<java.util.List<String>>() {},
-            java.util.ArrayList::new
+            new TypeToken<List<String>>() {},
+            ArrayList::new
         );
         if (lines != null) {
             commandHistory.addAll(lines);
@@ -1075,7 +1117,7 @@ public class TerminalAreaController {
     }
 
     private void saveHistory() {
-        com.jgl.bovinishell.config.LocalDataManager.saveData("command_history.json", new java.util.ArrayList<>(commandHistory));
+        LocalDataManager.saveData("command_history.json", new ArrayList<>(commandHistory));
     }
 
     private void performSearch() {
@@ -1091,24 +1133,24 @@ public class TerminalAreaController {
         }
     }
 
-    private void updateSearchResult(com.jediterm.terminal.SubstringFinder.FindResult result) {
+    private void updateSearchResult(SubstringFinder.FindResult result) {
         if (result != null && !result.getItems().isEmpty()) {
-            com.jediterm.terminal.SubstringFinder.FindResult.FindItem item = result.selectedItem();
+            SubstringFinder.FindResult.FindItem item = result.selectedItem();
             searchResultLabel.setText((item.getIndex()) + " of " + result.getItems().size());
         } else {
             searchResultLabel.setText("0/0");
         }
     }
 
-    private java.nio.file.Path getHistoryFilePath() {
-        java.io.File dir = new java.io.File(com.jgl.bovinishell.config.AppConstants.APP_DATA_DIR);
+    private Path getHistoryFilePath() {
+        File dir = new File(AppConstants.APP_DATA_DIR);
         if (!dir.exists()) {
             dir.mkdirs();
         }
-        return java.nio.file.Paths.get(dir.getAbsolutePath(), "history.txt");
+        return Paths.get(dir.getAbsolutePath(), "history.txt");
     }
 
-    private void onCloseSessionTerminals(com.jgl.bovinishell.core.event.CloseSessionTerminalsEvent event) {
+    private void onCloseSessionTerminals(CloseSessionTerminalsEvent event) {
         if (sessionManager != null) {
             sessionManager.closeSessionTerminals(event.getSessionName());
         }

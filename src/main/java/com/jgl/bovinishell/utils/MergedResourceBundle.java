@@ -16,6 +16,11 @@ public class MergedResourceBundle extends ResourceBundle {
 
     private final ResourceBundle defaultBundle;
 
+    /**
+     * 构造函数，初始化默认的 ResourceBundle。
+     *
+     * @param defaultBundle 系统默认的 ResourceBundle
+     */
     public MergedResourceBundle(ResourceBundle defaultBundle) {
         this.defaultBundle = defaultBundle;
     }
@@ -50,6 +55,11 @@ public class MergedResourceBundle extends ResourceBundle {
         }
     }
 
+    /**
+     * 获取资源包中的所有键。
+     *
+     * @return 包含所有键的枚举
+     */
     @Override
     public Enumeration<String> getKeys() {
         // 为了简便，目前只返回默认系统包的 key 列表

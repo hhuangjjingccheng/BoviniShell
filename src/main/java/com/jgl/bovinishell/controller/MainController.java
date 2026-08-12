@@ -34,9 +34,16 @@ import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.google.common.eventbus.Subscribe;
+import com.jgl.bovinishell.core.event.LicenseActivatedEvent;
+import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
+import com.jgl.bovinishell.utils.LicenseManager;
+import javafx.application.Platform;
 
 public class MainController {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MainController.class);
+    private static final Logger log = LoggerFactory.getLogger(MainController.class);
     private static MainController instance;
 
     @FXML private HBox topBar;
@@ -72,6 +79,10 @@ public class MainController {
     private ToggleGroup sidebarToggleGroup;
     private ToolWindowManager toolWindowManager;
 
+    /**
+     * 切换 AI 对话框侧边栏的显示与隐藏。
+     * 如果隐藏，会先关闭同侧其他的面板，以保持只有一个面板展开。
+     */
     public void toggleAiChatSidebar() {
         if (toolWindowManager.isVisible("AiChatSidebar")) {
             toolWindowManager.hideToolWindow("AiChatSidebar");
@@ -94,6 +105,10 @@ public class MainController {
 
     private long lastAiPaletteToggleTime = 0;
 
+    /**
+     * 切换 AI 快捷命令面板的显示状态。
+     * 为避免频繁触发，设置了 200 毫秒的防抖控制。
+     */
     public void toggleAiCommandPalette() {
         if (System.currentTimeMillis() - lastAiPaletteToggleTime < 200) {
             return;
@@ -111,6 +126,9 @@ public class MainController {
         }
     }
 
+    /**
+     * 隐藏 AI 快捷命令面板。
+     */
     public void hideAiCommandPalette() {
         lastAiPaletteToggleTime = System.currentTimeMillis();
         if (aiCommandPaletteContainer != null && aiCommandPaletteContainer.isVisible()) {
@@ -123,15 +141,26 @@ public class MainController {
         }
     }
 
+    /**
+     * 获取侧边栏使用的 ToggleGroup。
+     * @return 侧边栏按钮所属的 ToggleGroup 实例
+     */
     public ToggleGroup getSidebarToggleGroup() {
         return sidebarToggleGroup;
     }
 
-    @com.google.common.eventbus.Subscribe
-    public void onLicenseActivated(com.jgl.bovinishell.core.event.LicenseActivatedEvent event) {
-        javafx.application.Platform.runLater(this::unlockUI);
+    /**
+     * 处理许可激活事件，激活后解锁界面操作。
+     * @param event 许可激活事件对象
+     */
+    @Subscribe
+    public void onLicenseActivated(LicenseActivatedEvent event) {
+        Platform.runLater(this::unlockUI);
     }
 
+    /**
+     * 锁定主界面，在未激活授权时禁用主要组件的操作。
+     */
     private void lockUI() {
         if (verticalSplitPane != null) verticalSplitPane.setDisable(true);
         if (folderTabBar != null) folderTabBar.setDisable(true);
@@ -141,6 +170,9 @@ public class MainController {
         if (topBarController != null) topBarController.setActivationState(false);
     }
 
+    /**
+     * 解锁主界面，恢复主要组件的操作。
+     */
     private void unlockUI() {
         if (verticalSplitPane != null) verticalSplitPane.setDisable(false);
         if (folderTabBar != null) folderTabBar.setDisable(false);
@@ -150,13 +182,17 @@ public class MainController {
         if (topBarController != null) topBarController.setActivationState(true);
     }
 
+    /**
+     * 初始化主控制器。
+     * 加载事件总线、注册侧边栏工具窗口，并检查激活状态。
+     */
     @FXML
     public void initialize() {
         instance = this;
         log.info("Initializing MainController");
         EventBusManager.subscribe(EditSessionEvent.class, this::onEditSession);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent.class, this::onOpenNewSessionDialog);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.LicenseActivatedEvent.class, this::onLicenseActivated);
+        EventBusManager.subscribe(OpenNewSessionDialogEvent.class, this::onOpenNewSessionDialog);
+        EventBusManager.subscribe(LicenseActivatedEvent.class, this::onLicenseActivated);
         sidebarToggleGroup = new ToggleGroup();
         
         // 从 AppContext 初始化 ToolWindowManager
@@ -174,8 +210,8 @@ public class MainController {
         toolWindowManager.registerToolWindow(new NotificationToolWindowFactory());
         toolWindowManager.registerToolWindow(new SystemInfoToolWindowFactory());
         toolWindowManager.registerToolWindow(new CommandEditorToolWindowFactory());
-        toolWindowManager.registerToolWindow(new com.jgl.bovinishell.ui.SftpToolWindowFactory());
-        toolWindowManager.registerToolWindow(new com.jgl.bovinishell.ui.AiChatSidebarToolWindowFactory());
+        toolWindowManager.registerToolWindow(new SftpToolWindowFactory());
+        toolWindowManager.registerToolWindow(new AiChatSidebarToolWindowFactory());
 
         if (topBarController != null) topBarController.init(this);
         
@@ -233,8 +269,8 @@ public class MainController {
         // 检查全局激活状态，未激活则锁定界面
 
 
-        if (!com.jgl.bovinishell.utils.LicenseManager.isActivated()) {
-            javafx.application.Platform.runLater(() -> {
+        if (!LicenseManager.isActivated()) {
+            Platform.runLater(() -> {
                 this.lockUI();
             });
         }
@@ -242,6 +278,9 @@ public class MainController {
 
     }
 
+    /**
+     * 刷新界面数据。更新顶部项目下拉框和标签栏状态。
+     */
     public void refreshData() {
         // 保持当前文件夹上下文，不强制切回默认文件夹
         String currentFolder = AppConstants.DEFAULT_FOLDER;
@@ -257,6 +296,10 @@ public class MainController {
         EventBusManager.post(new FolderSwitchedEvent(currentFolder));
     }
 
+    /**
+     * 切换当前操作的文件夹上下文。
+     * @param folderName 目标文件夹名称
+     */
     public void switchFolder(String folderName) {
         if (folderTabBarController != null) {
             folderTabBarController.updateTabs(folderName);
@@ -270,34 +313,64 @@ public class MainController {
         EventBusManager.post(new FolderSwitchedEvent(folderName));
     }
 
+    /**
+     * 如果指定文件夹已空，则将其关闭（目前为空实现，待补充）。
+     * @param folderName 要检查和关闭的文件夹名称
+     */
     public void closeFolderIfEmpty(String folderName) {
     }
 
+    /**
+     * 打开一个新的会话配置。
+     * @param config 包含会话参数的配置对象
+     */
     public void openSession(SessionConfig config) {
         terminalAreaController.openTerminalTab(config);
     }
     
+    /**
+     * 获取终端区域控制器。
+     * @return TerminalAreaController 实例
+     */
     public TerminalAreaController getTerminalAreaController() {
         return terminalAreaController;
     }
 
+    /**
+     * 获取 MainController 的单例。
+     * @return MainController 当前实例
+     */
     public static MainController getInstance() {
         return instance;
     }
 
+    /**
+     * 获取顶部工具栏控制器。
+     * @return TopBarController 实例
+     */
     public TopBarController getTopBarController() {
         return topBarController;
     }
 
+    /**
+     * 获取文件夹标签栏控制器。
+     * @return FolderTabBarController 实例
+     */
     public FolderTabBarController getFolderTabBarController() {
         return folderTabBarController;
     }
 
-    // 使用 ToolWindowManager 切换面板
+    /**
+     * 切换命令编辑器面板的显示与隐藏。
+     * @param visible 是否显示
+     */
     public void toggleCommandEditorVisibility(boolean visible) {
         // 将作为 ToolWindow "commandEditor" 来实现
     }
 
+    /**
+     * 切换通知面板的显示与隐藏。
+     */
     public void toggleNotificationPanel() {
         if (toolWindowManager.isVisible("Notification")) {
             toolWindowManager.hideToolWindow("Notification");
@@ -307,6 +380,9 @@ public class MainController {
         }
     }
 
+    /**
+     * 切换系统信息面板的显示与隐藏。
+     */
     public void toggleSystemInfoPanel() {
         if (toolWindowManager.isVisible("SystemInfo")) {
             toolWindowManager.hideToolWindow("SystemInfo");
@@ -316,6 +392,10 @@ public class MainController {
         }
     }
 
+    /**
+     * 处理编辑会话事件，打开编辑会话的对话框，并在保存后更新界面。
+     * @param event 编辑会话事件对象
+     */
     public void onEditSession(EditSessionEvent event) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));
@@ -360,7 +440,11 @@ public class MainController {
             log.error("Error occurred in MainController", e);
         }
     }
-    public void onOpenNewSessionDialog(com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent event) {
+    /**
+     * 处理打开新建会话对话框事件，保存新会话并刷新界面。
+     * @param event 打开新建会话事件对象
+     */
+    public void onOpenNewSessionDialog(OpenNewSessionDialogEvent event) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/new-session-dialog.fxml"));
             VBox page = loader.load();

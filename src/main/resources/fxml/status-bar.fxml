@@ -2,12 +2,17 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.HBox?>
 <HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.StatusBarController" alignment="CENTER_LEFT" style="-fx-background-color: transparent; -fx-padding: 2 8 2 40; -fx-min-height: 24; -fx-max-height: 24;">
+    <!-- 面包屑导航滚动区域，用于显示当前所在路径 -->
     <ScrollPane fx:id="breadcrumbScroll" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;">
+        <!-- 面包屑导航容器，动态添加路径节点 -->
         <HBox fx:id="breadcrumbBox" spacing="4" alignment="CENTER_LEFT" />
     </ScrollPane>
     <javafx.scene.layout.Region HBox.hgrow="ALWAYS"/>
+    <!-- 进度条容器，在执行长时间任务时显示 -->
     <HBox fx:id="progressContainer" alignment="CENTER_RIGHT" spacing="5" visible="false" managed="false" styleClass="status-progress-container" style="-fx-padding: 0 10 0 0;">
+        <!-- 进度条标题，显示当前任务名称或状态 -->
         <javafx.scene.control.Label fx:id="progressTitleLabel" style="-fx-text-fill: #ffffff !important; -fx-font-size: 11px;" />
+        <!-- 主进度条，显示任务进度 -->
         <javafx.scene.control.ProgressBar fx:id="mainProgressBar" prefWidth="120" prefHeight="12" styleClass="status-progress-bar" />
     </HBox>
 </HBox>

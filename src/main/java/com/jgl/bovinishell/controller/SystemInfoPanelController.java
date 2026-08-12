@@ -9,6 +9,12 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.core.event.OpenDetailedSystemInfoEvent;
+import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
+import javafx.util.Callback;
+import com.jgl.bovinishell.ssh.JediTerminalWidget;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -74,63 +80,39 @@ public class SystemInfoPanelController {
     @FXML private Label downloadSpeedLabel;
     @FXML private Label pingLabel;
 
-    /**
-     * 表示 currentSshService 的字段。
-     */
+    /** 当前使用的 SSH 服务 */
     private SshService currentSshService;
+    /** 系统监控服务 */
     private SystemMonitorService monitorService = new SystemMonitorService();
-    /**
-     * 表示 scheduler 的字段。
-     */
-    
-    /**
-     * 表示 currentIp 的字段。
-     */
+    /** 当前连接的 IP 地址 */
     private String currentIp;
     
-    // 用于计算网络速度
-    /**
-     * 表示 lastRxBytes 的字段。
-     */
-    
-    /**
-     * 表示 lastTxBytes 的字段。
-     */
-    
-    /**
-     * 表示 lastNetTime 的字段。
-     */
-    
-
-    /**
-     * 表示 BUNDLE 的字段。
-     */
-    
-    
-
-
-
     private boolean isVisible = false;
 
     /**
-     * 初始化系统信息面板，设置进程表格的列工厂及右键菜单等初始状态。
+     * 打开详细的系统信息标签页。
      */
     @FXML
     public void openDetailedTab() {
         if (currentSshService != null && currentIp != null) {
-            EventBusManager.post(new com.jgl.bovinishell.core.event.OpenDetailedSystemInfoEvent(currentIp, currentSshService));
+            // 发布打开详细系统信息的事件
+            EventBusManager.post(new OpenDetailedSystemInfoEvent(currentIp, currentSshService));
         }
     }
 
+    /**
+     * 初始化控制器，订阅事件总线中的相关事件。
+     */
     public void init() {
         EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
+        EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatusChanged);
     }
 
     /**
      * 通用的带颜色预警的百分比列单元格工厂。
+     * @return 单元格工厂
      */
-    private javafx.util.Callback<TableColumn<ProcessInfo, String>, TableCell<ProcessInfo, String>> createPercentageColorCellFactory() {
+    private Callback<TableColumn<ProcessInfo, String>, TableCell<ProcessInfo, String>> createPercentageColorCellFactory() {
         return column -> new TableCell<ProcessInfo, String>() {
             @Override
             protected void updateItem(String item, boolean empty) {
@@ -148,7 +130,7 @@ public class SystemInfoPanelController {
                             getStyleClass().add("cell-green");
                         }
                     } catch (NumberFormatException e) {
-                        // ignore
+                        // 忽略解析异常
                     }
                 }
             }
@@ -187,13 +169,13 @@ public class SystemInfoPanelController {
         Platform.runLater(() -> syncStatusDot.setFill(Color.GRAY));
     }
 
-    private com.jgl.bovinishell.ssh.SshService getActiveSshService() {
+    private SshService getActiveSshService() {
         MainController main = MainController.getInstance();
         if (main != null && main.getTerminalAreaController() != null) {
-            javafx.scene.control.TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
+            TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
             if (terminalTabPane != null) {
-                javafx.scene.control.Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-                com.jgl.bovinishell.ssh.JediTerminalWidget widget = com.jgl.bovinishell.controller.TerminalAreaController.getJediTerminalWidget(selectedTab);
+                Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+                JediTerminalWidget widget = TerminalAreaController.getJediTerminalWidget(selectedTab);
                 if (widget != null) {
                     return widget.getSshService();
                 }
@@ -205,10 +187,10 @@ public class SystemInfoPanelController {
     private String getActiveIp() {
         MainController main = MainController.getInstance();
         if (main != null && main.getTerminalAreaController() != null) {
-            javafx.scene.control.TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
+            TabPane terminalTabPane = main.getTerminalAreaController().getTerminalTabPane();
             if (terminalTabPane != null) {
-                javafx.scene.control.Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
-                com.jgl.bovinishell.ssh.JediTerminalWidget widget = com.jgl.bovinishell.controller.TerminalAreaController.getJediTerminalWidget(selectedTab);
+                Tab selectedTab = terminalTabPane.getSelectionModel().getSelectedItem();
+                JediTerminalWidget widget = TerminalAreaController.getJediTerminalWidget(selectedTab);
                 if (widget != null) {
                     return widget.getSessionConfig().getHost();
                 }
@@ -217,6 +199,9 @@ public class SystemInfoPanelController {
         return null;
     }
 
+    /**
+     * 当面板显示时触发，恢复或初始化监控逻辑。
+     */
     public void onShow() {
         isVisible = true;
         SessionSwitchedEvent lastEvent = SessionSwitchedEvent.getLastEvent();
@@ -231,11 +216,18 @@ public class SystemInfoPanelController {
         startMonitoring(currentSshService, currentIp);
     }
 
+    /**
+     * 当面板隐藏时触发，停止监控逻辑。
+     */
     public void onHide() {
         isVisible = false;
         stopMonitoring();
     }
 
+    /**
+     * 处理会话切换事件。
+     * @param event 会话切换事件
+     */
     public void onSessionSwitched(SessionSwitchedEvent event) {
         this.currentSshService = event.getSshService();
         this.currentIp = event.getIp();
@@ -246,7 +238,7 @@ public class SystemInfoPanelController {
         }
 
         if (this.currentSshService == null) {
-            // 最后一个 Tab 已关闭，停止监控并清除所有状态数据
+            // 最后一个选项卡已关闭，停止监控并清除所有状态数据
             stopMonitoring();
             clearUI();
         } else if (isVisible) {
@@ -254,8 +246,12 @@ public class SystemInfoPanelController {
         }
     }
 
-    public void onSshSessionStatusChanged(com.jgl.bovinishell.core.event.SshSessionStatusEvent event) {
-        if (event.getStatus() == com.jgl.bovinishell.core.event.SshSessionStatusEvent.Status.CONNECTED) {
+    /**
+     * 处理 SSH 会话状态改变事件。
+     * @param event 会话状态事件
+     */
+    public void onSshSessionStatusChanged(SshSessionStatusEvent event) {
+        if (event.getStatus() == SshSessionStatusEvent.Status.CONNECTED) {
             if (this.currentSshService == null || (this.currentIp != null && this.currentIp.equals(event.getConfig().getHost()))) {
                 this.currentSshService = event.getSshService();
                 this.currentIp = event.getConfig().getHost();
@@ -263,7 +259,7 @@ public class SystemInfoPanelController {
                     startMonitoring(currentSshService, currentIp);
                 }
             }
-        } else if (event.getStatus() == com.jgl.bovinishell.core.event.SshSessionStatusEvent.Status.DISCONNECTED) {
+        } else if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
             if (this.currentSshService == event.getSshService()) {
                 stopMonitoring();
                 clearUI();
@@ -279,7 +275,7 @@ public class SystemInfoPanelController {
         Platform.runLater(() -> {
             try {
                 ipLabel.setText("-");
-                syncStatusDot.setFill(javafx.scene.paint.Color.GRAY);
+                syncStatusDot.setFill(Color.GRAY);
                 osLabel.setText("-");
                 uptimeLabel.setText("-");
                 loadLabel.setText("-");
@@ -314,9 +310,10 @@ public class SystemInfoPanelController {
         });
     }
 
-    @FXML
     /**
-     * 执行 copyIp 相关的操作逻辑。*/
+     * 复制当前的 IP 地址到剪贴板。
+     */
+    @FXML
     private void copyIp() {
         if (currentIp != null) {
             Clipboard clipboard = Clipboard.getSystemClipboard();
@@ -326,7 +323,10 @@ public class SystemInfoPanelController {
         }
     }
 
-    
+    /**
+     * 根据系统监控数据更新用户界面。
+     * @param data 监控数据
+     */
     private void updateUI(SystemMonitorData data) {
         Platform.runLater(() -> {
             try {
@@ -346,7 +346,7 @@ public class SystemInfoPanelController {
                     diskContainer.getChildren().clear();
                     String[] lines = data.getDiskOutput().split("\\n");
                     
-                    // Add header
+                    // 添加表头
                     HBox header = new HBox(5);
                     header.getChildren().addAll(
                             createWhiteLabel(I18nUtils.getString(I18nKeys.SYSINFO_FILESYSTEM), 80),
@@ -357,7 +357,7 @@ public class SystemInfoPanelController {
                     );
                     diskContainer.getChildren().add(header);
                     
-                    // Add rows
+                    // 添加数据行
                     for (int i = 1; i < lines.length; i++) {
                         String[] p = lines[i].trim().split("\\s+");
                         if (p.length >= 6) {
@@ -390,7 +390,10 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * 执行 formatUptime 相关的操作逻辑。*/
+     * 格式化系统运行时间为易读的字符串。
+     * @param uptimeSec 运行时间（秒）
+     * @return 格式化后的字符串
+     */
     private String formatUptime(double uptimeSec) {
         long sec = (long) uptimeSec;
         long days = sec / 86400;
@@ -402,7 +405,11 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * 执行 updateProgressOnly 相关的操作逻辑。*/
+     * 仅更新进度条和百分比标签。
+     * @param bar 进度条
+     * @param pctLabel 百分比标签
+     * @param pct 进度值
+     */
     private void updateProgressOnly(ProgressBar bar, Label pctLabel, double pct) {
         bar.setProgress(pct);
         pctLabel.setText(formatNumber(pct * 100) + "%");
@@ -410,7 +417,14 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * 执行 updateProgress 相关的操作逻辑。*/
+     * 更新进度条、百分比及详细用量标签。
+     * @param bar 进度条
+     * @param pctLabel 百分比标签
+     * @param usageLabel 详细用量标签
+     * @param used 已用量
+     * @param total 总量
+     * @param isMB 是否以 MB 为单位
+     */
     private void updateProgress(ProgressBar bar, Label pctLabel, Label usageLabel, long used, long total, boolean isMB) {
         if (total == 0) {
             updateProgressOnly(bar, pctLabel, 0);
@@ -439,7 +453,11 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * 执行 applyProgressColor 相关的操作逻辑。*/
+     * 创建一个带特定样式和宽度的白色文字标签。
+     * @param text 标签内容
+     * @param width 标签首选宽度
+     * @return 创建好的 Label
+     */
     private Label createWhiteLabel(String text, double width) {
         Label label = new Label(text);
         label.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 11px;");
@@ -460,14 +478,20 @@ public class SystemInfoPanelController {
     }
 
     /**
-     * 执行 formatSizeMB 相关的操作逻辑。*/
+     * 将字节数格式化为 MB 或 GB。
+     * @param mb 兆字节数
+     * @return 格式化的字符串
+     */
     private String formatSizeMB(long mb) {
         if (mb < 1024) return mb + " MB";
         return formatNumber(mb / 1024.0) + " GB";
     }
     
     /**
-     * 执行 formatSize 相关的操作逻辑。*/
+     * 将字节数格式化为易读的单位。
+     * @param bytes 字节数
+     * @return 格式化的字符串
+     */
     private String formatSize(long bytes) {
         if (bytes < 1024) return bytes + " B";
         int z = (63 - Long.numberOfLeadingZeros(bytes)) / 10;
@@ -484,8 +508,8 @@ public class SystemInfoPanelController {
 
     private double roundHalfUp(double value, int places) {
         if (places < 0) throw new IllegalArgumentException();
-        java.math.BigDecimal bd = java.math.BigDecimal.valueOf(value);
-        bd = bd.setScale(places, java.math.RoundingMode.HALF_UP);
+        BigDecimal bd = BigDecimal.valueOf(value);
+        bd = bd.setScale(places, RoundingMode.HALF_UP);
         return bd.doubleValue();
     }
 
@@ -494,28 +518,34 @@ public class SystemInfoPanelController {
      */
     public static class ProcessInfo {
         /**
-         * 表示 pid 的字段。
+         * 进程 ID
          */
         private final String pid;
         /**
-         * 表示 user 的字段。
+         * 用户
          */
         private final String user;
         /**
-         * 表示 mem 的字段。
+         * 内存占用
          */
         private final String mem;
         /**
-         * 表示 cpu 的字段。
+         * CPU 占用
          */
         private final String cpu;
         /**
-         * 表示 cmd 的字段。
+         * 命令行
          */
         private final String cmd;
 
         /**
-         * 构造一个新的 ProcessInfo 实例。*/
+         * 构造一个新的 ProcessInfo 实例。
+         * @param pid 进程 ID
+         * @param user 用户
+         * @param mem 内存占用
+         * @param cpu CPU 占用
+         * @param cmd 命令行
+         */
         public ProcessInfo(String pid, String user, String mem, String cpu, String cmd) {
             this.pid = pid;
             this.user = user;
@@ -530,16 +560,24 @@ public class SystemInfoPanelController {
          */
         public String getPid() { return pid; }
         /**
-         * 获取 User 的值。*/
+         * 获取用户的值。
+         * @return 用户名
+         */
         public String getUser() { return user; }
         /**
-         * 获取 Mem 的值。*/
+         * 获取内存占用的值。
+         * @return 内存占用
+         */
         public String getMem() { return mem; }
         /**
-         * 获取 Cpu 的值。*/
+         * 获取 CPU 占用的值。
+         * @return CPU 占用
+         */
         public String getCpu() { return cpu; }
         /**
-         * 获取 Cmd 的值。*/
+         * 获取命令行的值。
+         * @return 命令行
+         */
         public String getCmd() { return cmd; }
     }
 }

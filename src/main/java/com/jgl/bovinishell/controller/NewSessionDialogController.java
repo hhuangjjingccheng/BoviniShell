@@ -11,6 +11,12 @@ import javafx.stage.Window;
 import java.io.File;
 import java.util.ResourceBundle;
 
+import com.jgl.bovinishell.ui.icon.SvgIconData;
+import com.jgl.bovinishell.config.KeyManager;
+import com.jgl.bovinishell.ssh.SshService;
+import javafx.application.Platform;
+import javafx.scene.paint.Color;
+
 /**
  * 新建 SSH 会话弹窗控制器。
  * 负责渲染新建会话的 UI 界面，收集用户的连接信息并返回 SessionConfig 对象。
@@ -52,21 +58,13 @@ public class NewSessionDialogController {
     @FXML private Label testResultLabel;
     @FXML private Button testConnBtn;
 
-    /**
-     * 表示 dialogStage 的字段。
-     */
+    /** 弹窗窗口实例 */
     private Stage dialogStage;
-    /**
-     * 表示 result 的字段。
-     */
+    /** 用户操作返回的会话配置结果 */
     private SessionConfig result;
-    /**
-     * 表示 bundle 的字段。
-     */
+    /** 多语言资源包 */
     private ResourceBundle bundle;
-    /**
-     * 表示 isNameManuallyModified 的字段。
-     */
+    /** 标识用户是否手动修改过会话名称 */
     private boolean isNameManuallyModified = false;
     
     /**
@@ -102,20 +100,20 @@ public class NewSessionDialogController {
         passTextField.textProperty().bindBidirectional(passField.textProperty());
         
         final boolean[] isPassVisible = {false};
-        com.jgl.bovinishell.ui.icon.SvgIconData eyeCloseIcon = com.jgl.bovinishell.utils.SvgUtils.parseSvg("/icon/eye-close.svg");
-        com.jgl.bovinishell.ui.icon.SvgIconData eyeOpenIcon = com.jgl.bovinishell.utils.SvgUtils.parseSvg("/icon/eye.svg");
-        togglePassBtn.setGraphic(com.jgl.bovinishell.utils.SvgUtils.createSvgIconNode(eyeCloseIcon, "#666666", 16.0));
+        SvgIconData eyeCloseIcon = SvgUtils.parseSvg("/icon/eye-close.svg");
+        SvgIconData eyeOpenIcon = SvgUtils.parseSvg("/icon/eye.svg");
+        togglePassBtn.setGraphic(SvgUtils.createSvgIconNode(eyeCloseIcon, "#666666", 16.0));
         
         togglePassBtn.setOnAction(e -> {
             isPassVisible[0] = !isPassVisible[0];
             if (isPassVisible[0]) {
                 passField.setVisible(false);
                 passTextField.setVisible(true);
-                togglePassBtn.setGraphic(com.jgl.bovinishell.utils.SvgUtils.createSvgIconNode(eyeOpenIcon, "#666666", 16.0));
+                togglePassBtn.setGraphic(SvgUtils.createSvgIconNode(eyeOpenIcon, "#666666", 16.0));
             } else {
                 passTextField.setVisible(false);
                 passField.setVisible(true);
-                togglePassBtn.setGraphic(com.jgl.bovinishell.utils.SvgUtils.createSvgIconNode(eyeCloseIcon, "#666666", 16.0));
+                togglePassBtn.setGraphic(SvgUtils.createSvgIconNode(eyeCloseIcon, "#666666", 16.0));
             }
         });
 
@@ -285,7 +283,7 @@ public class NewSessionDialogController {
         
         if (session.getKeyName() != null && !session.getKeyName().trim().isEmpty()) {
             authTypeKeyBtn.setSelected(true);
-            com.jgl.bovinishell.config.KeyManager.loadKeys().stream()
+            KeyManager.loadKeys().stream()
                 .filter(k -> k.getKeyName() != null && k.getKeyName().equalsIgnoreCase(session.getKeyName()))
                 .findFirst()
                 .ifPresent(k -> {
@@ -306,6 +304,11 @@ public class NewSessionDialogController {
         return result;
     }
 
+    /**
+     * 从用户界面的输入中构建会话配置对象。
+     *
+     * @return 构建好的 SessionConfig 实例
+     */
     private SessionConfig buildConfigFromInput() {
         SessionConfig config = new SessionConfig();
         if (editingSessionId != null) {
@@ -332,23 +335,26 @@ public class NewSessionDialogController {
         return config;
     }
 
+    /**
+     * 处理测试连接按钮的点击事件，尝试使用当前配置进行 SSH 连接。
+     */
     @FXML
     private void handleTestConnection() {
         SessionConfig config = buildConfigFromInput();
         if (config.getHost() == null || config.getHost().trim().isEmpty() || config.getUsername() == null || config.getUsername().trim().isEmpty()) {
             testResultLabel.setText("请输入主机和用户名");
-            testResultLabel.setTextFill(javafx.scene.paint.Color.RED);
+            testResultLabel.setTextFill(Color.RED);
             return;
         }
         
         testConnBtn.setDisable(true);
         testResultLabel.setText("连接中...");
-        testResultLabel.setTextFill(javafx.scene.paint.Color.GRAY);
+        testResultLabel.setTextFill(Color.GRAY);
         
         new Thread(() -> {
             boolean success = false;
             String errorMsg = null;
-            com.jgl.bovinishell.ssh.SshService sshService = new com.jgl.bovinishell.ssh.SshService();
+            SshService sshService = new SshService();
             try {
                 success = sshService.connect(config);
             } catch (Exception e) {
@@ -362,14 +368,14 @@ public class NewSessionDialogController {
             final boolean finalSuccess = success;
             final String finalErrorMsg = errorMsg;
             
-            javafx.application.Platform.runLater(() -> {
+            Platform.runLater(() -> {
                 testConnBtn.setDisable(false);
                 if (finalSuccess) {
                     testResultLabel.setText("连接成功");
-                    testResultLabel.setTextFill(javafx.scene.paint.Color.GREEN);
+                    testResultLabel.setTextFill(Color.GREEN);
                 } else {
                     testResultLabel.setText("连接失败: " + (finalErrorMsg != null ? finalErrorMsg : "认证失败"));
-                    testResultLabel.setTextFill(javafx.scene.paint.Color.RED);
+                    testResultLabel.setTextFill(Color.RED);
                 }
             });
         }).start();

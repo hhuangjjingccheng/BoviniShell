@@ -9,28 +9,28 @@
     <padding>
         <Insets top="5" bottom="0"/>
     </padding>
-    <!-- 通知图标 -->
+    <!-- 通知图标，点击后打开通知面板 -->
     <ToggleButton fx:id="noticeBtn" styleClass="sidebar-btn far-right-btn" onAction="#openNotice">
         <tooltip>
             <Tooltip text="通知"/>
         </tooltip>
     </ToggleButton>
 
-    <!-- AI 助手图标 -->
+    <!-- AI 助手图标，点击后打开AI聊天界面 -->
     <ToggleButton fx:id="aiChatBtn" styleClass="sidebar-btn far-right-btn" onAction="#openAiChat">
         <tooltip>
             <Tooltip text="AI 助手"/>
         </tooltip>
     </ToggleButton>
 
-    <!-- 密钥管理器图标 -->
+    <!-- 密钥管理器图标，点击后打开密钥管理界面 -->
     <ToggleButton fx:id="keyManagerBtn" styleClass="sidebar-btn far-right-btn" onAction="#openKeyManager">
         <tooltip>
             <Tooltip text="密钥管理器"/>
         </tooltip>
     </ToggleButton>
 
-    <!-- 系统信息图标 -->
+    <!-- 系统信息图标，点击后打开系统信息界面 -->
     <ToggleButton fx:id="systemInfoBtn" styleClass="sidebar-btn far-right-btn" onAction="#openSystemInfo">
         <tooltip>
             <Tooltip text="系统信息"/>

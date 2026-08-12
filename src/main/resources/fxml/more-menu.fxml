@@ -4,14 +4,20 @@
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.SeparatorMenuItem?>
 
+<!-- 更多菜单的上下文菜单容器 -->
 <ContextMenu xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.MoreMenuController">
     <items>
+        <!-- 检查更新菜单项，绑定 updateItem 及更新事件 -->
         <MenuItem fx:id="updateItem" text="%more.menu.update" styleClass="update-menu-item, idea-menu-first-item" onAction="#onUpdateClick"/>
         <SeparatorMenuItem />
+        <!-- 设置菜单项，绑定点击事件 -->
         <MenuItem text="%more.menu.settings" onAction="#onSettingsClick"/>
+        <!-- 插件菜单项，绑定点击事件 -->
         <MenuItem text="%more.menu.plugins" onAction="#onPluginsClick"/>
         <SeparatorMenuItem />
+        <!-- 主题菜单项，绑定点击事件 -->
         <MenuItem text="%more.menu.theme" onAction="#onThemeClick"/>
+        <!-- 快捷键菜单项，绑定点击事件 -->
         <MenuItem text="%more.menu.keymap" styleClass="idea-menu-last-item" onAction="#onKeymapClick"/>
     </items>
 </ContextMenu>

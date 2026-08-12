@@ -4,12 +4,14 @@
 <?import javafx.scene.Group?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.SVGPath?>
-<SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.CommandEditorController">
+    <!-- 根级分割面板，带有 fx:id="rootPane" 以便进行布局比例控制 -->
+    <SplitPane fx:id="rootPane" dividerPositions="0.25" style="-fx-background-color: transparent; -fx-padding: 0;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.jgl.bovinishell.controller.CommandEditorController">
         
     <!-- 左侧区域：命令分类列表 -->
     <VBox fx:id="leftCardPanel" styleClass="card-panel">
         <!-- 自定义标签页，模仿文件夹标签栏结构 + 固定的搜索容器 -->
         <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 0 1 0;">
+            <!-- 带有 fx:id="categoryScrollPane" 的分类滚动区域 -->
             <ScrollPane fx:id="categoryScrollPane" HBox.hgrow="ALWAYS" vbarPolicy="NEVER" hbarPolicy="NEVER" fitToHeight="true" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;">
                 <HBox fx:id="categoryTabContainer" spacing="5" alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 5 0 5;" />
             </ScrollPane>
@@ -38,6 +40,7 @@
                     </tooltip>
                 </Button>
             </HBox>
+            <!-- 命令文本编辑区 (fx:id="commandTextArea" 绑定了命令输入逻辑) -->
             <TextArea fx:id="commandTextArea" VBox.vgrow="ALWAYS" wrapText="true" styleClass="flat-text-area, cmd-editor-text-area" style="-fx-font-family: 'Consolas', monospace; -fx-padding: 0; -fx-text-fill: -fx-color-text-default;"/>
         </VBox>
         

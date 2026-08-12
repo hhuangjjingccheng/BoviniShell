@@ -39,14 +39,14 @@
             <!-- 右侧顶部 Header -->
             <top>
                 <StackPane styleClass="settings-header-bar" minHeight="45.0" prefHeight="45.0" maxHeight="45.0">
-                    <!-- Title on the left -->
+                    <!-- 左侧标题 -->
                     <HBox alignment="CENTER_LEFT" pickOnBounds="false">
                         <padding>
                             <Insets left="16.0" right="16.0" />
                         </padding>
                         <Label fx:id="contentTitle" styleClass="settings-header-title" text="Appearance &amp; Behavior" />
                     </HBox>
-                    <!-- Extra controls perfectly centered -->
+                    <!-- 完美居中的额外控制组件 (fx:id="headerExtraBox" 用于动态加载控件) -->
                     <HBox fx:id="headerExtraBox" alignment="CENTER" pickOnBounds="false" />
                 </StackPane>
             </top>

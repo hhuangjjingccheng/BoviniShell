@@ -8,21 +8,30 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.layout.Region?>
+<!-- 添加命令对话框的根布局容器 -->
 <VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.jgl.bovinishell.controller.AddCommandDialogController"
       spacing="10" style="-fx-padding: 15px;" styleClass="add-command-root">
     
+    <!-- 命令名称标签 -->
     <Label text="%cmd.dialog.name" />
+    <!-- 命令名称输入框，绑定 nameField -->
     <TextField fx:id="nameField" prefWidth="400" />
     
+    <!-- 命令内容标签 -->
     <Label text="%cmd.dialog.command" />
+    <!-- 命令内容文本域，绑定 commandArea -->
     <TextArea fx:id="commandArea" prefHeight="150" prefWidth="400" styleClass="bordered-text-area" style="-fx-font-family: 'Consolas', monospace;" />
     
+    <!-- 追加回车复选框，绑定 appendCrCheck -->
     <CheckBox fx:id="appendCrCheck" text="%cmd.dialog.add_cr" selected="true" />
     
+    <!-- 底部操作按钮横向布局容器 -->
     <HBox spacing="10" alignment="CENTER" style="-fx-padding: 10px 0 0 0;">
+        <!-- 取消按钮及其点击事件绑定 -->
         <Button text="%cmd.dialog.cancel" onAction="#handleCancel" prefWidth="80" styleClass="flat-btn, flat-btn-secondary" />
         <Region HBox.hgrow="ALWAYS" />
+        <!-- 确认按钮及其点击事件绑定 -->
         <Button text="%cmd.dialog.ok" onAction="#handleOk" prefWidth="80" styleClass="flat-btn, flat-btn-success" />
     </HBox>
 

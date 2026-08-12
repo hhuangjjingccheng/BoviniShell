@@ -42,52 +42,126 @@ public class SessionConfig {
         this.id = UUID.randomUUID().toString();
     }
 
-    // --- 下方为所有字段的 Getters 和 Setters ---
+    // --- 下方为所有字段的 Getter 和 Setter ---
 
     /**
-     * 获取 Id 的值。*/
+     * 获取 ID 的值。
+     * 
+     * @return 唯一标识符字符串
+     */
     public String getId() { return id; }
+
+    /**
+     * 设置 ID 的值。
+     * 
+     * @param id 唯一标识符字符串
+     */
     public void setId(String id) { this.id = id; }
 
     /**
-     * 获取 Name 的值。*/
+     * 获取会话名称的值。
+     * 
+     * @return 会话名称字符串
+     */
     public String getName() { return name; }
+
+    /**
+     * 设置会话名称的值。
+     * 
+     * @param name 会话名称字符串
+     */
     public void setName(String name) { this.name = name; }
 
     /**
-     * 获取 Host 的值。*/
+     * 获取主机的值。
+     * 
+     * @return 目标服务器的 IP 地址或域名字符串
+     */
     public String getHost() { return host; }
+
+    /**
+     * 设置主机的值。
+     * 
+     * @param host 目标服务器的 IP 地址或域名字符串
+     */
     public void setHost(String host) { this.host = host; }
 
     /**
-     * 获取 Port 的值。*/
+     * 获取端口的值。
+     * 
+     * @return SSH 连接端口整型
+     */
     public int getPort() { return port; }
+
+    /**
+     * 设置端口的值。
+     * 
+     * @param port SSH 连接端口整型
+     */
     public void setPort(int port) { this.port = port; }
 
     /**
-     * 获取 Username 的值。*/
+     * 获取用户名的值。
+     * 
+     * @return 登录用户名字符串
+     */
     public String getUsername() { return username; }
+
+    /**
+     * 设置用户名的值。
+     * 
+     * @param username 登录用户名字符串
+     */
     public void setUsername(String username) { this.username = username; }
 
     /**
-     * 获取 Password 的值。*/
+     * 获取密码的值。
+     * 
+     * @return 登录密码字符串
+     */
     public String getPassword() { return password; }
+
+    /**
+     * 设置密码的值。
+     * 
+     * @param password 登录密码字符串
+     */
     public void setPassword(String password) { this.password = password; }
 
     /**
-     * 获取 KeyName 的值。*/
+     * 获取密钥配置名称的值。
+     * 
+     * @return 关联的密钥配置名称字符串
+     */
     public String getKeyName() { return keyName; }
+
+    /**
+     * 设置密钥配置名称的值。
+     * 
+     * @param keyName 关联的密钥配置名称字符串
+     */
     public void setKeyName(String keyName) { this.keyName = keyName; }
 
     /**
-     * 获取 FolderName 的值。*/
+     * 获取文件夹名称的值。
+     * 
+     * @return 会话所属的文件夹名称字符串
+     */
     public String getFolderName() { return folderName; }
+
+    /**
+     * 设置文件夹名称的值。
+     * 
+     * @param folderName 会话所属的文件夹名称字符串
+     */
     public void setFolderName(String folderName) { this.folderName = folderName; }
 
     /**
      * 重写 toString 方法。
      * JavaFX 的 TreeView 或 ListView 等组件默认会调用对象的 toString() 方法来显示文本。
      * 我们在这里指定：如果有名称则显示名称，没有则回退显示主机 IP。
+     * 
+     * @return 用于显示的字符串（名称或主机 IP）
      */
     @Override
     public String toString() {

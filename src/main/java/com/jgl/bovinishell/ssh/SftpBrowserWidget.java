@@ -34,6 +34,18 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.function.Function;
+import java.util.concurrent.CompletableFuture;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.SftpPathChangeEvent;
+import com.jgl.bovinishell.config.NotificationManager;
+import com.jgl.bovinishell.ui.dialog.PermissionDialog.PermissionResult;
+import java.util.Collections;
+import java.text.MessageFormat;
+import java.util.Optional;
+import com.jgl.bovinishell.core.progress.ProgressManager;
+import com.jgl.bovinishell.core.progress.ProgressTask;
 
 /**
  * SFTP 文件浏览器 UI 组件（FXML 版本）。
@@ -54,37 +66,28 @@ public class SftpBrowserWidget extends VBox {
 
 
     /**
-     * 表示 sftpClient 的字段。
+     * SFTP 服务接口实例，负责底层文件操作。
      */
     private SftpService sftpService;
     private SftpTransferManager transferManager = new SftpTransferManager(this);
     public SftpService getSftpService() { return sftpService; }
+    
     /**
-     * 表示 sshService 的字段。
+     * SSH 服务对象，维护底层连接和会话生命周期。
      */
     private final SshService sshService;
     public SshService getSshService() { return sshService; }
+    
     /**
-     * 表示 currentPath 的字段。
+     * 记录当前浏览器所在的远端路径。
      */
     private String currentPath = ".";
     public String getCurrentPath() { return currentPath; }
+    
     /**
-     * 表示 editCallback 的字段。
+     * 文件编辑操作的回调接口，委托外部完成编辑 UI 呈现。
      */
     private FileEditCallback editCallback;
-    
-
-    
-    // 全局国际化资源包，用于根据系统语言环境动态加载字符串资源（中/英）
-    /**
-     * 表示 BUNDLE 的字段。
-     */
-
-    // 串行化所有 SFTP 操作的单线程池，防止 MINA Sshd 抛出 WritePendingException
-    /**
-     * 表示 sftpExecutor 的字段。
-     */
 
 
     // =========================================================================
@@ -116,7 +119,7 @@ public class SftpBrowserWidget extends VBox {
      * 由于本类只负责 SFTP 逻辑，真实的文本编辑器 UI 通常由外部主窗体接管。
      */
     public interface FileEditCallback {
-        void onEditRequested(String filename, String content, java.util.function.Function<String, java.util.concurrent.CompletableFuture<Void>> saveFn);
+        void onEditRequested(String filename, String content, Function<String, CompletableFuture<Void>> saveFn);
     }
 
     /**
@@ -276,7 +279,7 @@ public class SftpBrowserWidget extends VBox {
 
         // ======================= 2. 绑定核心按钮与输入框事件 =======================
         
-        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_ICON_DARK, 18));
+        backBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/arrow-up.svg"), AppConstants.COLOR_ICON_DARK, 18));
         
         pathField.setOnAction(e -> {
             String newPath = pathField.getText();
@@ -385,7 +388,7 @@ public class SftpBrowserWidget extends VBox {
             pathField.setText(currentPath);
             if (currentPath != null) {
                 pathField.positionCaret(currentPath.length());
-                com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
+                EventBusManager.post(new SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
             }
         });
 
@@ -403,7 +406,8 @@ public class SftpBrowserWidget extends VBox {
     /**
      * 请求读取远端文本文件内容到内存中，并触发系统外部的编辑器回调。
      * 编辑结束后依靠闭包里的 saveFn 再将内容刷回远端。
-     * @param filename 需读取的远端文件名
+     *
+     * @param selected 需读取的远端文件项
      */
     public void requestEdit(SftpFileItem selected) {
         if (sftpService == null) return;
@@ -417,7 +421,7 @@ public class SftpBrowserWidget extends VBox {
                         return sftpService.writeTextFile(remotePath, newContent).thenRun(() -> {
                             Platform.runLater(() -> {
                                 log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_SAVE_SUCCESS) + remotePath);
-                                com.jgl.bovinishell.config.NotificationManager.addInfo("Save Success", "Saved: " + filename);
+                                NotificationManager.addInfo("Save Success", "Saved: " + filename);
                                 refresh();
                             });
                         });
@@ -427,7 +431,7 @@ public class SftpBrowserWidget extends VBox {
         }).exceptionally(e -> {
             Platform.runLater(() -> {
                 log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_READ_FAILED) + e.getMessage());
-                com.jgl.bovinishell.config.NotificationManager.addError("Edit Error", e.getMessage());
+                NotificationManager.addError("Edit Error", e.getMessage());
             });
             return null;
         });
@@ -457,7 +461,7 @@ public class SftpBrowserWidget extends VBox {
             currentPath = canonical;
             Platform.runLater(() -> {
                 pathField.setText(currentPath);
-                com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
+                EventBusManager.post(new SftpPathChangeEvent(currentPath, SftpBrowserWidget.this));
             });
             return sftpService.listDir(currentPath);
         }).thenAccept(items -> {
@@ -557,7 +561,7 @@ public class SftpBrowserWidget extends VBox {
     /**
      * 内部修改远端文件权限的方法
      */
-    public void changePermissions(String fileName, com.jgl.bovinishell.ui.dialog.PermissionDialog.PermissionResult result, boolean isDirectory) {
+    public void changePermissions(String fileName, PermissionResult result, boolean isDirectory) {
         if (sftpService == null) return;
         String fullPath = currentPath.endsWith("/") ? currentPath + fileName : currentPath + "/" + fileName;
         
@@ -578,13 +582,6 @@ public class SftpBrowserWidget extends VBox {
     // 工具辅助方法区
     // =========================================================================
 
-    /**
-     * 内部承载 SVG 每个独立 <path> 路径内容和颜色的实体类
-     */
-
-
-
-
     // =========================================================================
     // 顶栏按钮交互逻辑
     // =========================================================================
@@ -599,7 +596,10 @@ public class SftpBrowserWidget extends VBox {
     }
 
     /**
-     * 执行 uploadAction 相关的操作逻辑。*/
+     * 触发上传操作，弹出菜单供用户选择上传文件或上传文件夹。
+     *
+     * @param anchor 触发该动作的 UI 节点，作为弹出菜单的定位锚点
+     */
     public void uploadAction(Node anchor) {
         ContextMenu menu = new ContextMenu();
         
@@ -617,19 +617,13 @@ public class SftpBrowserWidget extends VBox {
             DirectoryChooser dc = new DirectoryChooser();
             File dir = dc.showDialog(this.getScene().getWindow());
             if (dir != null) {
-                transferManager.handleUpload(java.util.Collections.singletonList(dir));
+                transferManager.handleUpload(Collections.singletonList(dir));
             }
         });
         
         menu.getItems().addAll(fileItem, dirItem);
         menu.show(anchor, Side.BOTTOM, 0, 0);
     }
-    
-    /**
-     * 执行 uploadFolderSync 相关的操作逻辑。*/
-
-    
-
     
     /**
      * 将当前表格中选中的远程文件/文件夹下载至本地操作系统的桌面路径。
@@ -643,12 +637,12 @@ public class SftpBrowserWidget extends VBox {
 
         if (selectedItems.isEmpty()) {
             if (currentPath == null || currentPath.isEmpty() || currentPath.equals("/")) return; 
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
-            alert.setTitle(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_TITLE));
-            alert.setHeaderText(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_HEADER));
-            alert.setContentText(java.text.MessageFormat.format(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_CONTENT), currentPath));
-            java.util.Optional<javafx.scene.control.ButtonType> result = alert.showAndWait();
-            if (!result.isPresent() || result.get() != javafx.scene.control.ButtonType.OK) return;
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            alert.setTitle(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_TITLE));
+            alert.setHeaderText(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_HEADER));
+            alert.setContentText(MessageFormat.format(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_CURRENT_DIR_CONTENT), currentPath));
+            Optional<ButtonType> result = alert.showAndWait();
+            if (!result.isPresent() || result.get() != ButtonType.OK) return;
             
             SftpFileItem currentDirItem = new SftpFileItem();
             currentDirItem.setFilename(currentPath.substring(currentPath.lastIndexOf('/') + 1));
@@ -657,14 +651,14 @@ public class SftpBrowserWidget extends VBox {
             String remoteBaseDir = currentPath.substring(0, currentPath.lastIndexOf('/'));
             if (remoteBaseDir.isEmpty()) remoteBaseDir = "/";
             
-            com.jgl.bovinishell.core.progress.ProgressManager progressManager = com.jgl.bovinishell.core.progress.ProgressManager.getInstance();
-            com.jgl.bovinishell.core.progress.ProgressTask task = new com.jgl.bovinishell.core.progress.ProgressTask("Downloading " + currentDirItem.getFilename(), 0);
+            ProgressManager progressManager = ProgressManager.getInstance();
+            ProgressTask task = new ProgressTask("Downloading " + currentDirItem.getFilename(), 0);
             progressManager.registerTask(task);
             
-            sftpService.downloadFiles(java.util.Collections.singletonList(currentDirItem), remoteBaseDir, downloadDir, task).thenRun(() -> {
+            sftpService.downloadFiles(Collections.singletonList(currentDirItem), remoteBaseDir, downloadDir, task).thenRun(() -> {
                 Platform.runLater(() -> {
                     task.complete();
-                    log.info(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
+                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
                 });
             }).exceptionally(e -> {
                 Platform.runLater(() -> {
@@ -676,32 +670,24 @@ public class SftpBrowserWidget extends VBox {
             return;
         }
 
-        com.jgl.bovinishell.core.progress.ProgressManager progressManager = com.jgl.bovinishell.core.progress.ProgressManager.getInstance();
+        ProgressManager progressManager = ProgressManager.getInstance();
         long totalSize = selectedItems.stream().mapToLong(SftpFileItem::getSize).sum();
-        com.jgl.bovinishell.core.progress.ProgressTask task = new com.jgl.bovinishell.core.progress.ProgressTask("Downloading...", totalSize);
+        ProgressTask task = new ProgressTask("Downloading...", totalSize);
         progressManager.registerTask(task);
 
         sftpService.downloadFiles(selectedItems, currentPath, downloadDir, task).thenRun(() -> {
             Platform.runLater(() -> {
                 task.complete();
-                log.info(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
+                log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_SUCCESS_PREFIX) + downloadDir.getAbsolutePath());
             });
         }).exceptionally(e -> {
             Platform.runLater(() -> {
                 task.fail();
-                log.error(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage());
+                log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOAD_FAIL_PREFIX) + e.getMessage());
             });
             return null;
         });
     }
-
-    /**
-     * 执行 downloadFolderSync 相关的操作逻辑。*/
-
-    
-    /**
-     * 执行 downloadFileSync 相关的操作逻辑。*/
-
 
     /**
      * 关闭 SFTP 浏览器资源，强制停止后台异步线程池。

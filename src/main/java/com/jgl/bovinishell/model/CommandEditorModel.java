@@ -3,7 +3,7 @@ package com.jgl.bovinishell.model;
 import javafx.beans.property.*;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-
+import java.util.List;
 public class CommandEditorModel {
     private final ObservableList<CommandCategory> categories = FXCollections.observableArrayList();
     private final ObjectProperty<CommandCategory> currentCategory = new SimpleObjectProperty<>();
@@ -18,7 +18,7 @@ public class CommandEditorModel {
         return categories;
     }
 
-    public void setCategories(java.util.List<CommandCategory> newCategories) {
+    public void setCategories(List<CommandCategory> newCategories) {
         categories.setAll(newCategories);
     }
 

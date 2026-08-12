@@ -1,5 +1,5 @@
 package com.jgl.bovinishell.controller;
-
+import javafx.beans.property.BooleanProperty;
 /**
  * 设置页面接口。
  * 所有在“设置”对话框中展示的子面板控制器都应实现此接口，
@@ -19,6 +19,7 @@ public interface ISettingsPage {
     
     /**
      * 返回该页面的 dirty 状态属性，用于控制 Apply 按钮的可用性。
+     * @return 表示页面内容是否被修改的 BooleanProperty
      */
-    javafx.beans.property.BooleanProperty dirtyProperty();
+    BooleanProperty dirtyProperty();
 }

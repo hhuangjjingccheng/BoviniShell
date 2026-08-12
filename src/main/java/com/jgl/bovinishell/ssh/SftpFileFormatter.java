@@ -22,7 +22,9 @@ public class SftpFileFormatter {
     private static final SvgIconData YAML_ICON = SvgUtils.parseSvg("/icon/yaml.svg");
 
     /**
-     * 根据文件扩展名或类型选择对应的图标与回退颜色，返回渲染后的 JavaFX Node
+     * 根据文件扩展名或类型选择对应的图标与回退颜色，返回渲染后的 JavaFX Node。
+     * @param item 文件对象
+     * @return 渲染完毕的图标节点
      */
     public static Node getIconForFile(SftpFileItem item) {
         boolean isDir = item.isDirectory();
@@ -47,7 +49,9 @@ public class SftpFileFormatter {
     }
 
     /**
-     * 格式化文件大小为易读格式 (B, KB, MB, GB 等)
+     * 格式化文件大小为易读格式 (B, KB, MB, GB 等)。
+     * @param size 文件的字节大小
+     * @return 格式化后的文件大小字符串
      */
     public static String formatSize(long size) {
         if (size <= 0) return "0 B";
@@ -59,14 +63,19 @@ public class SftpFileFormatter {
     }
 
     /**
-     * 格式化时间戳
+     * 格式化时间戳。
+     * @param timeMillis 修改时间的时间戳（毫秒）
+     * @return 格式化后的时间字符串
      */
     public static String formatModifiedTime(long timeMillis) {
         return SDF.format(new Date(timeMillis));
     }
 
     /**
-     * 解析 UNIX 权限数字位，输出类似于 "drwxr-xr-x" 的格式
+     * 解析 UNIX 权限数字位，输出类似于 "drwxr-xr-x" 的格式。
+     * @param perms 权限数字（如 0755）
+     * @param isDir 是否为目录
+     * @return 格式化后的 UNIX 权限字符串
      */
     public static String formatPermissions(int perms, boolean isDir) {
         StringBuilder sb = new StringBuilder();

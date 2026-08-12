@@ -11,6 +11,8 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.jgl.bovinishell.utils.AiProxyUtils;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,6 +24,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+/**
+ * 默认的 AI 大模型客户端实现。
+ * 负责构建 HTTP 请求、处理代理设置并与各种大模型（如 Gemini、Ollama、OpenAI）进行通信。
+ */
 public class DefaultLLMClient implements LLMClient {
     private static final Logger log = LoggerFactory.getLogger(DefaultLLMClient.class);
     private HttpClient httpClient;
@@ -30,6 +36,9 @@ public class DefaultLLMClient implements LLMClient {
     private int lastProxyPort = 0;
     private final Gson gson;
 
+    /**
+     * 构造函数，初始化 JSON 解析器。
+     */
     public DefaultLLMClient() {
         this.gson = new Gson();
     }
@@ -48,7 +57,7 @@ public class DefaultLLMClient implements LLMClient {
                     .version(HttpClient.Version.HTTP_1_1)
                     .connectTimeout(Duration.ofSeconds(10));
                     
-            com.jgl.bovinishell.utils.AiProxyUtils.applyProxy(builder, config.getAi_config().getProxy());
+            AiProxyUtils.applyProxy(builder, config.getAi_config().getProxy());
             
             this.httpClient = builder.build();
             this.lastProxyState = currentProxyState;
@@ -105,7 +114,7 @@ public class DefaultLLMClient implements LLMClient {
             modelName = isGemini ? "gemini-flash-latest" : "gpt-4o-mini";
         }
         
-        // Handle trailing slashes in baseUrl
+        // 处理 baseUrl 结尾的斜杠
         if (baseUrl != null && baseUrl.endsWith("/")) {
             baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
         }
@@ -190,10 +199,19 @@ public class DefaultLLMClient implements LLMClient {
         return gson.toJson(payload);
     }
 
+    /**
+     * 发送流式请求与大模型进行交互。
+     *
+     * @param prompt 用户提示词
+     * @param onNext 接收每个生成的数据块回调
+     * @param onError 错误回调
+     * @param onComplete 完成回调
+     */
     @Override
     public void streamChat(String prompt, Consumer<String> onNext, Consumer<Throwable> onError, Runnable onComplete) {
         boolean isGemini = isGeminiProvider();
         AiConfig aiConfig = getActiveAiConfig();
+        // 构建请求的 JSON 载荷
         String jsonPayload = buildPayload(prompt, true, isGemini, aiConfig);
         
         HttpRequest request = buildBaseRequest(isGemini, true, aiConfig)
@@ -253,10 +271,17 @@ public class DefaultLLMClient implements LLMClient {
                 });
     }
 
+    /**
+     * 发送非流式请求与大模型进行交互。
+     *
+     * @param prompt 用户提示词
+     * @return 包含完整回复内容的异步结果
+     */
     @Override
     public CompletableFuture<String> chat(String prompt) {
         boolean isGemini = isGeminiProvider();
         AiConfig aiConfig = getActiveAiConfig();
+        // 构建请求的 JSON 载荷
         String jsonPayload = buildPayload(prompt, false, isGemini, aiConfig);
         
         HttpRequest request = buildBaseRequest(isGemini, false, aiConfig)

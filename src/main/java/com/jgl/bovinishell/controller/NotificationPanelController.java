@@ -11,20 +11,26 @@ import com.jgl.bovinishell.config.NotificationManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import java.util.List;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextArea;
+import javafx.scene.text.Text;
+import javafx.scene.text.Font;
 
 /**
  * 通知中心面板的控制器，负责动态构建和展示后台发送过来的事件通知。
  */
 public class NotificationPanelController {
 
-    @FXML
     /**
-     * 表示 notificationList 的字段。
+     * 通知列表的垂直布局容器，用于容纳各条通知卡片。
      */
+    @FXML
     private VBox notificationList;
 
     /**
-     * 执行 init 相关的操作逻辑。*/
+     * 初始化通知面板。
+     * 订阅新通知事件并加载历史通知记录。
+     */
     public void init() {
         EventBusManager.subscribe(NewNotificationEvent.class, this::onNewNotification);
         List<NotificationItem> history = NotificationManager.getNotifications();
@@ -34,20 +40,28 @@ public class NotificationPanelController {
         }
     }
 
+    /**
+     * 接收到新通知事件时的回调处理方法。
+     * @param event 新通知事件对象
+     */
     public void onNewNotification(NewNotificationEvent event) {
         addNotification(event.getItem());
     }
 
-    @FXML
     /**
-     * 执行 clearAll 相关的操作逻辑。*/
+     * 清空当前所有通知记录。
+     * 该方法由 FXML 绑定的按钮触发。
+     */
+    @FXML
     protected void clearAll() {
         notificationList.getChildren().clear();
         NotificationManager.clearAll();
     }
 
     /**
-     * 执行 addNotification 相关的操作逻辑。*/
+     * 动态构建并在界面上添加一条新通知卡片。
+     * @param item 通知数据模型
+     */
     public void addNotification(NotificationItem item) {
         VBox itemContainer = new VBox();
         itemContainer.getStyleClass().add("notification-item");
@@ -70,7 +84,7 @@ public class NotificationPanelController {
         }
         
         // 标题 (允许选中复制)
-        javafx.scene.control.TextField titleLabel = new javafx.scene.control.TextField(item.getTitle());
+        TextField titleLabel = new TextField(item.getTitle());
         titleLabel.setEditable(false);
         titleLabel.getStyleClass().addAll("notification-selectable-textfield", "notification-item-title");
         titleLabel.setStyle("-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;");
@@ -80,7 +94,7 @@ public class NotificationPanelController {
         Region spacer = new Region();
         
         // 时间 (允许选中复制)
-        javafx.scene.control.TextField timeLabel = new javafx.scene.control.TextField(item.getTime());
+        TextField timeLabel = new TextField(item.getTime());
         timeLabel.setEditable(false);
         timeLabel.getStyleClass().addAll("notification-selectable-textfield", "notification-item-time");
         timeLabel.setStyle("-fx-background-color: transparent !important; -fx-background-insets: 0 !important; -fx-background-radius: 0 !important; -fx-border-width: 0 !important; -fx-border-color: transparent !important; -fx-border-style: none !important; -fx-padding: 0 !important; -fx-box-border: transparent !important;");
@@ -95,7 +109,7 @@ public class NotificationPanelController {
         contentBox.getStyleClass().add("notification-content-box");
         
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
-            javafx.scene.control.TextArea subtitleArea = new javafx.scene.control.TextArea(item.getSubtitle());
+            TextArea subtitleArea = new TextArea(item.getSubtitle());
             subtitleArea.setEditable(false);
             subtitleArea.setWrapText(true);
             subtitleArea.getStyleClass().addAll("notification-selectable-textarea", "notification-item-subtitle");
@@ -103,8 +117,8 @@ public class NotificationPanelController {
             
             subtitleArea.widthProperty().addListener((obs, oldW, newW) -> {
                 if (newW.doubleValue() > 0) {
-                    javafx.scene.text.Text helper = new javafx.scene.text.Text(item.getSubtitle());
-                    helper.setFont(subtitleArea.getFont() != null ? subtitleArea.getFont() : javafx.scene.text.Font.font(12));
+                    Text helper = new Text(item.getSubtitle());
+                    helper.setFont(subtitleArea.getFont() != null ? subtitleArea.getFont() : Font.font(12));
                     helper.setWrappingWidth(newW.doubleValue());
                     double h = Math.max(18.0, helper.getLayoutBounds().getHeight() + 6.0);
                     subtitleArea.setPrefHeight(h);

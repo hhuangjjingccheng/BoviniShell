@@ -18,6 +18,13 @@ public class CommandStorageManager {
     private final Runnable onCategoriesChanged;
     private final Runnable onCommandsChanged;
 
+    /**
+     * 构造命令存储管理器。
+     * @param model 命令编辑器的数据模型
+     * @param commandService 命令相关的持久化服务
+     * @param onCategoriesChanged 当分类数据发生变化时的回调
+     * @param onCommandsChanged 当命令数据发生变化时的回调
+     */
     public CommandStorageManager(CommandEditorModel model, CommandService commandService,
                                  Runnable onCategoriesChanged, Runnable onCommandsChanged) {
         this.model = model;
@@ -28,6 +35,7 @@ public class CommandStorageManager {
 
     /**
      * 新增分类并设为当前选中的分类。
+     * @param name 分类名称
      */
     public void addCategory(String name) {
         CommandCategory newCat = new CommandCategory(name);
@@ -39,6 +47,7 @@ public class CommandStorageManager {
 
     /**
      * 重命名当前选中的分类。
+     * @param newName 新的分类名称
      */
     public void renameCategory(String newName) {
         if (model.getCurrentCategory() != null) {
@@ -66,6 +75,7 @@ public class CommandStorageManager {
 
     /**
      * 向当前分类中新增命令。
+     * @param newItem 要新增的命令项
      */
     public void addCommand(CommandItem newItem) {
         if (model.getCurrentCategory() != null) {
@@ -77,6 +87,8 @@ public class CommandStorageManager {
 
     /**
      * 更新指定命令项的信息。
+     * @param cmd 要更新的旧命令项
+     * @param updatedItem 包含新数据的新命令项
      */
     public void updateCommand(CommandItem cmd, CommandItem updatedItem) {
         cmd.setName(updatedItem.getName());
@@ -88,6 +100,7 @@ public class CommandStorageManager {
 
     /**
      * 从当前分类中删除指定命令。
+     * @param cmd 要删除的命令项
      */
     public void deleteCommand(CommandItem cmd) {
         if (model.getCurrentCategory() != null) {

@@ -15,6 +15,9 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.jgl.bovinishell.utils.DialogUtils;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -34,19 +37,17 @@ public class SessionImportExportManager {
 
     /**
      * 导出会话配置入口（带选择范围弹窗）。
+     *
      * @param currentFolder 当前选中的文件夹名称（作为默认导出目标）
-     * @param parentStage 弹窗父级 Stage
-     * @param onComplete 完成后的刷新回调
+     * @param parentStage   弹窗父级 Stage
+     * @param onComplete    完成后的刷新回调
      */
     public static void exportSessions(String currentFolder, Stage parentStage, Runnable onComplete) {
         Stage owner = parentStage != null ? parentStage : BoviniShellApplication.getPrimaryStage();
         SessionContainer fullContainer = SessionManager.loadContainer();
 
         if (fullContainer.getFolders().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION, "暂无可导出的服务器会话配置。", ButtonType.OK);
-            ThemeUtils.applyCurrentTheme(alert);
-            if (owner != null) alert.initOwner(owner);
-            alert.showAndWait();
+            DialogUtils.showInformation(I18nKeys.SESSION_EXPORT_NO_DATA);
             return;
         }
 
@@ -136,30 +137,29 @@ public class SessionImportExportManager {
                     .mapToInt(f -> f.getSessions().size()).sum();
 
             // 完成后弹出确认框并展示保存的文件路径和名称
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            ThemeUtils.applyCurrentTheme(alert);
-            alert.setTitle("导出成功确认");
-            alert.setHeaderText("会话配置文件导出成功！");
-            alert.setContentText("文件名称：" + targetFile.getName() + "\n保存路径：" + targetFile.getAbsolutePath() + "\n共计导出 " + folderCount + " 个文件夹，" + sessionCount + " 个服务器配置。");
-            if (owner != null) alert.initOwner(owner);
-            alert.showAndWait();
+            DialogUtils.showInformationDirectly(
+                I18nUtils.getString(I18nKeys.SESSION_EXPORT_SUCCESS_HEADER) + "\n\n" +
+                String.format(I18nUtils.getString(I18nKeys.SESSION_EXPORT_SUCCESS_CONTENT),
+                    targetFile.getName(),
+                    targetFile.getAbsolutePath(),
+                    folderCount,
+                    sessionCount)
+            );
 
             if (onComplete != null) {
                 onComplete.run();
             }
         } catch (Exception e) {
             log.error("Failed to export sessions", e);
-            Alert alert = new Alert(Alert.AlertType.ERROR, "导出会话文件失败：" + e.getMessage(), ButtonType.OK);
-            ThemeUtils.applyCurrentTheme(alert);
-            if (owner != null) alert.initOwner(owner);
-            alert.showAndWait();
+            DialogUtils.showErrorDirectly(String.format(I18nUtils.getString(I18nKeys.SESSION_EXPORT_FAILED), e.getMessage()));
         }
     }
 
     /**
      * 导入对话框与逻辑处理。
+     *
      * @param parentStage 弹窗父级 Stage
-     * @param onComplete 完成后的刷新回调
+     * @param onComplete  完成后的刷新回调
      */
     public static void importSessions(Stage parentStage, Runnable onComplete) {
         Stage owner = parentStage != null ? parentStage : BoviniShellApplication.getPrimaryStage();
@@ -193,10 +193,7 @@ public class SessionImportExportManager {
             }
 
             if (importedContainer == null || importedContainer.getFolders().isEmpty()) {
-                Alert alert = new Alert(Alert.AlertType.WARNING, "未能在选中的 JSON 文件中读取到有效的会话或文件夹配置。", ButtonType.OK);
-                ThemeUtils.applyCurrentTheme(alert);
-                if (owner != null) alert.initOwner(owner);
-                alert.showAndWait();
+                DialogUtils.showWarning(I18nKeys.SESSION_IMPORT_NO_DATA);
                 return;
             }
 
@@ -242,26 +239,29 @@ public class SessionImportExportManager {
             SessionContainer mergedContainer = new SessionContainer(new ArrayList<>(folderMap.values()));
             SessionManager.saveContainer(mergedContainer);
 
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            ThemeUtils.applyCurrentTheme(alert);
-            alert.setTitle("导入成功确认");
-            alert.setHeaderText("会话配置文件导入成功！");
-            alert.setContentText("文件名称：" + fileToImport.getName() + "\n导入新增文件夹 " + newFolderCount + " 个，合并导入服务器会话 " + importedSessionCount + " 个。");
-            if (owner != null) alert.initOwner(owner);
-            alert.showAndWait();
+            DialogUtils.showInformationDirectly(
+                I18nUtils.getString(I18nKeys.SESSION_IMPORT_SUCCESS_HEADER) + "\n\n" +
+                String.format(I18nUtils.getString(I18nKeys.SESSION_IMPORT_SUCCESS_CONTENT),
+                    fileToImport.getName(),
+                    newFolderCount,
+                    importedSessionCount)
+            );
 
             if (onComplete != null) {
                 onComplete.run();
             }
         } catch (Exception e) {
             log.error("Failed to import sessions", e);
-            Alert alert = new Alert(Alert.AlertType.ERROR, "导入会话配置文件失败：" + e.getMessage(), ButtonType.OK);
-            ThemeUtils.applyCurrentTheme(alert);
-            if (owner != null) alert.initOwner(owner);
-            alert.showAndWait();
+            DialogUtils.showErrorDirectly(String.format(I18nUtils.getString(I18nKeys.SESSION_IMPORT_FAILED), e.getMessage()));
         }
     }
 
+    /**
+     * 将遗留的旧版会话列表转换为当前版本的会话容器。
+     *
+     * @param legacySessions 旧版会话配置列表
+     * @return 转换后的会话容器
+     */
     private static SessionContainer convertLegacyListToContainer(List<SessionConfig> legacySessions) {
         Map<String, SessionFolder> map = new LinkedHashMap<>();
         for (SessionConfig config : legacySessions) {

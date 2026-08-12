@@ -9,6 +9,18 @@ import com.jgl.bovinishell.ui.MacThemeHelper;
 import com.jgl.bovinishell.ui.theme.ThemeExtensionPoint;
 import javafx.scene.Scene;
 import javafx.scene.control.DialogPane;
+import javafx.scene.paint.Color;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.TextInputDialog;
+import javafx.collections.ObservableList;
+import javafx.stage.Window;
+import com.jgl.bovinishell.ssh.JediTerminalWidget;
+import javafx.scene.Node;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.Tab;
+import javafx.scene.Parent;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ListCell;
 
 import java.net.URL;
 import java.util.List;
@@ -30,6 +42,8 @@ public class ThemeUtils {
 
     /**
      * 计算当前生效的主题 ID (考虑跟随电脑系统的主题设置)。
+     * 
+     * @return 当前生效的主题 ID
      */
     public static String getEffectiveTheme() {
         if (currentThemeOverride != null) {
@@ -44,6 +58,8 @@ public class ThemeUtils {
 
     /**
      * 为指定的 Scene 应用全局基础 CSS 以及当前选中的主题 CSS。
+     * 
+     * @param scene 需要应用主题的场景对象
      */
     public static void applyCurrentTheme(Scene scene) {
         if (scene == null) return;
@@ -59,14 +75,16 @@ public class ThemeUtils {
         
         // 防止深色主题下弹窗瞬间白屏闪烁
         if (AppConstants.THEME_DARK.equalsIgnoreCase(getEffectiveTheme())) {
-            scene.setFill(javafx.scene.paint.Color.web("#677b9c"));
+            scene.setFill(Color.web("#677b9c"));
         } else {
-            scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
+            scene.setFill(Color.web("#f4f4f4"));
         }
     }
 
     /**
      * 为指定的 DialogPane 应用全局基础 CSS 以及当前选中的主题 CSS。
+     * 
+     * @param dialogPane 需要应用主题的对话框面板对象
      */
     public static void applyCurrentTheme(DialogPane dialogPane) {
         if (dialogPane == null) return;
@@ -83,8 +101,10 @@ public class ThemeUtils {
 
     /**
      * 为指定的 Dialog (Alert/TextInputDialog/ChoiceDialog等) 应用全局基础 CSS 以及当前选中的主题 CSS。
+     * 
+     * @param dialog 需要应用主题的对话框对象
      */
-    public static void applyCurrentTheme(javafx.scene.control.Dialog<?> dialog) {
+    public static void applyCurrentTheme(Dialog<?> dialog) {
         if (dialog == null) return;
         
         if (BoviniShellApplication.getPrimaryStage() != null) {
@@ -96,13 +116,13 @@ public class ThemeUtils {
         }
 
         // 移除 TextInputDialog 默认的蓝色大问号图标，提供极简现代设计
-        if (dialog instanceof javafx.scene.control.TextInputDialog) {
+        if (dialog instanceof TextInputDialog) {
             dialog.setGraphic(null);
         }
 
         DialogPane dialogPane = dialog.getDialogPane();
         if (dialogPane != null) {
-            if (dialog instanceof javafx.scene.control.TextInputDialog) {
+            if (dialog instanceof TextInputDialog) {
                 dialogPane.setGraphic(null);
             }
             applyCurrentTheme(dialogPane);
@@ -110,7 +130,7 @@ public class ThemeUtils {
         
         dialog.setOnShowing(e -> {
             if (dialog.getDialogPane() != null) {
-                if (dialog instanceof javafx.scene.control.TextInputDialog) {
+                if (dialog instanceof TextInputDialog) {
                     dialog.getDialogPane().setGraphic(null);
                 }
                 if (dialog.getDialogPane().getScene() != null) {
@@ -120,11 +140,11 @@ public class ThemeUtils {
         });
     }
 
-    private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets) {
+    private static void applyThemeExtension(ObservableList<String> stylesheets) {
         applyThemeExtension(stylesheets, getEffectiveTheme());
     }
 
-    private static void applyThemeExtension(javafx.collections.ObservableList<String> stylesheets, String effectiveTheme) {
+    private static void applyThemeExtension(ObservableList<String> stylesheets, String effectiveTheme) {
         // 内置暗色主题支持
         URL darkCssUrl = ThemeUtils.class.getResource("/css/dark.css");
         if (darkCssUrl != null) {
@@ -159,8 +179,11 @@ public class ThemeUtils {
 
     /**
      * 为指定的 Dialog (Alert/TextInputDialog/ChoiceDialog等) 应用指定的主题 CSS，而不是全局生效的主题。
+     * 
+     * @param dialog 需要应用主题的对话框对象
+     * @param themeId 指定的主题 ID
      */
-    public static void applySpecificTheme(javafx.scene.control.Dialog<?> dialog, String themeId) {
+    public static void applySpecificTheme(Dialog<?> dialog, String themeId) {
         if (dialog == null) return;
         
         if (BoviniShellApplication.getPrimaryStage() != null) {
@@ -178,13 +201,13 @@ public class ThemeUtils {
         
         dialog.setOnShowing(e -> {
             if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
-                javafx.scene.Scene scene = dialog.getDialogPane().getScene();
+                Scene scene = dialog.getDialogPane().getScene();
                 applyThemeExtension(scene.getStylesheets(), themeId);
                 
                 if (AppConstants.THEME_DARK.equalsIgnoreCase(themeId)) {
-                    scene.setFill(javafx.scene.paint.Color.web("#677b9c"));
+                    scene.setFill(Color.web("#677b9c"));
                 } else {
-                    scene.setFill(javafx.scene.paint.Color.web("#f4f4f4"));
+                    scene.setFill(Color.web("#f4f4f4"));
                 }
             }
         });
@@ -192,6 +215,8 @@ public class ThemeUtils {
 
     /**
      * 全局动态无缝切换主题，实时应用到当前所有打开的窗口。
+     * 
+     * @param targetThemeId 目标主题 ID
      */
     public static void switchThemeGlobal(String targetThemeId) {
         currentThemeOverride = targetThemeId;
@@ -201,7 +226,7 @@ public class ThemeUtils {
         String darkUrlStr = darkCssUrl != null ? darkCssUrl.toExternalForm() : null;
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
 
-        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+        for (Window window : Window.getWindows()) {
             Scene scene = window.getScene();
             if (scene != null) {
                 if (isDark) {
@@ -246,10 +271,10 @@ public class ThemeUtils {
         }
 
         // 强制向所有注册在案的 JediTerminalWidget 统一广播主题更新通知
-        com.jgl.bovinishell.ssh.JediTerminalWidget.updateAllThemes();
+        JediTerminalWidget.updateAllThemes();
 
         // 递归遍历所有场景图，向已打开的 JediTerminalWidget 发送实时主题刷新通知
-        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+        for (Window window : Window.getWindows()) {
             Scene scene = window.getScene();
             if (scene != null && scene.getRoot() != null) {
                 notifyTerminalWidgets(scene.getRoot());
@@ -257,28 +282,28 @@ public class ThemeUtils {
         }
     }
 
-    private static void notifyTerminalWidgets(javafx.scene.Node node) {
-        if (node instanceof com.jgl.bovinishell.ssh.JediTerminalWidget) {
-            ((com.jgl.bovinishell.ssh.JediTerminalWidget) node).updateTheme();
+    private static void notifyTerminalWidgets(Node node) {
+        if (node instanceof JediTerminalWidget) {
+            ((JediTerminalWidget) node).updateTheme();
         }
-        if (node instanceof javafx.scene.control.TabPane) {
-            javafx.scene.control.TabPane tabPane = (javafx.scene.control.TabPane) node;
-            for (javafx.scene.control.Tab tab : tabPane.getTabs()) {
+        if (node instanceof TabPane) {
+            TabPane tabPane = (TabPane) node;
+            for (Tab tab : tabPane.getTabs()) {
                 if (tab.getContent() != null) {
                     notifyTerminalWidgets(tab.getContent());
                 }
                 Object nodeObj = tab.getProperties().get("contentNode");
-                if (nodeObj instanceof javafx.scene.Node) {
-                    notifyTerminalWidgets((javafx.scene.Node) nodeObj);
+                if (nodeObj instanceof Node) {
+                    notifyTerminalWidgets((Node) nodeObj);
                 }
                 Object widget = tab.getProperties().get("terminalWidget");
-                if (widget instanceof com.jgl.bovinishell.ssh.JediTerminalWidget) {
-                    ((com.jgl.bovinishell.ssh.JediTerminalWidget) widget).updateTheme();
+                if (widget instanceof JediTerminalWidget) {
+                    ((JediTerminalWidget) widget).updateTheme();
                 }
             }
         }
-        if (node instanceof javafx.scene.Parent) {
-            for (javafx.scene.Node child : ((javafx.scene.Parent) node).getChildrenUnmodifiable()) {
+        if (node instanceof Parent) {
+            for (Node child : ((Parent) node).getChildrenUnmodifiable()) {
                 notifyTerminalWidgets(child);
             }
         }
@@ -287,10 +312,13 @@ public class ThemeUtils {
     /**
      * 为指定的 ComboBox 设置单元格 Factory，动态为首项、末项以及单项注入 CSS class
      * 解决 JavaFX ListView 虚拟化导致 CSS :first-child / :last-child 无法精准匹配的问题。
+     * 
+     * @param <T> ComboBox 数据类型
+     * @param comboBox 需要设置单元格工厂的下拉框对象
      */
-    public static <T> void setupComboBoxCorners(javafx.scene.control.ComboBox<T> comboBox) {
+    public static <T> void setupComboBoxCorners(ComboBox<T> comboBox) {
         if (comboBox == null) return;
-        comboBox.setCellFactory(lv -> new javafx.scene.control.ListCell<T>() {
+        comboBox.setCellFactory(lv -> new ListCell<T>() {
             @Override
             protected void updateItem(T item, boolean empty) {
                 super.updateItem(item, empty);

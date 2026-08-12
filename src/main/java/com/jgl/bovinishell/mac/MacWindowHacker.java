@@ -3,6 +3,10 @@ package com.jgl.bovinishell.mac;
 import com.sun.glass.ui.Window;
 import com.sun.jna.Pointer;
 import javafx.animation.AnimationTimer;
+import javafx.animation.Timeline;
+import javafx.animation.KeyFrame;
+import javafx.util.Duration;
+import javafx.application.Platform;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -184,7 +188,9 @@ public final class MacWindowHacker {
         }
     }
 
-    /** 程序化进/出原生全屏（sender 传 NULL 即可）。 */
+    /**
+     * 程序化进/出原生全屏（sender 传 NULL 即可）。
+     */
     public void toggleFullScreen() {
         long ptr = resolveNativeWindow();
         if (ptr != 0L) {
@@ -200,6 +206,8 @@ public final class MacWindowHacker {
      * Dump 当前原生窗口状态，供测试验证使用。
      * 输出 styleMask 各位、titlebarAppearsTransparent、titleVisibility，
      * 以及红绿灯容器的指针、isFlipped、当前 bounds origin。
+     *
+     * @param phase 诊断阶段的名称（用于日志标记）
      */
     public void dumpDiagnostics(String phase) {
         try {
@@ -254,6 +262,8 @@ public final class MacWindowHacker {
      * 深度取证：dump 红绿灯按钮的视图链（类名/frame/bounds/flipped/needsLayout），
      * 以及按钮在窗口坐标系中的真实视觉位置（convertRect:toView:nil）。
      * 用于定位「诊断读数正常但视觉复位」的偏差来源。
+     *
+     * @param phase 诊断阶段的名称（用于日志标记）
      */
     public void deepDiagnostics(String phase) {
         try {
@@ -309,6 +319,8 @@ public final class MacWindowHacker {
     /**
      * 内容几何取证：对比 JavaFX Stage/Scene 尺寸与原生窗口 frame、contentView 尺寸。
      * 用于追踪「GlassHostView 高度丢失 32pt（标题栏高度）」导致的顶部灰色横带。
+     *
+     * @param phase 诊断阶段的名称（用于日志标记）
      */
     public void dumpContentGeometry(String phase) {
         try {
@@ -365,6 +377,8 @@ public final class MacWindowHacker {
      * 做 hitTest 命中的最上层视图。hitTest 命中 GlassHostView 说明该区域
      * 由 JavaFX 内容覆盖；命中标题栏类视图说明横带由 AppKit 标题栏绘制。
      * </p>
+     *
+     * @param phase 诊断阶段的名称（用于日志标记）
      */
     public void dumpTopStripForensics(String phase) {
         try {
@@ -470,6 +484,9 @@ public final class MacWindowHacker {
      * 重置布局，脉冲内诊断无法察觉。跨线程采样与渲染节奏解耦，可捕获帧间重置。
      * 注意：跨线程读取 AppKit 状态仅供诊断取证，不可用于业务路径。
      * </p>
+     *
+     * @param durationMs 采样的持续时间（毫秒）
+     * @param intervalMs 采样的间隔时间（毫秒）
      */
     public void startOffThreadSampler(long durationMs, long intervalMs) {
         // Window.getWindows() 仅允许在事件线程调用：先在 FX 线程解析指针，
@@ -532,54 +549,54 @@ public final class MacWindowHacker {
      */
     public void runTrafficLightSelfTest() {
         log.info("[SELFTEST] 红绿灯全屏往返自检开始（约 16 秒）");
-        javafx.animation.Timeline timeline = new javafx.animation.Timeline(
-                new javafx.animation.KeyFrame(javafx.util.Duration.ZERO, e -> {
+        Timeline timeline = new Timeline(
+                new KeyFrame(Duration.ZERO, e -> {
                     dumpDiagnostics("baseline");
                     deepDiagnostics("baseline");
                     dumpTopStripForensics("baseline");
                     dumpContentGeometry("baseline");
                 }),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(1500), e -> {
+                new KeyFrame(Duration.millis(1500), e -> {
                     log.info("[SELFTEST] >>> 进入全屏");
                     toggleFullScreen();
                 }),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(3500), e ->
+                new KeyFrame(Duration.millis(3500), e ->
                         startOffThreadSampler(1200, 100)),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(5000), e -> {
+                new KeyFrame(Duration.millis(5000), e -> {
                     dumpDiagnostics("in-fullscreen");
                     deepDiagnostics("in-fullscreen");
                 }),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(6500), e -> {
+                new KeyFrame(Duration.millis(6500), e -> {
                     log.info("[SELFTEST] >>> 退出全屏");
                     toggleFullScreen();
                 }),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(7500), e ->
+                new KeyFrame(Duration.millis(7500), e ->
                         startOffThreadSampler(4000, 100)),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(11800), e -> {
+                new KeyFrame(Duration.millis(11800), e -> {
                     dumpDiagnostics("after-exit");
                     deepDiagnostics("after-exit");
                     dumpTopStripForensics("after-exit");
                     dumpContentGeometry("after-exit");
                 }),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(12800), e -> {
+                new KeyFrame(Duration.millis(12800), e -> {
                     log.info("[SELFTEST] >>> 注入故障：模拟 Glass 冲刷窗口属性");
                     sabotageForTest();
                 }),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(13000), e ->
+                new KeyFrame(Duration.millis(13000), e ->
                         startOffThreadSampler(2400, 100)),
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(13800), e -> {
+                new KeyFrame(Duration.millis(13800), e -> {
                     dumpDiagnostics("after-sabotage");
                     deepDiagnostics("after-sabotage");
                     dumpContentGeometry("after-sabotage");
                 }),
                 // 灰带（内容区高度丢失）由守护层 ensureContentFillsWindow 自动修复：
                 // 故障注入后观察 after-sabotage / final 两处 CONTENTGEO 是否恢复铺满即可。
-                new javafx.animation.KeyFrame(javafx.util.Duration.millis(15500), e -> {
+                new KeyFrame(Duration.millis(15500), e -> {
                     dumpDiagnostics("final");
                     deepDiagnostics("final");
                     dumpContentGeometry("final");
                     log.info("[SELFTEST] 自检结束，退出应用");
-                    javafx.application.Platform.exit();
+                    Platform.exit();
                 })
         );
         timeline.play();

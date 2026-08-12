@@ -19,7 +19,18 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
+import com.jgl.bovinishell.core.event.ClearStatusBarEvent;
+import javafx.scene.Cursor;
+import javafx.scene.layout.Priority;
+import javafx.geometry.Bounds;
+import javafx.scene.layout.StackPane;
+import java.util.List;
+import java.util.ArrayList;
 
+/**
+ * 状态栏控制器。
+ * 负责管理底部状态栏，包括面包屑导航、全局进度条以及相关的进度弹窗展示。
+ */
 public class StatusBarController {
 
     @FXML private ScrollPane breadcrumbScroll;
@@ -30,11 +41,14 @@ public class StatusBarController {
     
     private Popup progressPopup;
 
+    /**
+     * 初始化状态栏组件，并订阅相关事件。
+     */
     @FXML
     public void initialize() {
         EventBusManager.subscribe(SftpPathChangeEvent.class, this::onSftpPathChange);
-        EventBusManager.subscribe(com.jgl.bovinishell.core.event.ClearStatusBarEvent.class, this::onClearStatusBar);
-        // Add scroll listener for trackpad horizontal scrolling
+        EventBusManager.subscribe(ClearStatusBarEvent.class, this::onClearStatusBar);
+        // 添加滚动监听器以支持触控板的水平滚动功能
         breadcrumbScroll.setOnScroll(event -> {
             if (event.getDeltaX() != 0) {
                 breadcrumbScroll.setHvalue(breadcrumbScroll.getHvalue() - event.getDeltaX() * 0.01);
@@ -51,7 +65,7 @@ public class StatusBarController {
     private void setupProgressUI() {
         ProgressManager progressManager = ProgressManager.getInstance();
         
-        // Show/hide progress container based on active tasks
+        // 根据活跃任务的数量显示或隐藏进度条容器
         progressContainer.visibleProperty().bind(Bindings.isNotEmpty(progressManager.getActiveTasks()));
         progressContainer.managedProperty().bind(progressContainer.visibleProperty());
         
@@ -190,7 +204,7 @@ public class StatusBarController {
             Node closeIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), AppConstants.COLOR_ICON_NORMAL, 12.0);
             closeBtn.setGraphic(closeIcon);
             closeBtn.getStyleClass().add("custom-tab-close-btn");
-            closeBtn.setCursor(javafx.scene.Cursor.HAND);
+            closeBtn.setCursor(Cursor.HAND);
             closeBtn.setOnMouseClicked(e -> progressPopup.hide());
             headerBox.getChildren().add(closeBtn);
             
@@ -199,7 +213,7 @@ public class StatusBarController {
             scrollPane.setFitToWidth(true);
             scrollPane.getStyleClass().add("progress-popup-scroll");
             
-            javafx.scene.layout.VBox.setVgrow(scrollPane, javafx.scene.layout.Priority.ALWAYS);
+            VBox.setVgrow(scrollPane, Priority.ALWAYS);
             popupRoot.getChildren().addAll(headerBox, scrollPane);
             
             ProgressManager.getInstance().getActiveTasks().addListener((ListChangeListener<ProgressTask>) c -> {
@@ -226,9 +240,9 @@ public class StatusBarController {
             ScrollPane scrollPane = (ScrollPane) popupRoot.getChildren().get(1);
             updatePopupContent((VBox) scrollPane.getContent());
 
-            javafx.scene.Node root = progressContainer.getParent();
+            Node root = progressContainer.getParent();
             if (root != null && root.getScene() != null) {
-                javafx.geometry.Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
+                Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
                 double popupWidth = 340;
                 double calcHeight = popupRoot.prefHeight(popupWidth);
                 double popupHeight = Math.min(320, Math.max(80, calcHeight));
@@ -243,9 +257,9 @@ public class StatusBarController {
 
     private void updatePopupPosition() {
         if (progressPopup != null && progressPopup.isShowing() && progressContainer != null) {
-            javafx.scene.Node root = progressContainer.getParent();
+            Node root = progressContainer.getParent();
             if (root != null && root.getScene() != null) {
-                javafx.geometry.Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
+                Bounds rootBounds = root.localToScreen(root.getBoundsInLocal());
                 if (rootBounds != null) {
                     VBox popupRoot = (VBox) progressPopup.getContent().get(0);
                     double popupWidth = 340;
@@ -291,7 +305,7 @@ public class StatusBarController {
         VBox itemBox = new VBox(4);
         itemBox.getStyleClass().add("progress-task-item");
         
-        // Row 1: Title & Cancel Button
+        // 第一行：标题与取消按钮
         HBox topRow = new HBox(8);
         topRow.setAlignment(Pos.CENTER_LEFT);
         
@@ -299,12 +313,12 @@ public class StatusBarController {
         titleLabel.textProperty().bind(task.titleProperty());
         titleLabel.getStyleClass().add("progress-task-title");
         titleLabel.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(titleLabel, javafx.scene.layout.Priority.ALWAYS);
+        HBox.setHgrow(titleLabel, Priority.ALWAYS);
         
         Label cancelBtn = new Label();
-        Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), com.jgl.bovinishell.config.AppConstants.COLOR_MUTED, 12.0);
+        Node cancelIcon = SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/close-rounded.svg"), AppConstants.COLOR_MUTED, 12.0);
         cancelBtn.setGraphic(cancelIcon);
-        cancelBtn.setCursor(javafx.scene.Cursor.HAND);
+        cancelBtn.setCursor(Cursor.HAND);
         cancelBtn.setOnMouseClicked(e -> {
             task.cancel();
             if (task.getParentTask() != null) {
@@ -315,8 +329,8 @@ public class StatusBarController {
         
         topRow.getChildren().addAll(titleLabel, cancelBtn);
         
-        // Row 2: Progress Bar with Centered Percentage Text Inside
-        javafx.scene.layout.StackPane progressStack = new javafx.scene.layout.StackPane();
+        // 第二行：进度条，并在内部居中显示百分比文本
+        StackPane progressStack = new StackPane();
         progressStack.setMaxWidth(Double.MAX_VALUE);
         
         ProgressBar pb = new ProgressBar();
@@ -335,17 +349,27 @@ public class StatusBarController {
         }, task.progressProperty()));
         
         progressStack.getChildren().addAll(pb, percentLabel);
-        javafx.scene.layout.StackPane.setAlignment(percentLabel, Pos.CENTER);
+        StackPane.setAlignment(percentLabel, Pos.CENTER);
         
         itemBox.getChildren().addAll(topRow, progressStack);
         return itemBox;
     }
 
+    /**
+     * 处理 SFTP 路径变更事件，以更新面包屑导航。
+     *
+     * @param event SFTP 路径变更事件
+     */
     public void onSftpPathChange(SftpPathChangeEvent event) {
         updateBreadcrumbs(event.getPath(), event.getWidget());
     }
 
-    public void onClearStatusBar(com.jgl.bovinishell.core.event.ClearStatusBarEvent event) {
+    /**
+     * 处理清除状态栏事件。
+     *
+     * @param event 清除状态栏事件
+     */
+    public void onClearStatusBar(ClearStatusBarEvent event) {
         breadcrumbBox.getChildren().clear();
     }
 
@@ -354,8 +378,8 @@ public class StatusBarController {
         if (path == null || path.isEmpty()) return;
 
         String[] rawParts = path.split("/");
-        java.util.List<String> validParts = new java.util.ArrayList<>();
-        java.util.List<String> targetPaths = new java.util.ArrayList<>();
+        List<String> validParts = new ArrayList<>();
+        List<String> targetPaths = new ArrayList<>();
         StringBuilder currentPath = new StringBuilder();
 
         // 收集有效层级与完整目标路径

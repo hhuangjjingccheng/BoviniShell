@@ -22,6 +22,11 @@ public class SftpTransferManager {
     
     private final SftpBrowserWidget widget;
 
+    /**
+     * 构造函数，初始化 SFTP 传输管理器。
+     *
+     * @param widget SFTP 浏览器 UI 挂件实例
+     */
     public SftpTransferManager(SftpBrowserWidget widget) {
         this.widget = widget;
     }
@@ -66,6 +71,9 @@ public class SftpTransferManager {
 
     /**
      * 递归计算本地文件夹包含的所有文件大小总和。
+     *
+     * @param directory 要计算大小的本地目录
+     * @return 目录及其所有子文件大小的总和（字节数）
      */
     private long calculateLocalFolderSize(File directory) {
         long length = 0;

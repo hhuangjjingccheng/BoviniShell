@@ -7,6 +7,8 @@ import java.lang.reflect.Field;
 import java.security.Provider;
 import java.security.Security;
 import java.util.Map;
+import java.util.concurrent.ConcurrentMap;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
 /**
  * BouncyCastle 安全提供者初始化器。
@@ -39,7 +41,7 @@ public final class BCSecurityInitializer {
         if (initialized) return;
         initialized = true;
 
-        Provider bcProvider = new org.bouncycastle.jce.provider.BouncyCastleProvider();
+        Provider bcProvider = new BouncyCastleProvider();
 
         // 1. 注册 BC Provider
         if (Security.getProvider("BC") == null) {
@@ -61,6 +63,8 @@ public final class BCSecurityInitializer {
      *   if (o instanceof Exception) throw new SecurityException(...);
      *
      * 注入 Boolean.TRUE 后：o != null（跳过验证）且 o 不是 Exception（不抛异常）。
+     *
+     * @param provider 需要绕过验证的安全提供者
      */
     @SuppressWarnings("unchecked")
     private static void bypassJceVerification(Provider provider) {
@@ -90,19 +94,23 @@ public final class BCSecurityInitializer {
 
     /**
      * 在类中查找指定名称的字段，兼容字段名变更。
+     *
+     * @param clazz 要查找的类
+     * @param fieldName 字段名称
+     * @return 匹配的字段，如果未找到则返回 null
      */
     private static Field findField(Class<?> clazz, String fieldName) {
         // 1. 精确匹配字段名
         try {
             return clazz.getDeclaredField(fieldName);
         } catch (NoSuchFieldException e) {
-            // continue
+            // 继续查找
         }
         // 2. 模糊匹配（包含字段名片段的 Map 类型字段）
         for (Field f : clazz.getDeclaredFields()) {
             if (f.getName().toLowerCase().contains(fieldName.toLowerCase())
                     && (f.getType().isAssignableFrom(Map.class)
-                        || f.getType().isAssignableFrom(java.util.concurrent.ConcurrentMap.class))) {
+                        || f.getType().isAssignableFrom(ConcurrentMap.class))) {
                 return f;
             }
         }

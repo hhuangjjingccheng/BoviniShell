@@ -34,11 +34,34 @@ public enum ErrorCode {
     OTHER_RESERVED_EXTENSION_ERROR("9003", ExceptionCategory.OTHER, "error.other.reserved", "Architectural reserved extension point error."),
     UNKNOWN_ERROR("9999", ExceptionCategory.OTHER, "error.unknown", "An unknown error occurred.");
 
+    /**
+     * 错误代码。
+     */
     private final String code;
+
+    /**
+     * 异常分类。
+     */
     private final ExceptionCategory category;
+
+    /**
+     * 国际化消息键名。
+     */
     private final String messageKey;
+
+    /**
+     * 默认错误提示信息。
+     */
     private final String defaultMessage;
 
+    /**
+     * 构造一个新的 ErrorCode 枚举。
+     *
+     * @param code           错误代码
+     * @param category       异常分类
+     * @param messageKey     国际化消息键名
+     * @param defaultMessage 默认错误提示信息
+     */
     ErrorCode(String code, ExceptionCategory category, String messageKey, String defaultMessage) {
         this.code = code;
         this.category = category;
@@ -46,18 +69,38 @@ public enum ErrorCode {
         this.defaultMessage = defaultMessage;
     }
 
+    /**
+     * 获取错误代码。
+     *
+     * @return 错误代码字符串
+     */
     public String getCode() {
         return code;
     }
 
+    /**
+     * 获取异常分类。
+     *
+     * @return 异常分类枚举对象
+     */
     public ExceptionCategory getCategory() {
         return category;
     }
 
+    /**
+     * 获取国际化消息键名。
+     *
+     * @return 消息键名字符串
+     */
     public String getMessageKey() {
         return messageKey;
     }
 
+    /**
+     * 获取默认错误提示信息。
+     *
+     * @return 默认错误提示信息字符串
+     */
     public String getDefaultMessage() {
         return defaultMessage;
     }

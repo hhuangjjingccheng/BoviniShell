@@ -29,6 +29,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.jgl.bovinishell.config.ProxyConfig;
+import com.jgl.bovinishell.utils.AiProxyUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import javafx.scene.control.Alert;
+import javafx.scene.control.CheckBox;
+import java.net.http.HttpTimeoutException;
+import java.util.concurrent.TimeoutException;
+import java.net.ConnectException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * AI 设置页面控制器。
+ * 负责管理 AI 服务提供商、别名、接口地址及密钥等配置。
+ */
 public class SettingsAiController implements ISettingsPage {
     private static final Logger log = LoggerFactory.getLogger(SettingsAiController.class);
 
@@ -52,6 +67,10 @@ public class SettingsAiController implements ISettingsPage {
     
     private boolean isUpdatingUi = false;
 
+    /**
+     * 初始化 AI 设置页面。
+     * 加载现有的 AI 配置并设置 UI 组件的监听器。
+     */
     public void init() {
         providerComboBox.setItems(FXCollections.observableArrayList("OpenAI", "Ollama", "Gemini", "CustomEndpoint"));
         
@@ -127,7 +146,7 @@ public class SettingsAiController implements ISettingsPage {
             apiKeyField.setText(targetConfig.getApiKey());
             modelNameField.setText(targetConfig.getModelName());
         } else {
-            // Default fallbacks for a new alias
+            // 为新的别名设置默认的备用配置
             if ("Gemini".equals(provider)) {
                 baseUrlField.setText("https://generativelanguage.googleapis.com/v1beta/models");
                 modelNameField.setText("gemini-flash-latest");
@@ -205,27 +224,27 @@ public class SettingsAiController implements ISettingsPage {
                     .header("Authorization", "Bearer " + (apiKey != null ? apiKey : ""));
         }
         
-        // Simple payload
+        // 简单的测试请求体
         String jsonPayload = "{\"model\": \"" + (modelName != null && !modelName.isEmpty() ? modelName : "gpt-4o-mini") + "\", \"messages\": [{\"role\": \"user\", \"content\": \"hello\"}]}";
         if (isGemini) {
             jsonPayload = "{\"contents\": [{\"parts\": [{\"text\": \"hello\"}]}]}";
         }
         
         HttpRequest request = requestBuilder
-                .timeout(java.time.Duration.ofSeconds(30))
+                .timeout(Duration.ofSeconds(30))
                 .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                 .build();
         
-        HttpClient.Builder clientBuilder = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10));
-        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
-        com.jgl.bovinishell.config.ProxyConfig proxy = config.getAi_config().getProxy();
+        HttpClient.Builder clientBuilder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10));
+        AppConfig config = AppConfigManager.loadConfig();
+        ProxyConfig proxy = config.getAi_config().getProxy();
         
-        // Attempt to read the live proxy settings from the dialog header if available
-        javafx.scene.control.CheckBox headerToggle = null;
-        javafx.scene.control.TextField headerInput = null;
+        // 尝试从对话框头部读取实时的代理设置（如果可用）
+        CheckBox headerToggle = null;
+        TextField headerInput = null;
         if (testConnBtn.getScene() != null) {
-            headerToggle = (javafx.scene.control.CheckBox) testConnBtn.getScene().lookup("#headerProxyToggle");
-            headerInput = (javafx.scene.control.TextField) testConnBtn.getScene().lookup("#headerProxyInput");
+            headerToggle = (CheckBox) testConnBtn.getScene().lookup("#headerProxyToggle");
+            headerInput = (TextField) testConnBtn.getScene().lookup("#headerProxyInput");
         }
         
         if (headerToggle != null && headerInput != null) {
@@ -236,15 +255,15 @@ public class SettingsAiController implements ISettingsPage {
             if (parts.length == 2) {
                 try { port = Integer.parseInt(parts[1].trim()); } catch (Exception ignored){}
             }
-            proxy = new com.jgl.bovinishell.config.ProxyConfig();
+            proxy = new ProxyConfig();
             proxy.setEnabled(enabled);
             proxy.setHost(host);
             proxy.setPort(port);
         }
         
-        com.jgl.bovinishell.utils.AiProxyUtils.applyProxy(clientBuilder, proxy);
+        AiProxyUtils.applyProxy(clientBuilder, proxy);
         
-        final com.jgl.bovinishell.config.ProxyConfig finalProxy = proxy;
+        final ProxyConfig finalProxy = proxy;
         
         clientBuilder.build().sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(response -> {
@@ -257,7 +276,7 @@ public class SettingsAiController implements ISettingsPage {
                             saveCurrentConfigToMemory();
                             AiConfigManager.saveConfigs(allAiConfigs);
                             
-                            // Reload aliases in UI if it's a new alias
+                            // 如果是新的别名，则在 UI 中重新加载别名列表
                             String currentAlias = aliasComboBox.getValue() != null ? aliasComboBox.getValue() : aliasComboBox.getEditor().getText();
                             String p = providerComboBox.getValue();
                             if (p == null || p.isEmpty()) p = providerComboBox.getEditor().getText();
@@ -276,16 +295,16 @@ public class SettingsAiController implements ISettingsPage {
                         testResultLabel.setText("失败: " + ex.getMessage());
                         testResultLabel.setStyle("-fx-text-fill: #FF0000;");
                         Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                        if (cause instanceof java.net.http.HttpTimeoutException || cause instanceof java.util.concurrent.TimeoutException) {
-                            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
-                            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                        if (cause instanceof HttpTimeoutException || cause instanceof TimeoutException) {
+                            Alert alert = new Alert(Alert.AlertType.ERROR);
+                            ThemeUtils.applyCurrentTheme(alert);
                             alert.setTitle("请求超时");
                             alert.setHeaderText(null);
                             alert.setContentText("接口请求超时（超过30秒），请检查网络连接或模型响应是否过慢！");
                             alert.showAndWait();
-                        } else if (cause instanceof java.net.ConnectException) {
-                            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
-                            com.jgl.bovinishell.utils.ThemeUtils.applyCurrentTheme(alert);
+                        } else if (cause instanceof ConnectException) {
+                            Alert alert = new Alert(Alert.AlertType.ERROR);
+                            ThemeUtils.applyCurrentTheme(alert);
                             alert.setTitle("连接失败");
                             alert.setHeaderText(null);
                             alert.setContentText("无法连接到服务器或代理。请检查您的网络以及代理地址（" + finalProxy.getHost() + ":" + finalProxy.getPort() + "）是否正确！");
@@ -346,11 +365,19 @@ public class SettingsAiController implements ISettingsPage {
         dirty.set(isDirty);
     }
 
+    /**
+     * 获取配置是否发生修改的属性。
+     *
+     * @return 脏状态布尔属性
+     */
     @Override
     public BooleanProperty dirtyProperty() {
         return dirty;
     }
 
+    /**
+     * 应用并保存当前的修改。
+     */
     @Override
     public void applyChanges() {
         saveCurrentConfigToMemory();
@@ -363,7 +390,7 @@ public class SettingsAiController implements ISettingsPage {
         if (alias == null || alias.trim().isEmpty()) alias = generateUniqueAlias(provider);
         
         AppConfig config = AppConfigManager.loadConfig();
-        com.jgl.bovinishell.config.ProxyConfig existingProxy = null;
+        ProxyConfig existingProxy = null;
         if (config.getAi_config() != null && config.getAi_config().getProxy() != null) {
             existingProxy = config.getAi_config().getProxy();
         }
@@ -382,6 +409,9 @@ public class SettingsAiController implements ISettingsPage {
         log.info("AI settings applied and saved.");
     }
 
+    /**
+     * 取消当前的修改并恢复至原始配置。
+     */
     @Override
     public void cancelChanges() {
         if (originalAiConfig != null) {
@@ -394,7 +424,7 @@ public class SettingsAiController implements ISettingsPage {
     }
 
     private String generateUniqueAlias(String provider) {
-        String timestamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
         List<AiConfig> configs = allAiConfigs.get(provider);
         if (configs == null || configs.isEmpty()) return timestamp;
         

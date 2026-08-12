@@ -14,6 +14,7 @@
     AI 对话侧边栏。
     styleClass="notification-panel" 使其与通知/系统信息面板保持一致的纯黑卡片风格。
 -->
+<!-- AI 对话侧边栏根容器 -->
 <VBox xmlns="http://javafx.com/javafx/17"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.jgl.bovinishell.controller.AiChatSidebarController"
@@ -29,25 +30,28 @@
         </padding>
         <HBox alignment="CENTER_LEFT" spacing="6.0">
             <Label text="BoviniShell Chat" styleClass="notification-title" minWidth="-Infinity"/>
+            <!-- 当前环境变量状态标签 -->
             <Label fx:id="currentEnvLabel" text="无连接" style="-fx-text-fill: #737b83; -fx-font-size: 10px; -fx-background-color: #2b2d31; -fx-padding: 1 5 1 5; -fx-background-radius: 4;"/>
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
+        <!-- 清空对话按钮 -->
         <Label fx:id="clearBtn" text="清空" styleClass="notification-clear-all" onMouseClicked="#onClearChat" minWidth="-Infinity"/>
     </HBox>
 
     <SplitPane orientation="VERTICAL" VBox.vgrow="ALWAYS" dividerPositions="0.85" style="-fx-background-color: transparent; -fx-padding: 0; -fx-box-border: transparent;">
-        <!-- 对话内容区 -->
+        <!-- 对话内容区滚动面板 -->
         <ScrollPane fx:id="chatScrollPane"
                     styleClass="notification-scroll-pane"
                     fitToWidth="true"
                     hbarPolicy="NEVER">
+            <!-- 消息列表容器 -->
             <VBox fx:id="messageContainer" spacing="12.0" fillWidth="true"
                   styleClass="notification-list">
                 <padding>
                     <Insets top="10.0" bottom="10.0" left="12.0" right="12.0"/>
                 </padding>
 
-                <!-- 欢迎提示 -->
+                <!-- 欢迎提示容器 -->
                 <VBox fx:id="welcomeHint" alignment="CENTER" spacing="10.0">
                     <padding>
                         <Insets top="30.0" bottom="30.0"/>
@@ -82,6 +86,7 @@
                 <Insets top="8.0" bottom="10.0" left="6.0" right="6.0"/>
             </padding>
             <StackPane VBox.vgrow="ALWAYS">
+                <!-- AI 提问输入框 -->
                 <TextArea fx:id="inputArea"
                           styleClass="ai-chat-input"
                           wrapText="true"
@@ -91,10 +96,13 @@
                     <padding>
                         <Insets bottom="8.0" right="10.0"/>
                     </padding>
+                    <!-- 提取终端上下文按钮 -->
                     <Region fx:id="extractIconBtn" onMouseClicked="#onExtractTerminalContext"
-                            style="-fx-shape: 'M928 161H699.2c-49.1 0-97.1 14.1-138.4 40.7L512 233l-48.8-31.3A255.2 255.2 0 0 0 324.8 161H96c-17.7 0-32 14.3-32 32v568c0 17.7 14.3 32 32 32h228.8c49.1 0 97.1 14.1 138.4 40.7l44.4 28.6c1.3.8 2.8 1.3 4.3 1.3s3-.4 4.3-1.3l44.4-28.6C602 807.1 650.1 793 699.2 793H928c17.7 0 32-14.3 32-32V193c0-17.7-14.3-32-32-32M404 553.5c0 4.1-3.2 7.5-7.1 7.5H211.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H211.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm416 140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45z'; -fx-background-color: #8c8c8c; -fx-min-width: 18px; -fx-min-height: 18px; -fx-max-width: 18px; -fx-max-height: 18px; -fx-cursor: hand;"/>
+                            style="-fx-shape: 'M928 161H699.2c-49.1 0-97.1 14.1-138.4 40.7L512 233l-48.8-31.3A255.2 255.2 0 0 0 324.8 161H96c-17.7 0-32 14.3-32 32v568c0 17.7 14.3 32 32 32h228.8c49.1 0 97.1 14.1 138.4 40.7l44.4 28.6c1.3.8 2.8 1.3 4.3 1.3s3-.4 4.3-1.3l44.4-28.6C602 807.1 650.1 793 699.2 793H928c17.7 0 32-14.3 32-32V193c0-17.7-14.3-32-32-32M404 553.5c0 4.1-3.2 7.5-7.1 7.5H211.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H211.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm416 140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45zm0-140c0 4.1-3.2 7.5-7.1 7.5H627.1c-3.9 0-7.1-3.4-7.1-7.5v-45c0-4.1 3.2-7.5 7.1-7.5h185.7c3.9 0 7.1 3.4 7.1 7.5v45z'; -fx-background-color: #8c8c8c; -fx-min-width: 18px; -fx-min-height: 18px; -fx-max-width: 18px; -fx-max-height: 18px; -fx-cursor: hand;"/>
+                    <!-- 语音输入按钮 -->
                     <Region fx:id="micIconBtn"
                             style="-fx-shape: 'M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3m7 9c0 3.53-2.61 6.44-6 6.93V21h-2v-3.07c-3.39-.49-6-3.4-6-6.93h2a5 5 0 0 0 5 5a5 5 0 0 0 5-5z'; -fx-background-color: #8c8c8c; -fx-min-width: 16px; -fx-min-height: 20px; -fx-max-width: 16px; -fx-max-height: 20px; -fx-cursor: hand;"/>
+                    <!-- 发送提问按钮 -->
                     <Region fx:id="sendIconBtn" onMouseClicked="#onSendIconClicked"
                             style="-fx-shape: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10m.47-13.53a.75.75 0 0 1 1.06 0l3 3a.75.75 0 0 1 0 1.06l-3 3a.75.75 0 1 1-1.06-1.06l1.72-1.72H8a.75.75 0 0 1 0-1.5h6.19l-1.72-1.72a.75.75 0 0 1 0-1.06'; -fx-background-color: #8c8c8c; -fx-min-width: 22px; -fx-min-height: 22px; -fx-max-width: 22px; -fx-max-height: 22px; -fx-cursor: hand;"/>
                 </HBox>

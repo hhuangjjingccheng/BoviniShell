@@ -17,7 +17,13 @@ import java.util.Map;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 
+/**
+ * 主题设置页面的控制器。
+ * 负责管理主题切换以及是否跟随操作系统的外观。
+ */
 public class SettingsThemesController implements ISettingsPage {
 
 
@@ -30,6 +36,9 @@ public class SettingsThemesController implements ISettingsPage {
     private String pendingThemeId;
     private Boolean pendingSyncOsTheme;
 
+    /**
+     * 初始化主题设置页面。
+     */
     public void init() {
         AppConfig config = AppConfigManager.loadConfig();
         
@@ -74,6 +83,9 @@ public class SettingsThemesController implements ISettingsPage {
         });
     }
 
+    /**
+     * 更新配置脏状态，如果与当前保存的配置不同，则标记为已修改。
+     */
     private void updateDirtyState() {
         AppConfig savedConfig = AppConfigManager.loadConfig();
         String currentTheme = pendingThemeId != null ? pendingThemeId : savedConfig.getTheme();
@@ -84,6 +96,9 @@ public class SettingsThemesController implements ISettingsPage {
         dirty.set(isDirty);
     }
 
+    /**
+     * 应用更改。将选中的主题和同步设置保存到配置中。
+     */
     @Override
     public void applyChanges() {
         if (dirty.get()) {
@@ -102,16 +117,23 @@ public class SettingsThemesController implements ISettingsPage {
         }
     }
 
+    /**
+     * 取消更改。重置未保存的修改。
+     */
     @Override
     public void cancelChanges() {
-        // SettingsDialogController handles reverting the theme
+        // SettingsDialogController 负责处理主题的回退
         dirty.set(false);
     }
     
-    private final javafx.beans.property.BooleanProperty dirty = new javafx.beans.property.SimpleBooleanProperty(false);
+    private final BooleanProperty dirty = new SimpleBooleanProperty(false);
     
+    /**
+     * 获取脏状态属性，用于判断设置是否被修改。
+     * @return 脏状态属性
+     */
     @Override
-    public javafx.beans.property.BooleanProperty dirtyProperty() {
+    public BooleanProperty dirtyProperty() {
         return dirty;
     }
 }

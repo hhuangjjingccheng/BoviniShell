@@ -1,67 +1,84 @@
----
-name: bovinishell-coding-guidelines
-description: >-
-  Trigger this skill whenever you are generating, refactoring, modifying, or reviewing Java code or FXML files in the BoviniShell project. It enforces strict guidelines for imports, SVG icons, commenting, exception handling, testing, and internationalization.
----
+# BoviniShell 编码规范
 
-# BoviniShell Coding Guidelines
+本文档提供中文版编码规范参考，以便于开发团队阅读。在参与 **BoviniShell** 项目的代码开发、修改和代码审查时，**必须**严格遵守以下规定。违反这些规定将导致构建失败或破坏项目架构。
 
-You are an AI agent working on the **BoviniShell** project. You **MUST** strictly adhere to the following guidelines whenever you read, write, modify, or review code in this repository. Failure to follow these rules will break the build or violate project architecture.
+## 1. Java 类导入规范 (严禁使用全限定类名)
 
-## 1. Java Import Guidelines (No Fully Qualified Names)
+**绝对禁止**在 Java 代码的正文（如方法内、变量声明或代码块中）直接书写类的全限定名（FQN）。
 
-You **MUST NEVER** use Fully Qualified Names (FQNs) directly in the body of Java code (e.g., inside methods, variable declarations, or blocks).
+*   **规则**：始终使用简短的类名，并在文件顶部通过 `import` 语句导入。
+*   **反面示例**：`javafx.scene.layout.HBox box = new javafx.scene.layout.HBox();`
+*   **正确示例**：`HBox box = new HBox();`（并在顶部写明 `import javafx.scene.layout.HBox;`）。
+*   **特例**：除非在同一个文件内遇到了不可避免的类名冲突（例如同时导入 `org.w3c.dom.Node` 和 `javafx.scene.Node`），否则一律不允许保留全路径。
 
-*   **Rule**: Always use the short class name and place the `import` statement at the top of the file.
-*   **BAD**: `javafx.scene.layout.HBox box = new javafx.scene.layout.HBox();`
-*   **GOOD**: `HBox box = new HBox();` (with `import javafx.scene.layout.HBox;` at the top).
-*   **Exception**: Only use an FQN if there is an unavoidable name collision (e.g., importing both `org.w3c.dom.Node` and `javafx.scene.Node` in the same file).
+## 2. SVG 图标使用规范
 
-## 2. SVG Icon Guidelines
+**绝对禁止**在 UI 中使用纯文本字符（例如 `"+"`，`"-"`，`"x"`）作为图标。所有的图标都必须通过加载 SVG 文件来渲染。
 
-You **MUST NEVER** use plain text strings (like `"+"`, `"-"`, `"x"`) as icons in the UI. All icons must be rendered using SVG files.
-
-*   **Rule**: Use `SvgUtils` to load and render SVG icons from `src/main/resources/icon/`.
-*   **BAD**: `new Button("+")`
-*   **GOOD**: 
+*   **规则**：使用 `SvgUtils` 从 `src/main/resources/icon/` 目录加载并渲染 SVG 图标。
+*   **反面示例**：`new Button("+")`
+*   **正确示例**：
     ```java
     Button newFolderBtn = new Button();
     newFolderBtn.setGraphic(SvgUtils.createSvgIconNode(SvgUtils.parseSvg("/icon/add-rounded.svg"), "#666666", 14.0));
     newFolderBtn.getStyleClass().add("add-folder-btn");
     ```
-*   **Styling**: Avoid inline Java styles (`setStyle("-fx-padding...")`). Always use CSS classes mapped in `base.css`.
+*   **样式控制**：尽量避免在 Java 代码中使用内联样式（`setStyle("-fx-padding...")`）。统一将类名提取并在 `base.css` 中控制。
 
-## 3. Commenting Guidelines & Language Requirement
+## 3. 注释规范与语言要求
 
-*   **Language Requirement**: You **MUST ALWAYS** write comments in **Chinese (zh-CN)**. The entire project's comments have been translated to Chinese. You are strictly forbidden from leaving or adding any English comments.
-*   **Javadoc**: All new Controllers, core classes, and `public` methods must have standard Javadoc (`/** ... */`) explaining their responsibility, `@param`, and `@return`.
-*   **Inline Comments**: Use single-line comments (`//`) to explain complex logic, UI dynamic building, and event handling.
-*   **FXML Comments**: Use `<!-- ... -->` in `.fxml` files to explain layout structure (e.g., top bar, bottom area) and special bindings.
+*   **语言要求**：**必须始终使用纯中文（zh-CN）**编写注释。本项目的历史英文注释已被全量翻译为中文。严禁在代码中新增或保留任何无意义的英文注释。
+*   **Javadoc**：所有新建的 Controller、核心业务类以及对外暴露的 `public` 方法，都必须包含标准的 Javadoc (`/** ... */`)，清楚说明其职责、参数（`@param`）以及返回值（`@return`）。
+*   **内联注释**：使用单行注释（`//`）来解释复杂的逻辑、UI 动态构建过程和事件处理机制。
+*   **FXML 注释**：在 `.fxml` 视图文件中使用 `<!-- ... -->` 来说明布局结构（如顶部栏、底部区域）以及具有特殊逻辑绑定的组件。
 
-## 4. Exception Handling
+## 4. 异常处理规范
 
-*   **Rule 1**: **NEVER** use `e.printStackTrace()`.
-*   **Rule 2**: **NEVER** swallow exceptions (e.g., `catch (Exception e) {}` without handling or logging).
-*   **Rule 3**: **NEVER** manually create `new Alert()` for low-level errors.
-*   **Rule 4**: Wrap unrecoverable business errors in `AppException` using the `ErrorCode` enum:
+*   **规则 1**：**绝对禁止**使用 `e.printStackTrace()`。
+*   **规则 2**：**绝对禁止**生吞异常（例如写了 `catch (Exception e) {}` 却不处理也不打日志）。
+*   **规则 3**：**绝对禁止**为了底层错误到处手动 `new Alert()` 弹窗。
+*   **规则 4**：对于无法恢复的业务错误，必须使用 `ErrorCode` 枚举将其包装成 `AppException` 抛出：
     ```java
     throw new AppException(ErrorCode.SSH_CONNECTION_FAILED, "连接服务器失败", e);
     ```
-*   **Rule 5**: Log recoverable exceptions: `log.warn("清理失败: {}", path, e);`
-*   **Rule 6**: Let the `GlobalExceptionHandler` and `ExceptionAlertUtils` handle unknown exceptions globally.
+*   **规则 5**：对于可容忍/可恢复的异常，必须打印警告日志：`log.warn("清理失败: {}", path, e);`
+*   **规则 6**：让系统全局的 `GlobalExceptionHandler` 和 `ExceptionAlertUtils` 统一接管未知异常的弹窗提示。
 
-## 5. Test Code Guidelines
+## 5. 测试代码规范
 
-*   **Naming**: Any temporary test script or class must contain `test` or `Test` in its name (e.g., `TestScript.java`, `test_script.sh`).
-*   **Cleanup**: You **MUST** delete all temporary test code, scripts, and files immediately after you finish verifying the functionality. Do not leave garbage files in the workspace.
+*   **命名约定**：任何临时编写的测试脚本或测试类，名称中必须包含 `test` 或 `Test` 关键字（如 `TestScript.java`，`test_script.sh`）。
+*   **用后即焚**：在完成功能验证或问题排查后，**必须**立即删除所有临时的测试代码、脚本和产生的文件。绝不允许将垃圾文件残留在工作区中。
 
-## 6. Internationalization (i18n)
+## 6. 多语言国际化 (i18n) 规范
 
-You **MUST NEVER** hardcode user-facing strings or manually call `ResourceBundle`. The project uses a strict typed-constant + PF4J plugin cascade architecture.
+**绝对禁止**在代码中写死面向用户的魔法字符串，也禁止私自调用 `ResourceBundle`。本项目采用“强类型常量 + PF4J 插件化级联加载”架构。
 
-*   **Properties**: Define all display text in `src/main/resources/messages.properties`.
-*   **Script Generation**: After adding keys to `messages.properties`, you **MUST** run `sh/generate_i18n_keys.py` to auto-generate the `I18nKeys` class constants.
-*   **FXML Usage**: Use the `%key` syntax.
-    *   **GOOD**: `<Button text="%settings.dialog.settings" />`
-*   **Java Usage**: Use `I18nUtils.getString()`.
-    *   **GOOD**: `alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));`
+*   **配置管理**：所有显示文本必须配置在 `src/main/resources/messages.properties` 中。
+*   **自动生成**：添加或修改词条后，**必须**运行 `sh/generate_i18n_keys.py` 脚本，自动生成强类型的 `I18nKeys` 常量。
+*   **FXML 用法**：使用 `%key` 语法进行自动绑定。
+    *   **正确示例**：`<Button text="%settings.dialog.settings" />`
+*   **Java 用法**：使用 `I18nUtils.getString()` 获取文本。
+    *   **正确示例**：`alert.setTitle(I18nUtils.getString(I18nKeys.MORE_MENU_UPDATE_CHECK_TITLE));`
+
+## 7. JavaFX 线程安全规范 (Threading Model)
+
+对于任何基于 JavaFX 构建的 GUI 应用，**线程安全**是导致程序崩溃和界面卡死的头号元凶。
+
+*   **规则 1 (禁止阻塞 UI)**：所有耗时操作（如网络请求 `HttpClient.send()`、SSH 登录、SFTP 文件传输、大模型推理、本地重型磁盘 IO）**绝对禁止**在 JavaFX Application Thread (UI 线程) 中执行，必须交由后台线程池（如 `CompletableFuture.runAsync` 或虚拟线程）处理。
+*   **规则 2 (UI 更新限制)**：任何非 UI 线程如果需要更新界面（例如回显大模型的逐字输出、更新进度条、修改 `Label` 文本），**必须**通过 `Platform.runLater(() -> { ... })` 切换回主线程操作，严禁在后台线程直接操作 DOM 节点，否则必抛 `IllegalStateException`。
+
+## 8. 日志记录与脱敏规范 (Logging & Security)
+
+*   **级别约定**：明确何时使用 `log.debug` (开发调试)、`log.info` (关键业务节点)、`log.warn` (可恢复异常)、`log.error` (阻断性错误)。
+*   **安全脱敏**：作为 SSH/SFTP 客户端，**绝对禁止**在日志中明文打印用户的服务器密码、私钥内容（Private Key）、系统环境变量，以及 AI 大模型的 API Key 和长段的 JWT Token。
+
+## 9. 资源泄漏防治规范 (Resource Management)
+
+BoviniShell 会持有大量的底层资源（Socket 连接、SSH Session、SFTP Channel、本地文件流），这是 OOM 和连接池枯竭的重灾区：
+
+*   **规则 1 (安全释放)**：所有实现了 `AutoCloseable` 或 `Closeable` 的资源，**强制要求**使用 `try-with-resources` 语法糖块进行声明，确保即便发生异常也能自动安全释放。
+*   **规则 2 (销毁钩子)**：在 JavaFX 的 Component 或 Window 销毁时（如关闭标签页），必须显式编写 `dispose()` 或 `close()` 方法，清理该页面持有的所有后台轮询任务和长连接。
+
+## 10. 魔法值统一定义规范 (Magic Numbers & Constants)
+
+*   **规则**：**严禁**在业务代码中散落硬编码的尺寸、颜色、超时时间等魔法值（例如 `new Scene(800, 600)` 或 `timeout = 3000`）。这些数据必须统一沉淀到 `AppConstants.java` 中集中管理，或者写入 `application.properties` 中。

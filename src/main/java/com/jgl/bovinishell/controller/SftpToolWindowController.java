@@ -13,7 +13,13 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
 
+/**
+ * SFTP 工具窗口控制器。
+ * 负责管理 SFTP 浏览器的挂载、刷新、上传与下载操作。
+ */
 public class SftpToolWindowController {
 
     @FXML private VBox rootPane;
@@ -25,6 +31,10 @@ public class SftpToolWindowController {
 
     private SftpBrowserWidget currentSftpWidget;
 
+    /**
+     * 初始化 SFTP 工具窗口。
+     * 订阅 SFTP 挂载事件，并设置各个操作按钮的图标及点击事件。
+     */
     public void init() {
         EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
 
@@ -50,6 +60,9 @@ public class SftpToolWindowController {
         refreshActiveSftp();
     }
 
+    /**
+     * 刷新当前活跃的 SFTP 浏览器视图。
+     */
     public void refreshActiveSftp() {
         SftpBrowserWidget latest = MountSftpEvent.getLatestWidget();
         if (latest != null) {
@@ -59,6 +72,9 @@ public class SftpToolWindowController {
         }
     }
 
+    /**
+     * 尝试从当前激活的选项卡中获取并挂载 SFTP 浏览器。
+     */
     public void tryGetActiveTabSftp() {
         try {
             MainController mainController = AppContext.getService(MainController.class);
@@ -75,20 +91,25 @@ public class SftpToolWindowController {
                 }
             }
         } catch (Exception e) {
-            // ignore if ui not ready
+            // 如果 UI 尚未就绪则忽略异常
         }
     }
 
+    /**
+     * 将指定的 SFTP 浏览器挂载到工具窗口中。
+     *
+     * @param sftpWidget 需要挂载的 SFTP 浏览器实例
+     */
     public void mountSftp(SftpBrowserWidget sftpWidget) {
         this.currentSftpWidget = sftpWidget;
         sftpContainer.getChildren().clear();
         if (sftpWidget != null && sftpWidget.getSshService() != null && sftpWidget.getSshService().isConnected()) {
-            sftpContainer.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+            sftpContainer.setAlignment(Pos.TOP_LEFT);
             VBox.setVgrow(sftpWidget, Priority.ALWAYS);
             sftpContainer.getChildren().add(sftpWidget);
         } else {
-            sftpContainer.setAlignment(javafx.geometry.Pos.CENTER);
-            javafx.scene.control.Label emptyLabel = new javafx.scene.control.Label("暂无连接的会话。");
+            sftpContainer.setAlignment(Pos.CENTER);
+            Label emptyLabel = new Label("暂无连接的会话。");
             emptyLabel.setStyle("-fx-text-fill: -fx-color-text-muted; -fx-font-size: 14px;");
             sftpContainer.getChildren().add(emptyLabel);
         }

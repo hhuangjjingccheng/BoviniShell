@@ -8,6 +8,7 @@
 <?import javafx.scene.Group?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.*?>
+<!-- 顶部导航栏 -->
 <HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.TopBarController"
       style="-fx-background-color: transparent; -fx-padding: 10 0 2 0;" alignment="CENTER_LEFT">
 
@@ -16,6 +17,7 @@
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示 AI 图标 -->
     <StackPane prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
+        <!-- 顶部栏左侧图标容器 -->
         <StackPane fx:id="topBarIconColumn" prefWidth="24" minWidth="24" maxWidth="24" prefHeight="24" minHeight="24" maxHeight="24" alignment="CENTER" style="-fx-cursor: hand;">
             <Group scaleX="0.38" scaleY="0.38">
                 <SVGPath content="M43 26v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h9" fill="transparent" style="-fx-stroke: -fx-color-svg-icon-normal;" strokeWidth="4" strokeLineCap="ROUND" />
@@ -42,6 +44,7 @@
 
     <!-- 固定的 36px 列，匹配下方侧边栏宽度，内部居中显示更多操作图标 -->
     <StackPane prefWidth="36" minWidth="36" maxWidth="36" alignment="CENTER">
+        <!-- 更多设置按钮 -->
         <Button fx:id="moreBtn" styleClass="icon-button" onAction="#onSettingsClick" style="-fx-padding: 0; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;">
             <tooltip>
                 <Tooltip text="%topbar.more" />

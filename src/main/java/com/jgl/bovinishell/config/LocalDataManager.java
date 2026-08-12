@@ -125,11 +125,13 @@ public class LocalDataManager {
     public static void saveData(String fileName, Object data) {
         synchronized (lock) {
             try {
+                // 确保应用数据目录存在
                 File dir = new File(AppConstants.APP_DATA_DIR);
                 if (!dir.exists() && !dir.mkdirs()) {
                     log.warn("Failed to create directory: {}", dir.getAbsolutePath());
                 }
                 File file = new File(dir, fileName);
+                // 将数据转换为 JSON 并写入文件
                 try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
                     gson.toJson(data, osw);
                 }
@@ -160,11 +162,14 @@ public class LocalDataManager {
      * @return 最终在本地数据目录下对应的文件对象
      */
     private static File initAndGetFile(String fileName, String templatePath) {
+        // 检查并创建应用数据目录
         File dir = new File(AppConstants.APP_DATA_DIR);
         if (!dir.exists() && !dir.mkdirs()) {
             log.warn("Failed to create directory: {}", dir.getAbsolutePath());
         }
+        
         File targetFile = new File(dir, fileName);
+        // 如果目标文件不存在且提供了模板路径，则从 classpath 拷贝默认模板
         if (!targetFile.exists() && templatePath != null) {
             try (InputStream in = LocalDataManager.class.getResourceAsStream(templatePath)) {
                 if (in != null) {

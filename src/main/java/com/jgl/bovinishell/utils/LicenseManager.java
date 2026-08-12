@@ -12,7 +12,11 @@ import com.jgl.bovinishell.config.AppConstants;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.ExpiredJwtException;
 
+/**
+ * 许可证管理工具类，用于管理系统的激活状态及许可证验证。
+ */
 public class LicenseManager {
     private static final Logger log = LoggerFactory.getLogger(LicenseManager.class);
     
@@ -32,6 +36,9 @@ public class LicenseManager {
 
     /**
      * 获取 RSA 公钥对象
+     * 
+     * @return RSA 公钥对象
+     * @throws Exception 如果公钥解析或生成失败
      */
     private static PublicKey getPublicKey() throws Exception {
         if (rsaPublicKey == null) {
@@ -45,6 +52,8 @@ public class LicenseManager {
 
     /**
      * 检查当前系统是否已激活
+     * 
+     * @return 如果系统已激活则返回 true，否则返回 false
      */
     public static boolean isActivated() {
         if (isActivated != null) return isActivated;
@@ -66,6 +75,9 @@ public class LicenseManager {
 
     /**
      * 保存并激活许可证
+     * 
+     * @param licenseKey 用户输入的激活码
+     * @return 如果激活成功则返回 true，否则返回 false
      */
     public static boolean activate(String licenseKey) {
         if (licenseKey == null || licenseKey.trim().isEmpty()) return false;
@@ -73,7 +85,7 @@ public class LicenseManager {
         
         if (verifyLicense(MachineUtils.getMachineId(), licenseKey)) {
             try {
-                // Ensure parent directory exists
+                // 确保父目录存在
                 File file = new File(LICENSE_FILE);
                 if (file.getParentFile() != null && !file.getParentFile().exists()) {
                     file.getParentFile().mkdirs();
@@ -90,8 +102,10 @@ public class LicenseManager {
 
     /**
      * 验证许可证核心逻辑 (基于 JWT 和 RSA 公钥)
+     * 
      * @param machineId 机器指纹
      * @param licenseKey 用户输入的激活码
+     * @return 如果验证通过则返回 true，否则返回 false
      */
     private static boolean verifyLicense(String machineId, String licenseKey) {
         try {
@@ -111,7 +125,7 @@ public class LicenseManager {
                 log.warn("License key machineId mismatch. Expected: {}, Got: {}", machineId, licensedMachineId);
                 return false;
             }
-        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+        } catch (ExpiredJwtException e) {
             log.error("License has expired!");
             return false;
         } catch (Exception e) {

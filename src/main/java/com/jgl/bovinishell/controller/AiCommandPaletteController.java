@@ -10,6 +10,10 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
+import java.net.ConnectException;
+import java.lang.reflect.Method;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +21,10 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.geometry.Insets;
 
+/**
+ * AI 命令面板控制器。
+ * 负责提供 AI 辅助生成终端命令的交互界面。
+ */
 public class AiCommandPaletteController {
     private static final Logger log = LoggerFactory.getLogger(AiCommandPaletteController.class);
 
@@ -45,6 +53,10 @@ public class AiCommandPaletteController {
     
     private String generatedCommand = "";
 
+    /**
+     * 初始化控制器。
+     * 配置输入框和事件监听器。
+     */
     @FXML
     public void initialize() {
         llmClient = new DefaultLLMClient();
@@ -59,7 +71,7 @@ public class AiCommandPaletteController {
             }
         });
         
-        // Hide the palette if it loses focus
+        // 如果失去焦点则隐藏面板
         rootBox.focusedProperty().addListener((obs, oldVal, newVal) -> {
             if (!newVal && !promptInput.isFocused()) {
                 hidePalette();
@@ -73,17 +85,17 @@ public class AiCommandPaletteController {
             event.consume();
         } else if (event.getCode() == KeyCode.ENTER) {
             if (resultContainer.isVisible() && !generatedCommand.isEmpty() && statusLabel.getText().startsWith("Done")) {
-                // Execute command
+                // 执行命令
                 executeCommand(generatedCommand);
                 addHistoryItem(promptInput.getText().trim(), generatedCommand);
                 
-                // Clear state for continuous asking
+                // 清除状态以支持连续提问
                 promptInput.setText("");
                 resultContainer.setVisible(false);
                 resultContainer.setManaged(false);
                 generatedCommand = "";
             } else if (!promptInput.getText().trim().isEmpty() && !resultContainer.isVisible()) {
-                // Generate command
+                // 生成命令
                 generateCommand(promptInput.getText().trim());
             }
             event.consume();
@@ -100,16 +112,16 @@ public class AiCommandPaletteController {
         llmClient.streamChat("Translate this to a Linux bash command (return ONLY the raw bash command, no markdown, no explanation): " + prompt,
                 chunk -> Platform.runLater(() -> {
                     generatedCommand += chunk;
-                    // filter out markdown backticks if any
+                    // 过滤掉 markdown 的反引号（如果有）
                     String cleanCmd = generatedCommand.replace("```bash", "").replace("```", "").trim();
                     commandPreview.setText(cleanCmd);
-                    generatedCommand = cleanCmd; // keep it clean
+                    generatedCommand = cleanCmd; // 保持清洁
                 }),
                 error -> Platform.runLater(() -> {
                     Throwable cause = error.getCause();
                     String errText = error.getMessage();
-                    if (cause instanceof java.net.ConnectException || errText.contains("ConnectException")) {
-                        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+                    if (cause instanceof ConnectException || errText.contains("ConnectException")) {
+                        AppConfig config = AppConfigManager.loadConfig();
                         if (config.getAi_config().getProxy().isEnabled()) {
                             errText = "Proxy connection failed: " + config.getAi_config().getProxy().getHost() + ":" + config.getAi_config().getProxy().getPort();
                         } else {
@@ -139,18 +151,18 @@ public class AiCommandPaletteController {
         itemBox.getChildren().addAll(promptLabel, cmdLabel);
         historyContainer.getChildren().add(itemBox);
         
-        // Auto scroll to bottom
+        // 自动滚动到底部
         Platform.runLater(() -> historyScrollPane.setVvalue(1.0));
     }
 
     private void executeCommand(String command) {
-        // Assume TerminalAreaController manages active terminals
-        // We will call the active widget to send the command
+        // 假设 TerminalAreaController 管理活动的终端
+        // 我们将调用活动的小部件来发送命令
         TerminalAreaController terminalAreaController = MainController.getInstance() != null ? MainController.getInstance().getTerminalAreaController() : null;
         if (terminalAreaController != null) {
             try {
-                // Use reflection or direct method if added
-                java.lang.reflect.Method getActive = TerminalAreaController.class.getDeclaredMethod("getActiveTerminalWidget");
+                // 使用反射或如果已添加则直接使用方法
+                Method getActive = TerminalAreaController.class.getDeclaredMethod("getActiveTerminalWidget");
                 getActive.setAccessible(true);
                 JediTerminalWidget widget = (JediTerminalWidget) getActive.invoke(terminalAreaController);
                 if (widget != null) {
@@ -162,6 +174,9 @@ public class AiCommandPaletteController {
         }
     }
 
+    /**
+     * 显示 AI 面板。
+     */
     public void showPalette() {
         rootBox.setVisible(true);
         rootBox.setManaged(true);
@@ -177,17 +192,20 @@ public class AiCommandPaletteController {
         Platform.runLater(() -> promptInput.requestFocus());
     }
 
+    /**
+     * 隐藏 AI 面板。
+     */
     public void hidePalette() {
-        // Delegate hiding to MainController so the whole overlay container is hidden, preventing click blocking
+        // 委托给 MainController 隐藏，以便整个覆盖容器被隐藏，防止阻止点击
         if (MainController.getInstance() != null) {
             MainController.getInstance().hideAiCommandPalette();
         }
         
-        // Return focus to terminal
+        // 将焦点返回给终端
         TerminalAreaController terminalAreaController = MainController.getInstance() != null ? MainController.getInstance().getTerminalAreaController() : null;
         if (terminalAreaController != null) {
             try {
-                java.lang.reflect.Method getActive = TerminalAreaController.class.getDeclaredMethod("getActiveTerminalWidget");
+                Method getActive = TerminalAreaController.class.getDeclaredMethod("getActiveTerminalWidget");
                 getActive.setAccessible(true);
                 JediTerminalWidget widget = (JediTerminalWidget) getActive.invoke(terminalAreaController);
                 if (widget != null) {

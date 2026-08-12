@@ -10,7 +10,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.input.MouseEvent;
 
+/**
+ * 提示框工具类。
+ * 用于提供自定义的提示框渲染逻辑。
+ */
 public class TooltipUtils {
 
     private static final String OVERLAY_KEY = "BOVINI_TOOLTIP_OVERLAY";
@@ -24,15 +29,36 @@ public class TooltipUtils {
      * 并使用 applyCss() + autosize() 即时测量节点精确宽高，
      * 实现提示语与按钮在同一水平线上 100% 像素级对齐。
      * </p>
+     *
+     * @param control 需要绑定提示框的控件
+     * @param tooltip 要绑定的提示框
+     * @param position 提示框弹出的位置
      */
     public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position) {
         setupSidebarTooltip(control, tooltip, position, 0, 0);
     }
 
+    /**
+     * 配置侧边栏/顶栏的 Tooltip，支持 X 轴偏移。
+     *
+     * @param control 需要绑定提示框的控件
+     * @param tooltip 要绑定的提示框
+     * @param position 提示框弹出的位置
+     * @param xOffset X轴偏移量
+     */
     public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position, double xOffset) {
         setupSidebarTooltip(control, tooltip, position, xOffset, 0);
     }
 
+    /**
+     * 配置侧边栏/顶栏的 Tooltip，支持 X 轴和 Y 轴偏移。
+     *
+     * @param control 需要绑定提示框的控件
+     * @param tooltip 要绑定的提示框
+     * @param position 提示框弹出的位置
+     * @param xOffset X轴偏移量
+     * @param yOffset Y轴偏移量
+     */
     public static void setupSidebarTooltip(Control control, Tooltip tooltip, Pos position, double xOffset, double yOffset) {
         if (tooltip == null || control == null) return;
 
@@ -40,7 +66,7 @@ public class TooltipUtils {
         Tooltip.uninstall(control, tooltip);
         control.setTooltip(null);
 
-        control.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_ENTERED, event -> {
+        control.addEventHandler(MouseEvent.MOUSE_ENTERED, event -> {
             Scene scene = control.getScene();
             if (scene == null) return;
 
@@ -98,7 +124,7 @@ public class TooltipUtils {
             control.getProperties().put("ACTIVE_TOOLTIP_NODE", tooltipNode);
         });
 
-        control.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_EXITED, event -> {
+        control.addEventHandler(MouseEvent.MOUSE_EXITED, event -> {
             Object activeNode = control.getProperties().remove("ACTIVE_TOOLTIP_NODE");
             if (activeNode instanceof Node) {
                 Scene scene = control.getScene();
@@ -112,6 +138,12 @@ public class TooltipUtils {
         });
     }
 
+    /**
+     * 获取或创建用于挂载提示框的覆盖层面板。
+     *
+     * @param scene 当前的场景
+     * @return 覆盖层面板
+     */
     private static Pane getOrCreateOverlayPane(Scene scene) {
         Parent root = scene.getRoot();
         if (root == null) return null;

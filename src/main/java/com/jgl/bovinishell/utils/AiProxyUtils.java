@@ -11,11 +11,18 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.List;
 
+/**
+ * AI 代理工具类。
+ * 负责构建和应用网络代理配置。
+ */
 public class AiProxyUtils {
 
     /**
-     * Builds a ProxySelector capable of returning an HTTP or SOCKS proxy 
-     * based on the provided host prefix.
+     * 根据提供的主机前缀构建一个能够返回 HTTP 或 SOCKS 代理的 ProxySelector。
+     *
+     * @param host 代理主机地址，可能包含协议前缀（如 socks:// 或 http://）
+     * @param port 代理端口
+     * @return 构建好的 ProxySelector 实例
      */
     public static ProxySelector buildProxySelector(String host, int port) {
         if (host == null || host.trim().isEmpty()) {
@@ -39,7 +46,7 @@ public class AiProxyUtils {
             type = Proxy.Type.HTTP;
             actualHost = host.substring("https://".length());
         } else {
-            type = Proxy.Type.HTTP; // Default to HTTP proxy
+            type = Proxy.Type.HTTP; // 默认为 HTTP 代理
             actualHost = host.trim();
         }
 
@@ -51,14 +58,17 @@ public class AiProxyUtils {
 
             @Override
             public void connectFailed(URI uri, SocketAddress sa, IOException ioe) {
-                // Log or handle proxy failure if necessary
+                // 如果需要，记录或处理代理连接失败
                 System.err.println("Proxy connection failed to " + sa + " for URI: " + uri);
             }
         };
     }
 
     /**
-     * Applies the proxy settings from ProxyConfig to the HttpClient.Builder.
+     * 将 ProxyConfig 中的代理设置应用到 HttpClient.Builder。
+     *
+     * @param builder HttpClient 构建器
+     * @param proxyConfig 代理配置
      */
     public static void applyProxy(HttpClient.Builder builder, ProxyConfig proxyConfig) {
         if (proxyConfig != null && proxyConfig.isEnabled()) {

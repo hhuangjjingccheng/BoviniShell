@@ -2,9 +2,11 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<!-- 左侧会话资源管理器面板的根容器，绑定根视图 rootPane -->
 <StackPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.jgl.bovinishell.controller.ExplorerPanelController" styleClass="explorer-panel-card">
-    <!-- 会话树视图 -->
+    <!-- 会话树视图容器，绑定 sessionsView 节点 -->
     <VBox fx:id="sessionsView">
+        <!-- 会话树，绑定 sessionTreeView 显示和处理会话层级数据 -->
         <TreeView fx:id="sessionTreeView" styleClass="session-tree-view" VBox.vgrow="ALWAYS" />
     </VBox>
 </StackPane>

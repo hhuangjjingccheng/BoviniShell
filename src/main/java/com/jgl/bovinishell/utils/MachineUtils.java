@@ -7,6 +7,10 @@ import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * 机器特征工具类。
+ * 用于获取当前机器的硬件特征码。
+ */
 public class MachineUtils {
     private static final Logger log = LoggerFactory.getLogger(MachineUtils.class);
 
@@ -15,6 +19,8 @@ public class MachineUtils {
      * Mac: 使用 UUID (IOPlatformUUID)
      * Windows: 使用主板序列号 (wmic baseboard get serialnumber)
      * Linux: 使用 machine-id
+     *
+     * @return SHA-256 哈希后的机器唯一特征码前16位
      */
     public static String getMachineId() {
         String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
@@ -38,6 +44,13 @@ public class MachineUtils {
         return sha256Hex(machineId.trim()).substring(0, 16).toUpperCase();
     }
 
+    /**
+     * 在系统终端执行命令并返回输出结果。
+     *
+     * @param command 要执行的命令字符串
+     * @return 命令执行后的标准输出字符串
+     * @throws Exception 如果执行命令发生错误
+     */
     private static String executeCommand(String command) throws Exception {
         ProcessBuilder builder = new ProcessBuilder();
         if (System.getProperty("os.name").toLowerCase().contains("win")) {
@@ -56,6 +69,12 @@ public class MachineUtils {
         return output.toString();
     }
 
+    /**
+     * 对字符串进行 SHA-256 加密并转换为十六进制表示。
+     *
+     * @param data 要加密的原始字符串
+     * @return 加密后的十六进制字符串，如果失败则返回原始字符串
+     */
     private static String sha256Hex(String data) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

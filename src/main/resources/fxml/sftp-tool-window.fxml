@@ -9,9 +9,13 @@
     <HBox alignment="CENTER_LEFT" prefHeight="36" minHeight="36" style="-fx-background-color: transparent; -fx-padding: 0 8; -fx-border-color: -fx-color-border-default; -fx-border-width: 0 0 1 0;" spacing="6">
         <Label text="SFTP 资源管理器" style="-fx-text-fill: -fx-color-text-muted; -fx-font-size: 12px; -fx-font-weight: bold;"/>
         <Region HBox.hgrow="ALWAYS" />
+        <!-- SFTP 刷新按钮，重新加载当前目录 -->
         <Button fx:id="sftpRefreshBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+        <!-- SFTP 上传按钮，将本地文件上传到远程服务器 -->
         <Button fx:id="sftpUploadBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+        <!-- SFTP 下载按钮，将远程文件下载到本地 -->
         <Button fx:id="sftpDownloadBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" />
+        <!-- 最小化按钮，隐藏当前SFTP工具窗口 -->
         <Button fx:id="minimizeBtn" styleClass="icon-button" style="-fx-padding: 2; -fx-min-width: 24px; -fx-min-height: 24px; -fx-max-width: 24px; -fx-max-height: 24px; -fx-cursor: hand; -fx-alignment: center;" onAction="#minimizeSftp">
             <graphic>
                 <Group scaleX="0.65" scaleY="0.65">
@@ -25,5 +29,6 @@
     </HBox>
 
     <!-- SFTP 资源管理器表格视图组件容器 (整体视图，充满下半区) -->
+    <!-- SFTP 容器，用于动态嵌入SFTP主界面组件 -->
     <VBox fx:id="sftpContainer" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent;" />
 </VBox>

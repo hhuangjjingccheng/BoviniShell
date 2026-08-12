@@ -16,6 +16,23 @@ import javafx.scene.layout.VBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.LicenseActivatedEvent;
+import com.google.gson.JsonObject;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.net.http.HttpRequest;
+import java.net.URI;
+import com.jgl.bovinishell.config.AppConstants;
+import java.net.http.HttpResponse;
+import javafx.application.Platform;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonElement;
+
+/**
+ * 许可证设置页面控制器。
+ * 负责处理软件的激活、机器码复制以及展示许可证状态等功能。
+ */
 public class SettingsLicenseController implements ISettingsPage {
     private static final Logger log = LoggerFactory.getLogger(SettingsLicenseController.class);
 
@@ -31,6 +48,10 @@ public class SettingsLicenseController implements ISettingsPage {
     
     private boolean originalActivatedState;
 
+    /**
+     * 初始化许可证设置页面。
+     * 加载机器码，更新当前的激活状态标签，并监听许可证输入框的变化。
+     */
     public void init() {
         machineIdField.setText(MachineUtils.getMachineId());
         
@@ -90,13 +111,13 @@ public class SettingsLicenseController implements ISettingsPage {
             return;
         }
         
-        // If it looks like a JWT (contains dots), try local activation immediately
+        // 如果输入看起来像是一个 JWT（包含点号），则立即尝试本地激活
         if (key.contains(".")) {
             if (LicenseManager.activate(key)) {
                 updateStatusLabel(true);
                 originalActivatedState = true;
                 dirty.set(false); // Applied immediately
-                com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.LicenseActivatedEvent());
+                EventBusManager.post(new LicenseActivatedEvent());
             } else {
                 msgLabel.setText("无效的激活密钥！");
                 msgLabel.setStyle("-fx-text-fill: #e57373;");
@@ -104,7 +125,7 @@ public class SettingsLicenseController implements ISettingsPage {
             return;
         }
 
-        // Otherwise, perform online activation
+        // 否则，执行在线激活流程
         msgLabel.setText("正在激活中，请稍候...");
         msgLabel.setStyle("-fx-text-fill: #a9b7c6;");
         activateBtn.setDisable(true);
@@ -112,36 +133,36 @@ public class SettingsLicenseController implements ISettingsPage {
 
         String machineId = MachineUtils.getMachineId();
         
-        com.google.gson.JsonObject payload = new com.google.gson.JsonObject();
+        JsonObject payload = new JsonObject();
         payload.addProperty("licenseKey", key.trim());
         payload.addProperty("machineId", machineId);
         
-        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                .connectTimeout(java.time.Duration.ofSeconds(10))
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
                 .build();
                 
-        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                .uri(java.net.URI.create(com.jgl.bovinishell.config.AppConstants.API_ACTIVATION_URL))
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(AppConstants.API_ACTIVATION_URL))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
-                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payload.toString()))
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                 .build();
 
-        client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+        client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(response -> {
-                    javafx.application.Platform.runLater(() -> {
+                    Platform.runLater(() -> {
                         activateBtn.setDisable(false);
                         licenseField.setDisable(false);
                         
                         if (response.statusCode() == 200) {
                             try {
-                                com.google.gson.JsonObject respJson = com.google.gson.JsonParser.parseString(response.body()).getAsJsonObject();
+                                JsonObject respJson = JsonParser.parseString(response.body()).getAsJsonObject();
                                 int code = respJson.has("code") ? respJson.get("code").getAsInt() : -1;
                                 
                                 if (code == 200 || code == 0) {
                                     String jwtToken = null;
                                     if (respJson.has("data")) {
-                                        com.google.gson.JsonElement dataElem = respJson.get("data");
+                                        JsonElement dataElem = respJson.get("data");
                                         if (dataElem.isJsonObject() && dataElem.getAsJsonObject().has("jwtToken")) {
                                             jwtToken = dataElem.getAsJsonObject().get("jwtToken").getAsString();
                                         } else if (dataElem.isJsonPrimitive()) {
@@ -154,7 +175,7 @@ public class SettingsLicenseController implements ISettingsPage {
                                             updateStatusLabel(true);
                                             originalActivatedState = true;
                                             dirty.set(false);
-                                            com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.LicenseActivatedEvent());
+                                            EventBusManager.post(new LicenseActivatedEvent());
                                             msgLabel.setText("激活成功！");
                                             msgLabel.setStyle("-fx-text-fill: #4caf50;");
                                         } else {
@@ -182,7 +203,7 @@ public class SettingsLicenseController implements ISettingsPage {
                     });
                 })
                 .exceptionally(ex -> {
-                    javafx.application.Platform.runLater(() -> {
+                    Platform.runLater(() -> {
                         activateBtn.setDisable(false);
                         licenseField.setDisable(false);
                         msgLabel.setText("网络连接失败，请检查网络设置！");
@@ -193,20 +214,31 @@ public class SettingsLicenseController implements ISettingsPage {
                 });
     }
 
+    /**
+     * 获取配置是否发生修改的属性。
+     *
+     * @return 脏状态布尔属性
+     */
     @Override
     public BooleanProperty dirtyProperty() {
         return dirty;
     }
 
+    /**
+     * 应用并保存当前的修改。
+     */
     @Override
     public void applyChanges() {
-        // Validation and save already happen in onActivate.
-        // We can re-trigger here if the user didn't click "Activate" but just clicked "Apply" in the main dialog.
+        // 校验和保存逻辑已经在 onActivate 方法中完成。
+        // 如果用户没有点击“激活”按钮，而是直接点击了主对话框中的“应用”，则在此处重新触发激活逻辑。
         if (dirty.get()) {
             onActivate(null);
         }
     }
 
+    /**
+     * 取消当前的修改并恢复初始状态。
+     */
     @Override
     public void cancelChanges() {
         licenseField.clear();

@@ -61,10 +61,20 @@ public class AppConfig {
      */
     private int svgSize = 22;
 
+    /**
+     * 获取全局 SVG 图标尺寸。
+     *
+     * @return SVG 图标尺寸
+     */
     public int getSvgSize() {
         return svgSize;
     }
 
+    /**
+     * 设置全局 SVG 图标尺寸。
+     *
+     * @param svgSize SVG 图标尺寸
+     */
     public void setSvgSize(int svgSize) {
         this.svgSize = svgSize;
     }
@@ -147,10 +157,20 @@ public class AppConfig {
 
     private ActiveAiConfig ai_config = new ActiveAiConfig("Gemini", "别名"); // 默认使用的配置 Key (对应 ai_config.json 中的 key)
 
+    /**
+     * 获取当前激活的 AI 配置。
+     *
+     * @return 激活的 AI 配置
+     */
     public ActiveAiConfig getAi_config() {
         return ai_config;
     }
 
+    /**
+     * 设置当前激活的 AI 配置。
+     *
+     * @param ai_config 激活的 AI 配置
+     */
     public void setAi_config(ActiveAiConfig ai_config) {
         this.ai_config = ai_config;
     }

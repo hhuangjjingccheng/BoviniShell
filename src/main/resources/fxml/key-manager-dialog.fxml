@@ -21,6 +21,7 @@
     </HBox>
 
     <!-- 密钥列表 -->
+    <!-- 带有 fx:id="keyTableView" 的表格区域，用于展示密钥列表 -->
     <TableView fx:id="keyTableView" prefHeight="200" editable="true" styleClass="flat-table-view">
         <columnResizePolicy>
             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
@@ -35,6 +36,7 @@
 
     <!-- 公钥展示区域 -->
     <Label fx:id="publicKeyLabel"/>
+    <!-- 用于显示选定公钥内容的文本区域 (fx:id="pubKeyArea") -->
     <TextArea fx:id="pubKeyArea" editable="false" wrapText="true" prefRowCount="4" styleClass="bordered-text-area"/>
 
     <!-- 底部操作按钮 -->

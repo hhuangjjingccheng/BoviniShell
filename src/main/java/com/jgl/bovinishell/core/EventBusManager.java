@@ -26,10 +26,15 @@ public class EventBusManager {
     // 订阅关系表
     private final Map<Class<?>, CopyOnWriteArrayList<EventSubscription<?>>> listeners = new ConcurrentHashMap<>();
 
+    /**
+     * 构造一个新的 EventBusManager。
+     */
     public EventBusManager() {}
 
     /**
-     * 内部订阅包装类
+     * 内部订阅包装类。
+     *
+     * @param <T> 事件类型的泛型
      */
     private static class EventSubscription<T> {
         final Consumer<T> listener;
@@ -43,6 +48,10 @@ public class EventBusManager {
 
     /**
      * 订阅事件，默认在 MAIN 线程执行。
+     *
+     * @param eventType 事件类型
+     * @param listener  事件处理逻辑
+     * @param <T>       事件类型的泛型
      */
     public static <T> void subscribe(Class<T> eventType, Consumer<T> listener) {
         subscribe(eventType, listener, ThreadMode.MAIN);
@@ -50,6 +59,11 @@ public class EventBusManager {
 
     /**
      * 订阅事件，指定线程模式。
+     *
+     * @param eventType  事件类型
+     * @param listener   事件处理逻辑
+     * @param threadMode 线程执行模式
+     * @param <T>        事件类型的泛型
      */
     public static <T> void subscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
         AppContext.getService(EventBusManager.class).doSubscribe(eventType, listener, threadMode);
@@ -63,6 +77,8 @@ public class EventBusManager {
 
     /**
      * 发布事件。
+     *
+     * @param event 要发布的事件对象
      */
     public static void post(Object event) {
         AppContext.getService(EventBusManager.class).doPost(event);
@@ -84,6 +100,7 @@ public class EventBusManager {
             try {
                 @SuppressWarnings("unchecked")
                 Consumer<Object> consumer = (Consumer<Object>) subscription.listener;
+                // 执行事件处理逻辑
                 consumer.accept(event);
             } catch (Exception e) {
                 log.error("Error dispatching event: {}", event.getClass().getSimpleName(), e);
@@ -91,12 +108,15 @@ public class EventBusManager {
         };
 
         if (subscription.threadMode == ThreadMode.MAIN) {
+            // 如果目标是主线程，检查当前是否在 UI 线程
             if (Platform.isFxApplicationThread()) {
                 task.run();
             } else {
+                // 如果当前不是 UI 线程，则切换到 UI 线程执行
                 Platform.runLater(task);
             }
         } else {
+            // 如果目标是后台线程，直接在当前线程执行
             task.run();
         }
     }
