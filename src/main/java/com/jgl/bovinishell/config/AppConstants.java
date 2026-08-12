@@ -74,7 +74,7 @@ public class AppConstants {
     public static final String PLUGINS_DIR = APP_DATA_DIR + File.separator + "plugins";
     
     /** 设备激活接口地址 */
-    public static final String API_ACTIVATION_URL = "http://localhost:9000/licenses/activate";
+    public static final String API_ACTIVATION_URL = "http://47.116.42.175:9000/licenses/activate";
     
     /**
      * 根据不同的操作系统，决定合适的数据存储目录。
