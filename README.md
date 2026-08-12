@@ -23,6 +23,7 @@
    - [4.8 通用基础工具库 (`com.jgl.bovinishell.utils`)](#48-通用基础工具库-comjglbovinishellutils)
    - [4.9 插件生态与微核框架 (`com.jgl.bovinishell.plugin`)](#49-插件生态与微核框架-comjglbovinishellplugin)
    - [4.10 AI 大模型通信与代理引擎 (`com.jgl.bovinishell.core.ai`)](#410-ai-大模型通信与代理引擎-comjglbovinishellcoreai)
+   - [4.11 软件授权与设备绑定体系 (License & Activation Mechanism)](#411-软件授权与设备绑定体系-license--activation-mechanism)
 5. [重构：三类统一异常处理规范 (Exception System Standard)](#5-重构三类统一异常处理规范)
 6. [设计系统与现代化 UI 范式 (Design System & UI Guidelines)](#6-设计系统与现代化-ui-范式)
    - [6.1 抗抖动布局引擎与极简 CSS (Anti-Jitter Layout Engine)](#61-抗抖动布局引擎与极简-css-anti-jitter-layout-engine)
@@ -140,6 +141,15 @@
 本模块是支撑终端智能化（NL2Cmd、上下文诊断等）的底层大脑，负责屏蔽多云端厂商异构协议，提供高度容错与敏捷的网络通信枢纽：
 - **`LLMClient.java` / `DefaultLLMClient.java`**: 统一的大模型客户端实现。内置双轨解析引擎，无缝兼容标准 OpenAI 协议（含 Nvidia Nemotron、Ollama 等）与 Google Gemini 特化协议（`contents/parts`）。支持通过异步 Server-Sent Events (SSE) 协议完成极低延迟的流式渲染，并自动向模型注入运维系统级指令 (System Prompt)。
 - **智能代理调度与动态超时控制**: 深度结合自研的 `AiProxyUtils`，能够动态感知用户的代理状态切换（支持透明转发 HTTP/SOCKS5 协议），并在不重启应用的前提下即刻热重载 `HttpClient` 会话。针对拥有超长推理时间的大规模模型（如 `nemotron-3-super-120b`），实装了自适应的异步长连接等待机制（如针对测试场景 30s+ 的 timeout 控制），彻底根除因首字延迟 (TTFT) 过长造成的连接截断异常。
+
+### 4.11 软件授权与设备绑定体系 (License & Activation Mechanism)
+为了应对不同网络环境并保障软件防盗版体系的安全性，BoviniShell 构建了一套兼顾“云端校验”与“彻底离线”的混合激活认证架构。
+全链路核心流转机制如下：
+1. **预签发授权码 (Pre-issue Auth Code)**：服务端仅生成一串记录于 `eum_app_license` 数据库中但未包含设备指纹的简短授权码，并将此码分发给用户。
+2. **设备上报与后台绑定 (Machine Binding)**：用户在客户端页面点击“申请”跳转至授权系统，或管理员在后台将用户终端的 `machineId` (机器硬件指纹) 录入 `eum_app_license_machine` 进行绑定映射。
+3. **在线换取离线证书 (Online Activation)**：客户端（`SettingsLicenseController`）将用户填写的简短授权码与本机的 `machineId` 一起通过 `/app/device/activate` 接口异步 POST 发送给后端。
+4. **实时私钥签发 (Dynamic JWT Issuance)**：服务端校验绑定关系通过后，利用服务端隐秘的 RSA 私钥，将原授权信息连同 `machineId` 一并压入 JWT 中进行签名，下发专属的 `jwtToken`。
+5. **离线校验与持久化 (Offline Verification)**：客户端接收到这串包含本机指纹的 JWT 后，通过内置的 `LicenseManager` 配合硬编码的 Base64 RSA 公钥完成验签，比对 JWT 内部的机器码是否与当前物理机相符，最终保存至本地。从此，软件无需联网即可自我进行强特征离线授权校验。
 
 ---
 

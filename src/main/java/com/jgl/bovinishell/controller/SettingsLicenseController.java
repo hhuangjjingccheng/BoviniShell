@@ -22,7 +22,7 @@ public class SettingsLicenseController implements ISettingsPage {
     @FXML private Label statusLabel;
     @FXML private TextField machineIdField;
     @FXML private Button copyBtn;
-    @FXML private TextArea licenseArea;
+    @FXML private TextField licenseField;
     @FXML private Label msgLabel;
     @FXML private Button activateBtn;
     @FXML private VBox activationBox;
@@ -37,7 +37,7 @@ public class SettingsLicenseController implements ISettingsPage {
         originalActivatedState = LicenseManager.isActivated();
         updateStatusLabel(originalActivatedState);
         
-        licenseArea.textProperty().addListener((obs, oldVal, newVal) -> {
+        licenseField.textProperty().addListener((obs, oldVal, newVal) -> {
             msgLabel.setText("");
             if (newVal != null && !newVal.trim().isEmpty() && !originalActivatedState) {
                 dirty.set(true);
@@ -55,7 +55,7 @@ public class SettingsLicenseController implements ISettingsPage {
                 activationBox.setVisible(false);
                 activationBox.setManaged(false);
             }
-            licenseArea.setDisable(true);
+            licenseField.setDisable(true);
             activateBtn.setDisable(true);
             msgLabel.setText("软件已成功激活。");
             msgLabel.setStyle("-fx-text-fill: #4caf50;");
@@ -66,7 +66,7 @@ public class SettingsLicenseController implements ISettingsPage {
                 activationBox.setVisible(true);
                 activationBox.setManaged(true);
             }
-            licenseArea.setDisable(false);
+            licenseField.setDisable(false);
             activateBtn.setDisable(false);
         }
     }
@@ -83,22 +83,114 @@ public class SettingsLicenseController implements ISettingsPage {
 
     @FXML
     private void onActivate(ActionEvent event) {
-        String key = licenseArea.getText();
+        String key = licenseField.getText();
         if (key == null || key.trim().isEmpty()) {
             msgLabel.setText("请输入激活密钥");
             msgLabel.setStyle("-fx-text-fill: #e57373;");
             return;
         }
         
-        if (LicenseManager.activate(key)) {
-            updateStatusLabel(true);
-            originalActivatedState = true;
-            dirty.set(false); // Applied immediately
-            com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.LicenseActivatedEvent());
-        } else {
-            msgLabel.setText("无效的激活密钥！");
-            msgLabel.setStyle("-fx-text-fill: #e57373;");
+        // If it looks like a JWT (contains dots), try local activation immediately
+        if (key.contains(".")) {
+            if (LicenseManager.activate(key)) {
+                updateStatusLabel(true);
+                originalActivatedState = true;
+                dirty.set(false); // Applied immediately
+                com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.LicenseActivatedEvent());
+            } else {
+                msgLabel.setText("无效的激活密钥！");
+                msgLabel.setStyle("-fx-text-fill: #e57373;");
+            }
+            return;
         }
+
+        // Otherwise, perform online activation
+        msgLabel.setText("正在激活中，请稍候...");
+        msgLabel.setStyle("-fx-text-fill: #a9b7c6;");
+        activateBtn.setDisable(true);
+        licenseField.setDisable(true);
+
+        String machineId = MachineUtils.getMachineId();
+        
+        com.google.gson.JsonObject payload = new com.google.gson.JsonObject();
+        payload.addProperty("licenseKey", key.trim());
+        payload.addProperty("machineId", machineId);
+        
+        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(10))
+                .build();
+                
+        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(com.jgl.bovinishell.config.AppConstants.API_ACTIVATION_URL))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payload.toString()))
+                .build();
+
+        client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+                .thenAccept(response -> {
+                    javafx.application.Platform.runLater(() -> {
+                        activateBtn.setDisable(false);
+                        licenseField.setDisable(false);
+                        
+                        if (response.statusCode() == 200) {
+                            try {
+                                com.google.gson.JsonObject respJson = com.google.gson.JsonParser.parseString(response.body()).getAsJsonObject();
+                                int code = respJson.has("code") ? respJson.get("code").getAsInt() : -1;
+                                
+                                if (code == 200 || code == 0) {
+                                    String jwtToken = null;
+                                    if (respJson.has("data")) {
+                                        com.google.gson.JsonElement dataElem = respJson.get("data");
+                                        if (dataElem.isJsonObject() && dataElem.getAsJsonObject().has("jwtToken")) {
+                                            jwtToken = dataElem.getAsJsonObject().get("jwtToken").getAsString();
+                                        } else if (dataElem.isJsonPrimitive()) {
+                                            jwtToken = dataElem.getAsString();
+                                        }
+                                    }
+                                    
+                                    if (jwtToken != null && !jwtToken.isEmpty()) {
+                                        if (LicenseManager.activate(jwtToken)) {
+                                            updateStatusLabel(true);
+                                            originalActivatedState = true;
+                                            dirty.set(false);
+                                            com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.LicenseActivatedEvent());
+                                            msgLabel.setText("激活成功！");
+                                            msgLabel.setStyle("-fx-text-fill: #4caf50;");
+                                        } else {
+                                            msgLabel.setText("服务器返回的证书无效！");
+                                            msgLabel.setStyle("-fx-text-fill: #e57373;");
+                                        }
+                                    } else {
+                                        msgLabel.setText("服务器返回数据格式异常！");
+                                        msgLabel.setStyle("-fx-text-fill: #e57373;");
+                                    }
+                                } else {
+                                    String msg = respJson.has("msg") ? respJson.get("msg").getAsString() : "未知错误";
+                                    msgLabel.setText("激活失败：" + msg);
+                                    msgLabel.setStyle("-fx-text-fill: #e57373;");
+                                }
+                            } catch (Exception e) {
+                                log.error("Failed to parse activation response", e);
+                                msgLabel.setText("解析服务器响应失败！");
+                                msgLabel.setStyle("-fx-text-fill: #e57373;");
+                            }
+                        } else {
+                            msgLabel.setText("网络请求失败，状态码：" + response.statusCode());
+                            msgLabel.setStyle("-fx-text-fill: #e57373;");
+                        }
+                    });
+                })
+                .exceptionally(ex -> {
+                    javafx.application.Platform.runLater(() -> {
+                        activateBtn.setDisable(false);
+                        licenseField.setDisable(false);
+                        msgLabel.setText("网络连接失败，请检查网络设置！");
+                        msgLabel.setStyle("-fx-text-fill: #e57373;");
+                        log.error("Activation request failed", ex);
+                    });
+                    return null;
+                });
     }
 
     @Override
@@ -117,7 +209,7 @@ public class SettingsLicenseController implements ISettingsPage {
 
     @Override
     public void cancelChanges() {
-        licenseArea.clear();
+        licenseField.clear();
         dirty.set(false);
         msgLabel.setText("");
     }

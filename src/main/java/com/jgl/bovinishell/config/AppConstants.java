@@ -73,6 +73,9 @@ public class AppConstants {
     /** 插件存放目录 */
     public static final String PLUGINS_DIR = APP_DATA_DIR + File.separator + "plugins";
     
+    /** 设备激活接口地址 */
+    public static final String API_ACTIVATION_URL = "http://localhost:9000/licenses/activate";
+    
     /**
      * 根据不同的操作系统，决定合适的数据存储目录。
      * Mac 路径: ~/Library/Application Support/BoviniShell

@@ -343,6 +343,18 @@ public class SettingsDialogController {
                 headerExtraBox.getChildren().addAll(proxyToggle, proxyInput);
                 HBox.setMargin(proxyToggle, new Insets(0, 5, 0, 0));
                 HBox.setMargin(proxyInput, new Insets(0, 0, 0, 0));
+            } else if (I18nUtils.getString(I18nKeys.SETTINGS_TREE_LICENSE).equals(itemName)) {
+                javafx.scene.control.Button applyBtn = new javafx.scene.control.Button("申请");
+                applyBtn.getStyleClass().addAll("flat-btn", "flat-btn-secondary");
+                applyBtn.setStyle("-fx-padding: 4 12;");
+                applyBtn.setOnAction(e -> {
+                    try {
+                        java.awt.Desktop.getDesktop().browse(new java.net.URI("http://47.116.42.175:9001/app/device/apply"));
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                });
+                headerExtraBox.getChildren().add(applyBtn);
             }
         }
 

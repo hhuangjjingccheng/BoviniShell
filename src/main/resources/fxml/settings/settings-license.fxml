@@ -32,7 +32,7 @@
         
         <VBox spacing="5" VBox.vgrow="ALWAYS">
             <Label text="激活密钥 (License Key)" style="-fx-text-fill: -fx-color-text-secondary;" />
-            <TextArea fx:id="licenseArea" VBox.vgrow="ALWAYS" minHeight="0" wrapText="true" promptText="在此粘贴您的激活密钥..." style="-fx-font-family: 'Monospaced';" />
+            <TextField fx:id="licenseField" VBox.vgrow="ALWAYS" promptText="在此粘贴您的激活密钥 (例如: XXXX-XXXX-XXXX-XXXX)" style="-fx-font-family: 'Monospaced';" />
         </VBox>
 
         <HBox alignment="CENTER_RIGHT" spacing="10">
