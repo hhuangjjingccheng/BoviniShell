@@ -1,215 +1,118 @@
 package com.jgl.bovinishell.keymanager;
 
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
-
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
-
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 
 import java.io.File;
-
 import java.io.FileWriter;
-
 import java.nio.file.Files;
-
 import java.security.KeyPair;
-
 import java.security.KeyPairGenerator;
-
 import java.security.Security;
 
 /**
-
  * 密钥管理核心服务类。
-
+ * <p>
  * 负责底层的 SSH 密钥对（RSA/Ed25519）生成、文件落盘以及读取公钥等操作。
-
  */
 
 public class KeyManagerService {
-
-    /** 用户根目录下的 .ssh 文件夹路径，作为默认的密钥生成落地目录 */
-
+    /**
+     * 用户根目录下的 .ssh 文件夹路径，作为默认的密钥生成落地目录
+     */
     private static final String SSH_DIR = com.jgl.bovinishell.config.AppConstants.SSH_CONFIG_DIR;
 
     /**
-
      * 生成 Ed25519 类型的 SSH 密钥对。
-
      * Ed25519 具有体积小、安全性高、生成速度快的优点，是当前推荐的 SSH 登录密钥类型。
-
-     * 
-
+     *
      * @param comment  公钥的注释信息（如 user@machine）
-
      * @param filename 密钥文件的名称（如 id_ed25519）
-
      * @throws Exception 如果文件已存在或生成过程中遇到安全异常
-
      */
-
     public static void generateEd25519Key(String comment, String filename) throws Exception {
-
         if (Security.getProvider("BC") == null) {
-
             Security.addProvider(new BouncyCastleProvider());
-
         }
-
         File sshDir = new File(SSH_DIR);
-
         if (!sshDir.exists()) sshDir.mkdirs();
-
         File privFile = new File(sshDir, filename);
-
         File pubFile = new File(sshDir, filename + ".pub");
-
         if (privFile.exists() || pubFile.exists()) {
-
             throw new Exception("Key file already exists!");
-
         }
-
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", "BC");
-
         KeyPair kp = kpg.generateKeyPair();
-
         // 以 OpenSSH 格式写入私钥（如果存在 OpenSSHKeyPairResourceWriter）
-
         // 否则使用 BouncyCastle 的标准 PEM 格式
-
         try (JcaPEMWriter pemWriter = new JcaPEMWriter(new FileWriter(privFile))) {
-
             pemWriter.writeObject(kp.getPrivate());
-
         }
-
         // 确保私钥权限安全（此处为模拟操作，Java NIO 有更好的处理方式）
-
         privFile.setReadable(false, false);
-
         privFile.setReadable(true, true);
-
         privFile.setWritable(false, false);
-
         privFile.setWritable(true, true);
-
         // 以 OpenSSH 格式写入公钥
-
         String pubKeyLine = PublicKeyEntry.toString(kp.getPublic());
-
         if (comment != null && !comment.isEmpty()) {
-
             pubKeyLine += " " + comment;
-
         }
-
         Files.writeString(pubFile.toPath(), pubKeyLine);
-
     }
 
     /**
-
      * 生成 RSA 类型的 SSH 密钥对（默认 2048 位）。
-
      * 针对部分老旧服务器的兼容性支持。
-
-     * 
-
+     *
      * @param comment  公钥的注释信息（如 user@machine）
-
      * @param filename 密钥文件的名称（如 id_rsa）
-
      * @throws Exception 如果文件已存在或生成过程中遇到安全异常
-
      */
-
     public static void generateRSAKey(String comment, String filename) throws Exception {
-
         if (Security.getProvider("BC") == null) {
-
             Security.addProvider(new BouncyCastleProvider());
-
         }
-
         File sshDir = new File(SSH_DIR);
-
         if (!sshDir.exists()) sshDir.mkdirs();
-
         File privFile = new File(sshDir, filename);
-
         File pubFile = new File(sshDir, filename + ".pub");
-
         if (privFile.exists() || pubFile.exists()) {
-
             throw new Exception("Key file already exists!");
-
         }
-
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA", "BC");
-
         kpg.initialize(2048);
-
         KeyPair kp = kpg.generateKeyPair();
-
         try (JcaPEMWriter pemWriter = new JcaPEMWriter(new FileWriter(privFile))) {
-
             pemWriter.writeObject(kp.getPrivate());
-
         }
-
         privFile.setReadable(false, false);
-
         privFile.setReadable(true, true);
-
         privFile.setWritable(false, false);
-
         privFile.setWritable(true, true);
-
         String pubKeyLine = PublicKeyEntry.toString(kp.getPublic());
-
         if (comment != null && !comment.isEmpty()) {
-
             pubKeyLine += " " + comment;
-
         }
-
         Files.writeString(pubFile.toPath(), pubKeyLine);
-
     }
 
     /**
-
      * 根据传入的私钥文件，尝试读取其对应的公钥文件（.pub）内容。
-
-     * 
-
+     *
      * @param privateKeyFile 用户导入或生成的私钥 File 对象
-
      * @return 返回公钥的字符串内容；如果找不到，返回提示信息
-
      */
-
     public static String getPublicKeyContent(File privateKeyFile) {
-
         File pubFile = new File(privateKeyFile.getAbsolutePath() + ".pub");
-
         if (pubFile.exists()) {
-
             try {
-
                 return Files.readString(pubFile.toPath());
-
             } catch (Exception e) {
-
                 return "Failed to read public key.";
-
             }
-
         }
-
         return "Public key file not found (*.pub)";
-
     }
-
 }

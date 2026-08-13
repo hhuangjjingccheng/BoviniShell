@@ -26,16 +26,21 @@
 
 ## 1. 项目简介与架构理念
 
-`BoviniShell` 是一款基于 **Java 21 + Swing + FlatLaf** 构建的跨平台（macOS / Windows / Linux）SSH / SFTP 运维终端桌面客户端。项目采用轻量级自研微内核（事件总线 + Guice 依赖注入 + PF4J 插件框架），在保持极简、高性能的同时，提供现代化的 IDE 风格界面、双主题（浅色/深色）、SFTP 文件管理、远程系统监控与可扩展的插件生态。
+`BoviniShell` 是一款基于 **Java 21 + Swing + FlatLaf** 构建的跨平台（macOS / Windows / Linux）SSH / SFTP
+运维终端桌面客户端。项目采用轻量级自研微内核（事件总线 + Guice 依赖注入 + PF4J 插件框架），在保持极简、高性能的同时，提供现代化的
+IDE 风格界面、双主题（浅色/深色）、SFTP 文件管理、远程系统监控与可扩展的插件生态。
 
 > **历史说明（重要）**：项目早期基于 JavaFX 构建，现已**完全迁移至 Swing + FlatLaf** 技术栈。
 > `BoviniShellLauncher` 已明确弃用 `JavaFX Application.launch()`，直接通过
-> `SwingUtilities.invokeLater(() -> new MainWindow().setVisible(true))` 启动主窗口；仓库内已**无任何 JavaFX 依赖、FXML 或 CSS 文件**。本文档描述当前 Swing 实现，旧 JavaFX 架构描述已作废。
+> `SwingUtilities.invokeLater(() -> new MainWindow().setVisible(true))` 启动主窗口；仓库内已**无任何 JavaFX 依赖、FXML 或
+CSS 文件**。本文档描述当前 Swing 实现，旧 JavaFX 架构描述已作废。
 
 ### 核心架构原则
 
-1. **微内核 + 插件优先 (Microkernel & Plugin-First)**：Guice 负责对象生命周期与依赖注入，PF4J 负责主题 / 图标 / 语言扩展点的动态加载与隔离，核心与扩展解耦，具备二次开发能力。
-2. **事件驱动与松耦合 (Event-Driven)**：自研 `EventBusManager`（`ThreadMode.MAIN` 走 Swing EDT，`BACKGROUND` 走发布线程）解耦 UI、侧边栏、终端与后台服务，避免组件间强引用导致的内存泄漏。
+1. **微内核 + 插件优先 (Microkernel & Plugin-First)**：Guice 负责对象生命周期与依赖注入，PF4J 负责主题 / 图标 /
+   语言扩展点的动态加载与隔离，核心与扩展解耦，具备二次开发能力。
+2. **事件驱动与松耦合 (Event-Driven)**：自研 `EventBusManager`（`ThreadMode.MAIN` 走 Swing EDT，`BACKGROUND` 走发布线程）解耦
+   UI、侧边栏、终端与后台服务，避免组件间强引用导致的内存泄漏。
 3. **单向分层依赖 (Clean Layered System)**：严格划分 UI 视图层 → 核心域层 → 基础设施通信层 → 插件微内核，禁止反向与循环依赖。
 4. **系统级沉浸体验 (Native Look & Feel)**：FlatLaf Mac Light / Dark 主题，结合 JNA 调用 macOS AppKit 同步系统外观，支持运行时无缝热重绘。
 
@@ -58,21 +63,21 @@
 
 ## 3. 技术栈全景
 
-| 层次 | 核心技术 / 库 | 版本 | 说明 |
-| :--- | :--- | :--- | :--- |
-| **Java 运行环境** | OpenJDK (Temurin) | `21 LTS` | 编译 `source/target` 均为 21 |
-| **UI 框架** | Swing + **FlatLaf** | `3.7.1` | 现代跨平台 Look & Feel（替代旧 JavaFX） |
-| **终端模拟器** | JetBrains JediTerm | `3.73` | `jediterm-core` / `jediterm-ui`（Swing 渲染） |
-| **SSH / SFTP 引擎** | Apache MINA SSHD | `2.14.0` | `sshd-common` / `sshd-core` / `sshd-sftp` |
-| **密码学安全** | BouncyCastle | `1.84` | `bcprov` / `bcpkix`，解析 Ed25519、OpenSSH PEM |
-| **依赖注入 (IoC)** | Google Guice | `7.0.0` | `AppContext` / `AppModule` |
-| **插件微核框架** | PF4J | `3.15.0` | 动态插件加载与生命周期隔离 |
-| **JSON 持久化** | Google Gson | `2.10.1` | 本地数据序列化 / 反序列化 |
-| **原生桥接** | JNA | `5.14.0` | macOS 原生外观（MacThemeHelper） |
-| **YAML 解析** | SnakeYAML | `2.2` | 配置解析 |
-| **日志组件** | SLF4J + Logback | `2.0.x` / `1.5.32` | 异步日志与文件回滚 |
-| **构建管理** | Maven (mvnw) + shade + jpackage | `3.9+` | Fat JAR + 原生安装包 |
-| **单元测试** | JUnit 5 | `5.12.1` | `test` 作用域 |
+| 层次                | 核心技术 / 库                        | 版本                 | 说明                                         |
+|:------------------|:--------------------------------|:-------------------|:-------------------------------------------|
+| **Java 运行环境**     | OpenJDK (Temurin)               | `21 LTS`           | 编译 `source/target` 均为 21                   |
+| **UI 框架**         | Swing + **FlatLaf**             | `3.7.1`            | 现代跨平台 Look & Feel（替代旧 JavaFX）              |
+| **终端模拟器**         | JetBrains JediTerm              | `3.73`             | `jediterm-core` / `jediterm-ui`（Swing 渲染）  |
+| **SSH / SFTP 引擎** | Apache MINA SSHD                | `2.14.0`           | `sshd-common` / `sshd-core` / `sshd-sftp`  |
+| **密码学安全**         | BouncyCastle                    | `1.84`             | `bcprov` / `bcpkix`，解析 Ed25519、OpenSSH PEM |
+| **依赖注入 (IoC)**    | Google Guice                    | `7.0.0`            | `AppContext` / `AppModule`                 |
+| **插件微核框架**        | PF4J                            | `3.15.0`           | 动态插件加载与生命周期隔离                              |
+| **JSON 持久化**      | Google Gson                     | `2.10.1`           | 本地数据序列化 / 反序列化                             |
+| **原生桥接**          | JNA                             | `5.14.0`           | macOS 原生外观（MacThemeHelper）                 |
+| **YAML 解析**       | SnakeYAML                       | `2.2`              | 配置解析                                       |
+| **日志组件**          | SLF4J + Logback                 | `2.0.x` / `1.5.32` | 异步日志与文件回滚                                  |
+| **构建管理**          | Maven (mvnw) + shade + jpackage | `3.9+`             | Fat JAR + 原生安装包                            |
+| **单元测试**          | JUnit 5                         | `5.12.1`           | `test` 作用域                                 |
 
 > 版本号统一由 `pom.xml` 的 `<properties>` 管理（如 `${sshd.version}`、`${jediterm.version}`）。
 
@@ -137,44 +142,51 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 
 ## 6. 包结构全景索引与模块职责
 
-| 包路径 | 职责说明 |
-| :--- | :--- |
-| `com.jgl.bovinishell` | **入口** `BoviniShellLauncher`（main：启动 Swing 主窗口、注册全局异常、初始化 BouncyCastle 与 AppContext、订阅 ERROR 通知弹窗） |
-| `config` | 配置与持久化：`AppConfig` / `AppConfigManager`、`SessionConfig` / `SessionManager`、`LocalDataManager`（JSON 通用读写）、`AppConstants`、`I18nKeys`、`KeyConfig` |
-| `core` | 微内核：`AppContext`（Guice 注入器 + PF4J 插件管理器）、`AppModule`（Guice 模块）、`EventBusManager`（事件总线） |
-| `core.event` | 20+ 领域事件：`OpenSessionEvent`、`SessionSwitchedEvent`、`SshSessionStatusEvent`、`FolderSwitchedEvent`、`ReconnectEvent`、`ToggleToolWindowEvent`、`ToolWindowStateChangedEvent`、`NewNotificationEvent`、`MountSftpEvent`、`SftpViewEvent`、`TerminalTabSwitchedEvent`、`EditSessionEvent`、`CheckSessionEvent`、`ClearStatusBarEvent`、`CloseSessionTerminalsEvent`、`OpenNewSessionDialogEvent`、`OpenDetailedSystemInfoEvent`、`ShowExplorerViewEvent`、`SendCommandEvent` 等 |
-| `core.monitor` | 远程系统监控：`SystemMonitorTask`（定时采集）、`SystemMetrics`（指标模型） |
-| `core.progress` | 后台任务进度：`ProgressManager`、`ProgressTask` |
-| `event` | 顶层事件：`CommandExecutedEvent` |
-| `exception` | 三类统一异常：`BaseException` → `ProgramException` / `ServerException` / `OtherException`，`ErrorCode`、`ExceptionCategory`、`GlobalExceptionHandler`、`AppException`（兼容代理类） |
-| `i18n` | `LanguageExtensionPoint`（多语言扩展点） |
-| `keymanager` | `KeyManagerService`（SSH 密钥扫描与安全校验） |
-| `model` | 领域模型：`TerminalModel` / `TerminalTab`、`CommandEditorModel` / `CommandItem` / `CommandCategory`、`NotificationItem`、`PluginItem` |
-| `plugin` | `MockPluginMarketService`（插件市场数据服务） |
-| `ssh` | SSH/SFTP 与终端核心：`SshService`（SSHD 封装：握手、认证、心跳、重连）、`SshTtyConnector`（JediTerm `TtyConnector` 桥接 PipedStream 与 Shell 通道）、`SftpService` / `SftpServiceImpl`、`SftpBrowserWidget`、`SftpFileItem`、`ModenaScrollBarUI`（仿 Mac 滚动条 UI） |
-| `ui` | 主界面与面板：`MainWindow`、`TopBarPanel`、`ExplorerPanel`、`ProjectTabBarPanel`、`SwingTerminalPanel`、`TerminalAreaController`、`TerminalSessionManager`、`SystemInfoPanel`、`CommandEditorPanel`、`NotificationPanel`、`StatusBarPanel`、`FarLeftBarPanel` / `FarRightBarPanel`、`SftpPanelWrapper`、`ToolWindow` / `ToolWindowManager` / `ToolWindowFactory` / `ToolWindowAnchor`、`MacThemeHelper`（JNA 原生桥接）、`AvatarIcon` |
-| `ui.components` | 通用 Swing 组件：`RoundedCardPanel` 等 |
-| `ui.dialog` | 对话框：`ExceptionDialog`、`SettingsDialog`、`NewSessionDialog`、`KeyManagerDialog` |
-| `ui.icon` | SVG 微核引擎：`SvgResourceLoader` / `CompositeSvgLoader` / `ClasspathSvgLoader` / `PluginSvgLoader` / `SvgParser` / `SvgPathData` / `SvgIconData` / `SwingSvgIconBuilder`；`IconExtensionPoint` |
-| `ui.theme` | `ThemeExtensionPoint` |
-| `utils` | 基础工具：`ThemeUtils`（FlatLaf 主题）、`I18nUtils` / `MergedResourceBundle`、`BCSecurityInitializer`（BouncyCastle Provider 注册）、`IconUtils`、`PopupMenuUtils` |
+| 包路径                   | 职责说明                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+|:----------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `com.jgl.bovinishell` | **入口** `BoviniShellLauncher`（main：启动 Swing 主窗口、注册全局异常、初始化 BouncyCastle 与 AppContext、订阅 ERROR 通知弹窗）                                                                                                                                                                                                                                                                                                                                                          |
+| `config`              | 配置与持久化：`AppConfig` / `AppConfigManager`、`SessionConfig` / `SessionManager`、`LocalDataManager`（JSON 通用读写）、`AppConstants`、`I18nKeys`、`KeyConfig`                                                                                                                                                                                                                                                                                                              |
+| `core`                | 微内核：`AppContext`（Guice 注入器 + PF4J 插件管理器）、`AppModule`（Guice 模块）、`EventBusManager`（事件总线）                                                                                                                                                                                                                                                                                                                                                                      |
+| `core.event`          | 20+ 领域事件：`OpenSessionEvent`、`SessionSwitchedEvent`、`SshSessionStatusEvent`、`FolderSwitchedEvent`、`ReconnectEvent`、`ToggleToolWindowEvent`、`ToolWindowStateChangedEvent`、`NewNotificationEvent`、`MountSftpEvent`、`SftpViewEvent`、`TerminalTabSwitchedEvent`、`EditSessionEvent`、`CheckSessionEvent`、`ClearStatusBarEvent`、`CloseSessionTerminalsEvent`、`OpenNewSessionDialogEvent`、`OpenDetailedSystemInfoEvent`、`ShowExplorerViewEvent`、`SendCommandEvent` 等 |
+| `core.monitor`        | 远程系统监控：`SystemMonitorTask`（定时采集）、`SystemMetrics`（指标模型）                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `core.progress`       | 后台任务进度：`ProgressManager`、`ProgressTask`                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `event`               | 顶层事件：`CommandExecutedEvent`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `exception`           | 三类统一异常：`BaseException` → `ProgramException` / `ServerException` / `OtherException`，`ErrorCode`、`ExceptionCategory`、`GlobalExceptionHandler`、`AppException`（兼容代理类）                                                                                                                                                                                                                                                                                           |
+| `i18n`                | `LanguageExtensionPoint`（多语言扩展点）                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `keymanager`          | `KeyManagerService`（SSH 密钥扫描与安全校验）                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `model`               | 领域模型：`TerminalModel` / `TerminalTab`、`CommandEditorModel` / `CommandItem` / `CommandCategory`、`NotificationItem`、`PluginItem`                                                                                                                                                                                                                                                                                                                               |
+| `plugin`              | `MockPluginMarketService`（插件市场数据服务）                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `ssh`                 | SSH/SFTP 与终端核心：`SshService`（SSHD 封装：握手、认证、心跳、重连）、`SshTtyConnector`（JediTerm `TtyConnector` 桥接 PipedStream 与 Shell 通道）、`SftpService` / `SftpServiceImpl`、`SftpBrowserWidget`、`SftpFileItem`、`ModenaScrollBarUI`（仿 Mac 滚动条 UI）                                                                                                                                                                                                                                |
+| `ui`                  | 主界面与面板：`MainWindow`、`TopBarPanel`、`ExplorerPanel`、`ProjectTabBarPanel`、`SwingTerminalPanel`、`TerminalAreaController`、`TerminalSessionManager`、`SystemInfoPanel`、`CommandEditorPanel`、`NotificationPanel`、`StatusBarPanel`、`FarLeftBarPanel` / `FarRightBarPanel`、`SftpPanelWrapper`、`ToolWindow` / `ToolWindowManager` / `ToolWindowFactory` / `ToolWindowAnchor`、`MacThemeHelper`（JNA 原生桥接）、`AvatarIcon`                                                   |
+| `ui.components`       | 通用 Swing 组件：`RoundedCardPanel` 等                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `ui.dialog`           | 对话框：`ExceptionDialog`、`SettingsDialog`、`NewSessionDialog`、`KeyManagerDialog`                                                                                                                                                                                                                                                                                                                                                                                |
+| `ui.icon`             | SVG 微核引擎：`SvgResourceLoader` / `CompositeSvgLoader` / `ClasspathSvgLoader` / `PluginSvgLoader` / `SvgParser` / `SvgPathData` / `SvgIconData` / `SwingSvgIconBuilder`；`IconExtensionPoint`                                                                                                                                                                                                                                                                   |
+| `ui.theme`            | `ThemeExtensionPoint`                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `utils`               | 基础工具：`ThemeUtils`（FlatLaf 主题）、`I18nUtils` / `MergedResourceBundle`、`BCSecurityInitializer`（BouncyCastle Provider 注册）、`IconUtils`、`PopupMenuUtils`                                                                                                                                                                                                                                                                                                           |
 
 ---
 
 ## 7. 核心设计机制
 
 ### 7.1 事件总线（EventBusManager）
-自研极简事件总线，基于 `ConcurrentHashMap<Class, CopyOnWriteArrayList<EventSubscription>>` + `Consumer` 订阅，**无反射开销**。
+
+自研极简事件总线，基于 `ConcurrentHashMap<Class, CopyOnWriteArrayList<EventSubscription>>` + `Consumer` 订阅，**无反射开销
+**。
+
 - `ThreadMode.MAIN`：自动经 `SwingUtilities.invokeLater` 切换至 Swing EDT 执行，保证 UI 安全。
 - `ThreadMode.BACKGROUND`：在事件发布者原线程执行。
 - UI 与后台服务通过 `EventBusManager.post(Object)` / `subscribe(Class, Consumer)` 解耦，组件不互相持有强引用。
 
 ### 7.2 IoC 与插件（AppContext）
-- `AppContext.init()` 同时构建 **Guice 注入器**（绑定 `AppModule`）与 **PF4J `DefaultPluginManager`**（从 `<APP_DATA_DIR>/plugins` 加载并启动插件）。
-- 业务对象通过 `AppContext.getService(Class)` 获取；插件扩展通过 `getPluginManager().getExtensions(ExtensionPoint.class)` 暴露。
+
+- `AppContext.init()` 同时构建 **Guice 注入器**（绑定 `AppModule`）与 **PF4J `DefaultPluginManager`**（从
+  `<APP_DATA_DIR>/plugins` 加载并启动插件）。
+- 业务对象通过 `AppContext.getService(Class)` 获取；插件扩展通过 `getPluginManager().getExtensions(ExtensionPoint.class)`
+  暴露。
 - `installPlugin(Path)` 支持运行时动态安装并启动插件 JAR。
 
 ### 7.3 异常处理体系（exception）
+
 统一结构化异常架构，彻底禁止死吞异常或裸抛 `RuntimeException`：
 
 ```
@@ -192,16 +204,23 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 - `BaseException` 统一持有 `ExceptionCategory`（PROGRAM / SERVER / OTHER）、`ErrorCode`、发生时间戳与上下文键值对。
 - `GlobalExceptionHandler` 接管线程未捕获异常，包装为 `OtherException` 并由 `ExceptionDialog` 优雅弹窗。
 - `ErrorCode` 分段规划：`PROGRAM_*` (1000–1999)、`SERVER_*` (2000–3999)、`OTHER_*` (9000–9999)。
-- 抛出规范：本地/配置/IO 失败 → `ProgramException`；SSH/SFTP/网络失败 → `ServerException`；第三方未预期异常交由 `GlobalExceptionHandler` 自动封装。
+- 抛出规范：本地/配置/IO 失败 → `ProgramException`；SSH/SFTP/网络失败 → `ServerException`；第三方未预期异常交由
+  `GlobalExceptionHandler` 自动封装。
 
 ### 7.4 主题与外观（Swing + FlatLaf + JNA）
-- `ThemeUtils.initLookAndFeel()` 依据配置 / 系统选择 `FlatMacLightLaf` 或 `FlatMacDarkLaf`，启用原生窗口装饰，并覆盖部分 `UIManager` 默认值（如 `Tree.selectionBackground`）。
+
+- `ThemeUtils.initLookAndFeel()` 依据配置 / 系统选择 `FlatMacLightLaf` 或 `FlatMacDarkLaf`，启用原生窗口装饰，并覆盖部分
+  `UIManager` 默认值（如 `Tree.selectionBackground`）。
 - macOS 通过 `MacThemeHelper`（JNA 反射调用 AppKit `setAppearance:`）同步系统深色 / 浅色，标题栏无需重启即与应用内部主题对齐。
-- `ThemeUtils.switchThemeGlobal()` 运行时遍历所有 `Window` 执行 `SwingUtilities.updateComponentTreeUI()` 热重绘，并通知 `SwingTerminalPanel.updateAllThemes()` 与插件主题扩展，实现双主题无缝切换。
-- 语义色板集中在 `AppConstants`：`COLOR_ACTIVE #4b89c9`、`COLOR_SUCCESS #5cb85c`、`COLOR_DANGER #FF0000`、`COLOR_ERROR #F44336`、`COLOR_MUTED #999999`、`COLOR_BORDER #CCCCCC` 等，双主题通过 FlatLaf 默认主题保证高对比可读性。
+- `ThemeUtils.switchThemeGlobal()` 运行时遍历所有 `Window` 执行 `SwingUtilities.updateComponentTreeUI()` 热重绘，并通知
+  `SwingTerminalPanel.updateAllThemes()` 与插件主题扩展，实现双主题无缝切换。
+- 语义色板集中在 `AppConstants`：`COLOR_ACTIVE #4b89c9`、`COLOR_SUCCESS #5cb85c`、`COLOR_DANGER #FF0000`、
+  `COLOR_ERROR #F44336`、`COLOR_MUTED #999999`、`COLOR_BORDER #CCCCCC` 等，双主题通过 FlatLaf 默认主题保证高对比可读性。
 
 ### 7.5 SVG 图标微核（ui.icon）
-自研轻量级 SVG 解析引擎，提取 `<path d="...">` 渲染为 Swing 图形节点。`CompositeSvgLoader` 优先查当前主题图标、降级查内置（`ClasspathSvgLoader`）与插件（`PluginSvgLoader`）图标，保证在高分屏 / 任意窗口缩放下图标始终清晰锐利。
+
+自研轻量级 SVG 解析引擎，提取 `<path d="...">` 渲染为 Swing 图形节点。`CompositeSvgLoader` 优先查当前主题图标、降级查内置（
+`ClasspathSvgLoader`）与插件（`PluginSvgLoader`）图标，保证在高分屏 / 任意窗口缩放下图标始终清晰锐利。
 
 ---
 
@@ -213,9 +232,9 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 - **Windows / Linux**：`~/.bovinishell`
 
 - **默认模板**（`src/main/resources/json/`）首次运行时由 `LocalDataManager` 自动拷贝：
-  - `default_app_config.json`（主题 / 语言 / 字体 / 同步系统主题等偏好）
-  - `default_sessions.json`（会话列表，扁平数组：`host/port/username/password/privateKeyPath/folderName`）
-  - `default_notifications.json`（通知历史）
+    - `default_app_config.json`（主题 / 语言 / 字体 / 同步系统主题等偏好）
+    - `default_sessions.json`（会话列表，扁平数组：`host/port/username/password/privateKeyPath/folderName`）
+    - `default_notifications.json`（通知历史）
 - **插件目录**：`<APP_DATA_DIR>/plugins`
 - **日志目录**：`<APP_DATA_DIR>/logs`（由系统属性 `bovinishell.log.dir` 指定，Logback 异步滚动）
 - 远程监控脚本：`src/main/resources/scripts/fetch_system_info.sh`（由 `SystemMonitorTask` 定时远程执行）
@@ -225,19 +244,28 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 ## 9. 构建、打包与发布
 
 ### 9.1 Fat JAR
+
 `maven-shade-plugin` 将依赖打入可执行 Fat JAR：
+
 - 主类：`com.jgl.bovinishell.BoviniShellLauncher`（见 pom `ManifestResourceTransformer`）
 - 产物：`target/BoviniShell-1.0.0-fat.jar`（classifier `fat`）
-- **BouncyCastle 处理**：BC 为签名 JAR，shade 阶段通过 `<filter>` 排除其签名文件（避免 JCE 无法认证 Provider），并由打包脚本作为独立签名 JAR 单独复制到 jpackage 输入目录。
+- **BouncyCastle 处理**：BC 为签名 JAR，shade 阶段通过 `<filter>` 排除其签名文件（避免 JCE 无法认证 Provider），并由打包脚本作为独立签名
+  JAR 单独复制到 jpackage 输入目录。
 - 同时使用 `ServicesResourceTransformer` 合并 SPI 服务文件（SSHD / Gson 等）。
 
 ### 9.2 原生安装包（jpackage）
-- **macOS**：`packing/build-mac-app.sh` 产出 `.pkg`（本地）/ CI 产出 `.dmg`；图标 `src/main/resources/icon/app/bovinishell.icns`。
-- **Windows**：`packing/build-win-exe.sh` 或 `.ps1` 产出自包含 JRE 的 `.exe` 应用目录，再经 Inno Setup（`packing/setup.iss`）生成含桌面快捷方式与卸载程序的 `setup.exe`；图标 `bovinishell.ico`。
+
+- **macOS**：`packing/build-mac-app.sh` 产出 `.pkg`（本地）/ CI 产出 `.dmg`；图标
+  `src/main/resources/icon/app/bovinishell.icns`。
+- **Windows**：`packing/build-win-exe.sh` 或 `.ps1` 产出自包含 JRE 的 `.exe` 应用目录，再经 Inno Setup（`packing/setup.iss`
+  ）生成含桌面快捷方式与卸载程序的 `setup.exe`；图标 `bovinishell.ico`。
 - 各安装包内嵌 JRE，终端用户无需安装 Java。
 
 ### 9.3 持续集成（GitHub Actions）
-`.github/workflows/build-release.yml` 使用 **Java 21 (temurin)**，在以下时机触发，于 `macos-latest` / `windows-latest` 双矩阵构建，产物自动上传至 GitHub Release：
+
+`.github/workflows/build-release.yml` 使用 **Java 21 (temurin)**，在以下时机触发，于 `macos-latest` / `windows-latest`
+双矩阵构建，产物自动上传至 GitHub Release：
+
 1. **推送 `v*` Tag**（推荐，正式版）：
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
@@ -245,6 +273,7 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 2. **手动 `workflow_dispatch`**（内测版）：在仓库 Actions 页面选择 **Build Native Apps (macOS & Windows)** 后 Run workflow。
 
 ### 9.4 版本
+
 当前统一版本为 **`1.0.0`**（pom、打包脚本、CI 三处一致）。
 
 ---
@@ -275,13 +304,19 @@ BoviniShell/
 ## 11. 开发约定与已知问题
 
 ### 开发约定（历史沉淀）
+
 - **命名约定**：UI 面板以 `XxxPanel` 命名；控制器 / 逻辑以 `XxxManager` / `XxxService` 命名；领域事件统一置于 `core.event`。
 - **解耦优先**：新增功能优先通过 `EventBusManager` 解耦，而非在组件间直接持有引用。
 - **依赖版本**：所有第三方版本集中在 `pom.xml` 的 `<properties>`，禁止在 `<dependency>` 内硬编码版本号。
 
 ### ⚠ 已知问题 / 技术债（建议修复）
-- **打包主类名失实**：`packing/build-*.sh`（以及 `.github/workflows/build-release.yml`）中的 `--main-class` 仍指向**已不存在**的 `com.jgl.bovinishell.Launcher`；实际主类为 `com.jgl.bovinishell.BoviniShellLauncher`（pom 的 shade `mainClass` 已正确配置）。若直接执行现有打包脚本，`jpackage` 生成的安装包会因找不到 `Launcher` 而**无法启动**。建议将脚本与 CI 中的 `--main-class` 统一改为 `com.jgl.bovinishell.BoviniShellLauncher`。
-- **遗留 JavaFX 描述**：仓库内已无 JavaFX 依赖 / FXML / CSS；任何旧文档或脚本中出现的 "JavaFX / Scene / FXML / `-fx-*` CSS" 描述均已作废，请以本文档为准。
+
+- **打包主类名失实**：`packing/build-*.sh`（以及 `.github/workflows/build-release.yml`）中的 `--main-class` 仍指向**已不存在
+  **的 `com.jgl.bovinishell.Launcher`；实际主类为 `com.jgl.bovinishell.BoviniShellLauncher`（pom 的 shade `mainClass`
+  已正确配置）。若直接执行现有打包脚本，`jpackage` 生成的安装包会因找不到 `Launcher` 而**无法启动**。建议将脚本与 CI 中的
+  `--main-class` 统一改为 `com.jgl.bovinishell.BoviniShellLauncher`。
+- **遗留 JavaFX 描述**：仓库内已无 JavaFX 依赖 / FXML / CSS；任何旧文档或脚本中出现的 "JavaFX / Scene / FXML / `-fx-*`
+  CSS" 描述均已作废，请以本文档为准。
 
 ---
 
