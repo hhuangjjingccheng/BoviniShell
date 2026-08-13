@@ -1,0 +1,52 @@
+2026-07-31 00:00:23.618 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 00:04:18.698 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 00:09:08.327 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 00:19:33.809 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 00:47:54.768 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 00:56:52.817 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 00:59:46.634 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-07-31 01:02:17.619 [main] WARN  org.pf4j.AbstractPluginManager - No '/Users/hhuangjjingccheng/Library/Application Support/BoviniShell/plugins' root
+
+2026-08-13 21:06:36.892 [AWT-EventQueue-0] ERROR c.j.b.config.LocalDataManager - JSON parsing error in file [sessions.json]
+com.jgl.bovinishell.exception.ProgramException: Config JSON syntax error: sessions.json
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:189)
+	at com.jgl.bovinishell.config.LocalDataManager.loadJsonData(LocalDataManager.java:143)
+	at com.jgl.bovinishell.config.LocalDataManager.loadData(LocalDataManager.java:181)
+	at com.jgl.bovinishell.config.SessionManager.loadSessions(SessionManager.java:49)
+	at com.jgl.bovinishell.ui.ExplorerPanel.refreshTree(ExplorerPanel.java:243)
+	at com.jgl.bovinishell.ui.ExplorerPanel.<init>(ExplorerPanel.java:211)
+	at com.jgl.bovinishell.ui.MainWindow.initComponents(MainWindow.java:213)
+	at com.jgl.bovinishell.ui.MainWindow.<init>(MainWindow.java:99)
+	at com.jgl.bovinishell.BoviniShellLauncher.lambda$main$1(Launcher.java:97)
+	at java.desktop/java.awt.event.InvocationEvent.dispatch(InvocationEvent.java:318)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:773)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:742)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: com.google.gson.JsonSyntaxException: java.lang.IllegalStateException: Expected BEGIN_ARRAY but was BEGIN_OBJECT at line 1 column 2 path $
+	at com.google.gson.Gson.fromJson(Gson.java:1238)
+	at com.google.gson.Gson.fromJson(Gson.java:1137)
+	at com.google.gson.Gson.fromJson(Gson.java:1107)
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:185)
+	... 21 common frames omitted
+Caused by: java.lang.IllegalStateException: Expected BEGIN_ARRAY but was BEGIN_OBJECT at line 1 column 2 path $
+	at com.google.gson.stream.JsonReader.beginArray(JsonReader.java:358)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:80)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:61)
+	at com.google.gson.Gson.fromJson(Gson.java:1227)
+	... 24 common frames omitted

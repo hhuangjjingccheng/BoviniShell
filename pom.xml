@@ -1,231 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
-
-    <groupId>com.jgl</groupId>
-    <artifactId>FXShell</artifactId>
-    <version>1.0.0</version>
-    <name>FXShell</name>
-
-    <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- ==================== 版本统一管理 ==================== -->
-        <jediterm.version>3.73</jediterm.version>
-        <sshd.version>2.14.0</sshd.version>
-        <bouncycastle.version>1.84</bouncycastle.version>
-        <snakeyaml.version>2.2</snakeyaml.version>
-        <gson.version>2.10.1</gson.version>
-        <jna.version>5.14.0</jna.version>
-        <logback.version>1.5.32</logback.version>
-        <pf4j.version>3.15.0</pf4j.version>
-        <guice.version>7.0.0</guice.version>
-
-        <junit.version>5.12.1</junit.version>
-    </properties>
-
-    <repositories>
-        <repository>
-            <id>aliyunmaven</id>
-            <name>aliyun</name>
-            <url>https://maven.aliyun.com/repository/public</url>
-        </repository>
-        <repository>
-            <id>intellij-dependencies</id>
-            <url>https://packages.jetbrains.team/maven/p/ij/intellij-dependencies</url>
-        </repository>
-    </repositories>
-
-    <dependencies>
-        <!-- JetBrains JediTerm 核心和 UI 渲染引擎 (工业级终端模拟器) -->
-        <dependency>
-            <groupId>org.jetbrains.jediterm</groupId>
-            <artifactId>jediterm-core</artifactId>
-            <version>${jediterm.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.jetbrains.jediterm</groupId>
-            <artifactId>jediterm-ui</artifactId>
-            <version>${jediterm.version}</version>
-        </dependency>
-
-        <!-- FlatLaf - 现代跨平台 Swing Look & Feel -->
-        <dependency>
-            <groupId>com.formdev</groupId>
-            <artifactId>flatlaf</artifactId>
-            <version>3.7.1</version>
-        </dependency>
-        <!--    完美解析 .svg 代码，保证在任意高分屏（Retina屏幕）或者你随意缩放窗口时，图标永远清晰锐利    -->
-        <dependency>
-            <groupId>com.formdev</groupId>
-            <artifactId>flatlaf-extras</artifactId>
-            <version>3.7.1</version>
-        </dependency>
-
-        <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
-                <dependency>
-            <groupId>org.apache.sshd</groupId>
-            <artifactId>sshd-common</artifactId>
-            <version>${sshd.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.sshd</groupId>
-            <artifactId>sshd-core</artifactId>
-            <version>${sshd.version}</version>
-        </dependency>
-        
-        <!-- Apache MINA SSHD 的 SFTP 模块，用于基于 SSH 协议实现安全的文件上传、下载和远程目录管理 -->
-        <dependency>
-            <groupId>org.apache.sshd</groupId>
-            <artifactId>sshd-sftp</artifactId>
-            <version>${sshd.version}</version>
-        </dependency>
-
-        <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcprov-jdk18on</artifactId>
-            <version>${bouncycastle.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcpkix-jdk18on</artifactId>
-            <version>${bouncycastle.version}</version>
-        </dependency>
-        
-        <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
-        <dependency>
-            <groupId>com.google.code.gson</groupId>
-            <artifactId>gson</artifactId>
-            <version>${gson.version}</version>
-        </dependency>
-
-        <!-- JNA：Java Native Access，用于调用 macOS 原生 API (如标题栏适配) -->
-        <dependency>
-            <groupId>net.java.dev.jna</groupId>
-            <artifactId>jna</artifactId>
-            <version>${jna.version}</version>
-        </dependency>
-
-        <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->
-        <dependency>
-            <groupId>ch.qos.logback</groupId>
-            <artifactId>logback-classic</artifactId>
-            <version>${logback.version}</version>
-        </dependency>
-
-        <!-- PF4J 轻量级插件引擎，提供主题、图标、语言等扩展点 -->
-        <dependency>
-            <groupId>org.pf4j</groupId>
-            <artifactId>pf4j</artifactId>
-            <version>${pf4j.version}</version>
-        </dependency>
-
-        <!-- Google Guice 轻量级依赖注入 (IoC 容器) -->
-        <dependency>
-            <groupId>com.google.inject</groupId>
-            <artifactId>guice</artifactId>
-            <version>${guice.version}</version>
-        </dependency>
-
-
-
-        <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-api</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-
-        <!-- JUnit 5 测试引擎，用于在构建或 IDE 环境中执行编写好的测试用例 -->
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
-                <configuration>
-                    <source>21</source>
-                    <target>21</target>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.5.2</version>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
-                        <configuration>
-                            <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.jgl.fxshell.Launcher</mainClass>
-                                </transformer>
-                                <!-- Required for merging SPIs (Service Provider Interfaces) used by Jackson/SSHD -->
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-                            </transformers>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <shadedArtifactAttached>true</shadedArtifactAttached>
-                            <shadedClassifierName>fat</shadedClassifierName>
-                            <!--
-                                BouncyCastle 是签名 JAR，shade 合并会破坏签名导致
-                                JCE 无法认证 Provider (NoSuchProviderException: JCE cannot authenticate the provider BC)
-                                BC JAR 在打包脚本中作为独立签名 JAR 单独复制到 jpackage-input 目录
-                                注意：<excludes> 标签对多版本JAR(MR-JAR)无效，必须用 <filter> 排除全部文件
-                            -->
-                            <filters>
-                                <filter>
-                                    <artifact>org.bouncycastle:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>META-INF/MANIFEST.MF</exclude>
-                                    </excludes>
-                                </filter>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <!--
-                                        排除各类冲突的元数据文件，避免打包 Fat JAR 时引发 warnings
-                                        - *.SF, *.DSA, *.RSA: 排除签名文件，防止运行打包后的 JAR 时抛出 SecurityException
-                                        - module-info.class: 解决 Java 9+ 模块系统冲突
-                                        - LICENSE, NOTICE, MANIFEST.MF: 忽略第三方库自带的声明和清单，使用统一的设定
-                                        - substrate/config/**: 解决不同平台 JavaFX 依赖中底层反射配置的重叠警告
-                                    -->
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>module-info.class</exclude>
-                                        <exclude>META-INF/versions/**/module-info.class</exclude>
-                                        <exclude>META-INF/DEPENDENCIES</exclude>
-                                        <exclude>META-INF/LICENSE</exclude>
-                                        <exclude>META-INF/LICENSE.txt</exclude>
-                                        <exclude>META-INF/NOTICE</exclude>
-                                        <exclude>META-INF/NOTICE.txt</exclude>
-                                        <exclude>META-INF/MANIFEST.MF</exclude>
-                                        <exclude>META-INF/substrate/config/**</exclude>
-                                        <exclude>META-INF/versions/**/OSGI-INF/MANIFEST.MF</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
-</project>
+<?xml version="1.0" encoding="UTF-8"?><project xmlns="http://maven.apache.org/POM/4.0.0"         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">    <modelVersion>4.0.0</modelVersion>    <groupId>com.jgl</groupId>    <artifactId>BoviniShell</artifactId>    <version>1.0.0</version>    <name>BoviniShell</name>    <properties>        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>        <!-- ==================== 版本统一管理 ==================== -->        <jediterm.version>3.73</jediterm.version>        <sshd.version>2.14.0</sshd.version>        <bouncycastle.version>1.84</bouncycastle.version>        <snakeyaml.version>2.2</snakeyaml.version>        <gson.version>2.10.1</gson.version>        <jna.version>5.14.0</jna.version>        <logback.version>1.5.32</logback.version>        <pf4j.version>3.15.0</pf4j.version>        <guice.version>7.0.0</guice.version>        <junit.version>5.12.1</junit.version>    </properties>    <repositories>        <repository>            <id>aliyunmaven</id>            <name>aliyun</name>            <url>https://maven.aliyun.com/repository/public</url>        </repository>        <repository>            <id>intellij-dependencies</id>            <url>https://packages.jetbrains.team/maven/p/ij/intellij-dependencies</url>        </repository>    </repositories>    <dependencies>        <!-- JetBrains JediTerm 核心和 UI 渲染引擎 (工业级终端模拟器) -->        <dependency>            <groupId>org.jetbrains.jediterm</groupId>            <artifactId>jediterm-core</artifactId>            <version>${jediterm.version}</version>        </dependency>        <dependency>            <groupId>org.jetbrains.jediterm</groupId>            <artifactId>jediterm-ui</artifactId>            <version>${jediterm.version}</version>        </dependency>        <!-- FlatLaf - 现代跨平台 Swing Look & Feel -->        <dependency>            <groupId>com.formdev</groupId>            <artifactId>flatlaf</artifactId>            <version>3.7.1</version>        </dependency>        <!--    完美解析 .svg 代码，保证在任意高分屏（Retina屏幕）或者你随意缩放窗口时，图标永远清晰锐利    -->        <dependency>            <groupId>com.formdev</groupId>            <artifactId>flatlaf-extras</artifactId>            <version>3.7.1</version>        </dependency>        <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->                <dependency>            <groupId>org.apache.sshd</groupId>            <artifactId>sshd-common</artifactId>            <version>${sshd.version}</version>        </dependency>        <dependency>            <groupId>org.apache.sshd</groupId>            <artifactId>sshd-core</artifactId>            <version>${sshd.version}</version>        </dependency>                <!-- Apache MINA SSHD 的 SFTP 模块，用于基于 SSH 协议实现安全的文件上传、下载和远程目录管理 -->        <dependency>            <groupId>org.apache.sshd</groupId>            <artifactId>sshd-sftp</artifactId>            <version>${sshd.version}</version>        </dependency>        <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->        <dependency>            <groupId>org.bouncycastle</groupId>            <artifactId>bcprov-jdk18on</artifactId>            <version>${bouncycastle.version}</version>        </dependency>        <dependency>            <groupId>org.bouncycastle</groupId>            <artifactId>bcpkix-jdk18on</artifactId>            <version>${bouncycastle.version}</version>        </dependency>                <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->        <dependency>            <groupId>com.google.code.gson</groupId>            <artifactId>gson</artifactId>            <version>${gson.version}</version>        </dependency>        <!-- JNA：Java Native Access，用于调用 macOS 原生 API (如标题栏适配) -->        <dependency>            <groupId>net.java.dev.jna</groupId>            <artifactId>jna</artifactId>            <version>${jna.version}</version>        </dependency>        <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->        <dependency>            <groupId>ch.qos.logback</groupId>            <artifactId>logback-classic</artifactId>            <version>${logback.version}</version>        </dependency>        <!-- PF4J 轻量级插件引擎，提供主题、图标、语言等扩展点 -->        <dependency>            <groupId>org.pf4j</groupId>            <artifactId>pf4j</artifactId>            <version>${pf4j.version}</version>        </dependency>        <!-- Google Guice 轻量级依赖注入 (IoC 容器) -->        <dependency>            <groupId>com.google.inject</groupId>            <artifactId>guice</artifactId>            <version>${guice.version}</version>        </dependency>        <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->        <dependency>            <groupId>org.junit.jupiter</groupId>            <artifactId>junit-jupiter-api</artifactId>            <version>${junit.version}</version>            <scope>test</scope>        </dependency>        <!-- JUnit 5 测试引擎，用于在构建或 IDE 环境中执行编写好的测试用例 -->        <dependency>            <groupId>org.junit.jupiter</groupId>            <artifactId>junit-jupiter-engine</artifactId>            <version>${junit.version}</version>            <scope>test</scope>        </dependency>    </dependencies>    <build>        <plugins>            <plugin>                <groupId>org.apache.maven.plugins</groupId>                <artifactId>maven-compiler-plugin</artifactId>                <version>3.13.0</version>                <configuration>                    <source>21</source>                    <target>21</target>                </configuration>            </plugin>            <plugin>                <groupId>org.apache.maven.plugins</groupId>                <artifactId>maven-shade-plugin</artifactId>                <version>3.5.2</version>                <executions>                    <execution>                        <phase>package</phase>                        <goals>                            <goal>shade</goal>                        </goals>                        <configuration>                            <transformers>                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">                                    <mainClass>com.jgl.bovinishell.BoviniShellLauncher</mainClass>                                </transformer>                                <!-- Required for merging SPIs (Service Provider Interfaces) used by Jackson/SSHD -->                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>                            </transformers>                            <createDependencyReducedPom>false</createDependencyReducedPom>                            <shadedArtifactAttached>true</shadedArtifactAttached>                            <shadedClassifierName>fat</shadedClassifierName>                            <!--                                BouncyCastle 是签名 JAR，shade 合并会破坏签名导致                                JCE 无法认证 Provider (NoSuchProviderException: JCE cannot authenticate the provider BC)                                BC JAR 在打包脚本中作为独立签名 JAR 单独复制到 jpackage-input 目录                                注意：<excludes> 标签对多版本JAR(MR-JAR)无效，必须用 <filter> 排除全部文件                            -->                            <filters>                                <filter>                                    <artifact>org.bouncycastle:*</artifact>                                    <excludes>                                        <exclude>META-INF/*.SF</exclude>                                        <exclude>META-INF/*.DSA</exclude>                                        <exclude>META-INF/*.RSA</exclude>                                        <exclude>META-INF/MANIFEST.MF</exclude>                                    </excludes>                                </filter>                                <filter>                                    <artifact>*:*</artifact>                                    <!--                                        排除各类冲突的元数据文件，避免打包 Fat JAR 时引发 warnings                                        - *.SF, *.DSA, *.RSA: 排除签名文件，防止运行打包后的 JAR 时抛出 SecurityException                                        - module-info.class: 解决 Java 9+ 模块系统冲突                                        - LICENSE, NOTICE, MANIFEST.MF: 忽略第三方库自带的声明和清单，使用统一的设定                                        - substrate/config/**: 解决不同平台 JavaFX 依赖中底层反射配置的重叠警告                                    -->                                    <excludes>                                        <exclude>META-INF/*.SF</exclude>                                        <exclude>META-INF/*.DSA</exclude>                                        <exclude>META-INF/*.RSA</exclude>                                        <exclude>module-info.class</exclude>                                        <exclude>META-INF/versions/**/module-info.class</exclude>                                        <exclude>META-INF/DEPENDENCIES</exclude>                                        <exclude>META-INF/LICENSE</exclude>                                        <exclude>META-INF/LICENSE.txt</exclude>                                        <exclude>META-INF/NOTICE</exclude>                                        <exclude>META-INF/NOTICE.txt</exclude>                                        <exclude>META-INF/MANIFEST.MF</exclude>                                        <exclude>META-INF/substrate/config/**</exclude>                                        <exclude>META-INF/versions/**/OSGI-INF/MANIFEST.MF</exclude>                                    </excludes>                                </filter>                            </filters>                        </configuration>                    </execution>                </executions>            </plugin>        </plugins>    </build></project>
