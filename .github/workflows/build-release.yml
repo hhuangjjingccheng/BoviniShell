@@ -1,115 +1,115 @@
-name: Build Native Apps (macOS & Windows)
-
-on:
-  push:
-    tags: [ "v*" ]
-  workflow_dispatch: # 允许在 Actions 页面手动触发构建
-
-jobs:
-  build:
-    name: Build on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-
-    steps:
-    - name: Checkout Code
-      uses: actions/checkout@v4
-
-    - name: Set up Java 21
-      uses: actions/setup-java@v4
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-        cache: 'maven'
-
-    - name: Build with Maven and collect dependencies
-      run: |
-        ./mvnw clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests
-      shell: bash
-
-    - name: Prepare jpackage input (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        cp target/BoviniShell-1.0.0.jar target/jpackage-input/
-      shell: bash
-
-    - name: Prepare jpackage input (Windows)
-      if: runner.os == 'Windows'
-      run: |
-        Copy-Item target/BoviniShell-1.0.0.jar -Destination target/jpackage-input/
-      shell: pwsh
-
-    - name: Run jpackage (macOS - dmg)
-      if: runner.os == 'macOS'
-      run: |
-        mkdir -p target/pkg
-        jpackage \
-          --type dmg \
-          --dest target/pkg \
-          --input target/jpackage-input \
-          --name "BoviniShell" \
-          --main-jar BoviniShell-1.0.0.jar \
-          --main-class com.jgl.bovinishell.Launcher \
-          --icon src/main/resources/icon/app/bovinishell.icns \
-          --add-modules ALL-MODULE-PATH \
-          --mac-package-name "BoviniShell" \
-          --app-version 1.0.0 \
-          --vendor "JGL"
-      shell: bash
-
-    - name: Run jpackage (Windows - exe)
-      if: runner.os == 'Windows'
-      run: |
-        New-Item -ItemType Directory -Force -Path target/pkg
-        $IconArg = ""
-        if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
-            $IconArg = "--icon src/main/resources/icon/app/bovinishell.ico"
-        }
-        
-        $JPackageArgs = @(
-          "--type", "exe",
-          "--dest", "target/pkg",
-          "--input", "target/jpackage-input",
-          "--name", "BoviniShell",
-          "--main-jar", "BoviniShell-1.0.0.jar",
-          "--main-class", "com.jgl.bovinishell.Launcher",
-          "--add-modules", "ALL-MODULE-PATH",
-          "--win-shortcut",
-          "--win-menu",
-          "--win-dir-chooser",
-          "--app-version", "1.0.0",
-          "--vendor", "JGL",
-          "--description", "BoviniShell - SSH/SFTP Terminal Client"
-        )
-        if ($IconArg -ne "") {
-            $JPackageArgs += "--icon"
-            $JPackageArgs += "src/main/resources/icon/app/bovinishell.ico"
-        }
-        & jpackage @JPackageArgs
-      shell: pwsh
-
-    - name: Upload to GitHub Release (macOS)
-      if: runner.os == 'macOS'
-      uses: softprops/action-gh-release@v2
-      with:
-        tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
-        name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
-        files: target/pkg/*.dmg
-        prerelease: ${{ github.ref_type != 'tag' }}
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Upload to GitHub Release (Windows)
-      if: runner.os == 'Windows'
-      uses: softprops/action-gh-release@v2
-      with:
-        tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
-        name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
-        files: target/pkg/*.exe
-        prerelease: ${{ github.ref_type != 'tag' }}
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+name: Build Native Apps (macOS & Windows)
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch: # 允许在 Actions 页面手动触发构建
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up Java 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: 'maven'
+
+    - name: Build with Maven and collect dependencies
+      run: |
+        ./mvnw clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests
+      shell: bash
+
+    - name: Prepare jpackage input (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        cp target/BoviniShell-1.0.0.jar target/jpackage-input/
+      shell: bash
+
+    - name: Prepare jpackage input (Windows)
+      if: runner.os == 'Windows'
+      run: |
+        Copy-Item target/BoviniShell-1.0.0.jar -Destination target/jpackage-input/
+      shell: pwsh
+
+    - name: Run jpackage (macOS - dmg)
+      if: runner.os == 'macOS'
+      run: |
+        mkdir -p target/pkg
+        jpackage \
+          --type dmg \
+          --dest target/pkg \
+          --input target/jpackage-input \
+          --name "BoviniShell" \
+          --main-jar BoviniShell-1.0.0.jar \
+          --main-class com.jgl.bovinishell.BoviniShellLauncher \
+          --icon src/main/resources/icon/app/bovinishell.icns \
+          --add-modules ALL-MODULE-PATH \
+          --mac-package-name "BoviniShell" \
+          --app-version 1.0.0 \
+          --vendor "JGL"
+      shell: bash
+
+    - name: Run jpackage (Windows - exe)
+      if: runner.os == 'Windows'
+      run: |
+        New-Item -ItemType Directory -Force -Path target/pkg
+        $IconArg = ""
+        if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
+            $IconArg = "--icon src/main/resources/icon/app/bovinishell.ico"
+        }
+        
+        $JPackageArgs = @(
+          "--type", "exe",
+          "--dest", "target/pkg",
+          "--input", "target/jpackage-input",
+          "--name", "BoviniShell",
+          "--main-jar", "BoviniShell-1.0.0.jar",
+          "--main-class", "com.jgl.bovinishell.BoviniShellLauncher",
+          "--add-modules", "ALL-MODULE-PATH",
+          "--win-shortcut",
+          "--win-menu",
+          "--win-dir-chooser",
+          "--app-version", "1.0.0",
+          "--vendor", "JGL",
+          "--description", "BoviniShell - SSH/SFTP Terminal Client"
+        )
+        if ($IconArg -ne "") {
+            $JPackageArgs += "--icon"
+            $JPackageArgs += "src/main/resources/icon/app/bovinishell.ico"
+        }
+        & jpackage @JPackageArgs
+      shell: pwsh
+
+    - name: Upload to GitHub Release (macOS)
+      if: runner.os == 'macOS'
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
+        name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
+        files: target/pkg/*.dmg
+        prerelease: ${{ github.ref_type != 'tag' }}
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Upload to GitHub Release (Windows)
+      if: runner.os == 'Windows'
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
+        name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
+        files: target/pkg/*.exe
+        prerelease: ${{ github.ref_type != 'tag' }}
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
