@@ -4,14 +4,11 @@ import com.formdev.flatlaf.FlatLaf;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
-import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.ui.MacThemeHelper;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
-import com.jgl.bovinishell.ui.theme.ThemeExtensionPoint;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.List;
 
 /**
  * 主题工具类，用于统一应用 FlatLaf 主题。
@@ -90,13 +87,6 @@ public class ThemeUtils {
         }
         // 通知所有终端组件更新主题
         SwingTerminalPanel.updateAllThemes();
-        // 通知插件主题扩展
-        if (AppContext.getPluginManager() != null) {
-            List<ThemeExtensionPoint> themePlugins = AppContext.getPluginManager().getExtensions(ThemeExtensionPoint.class);
-            for (ThemeExtensionPoint tp : themePlugins) {
-                // 插件主题扩展可以在这里处理
-            }
-        }
     }
 
     /**

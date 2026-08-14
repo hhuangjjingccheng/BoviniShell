@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 /**
  * 终端模块的核心状态模型（Swing版本）。
@@ -97,7 +98,7 @@ public class TerminalModel {
         return null;
     }
 
-    public TerminalTab getTabByPanel(com.jgl.bovinishell.ui.SwingTerminalPanel panel) {
+    public TerminalTab getTabByPanel(SwingTerminalPanel panel) {
         for (List<TerminalTab> tabs : folderTabsMap.values()) {
             for (TerminalTab tab : tabs) {
                 if (tab.getTerminalPanel() == panel) {

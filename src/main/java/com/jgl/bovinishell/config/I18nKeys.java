@@ -2,17 +2,14 @@ package com.jgl.bovinishell.config;
 
 /**
  * 基于 messages.properties 自动生成的多语言键值常量。
- * <p>
  * 请勿直接手动编辑此文件。如有新增词条，请运行 sh/generate_i18n_keys.sh 重新生成。
  */
-
 public interface I18nKeys {
     String BUTTON_ADVANCED_SETTINGS = "button.advanced.settings";
     String CMDEDITOR_ADD_COMMAND = "cmdeditor.add_command";
     String CMDEDITOR_ADD_COMMAND_TITLE = "cmdeditor.add_command_title";
     String CMDEDITOR_ADD_CR = "cmdeditor.add_cr";
     String CMDEDITOR_ALL_SESSIONS = "cmdeditor.all_sessions";
-    String CMDEDITOR_FOLDER_SESSIONS = "cmdeditor.folder_sessions";
     String CMDEDITOR_CLEAR_AFTER_SEND = "cmdeditor.clear_after_send";
     String CMDEDITOR_CURRENT_SESSION = "cmdeditor.current_session";
     String CMDEDITOR_DEFAULT_CATEGORY = "cmdeditor.default_category";
@@ -51,9 +48,14 @@ public interface I18nKeys {
     String CMD_DIALOG_PARAM5_VAL = "cmd.dialog.param5_val";
     String EXCEPTION_STACKTRACE_TITLE = "exception.stacktrace.title";
     String EXPLORER_MENU_CONNECT = "explorer.menu.connect";
-    String EXPLORER_MENU_CONNECT_ALL = "explorer.menu.connectAll";
+    String EXPLORER_MENU_CONNECTALL = "explorer.menu.connectAll";
     String EXPLORER_MENU_EDIT = "explorer.menu.edit";
     String EXPLORER_MENU_RENAME = "explorer.menu.rename";
+    String INDEX_BOTTOMBAR_HISTORY = "index.bottomBar.history";
+    String INDEX_BOTTOMBAR_OPTIONS = "index.bottomBar.options";
+    String INDEX_BOTTOMBAR_PLACEHOLDER = "index.bottomBar.placeholder";
+    String INDEX_BOTTOMBAR_RECONNECT = "index.bottomBar.reconnect";
+    String INDEX_BOTTOMBAR_SEARCH = "index.bottomBar.search";
     String INDEX_DIALOG_AUTH_PASSWORD = "index.dialog.auth.password";
     String INDEX_DIALOG_AUTH_PUBLIC_KEY = "index.dialog.auth.public_key";
     String INDEX_DIALOG_BTN_BROWSE = "index.dialog.btn.browse";
@@ -80,7 +82,14 @@ public interface I18nKeys {
     String INDEX_ERR_CHECK_NETWORK = "index.err.check_network";
     String INDEX_ERR_CONNECTION_FAILED = "index.err.connection_failed";
     String INDEX_FOLDER_DEFAULT = "index.folder.default";
+    String INDEX_HISTORY_CLEAR = "index.history.clear";
+    String INDEX_HISTORY_SEARCH = "index.history.search";
     String INDEX_MSG_SAVE_REQUESTED = "index.msg.save_requested";
+    String INDEX_SEARCH_CLOSE = "index.search.close";
+    String INDEX_SEARCH_MATCHCASE = "index.search.matchCase";
+    String INDEX_SEARCH_NEXT = "index.search.next";
+    String INDEX_SEARCH_PLACEHOLDER = "index.search.placeholder";
+    String INDEX_SEARCH_PREV = "index.search.prev";
     String INDEX_SETTINGS_BTN_LATER = "index.settings.btn.later";
     String INDEX_SETTINGS_BTN_RESTART_NOW = "index.settings.btn.restart_now";
     String INDEX_SETTINGS_BTN_SAVE = "index.settings.btn.save";
@@ -134,8 +143,8 @@ public interface I18nKeys {
     String KEYMANAGER_SEARCH = "keymanager.search";
     String KEYMANAGER_TITLE = "keymanager.title";
     String LANG_DIALOG_LABEL = "lang.dialog.label";
-    String LANG_DIALOG_THEME_LABEL = "lang.dialog.theme_label";
     String LANG_DIALOG_OK = "lang.dialog.ok";
+    String LANG_DIALOG_THEME_LABEL = "lang.dialog.theme_label";
     String LANG_DIALOG_TITLE = "lang.dialog.title";
     String LANG_DIALOG_WELCOME = "lang.dialog.welcome";
     String MAIN_OPTIMIZE_UI = "main.optimize_ui";
@@ -146,6 +155,11 @@ public interface I18nKeys {
     String MORE_MENU_UPDATE = "more.menu.update";
     String MORE_MENU_UPDATE_CHECK_CONTENT = "more.menu.update.check.content";
     String MORE_MENU_UPDATE_CHECK_TITLE = "more.menu.update.check.title";
+    String NOTIFICATION_ERROR = "notification.error";
+    String NOTIFICATION_INFO = "notification.info";
+    String NOTIFICATION_SSH_CONNECT_FAILED = "notification.ssh_connect_failed";
+    String NOTIFICATION_TERMINAL_CREATE_FAILED = "notification.terminal_create_failed";
+    String NOTIFICATION_WARNING = "notification.warning";
     String SEARCH_PROMPT = "search.prompt";
     String SEARCH_TEST = "search.test";
     String SEARCH_TEST2 = "search.test2";
@@ -167,7 +181,6 @@ public interface I18nKeys {
     String SETTINGS_PLUGINS_VERSION = "settings.plugins.version";
     String SETTINGS_SEARCH_PROMPT = "settings.search.prompt";
     String SETTINGS_THEMES_LIGHT = "settings.themes.light";
-    String SETTINGS_THEMES_DARK = "settings.themes.dark";
     String SETTINGS_THEMES_SELECT = "settings.themes.select";
     String SETTINGS_THEMES_SYNC_OS = "settings.themes.sync_os";
     String SETTINGS_TREE_APPEARANCE = "settings.tree.appearance";
@@ -264,3 +277,4 @@ public interface I18nKeys {
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_SELECT_KEY = "topbar.prompt.select_key";
 }
+

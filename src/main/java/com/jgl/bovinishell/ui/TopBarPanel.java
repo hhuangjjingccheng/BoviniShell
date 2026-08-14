@@ -18,6 +18,9 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.util.List;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.I18nKeys;
 
 /**
  * 顶栏组件 (TopBarPanel)
@@ -77,7 +80,7 @@ public class TopBarPanel extends JPanel {
         avatarBadge = new JLabel();
         avatarBadge.setOpaque(false);
         String display = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ?
-                I18nUtils.getString("index.folder.default") : currentFolder;
+                I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : currentFolder;
         String initial = display.length() >= 2
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
@@ -88,7 +91,7 @@ public class TopBarPanel extends JPanel {
         projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         projectDropdownBtn.setFocusable(false);
         projectDropdownBtn.addActionListener(e -> {
-            if (com.jgl.bovinishell.utils.PopupMenuUtils.shouldBlockPopupReopen(projectDropdownBtn)) {
+            if (PopupMenuUtils.shouldBlockPopupReopen(projectDropdownBtn)) {
                 return;
             }
             showProjectPopupMenu(projectDropdownBtn);
@@ -97,12 +100,13 @@ public class TopBarPanel extends JPanel {
         // 右侧：更多菜单按钮
         JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         rightBox.setOpaque(false);
-        moreBtn = new JButton("⋮");
+        moreBtn = new JButton();
+        moreBtn.setIcon(new FlatSVGIcon("icon/more-vertical.svg", 16, 16));
         moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         moreBtn.setToolTipText("更多");
         moreBtn.setFocusable(false);
         moreBtn.addActionListener(e -> {
-            if (com.jgl.bovinishell.utils.PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
+            if (PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
                 return;
             }
             showMorePopupMenu(moreBtn);
@@ -235,7 +239,7 @@ public class TopBarPanel extends JPanel {
     public void updateProjectDropdown(String folderName) {
         this.currentFolder = folderName;
         String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ?
-                I18nUtils.getString("index.folder.default") : folderName;
+                I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folderName;
         projectDropdownBtn.setText(display + " ∨");
         // 同步更新 Avatar 徽章首字母和颜色
         String initial = display.length() >= 2
@@ -296,7 +300,7 @@ public class TopBarPanel extends JPanel {
                 menu.add(buildFolderMenuItem(folder, config, menu, invoker));
             }
         }
-        com.jgl.bovinishell.utils.PopupMenuUtils.installToggleListener(menu, invoker);
+        PopupMenuUtils.installToggleListener(menu, invoker);
         menu.show(invoker, 0, invoker.getHeight() + 4);
     }
 
@@ -305,7 +309,7 @@ public class TopBarPanel extends JPanel {
      */
     private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, JComponent invoker) {
         String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
-                ? I18nUtils.getString("index.folder.default") : folder;
+                ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
         // 获取首字母或前两个字母
         String initial = displayName.length() >= 2
                 ? displayName.substring(0, 2).toUpperCase()
@@ -397,7 +401,7 @@ public class TopBarPanel extends JPanel {
         JMenuItem exitItem = new JMenuItem("🚪 退出");
         exitItem.addActionListener(e -> System.exit(0));
         menu.add(exitItem);
-        com.jgl.bovinishell.utils.PopupMenuUtils.installToggleListener(menu, invoker);
+        PopupMenuUtils.installToggleListener(menu, invoker);
         menu.show(invoker, 0, invoker.getHeight());
     }
 }

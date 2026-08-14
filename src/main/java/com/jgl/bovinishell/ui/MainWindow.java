@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
+import com.jgl.bovinishell.core.AppContext;
 
 public class MainWindow extends JFrame {
     private static final Logger log = LoggerFactory.getLogger(MainWindow.class);
@@ -54,7 +55,7 @@ public class MainWindow extends JFrame {
     public static void main(String[] args) {
         System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + java.io.File.separator + "logs");
         BCSecurityInitializer.init();
-        com.jgl.bovinishell.core.AppContext.init();
+        AppContext.init();
         SwingUtilities.invokeLater(() -> {
             try {
                 new MainWindow().setVisible(true);

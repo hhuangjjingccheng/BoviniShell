@@ -17,7 +17,6 @@
         <gson.version>2.10.1</gson.version>
         <jna.version>5.14.0</jna.version>
         <logback.version>1.5.32</logback.version>
-        <pf4j.version>3.15.0</pf4j.version>
         <guice.version>7.0.0</guice.version>
         <junit.version>5.12.1</junit.version>
     </properties>
@@ -101,12 +100,6 @@
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
             <version>${logback.version}</version>
-        </dependency>
-        <!-- PF4J 轻量级插件引擎，提供主题、图标、语言等扩展点 -->
-        <dependency>
-            <groupId>org.pf4j</groupId>
-            <artifactId>pf4j</artifactId>
-            <version>${pf4j.version}</version>
         </dependency>
         <!-- Google Guice 轻量级依赖注入 (IoC 容器) -->
         <dependency>

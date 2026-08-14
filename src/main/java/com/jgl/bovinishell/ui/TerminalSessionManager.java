@@ -18,6 +18,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.jgl.bovinishell.config.I18nKeys;
 
 /**
  * Swing 版本的终端会话管理器。
@@ -66,11 +67,11 @@ public class TerminalSessionManager {
         } catch (Exception e) {
             log.error("Failed to create terminal panel", e);
             NotificationItem item = new NotificationItem(
-                    I18nUtils.getString("notification.error"),
+                    I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
                     java.time.LocalDateTime.now().toString(),
                     NotificationItem.NotificationType.ERROR
             );
-            item.setSubtitle(I18nUtils.getString("notification.terminal_create_failed") + e.getMessage());
+            item.setSubtitle(I18nUtils.getString(I18nKeys.NOTIFICATION_TERMINAL_CREATE_FAILED) + e.getMessage());
             EventBusManager.post(new NewNotificationEvent(item));
             model.decrementSessionCount(config.getName());
             return;
@@ -135,8 +136,8 @@ public class TerminalSessionManager {
                     }
                     model.decrementSessionCount(config.getName());
                     NotificationItem item = new NotificationItem(
-                            I18nUtils.getString("notification.error"),
-                            I18nUtils.getString("notification.ssh_connect_failed") + e.getMessage(),
+                            I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
+                            I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + e.getMessage(),
                             java.time.LocalDateTime.now().toString(),
                             null, null,
                             NotificationItem.NotificationType.ERROR
@@ -152,8 +153,8 @@ public class TerminalSessionManager {
                 }
                 model.decrementSessionCount(config.getName());
                 NotificationItem item = new NotificationItem(
-                        I18nUtils.getString("notification.error"),
-                        I18nUtils.getString("notification.ssh_connect_failed") + ex.getMessage(),
+                        I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
+                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + ex.getMessage(),
                         java.time.LocalDateTime.now().toString(),
                         null, null,
                         NotificationItem.NotificationType.ERROR

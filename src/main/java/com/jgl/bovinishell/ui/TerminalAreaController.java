@@ -7,6 +7,7 @@ import com.jgl.bovinishell.core.event.*;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +18,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.config.I18nKeys;
 
 /**
  * Swing 版本的终端区域控制器。
@@ -131,23 +135,23 @@ public class TerminalAreaController {
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
         // 底部命令栏
         commandInputField.putClientProperty("JTextField.placeholderText", "命令输入（1、双击 Ctrl 输入 2、上下键切换）");
-        historyBtn.setText(I18nUtils.getString("index.bottomBar.history"));
-        optionsBtn.setText(I18nUtils.getString("index.bottomBar.options"));
-        reconnectBtn.setText(I18nUtils.getString("index.bottomBar.reconnect"));
-        searchBtn.setText(I18nUtils.getString("index.bottomBar.search"));
+        historyBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_HISTORY));
+        optionsBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_OPTIONS));
+        reconnectBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
+        searchBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_SEARCH));
         toggleBottomBarBtn.setText("▼");
         // 搜索覆盖层
         searchOverlay.setVisible(false);
-        searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString("index.search.placeholder"));
-        searchMatchCaseBtn.setText(I18nUtils.getString("index.search.matchCase"));
-        searchPrevBtn.setText(I18nUtils.getString("index.search.prev"));
-        searchNextBtn.setText(I18nUtils.getString("index.search.next"));
-        searchCloseBtn.setText(I18nUtils.getString("index.search.close"));
+        searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
+        searchMatchCaseBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_MATCHCASE));
+        searchPrevBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_PREV));
+        searchNextBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_NEXT));
+        searchCloseBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_CLOSE));
         // 历史覆盖层
         historyOverlay.setVisible(false);
         historyListView.setModel(new DefaultListModel<>());
-        clearHistoryBtn.setText(I18nUtils.getString("index.history.clear"));
-        historySearchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString("index.history.search"));
+        clearHistoryBtn.setText(I18nUtils.getString(I18nKeys.INDEX_HISTORY_CLEAR));
+        historySearchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_HISTORY_SEARCH));
         // 默认文件夹
         addDefaultFolder();
     }
@@ -224,11 +228,11 @@ public class TerminalAreaController {
                 }
             }
         };
-        JLabel descLabel = new JLabel(I18nUtils.getString("index.welcome.desc"));
+        JLabel descLabel = new JLabel(I18nUtils.getString(I18nKeys.INDEX_WELCOME_DESC));
         descLabel.setFont(descLabel.getFont().deriveFont(14f));
         descLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         descLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        JButton newSessionBtn = new JButton(I18nUtils.getString("index.dialog.title"));
+        JButton newSessionBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_TITLE));
         newSessionBtn.setPreferredSize(new Dimension(200, 40));
         newSessionBtn.addActionListener(e -> showNewSessionDialog());
         panel.add(descLabel);
@@ -239,7 +243,7 @@ public class TerminalAreaController {
     private void addDefaultFolder() {
         String defaultFolder = AppConstants.DEFAULT_FOLDER;
         JPanel folderPanel = createFolderPanel(defaultFolder);
-        folderTabbedPane.addTab(I18nUtils.getString("index.folder.default"), folderPanel);
+        folderTabbedPane.addTab(I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT), folderPanel);
         folderSessionLists.put(defaultFolder, (JList<String>) ((JScrollPane) ((BorderLayout) folderPanel.getLayout()).getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
     }
 
@@ -268,9 +272,15 @@ public class TerminalAreaController {
         panel.add(new JScrollPane(sessionList), BorderLayout.CENTER);
         // 底部按钮
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttonPanel.add(new JButton("+"));
-        buttonPanel.add(new JButton("🔍"));
-        buttonPanel.add(new JButton("⚙"));
+        JButton welcomeAddBtn = new JButton();
+        welcomeAddBtn.setIcon(new FlatSVGIcon("icon/add-rounded.svg", 16, 16));
+        buttonPanel.add(welcomeAddBtn);
+        JButton welcomeSearchBtn = new JButton();
+        welcomeSearchBtn.setIcon(new FlatSVGIcon("icon/search.svg", 16, 16));
+        buttonPanel.add(welcomeSearchBtn);
+        JButton welcomeSettingsBtn = new JButton();
+        welcomeSettingsBtn.setIcon(new FlatSVGIcon("icon/setting.svg", 16, 16));
+        buttonPanel.add(welcomeSettingsBtn);
         panel.add(buttonPanel, BorderLayout.SOUTH);
         return panel;
     }
@@ -542,7 +552,7 @@ public class TerminalAreaController {
     // --- 底部栏功能 ---
     private void toggleBottomBar() {
         // 触发命令编辑器的显示/隐藏，而不是隐藏输入框本身
-        com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.ToggleToolWindowEvent("CommandEditor"));
+        EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
     private void toggleSearchOverlay() {
@@ -567,11 +577,11 @@ public class TerminalAreaController {
     }
 
     private void toggleHistoryOverlay() {
-        if (com.jgl.bovinishell.utils.PopupMenuUtils.shouldBlockPopupReopen(historyBtn)) {
+        if (PopupMenuUtils.shouldBlockPopupReopen(historyBtn)) {
             return;
         }
         JPopupMenu popup = new JPopupMenu();
-        com.jgl.bovinishell.utils.PopupMenuUtils.installToggleListener(popup, historyBtn);
+        PopupMenuUtils.installToggleListener(popup, historyBtn);
         popup.setLayout(new BorderLayout());
         popup.setPreferredSize(new Dimension(500, 250));
         // 顶部列表
@@ -666,11 +676,11 @@ public class TerminalAreaController {
     }
 
     private void showTerminalOptions() {
-        if (com.jgl.bovinishell.utils.PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
+        if (PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
             return;
         }
         JPopupMenu popup = new JPopupMenu();
-        com.jgl.bovinishell.utils.PopupMenuUtils.installToggleListener(popup, optionsBtn);
+        PopupMenuUtils.installToggleListener(popup, optionsBtn);
         JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空", clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         popup.add(clearItem);

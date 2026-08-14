@@ -5,6 +5,8 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
@@ -16,6 +18,7 @@ import java.awt.*;
  */
 
 public class SettingsDialog extends JDialog {
+    private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
     private final JComboBox<String> themeComboBox;
     private final JComboBox<String> langComboBox;
     private final Window ownerWindow;
@@ -104,7 +107,7 @@ public class SettingsDialog extends JDialog {
             }
             SwingUtilities.updateComponentTreeUI(this);
         } catch (Exception ex) {
-            ex.printStackTrace();
+            log.warn("主题切换失败", ex);
         }
     }
 }

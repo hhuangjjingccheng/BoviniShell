@@ -14,6 +14,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import com.jgl.bovinishell.exception.BaseException;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 
 /**
  * SSH 密错管理对话框 - 完全对标截图
@@ -260,9 +264,9 @@ public class KeyManagerDialog extends JDialog {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(content), null);
                 JOptionPane.showMessageDialog(this, "公错已复制到剪贴板！", "成功", JOptionPane.INFORMATION_MESSAGE);
             } catch (IOException ex) {
-                com.jgl.bovinishell.exception.BaseException bex = new com.jgl.bovinishell.exception.ProgramException(
-                        com.jgl.bovinishell.exception.ErrorCode.PROGRAM_FILE_IO_ERROR, "读取失败: " + ex.getMessage(), ex);
-                com.jgl.bovinishell.ui.dialog.ExceptionDialog.showDialog(this, bex);
+                BaseException bex = new ProgramException(
+                        ErrorCode.PROGRAM_FILE_IO_ERROR, "读取失败: " + ex.getMessage(), ex);
+                ExceptionDialog.showDialog(this, bex);
             }
         } else {
             JOptionPane.showMessageDialog(this, "未找到对应公错文件（.pub）", "提示", JOptionPane.WARNING_MESSAGE);

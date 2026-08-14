@@ -10,6 +10,9 @@ import org.slf4j.LoggerFactory;
 import java.awt.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.exception.ServerException;
 
 @SuppressWarnings("deprecation")
 
@@ -74,7 +77,7 @@ public class SshTtyConnector implements TtyConnector {
                 channel.open();
                 isConnected = true;
             } catch (Exception e) {
-                throw new com.jgl.bovinishell.exception.ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "Failed to open shell channel", e);
+                throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "Failed to open shell channel", e);
             }
         }
     }
@@ -135,7 +138,7 @@ public class SshTtyConnector implements TtyConnector {
             if (c == '\r' || c == '\n') {
                 String cmd = commandBuf.toString().trim();
                 if (!cmd.isEmpty()) {
-                    com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.event.CommandExecutedEvent(cmd));
+                    EventBusManager.post(new CommandExecutedEvent(cmd));
                 }
                 commandBuf.setLength(0);
             } else if (c == '\b' || c == '\u007F') { // Backspace or Delete

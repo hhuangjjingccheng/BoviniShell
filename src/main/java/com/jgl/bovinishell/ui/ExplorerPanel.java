@@ -19,6 +19,9 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 
 /**
  * 左侧会话资源管理器 (ExplorerPanel)
@@ -48,7 +51,8 @@ public class ExplorerPanel extends RoundedCardPanel {
         titleLabel = new JLabel("会话 (Sessions)");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
-        JButton addBtn = new JButton("+");
+        JButton addBtn = new JButton();
+        addBtn.setIcon(new FlatSVGIcon("icon/add-rounded.svg", 16, 16));
         addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         addBtn.setToolTipText("新建会话");
         addBtn.setFocusable(false);
@@ -111,7 +115,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         // 更新标题栏为当前项目名
         String displayFolder = currentFolder;
         if (AppConstants.DEFAULT_FOLDER.equals(currentFolder)) {
-            displayFolder = com.jgl.bovinishell.utils.I18nUtils.getString("index.folder.default");
+            displayFolder = I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT);
             if (displayFolder == null || displayFolder.isEmpty() || displayFolder.equals("!index.folder.default!")) {
                 displayFolder = "默认";
             }

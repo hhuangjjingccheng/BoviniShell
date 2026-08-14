@@ -19,6 +19,5 @@ public class AppModule extends AbstractModule {
         bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
         // 绑定常量
         bindConstant().annotatedWith(com.google.inject.name.Names.named("app.data.dir")).to(AppConstants.APP_DATA_DIR);
-        bindConstant().annotatedWith(com.google.inject.name.Names.named("plugins.dir")).to(AppConstants.PLUGINS_DIR);
     }
 }

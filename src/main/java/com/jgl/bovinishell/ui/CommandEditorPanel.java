@@ -6,6 +6,9 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 
 import javax.swing.*;
 import java.awt.*;
+import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 
 /**
  * 底部命令编辑器面板 (CommandEditorPanel)
@@ -38,12 +41,13 @@ public class CommandEditorPanel extends RoundedCardPanel {
         JLabel titleLabel = new JLabel("命令编辑器");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         topPanel.add(titleLabel, BorderLayout.WEST);
-        JButton foldBtn = new JButton("—");
+        JButton foldBtn = new JButton();
+        foldBtn.setIcon(new FlatSVGIcon("icon/minus.svg", 16, 16));
         foldBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         foldBtn.setToolTipText("收起命令编辑器");
         foldBtn.setFocusable(false);
         foldBtn.setPreferredSize(new Dimension(20, 20));
-        foldBtn.addActionListener(e -> com.jgl.bovinishell.core.EventBusManager.post(new com.jgl.bovinishell.core.event.ToggleToolWindowEvent("CommandEditor")));
+        foldBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
         topPanel.add(foldBtn, BorderLayout.EAST);
         add(topPanel, BorderLayout.NORTH);
         // 中间：多行文本编辑器
@@ -100,9 +104,9 @@ public class CommandEditorPanel extends RoundedCardPanel {
         JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem("末尾添加回车符CR", appendCR);
         appendCRItem.addActionListener(e -> appendCR = appendCRItem.isSelected());
         optionsMenu.add(appendCRItem);
-        com.jgl.bovinishell.utils.PopupMenuUtils.installToggleListener(optionsMenu, optionsBtn);
+        PopupMenuUtils.installToggleListener(optionsMenu, optionsBtn);
         optionsBtn.addActionListener(e -> {
-            if (com.jgl.bovinishell.utils.PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
+            if (PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
                 return;
             }
             optionsMenu.show(optionsBtn, 0, -optionsMenu.getPreferredSize().height);

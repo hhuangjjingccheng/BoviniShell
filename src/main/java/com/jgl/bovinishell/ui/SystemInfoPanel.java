@@ -6,6 +6,10 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
+import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
+import com.jgl.bovinishell.ssh.SshService;
 
 /**
  * 右侧系统信息面板 (SystemInfoPanel)
@@ -37,7 +41,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
     private final JLabel dnVal = makeDetailLabel("0 B/s");
     private final JLabel statusDot = new JLabel("\u25CF");
     private final JLabel ipLabel = new JLabel(" — ");
-    private com.jgl.bovinishell.ssh.SshService currentSshService;
+    private SshService currentSshService;
     private java.util.concurrent.ScheduledExecutorService monitorScheduler;
     private java.util.concurrent.ScheduledFuture<?> monitorFuture;
 
@@ -46,8 +50,8 @@ public class SystemInfoPanel extends RoundedCardPanel {
         // removed setOpaque, setBackground, setBorder
         add(buildHeader(), BorderLayout.NORTH);
         add(buildContent(), BorderLayout.CENTER);
-        com.jgl.bovinishell.core.EventBusManager.subscribe(com.jgl.bovinishell.core.event.SessionSwitchedEvent.class, this::onSessionSwitched);
-        com.jgl.bovinishell.core.EventBusManager.subscribe(com.jgl.bovinishell.core.event.SshSessionStatusEvent.class, this::onSessionStatus);
+        EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
+        EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSessionStatus);
     }
 
     private static JProgressBar makeBar() {
@@ -72,7 +76,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         return l;
     }
 
-    public void onSessionSwitched(com.jgl.bovinishell.core.event.SessionSwitchedEvent event) {
+    public void onSessionSwitched(SessionSwitchedEvent event) {
         log.info("SystemInfoPanel.onSessionSwitched received: {}", event.getIp());
         if (event.getSshService() != null && event.getSshService().getSession() != null && !event.getSshService().getSession().isClosed()) {
             log.info("SystemInfoPanel starting monitoring for IP: {}", event.getIp());
@@ -85,13 +89,13 @@ public class SystemInfoPanel extends RoundedCardPanel {
         }
     }
 
-    public void onSessionStatus(com.jgl.bovinishell.core.event.SshSessionStatusEvent event) {
-        if (event.getSshService() == currentSshService && event.getStatus() == com.jgl.bovinishell.core.event.SshSessionStatusEvent.Status.DISCONNECTED) {
+    public void onSessionStatus(SshSessionStatusEvent event) {
+        if (event.getSshService() == currentSshService && event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
             stopMonitoring();
         }
     }
 
-    private void startMonitoring(com.jgl.bovinishell.ssh.SshService sshService) {
+    private void startMonitoring(SshService sshService) {
         if (this.currentSshService == sshService && monitorFuture != null && !monitorFuture.isCancelled()) {
             return; // Already monitoring this service
         }

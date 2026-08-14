@@ -12,6 +12,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import com.jgl.bovinishell.config.I18nKeys;
 
 public class ProjectTabBarPanel extends JPanel {
     private final MainWindow mainWindow;
@@ -42,7 +43,7 @@ public class ProjectTabBarPanel extends JPanel {
         for (String folder : openedFolders) {
             String title = folder;
             if (folder.equals(AppConstants.DEFAULT_FOLDER)) {
-                title = I18nUtils.getString("index.folder.default");
+                title = I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT);
             }
             if (folder.equals(currentFolder)) {
                 int selectedIndex = terminalTabbedPane.getSelectedIndex();

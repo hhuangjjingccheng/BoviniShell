@@ -8,6 +8,14 @@ import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.utils.BCSecurityInitializer;
 
 import java.io.File;
+import com.jgl.bovinishell.exception.BaseException;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.GlobalExceptionHandler;
+import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.ui.MainWindow;
+import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
+import javax.swing.SwingUtilities;
 
 /**
  * 程序的独立启动器类。
@@ -21,33 +29,32 @@ public class BoviniShellLauncher {
      */
     public static void main(String[] args) {
         // 注册全局未捕获异常处理器
-        Thread.setDefaultUncaughtExceptionHandler(new com.jgl.bovinishell.exception.GlobalExceptionHandler());
+        Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
         // 初始化 BouncyCastle 并绕过 JCE 签名验证（必须在任何 SSH/加密操作之前）
         BCSecurityInitializer.init();
-        // 初始化应用上下文（Guice 注入器、PF4J 插件管理器）
+        // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
         // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示
         EventBusManager.subscribe(NewNotificationEvent.class, event -> {
             NotificationItem item = event.getItem();
             if (item != null && item.getType() == NotificationItem.NotificationType.ERROR) {
-                com.jgl.bovinishell.exception.BaseException ex = new com.jgl.bovinishell.exception.ServerException(
-                        com.jgl.bovinishell.exception.ErrorCode.SERVER_TIMEOUT,
+                BaseException ex = new ServerException(
+                        ErrorCode.SERVER_TIMEOUT,
                         item.getTitle() + (item.getSubtitle() != null ? "\n" + item.getSubtitle() : "")
                 );
-                com.jgl.bovinishell.ui.dialog.ExceptionDialog.showDialog(null, ex);
+                ExceptionDialog.showDialog(null, ex);
             }
         });
         // 启动 Swing 应用程序（在 EDT 中）
-        javax.swing.SwingUtilities.invokeLater(() -> {
+        SwingUtilities.invokeLater(() -> {
             try {
-                new com.jgl.bovinishell.ui.MainWindow().setVisible(true);
+                new MainWindow().setVisible(true);
             } catch (Exception e) {
-                e.printStackTrace();
-                com.jgl.bovinishell.exception.BaseException ex = new com.jgl.bovinishell.exception.ProgramException(
-                        com.jgl.bovinishell.exception.ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "启动失败: " + e.getMessage(), e);
-                com.jgl.bovinishell.ui.dialog.ExceptionDialog.showDialog(null, ex);
+                BaseException ex = new ProgramException(
+                        ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "启动失败: " + e.getMessage(), e);
+                ExceptionDialog.showDialog(null, ex);
                 System.exit(1);
             }
         });
