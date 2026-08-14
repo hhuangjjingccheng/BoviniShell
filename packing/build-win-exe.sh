@@ -32,9 +32,6 @@ powershell.exe -Command "
     New-Item -ItemType Directory -Force -Path 'target\jpackage-input' | Out-Null
     Copy-Item 'target\BoviniShell-1.0.0-fat.jar' 'target\jpackage-input\'
 
-    # 复制 BouncyCastle 签名 JAR（shade 已从 Fat JAR 中排除，JCE 需要验证签名）
-    ./mvnw.cmd dependency:copy-dependencies '-DincludeArtifactIds=bcprov-jdk18on,bcpkix-jdk18on' -DoutputDirectory=target/jpackage-input -q
-
     jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name BoviniShell --main-jar BoviniShell-1.0.0-fat.jar --main-class com.jgl.bovinishell.BoviniShellLauncher --app-version 1.0.0 --vendor JGL --description 'BoviniShell - SSH/SFTP Terminal Client'
 
     if (-not (Test-Path 'target\pkg\BoviniShell\runtime\bin\jli.dll')) {

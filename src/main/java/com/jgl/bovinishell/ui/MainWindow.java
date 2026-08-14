@@ -9,7 +9,6 @@ import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
-import com.jgl.bovinishell.utils.BCSecurityInitializer;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,7 +53,6 @@ public class MainWindow extends JFrame {
 
     public static void main(String[] args) {
         System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + java.io.File.separator + "logs");
-        BCSecurityInitializer.init();
         AppContext.init();
         SwingUtilities.invokeLater(() -> {
             try {

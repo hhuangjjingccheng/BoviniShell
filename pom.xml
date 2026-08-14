@@ -12,7 +12,7 @@
         <!-- ==================== 版本统一管理 ==================== -->
         <jediterm.version>3.73</jediterm.version>
         <sshd.version>2.14.0</sshd.version>
-        <bouncycastle.version>1.84</bouncycastle.version>
+        <eddsa.version>0.3.0</eddsa.version>
         <snakeyaml.version>2.2</snakeyaml.version>
         <gson.version>2.10.1</gson.version>
         <jna.version>5.14.0</jna.version>
@@ -72,16 +72,13 @@
             <artifactId>sshd-sftp</artifactId>
             <version>${sshd.version}</version>
         </dependency>
-        <!-- BouncyCastle 加密库，Apache SSHD 依赖它来解析现代的密钥格式 (如 Ed25519, OpenSSH PEM 格式私钥) -->
+        <!-- EdDSA (Ed25519) 支持：Apache SSHD 的 Ed25519 密钥解析与签名依赖此轻量库（~50KB），
+             而非 JDK 内置实现（SSHD 不使用 JDK 的 Ed25519 引擎）。RSA 由 JDK 内置 SunRsaSign 提供。
+             以此替换原先笨重的 BouncyCastle（bcprov/bcpkix，共 ~5MB）。 -->
         <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcprov-jdk18on</artifactId>
-            <version>${bouncycastle.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcpkix-jdk18on</artifactId>
-            <version>${bouncycastle.version}</version>
+            <groupId>net.i2p.crypto</groupId>
+            <artifactId>eddsa</artifactId>
+            <version>${eddsa.version}</version>
         </dependency>
         <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
         <dependency>
@@ -156,22 +153,7 @@
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <shadedArtifactAttached>true</shadedArtifactAttached>
                             <shadedClassifierName>fat</shadedClassifierName>
-                            <!--
-                                BouncyCastle 是签名 JAR，shade 合并会破坏签名导致
-                                JCE 无法认证 Provider (NoSuchProviderException: JCE cannot authenticate the provider BC)
-                                BC JAR 在打包脚本中作为独立签名 JAR 单独复制到 jpackage-input 目录
-                                注意：<excludes> 标签对多版本JAR(MR-JAR)无效，必须用 <filter> 排除全部文件
-                            -->
                             <filters>
-                                <filter>
-                                    <artifact>org.bouncycastle:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>META-INF/MANIFEST.MF</exclude>
-                                    </excludes>
-                                </filter>
                                 <filter>
                                     <artifact>*:*</artifact>
                                     <!--

@@ -5,7 +5,6 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
-import com.jgl.bovinishell.utils.BCSecurityInitializer;
 
 import java.io.File;
 import com.jgl.bovinishell.exception.BaseException;
@@ -32,8 +31,9 @@ public class BoviniShellLauncher {
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
         System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
-        // 初始化 BouncyCastle 并绕过 JCE 签名验证（必须在任何 SSH/加密操作之前）
-        BCSecurityInitializer.init();
+        // 注册 Ed25519（EdDSA）支持：Apache SSHD 的 Ed25519 依赖 net.i2p.crypto:eddsa，
+        // 必须在任何 sshd 密钥写入/加载（含 SSH 连接时的主机密钥校验）之前完成注册。
+        com.jgl.bovinishell.keymanager.KeyManagerService.ensureEdDSASupport();
         // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
         // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示

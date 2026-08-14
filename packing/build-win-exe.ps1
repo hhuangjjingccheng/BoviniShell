@@ -52,13 +52,6 @@ if (Test-Path "target\jpackage-input") {
 }
 New-Item -ItemType Directory -Force -Path "target\jpackage-input" | Out-Null
 Copy-Item $fatJarPath "target\jpackage-input\"
-# 复制 BouncyCastle JAR 作为独立签名 JAR（shade 插件已将其从 Fat JAR 中排除）
-# JCE 验证 Provider 时需要完整的 JAR 签名，不能合入 Fat JAR
-Write-Host "  复制 BouncyCastle 签名 JAR..." -ForegroundColor Gray
-.\mvnw.cmd dependency:copy-dependencies "-DincludeArtifactIds=bcprov-jdk18on,bcpkix-jdk18on" -DoutputDirectory=target/jpackage-input -q
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "警告: 复制 BouncyCastle JAR 失败" -ForegroundColor Yellow
-}
 # 图标
 $iconPath = "src\main\resources\icon\app\bovinishell.ico"
 $iconArg = @()
