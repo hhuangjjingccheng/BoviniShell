@@ -42,7 +42,7 @@ CSS 文件**。本文档描述当前 Swing 实现，旧 JavaFX 架构描述已�
 2. **事件驱动与松耦合 (Event-Driven)**：自研 `EventBusManager`（`ThreadMode.MAIN` 走 Swing EDT，`BACKGROUND` 走发布线程）解耦
    UI、侧边栏、终端与后台服务，避免组件间强引用导致的内存泄漏。
 3. **单向分层依赖 (Clean Layered System)**：严格划分 UI 视图层 → 核心域层 → 基础设施通信层 → 插件微内核，禁止反向与循环依赖。
-4. **系统级沉浸体验 (Native Look & Feel)**：FlatLaf Mac Light / Dark 主题，结合 JNA 调用 macOS AppKit 同步系统外观，支持运行时无缝热重绘。
+4. **系统级沉浸体验 (Native Look & Feel)**：FlatLaf Mac Light / Dark 主题，依托 FlatLaf 内置的 macOS 原生支持（窗口标题栏外观由系统驱动，无需 JNA / BouncyCastle 等额外依赖），支持跟随系统浅色 / 深色。
 
 ---
 
@@ -54,7 +54,7 @@ CSS 文件**。本文档描述当前 Swing 实现，旧 JavaFX 架构描述已�
 - **会话分组与多标签**：文件夹（Folder）Tab 栏分组 + 终端标签页管理，连接状态实时同步。
 - **远程系统监控**：定期通过 SSH 执行 `scripts/fetch_system_info.sh` 采集 CPU / 内存 / 磁盘 / 负载 / 网络等指标。
 - **命令编辑器**：自定义快捷命令分类、搜索、一键发送至当前活动终端。
-- **双主题 + 原生外观**：浅色 / 深色主题，macOS 原生标题栏无缝同步，运行时热切换。
+- **双主题 + 原生外观**：浅色 / 深色主题，macOS 原生标题栏外观由系统驱动（跟随系统或按启动时配置固定），无需第三方原生桥接库。
 - **自研 SVG 图标微核**：Classpath / 插件双源加载，Retina 任意缩放始终清晰锐利。
 - **三类统一异常体系**：结构化异常 + 全局未捕获异常捕获与日志上报。
 - **本地 JSON 持久化**：会话、应用配置、通知历史全部落盘。
@@ -73,7 +73,6 @@ CSS 文件**。本文档描述当前 Swing 实现，旧 JavaFX 架构描述已�
 | **依赖注入 (IoC)**    | Google Guice                    | `7.0.0`            | `AppContext` / `AppModule`                 |
 | **插件微核框架**        | PF4J                            | `3.15.0`           | 动态插件加载与生命周期隔离                              |
 | **JSON 持久化**      | Google Gson                     | `2.10.1`           | 本地数据序列化 / 反序列化                             |
-| **原生桥接**          | JNA                             | `5.14.0`           | macOS 原生外观（MacThemeHelper）                 |
 | **YAML 解析**       | SnakeYAML                       | `2.2`              | 配置解析                                       |
 | **日志组件**          | SLF4J + Logback                 | `2.0.x` / `1.5.32` | 异步日志与文件回滚                                  |
 | **构建管理**          | Maven (mvnw) + shade + jpackage | `3.9+`             | Fat JAR + 原生安装包                            |
@@ -157,7 +156,7 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 | `model`               | 领域模型：`TerminalModel` / `TerminalTab`、`CommandEditorModel` / `CommandItem` / `CommandCategory`、`NotificationItem`、`PluginItem`                                                                                                                                                                                                                                                                                                                               |
 | `plugin`              | `MockPluginMarketService`（插件市场数据服务）                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `ssh`                 | SSH/SFTP 与终端核心：`SshService`（SSHD 封装：握手、认证、心跳、重连）、`SshTtyConnector`（JediTerm `TtyConnector` 桥接 PipedStream 与 Shell 通道）、`SftpService` / `SftpServiceImpl`、`SftpBrowserWidget`、`SftpFileItem`、`ModenaScrollBarUI`（仿 Mac 滚动条 UI）                                                                                                                                                                                                                                |
-| `ui`                  | 主界面与面板：`MainWindow`、`TopBarPanel`、`ExplorerPanel`、`ProjectTabBarPanel`、`SwingTerminalPanel`、`TerminalAreaController`、`TerminalSessionManager`、`SystemInfoPanel`、`CommandEditorPanel`、`NotificationPanel`、`StatusBarPanel`、`FarLeftBarPanel` / `FarRightBarPanel`、`SftpPanelWrapper`、`ToolWindow` / `ToolWindowManager` / `ToolWindowFactory` / `ToolWindowAnchor`、`MacThemeHelper`（JNA 原生桥接）、`AvatarIcon`                                                   |
+| `ui`                  | 主界面与面板：`MainWindow`、`TopBarPanel`、`ExplorerPanel`、`ProjectTabBarPanel`、`SwingTerminalPanel`、`TerminalAreaController`、`TerminalSessionManager`、`SystemInfoPanel`、`CommandEditorPanel`、`NotificationPanel`、`StatusBarPanel`、`FarLeftBarPanel` / `FarRightBarPanel`、`SftpPanelWrapper`、`ToolWindow` / `ToolWindowManager` / `ToolWindowFactory` / `ToolWindowAnchor`、`AvatarIcon`                                                   |
 | `ui.components`       | 通用 Swing 组件：`RoundedCardPanel` 等                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `ui.dialog`           | 对话框：`ExceptionDialog`、`SettingsDialog`、`NewSessionDialog`、`KeyManagerDialog`                                                                                                                                                                                                                                                                                                                                                                                |
 | `ui.icon`             | SVG 微核引擎：`SvgResourceLoader` / `CompositeSvgLoader` / `ClasspathSvgLoader` / `PluginSvgLoader` / `SvgParser` / `SvgPathData` / `SvgIconData` / `SwingSvgIconBuilder`；`IconExtensionPoint`                                                                                                                                                                                                                                                                   |
@@ -207,11 +206,14 @@ powershell -File packing/build-win-exe.ps1        # 或 Git Bash: bash packing/b
 - 抛出规范：本地/配置/IO 失败 → `ProgramException`；SSH/SFTP/网络失败 → `ServerException`；第三方未预期异常交由
   `GlobalExceptionHandler` 自动封装。
 
-### 7.4 主题与外观（Swing + FlatLaf + JNA）
+### 7.4 主题与外观（Swing + FlatLaf）
 
 - `ThemeUtils.initLookAndFeel()` 依据配置 / 系统选择 `FlatMacLightLaf` 或 `FlatMacDarkLaf`，启用原生窗口装饰，并覆盖部分
   `UIManager` 默认值（如 `Tree.selectionBackground`）。
-- macOS 通过 `MacThemeHelper`（JNA 反射调用 AppKit `setAppearance:`）同步系统深色 / 浅色，标题栏无需重启即与应用内部主题对齐。
+- macOS 原生外观由 FlatLaf 内置能力驱动：`BoviniShellLauncher.main()` 在 AWT/Swing 初始化之前通过
+  `System.setProperty("apple.awt.application.appearance", ...)` 设置窗口标题栏外观（跟随系统 `system`，或按启动时配置固定为
+  `NSAppearanceNameDarkAqua` / `NSAppearanceNameAqua`）。系统深色 / 浅色变化时标题栏自动切换，**无需 JNA**。`ThemeUtils.isSystemDarkMode()`
+  使用 JDK 原生桌面属性（`macosx.appearance`）检测系统外观，用于"跟随系统主题"时选择 FlatLaf 浅色 / 深色主题。
 - `ThemeUtils.switchThemeGlobal()` 运行时遍历所有 `Window` 执行 `SwingUtilities.updateComponentTreeUI()` 热重绘，并通知
   `SwingTerminalPanel.updateAllThemes()` 与插件主题扩展，实现双主题无缝切换。
 - 语义色板集中在 `AppConstants`：`COLOR_ACTIVE #4b89c9`、`COLOR_SUCCESS #5cb85c`、`COLOR_DANGER #FF0000`、

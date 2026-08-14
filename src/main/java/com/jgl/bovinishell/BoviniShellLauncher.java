@@ -1,6 +1,8 @@
 package com.jgl.bovinishell;
 
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
@@ -27,6 +29,22 @@ public class BoviniShellLauncher {
      * 执行 main 相关的操作逻辑。
      */
     public static void main(String[] args) {
+        // macOS 原生外观适配：必须在 AWT/Swing 初始化之前设置（详见 https://www.formdev.com/flatlaf/macos/）。
+        // FlatLaf 已内置 macOS 原生支持，窗口标题栏外观由系统驱动，无需 JNA / BouncyCastle 等额外依赖。
+        if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+            System.setProperty("apple.laf.useScreenMenuBar", "true");
+            System.setProperty("apple.awt.application.name", "BoviniShell");
+            // 标题栏外观：跟随系统 -> 浅色/深色自动切换；否则按启动时的主题配置固定为 dark/light。
+            AppConfig startupConfig = AppConfigManager.loadConfig();
+            String appearance;
+            if (startupConfig.isSyncOsTheme()) {
+                appearance = "system";
+            } else {
+                appearance = AppConstants.THEME_DARK.equalsIgnoreCase(startupConfig.getTheme())
+                        ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua";
+            }
+            System.setProperty("apple.awt.application.appearance", appearance);
+        }
         // 注册全局未捕获异常处理器
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
         // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径

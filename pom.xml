@@ -15,7 +15,6 @@
         <eddsa.version>0.3.0</eddsa.version>
         <snakeyaml.version>2.2</snakeyaml.version>
         <gson.version>2.10.1</gson.version>
-        <jna.version>5.14.0</jna.version>
         <logback.version>1.5.32</logback.version>
         <guice.version>7.0.0</guice.version>
         <junit.version>5.12.1</junit.version>
@@ -85,12 +84,6 @@
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>${gson.version}</version>
-        </dependency>
-        <!-- JNA：Java Native Access，用于调用 macOS 原生 API (如标题栏适配) -->
-        <dependency>
-            <groupId>net.java.dev.jna</groupId>
-            <artifactId>jna</artifactId>
-            <version>${jna.version}</version>
         </dependency>
         <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->
         <dependency>
