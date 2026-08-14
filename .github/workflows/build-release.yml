@@ -69,7 +69,7 @@ jobs:
           if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
               $IconArg = "--icon src/main/resources/icon/app/bovinishell.ico"
           }
-          
+
           $JPackageArgs = @(
             "--type", "exe",
             "--dest", "target/pkg",
