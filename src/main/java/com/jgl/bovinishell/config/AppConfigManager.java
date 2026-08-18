@@ -1,13 +1,9 @@
 package com.jgl.bovinishell.config;
 
-import java.io.File;
-
 /**
  * 应用配置管理器，负责加载和保存应用程序的配置状态。
  */
 public class AppConfigManager {
-    // 最终的配置文件绝对路径
-    public static final String CONFIG_FILE = AppConstants.APP_DATA_DIR + File.separator + "app_config.json";
 
     /**
      * 加载应用配置

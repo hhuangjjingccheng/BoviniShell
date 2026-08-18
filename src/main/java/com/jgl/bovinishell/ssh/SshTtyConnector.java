@@ -35,7 +35,6 @@ public class SshTtyConnector implements TtyConnector {
     private InputStreamReader reader;
     private OutputStream writer;
     private volatile boolean isConnected = false;
-    private Dimension pendingTermSize;
 
     public SshTtyConnector(SessionConfig config, SshService sshService) {
         this.sshService = sshService;
@@ -174,7 +173,6 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public void resize(Dimension termSize, Dimension pixelSize) {
-        pendingTermSize = termSize;
         if (channel != null && termSize != null && isConnected) {
             try {
                 channel.sendWindowChange(termSize.width, termSize.height);

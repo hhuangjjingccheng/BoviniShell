@@ -75,7 +75,6 @@ public class TerminalAreaController {
     // 底部栏显示状态
     private boolean bottomBarVisible = true;
     private boolean searchOverlayVisible = false;
-    private boolean historyOverlayVisible = false;
     private int historyIndex = -1;
     private boolean clearAfterSend = true;
     private MainWindow mainWindow;

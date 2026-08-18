@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class ToolWindowManager {
-    private final MainWindow mainWindow;
     private final JSplitPane mainSplit;
     private final JSplitPane horizSplit;
     private final JSplitPane verticalSplit;
@@ -23,10 +22,8 @@ public class ToolWindowManager {
     private String activeRightWindow = null;
     private String activeBottomWindow = null;
 
-    public ToolWindowManager(MainWindow mainWindow,
-                             JSplitPane mainSplit, JSplitPane horizSplit, JSplitPane verticalSplit,
+    public ToolWindowManager(JSplitPane mainSplit, JSplitPane horizSplit, JSplitPane verticalSplit,
                              JPanel leftAnchor, JPanel rightAnchor, JPanel bottomAnchor) {
-        this.mainWindow = mainWindow;
         this.mainSplit = mainSplit;
         this.horizSplit = horizSplit;
         this.verticalSplit = verticalSplit;

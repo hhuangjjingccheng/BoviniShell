@@ -189,7 +189,7 @@ public class MainWindow extends JFrame {
     }
 
     private void initToolWindows() {
-        toolWindowManager = new ToolWindowManager(this, mainSplit, horizSplit, verticalSplit,
+        toolWindowManager = new ToolWindowManager(mainSplit, horizSplit, verticalSplit,
                 leftAnchor, rightAnchor, bottomAnchor);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
         toolWindowManager.registerToolWindow("Sftp", "left", sftpPanelWrapper);
