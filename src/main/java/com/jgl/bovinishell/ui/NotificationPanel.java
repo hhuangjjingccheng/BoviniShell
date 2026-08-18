@@ -59,19 +59,23 @@ public class NotificationPanel extends RoundedCardPanel {
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         header.add(titleLabel, BorderLayout.WEST);
 
-        JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel headerRight = new JPanel();
+        headerRight.setLayout(new BoxLayout(headerRight, BoxLayout.X_AXIS));
         headerRight.setOpaque(false);
 
         timelineLabel = new JLabel("时间轴");
         timelineLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         timelineLabel.setFont(timelineLabel.getFont().deriveFont(11f));
+        timelineLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
         headerRight.add(timelineLabel);
+        headerRight.add(Box.createHorizontalStrut(8));
 
         clearBtn = new JButton("清除所有");
         clearBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         clearBtn.setFocusable(false);
         clearBtn.setFont(clearBtn.getFont().deriveFont(Font.BOLD, 11f));
         clearBtn.setForeground(ThemeUtils.getInfoColor());
+        clearBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
         headerRight.add(clearBtn);
 
         header.add(headerRight, BorderLayout.EAST);

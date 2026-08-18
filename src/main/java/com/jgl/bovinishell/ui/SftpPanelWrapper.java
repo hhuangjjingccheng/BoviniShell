@@ -31,22 +31,28 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         JLabel titleLabel = new JLabel("SFTP");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        JPanel btnPanel = new JPanel();
+        btnPanel.setLayout(new BoxLayout(btnPanel, BoxLayout.X_AXIS));
         btnPanel.setOpaque(false);
         JButton refreshBtn = createHeaderBtn("refresh.svg", "刷新");
+        refreshBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
         refreshBtn.addActionListener(e -> {
             if (currentWidget != null) currentWidget.refresh();
         });
         JButton uploadBtn = createHeaderBtn("upload.svg", "上传");
+        uploadBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
         uploadBtn.addActionListener(e -> {
             if (currentWidget != null) currentWidget.upload();
         });
         JButton downloadBtn = createHeaderBtn("download.svg", "下载");
+        downloadBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
         downloadBtn.addActionListener(e -> {
             if (currentWidget != null) currentWidget.download();
         });
         btnPanel.add(refreshBtn);
+        btnPanel.add(Box.createHorizontalStrut(4));
         btnPanel.add(uploadBtn);
+        btnPanel.add(Box.createHorizontalStrut(4));
         btnPanel.add(downloadBtn);
         headerPanel.add(btnPanel, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);

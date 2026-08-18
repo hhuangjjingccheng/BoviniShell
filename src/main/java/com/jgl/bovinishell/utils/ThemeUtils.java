@@ -129,7 +129,7 @@ public class ThemeUtils {
         UIManager.put("TabbedPane.focusColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.showTabSeparators", false);
         UIManager.put("TabbedPane.tabHeight", getHeaderHeight());
-        UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 4, 0, 4));
+        UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0));
         UIManager.put("TabbedPane.tabInsets", new Insets(0, 8, 0, 8));
         UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0));
         UIManager.put("TabbedPane.underlineColor", getHeaderSeparatorColor());

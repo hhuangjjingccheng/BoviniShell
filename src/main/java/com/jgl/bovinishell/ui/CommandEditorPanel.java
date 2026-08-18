@@ -56,7 +56,6 @@ public class CommandEditorPanel extends RoundedCardPanel {
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(0, 160));
         setMinimumSize(new Dimension(0, 100));
-        setBorder(new EmptyBorder(4, 0, 4, 0));
 
         // 1. 顶栏：标题 + 折叠按钮
         JPanel topPanel = new JPanel(new BorderLayout());

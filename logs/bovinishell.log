@@ -4441,3 +4441,37 @@ Caused by: org.apache.sshd.common.SshException: Channel is being closed
 2026-08-18 17:27:22.362 [bovini-scheduler-5] WARN  c.j.b.core.monitor.SystemMonitorTask - IOException occurred while executing remote monitor command: SSH Session is not active.
 2026-08-18 17:27:25.362 [bovini-scheduler-5] WARN  c.j.b.core.monitor.SystemMonitorTask - IOException occurred while executing remote monitor command: SSH Session is not active.
 2026-08-18 17:27:28.362 [bovini-scheduler-5] WARN  c.j.b.core.monitor.SystemMonitorTask - IOException occurred while executing remote monitor command: SSH Session is not active.
+2026-08-18 20:41:49.985 [bovini-io-1] ERROR com.jgl.bovinishell.ssh.SshService - 认证失败 (Authentication Failed): 请检查用户名、密码或私钥是否正确。
+2026-08-18 20:41:49.987 [bovini-io-1] ERROR c.j.b.ui.TerminalSessionManager - SSH connection failed for 8.209.62.165
+com.jgl.bovinishell.exception.ServerException: SSH authentication failed. Check credentials.
+	at com.jgl.bovinishell.ssh.SshService.connect(SshService.java:84)
+	at com.jgl.bovinishell.ui.TerminalSessionManager.lambda$openSshTerminalTab$3(TerminalSessionManager.java:99)
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run$$$capture(CompletableFuture.java:1768)
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: org.apache.sshd.common.SshException: Session is being closed
+	at org.apache.sshd.common.future.AbstractSshFuture.verifyResult(AbstractSshFuture.java:141)
+	at org.apache.sshd.client.future.DefaultAuthFuture.verify(DefaultAuthFuture.java:56)
+	at org.apache.sshd.client.future.DefaultAuthFuture.verify(DefaultAuthFuture.java:35)
+	at org.apache.sshd.common.future.VerifiableFuture.verify(VerifiableFuture.java:110)
+	at org.apache.sshd.common.future.VerifiableFuture.verify(VerifiableFuture.java:96)
+	at com.jgl.bovinishell.ssh.SshService.connect(SshService.java:81)
+	... 6 common frames omitted
+Caused by: org.apache.sshd.common.SshException: Session is being closed
+	at org.apache.sshd.client.session.ClientSessionImpl.preClose(ClientSessionImpl.java:169)
+	at org.apache.sshd.common.util.closeable.AbstractCloseable.close(AbstractCloseable.java:94)
+	at org.apache.sshd.common.session.helpers.AbstractSessionIoHandler.sessionClosed(AbstractSessionIoHandler.java:46)
+	at org.apache.sshd.common.io.nio2.Nio2Session.doCloseImmediately(Nio2Session.java:286)
+	at org.apache.sshd.common.util.closeable.AbstractCloseable.close(AbstractCloseable.java:95)
+	at org.apache.sshd.common.io.nio2.Nio2Session.handleReadCycleCompletion(Nio2Session.java:422)
+	at org.apache.sshd.common.io.nio2.Nio2Session$1.onCompleted(Nio2Session.java:382)
+	at org.apache.sshd.common.io.nio2.Nio2Session$1.onCompleted(Nio2Session.java:377)
+	at org.apache.sshd.common.io.nio2.Nio2CompletionHandler.lambda$completed$0(Nio2CompletionHandler.java:38)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:319)
+	at org.apache.sshd.common.io.nio2.Nio2CompletionHandler.completed(Nio2CompletionHandler.java:37)
+	at java.base/sun.nio.ch.Invoker.invokeUnchecked(Invoker.java:129)
+	at java.base/sun.nio.ch.Invoker$2.run(Invoker.java:221)
+	at java.base/sun.nio.ch.AsynchronousChannelGroupImpl$1.run(AsynchronousChannelGroupImpl.java:113)
+	... 3 common frames omitted

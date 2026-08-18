@@ -16,7 +16,7 @@ public class RoundedCardPanel extends JPanel {
     public RoundedCardPanel(LayoutManager layout) {
         super(layout);
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
     }
 
     public RoundedCardPanel() {
