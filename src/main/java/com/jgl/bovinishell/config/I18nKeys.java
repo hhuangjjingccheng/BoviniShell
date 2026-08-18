@@ -203,7 +203,6 @@ public interface I18nKeys {
     String SETTINGS_TAB_JAVA_ENV = "settings.tab.java_env";
     String SETTINGS_THEMES_LIGHT = "settings.themes.light";
     String SETTINGS_THEMES_SELECT = "settings.themes.select";
-    String SETTINGS_THEMES_SYNC_OS = "settings.themes.sync_os";
     String SETTINGS_TREE_APPEARANCE = "settings.tree.appearance";
     String SETTINGS_TREE_APPEARANCEBEHAVIOR = "settings.tree.appearanceBehavior";
     String SETTINGS_TREE_EDITOR = "settings.tree.editor";

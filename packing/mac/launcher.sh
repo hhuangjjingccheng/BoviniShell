@@ -123,7 +123,6 @@ if [ -n "$TARGET_JAVA" ]; then
         -Xdock:icon="$RESOURCES_DIR/bovinishell.icns" \
         -Dapple.laf.useScreenMenuBar=true \
         -Dapple.awt.application.name=BoviniShell \
-        -Dapple.awt.application.appearance=system \
         -jar "$JAR_PATH" "$@"
 else
     # 弹出原生 GUI 提示框引导用户安装 Java 21

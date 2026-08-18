@@ -34,15 +34,10 @@ public class BoviniShellLauncher {
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
             System.setProperty("apple.laf.useScreenMenuBar", "true");
             System.setProperty("apple.awt.application.name", "BoviniShell");
-            // 标题栏外观：跟随系统 -> 浅色/深色自动切换；否则按启动时的主题配置固定为 dark/light。
+            // 标题栏外观：按启动时的主题配置固定为 dark/light。
             AppConfig startupConfig = AppConfigManager.loadConfig();
-            String appearance;
-            if (startupConfig.isSyncOsTheme()) {
-                appearance = "system";
-            } else {
-                appearance = AppConstants.THEME_DARK.equalsIgnoreCase(startupConfig.getTheme())
-                        ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua";
-            }
+            String appearance = AppConstants.THEME_DARK.equalsIgnoreCase(startupConfig.getTheme())
+                    ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua";
             System.setProperty("apple.awt.application.appearance", appearance);
         }
         // 注册全局未捕获异常处理器

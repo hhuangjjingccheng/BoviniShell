@@ -23,19 +23,10 @@ public class AppConfig {
      */
     private String theme = AppConstants.THEME_LIGHT;
     /**
-     * 是否同步系统主配色的开关。
-     * 如果为 true，则 macOS 标题栏等原生外观会跟随系统深色/浅色模式。
-     */
-    private boolean syncSystemTheme = true;
-    /**
      * 全局 SVG 图标尺寸。
      * 原属于 application.yml，现统一纳入 JSON 配置管理。
      */
     private int svgSize = 22;
-    /**
-     * 默认值为 false，即强制使用应用内选择的主题。
-     */
-    private boolean syncOsTheme = false;
     /**
      * 用户自定义的 Java 运行环境路径 (JAVA_HOME)。
      * 留空时自动检测系统环境。
@@ -100,24 +91,6 @@ public class AppConfig {
 
     public void setSvgSize(int svgSize) {
         this.svgSize = svgSize;
-    }
-
-    /**
-     * 获取是否同步系统主配色。
-     *
-     * @return boolean
-     */
-    public boolean isSyncOsTheme() {
-        return syncOsTheme;
-    }
-
-    /**
-     * 设置是否同步系统主配色。
-     *
-     * @param syncOsTheme boolean
-     */
-    public void setSyncOsTheme(boolean syncOsTheme) {
-        this.syncOsTheme = syncOsTheme;
     }
 
     /**

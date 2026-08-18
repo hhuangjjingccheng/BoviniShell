@@ -8,8 +8,6 @@ import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 import javax.swing.*;
 import java.awt.*;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 
 /**
  * 主题工具类，用于统一应用 FlatLaf 主题。
@@ -19,51 +17,14 @@ public class ThemeUtils {
     private static String currentThemeOverride = null;
 
     /**
-     * 计算当前生效的主题 ID (考虑跟随电脑系统的主题设置)。
+     * 计算当前生效的主题 ID。
      */
     public static String getEffectiveTheme() {
         if (currentThemeOverride != null) {
             return currentThemeOverride;
         }
         AppConfig config = AppConfigManager.loadConfig();
-        if (config.isSyncOsTheme()) {
-            return isSystemDarkMode() ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
-        }
         return config.getTheme() != null ? config.getTheme() : AppConstants.THEME_LIGHT;
-    }
-
-    /**
-     * 检测 macOS 系统当前是否处于深色 (Dark) 模式。
-     * <p>
-     * 不依赖 JNA：优先使用 JDK 原生桌面属性 {@code macosx.appearance}（真实 GUI 会话中返回
-     * {@code NSAppearanceNameAqua} / {@code NSAppearanceNameDarkAqua}）；若不可用则回退到
-     * {@code defaults read -g AppleInterfaceStyle} 命令。非 Mac 平台恒返回 false。
-     *
-     * @return true 表示系统处于深色模式
-     */
-    private static boolean isSystemDarkMode() {
-        if (!System.getProperty("os.name", "").toLowerCase().contains("mac")) {
-            return false;
-        }
-        // 优先：JDK 原生桌面属性
-        try {
-            Object appearance = Toolkit.getDefaultToolkit().getDesktopProperty("macosx.appearance");
-            if (appearance instanceof String) {
-                return "NSAppearanceNameDarkAqua".equals(appearance);
-            }
-        } catch (Throwable ignored) {
-        }
-        // 回退：读取系统全局外观设置
-        try {
-            Process process = new ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream()))) {
-                String line = reader.readLine();
-                return line != null && line.trim().equalsIgnoreCase("Dark");
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
     }
 
     /**
