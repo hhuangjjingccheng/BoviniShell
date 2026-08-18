@@ -23,6 +23,8 @@ public class AppConstants {
     public static final String THEME_DARK = "dark";
     /** 左侧资源管理器默认宽度 (原 240px 的 2/3 为 160px) */
     public static final int DEFAULT_LEFT_PANEL_WIDTH = 160;
+    /** 右侧工具面板（通知 / 同步状态）默认宽度 (原 280px 的 3/4 为 210px) */
+    public static final int DEFAULT_RIGHT_PANEL_WIDTH = 210;
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();
     /** SSH 配置相关 */

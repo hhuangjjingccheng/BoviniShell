@@ -99,9 +99,9 @@ public class ToolWindowManager {
         horizSplit.setDividerSize(4);
         int totalWidth = horizSplit.getWidth();
         if (totalWidth > 0) {
-            horizSplit.setDividerLocation(totalWidth - 280);
+            horizSplit.setDividerLocation(totalWidth - AppConstants.DEFAULT_RIGHT_PANEL_WIDTH);
         } else {
-            horizSplit.setDividerLocation(0.75);
+            horizSplit.setDividerLocation(0.80);
         }
         horizSplit.revalidate();
         horizSplit.repaint();

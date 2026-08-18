@@ -72,13 +72,13 @@ public class SystemInfoPanel extends RoundedCardPanel {
         setLayout(new BorderLayout());
 
         cpuBar = new JProgressBar(0, 100);
-        cpuBar.setPreferredSize(new Dimension(80, 10));
+        cpuBar.setPreferredSize(new Dimension(60, 10));
         memBar = new JProgressBar(0, 100);
-        memBar.setPreferredSize(new Dimension(80, 10));
+        memBar.setPreferredSize(new Dimension(60, 10));
         swapBar = new JProgressBar(0, 100);
-        swapBar.setPreferredSize(new Dimension(80, 10));
+        swapBar.setPreferredSize(new Dimension(60, 10));
         diskBar = new JProgressBar(0, 100);
-        diskBar.setPreferredSize(new Dimension(80, 10));
+        diskBar.setPreferredSize(new Dimension(60, 10));
 
         cpuLabel = new JLabel("0%");
         cpuLabel.setForeground(ThemeUtils.getInfoColor());
