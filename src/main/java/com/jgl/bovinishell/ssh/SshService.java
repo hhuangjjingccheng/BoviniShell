@@ -22,42 +22,20 @@ import java.time.Duration;
 /**
  * 核心 SSH 服务类。
  * <p>
- * <p>
- * <p>
- * 封装了 Apache MINA SSHD 库，负责底层与目标服务器的网络连接、
- * <p>
- * 密钥校验、密码认证以及 SFTP 和 PTY 终端通道的创建。
+ * 基于 Apache MINA SSHD 库，负责与目标服务器建立 ClientSession 连接、
+ * 凭证认证以及管理 SFTP 与 PTY 终端通道。
+ * 底层网络线程池由全局共享的 {@link SshClientManager} 统一调度。
  */
-
 public class SshService {
     private static final Logger log = LoggerFactory.getLogger(SshService.class);
-    /**
-     * 底层 SSH 引擎实例
-     */
-    private SshClient client;
+
     /**
      * 与目标服务器建立的会话连接上下文
      */
     private ClientSession session;
     private volatile boolean manualDisconnect = false;
 
-    /**
-     * 构造函数，初始化并启动基础 SSH 客户端引擎。
-     */
     public SshService() {
-        ensureClientStarted();
-    }
-
-    private void ensureClientStarted() {
-        if (client == null || client.isClosed()) {
-            client = SshClient.setUpDefaultClient();
-            client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
-            client.setKeyIdentityProvider(org.apache.sshd.common.keyprovider.KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
-            client.setHostConfigEntryResolver(org.apache.sshd.client.config.hosts.HostConfigEntryResolver.EMPTY);
-            client.start();
-        } else if (!client.isStarted()) {
-            client.start();
-        }
     }
 
     /**
@@ -68,7 +46,7 @@ public class SshService {
      */
     public boolean connect(SessionConfig config) throws ServerException {
         this.manualDisconnect = false;
-        ensureClientStarted();
+        SshClient client = SshClientManager.getClient();
         try {
             // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
             try {
@@ -81,6 +59,7 @@ public class SshService {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
             }
+
             // 第二步：根据配置选择鉴权方式
             if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
                 // 优先使用私钥免密登录
@@ -96,6 +75,7 @@ public class SshService {
                 // 如果没有私钥且密码不为空，使用密码认证凭证
                 session.addPasswordIdentity(config.getPassword());
             }
+
             // 第三步：向服务器发起认证请求并等待结果（超时时间15秒）
             try {
                 session.auth().verify(Duration.ofSeconds(15));
@@ -103,6 +83,7 @@ public class SshService {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
                 throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
             }
+
             final SessionConfig currentConfig = config;
             session.addSessionListener(new org.apache.sshd.common.session.SessionListener() {
                 @Override
@@ -117,6 +98,7 @@ public class SshService {
                     EventBusManager.post(new SshSessionStatusEvent(currentConfig, SshSessionStatusEvent.Status.DISCONNECTED, SshService.this));
                 }
             });
+
             EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, this));
             return true;
         } catch (ServerException e) {
@@ -156,12 +138,7 @@ public class SshService {
     }
 
     /**
-     * 安全断开连接并释放所有底层网络资源。
-     * <p>
-     * 注意：在 Windows 上，IOCP 的异步读取回调（ReadTask.failed）是异步触发的。
-     * 若 SshClient 的线程池过早关闭，尚未完成的回调会尝试向已 shutdown 的 Executor 提交任务，
-     * 从而抛出 IllegalStateException: Executor has been shut down。
-     * 因此，必须先关闭 Session，给 IOCP 回调留出时间完成，再关闭 Client。
+     * 安全断开当前会话连接并释放关联的通道资源。
      */
     public void disconnect() {
         manualDisconnect = true;
@@ -170,27 +147,9 @@ public class SshService {
                 session.close();
             } catch (IOException e) {
                 log.error("Failed to close session: " + e.getMessage());
+            } finally {
+                session = null;
             }
-        }
-        if (client != null && !client.isClosed()) {
-            // 在单独线程中延迟关闭 SshClient，给 Windows IOCP 回调留出时间完成，
-            // 避免 ReadTask.failed() 向已关闭的线程池提交任务。
-            final SshClient clientToClose = client;
-            client = null;
-            Thread closer = new Thread(() -> {
-                try {
-                    Thread.sleep(500);
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                }
-                try {
-                    clientToClose.close();
-                } catch (IOException e) {
-                    log.error("Failed to close client: " + e.getMessage());
-                }
-            }, "ssh-client-closer");
-            closer.setDaemon(true);
-            closer.start();
         }
     }
 }

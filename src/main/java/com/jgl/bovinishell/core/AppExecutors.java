@@ -1,0 +1,94 @@
+package com.jgl.bovinishell.core;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * 全局统一线程池管理器 (AppExecutors)
+ * <p>
+ * 为 SSH 连接、SFTP 文件传输、系统监控等后台异步任务提供隔离的线程池，
+ * 避免占用公共 ForkJoinPool 或频繁随意创建非受控线程。
+ */
+public final class AppExecutors {
+    private static final Logger log = LoggerFactory.getLogger(AppExecutors.class);
+
+    /**
+     * 后台 IO 专用线程池（SSH 握手、SFTP 传输、文件读写等）
+     */
+    private static final ExecutorService IO_EXECUTOR = new ThreadPoolExecutor(
+            Math.max(4, Runtime.getRuntime().availableProcessors()),
+            32,
+            60L, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(256),
+            new NamedThreadFactory("bovini-io"),
+            new ThreadPoolExecutor.CallerRunsPolicy()
+    );
+
+    /**
+     * 定时轮询与调度专用线程池（系统指标监控、会话心跳等）
+     */
+    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(
+            Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
+            new NamedThreadFactory("bovini-scheduler")
+    );
+
+    private AppExecutors() {
+    }
+
+    /**
+     * 获取异步 IO 调度器
+     */
+    public static ExecutorService io() {
+        return IO_EXECUTOR;
+    }
+
+    /**
+     * 获取定时调度器
+     */
+    public static ScheduledExecutorService scheduler() {
+        return SCHEDULER;
+    }
+
+    /**
+     * 应用退出时的优雅停机
+     */
+    public static void shutdown() {
+        log.info("Shutting down AppExecutors...");
+        try {
+            SCHEDULER.shutdown();
+            IO_EXECUTOR.shutdown();
+            if (!IO_EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
+                IO_EXECUTOR.shutdownNow();
+            }
+            if (!SCHEDULER.awaitTermination(2, TimeUnit.SECONDS)) {
+                SCHEDULER.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            IO_EXECUTOR.shutdownNow();
+            SCHEDULER.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * 自定义命名的 Daemon 线程工厂
+     */
+    private static class NamedThreadFactory implements ThreadFactory {
+        private final String prefix;
+        private final AtomicInteger threadNumber = new AtomicInteger(1);
+
+        NamedThreadFactory(String prefix) {
+            this.prefix = prefix;
+        }
+
+        @Override
+        public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, prefix + "-" + threadNumber.getAndIncrement());
+            t.setDaemon(true);
+            return t;
+        }
+    }
+}

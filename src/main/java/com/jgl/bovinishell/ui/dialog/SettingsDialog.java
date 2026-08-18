@@ -18,6 +18,7 @@ import javax.swing.border.TitledBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
+import java.beans.Beans;
 import java.io.File;
 import java.util.List;
 
@@ -25,18 +26,25 @@ import java.util.List;
  * 系统设置对话框 (SettingsDialog)
  * <p>
  * 提供外观主题、多语言、以及“依赖本机 JRE”的 Java 运行环境路径 (JAVA_HOME) 配置与自动检测。
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class SettingsDialog extends JDialog {
     private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
 
-    private final JComboBox<String> themeComboBox;
-    private final JComboBox<String> langComboBox;
-    private final JTextField javaHomeField;
-    private final JComboBox<JavaEnvItem> detectedJavaComboBox;
-    private final JLabel javaStatusLabel;
-    private final Window ownerWindow;
+    private JComboBox<String> themeComboBox;
+    private JComboBox<String> langComboBox;
+    private JTextField javaHomeField;
+    private JComboBox<JavaEnvItem> detectedJavaComboBox;
+    private JButton refreshBtn;
+    private JButton browseBtn;
+    private JLabel javaStatusLabel;
+    private JLabel jvmVersionLabel;
+    private JLabel jvmPathLabel;
+    private JButton cancelBtn;
+    private JButton applyBtn;
+    private Window ownerWindow;
 
-    private static class JavaEnvItem {
+    public static class JavaEnvItem {
         private final String title;
         private final JavaEnvUtils.JavaEnvInfo info;
 
@@ -55,13 +63,32 @@ public class SettingsDialog extends JDialog {
         }
     }
 
-    private SettingsDialog(Window owner) {
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器调用）
+     */
+    public SettingsDialog() {
+        this(null);
+    }
+
+    public SettingsDialog(Window owner) {
         super(owner, I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE), ModalityType.APPLICATION_MODAL);
         this.ownerWindow = owner;
+        initComponents();
+        if (!Beans.isDesignTime()) {
+            initData();
+            initEvents();
+        }
+    }
+
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
+    private void initComponents() {
         setSize(580, 480);
         setMinimumSize(new Dimension(520, 420));
-        setLocationRelativeTo(owner);
-        setLayout(new BorderLayout());
+        setLocationRelativeTo(getOwner());
+        getContentPane().setLayout(new BorderLayout());
 
         JTabbedPane tabbedPane = new JTabbedPane();
         tabbedPane.setBorder(new EmptyBorder(10, 10, 5, 10));
@@ -69,47 +96,58 @@ public class SettingsDialog extends JDialog {
         // ==================== 选项卡 1: 常规偏好 ====================
         JPanel generalPanel = new JPanel(new GridBagLayout());
         generalPanel.setBorder(new EmptyBorder(16, 20, 16, 20));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(8, 8, 8, 8);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        int row = 0;
         // 外观主题
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        generalPanel.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME)), gbc);
+        GridBagConstraints gbc_lblTheme = new GridBagConstraints();
+        gbc_lblTheme.insets = new Insets(8, 8, 8, 8);
+        gbc_lblTheme.fill = GridBagConstraints.HORIZONTAL;
+        gbc_lblTheme.gridx = 0;
+        gbc_lblTheme.gridy = 0;
+        gbc_lblTheme.weightx = 0;
+        generalPanel.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME)), gbc_lblTheme);
 
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
+        GridBagConstraints gbc_themeComboBox = new GridBagConstraints();
+        gbc_themeComboBox.insets = new Insets(8, 8, 8, 8);
+        gbc_themeComboBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_themeComboBox.gridx = 1;
+        gbc_themeComboBox.gridy = 0;
+        gbc_themeComboBox.weightx = 1.0;
         themeComboBox = new JComboBox<>(new String[]{
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME_DARK),
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME_LIGHT)
         });
-        generalPanel.add(themeComboBox, gbc);
+        generalPanel.add(themeComboBox, gbc_themeComboBox);
 
-        row++;
         // 显示语言
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        generalPanel.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE)), gbc);
+        GridBagConstraints gbc_lblLang = new GridBagConstraints();
+        gbc_lblLang.insets = new Insets(8, 8, 8, 8);
+        gbc_lblLang.fill = GridBagConstraints.HORIZONTAL;
+        gbc_lblLang.gridx = 0;
+        gbc_lblLang.gridy = 1;
+        gbc_lblLang.weightx = 0;
+        generalPanel.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE)), gbc_lblLang);
 
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
+        GridBagConstraints gbc_langComboBox = new GridBagConstraints();
+        gbc_langComboBox.insets = new Insets(8, 8, 8, 8);
+        gbc_langComboBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_langComboBox.gridx = 1;
+        gbc_langComboBox.gridy = 1;
+        gbc_langComboBox.weightx = 1.0;
         langComboBox = new JComboBox<>(new String[]{
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE_ZH),
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE_EN)
         });
-        generalPanel.add(langComboBox, gbc);
+        generalPanel.add(langComboBox, gbc_langComboBox);
 
         // 占位弹性空间
-        row++;
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.gridwidth = 2;
-        gbc.weighty = 1.0;
-        generalPanel.add(new JPanel(), gbc);
+        GridBagConstraints gbc_filler = new GridBagConstraints();
+        gbc_filler.insets = new Insets(8, 8, 8, 8);
+        gbc_filler.fill = GridBagConstraints.HORIZONTAL;
+        gbc_filler.gridx = 0;
+        gbc_filler.gridy = 2;
+        gbc_filler.gridwidth = 2;
+        gbc_filler.weighty = 1.0;
+        generalPanel.add(new JPanel(), gbc_filler);
 
         tabbedPane.addTab(I18nUtils.getString(I18nKeys.SETTINGS_TAB_GENERAL), generalPanel);
 
@@ -125,23 +163,26 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CURRENT_JVM),
                 TitledBorder.LEFT, TitledBorder.TOP
         ));
-        GridBagConstraints gbcJvm = new GridBagConstraints();
-        gbcJvm.insets = new Insets(4, 8, 4, 8);
-        gbcJvm.anchor = GridBagConstraints.WEST;
-        gbcJvm.fill = GridBagConstraints.HORIZONTAL;
 
-        JavaEnvUtils.JavaEnvInfo currentJvm = JavaEnvUtils.getCurrentJvmInfo();
-        gbcJvm.gridx = 0;
-        gbcJvm.gridy = 0;
-        gbcJvm.weightx = 1.0;
-        JLabel jvmVersionLabel = new JLabel("<html><b>Java " + currentJvm.getVersion() + "</b> ("
-                + (currentJvm.getVendor().isBlank() ? "Unknown Vendor" : currentJvm.getVendor())
-                + ", " + currentJvm.getArch() + ")</html>");
-        currentJvmPanel.add(jvmVersionLabel, gbcJvm);
+        GridBagConstraints gbc_jvmVersion = new GridBagConstraints();
+        gbc_jvmVersion.insets = new Insets(4, 8, 4, 8);
+        gbc_jvmVersion.anchor = GridBagConstraints.WEST;
+        gbc_jvmVersion.fill = GridBagConstraints.HORIZONTAL;
+        gbc_jvmVersion.gridx = 0;
+        gbc_jvmVersion.gridy = 0;
+        gbc_jvmVersion.weightx = 1.0;
+        jvmVersionLabel = new JLabel("Java Runtime Info");
+        currentJvmPanel.add(jvmVersionLabel, gbc_jvmVersion);
 
-        gbcJvm.gridy = 1;
-        JLabel jvmPathLabel = new JLabel("<html><font color='gray'>" + currentJvm.getHomePath() + "</font></html>");
-        currentJvmPanel.add(jvmPathLabel, gbcJvm);
+        GridBagConstraints gbc_jvmPath = new GridBagConstraints();
+        gbc_jvmPath.insets = new Insets(4, 8, 4, 8);
+        gbc_jvmPath.anchor = GridBagConstraints.WEST;
+        gbc_jvmPath.fill = GridBagConstraints.HORIZONTAL;
+        gbc_jvmPath.gridx = 0;
+        gbc_jvmPath.gridy = 1;
+        gbc_jvmPath.weightx = 1.0;
+        jvmPathLabel = new JLabel("Java Path");
+        currentJvmPanel.add(jvmPathLabel, gbc_jvmPath);
 
         javaPanel.add(currentJvmPanel);
         javaPanel.add(Box.createVerticalStrut(10));
@@ -153,52 +194,74 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CUSTOM_HOME),
                 TitledBorder.LEFT, TitledBorder.TOP
         ));
-        GridBagConstraints gbcCust = new GridBagConstraints();
-        gbcCust.insets = new Insets(6, 8, 6, 8);
-        gbcCust.fill = GridBagConstraints.HORIZONTAL;
 
         // 快速选择已检测环境
-        gbcCust.gridx = 0;
-        gbcCust.gridy = 0;
-        gbcCust.weightx = 0;
-        customJavaCard.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT)), gbcCust);
+        GridBagConstraints gbc_lblQuickSelect = new GridBagConstraints();
+        gbc_lblQuickSelect.insets = new Insets(6, 8, 6, 8);
+        gbc_lblQuickSelect.fill = GridBagConstraints.HORIZONTAL;
+        gbc_lblQuickSelect.gridx = 0;
+        gbc_lblQuickSelect.gridy = 0;
+        gbc_lblQuickSelect.weightx = 0;
+        customJavaCard.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT)), gbc_lblQuickSelect);
 
-        gbcCust.gridx = 1;
-        gbcCust.weightx = 1.0;
+        GridBagConstraints gbc_detectedJava = new GridBagConstraints();
+        gbc_detectedJava.insets = new Insets(6, 8, 6, 8);
+        gbc_detectedJava.fill = GridBagConstraints.HORIZONTAL;
+        gbc_detectedJava.gridx = 1;
+        gbc_detectedJava.gridy = 0;
+        gbc_detectedJava.weightx = 1.0;
         detectedJavaComboBox = new JComboBox<>();
-        customJavaCard.add(detectedJavaComboBox, gbcCust);
+        customJavaCard.add(detectedJavaComboBox, gbc_detectedJava);
 
-        gbcCust.gridx = 2;
-        gbcCust.weightx = 0;
-        JButton refreshBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_AUTO_DETECT));
-        customJavaCard.add(refreshBtn, gbcCust);
+        GridBagConstraints gbc_refreshBtn = new GridBagConstraints();
+        gbc_refreshBtn.insets = new Insets(6, 8, 6, 8);
+        gbc_refreshBtn.fill = GridBagConstraints.HORIZONTAL;
+        gbc_refreshBtn.gridx = 2;
+        gbc_refreshBtn.gridy = 0;
+        gbc_refreshBtn.weightx = 0;
+        refreshBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_AUTO_DETECT));
+        customJavaCard.add(refreshBtn, gbc_refreshBtn);
 
         // 路径输入与浏览
-        gbcCust.gridx = 0;
-        gbcCust.gridy = 1;
-        gbcCust.weightx = 0;
-        customJavaCard.add(new JLabel("JAVA_HOME:"), gbcCust);
+        GridBagConstraints gbc_lblJavaHome = new GridBagConstraints();
+        gbc_lblJavaHome.insets = new Insets(6, 8, 6, 8);
+        gbc_lblJavaHome.fill = GridBagConstraints.HORIZONTAL;
+        gbc_lblJavaHome.gridx = 0;
+        gbc_lblJavaHome.gridy = 1;
+        gbc_lblJavaHome.weightx = 0;
+        customJavaCard.add(new JLabel("JAVA_HOME:"), gbc_lblJavaHome);
 
-        gbcCust.gridx = 1;
-        gbcCust.weightx = 1.0;
+        GridBagConstraints gbc_javaHomeField = new GridBagConstraints();
+        gbc_javaHomeField.insets = new Insets(6, 8, 6, 8);
+        gbc_javaHomeField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_javaHomeField.gridx = 1;
+        gbc_javaHomeField.gridy = 1;
+        gbc_javaHomeField.weightx = 1.0;
         javaHomeField = new JTextField();
         javaHomeField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
                 I18nUtils.getString(I18nKeys.SETTINGS_JAVA_PLACEHOLDER));
-        customJavaCard.add(javaHomeField, gbcCust);
+        customJavaCard.add(javaHomeField, gbc_javaHomeField);
 
-        gbcCust.gridx = 2;
-        gbcCust.weightx = 0;
-        JButton browseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_BROWSE));
-        customJavaCard.add(browseBtn, gbcCust);
+        GridBagConstraints gbc_browseBtn = new GridBagConstraints();
+        gbc_browseBtn.insets = new Insets(6, 8, 6, 8);
+        gbc_browseBtn.fill = GridBagConstraints.HORIZONTAL;
+        gbc_browseBtn.gridx = 2;
+        gbc_browseBtn.gridy = 1;
+        gbc_browseBtn.weightx = 0;
+        browseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_BROWSE));
+        customJavaCard.add(browseBtn, gbc_browseBtn);
 
         // 校验状态展示
-        gbcCust.gridx = 0;
-        gbcCust.gridy = 2;
-        gbcCust.gridwidth = 3;
-        gbcCust.weightx = 1.0;
+        GridBagConstraints gbc_javaStatus = new GridBagConstraints();
+        gbc_javaStatus.insets = new Insets(6, 8, 6, 8);
+        gbc_javaStatus.fill = GridBagConstraints.HORIZONTAL;
+        gbc_javaStatus.gridx = 0;
+        gbc_javaStatus.gridy = 2;
+        gbc_javaStatus.gridwidth = 3;
+        gbc_javaStatus.weightx = 1.0;
         javaStatusLabel = new JLabel();
         javaStatusLabel.setFont(javaStatusLabel.getFont().deriveFont(12f));
-        customJavaCard.add(javaStatusLabel, gbcCust);
+        customJavaCard.add(javaStatusLabel, gbc_javaStatus);
 
         javaPanel.add(customJavaCard);
         javaPanel.add(Box.createVerticalStrut(10));
@@ -220,9 +283,29 @@ public class SettingsDialog extends JDialog {
 
         tabbedPane.addTab(I18nUtils.getString(I18nKeys.SETTINGS_TAB_JAVA_ENV), javaPanel);
 
-        add(tabbedPane, BorderLayout.CENTER);
+        getContentPane().add(tabbedPane, BorderLayout.CENTER);
 
-        // ==================== 数据初始化与事件绑定 ====================
+        // ==================== 底部按钮栏 ====================
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        cancelBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_CANCEL));
+        applyBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_SAVE_APPLY));
+        applyBtn.setFont(applyBtn.getFont().deriveFont(Font.BOLD));
+
+        buttonPanel.add(cancelBtn);
+        buttonPanel.add(applyBtn);
+        getContentPane().add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    /**
+     * 运行时数据加载
+     */
+    private void initData() {
+        JavaEnvUtils.JavaEnvInfo currentJvm = JavaEnvUtils.getCurrentJvmInfo();
+        jvmVersionLabel.setText("<html><b>Java " + currentJvm.getVersion() + "</b> ("
+                + (currentJvm.getVendor().isBlank() ? "Unknown Vendor" : currentJvm.getVendor())
+                + ", " + currentJvm.getArch() + ")</html>");
+        jvmPathLabel.setText("<html><font color='gray'>" + currentJvm.getHomePath() + "</font></html>");
+
         AppConfig config = AppConfigManager.loadConfig();
         if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
             themeComboBox.setSelectedIndex(0);
@@ -240,7 +323,12 @@ public class SettingsDialog extends JDialog {
 
         // 异步/后台加载检测到的 Java 环境
         loadDetectedJavaEnvironments(config.getCustomJavaHome());
+    }
 
+    /**
+     * 运行时事件绑定
+     */
+    private void initEvents() {
         // 监听输入框变化实时验证
         javaHomeField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -292,21 +380,12 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        // ==================== 底部按钮栏 ====================
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
-        JButton cancelBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_CANCEL));
         cancelBtn.addActionListener(e -> dispose());
 
-        JButton applyBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_SAVE_APPLY));
-        applyBtn.setFont(applyBtn.getFont().deriveFont(Font.BOLD));
         applyBtn.addActionListener(e -> {
             saveSettings();
             dispose();
         });
-
-        buttonPanel.add(cancelBtn);
-        buttonPanel.add(applyBtn);
-        add(buttonPanel, BorderLayout.SOUTH);
     }
 
     public static void showDialog(Window owner) {

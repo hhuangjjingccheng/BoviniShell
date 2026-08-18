@@ -10,9 +10,8 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * 主题工具类，用于统一应用 FlatLaf 主题。
+ * 主题工具类，用于统一应用 FlatLaf 主题及管理全应用语义化色彩 Token 字典。
  */
-
 public class ThemeUtils {
     private static String currentThemeOverride = null;
 
@@ -27,8 +26,13 @@ public class ThemeUtils {
         return config.getTheme() != null ? config.getTheme() : AppConstants.THEME_LIGHT;
     }
 
+    public static boolean isDark() {
+        String effectiveTheme = getEffectiveTheme();
+        return effectiveTheme != null && effectiveTheme.toLowerCase().contains("dark");
+    }
+
     /**
-     * 初始化 FlatLaf Look and Feel。
+     * 初始化 FlatLaf Look and Feel 及语义化设计令牌。
      */
     public static void initLookAndFeel() {
         String theme = getEffectiveTheme();
@@ -42,11 +46,53 @@ public class ThemeUtils {
         } else {
             com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
+
+        // 注册 Bovini 语义色彩字典
+        registerSemanticTokens(isDark);
+
         // 启用 FlatLaf 的 UI 缩放支持
         FlatLaf.setUseNativeWindowDecorations(true);
-        // 注：macOS 窗口标题栏外观统一在 BoviniShellLauncher.main() 中、AWT/Swing 初始化之前，
-        // 通过 System.setProperty("apple.awt.application.appearance", ...) 设置（详见 FlatLaf macOS 文档），
-        // 由 macOS 原生处理，无需 JNA / BouncyCastle 等额外依赖，也不再需要运行时强制 setAppearance。
+    }
+
+    private static void registerSemanticTokens(boolean isDark) {
+        if (isDark) {
+            UIManager.put("Bovini.success", new Color(0x30, 0xD1, 0x58));
+            UIManager.put("Bovini.danger", new Color(0xFF, 0x45, 0x3A));
+            UIManager.put("Bovini.warning", new Color(0xFF, 0x9F, 0x0A));
+            UIManager.put("Bovini.info", new Color(0x0A, 0x84, 0xFF));
+            UIManager.put("Bovini.ping", new Color(0x64, 0xD2, 0xFF));
+        } else {
+            UIManager.put("Bovini.success", new Color(0x28, 0xC8, 0x40));
+            UIManager.put("Bovini.danger", new Color(0xFF, 0x5F, 0x56));
+            UIManager.put("Bovini.warning", new Color(0xF4, 0xBB, 0x45));
+            UIManager.put("Bovini.info", new Color(0x35, 0x74, 0xF0));
+            UIManager.put("Bovini.ping", new Color(0x00, 0xBE, 0xBE));
+        }
+    }
+
+    public static Color getSuccessColor() {
+        Color c = UIManager.getColor("Bovini.success");
+        return c != null ? c : (isDark() ? new Color(0x30, 0xD1, 0x58) : new Color(0x28, 0xC8, 0x40));
+    }
+
+    public static Color getDangerColor() {
+        Color c = UIManager.getColor("Bovini.danger");
+        return c != null ? c : (isDark() ? new Color(0xFF, 0x45, 0x3A) : new Color(0xFF, 0x5F, 0x56));
+    }
+
+    public static Color getWarningColor() {
+        Color c = UIManager.getColor("Bovini.warning");
+        return c != null ? c : (isDark() ? new Color(0xFF, 0x9F, 0x0A) : new Color(0xF4, 0xBB, 0x45));
+    }
+
+    public static Color getInfoColor() {
+        Color c = UIManager.getColor("Bovini.info");
+        return c != null ? c : (isDark() ? new Color(0x0A, 0x84, 0xFF) : new Color(0x35, 0x74, 0xF0));
+    }
+
+    public static Color getPingColor() {
+        Color c = UIManager.getColor("Bovini.ping");
+        return c != null ? c : (isDark() ? new Color(0x64, 0xD2, 0xFF) : new Color(0x00, 0xBE, 0xBE));
     }
 
     /**
@@ -61,12 +107,14 @@ public class ThemeUtils {
         } else {
             com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
+
+        registerSemanticTokens(isDark);
+
         // 更新所有打开的窗口
         for (Window window : Window.getWindows()) {
             SwingUtilities.updateComponentTreeUI(window);
         }
-        // 注：macOS 标题栏外观在启动时就绪（apple.awt.application.appearance），由系统驱动；
-        // 此处仅切换 FlatLaf 自身主题与内容，无需（也无法）在运行时强制原生标题栏外观。
+
         // 通知所有终端组件更新主题
         SwingTerminalPanel.updateAllThemes();
     }
@@ -90,6 +138,7 @@ public class ThemeUtils {
         } else {
             com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
         }
+        registerSemanticTokens(isDark);
         SwingUtilities.updateComponentTreeUI(dialog);
     }
 }

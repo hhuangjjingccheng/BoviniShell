@@ -6,145 +6,220 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.beans.Beans;
 import java.util.List;
 
 /**
  * 新建/编辑会话对话框 (NewSessionDialog)
  * <p>
- * 允许用户输入 SSH 主机、端口、用户名、密码或私钥文件认证信息及项目分类
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-
 public class NewSessionDialog extends JDialog {
-    private final JTextField nameField;
-    private final JComboBox<String> folderComboBox;
-    private final JTextField hostField;
-    private final JTextField portField;
-    private final JTextField usernameField;
-    private final JComboBox<String> authTypeComboBox;
-    private final JPasswordField passwordField;
-    private final JTextField keyFilePathField;
-    private final JPanel authCardPanel;
-    private final CardLayout authCardLayout;
+    private JTextField nameField;
+    private JComboBox<String> folderComboBox;
+    private JTextField hostField;
+    private JTextField portField;
+    private JTextField usernameField;
+    private JComboBox<String> authTypeComboBox;
+    private JPasswordField passwordField;
+    private JTextField keyFilePathField;
+    private JButton browseBtn;
+    private JPanel authCardPanel;
+    private CardLayout authCardLayout;
+    private JButton cancelBtn;
+    private JButton saveBtn;
     private SessionConfig resultConfig;
 
-    private NewSessionDialog(Window owner, SessionConfig existingConfig, String defaultFolder) {
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     */
+    public NewSessionDialog() {
+        this(null, null, null);
+    }
+
+    public NewSessionDialog(Window owner, SessionConfig existingConfig, String defaultFolder) {
         super(owner, existingConfig == null ? "新建 SSH 会话" : "编辑 SSH 会话", ModalityType.APPLICATION_MODAL);
-        setSize(480, 420);
-        setLocationRelativeTo(owner);
-        setLayout(new BorderLayout());
-        JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        int row = 0;
-        // 会话名称
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("会话名称:"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        nameField = new JTextField(15);
-        formPanel.add(nameField, gbc);
-        row++;
-        // 所属分类
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("所属分类:"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        folderComboBox = new JComboBox<>();
-        AppConfig config = AppConfigManager.loadConfig();
-        for (String f : config.getFolders()) {
-            folderComboBox.addItem(f);
+        initComponents();
+        if (!Beans.isDesignTime()) {
+            initData(existingConfig, defaultFolder);
+            initEvents(existingConfig);
         }
-        if (defaultFolder != null) folderComboBox.setSelectedItem(defaultFolder);
-        formPanel.add(folderComboBox, gbc);
-        row++;
-        // 主机地址
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("主机 (IP/域名):"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
+    }
+
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
+    private void initComponents() {
+        setSize(480, 420);
+        setLocationRelativeTo(getOwner());
+        getContentPane().setLayout(new BorderLayout());
+
+        JPanel formPanel = new JPanel(new GridBagLayout());
+        formPanel.setBorder(new EmptyBorder(16, 20, 16, 20));
+        getContentPane().add(formPanel, BorderLayout.CENTER);
+
+        // 1. 会话名称
+        GridBagConstraints gbc_lblName = new GridBagConstraints();
+        gbc_lblName.insets = new Insets(6, 6, 6, 6);
+        gbc_lblName.gridx = 0;
+        gbc_lblName.gridy = 0;
+        formPanel.add(new JLabel("会话名称:"), gbc_lblName);
+
+        GridBagConstraints gbc_nameField = new GridBagConstraints();
+        gbc_nameField.insets = new Insets(6, 6, 6, 6);
+        gbc_nameField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_nameField.weightx = 1.0;
+        gbc_nameField.gridx = 1;
+        gbc_nameField.gridy = 0;
+        nameField = new JTextField(15);
+        formPanel.add(nameField, gbc_nameField);
+
+        // 2. 所属分类
+        GridBagConstraints gbc_lblFolder = new GridBagConstraints();
+        gbc_lblFolder.insets = new Insets(6, 6, 6, 6);
+        gbc_lblFolder.gridx = 0;
+        gbc_lblFolder.gridy = 1;
+        formPanel.add(new JLabel("所属分类:"), gbc_lblFolder);
+
+        GridBagConstraints gbc_folderComboBox = new GridBagConstraints();
+        gbc_folderComboBox.insets = new Insets(6, 6, 6, 6);
+        gbc_folderComboBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_folderComboBox.weightx = 1.0;
+        gbc_folderComboBox.gridx = 1;
+        gbc_folderComboBox.gridy = 1;
+        folderComboBox = new JComboBox<>();
+        formPanel.add(folderComboBox, gbc_folderComboBox);
+
+        // 3. 主机地址
+        GridBagConstraints gbc_lblHost = new GridBagConstraints();
+        gbc_lblHost.insets = new Insets(6, 6, 6, 6);
+        gbc_lblHost.gridx = 0;
+        gbc_lblHost.gridy = 2;
+        formPanel.add(new JLabel("主机 (IP/域名):"), gbc_lblHost);
+
+        GridBagConstraints gbc_hostField = new GridBagConstraints();
+        gbc_hostField.insets = new Insets(6, 6, 6, 6);
+        gbc_hostField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_hostField.weightx = 1.0;
+        gbc_hostField.gridx = 1;
+        gbc_hostField.gridy = 2;
         hostField = new JTextField(15);
-        formPanel.add(hostField, gbc);
-        row++;
-        // 端口
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("端口:"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
+        formPanel.add(hostField, gbc_hostField);
+
+        // 4. 端口
+        GridBagConstraints gbc_lblPort = new GridBagConstraints();
+        gbc_lblPort.insets = new Insets(6, 6, 6, 6);
+        gbc_lblPort.gridx = 0;
+        gbc_lblPort.gridy = 3;
+        formPanel.add(new JLabel("端口:"), gbc_lblPort);
+
+        GridBagConstraints gbc_portField = new GridBagConstraints();
+        gbc_portField.insets = new Insets(6, 6, 6, 6);
+        gbc_portField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_portField.weightx = 1.0;
+        gbc_portField.gridx = 1;
+        gbc_portField.gridy = 3;
         portField = new JTextField("22", 6);
-        formPanel.add(portField, gbc);
-        row++;
-        // 用户名
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("用户名:"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
+        formPanel.add(portField, gbc_portField);
+
+        // 5. 用户名
+        GridBagConstraints gbc_lblUser = new GridBagConstraints();
+        gbc_lblUser.insets = new Insets(6, 6, 6, 6);
+        gbc_lblUser.gridx = 0;
+        gbc_lblUser.gridy = 4;
+        formPanel.add(new JLabel("用户名:"), gbc_lblUser);
+
+        GridBagConstraints gbc_usernameField = new GridBagConstraints();
+        gbc_usernameField.insets = new Insets(6, 6, 6, 6);
+        gbc_usernameField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_usernameField.weightx = 1.0;
+        gbc_usernameField.gridx = 1;
+        gbc_usernameField.gridy = 4;
         usernameField = new JTextField("root", 15);
-        formPanel.add(usernameField, gbc);
-        row++;
-        // 认证方式
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("认证方式:"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
+        formPanel.add(usernameField, gbc_usernameField);
+
+        // 6. 认证方式
+        GridBagConstraints gbc_lblAuth = new GridBagConstraints();
+        gbc_lblAuth.insets = new Insets(6, 6, 6, 6);
+        gbc_lblAuth.gridx = 0;
+        gbc_lblAuth.gridy = 5;
+        formPanel.add(new JLabel("认证方式:"), gbc_lblAuth);
+
+        GridBagConstraints gbc_authTypeComboBox = new GridBagConstraints();
+        gbc_authTypeComboBox.insets = new Insets(6, 6, 6, 6);
+        gbc_authTypeComboBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_authTypeComboBox.weightx = 1.0;
+        gbc_authTypeComboBox.gridx = 1;
+        gbc_authTypeComboBox.gridy = 5;
         authTypeComboBox = new JComboBox<>(new String[]{"密码认证", "私钥文件"});
-        formPanel.add(authTypeComboBox, gbc);
-        row++;
-        // 认证卡片布局
+        formPanel.add(authTypeComboBox, gbc_authTypeComboBox);
+
+        // 7. 认证卡片布局
         authCardLayout = new CardLayout();
         authCardPanel = new JPanel(authCardLayout);
+
         // 密码卡片
         JPanel passwordCard = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         passwordField = new JPasswordField(18);
         passwordCard.add(passwordField);
+
         // 私钥卡片
         JPanel keyCard = new JPanel(new BorderLayout(4, 0));
         keyFilePathField = new JTextField();
-        JButton browseBtn = new JButton("浏览...");
-        browseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                keyFilePathField.setText(chooser.getSelectedFile().getAbsolutePath());
-            }
-        });
+        browseBtn = new JButton("浏览...");
         keyCard.add(keyFilePathField, BorderLayout.CENTER);
         keyCard.add(browseBtn, BorderLayout.EAST);
+
         authCardPanel.add(passwordCard, "Password");
         authCardPanel.add(keyCard, "Key");
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        formPanel.add(new JLabel("凭据信息:"), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        formPanel.add(authCardPanel, gbc);
-        row++;
-        authTypeComboBox.addActionListener(e -> {
-            if (authTypeComboBox.getSelectedIndex() == 0) {
-                authCardLayout.show(authCardPanel, "Password");
-            } else {
-                authCardLayout.show(authCardPanel, "Key");
-            }
-        });
-        add(formPanel, BorderLayout.CENTER);
-        // 填充现有配置数据（如果是编辑模式）
+
+        GridBagConstraints gbc_lblCred = new GridBagConstraints();
+        gbc_lblCred.insets = new Insets(6, 6, 6, 6);
+        gbc_lblCred.gridx = 0;
+        gbc_lblCred.gridy = 6;
+        formPanel.add(new JLabel("凭据信息:"), gbc_lblCred);
+
+        GridBagConstraints gbc_authCardPanel = new GridBagConstraints();
+        gbc_authCardPanel.insets = new Insets(6, 6, 6, 6);
+        gbc_authCardPanel.fill = GridBagConstraints.HORIZONTAL;
+        gbc_authCardPanel.weightx = 1.0;
+        gbc_authCardPanel.gridx = 1;
+        gbc_authCardPanel.gridy = 6;
+        formPanel.add(authCardPanel, gbc_authCardPanel);
+
+        // 底部按钮栏
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        cancelBtn = new JButton("取消");
+        saveBtn = new JButton("确定");
+        saveBtn.putClientProperty("JButton.buttonType", "default");
+        saveBtn.setFont(saveBtn.getFont().deriveFont(Font.BOLD));
+        buttonPanel.add(cancelBtn);
+        buttonPanel.add(saveBtn);
+        getContentPane().add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    /**
+     * 运行时数据加载
+     */
+    private void initData(SessionConfig existingConfig, String defaultFolder) {
+        AppConfig config = AppConfigManager.loadConfig();
+        for (String f : config.getFolders()) {
+            folderComboBox.addItem(f);
+        }
+        if (defaultFolder != null) {
+            folderComboBox.setSelectedItem(defaultFolder);
+        }
+
+        saveBtn.setText(existingConfig == null ? "连接 & 保存" : "保存");
+
         if (existingConfig != null) {
             nameField.setText(existingConfig.getName());
-            if (existingConfig.getFolderName() != null) folderComboBox.setSelectedItem(existingConfig.getFolderName());
+            if (existingConfig.getFolderName() != null) {
+                folderComboBox.setSelectedItem(existingConfig.getFolderName());
+            }
             hostField.setText(existingConfig.getHost());
             portField.setText(String.valueOf(existingConfig.getPort()));
             usernameField.setText(existingConfig.getUsername());
@@ -158,21 +233,34 @@ public class NewSessionDialog extends JDialog {
                 passwordField.setText(existingConfig.getPassword());
             }
         }
-        // 底部按钮栏
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
-        JButton cancelBtn = new JButton("取消");
+    }
+
+    /**
+     * 运行时事件绑定
+     */
+    private void initEvents(SessionConfig existingConfig) {
+        browseBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                keyFilePathField.setText(chooser.getSelectedFile().getAbsolutePath());
+            }
+        });
+
+        authTypeComboBox.addActionListener(e -> {
+            if (authTypeComboBox.getSelectedIndex() == 0) {
+                authCardLayout.show(authCardPanel, "Password");
+            } else {
+                authCardLayout.show(authCardPanel, "Key");
+            }
+        });
+
         cancelBtn.addActionListener(e -> dispose());
-        JButton saveBtn = new JButton(existingConfig == null ? "连接 & 保存" : "保存");
-        saveBtn.putClientProperty("JButton.buttonType", "default");
-        saveBtn.setFont(saveBtn.getFont().deriveFont(Font.BOLD));
+
         saveBtn.addActionListener(e -> {
             if (saveSession(existingConfig)) {
                 dispose();
             }
         });
-        buttonPanel.add(cancelBtn);
-        buttonPanel.add(saveBtn);
-        add(buttonPanel, BorderLayout.SOUTH);
     }
 
     public static SessionConfig showDialog(Window owner, SessionConfig existingConfig, String defaultFolder) {

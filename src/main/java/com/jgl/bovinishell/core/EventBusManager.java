@@ -11,11 +11,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * 全局 EventBus 管理器，自研微内核极简实现。支持主线程自动调度，无反射开销。
+ * 全局 EventBus 管理器，自研微内核极简实现。
+ * <p>
+ * 支持主线程自动调度、无反射开销，并提供 {@link Subscription} 反注册句柄防止长期运行下的内存泄漏。
  */
-
 @Singleton
-
 public class EventBusManager {
     private static final Logger log = LoggerFactory.getLogger(EventBusManager.class);
     // 订阅关系表
@@ -25,30 +25,59 @@ public class EventBusManager {
     }
 
     /**
-     * 订阅事件，默认在 MAIN 线程执行。
+     * 订阅凭据句柄接口，用于反注册和清理监听器
      */
-    public static <T> void subscribe(Class<T> eventType, Consumer<T> listener) {
-        subscribe(eventType, listener, ThreadMode.MAIN);
+    @FunctionalInterface
+    public interface Subscription extends AutoCloseable {
+        void unsubscribe();
+
+        @Override
+        default void close() {
+            unsubscribe();
+        }
+    }
+
+    /**
+     * 订阅事件，默认在 MAIN 线程执行。
+     *
+     * @return 订阅凭据句柄
+     */
+    public static <T> Subscription subscribe(Class<T> eventType, Consumer<T> listener) {
+        return subscribe(eventType, listener, ThreadMode.MAIN);
     }
 
     /**
      * 订阅事件，指定线程模式。
+     *
+     * @return 订阅凭据句柄
      */
-    public static <T> void subscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
-        AppContext.getService(EventBusManager.class).doSubscribe(eventType, listener, threadMode);
+    public static <T> Subscription subscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
+        return AppContext.getService(EventBusManager.class).doSubscribe(eventType, listener, threadMode);
     }
 
     /**
      * 发布事件。
      */
     public static void post(Object event) {
+        if (event == null) return;
         AppContext.getService(EventBusManager.class).doPost(event);
     }
 
     @SuppressWarnings("unchecked")
-    private <T> void doSubscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
+    private <T> Subscription doSubscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
+        EventSubscription<T> subscription = new EventSubscription<>(listener, threadMode);
         listeners.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>())
-                .add(new EventSubscription<>((Consumer<Object>) listener, threadMode));
+                .add((EventSubscription<Object>) subscription);
+
+        return () -> {
+            CopyOnWriteArrayList<EventSubscription<?>> list = listeners.get(eventType);
+            if (list != null) {
+                list.remove(subscription);
+                if (list.isEmpty()) {
+                    listeners.remove(eventType);
+                }
+            }
+        };
     }
 
     private void doPost(Object event) {

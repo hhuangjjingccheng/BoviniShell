@@ -56,9 +56,14 @@ public class SwingTerminalPanel extends JPanel {
         // 创建 JediTerm JediTermWidget
         jediTermWidget = createTerminalWidget();
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
-        // 禁用终端内部的输入法支持，避免 macOS OpenJDK 下中文输入法导致的 CInputMethod 空指针异常
-        // 用户可以在底部命令窗口中输入中文
-        jediTermWidget.getComponent().enableInputMethods(false);
+
+        // 递归禁用终端内部所有组件的输入法，彻底杜绝 macOS OpenJDK 下 CapsLock/中文输入法触发的 CInputMethod 空指针异常
+        disableInputMethodsRecursively(this);
+        disableInputMethodsRecursively(jediTermWidget);
+        if (jediTermWidget.getTerminalPanel() != null) {
+            jediTermWidget.getTerminalPanel().enableInputMethods(false);
+        }
+
         // 启动终端
         if (ttyConnector != null) {
             jediTermWidget.setTtyConnector(ttyConnector);
@@ -74,13 +79,21 @@ public class SwingTerminalPanel extends JPanel {
         setPreferredSize(new Dimension(800, 600));
     }
 
+    private static void disableInputMethodsRecursively(Component c) {
+        if (c == null) return;
+        c.enableInputMethods(false);
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                disableInputMethodsRecursively(child);
+            }
+        }
+    }
+
     /**
      * 更新所有终端面板的主题
      */
     public static void updateAllThemes() {
         // 这里可以遍历所有打开的终端面板并更新主题
-        // 由于 SwingTerminalPanel 实例不在静态列表中，需要通过其他方式获取
-        // 暂时留空，后续可以通过 EventBus 通知各个实例
     }
 
     private JediTermWidget createTerminalWidget() {
@@ -117,7 +130,22 @@ public class SwingTerminalPanel extends JPanel {
                 );
             }
         };
-        return new JediTermWidget(settingsProvider);
+        return new JediTermWidget(settingsProvider) {
+            @Override
+            protected com.jediterm.terminal.ui.TerminalPanel createTerminalPanel(
+                    com.jediterm.terminal.ui.settings.SettingsProvider settingsProvider,
+                    com.jediterm.terminal.model.StyleState styleState,
+                    com.jediterm.terminal.model.TerminalTextBuffer textBuffer) {
+                com.jediterm.terminal.ui.TerminalPanel panel = new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
+                    @Override
+                    public java.awt.im.InputMethodRequests getInputMethodRequests() {
+                        return null;
+                    }
+                };
+                panel.enableInputMethods(false);
+                return panel;
+            }
+        };
     }
 
     private void startLocalTerminal() throws IOException {

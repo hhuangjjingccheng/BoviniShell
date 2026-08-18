@@ -5,59 +5,101 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.utils.IconUtils;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.MouseEvent;
+import java.beans.Beans;
 
+/**
+ * 最右侧图标导航栏 (FarRightBarPanel)
+ * <p>
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ */
 public class FarRightBarPanel extends JPanel {
-    private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
+    private MainWindow mainWindow;
+    private RightToolIconButton sysInfoIcon;
+    private RightToolIconButton notificationIcon;
+
+    public static class RightToolIconButton extends JButton {
+        public RightToolIconButton() {
+            this("computer", "提示");
+        }
+
+        public RightToolIconButton(String iconName, String tooltip) {
+            setIcon(IconUtils.getWhiteAdaptiveIcon(iconName, 20, 20));
+            setToolTipText(tooltip);
+            putClientProperty("JButton.buttonType", "toolBarButton");
+            setFocusable(false);
+            setAlignmentX(Component.CENTER_ALIGNMENT);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setMargin(new Insets(4, 4, 4, 4));
+            setMaximumSize(new Dimension(32, 32));
+            setPreferredSize(new Dimension(32, 32));
+        }
+
+        @Override
+        public Point getToolTipLocation(MouseEvent e) {
+            JToolTip tip = createToolTip();
+            tip.setTipText(getToolTipText());
+            Dimension d = tip.getPreferredSize();
+            return new Point(-d.width - 4, 0);
+        }
+    }
+
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     */
+    public FarRightBarPanel() {
+        this(null);
+    }
 
     public FarRightBarPanel(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
+        initComponents();
+        if (!Beans.isDesignTime()) {
+            initEvents();
+        }
+    }
+
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
+    private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(true);
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
-        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4)); // 偏移 4px，抵消左侧相邻组件的透明外边距，实现视觉完美居中
-        // removed setBorder
+        setBorder(new EmptyBorder(0, 0, 0, 4));
+
         JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridx = 0;
-        gbc.gridy = GridBagConstraints.RELATIVE;
-        gbc.anchor = GridBagConstraints.CENTER;
-        gbc.insets = new Insets(0, 0, 8, 0);
-        JButton sysInfoIcon = createIconButton("computer", "系统信息");
-        sysInfoIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("SystemInfo")));
-        JButton notificationIcon = createIconButton("notice-active", "通知");
-        notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
-        // Align with main card (ProjectTabBar height = ~32)
-        gbc.insets = new Insets(32, 0, 8, 0);
-        topGroup.add(sysInfoIcon, gbc);
-        gbc.insets = new Insets(0, 0, 8, 0);
-        topGroup.add(notificationIcon, gbc);
+
+        sysInfoIcon = new RightToolIconButton("computer", "系统信息");
+        GridBagConstraints gbc_sysInfo = new GridBagConstraints();
+        gbc_sysInfo.gridx = 0;
+        gbc_sysInfo.gridy = 0;
+        gbc_sysInfo.anchor = GridBagConstraints.CENTER;
+        gbc_sysInfo.insets = new Insets(32, 0, 8, 0);
+        topGroup.add(sysInfoIcon, gbc_sysInfo);
+
+        notificationIcon = new RightToolIconButton("notice-active", "通知");
+        GridBagConstraints gbc_notification = new GridBagConstraints();
+        gbc_notification.gridx = 0;
+        gbc_notification.gridy = 1;
+        gbc_notification.anchor = GridBagConstraints.CENTER;
+        gbc_notification.insets = new Insets(0, 0, 8, 0);
+        topGroup.add(notificationIcon, gbc_notification);
+
         add(topGroup, BorderLayout.NORTH);
     }
 
-    private JButton createIconButton(String iconName, String tooltip) {
-        JButton btn = new JButton() {
-            @Override
-            public Point getToolTipLocation(MouseEvent e) {
-                JToolTip tip = createToolTip();
-                tip.setTipText(getToolTipText());
-                Dimension d = tip.getPreferredSize();
-                // 固定显示在图标左侧的偏上区域 (上边缘对齐)
-                return new Point(-d.width - 4, 0);
-            }
-        };
-        btn.setIcon(IconUtils.getWhiteAdaptiveIcon(iconName, 20, 20));
-        btn.setToolTipText(tooltip);
-        btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.setFocusable(false);
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setMargin(new Insets(4, 4, 4, 4));
-        btn.setMaximumSize(new Dimension(32, 32));
-        btn.setPreferredSize(new Dimension(32, 32));
-        return btn;
+    /**
+     * 运行时事件绑定
+     */
+    private void initEvents() {
+        sysInfoIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("SystemInfo")));
+        notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
     }
 }

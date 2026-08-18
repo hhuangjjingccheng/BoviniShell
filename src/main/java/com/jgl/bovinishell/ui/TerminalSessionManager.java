@@ -90,7 +90,7 @@ public class TerminalSessionManager {
         TerminalTab placeholderTab = new TerminalTab(tabTitle + " (连接中...)", config, null);
         placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
-        // 在后台线程建立 SSH 连接
+        // 在后台专用 IO 线程池建立 SSH 连接
         CompletableFuture.supplyAsync(() -> {
             try {
                 SshService sshService = new SshService();
@@ -105,7 +105,7 @@ public class TerminalSessionManager {
                 log.error("SSH connection failed for " + config.getHost(), e);
                 throw new RuntimeException(e);
             }
-        }).thenAcceptAsync(result -> {
+        }, com.jgl.bovinishell.core.AppExecutors.io()).thenAcceptAsync(result -> {
             // 在 EDT 中创建终端面板并替换占位符
             SwingUtilities.invokeLater(() -> {
                 try {

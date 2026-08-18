@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
@@ -14,11 +15,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import com.jgl.bovinishell.core.AppContext;
+import java.beans.Beans;
 
+/**
+ * 主窗口 (MainWindow)
+ * <p>
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ */
 public class MainWindow extends JFrame {
     private static final Logger log = LoggerFactory.getLogger(MainWindow.class);
+
     private TopBarPanel topBarPanel;
     private ProjectTabBarPanel projectTabBarPanel;
     private FarLeftBarPanel farLeftBarPanel;
@@ -37,18 +45,27 @@ public class MainWindow extends JFrame {
     private JPanel leftAnchor;
     private JPanel rightAnchor;
     private JPanel bottomAnchor;
+    private JPanel centerWrapper;
+    private JPanel northPanel;
 
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     */
     public MainWindow() throws Exception {
         initLookAndFeel();
         initComponents();
-        initLayout();
-        subscribeEvents();
-        loadConfigAndLocale();
+        if (!Beans.isDesignTime()) {
+            initToolWindows();
+            initMacWindowStyle();
+            subscribeEvents();
+            loadConfigAndLocale();
+            toolWindowManager.showLeft("Explorer");
+        }
         setTitle("BoviniShell");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1280, 850);
         setLocationRelativeTo(null);
-        toolWindowManager.showLeft("Explorer");
     }
 
     public static void main(String[] args) {
@@ -97,39 +114,78 @@ public class MainWindow extends JFrame {
         }
     }
 
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
     private void initComponents() {
+        getContentPane().setLayout(new BorderLayout());
+
+        AppConfig config = AppConfigManager.loadConfig();
+        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme());
+        Color gapColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xEB, 0xEC, 0xF0);
+        getContentPane().setBackground(gapColor);
+
+        // 1. 顶栏
         topBarPanel = new TopBarPanel(this);
+        northPanel = new JPanel();
+        northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
+        northPanel.add(topBarPanel);
+        getContentPane().add(northPanel, BorderLayout.NORTH);
+
+        // 2. 侧边栏与底部状态栏
         farLeftBarPanel = new FarLeftBarPanel(this);
         farRightBarPanel = new FarRightBarPanel(this);
         statusBarPanel = new StatusBarPanel(this);
+
+        getContentPane().add(farLeftBarPanel, BorderLayout.WEST);
+        getContentPane().add(farRightBarPanel, BorderLayout.EAST);
+        getContentPane().add(statusBarPanel, BorderLayout.SOUTH);
+
+        // 3. 中间工作区
         terminalAreaController = new TerminalAreaController(this);
         projectTabBarPanel = new ProjectTabBarPanel(this, terminalAreaController.getModel(), terminalAreaController.getTerminalTabbedPane());
+
         explorerPanel = new ExplorerPanel(this);
         commandEditorPanel = new CommandEditorPanel(this);
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
+
         leftAnchor = new JPanel(new BorderLayout());
         rightAnchor = new JPanel(new BorderLayout());
         bottomAnchor = new JPanel(new BorderLayout());
-        // 3-way split pane mimicking JavaFX main-layout.fxml
-        // 1. mainSplitPane (leftAnchor | terminalArea)
+
+        // 3-way split pane
         mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftAnchor, terminalAreaController.getRootPanel());
         mainSplit.setDividerSize(4);
         mainSplit.setContinuousLayout(true);
         mainSplit.setResizeWeight(0.0);
         mainSplit.setDividerLocation(220);
-        // 2. horizontalSplitPane (mainSplit | rightAnchor)
+        mainSplit.setOpaque(false);
+
         horizSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainSplit, rightAnchor);
         horizSplit.setDividerSize(4);
         horizSplit.setContinuousLayout(true);
-        horizSplit.setResizeWeight(1.0); // terminal area expands
+        horizSplit.setResizeWeight(1.0);
         horizSplit.setDividerLocation(0.85);
-        // 3. verticalSplitPane (horizSplit | bottomAnchor)
+        horizSplit.setOpaque(false);
+
         verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, horizSplit, bottomAnchor);
         verticalSplit.setDividerSize(4);
         verticalSplit.setContinuousLayout(true);
         verticalSplit.setResizeWeight(0.85);
+        verticalSplit.setOpaque(false);
+
+        centerWrapper = new JPanel(new BorderLayout());
+        centerWrapper.setOpaque(false);
+        centerWrapper.setBorder(new EmptyBorder(0, 4, 4, 4));
+        centerWrapper.add(projectTabBarPanel, BorderLayout.NORTH);
+        centerWrapper.add(verticalSplit, BorderLayout.CENTER);
+
+        getContentPane().add(centerWrapper, BorderLayout.CENTER);
+    }
+
+    private void initToolWindows() {
         toolWindowManager = new ToolWindowManager(this, mainSplit, horizSplit, verticalSplit,
                 leftAnchor, rightAnchor, bottomAnchor);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
@@ -139,49 +195,27 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
     }
 
-    public TerminalAreaController getTerminalAreaController() {
-        return terminalAreaController;
-    }
-
-    private void initLayout() {
-        setLayout(new BorderLayout());
-        AppConfig config = AppConfigManager.loadConfig();
-        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme());
-        Color gapColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xEB, 0xEC, 0xF0);
-        getContentPane().setBackground(gapColor);
-        // macOS: 扩展内容区域到系统标题栏背后，实现类似 IDEA 的沉浸式标题栏
-        String os = System.getProperty("os.name").toLowerCase();
+    private void initMacWindowStyle() {
+        String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("mac")) {
             getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
         }
-        JPanel northPanel = new JPanel();
-        northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
-        northPanel.add(topBarPanel);
-        add(northPanel, BorderLayout.NORTH);
-        add(farLeftBarPanel, BorderLayout.WEST);
-        add(farRightBarPanel, BorderLayout.EAST);
-        // 监听全屏状态变化，在 Mac 上动态调整 TopBarPanel 左侧间距
+
         addWindowStateListener(e -> {
             boolean isFullScreen = (e.getNewState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
             topBarPanel.updateMacPadding(isFullScreen);
         });
-        // 专门针对 macOS 原生全屏事件（点击绿灯进入的全屏空间）的监听
+
         getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
             boolean isFullScreen = Boolean.TRUE.equals(e.getNewValue());
             topBarPanel.updateMacPadding(isFullScreen);
         });
-        verticalSplit.setOpaque(false);
-        horizSplit.setOpaque(false);
-        mainSplit.setOpaque(false);
-        JPanel centerWrapper = new JPanel(new BorderLayout());
-        centerWrapper.setOpaque(false);
-        centerWrapper.setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
-        centerWrapper.add(projectTabBarPanel, BorderLayout.NORTH);
-        centerWrapper.add(verticalSplit, BorderLayout.CENTER);
-        add(centerWrapper, BorderLayout.CENTER);
-        add(statusBarPanel, BorderLayout.SOUTH);
+    }
+
+    public TerminalAreaController getTerminalAreaController() {
+        return terminalAreaController;
     }
 
     private void subscribeEvents() {

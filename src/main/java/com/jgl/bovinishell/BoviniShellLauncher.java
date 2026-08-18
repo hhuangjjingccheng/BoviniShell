@@ -60,6 +60,12 @@ public class BoviniShellLauncher {
                 ExceptionDialog.showDialog(null, ex);
             }
         });
+        // 注册 JVM 退出钩子，安全关闭全局线程池与 SshClient
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            com.jgl.bovinishell.core.AppExecutors.shutdown();
+            com.jgl.bovinishell.ssh.SshClientManager.shutdown();
+        }, "bovini-shutdown-hook"));
+
         // 启动 Swing 应用程序（在 EDT 中）
         SwingUtilities.invokeLater(() -> {
             try {

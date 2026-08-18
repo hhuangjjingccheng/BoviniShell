@@ -3,26 +3,30 @@ package com.jgl.bovinishell.ui.dialog;
 import com.google.gson.reflect.TypeToken;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.LocalDataManager;
+import com.jgl.bovinishell.exception.BaseException;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ProgramException;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.beans.Beans;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
-import com.jgl.bovinishell.exception.BaseException;
-import com.jgl.bovinishell.exception.ErrorCode;
-import com.jgl.bovinishell.exception.ProgramException;
-import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 
 /**
- * SSH 密错管理对话框 - 完全对标截图
+ * SSH 密钥管理对话框 (KeyManagerDialog)
+ * <p>
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-
 public class KeyManagerDialog extends JDialog {
     private static final String KEYS_FILE = "keys.json";
     private static final String KEYS_TEMPLATE = "/json/default_keys.json";
@@ -32,29 +36,56 @@ public class KeyManagerDialog extends JDialog {
     private static final Color FG_BODY = new Color(0xDF, 0xE1, 0xE5);
     private static final Color FG_MUTED = new Color(0xA9, 0xB7, 0xC6);
     private static final Color ACCENT = new Color(0x35, 0x74, 0xF0);
-    private final JTable keyTable;
-    private final DefaultTableModel tableModel;
-    private final JTextArea publicKeyArea;
-    private final JTextField searchField;
-    private final JButton copyPubBtn;
-    private final JButton removeBtn;
 
-    private KeyManagerDialog(Window owner) {
-        super(owner, "SSH 密错管理", ModalityType.APPLICATION_MODAL);
+    private JTable keyTable;
+    private DefaultTableModel tableModel;
+    private JTextArea publicKeyArea;
+    private JTextField searchField;
+    private JButton importBtn;
+    private JButton generateBtn;
+    private JButton copyPubBtn;
+    private JButton removeBtn;
+    private JButton closeBtn;
+    private List<KeyConfig> keyList = new ArrayList<>();
+
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     */
+    public KeyManagerDialog() {
+        this(null);
+    }
+
+    public KeyManagerDialog(Window owner) {
+        super(owner, "SSH 密钥管理", ModalityType.APPLICATION_MODAL);
+        initComponents();
+        if (!Beans.isDesignTime()) {
+            initData();
+            initEvents();
+        }
+    }
+
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
+    private void initComponents() {
         setSize(580, 480);
-        setLocationRelativeTo(owner);
-        setLayout(new BorderLayout());
+        setLocationRelativeTo(getOwner());
+        getContentPane().setLayout(new BorderLayout());
         getContentPane().setBackground(BG_CARD);
-        // 顶部
+
+        // 1. 顶部搜索栏
         JPanel topPanel = new JPanel(new BorderLayout(8, 0));
         topPanel.setOpaque(false);
         topPanel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
-                BorderFactory.createEmptyBorder(12, 16, 10, 16)));
-        JLabel lbl = new JLabel("已导入的密错:");
+                new EmptyBorder(12, 16, 10, 16)));
+
+        JLabel lbl = new JLabel("已导入的密钥:");
         lbl.setForeground(FG_BODY);
         lbl.setFont(lbl.getFont().deriveFont(Font.BOLD, 13f));
         topPanel.add(lbl, BorderLayout.WEST);
+
         searchField = new JTextField(14);
         searchField.putClientProperty("JTextField.placeholderText", "搜索名称...");
         searchField.setBackground(BG_EDITOR);
@@ -62,35 +93,27 @@ public class KeyManagerDialog extends JDialog {
         searchField.setCaretColor(FG_BODY);
         searchField.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER_CLR),
-                BorderFactory.createEmptyBorder(3, 8, 3, 8)));
-        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                filterTable();
-            }
+                new EmptyBorder(3, 8, 3, 8)));
 
-            public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                filterTable();
-            }
+        JPanel searchWrapper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        searchWrapper.setOpaque(false);
+        searchWrapper.add(searchField);
+        topPanel.add(searchWrapper, BorderLayout.EAST);
+        getContentPane().add(topPanel, BorderLayout.NORTH);
 
-            public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                filterTable();
-            }
-        });
-        JPanel sw = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        sw.setOpaque(false);
-        sw.add(searchField);
-        topPanel.add(sw, BorderLayout.EAST);
-        add(topPanel, BorderLayout.NORTH);
-        // 表格
-        tableModel = new DefaultTableModel(new String[]{"", "密错名称", "文件路径"}, 0) {
+        // 2. 中间表格与公钥区域
+        tableModel = new DefaultTableModel(new String[]{"", "密钥名称", "文件路径"}, 0) {
+            @Override
             public boolean isCellEditable(int r, int c) {
                 return c == 0;
             }
 
+            @Override
             public Class<?> getColumnClass(int c) {
                 return c == 0 ? Boolean.class : String.class;
             }
         };
+
         keyTable = new JTable(tableModel);
         keyTable.setBackground(BG_CARD);
         keyTable.setForeground(FG_BODY);
@@ -105,19 +128,21 @@ public class KeyManagerDialog extends JDialog {
         keyTable.getColumnModel().getColumn(0).setPreferredWidth(36);
         keyTable.getColumnModel().getColumn(0).setMaxWidth(36);
         keyTable.getColumnModel().getColumn(1).setPreferredWidth(160);
-        keyTable.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
+
         JScrollPane tableScroll = new JScrollPane(keyTable);
         tableScroll.setBackground(BG_CARD);
         tableScroll.getViewport().setBackground(BG_CARD);
         tableScroll.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
-        // 公错展示区
+
+        // 公钥展示区
         JPanel pubPanel = new JPanel(new BorderLayout());
         pubPanel.setOpaque(false);
-        JLabel pubLbl = new JLabel("公错 (*.pub):");
+        JLabel pubLbl = new JLabel("公钥 (*.pub):");
         pubLbl.setForeground(FG_MUTED);
         pubLbl.setFont(pubLbl.getFont().deriveFont(12f));
-        pubLbl.setBorder(BorderFactory.createEmptyBorder(8, 0, 4, 0));
+        pubLbl.setBorder(new EmptyBorder(8, 0, 4, 0));
         pubPanel.add(pubLbl, BorderLayout.NORTH);
+
         publicKeyArea = new JTextArea(4, 0);
         publicKeyArea.setBackground(BG_EDITOR);
         publicKeyArea.setForeground(FG_MUTED);
@@ -126,165 +151,240 @@ public class KeyManagerDialog extends JDialog {
         publicKeyArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
         publicKeyArea.setLineWrap(true);
         publicKeyArea.setWrapStyleWord(true);
-        publicKeyArea.setText("选择一个密错查看公错...");
+        publicKeyArea.setText("选择一个密钥查看公钥...");
         publicKeyArea.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER_CLR),
-                BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+                new EmptyBorder(6, 8, 6, 8)));
+
         JScrollPane pubScroll = new JScrollPane(publicKeyArea);
         pubScroll.setBorder(null);
         pubScroll.getViewport().setBackground(BG_EDITOR);
         pubPanel.add(pubScroll, BorderLayout.CENTER);
-        JPanel center = new JPanel(new BorderLayout());
-        center.setOpaque(false);
-        center.setBorder(BorderFactory.createEmptyBorder(0, 16, 8, 16));
-        center.add(tableScroll, BorderLayout.CENTER);
-        center.add(pubPanel, BorderLayout.SOUTH);
-        add(center, BorderLayout.CENTER);
-        // 底部按钮
+
+        JPanel centerPanel = new JPanel(new BorderLayout());
+        centerPanel.setOpaque(false);
+        centerPanel.setBorder(new EmptyBorder(0, 16, 8, 16));
+        centerPanel.add(tableScroll, BorderLayout.CENTER);
+        centerPanel.add(pubPanel, BorderLayout.SOUTH);
+        getContentPane().add(centerPanel, BorderLayout.CENTER);
+
+        // 3. 底部按钮栏
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 10));
         leftBtns.setOpaque(false);
-        JButton importBtn = mkBtn("导入密错");
-        JButton generateBtn = mkBtn("生成新密错");
-        copyPubBtn = mkBtn("复制公错");
-        removeBtn = mkBtn("移除密错");
-        importBtn.addActionListener(e -> importKey());
-        generateBtn.addActionListener(e -> generateKey());
-        copyPubBtn.addActionListener(e -> copyPublicKey());
-        removeBtn.addActionListener(e -> removeSelectedKey());
+
+        importBtn = new JButton("导入密钥");
+        importBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        importBtn.setFocusable(false);
+
+        generateBtn = new JButton("生成新密钥");
+        generateBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        generateBtn.setFocusable(false);
+
+        copyPubBtn = new JButton("复制公钥");
+        copyPubBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        copyPubBtn.setFocusable(false);
+
+        removeBtn = new JButton("移除密钥");
+        removeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        removeBtn.setFocusable(false);
+
         leftBtns.add(importBtn);
         leftBtns.add(generateBtn);
         leftBtns.add(copyPubBtn);
         leftBtns.add(removeBtn);
+
         JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 10));
         rightBtns.setOpaque(false);
-        JButton closeBtn = mkBtn("关闭");
-        closeBtn.addActionListener(e -> dispose());
+
+        closeBtn = new JButton("关闭");
+        closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        closeBtn.setFocusable(false);
         rightBtns.add(closeBtn);
-        JPanel south = new JPanel(new BorderLayout());
-        south.setOpaque(false);
-        south.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_CLR));
-        south.add(leftBtns, BorderLayout.WEST);
-        south.add(rightBtns, BorderLayout.EAST);
-        add(south, BorderLayout.SOUTH);
+
+        JPanel southPanel = new JPanel(new BorderLayout());
+        southPanel.setOpaque(false);
+        southPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_CLR));
+        southPanel.add(leftBtns, BorderLayout.WEST);
+        southPanel.add(rightBtns, BorderLayout.EAST);
+        getContentPane().add(southPanel, BorderLayout.SOUTH);
+    }
+
+    /**
+     * 运行时数据加载
+     */
+    private void initData() {
         updateBtnState(-1);
         loadKeys();
+    }
+
+    /**
+     * 运行时事件绑定
+     */
+    private void initEvents() {
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                filterTable();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                filterTable();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                filterTable();
+            }
+        });
+
+        keyTable.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
+        importBtn.addActionListener(e -> importKey());
+        generateBtn.addActionListener(e -> generateKey());
+        copyPubBtn.addActionListener(e -> copyPublicKey());
+        removeBtn.addActionListener(e -> removeSelectedKey());
+        closeBtn.addActionListener(e -> dispose());
     }
 
     public static void showDialog(Window owner) {
         new KeyManagerDialog(owner).setVisible(true);
     }
 
-    private JButton mkBtn(String text) {
-        JButton b = new JButton(text);
-        b.putClientProperty("JButton.buttonType", "toolBarButton");
-        b.setFocusable(false);
-        return b;
+    private void updateBtnState(int selectedRow) {
+        boolean hasSel = selectedRow >= 0;
+        copyPubBtn.setEnabled(hasSel);
+        removeBtn.setEnabled(hasSel);
     }
 
     private void onSelectionChanged(ListSelectionEvent e) {
         if (e.getValueIsAdjusting()) return;
         int row = keyTable.getSelectedRow();
         updateBtnState(row);
-        if (row >= 0) showPublicKey((String) tableModel.getValueAt(row, 2));
-    }
-
-    private void updateBtnState(int row) {
-        boolean has = row >= 0;
-        copyPubBtn.setEnabled(has);
-        removeBtn.setEnabled(has);
-    }
-
-    private void showPublicKey(String keyPath) {
-        File pub = new File(keyPath + ".pub");
-        if (pub.exists()) {
-            try {
-                publicKeyArea.setForeground(FG_BODY);
-                publicKeyArea.setText(new String(Files.readAllBytes(pub.toPath())));
-            } catch (IOException ex) {
-                publicKeyArea.setForeground(FG_MUTED);
-                publicKeyArea.setText("无法读取公错: " + ex.getMessage());
-            }
+        if (row >= 0 && row < keyList.size()) {
+            KeyConfig k = keyList.get(row);
+            showPublicKeyFor(k);
         } else {
-            publicKeyArea.setForeground(FG_MUTED);
-            publicKeyArea.setText("未找到公错文件（" + keyPath + ".pub）");
+            publicKeyArea.setText("选择一个密钥查看公钥...");
         }
     }
 
-    private void filterTable() {
-        String kw = searchField.getText().trim().toLowerCase();
-        tableModel.setRowCount(0);
-        for (KeyConfig k : loadKeyConfigs()) {
-            if (kw.isEmpty() || k.getName().toLowerCase().contains(kw) || k.getPath().toLowerCase().contains(kw))
-                tableModel.addRow(new Object[]{Boolean.FALSE, k.getName(), k.getPath()});
+    private void showPublicKeyFor(KeyConfig k) {
+        if (k == null || k.getPath() == null) {
+            publicKeyArea.setText("(无效路径)");
+            return;
+        }
+        File pub = new File(k.getPath() + ".pub");
+        if (!pub.exists()) {
+            publicKeyArea.setText("(未找到 .pub 文件: " + pub.getName() + ")");
+            return;
+        }
+        try {
+            publicKeyArea.setText(Files.readString(pub.toPath()).trim());
+        } catch (IOException e) {
+            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "读取公钥失败", e);
+            ExceptionDialog.showDialog(this, ex);
+            publicKeyArea.setText("(读取失败: " + e.getMessage() + ")");
         }
     }
 
     private void loadKeys() {
+        keyList = LocalDataManager.loadData(
+                KEYS_FILE,
+                KEYS_TEMPLATE,
+                new TypeToken<List<KeyConfig>>() {
+                },
+                ArrayList::new
+        );
+        refreshTable(keyList);
+    }
+
+    private void refreshTable(List<KeyConfig> list) {
         tableModel.setRowCount(0);
-        for (KeyConfig k : loadKeyConfigs())
-            tableModel.addRow(new Object[]{Boolean.FALSE, k.getName(), k.getPath()});
+        for (KeyConfig k : list) {
+            tableModel.addRow(new Object[]{false, k.getName(), k.getPath()});
+        }
     }
 
-    private List<KeyConfig> loadKeyConfigs() {
-        return LocalDataManager.loadData(KEYS_FILE, KEYS_TEMPLATE, new TypeToken<List<KeyConfig>>() {
-        }, ArrayList::new);
-    }
-
-    private void saveKeyConfigs(List<KeyConfig> keys) {
-        LocalDataManager.saveData(KEYS_FILE, keys);
+    private void filterTable() {
+        String q = searchField.getText().trim().toLowerCase();
+        if (q.isEmpty()) {
+            refreshTable(keyList);
+            return;
+        }
+        List<KeyConfig> filtered = new ArrayList<>();
+        for (KeyConfig k : keyList) {
+            if ((k.getName() != null && k.getName().toLowerCase().contains(q))
+                    || (k.getPath() != null && k.getPath().toLowerCase().contains(q))) {
+                filtered.add(k);
+            }
+        }
+        refreshTable(filtered);
     }
 
     private void importKey() {
-        JFileChooser chooser = new JFileChooser(System.getProperty("user.home") + "/.ssh");
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File f = chooser.getSelectedFile();
-            String alias = JOptionPane.showInputDialog(this, "请输入密错别名：", f.getName());
-            if (alias != null && !alias.trim().isEmpty()) {
-                List<KeyConfig> keys = loadKeyConfigs();
-                keys.add(new KeyConfig(alias.trim(), f.getAbsolutePath()));
-                saveKeyConfigs(keys);
-                loadKeys();
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("选择私钥文件");
+        File sshDir = new File(System.getProperty("user.home"), ".ssh");
+        if (sshDir.exists()) fc.setCurrentDirectory(sshDir);
+        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File f = fc.getSelectedFile();
+            String name = JOptionPane.showInputDialog(this, "为密钥输入一个标识名称:", f.getName());
+            if (name != null && !name.trim().isEmpty()) {
+                KeyConfig k = new KeyConfig();
+                k.setName(name.trim());
+                k.setPath(f.getAbsolutePath());
+                keyList.add(k);
+                LocalDataManager.saveData(KEYS_FILE, keyList);
+                refreshTable(keyList);
             }
         }
     }
 
     private void generateKey() {
-        JOptionPane.showMessageDialog(this,
-                "\u8bf7\u5728\u7ec8\u7aef\u6267\u884c\uff1a\nssh-keygen -t ed25519 -C \"your_email@example.com\"",
-                "\u751f\u6210\u65b0\u5bc6\u9519", JOptionPane.INFORMATION_MESSAGE);
+        String name = JOptionPane.showInputDialog(this, "输入新密钥名称:", "id_ed25519");
+        if (name == null || name.trim().isEmpty()) return;
+        File sshDir = new File(System.getProperty("user.home"), ".ssh");
+        File privFile = new File(sshDir, name.trim());
+        if (privFile.exists()) {
+            JOptionPane.showMessageDialog(this, "文件已存在: " + privFile.getAbsolutePath(), "提示", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
+            if (p.waitFor() == 0) {
+                KeyConfig k = new KeyConfig();
+                k.setName(name.trim());
+                k.setPath(privFile.getAbsolutePath());
+                keyList.add(k);
+                LocalDataManager.saveData(KEYS_FILE, keyList);
+                refreshTable(keyList);
+                JOptionPane.showMessageDialog(this, "密钥生成成功！\n" + privFile.getAbsolutePath(), "成功", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (Exception e) {
+            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "生成密钥失败", e);
+            ExceptionDialog.showDialog(this, ex);
+        }
     }
 
     private void copyPublicKey() {
-        int row = keyTable.getSelectedRow();
-        if (row < 0) return;
-        File pub = new File((String) tableModel.getValueAt(row, 2) + ".pub");
-        if (pub.exists()) {
-            try {
-                String content = new String(Files.readAllBytes(pub.toPath()));
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(content), null);
-                JOptionPane.showMessageDialog(this, "公错已复制到剪贴板！", "成功", JOptionPane.INFORMATION_MESSAGE);
-            } catch (IOException ex) {
-                BaseException bex = new ProgramException(
-                        ErrorCode.PROGRAM_FILE_IO_ERROR, "读取失败: " + ex.getMessage(), ex);
-                ExceptionDialog.showDialog(this, bex);
-            }
-        } else {
-            JOptionPane.showMessageDialog(this, "未找到对应公错文件（.pub）", "提示", JOptionPane.WARNING_MESSAGE);
+        String text = publicKeyArea.getText();
+        if (text != null && !text.startsWith("(") && !text.startsWith("选择")) {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            JOptionPane.showMessageDialog(this, "公钥已复制到剪贴板！", "提示", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
     private void removeSelectedKey() {
         int row = keyTable.getSelectedRow();
-        if (row < 0) return;
-        String alias = (String) tableModel.getValueAt(row, 1);
-        if (JOptionPane.showConfirmDialog(this, "确定要移除密错 [" + alias + "] 吗？", "确认移除",
-                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-            List<KeyConfig> keys = loadKeyConfigs();
-            keys.removeIf(k -> alias.equals(k.getName()));
-            saveKeyConfigs(keys);
-            loadKeys();
-            publicKeyArea.setForeground(FG_MUTED);
-            publicKeyArea.setText("选择一个密错查看公错...");
+        if (row < 0 || row >= keyList.size()) return;
+        KeyConfig k = keyList.get(row);
+        int opt = JOptionPane.showConfirmDialog(this, "确定要从列表中移除密钥 [" + k.getName() + "] 吗？\n(不会删除磁盘上的物理文件)", "确认移除", JOptionPane.YES_NO_OPTION);
+        if (opt == JOptionPane.YES_OPTION) {
+            keyList.remove(row);
+            LocalDataManager.saveData(KEYS_FILE, keyList);
+            refreshTable(keyList);
+            publicKeyArea.setText("选择一个密钥查看公钥...");
+            updateBtnState(-1);
         }
     }
 }

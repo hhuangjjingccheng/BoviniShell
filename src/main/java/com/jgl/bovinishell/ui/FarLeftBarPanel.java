@@ -5,67 +5,113 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.utils.IconUtils;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.MouseEvent;
+import java.beans.Beans;
 
+/**
+ * 最左侧图标导航栏 (FarLeftBarPanel)
+ * <p>
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ */
 public class FarLeftBarPanel extends JPanel {
-    private static final Color BORDER_CLR = new Color(0x39, 0x3b, 0x40);
+    private MainWindow mainWindow;
+    private ToolIconButton explorerIcon;
+    private ToolIconButton sftpIcon;
+    private ToolIconButton cmdIcon;
+
+    public static class ToolIconButton extends JButton {
+        public ToolIconButton() {
+            this("folder", "提示");
+        }
+
+        public ToolIconButton(String iconName, String tooltip) {
+            setIcon(IconUtils.getWhiteAdaptiveIcon(iconName, 20, 20));
+            setToolTipText(tooltip);
+            putClientProperty("JButton.buttonType", "toolBarButton");
+            setFocusable(false);
+            setAlignmentX(Component.CENTER_ALIGNMENT);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setMargin(new Insets(4, 4, 4, 4));
+            setMaximumSize(new Dimension(32, 32));
+            setPreferredSize(new Dimension(32, 32));
+        }
+
+        @Override
+        public Point getToolTipLocation(MouseEvent e) {
+            return new Point(getWidth() + 4, 0);
+        }
+    }
+
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     */
+    public FarLeftBarPanel() {
+        this(null);
+    }
 
     public FarLeftBarPanel(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
+        initComponents();
+        if (!Beans.isDesignTime()) {
+            initEvents();
+        }
+    }
+
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
+    private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(true);
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
-        setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0)); // 偏移 4px，抵消右侧卡片的透明外边距，实现视觉完美居中
+        setBorder(new EmptyBorder(0, 4, 0, 0));
+
         JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridx = 0;
-        gbc.gridy = GridBagConstraints.RELATIVE;
-        gbc.anchor = GridBagConstraints.CENTER;
-        gbc.insets = new Insets(0, 0, 8, 0);
-        JButton explorerIcon = createIconButton("folder", "资源管理器");
-        explorerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Explorer")));
-        JButton sftpIcon = createIconButton("sftp", "SFTP管理器");
-        sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
-        JButton cmdIcon = createIconButton("terminal", "命令编辑器");
-        cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
-        // Align with main card (ProjectTabBar height = ~32)
-        gbc.insets = new Insets(32, 0, 0, 0);
-        topGroup.add(explorerIcon, gbc);
-        gbc.insets = new Insets(10, 0, 0, 0);
-        topGroup.add(sftpIcon, gbc);
+
+        explorerIcon = new ToolIconButton("folder", "资源管理器");
+        GridBagConstraints gbc_explorer = new GridBagConstraints();
+        gbc_explorer.gridx = 0;
+        gbc_explorer.gridy = 0;
+        gbc_explorer.anchor = GridBagConstraints.CENTER;
+        gbc_explorer.insets = new Insets(32, 0, 0, 0);
+        topGroup.add(explorerIcon, gbc_explorer);
+
+        sftpIcon = new ToolIconButton("sftp", "SFTP管理器");
+        GridBagConstraints gbc_sftp = new GridBagConstraints();
+        gbc_sftp.gridx = 0;
+        gbc_sftp.gridy = 1;
+        gbc_sftp.anchor = GridBagConstraints.CENTER;
+        gbc_sftp.insets = new Insets(10, 0, 0, 0);
+        topGroup.add(sftpIcon, gbc_sftp);
+
         add(topGroup, BorderLayout.NORTH);
+
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
+
+        cmdIcon = new ToolIconButton("terminal", "命令编辑器");
         GridBagConstraints bottomGbc = new GridBagConstraints();
         bottomGbc.gridx = 0;
         bottomGbc.gridy = 0;
         bottomGbc.anchor = GridBagConstraints.CENTER;
-        // 底部留空 4px，与 centerWrapper 保持完全一致的底边缘
         bottomGbc.insets = new Insets(0, 0, 4, 0);
         bottomGroup.add(cmdIcon, bottomGbc);
+
         add(bottomGroup, BorderLayout.SOUTH);
     }
 
-    private JButton createIconButton(String iconName, String tooltip) {
-        JButton btn = new JButton() {
-            @Override
-            public Point getToolTipLocation(MouseEvent e) {
-                // 固定显示在图标右侧的偏上区域 (上边缘对齐)
-                return new Point(getWidth() + 4, 0);
-            }
-        };
-        btn.setIcon(IconUtils.getWhiteAdaptiveIcon(iconName, 20, 20));
-        btn.setToolTipText(tooltip);
-        btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.setFocusable(false);
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setMargin(new Insets(4, 4, 4, 4));
-        btn.setMaximumSize(new Dimension(32, 32));
-        btn.setPreferredSize(new Dimension(32, 32));
-        return btn;
+    /**
+     * 运行时事件绑定
+     */
+    private void initEvents() {
+        explorerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Explorer")));
+        sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
+        cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
     }
 }
