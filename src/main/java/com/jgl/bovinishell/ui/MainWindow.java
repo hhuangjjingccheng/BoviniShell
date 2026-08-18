@@ -100,10 +100,7 @@ public class MainWindow extends JFrame {
             }
             UIManager.put("Component.focusWidth", 0);
             UIManager.put("Component.innerFocusWidth", 0);
-            UIManager.put("Button.arc", 6);
-            UIManager.put("Component.arc", 6);
-            UIManager.put("ProgressBar.arc", 6);
-            UIManager.put("TextComponent.arc", 6);
+            ThemeUtils.configureGlobalArcStyles();
             UIManager.put("Tree.selectionForeground", Color.WHITE);
             UIManager.put("Tree.selectionInactiveForeground", Color.WHITE);
             UIManager.put("Table.selectionBackground", UIManager.getColor("Tree.selectionBackground"));

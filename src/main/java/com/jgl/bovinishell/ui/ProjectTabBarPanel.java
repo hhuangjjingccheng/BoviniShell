@@ -117,21 +117,11 @@ public class ProjectTabBarPanel extends JPanel {
                 @Override
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color bgColor = UIManager.getColor("Panel.background");
-                    if (bgColor == null) {
-                        boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-                        bgColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFF, 0xFF, 0xFF);
+                    try {
+                        ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getComponentArc(), ThemeUtils.isDark(), isSel);
+                    } finally {
+                        g2.dispose();
                     }
-                    g2.setColor(bgColor);
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
-                    if (isSel) {
-                        Color borderColor = UIManager.getColor("Component.borderColor");
-                        if (borderColor == null) borderColor = new Color(0x39, 0x3b, 0x40);
-                        g2.setColor(borderColor);
-                        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
-                    }
-                    g2.dispose();
                     super.paintComponent(g);
                 }
             };

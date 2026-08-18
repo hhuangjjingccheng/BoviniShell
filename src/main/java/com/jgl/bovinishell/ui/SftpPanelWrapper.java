@@ -6,6 +6,7 @@ import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SftpBrowserWidget;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import java.awt.*;
@@ -25,12 +26,10 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-                BorderFactory.createEmptyBorder(6, 8, 6, 8)
-        ));
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
         JLabel titleLabel = new JLabel("SFTP");
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         btnPanel.setOpaque(false);

@@ -25,6 +25,14 @@ public class AppConstants {
     public static final int DEFAULT_LEFT_PANEL_WIDTH = 160;
     /** 右侧工具面板（通知 / 同步状态）默认宽度 (原 280px 的 3/4 为 210px) */
     public static final int DEFAULT_RIGHT_PANEL_WIDTH = 210;
+    /** 主工作区与悬浮卡片标准圆角弧度 (IDEA New UI 标准 12px) */
+    public static final int DEFAULT_CARD_ARC = 12;
+    /** 通用控件、按钮、输入框、标签页标准圆角弧度 (8px) */
+    public static final int DEFAULT_COMPONENT_ARC = 8;
+    /** 微型控件、头像徽标标准圆角弧度 (6px) */
+    public static final int DEFAULT_SMALL_ARC = 6;
+    /** 顶部工具窗口标题栏与主终端标签页统一基准高度 (30px)，确保水平分割线对齐 */
+    public static final int DEFAULT_HEADER_HEIGHT = 30;
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();
     /** SSH 配置相关 */

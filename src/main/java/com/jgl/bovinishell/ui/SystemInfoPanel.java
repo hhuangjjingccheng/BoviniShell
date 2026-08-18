@@ -139,15 +139,14 @@ public class SystemInfoPanel extends RoundedCardPanel {
         // 1. 顶部 Header
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setOpaque(false);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-                new EmptyBorder(6, 10, 6, 10)));
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
         JPanel headerLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         headerLeft.setOpaque(false);
         JLabel title = new JLabel("同步状态");
         title.setForeground(UIManager.getColor("Label.foreground"));
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 13f));
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 12f));
         headerLeft.add(title);
         headerLeft.add(statusDot);
         headerPanel.add(headerLeft, BorderLayout.WEST);

@@ -51,13 +51,12 @@ public class NotificationPanel extends RoundedCardPanel {
         // 1. 顶部标题条
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-                new EmptyBorder(6, 10, 6, 10)));
+        header.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        header.setBorder(ThemeUtils.createHeaderBorder());
 
         titleLabel = new JLabel("通知");
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         header.add(titleLabel, BorderLayout.WEST);
 
         JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));

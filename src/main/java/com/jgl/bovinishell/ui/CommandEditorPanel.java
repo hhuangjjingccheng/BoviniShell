@@ -7,6 +7,7 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -60,10 +61,8 @@ public class CommandEditorPanel extends RoundedCardPanel {
         // 1. 顶栏：标题 + 折叠按钮
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.setOpaque(false);
-        topPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-                new EmptyBorder(0, 8, 0, 8)
-        ));
+        topPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        topPanel.setBorder(ThemeUtils.createHeaderBorder());
 
         titleLabel = new JLabel("命令编辑器 (Command Editor)");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));

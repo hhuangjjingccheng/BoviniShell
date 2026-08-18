@@ -12,6 +12,7 @@ import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -65,21 +66,20 @@ public class ExplorerPanel extends RoundedCardPanel {
 
         // 1. 顶栏：标题 + "+" 新建按钮
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-                new EmptyBorder(6, 8, 6, 8)
-        ));
+        headerPanel.setOpaque(false);
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
         titleLabel = new JLabel("会话 (Sessions)");
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
         addBtn = new JButton();
-        addBtn.setIcon(new FlatSVGIcon("icon/add-rounded.svg", 16, 16));
+        addBtn.setIcon(new FlatSVGIcon("icon/add-rounded.svg", 14, 14));
         addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         addBtn.setToolTipText("新建会话");
         addBtn.setFocusable(false);
-        addBtn.setPreferredSize(new Dimension(28, 28));
+        addBtn.setPreferredSize(new Dimension(24, 24));
         headerPanel.add(addBtn, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
 

@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.utils;
 
 import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
@@ -8,12 +10,58 @@ import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 
 /**
- * 主题工具类，用于统一应用 FlatLaf 主题及管理全应用语义化色彩 Token 字典。
+ * 主题工具类，统一管理 FlatLaf 主题、全应用语义化色彩 Token 字典以及全局标准圆角弧度体系。
  */
 public class ThemeUtils {
     private static String currentThemeOverride = null;
+
+    /**
+     * 获取主工作区与悬浮卡片的标准圆角弧度。
+     */
+    public static int getCardArc() {
+        return AppConstants.DEFAULT_CARD_ARC;
+    }
+
+    /**
+     * 获取通用控件（按钮、输入框、标签页、进度条等）的标准圆角弧度。
+     */
+    public static int getComponentArc() {
+        return AppConstants.DEFAULT_COMPONENT_ARC;
+    }
+
+    /**
+     * 获取微型控件、头像徽标的标准圆角弧度。
+     */
+    public static int getSmallArc() {
+        return AppConstants.DEFAULT_SMALL_ARC;
+    }
+
+    /**
+     * 获取顶部工具窗口标题栏与主终端标签页统一基准高度 (30px)。
+     */
+    public static int getHeaderHeight() {
+        return AppConstants.DEFAULT_HEADER_HEIGHT;
+    }
+
+    /**
+     * 获取统一的标题栏与标签页底部分割线颜色。
+     */
+    public static Color getHeaderSeparatorColor() {
+        return isDark() ? new Color(0x35, 0x37, 0x3C) : new Color(0xEB, 0xEC, 0xF0);
+    }
+
+    /**
+     * 创建统一对齐基准高度的标题栏复合边框（含底部分割线与左右内边距）。
+     */
+    public static javax.swing.border.Border createHeaderBorder() {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, getHeaderSeparatorColor()),
+                BorderFactory.createEmptyBorder(0, 8, 0, 8)
+        );
+    }
 
     /**
      * 计算当前生效的主题 ID。
@@ -32,7 +80,7 @@ public class ThemeUtils {
     }
 
     /**
-     * 初始化 FlatLaf Look and Feel 及语义化设计令牌与全局字体。
+     * 初始化 FlatLaf Look and Feel 及语义化设计令牌与全局字体和标准圆角。
      */
     public static void initLookAndFeel() {
         // 初始化并注册中英文思源黑体与 JetBrains Mono 等宽字体
@@ -41,20 +89,123 @@ public class ThemeUtils {
         String theme = getEffectiveTheme();
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(theme);
         if (isDark) {
-            com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
+            FlatMacDarkLaf.setup();
             UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
             UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
             UIManager.put("Tree.selectionForeground", Color.WHITE);
             UIManager.put("Tree.selectionInactiveForeground", Color.WHITE);
         } else {
-            com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
+            FlatMacLightLaf.setup();
         }
 
         // 注册 Bovini 语义色彩字典
         registerSemanticTokens(isDark);
 
+        // 全局注册基于设计规范的标准圆角弧度
+        configureGlobalArcStyles();
+
         // 启用 FlatLaf 的 UI 缩放支持
         FlatLaf.setUseNativeWindowDecorations(true);
+    }
+
+    /**
+     * 全局统一定义并注入所有 Swing 组件的标准圆角弧度体系。
+     */
+    public static void configureGlobalArcStyles() {
+        int compArc = getComponentArc();
+        UIManager.put("Button.arc", compArc);
+        UIManager.put("Component.arc", compArc);
+        UIManager.put("ProgressBar.arc", compArc);
+        UIManager.put("TextComponent.arc", compArc);
+        UIManager.put("TabbedPane.tabArc", compArc);
+        UIManager.put("PopupMenu.arc", compArc);
+        UIManager.put("ScrollBar.thumbArc", compArc);
+
+        // 统一标签页与工具窗口顶部分割线高度与边距，消除深色标签框
+        UIManager.put("TabbedPane.tabsOpaque", false);
+        UIManager.put("TabbedPane.tabBackground", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.selectedBackground", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.hoverColor", new Color(255, 255, 255, 8));
+        UIManager.put("TabbedPane.focusColor", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.showTabSeparators", false);
+        UIManager.put("TabbedPane.tabHeight", getHeaderHeight());
+        UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 4, 0, 4));
+        UIManager.put("TabbedPane.tabInsets", new Insets(0, 8, 0, 8));
+        UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0));
+        UIManager.put("TabbedPane.underlineColor", getHeaderSeparatorColor());
+        UIManager.put("TabbedPane.selectedUnderlineColor", new Color(0x35, 0x74, 0xF0));
+    }
+
+    /**
+     * 公共渲染方法：以主工作区圆角标准，绘制带有微投影与高光质感的悬浮圆角卡片背景。
+     *
+     * @param g2     Graphics2D 绘图上下文
+     * @param w      宽度
+     * @param h      高度
+     * @param arc    圆角弧度
+     * @param isDark 是否为暗色主题
+     */
+    public static void paintFloatingCard(Graphics2D g2, int w, int h, int arc, boolean isDark) {
+        if (w <= 0 || h <= 0) return;
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        // 1. 绘制底层柔和环境阴影 (Elevation Drop Shadow)
+        if (isDark) {
+            g2.setColor(new Color(0, 0, 0, 35));
+            g2.fillRoundRect(0, 2, w, h - 2, arc, arc);
+            g2.setColor(new Color(0, 0, 0, 50));
+            g2.fillRoundRect(0, 1, w, h - 1, arc, arc);
+        } else {
+            g2.setColor(new Color(0, 0, 0, 15));
+            g2.fillRoundRect(0, 2, w, h - 2, arc, arc);
+            g2.setColor(new Color(0, 0, 0, 25));
+            g2.fillRoundRect(0, 1, w, h - 1, arc, arc);
+        }
+
+        // 2. 绘制卡片抬升主体表面 (Elevated Surface)
+        Color cardBg = isDark ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+        g2.setColor(cardBg);
+        g2.fillRoundRect(0, 0, w, h, arc, arc);
+
+        // 3. 顶部极微弱物理高光（暗色模式呈现物理折射感，无死板灰线）
+        if (isDark) {
+            g2.setColor(new Color(255, 255, 255, 10));
+            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+        }
+    }
+
+    /**
+     * 公共方法：根据指定的尺寸与圆角弧度，生成用于边界裁剪的 Shape 实例。
+     */
+    public static Shape createCardClip(int w, int h, int arc) {
+        return new RoundRectangle2D.Float(0, 0, w, h, arc, arc);
+    }
+
+    /**
+     * 公共渲染方法：绘制标签页按钮的悬浮与选中态背景。
+     *
+     * @param g2         Graphics2D 绘图上下文
+     * @param w          宽度
+     * @param h          高度
+     * @param arc        圆角弧度
+     * @param isDark     是否为暗色模式
+     * @param isSelected 是否处于选中状态
+     */
+    public static void paintFloatingTab(Graphics2D g2, int w, int h, int arc, boolean isDark, boolean isSelected) {
+        if (w <= 0 || h <= 0) return;
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        if (isSelected) {
+            Color bgColor = isDark ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+            g2.setColor(new Color(0, 0, 0, isDark ? 30 : 15));
+            g2.fillRoundRect(0, 1, w, h - 1, arc, arc);
+            g2.setColor(bgColor);
+            g2.fillRoundRect(0, 0, w, h, arc, arc);
+            if (isDark) {
+                g2.setColor(new Color(255, 255, 255, 10));
+                g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+            }
+        }
     }
 
     private static void registerSemanticTokens(boolean isDark) {
@@ -106,12 +257,13 @@ public class ThemeUtils {
         String effectiveTheme = getEffectiveTheme();
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
         if (isDark) {
-            com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
+            FlatMacDarkLaf.setup();
         } else {
-            com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
+            FlatMacLightLaf.setup();
         }
 
         registerSemanticTokens(isDark);
+        configureGlobalArcStyles();
 
         // 更新所有打开的窗口
         for (Window window : Window.getWindows()) {
@@ -137,11 +289,12 @@ public class ThemeUtils {
         if (dialog == null) return;
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(themeId);
         if (isDark) {
-            com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
+            FlatMacDarkLaf.setup();
         } else {
-            com.formdev.flatlaf.themes.FlatMacLightLaf.setup();
+            FlatMacLightLaf.setup();
         }
         registerSemanticTokens(isDark);
+        configureGlobalArcStyles();
         SwingUtilities.updateComponentTreeUI(dialog);
     }
 }
