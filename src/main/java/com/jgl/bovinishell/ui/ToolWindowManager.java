@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 
@@ -77,7 +78,7 @@ public class ToolWindowManager {
         leftAnchor.setVisible(true);
         activeLeftWindow = id;
         mainSplit.setDividerSize(4);
-        mainSplit.setDividerLocation(240);
+        mainSplit.setDividerLocation(AppConstants.DEFAULT_LEFT_PANEL_WIDTH);
         mainSplit.revalidate();
         mainSplit.repaint();
     }

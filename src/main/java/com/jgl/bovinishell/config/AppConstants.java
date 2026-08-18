@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.config;
 
+import java.nio.file.Paths;
+
 /**
  * 全局应用常量类
  * 集中管理项目中使用的所有硬编码字符串和魔法值，提升代码的可维护性。
@@ -43,17 +45,17 @@ public class AppConstants {
     public static final String TAB_TYPE_TERMINAL = "terminal";
     /** 编辑器标签页标识 */
     public static final String TAB_TYPE_EDITOR = "editor";
+    /** 左侧资源管理器默认宽度 (原 240px 的 2/3 为 160px) */
+    public static final int DEFAULT_LEFT_PANEL_WIDTH = 160;
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();
     /** SSH 配置相关 */
-    public static final String SSH_CONFIG_DIR = java.nio.file.Paths.get(System.getProperty("user.home"), ".ssh").toString();
+    public static final String SSH_CONFIG_DIR = Paths.get(System.getProperty("user.home"), ".ssh").toString();
 
     /** 构造一个新的 AppConstants 实例。 */
     private AppConstants() {
         throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }
-
-    // 私有化构造方法，防止被实例化
 
     /**
      * 根据不同的操作系统，决定合适的数据存储目录。
@@ -63,12 +65,12 @@ public class AppConstants {
      * Windows/Linux 路径: ~/.bovinishell
      */
     private static String determineAppDataDir() {
-        String os = System.getProperty("os.name").toLowerCase();
+        String os = System.getProperty("os.name", "").toLowerCase();
         String userHome = System.getProperty("user.home");
         if (os.contains("mac")) {
-            return java.nio.file.Paths.get(userHome, "Library", "Application Support", "BoviniShell").toString();
+            return Paths.get(userHome, "Library", "Application Support", "BoviniShell").toString();
         } else {
-            return java.nio.file.Paths.get(userHome, ".bovinishell").toString();
+            return Paths.get(userHome, ".bovinishell").toString();
         }
     }
 }

@@ -163,7 +163,7 @@ public class MainWindow extends JFrame {
         mainSplit.setDividerSize(4);
         mainSplit.setContinuousLayout(true);
         mainSplit.setResizeWeight(0.0);
-        mainSplit.setDividerLocation(220);
+        mainSplit.setDividerLocation(AppConstants.DEFAULT_LEFT_PANEL_WIDTH);
         mainSplit.setOpaque(false);
 
         horizSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainSplit, rightAnchor);
