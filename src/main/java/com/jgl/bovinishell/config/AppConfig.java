@@ -37,6 +37,11 @@ public class AppConfig {
      */
     private boolean syncOsTheme = false;
     /**
+     * 用户自定义的 Java 运行环境路径 (JAVA_HOME)。
+     * 留空时自动检测系统环境。
+     */
+    private String customJavaHome = "";
+    /**
      * 会话所归属的文件夹列表。
      */
     private List<String> folders = new ArrayList<>();
@@ -180,5 +185,19 @@ public class AppConfig {
      */
     public void setCommandCategories(List<CommandCategory> commandCategories) {
         this.commandCategories = commandCategories;
+    }
+
+    /**
+     * 获取用户自定义的 Java 运行环境路径。
+     */
+    public String getCustomJavaHome() {
+        return customJavaHome != null ? customJavaHome : "";
+    }
+
+    /**
+     * 设置用户自定义的 Java 运行环境路径。
+     */
+    public void setCustomJavaHome(String customJavaHome) {
+        this.customJavaHome = customJavaHome != null ? customJavaHome : "";
     }
 }

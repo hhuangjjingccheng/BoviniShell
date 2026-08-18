@@ -1,6 +1,7 @@
 {
   "language": "zh_CN",
   "theme": "light",
+  "customJavaHome": "",
   "folders": [
     "default",
     "ubuntu22",
