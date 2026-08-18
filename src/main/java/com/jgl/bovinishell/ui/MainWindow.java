@@ -193,6 +193,10 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
+
+        // 默认显示左侧资源管理器与右侧同步状态卡片
+        toolWindowManager.showLeft("Explorer");
+        toolWindowManager.showRight("SystemInfo");
     }
 
     private void initMacWindowStyle() {

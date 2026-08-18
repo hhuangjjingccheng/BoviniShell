@@ -98,6 +98,14 @@ public class ProjectTabBarPanel extends JPanel {
         String currentFolder = model.getCurrentFolder();
         List<String> openedFolders = new ArrayList<>(model.getOpenedFolders());
 
+        if (openedFolders.size() <= 1) {
+            setVisible(false);
+            revalidate();
+            repaint();
+            return;
+        }
+        setVisible(true);
+
         for (String folder : openedFolders) {
             String title = folder;
             if (folder.equals(AppConstants.DEFAULT_FOLDER)) {

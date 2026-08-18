@@ -121,19 +121,27 @@ public class ThemeUtils {
         UIManager.put("PopupMenu.arc", compArc);
         UIManager.put("ScrollBar.thumbArc", compArc);
 
-        // 统一标签页与工具窗口顶部分割线高度与边距，消除深色标签框
+        // 统一标签页与工具窗口顶部分割线高度与边距，消除深色标签框与下划线，保持 100% 透明平铺 (对标 IDEA)
         UIManager.put("TabbedPane.tabsOpaque", false);
+        UIManager.put("TabbedPane.tabAreaBackground", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.background", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.contentAreaColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.tabBackground", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.selectedBackground", new Color(0, 0, 0, 0));
-        UIManager.put("TabbedPane.hoverColor", new Color(255, 255, 255, 8));
+        UIManager.put("TabbedPane.hoverColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.focusColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.showTabSeparators", false);
+        UIManager.put("TabbedPane.showHiddenTabs", false);
         UIManager.put("TabbedPane.tabHeight", getHeaderHeight());
         UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0));
-        UIManager.put("TabbedPane.tabInsets", new Insets(0, 8, 0, 8));
+        UIManager.put("TabbedPane.tabInsets", new Insets(2, 4, 2, 4));
         UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0));
+        UIManager.put("TabbedPane.underlineHeight", 1);
+        UIManager.put("TabbedPane.selectedUnderlineHeight", 0);
         UIManager.put("TabbedPane.underlineColor", getHeaderSeparatorColor());
-        UIManager.put("TabbedPane.selectedUnderlineColor", new Color(0x35, 0x74, 0xF0));
+        UIManager.put("TabbedPane.selectedUnderlineColor", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.contentSeparatorHeight", 1);
+        UIManager.put("TabbedPane.contentSeparatorColor", getHeaderSeparatorColor());
     }
 
     /**
@@ -191,21 +199,41 @@ public class ThemeUtils {
      * @param isDark     是否为暗色模式
      * @param isSelected 是否处于选中状态
      */
-    public static void paintFloatingTab(Graphics2D g2, int w, int h, int arc, boolean isDark, boolean isSelected) {
+    /**
+     * 公共渲染方法：参考 IntelliJ IDEA New UI 标签页标准，绘制具有微圆角与选中聚焦状态的标签胶囊背景。
+     *
+     * @param g2         Graphics2D 绘图上下文
+     * @param w          宽度
+     * @param h          高度
+     * @param arc        圆角弧度
+     * @param isDark     是否为暗色模式
+     * @param isSelected 是否处于选中状态
+     * @param isHovered  是否处于鼠标悬停状态
+     */
+    public static void paintFloatingTab(Graphics2D g2, int w, int h, int arc, boolean isDark, boolean isSelected, boolean isHovered) {
         if (w <= 0 || h <= 0) return;
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         if (isSelected) {
-            Color bgColor = isDark ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
-            g2.setColor(new Color(0, 0, 0, isDark ? 30 : 15));
-            g2.fillRoundRect(0, 1, w, h - 1, arc, arc);
-            g2.setColor(bgColor);
+            // IDEA 选中活动标签：深蓝/微亮胶囊 + 精致聚焦边框
+            Color fillColor = isDark ? new Color(0x25, 0x32, 0x4D) : new Color(0xD4, 0xE2, 0xFF);
+            Color borderColor = isDark ? new Color(0x35, 0x74, 0xF0, 180) : new Color(0x35, 0x74, 0xF0, 200);
+
+            g2.setColor(fillColor);
             g2.fillRoundRect(0, 0, w, h, arc, arc);
-            if (isDark) {
-                g2.setColor(new Color(255, 255, 255, 10));
-                g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
-            }
+
+            g2.setColor(borderColor);
+            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+        } else if (isHovered) {
+            // IDEA 悬浮标签：半透明高亮胶囊
+            Color hoverFill = isDark ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12);
+            g2.setColor(hoverFill);
+            g2.fillRoundRect(0, 0, w, h, arc, arc);
         }
+    }
+
+    public static void paintFloatingTab(Graphics2D g2, int w, int h, int arc, boolean isDark, boolean isSelected) {
+        paintFloatingTab(g2, w, h, arc, isDark, isSelected, false);
     }
 
     private static void registerSemanticTokens(boolean isDark) {

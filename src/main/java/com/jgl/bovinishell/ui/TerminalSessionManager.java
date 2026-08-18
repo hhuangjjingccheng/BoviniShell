@@ -172,6 +172,7 @@ public class TerminalSessionManager {
      */
     private void addTabToUI(String folderName, TerminalTab tab) {
         model.addTabToFolder(folderName, tab);
+        tab.setParentContext(terminalTabbedPane, this);
         // 只有当前文件夹的标签页才显示在 TabbedPane 中
         if (folderName.equals(model.getCurrentFolder())) {
             terminalTabbedPane.addTab(tab.getTitle(), tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel());
@@ -183,6 +184,7 @@ public class TerminalSessionManager {
                 tab.getTerminalPanel().requestFocusInTerminal();
             }
         }
+        terminalTabbedPane.repaint();
     }
 
     /**
@@ -235,6 +237,70 @@ public class TerminalSessionManager {
                 mainWindow.getTerminalAreaController().showWelcomeView();
             }
         }
+        terminalTabbedPane.repaint();
+    }
+
+    /**
+     * 关闭当前文件夹中除指定标签外的所有其他标签页
+     */
+    public void closeOtherTabs(TerminalTab keepTab) {
+        String folderName = model.getCurrentFolder();
+        List<TerminalTab> tabs = new ArrayList<>(model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>()));
+        for (TerminalTab tab : tabs) {
+            if (tab != keepTab) {
+                closeTab(tab);
+            }
+        }
+    }
+
+    /**
+     * 关闭当前文件夹中指定标签右侧的所有标签页
+     */
+    public void closeRightTabs(TerminalTab targetTab) {
+        String folderName = model.getCurrentFolder();
+        List<TerminalTab> tabs = new ArrayList<>(model.getFolderTabsMap().getOrDefault(folderName, new ArrayList<>()));
+        int idx = tabs.indexOf(targetTab);
+        if (idx >= 0) {
+            for (int i = tabs.size() - 1; i > idx; i--) {
+                closeTab(tabs.get(i));
+            }
+        }
+    }
+
+    /**
+     * 关闭当前文件夹中的所有标签页
+     */
+    public void closeAllTabsInCurrentFolder() {
+        String folderName = model.getCurrentFolder();
+        closeFolderTerminals(folderName);
+    }
+
+    /**
+     * 选中并激活指定标签页
+     */
+    public void selectTab(TerminalTab tab) {
+        if (tab == null) return;
+        if (tab.getTerminalPanel() != null) {
+            terminalTabbedPane.setSelectedComponent(tab.getTerminalPanel());
+            tab.getTerminalPanel().requestFocusInTerminal();
+        } else {
+            int idx = terminalTabbedPane.indexOfTab(tab.getTitle());
+            if (idx >= 0) {
+                terminalTabbedPane.setSelectedIndex(idx);
+            }
+        }
+        terminalTabbedPane.repaint();
+    }
+
+    /**
+     * 复制/克隆指定的终端标签页（使用相同的会话配置发起新连接）
+     */
+    public void duplicateTab(TerminalTab tab) {
+        if (tab == null) return;
+        SessionConfig cfg = tab.getConfig();
+        if (cfg != null) {
+            openTerminalTab(cfg);
+        }
     }
 
     /**
@@ -276,6 +342,7 @@ public class TerminalSessionManager {
             List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
             if (folderTabs != null && !folderTabs.isEmpty()) {
                 for (TerminalTab tab : folderTabs) {
+                    tab.setParentContext(terminalTabbedPane, this);
                     terminalTabbedPane.addTab(tab.getTitle(), tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel());
                     terminalTabbedPane.setTabComponentAt(terminalTabbedPane.getTabCount() - 1, tab.getTabComponent());
                 }
@@ -289,6 +356,7 @@ public class TerminalSessionManager {
         } finally {
             model.setSwitchingFolder(false);
         }
+        terminalTabbedPane.repaint();
     }
 
     /**

@@ -13,6 +13,7 @@ import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -87,7 +88,37 @@ public class TerminalAreaController {
         this.rootPanel = new JPanel(new BorderLayout());
         this.rootPanel.setOpaque(false);
         this.welcomeView = createWelcomeView();
-        this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP);
+        this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                // 1. 在底层统一绘制整条顶栏背景 (从 x=0 到 x=width，高度 30px)，消除空白区发黑与背景断层
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    int headerH = ThemeUtils.getHeaderHeight();
+                    Color cardBg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+                    g2.setColor(cardBg);
+                    g2.fillRect(0, 0, getWidth(), headerH);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+
+            @Override
+            public void paint(Graphics g) {
+                super.paint(g);
+                // 2. 在所有标签与子组件渲染后，绘制贯穿全宽度的 1px 灰色底部分割线，保证 100% 连贯平直
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    int headerH = ThemeUtils.getHeaderHeight();
+                    g2.drawLine(0, headerH - 1, getWidth(), headerH - 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
         this.terminalTabbedPane.setOpaque(false);
         this.terminalContentArea = new JPanel(new BorderLayout());
         this.terminalContentArea.setOpaque(false);
@@ -132,6 +163,7 @@ public class TerminalAreaController {
         // 终端标签页设置
         terminalTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
+        terminalTabbedPane.putClientProperty("JTabbedPane.showHiddenTabs", false);
         // 文件夹标签栏设置
         folderTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
@@ -539,7 +571,10 @@ public class TerminalAreaController {
         } else {
             EventBusManager.post(new TerminalTabSwitchedEvent(null));
         }
+        terminalTabbedPane.repaint();
     }
+
+
 
     private void onFolderTabSelectionChanged() {
         int index = folderTabbedPane.getSelectedIndex();

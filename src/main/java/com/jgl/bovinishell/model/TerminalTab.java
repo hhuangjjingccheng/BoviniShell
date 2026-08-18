@@ -3,23 +3,30 @@ package com.jgl.bovinishell.model;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
+import com.jgl.bovinishell.ui.TerminalSessionManager;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.UUID;
 
 /**
- * Swing 版本的终端标签页模型。
+ * 终端标签页模型与 UI 呈现组件
+ * <p>
+ * 深度参考 IntelliJ IDEA New UI 标签页标准设计，支持微圆角胶囊背景、聚焦高亮、悬浮动画、右键菜单与中键快速关闭。
  */
 public class TerminalTab {
     private final String id = UUID.randomUUID().toString();
-    private final String title;
+    private String title;
     private final SessionConfig config;
     private final SwingTerminalPanel terminalPanel;
-    private final JComponent tabComponent; // 自定义标签组件（包含关闭按钮等）
-    private boolean dirty = false; // 是否有未保存的更改
+    private final TabComponentPanel tabComponent;
+    private JTabbedPane parentTabbedPane;
+    private TerminalSessionManager sessionManager;
+    private boolean dirty = false;
     private boolean connected = false;
     private Runnable onClose;
 
@@ -27,89 +34,16 @@ public class TerminalTab {
         this.title = title;
         this.config = config;
         this.terminalPanel = terminalPanel;
-        this.tabComponent = createTabComponent();
+        this.tabComponent = new TabComponentPanel();
+    }
+
+    public void setParentContext(JTabbedPane parentTabbedPane, TerminalSessionManager sessionManager) {
+        this.parentTabbedPane = parentTabbedPane;
+        this.sessionManager = sessionManager;
     }
 
     public void setOnClose(Runnable onClose) {
         this.onClose = onClose;
-    }
-
-    private JComponent createTabComponent() {
-        JPanel panel = new JPanel(new BorderLayout(5, 0));
-        panel.setOpaque(false);
-        panel.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 8));
-        JLabel label = new JLabel(title);
-        label.setFont(label.getFont().deriveFont(Font.PLAIN, 12f));
-        panel.add(label, BorderLayout.CENTER);
-        Icon emptyIcon = new Icon() {
-            public int getIconWidth() {
-                return 14;
-            }
-
-            public int getIconHeight() {
-                return 14;
-            }
-
-            public void paintIcon(Component c, Graphics g, int x, int y) {
-            }
-        };
-        Icon closeIcon = new FlatSVGIcon("icon/close-rounded.svg", 14, 14);
-        JLabel closeBtn = new JLabel(emptyIcon) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                if (getIcon() == closeIcon) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(new Color(0xFF, 0x5F, 0x56));
-                    int size = Math.min(getWidth(), getHeight());
-                    int x = (getWidth() - size) / 2;
-                    int y = (getHeight() - size) / 2;
-                    g2.fillOval(x, y, size, size);
-                    g2.dispose();
-                }
-                super.paintComponent(g);
-            }
-        };
-        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        // 强制 SVG 前景为暗红/黑色，以便在红色圆形悬浮背景上清晰可见
-        closeBtn.setForeground(new Color(0x4D, 0x00, 0x00));
-        closeBtn.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (onClose != null) {
-                    onClose.run();
-                } else if (terminalPanel != null) {
-                    terminalPanel.close();
-                }
-            }
-
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                closeBtn.setIcon(closeIcon);
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                closeBtn.setIcon(emptyIcon);
-            }
-        });
-        panel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                closeBtn.setIcon(closeIcon);
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                // 如果鼠标仍处于面板区域内，则不隐藏关闭图标
-                Point p = e.getPoint();
-                if (p.x < 0 || p.x >= panel.getWidth() || p.y < 0 || p.y >= panel.getHeight()) {
-                    closeBtn.setIcon(emptyIcon);
-                }
-            }
-        });
-        panel.add(closeBtn, BorderLayout.WEST);
-        return panel;
     }
 
     public String getId() {
@@ -121,15 +55,9 @@ public class TerminalTab {
     }
 
     public void setTitle(String title) {
-        // 标题变更时更新标签组件
-        if (tabComponent instanceof JPanel) {
-            JPanel panel = (JPanel) tabComponent;
-            for (Component comp : panel.getComponents()) {
-                if (comp instanceof JLabel) {
-                    ((JLabel) comp).setText(title);
-                    break;
-                }
-            }
+        this.title = title;
+        if (tabComponent != null) {
+            tabComponent.updateTitle(title);
         }
     }
 
@@ -159,5 +87,188 @@ public class TerminalTab {
 
     public void setConnected(boolean connected) {
         this.connected = connected;
+    }
+
+    /**
+     * 对标 IntelliJ IDEA New UI 的标签页渲染面板
+     */
+    private class TabComponentPanel extends JPanel {
+        private boolean isHovered = false;
+        private boolean isCloseHovered = false;
+        private final JLabel iconLabel;
+        private final JLabel textLabel;
+        private final JLabel closeLabel;
+
+        public TabComponentPanel() {
+            super(new BorderLayout(6, 0));
+            setOpaque(false);
+            setBorder(new EmptyBorder(3, 8, 3, 6));
+
+            // 1. 左侧终端类型图标
+            iconLabel = new JLabel(new FlatSVGIcon("icon/terminal.svg", 13, 13));
+
+            // 2. 中间会话标题
+            textLabel = new JLabel(title);
+            textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
+
+            // 3. 右侧关闭按钮（带悬浮微圆角效果）
+            closeLabel = new JLabel(new FlatSVGIcon("icon/close-rounded.svg", 11, 11)) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    if (isCloseHovered) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 36) : new Color(0, 0, 0, 24));
+                        int size = Math.min(getWidth(), getHeight());
+                        int x = (getWidth() - size) / 2;
+                        int y = (getHeight() - size) / 2;
+                        g2.fillRoundRect(x, y, size, size, 4, 4);
+                        g2.dispose();
+                    }
+                    super.paintComponent(g);
+                }
+            };
+            closeLabel.setOpaque(false);
+            closeLabel.setPreferredSize(new Dimension(16, 16));
+            closeLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+            closeLabel.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    isCloseHovered = true;
+                    closeLabel.repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    isCloseHovered = false;
+                    closeLabel.repaint();
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        closeThisTab();
+                    }
+                }
+            });
+
+            add(iconLabel, BorderLayout.WEST);
+            add(textLabel, BorderLayout.CENTER);
+            add(closeLabel, BorderLayout.EAST);
+
+            // 4. 标签页整体交互（点击选中、中键关闭、右键菜单、悬停高亮）
+            MouseAdapter tabMouseAdapter = new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    isHovered = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    isHovered = false;
+                    repaint();
+                }
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        selectThisTab();
+                    } else if (SwingUtilities.isMiddleMouseButton(e)) {
+                        closeThisTab();
+                    } else if (SwingUtilities.isRightMouseButton(e)) {
+                        selectThisTab();
+                        showTabContextMenu(e.getX(), e.getY());
+                    }
+                }
+            };
+
+            addMouseListener(tabMouseAdapter);
+            textLabel.addMouseListener(tabMouseAdapter);
+            iconLabel.addMouseListener(tabMouseAdapter);
+        }
+
+        public void updateTitle(String newTitle) {
+            textLabel.setText(newTitle);
+            revalidate();
+            repaint();
+        }
+
+        private boolean isTabSelected() {
+            if (parentTabbedPane == null) return false;
+            int idx = parentTabbedPane.indexOfTabComponent(this);
+            return idx >= 0 && idx == parentTabbedPane.getSelectedIndex();
+        }
+
+        private void selectThisTab() {
+            if (parentTabbedPane != null) {
+                int idx = parentTabbedPane.indexOfTabComponent(this);
+                if (idx >= 0) {
+                    parentTabbedPane.setSelectedIndex(idx);
+                }
+            }
+        }
+
+        private void closeThisTab() {
+            if (onClose != null) {
+                onClose.run();
+            } else if (sessionManager != null) {
+                sessionManager.closeTab(TerminalTab.this);
+            } else if (terminalPanel != null) {
+                terminalPanel.close();
+            }
+        }
+
+        private void showTabContextMenu(int x, int y) {
+            if (sessionManager == null) return;
+            JPopupMenu menu = new JPopupMenu();
+
+            JMenuItem dupItem = new JMenuItem("复制标签页", new FlatSVGIcon("icon/terminal.svg", 13, 13));
+            dupItem.addActionListener(e -> sessionManager.duplicateTab(TerminalTab.this));
+            menu.add(dupItem);
+
+            menu.addSeparator();
+
+            JMenuItem closeItem = new JMenuItem("关闭标签页");
+            closeItem.addActionListener(e -> sessionManager.closeTab(TerminalTab.this));
+            menu.add(closeItem);
+
+            JMenuItem closeOthersItem = new JMenuItem("关闭其他标签页");
+            closeOthersItem.addActionListener(e -> sessionManager.closeOtherTabs(TerminalTab.this));
+            menu.add(closeOthersItem);
+
+            JMenuItem closeRightItem = new JMenuItem("关闭右侧标签页");
+            closeRightItem.addActionListener(e -> sessionManager.closeRightTabs(TerminalTab.this));
+            menu.add(closeRightItem);
+
+            JMenuItem closeAllItem = new JMenuItem("关闭所有标签页");
+            closeAllItem.addActionListener(e -> sessionManager.closeAllTabsInCurrentFolder());
+            menu.add(closeAllItem);
+
+            menu.show(this, x, y);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            boolean isSel = isTabSelected();
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getSmallArc(), ThemeUtils.isDark(), isSel, isHovered);
+            } finally {
+                g2.dispose();
+            }
+
+            if (isSel) {
+                textLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
+                textLabel.setFont(textLabel.getFont().deriveFont(Font.BOLD, 12f));
+            } else {
+                Color muted = ThemeUtils.isDark() ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E);
+                textLabel.setForeground(muted);
+                textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
+            }
+
+            super.paintComponent(g);
+        }
     }
 }
