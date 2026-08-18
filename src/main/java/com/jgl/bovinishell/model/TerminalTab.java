@@ -1,15 +1,18 @@
 package com.jgl.bovinishell.model;
 
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 import javax.swing.*;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.UUID;
 
 /**
- * Swing版本的终端标签页模型，替代JavaFX的Tab。
+ * Swing 版本的终端标签页模型。
  */
-
 public class TerminalTab {
     private final String id = UUID.randomUUID().toString();
     private final String title;
@@ -32,13 +35,13 @@ public class TerminalTab {
     }
 
     private JComponent createTabComponent() {
-        JPanel panel = new JPanel(new java.awt.BorderLayout(5, 0));
+        JPanel panel = new JPanel(new BorderLayout(5, 0));
         panel.setOpaque(false);
-        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 8));
         JLabel label = new JLabel(title);
-        label.setFont(label.getFont().deriveFont(java.awt.Font.PLAIN, 12f));
-        panel.add(label, java.awt.BorderLayout.CENTER);
-        Icon emptyIcon = new javax.swing.Icon() {
+        label.setFont(label.getFont().deriveFont(Font.PLAIN, 12f));
+        panel.add(label, BorderLayout.CENTER);
+        Icon emptyIcon = new Icon() {
             public int getIconWidth() {
                 return 14;
             }
@@ -47,17 +50,17 @@ public class TerminalTab {
                 return 14;
             }
 
-            public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            public void paintIcon(Component c, Graphics g, int x, int y) {
             }
         };
-        Icon closeIcon = new com.formdev.flatlaf.extras.FlatSVGIcon("icon/close-rounded.svg", 14, 14);
+        Icon closeIcon = new FlatSVGIcon("icon/close-rounded.svg", 14, 14);
         JLabel closeBtn = new JLabel(emptyIcon) {
             @Override
-            protected void paintComponent(java.awt.Graphics g) {
+            protected void paintComponent(Graphics g) {
                 if (getIcon() == closeIcon) {
-                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(new java.awt.Color(0xFF, 0x5F, 0x56));
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(0xFF, 0x5F, 0x56));
                     int size = Math.min(getWidth(), getHeight());
                     int x = (getWidth() - size) / 2;
                     int y = (getHeight() - size) / 2;
@@ -67,12 +70,12 @@ public class TerminalTab {
                 super.paintComponent(g);
             }
         };
-        closeBtn.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        // Force the foreground color of the SVG to be very dark red/black so it stands out against the red background
-        closeBtn.setForeground(new java.awt.Color(0x4D, 0x00, 0x00));
-        closeBtn.addMouseListener(new java.awt.event.MouseAdapter() {
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        // 强制 SVG 前景为暗红/黑色，以便在红色圆形悬浮背景上清晰可见
+        closeBtn.setForeground(new Color(0x4D, 0x00, 0x00));
+        closeBtn.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
+            public void mouseClicked(MouseEvent e) {
                 if (onClose != null) {
                     onClose.run();
                 } else if (terminalPanel != null) {
@@ -81,31 +84,31 @@ public class TerminalTab {
             }
 
             @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
+            public void mouseEntered(MouseEvent e) {
                 closeBtn.setIcon(closeIcon);
             }
 
             @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
+            public void mouseExited(MouseEvent e) {
                 closeBtn.setIcon(emptyIcon);
             }
         });
-        panel.addMouseListener(new java.awt.event.MouseAdapter() {
+        panel.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
+            public void mouseEntered(MouseEvent e) {
                 closeBtn.setIcon(closeIcon);
             }
 
             @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
-                // If the mouse is still within the panel bounds, don't hide
-                java.awt.Point p = e.getPoint();
+            public void mouseExited(MouseEvent e) {
+                // 如果鼠标仍处于面板区域内，则不隐藏关闭图标
+                Point p = e.getPoint();
                 if (p.x < 0 || p.x >= panel.getWidth() || p.y < 0 || p.y >= panel.getHeight()) {
                     closeBtn.setIcon(emptyIcon);
                 }
             }
         });
-        panel.add(closeBtn, java.awt.BorderLayout.WEST);
+        panel.add(closeBtn, BorderLayout.WEST);
         return panel;
     }
 
@@ -121,7 +124,7 @@ public class TerminalTab {
         // 标题变更时更新标签组件
         if (tabComponent instanceof JPanel) {
             JPanel panel = (JPanel) tabComponent;
-            for (java.awt.Component comp : panel.getComponents()) {
+            for (Component comp : panel.getComponents()) {
                 if (comp instanceof JLabel) {
                     ((JLabel) comp).setText(title);
                     break;

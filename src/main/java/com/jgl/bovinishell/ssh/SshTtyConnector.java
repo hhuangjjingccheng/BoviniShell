@@ -17,45 +17,26 @@ import com.jgl.bovinishell.exception.ServerException;
 @SuppressWarnings("deprecation")
 
 /**
- * TTY 连接器实现，负责桥接 JediTerm 终端模拟器和 JSch 的 SSH Shell 通道。
-
+ * TTY 连接器实现，负责桥接 JediTerm 终端模拟器和 Apache MINA SSHD 的 SSH Shell 通道。
  */
-
 public class SshTtyConnector implements TtyConnector {
     private static final Logger log = LoggerFactory.getLogger(SshTtyConnector.class);
-    /**
-     * 表示 sshService 的字段。
-     */
+    private static final int PIPE_BUFFER_SIZE = 64 * 1024; // 64KB 高吞吐管道缓冲区
+
     private final SshService sshService;
-    /**
-     * 表示 name 的字段。
-     */
     private final String name;
     private final StringBuilder commandBuf = new StringBuilder();
-    /**
-     * 表示 channel 的字段。
-     */
+
     private ChannelShell channel;
-    /**
-     * 表示 reader 的字段。
-     */
+    private PipedInputStream in;
+    private PipedOutputStream out;
+    private PipedOutputStream inWrite;
+    private PipedInputStream inRead;
     private InputStreamReader reader;
-    /**
-     * 表示 writer 的字段。
-     */
     private OutputStream writer;
-    /**
-     * 表示 isConnected 的字段。
-     */
-    private boolean isConnected = false;
-    /**
-     * 表示 pendingTermSize 的字段。
-     */
+    private volatile boolean isConnected = false;
     private Dimension pendingTermSize;
 
-    /**
-     * 构造一个新的 SshTtyConnector 实例。
-     */
     public SshTtyConnector(SessionConfig config, SshService sshService) {
         this.sshService = sshService;
         this.name = config.getHost();
@@ -65,13 +46,17 @@ public class SshTtyConnector implements TtyConnector {
                 channel.setPtyType("xterm-256color");
                 channel.setPtyColumns(120);
                 channel.setPtyLines(40);
-                PipedInputStream in = new PipedInputStream();
-                PipedOutputStream out = new PipedOutputStream(in);
+
+                // 扩容管道缓冲区至 64KB，极大降低高并发/大输出下的锁竞争与上下文切换
+                in = new PipedInputStream(PIPE_BUFFER_SIZE);
+                out = new PipedOutputStream(in);
                 channel.setOut(out);
                 channel.setErr(out);
-                PipedOutputStream inWrite = new PipedOutputStream();
-                PipedInputStream inRead = new PipedInputStream(inWrite);
+
+                inWrite = new PipedOutputStream();
+                inRead = new PipedInputStream(inWrite, PIPE_BUFFER_SIZE);
                 channel.setIn(inRead);
+
                 reader = new InputStreamReader(in, StandardCharsets.UTF_8);
                 writer = inWrite;
                 channel.open();
@@ -84,18 +69,23 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public void close() {
-        log.info("SshTtyConnector.close() called for " + name);
+        log.info("SshTtyConnector.close() called for {}", name);
         isConnected = false;
-        // 只关闭 Shell 通道，不关闭 Session 和 SshClient。
-        // Session/Client 的生命周期由上层（JediTerminalWidget/SshService）统一管理。
-        // 如果在此处调用 sshService.disconnect()，会与 Windows IOCP 异步读取回调
-        // 产生竞争条件：线程池先被 shutdown，而 ReadTask.failed() 还在尝试提交任务，
-        // 导致 IllegalStateException: Executor has been shut down。
         if (channel != null) {
             try {
                 channel.close();
             } catch (Exception ignored) {
             }
+        }
+        // 释放管道流资源，解除阻塞中的 reader 线程
+        try {
+            if (writer != null) writer.close();
+            if (reader != null) reader.close();
+            if (out != null) out.close();
+            if (in != null) in.close();
+            if (inWrite != null) inWrite.close();
+            if (inRead != null) inRead.close();
+        } catch (Exception ignored) {
         }
     }
 
@@ -106,7 +96,7 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public int read(char[] chars, int offset, int length) throws IOException {
-        if (reader != null) {
+        if (reader != null && isConnected) {
             return reader.read(chars, offset, length);
         }
         return -1;
@@ -127,8 +117,7 @@ public class SshTtyConnector implements TtyConnector {
 
     private void interceptCommand(String str) {
         if (str == null || str.isEmpty()) return;
-        // 如果包含转义字符 (Escape, ASCII 27)，说明用户按了方向键等控制键，
-        // 此时命令行可能已经发生了编辑/翻页，我们无法准确跟踪当前行状态，必须清空 buffer
+        // 如果包含转义字符 (Escape, ASCII 27)，说明用户按了方向键等控制键，清空当前行缓存
         if (str.contains("\u001B") || str.contains("\033")) {
             commandBuf.setLength(0);
             return;
@@ -172,7 +161,6 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public int waitFor() throws InterruptedException {
-        // 等待进程结束。SSH 通道我们可以直接返回 0
         while (isConnected) {
             Thread.sleep(100);
         }
@@ -187,12 +175,11 @@ public class SshTtyConnector implements TtyConnector {
     @Override
     public void resize(Dimension termSize, Dimension pixelSize) {
         pendingTermSize = termSize;
-        if (channel != null && termSize != null) {
+        if (channel != null && termSize != null && isConnected) {
             try {
                 channel.sendWindowChange(termSize.width, termSize.height);
             } catch (IOException e) {
-                // 忽略窗口调整大小的错误或记录日志
-                log.error("Failed to send window change: " + e.getMessage());
+                log.debug("Failed to send window change: {}", e.getMessage());
             }
         }
     }

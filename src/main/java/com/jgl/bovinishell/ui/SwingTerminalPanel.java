@@ -1,19 +1,28 @@
 package com.jgl.bovinishell.ui;
 
 import com.jediterm.terminal.ProcessTtyConnector;
+import com.jediterm.terminal.TerminalColor;
+import com.jediterm.terminal.TextStyle;
 import com.jediterm.terminal.TtyConnector;
+import com.jediterm.terminal.model.StyleState;
+import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
+import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
+import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.im.InputMethodRequests;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -99,11 +108,8 @@ public class SwingTerminalPanel extends JPanel {
     private JediTermWidget createTerminalWidget() {
         DefaultSettingsProvider settingsProvider = new DefaultSettingsProvider() {
             @Override
-            public java.awt.Font getTerminalFont() {
-                String os = System.getProperty("os.name").toLowerCase();
-                String fontName = os.contains("win") ? java.awt.Font.MONOSPACED :
-                        (os.contains("mac") ? "Menlo" : java.awt.Font.MONOSPACED);
-                return new java.awt.Font(fontName, java.awt.Font.PLAIN, (int) getTerminalFontSize());
+            public Font getTerminalFont() {
+                return FontUtils.getTerminalFont(Font.PLAIN, getTerminalFontSize());
             }
 
             @Override
@@ -112,34 +118,53 @@ public class SwingTerminalPanel extends JPanel {
             }
 
             @Override
-            public com.jediterm.terminal.TextStyle getDefaultStyle() {
+            public TextStyle getDefaultStyle() {
                 Color panelBg = UIManager.getColor("Panel.background");
                 if (panelBg == null) {
                     panelBg = isDarkTheme ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFF, 0xFF, 0xFF);
                 }
                 com.jediterm.core.Color bgColor = new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
                 if (isDarkTheme) {
-                    return new com.jediterm.terminal.TextStyle(
-                            new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
-                            new com.jediterm.terminal.TerminalColor(bgColor)
+                    return new TextStyle(
+                            new TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
+                            new TerminalColor(bgColor)
                     );
                 }
-                return new com.jediterm.terminal.TextStyle(
-                        new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(30, 30, 30)),
-                        new com.jediterm.terminal.TerminalColor(bgColor)
+                return new TextStyle(
+                        new TerminalColor(new com.jediterm.core.Color(30, 30, 30)),
+                        new TerminalColor(bgColor)
                 );
             }
         };
         return new JediTermWidget(settingsProvider) {
             @Override
-            protected com.jediterm.terminal.ui.TerminalPanel createTerminalPanel(
-                    com.jediterm.terminal.ui.settings.SettingsProvider settingsProvider,
-                    com.jediterm.terminal.model.StyleState styleState,
-                    com.jediterm.terminal.model.TerminalTextBuffer textBuffer) {
-                com.jediterm.terminal.ui.TerminalPanel panel = new com.jediterm.terminal.ui.TerminalPanel(settingsProvider, textBuffer, styleState) {
+            protected TerminalPanel createTerminalPanel(
+                    SettingsProvider settingsProvider,
+                    StyleState styleState,
+                    TerminalTextBuffer textBuffer) {
+                TerminalPanel panel = new TerminalPanel(settingsProvider, textBuffer, styleState) {
                     @Override
-                    public java.awt.im.InputMethodRequests getInputMethodRequests() {
+                    public InputMethodRequests getInputMethodRequests() {
                         return null;
+                    }
+
+                    @Override
+                    protected Font getFontToDisplay(char[] text, int offset, int length, TextStyle style) {
+                        Font baseFont = super.getFontToDisplay(text, offset, length, style);
+                        if (text != null && length > 0 && offset >= 0 && offset < text.length) {
+                            int end = Math.min(text.length, offset + length);
+                            for (int i = offset; i < end; i++) {
+                                char c = text[i];
+                                // ASCII 字符 (<= 127) 快速跳过；非 ASCII 字符若主字体无法显示，则回退至思源黑体
+                                if (c > 127 && (baseFont == null || !baseFont.canDisplay(c))) {
+                                    return FontUtils.getUIFont(
+                                            baseFont != null ? baseFont.getStyle() : Font.PLAIN,
+                                            baseFont != null ? baseFont.getSize2D() : 13f
+                                    );
+                                }
+                            }
+                        }
+                        return baseFont;
                     }
                 };
                 panel.enableInputMethods(false);
@@ -153,7 +178,7 @@ public class SwingTerminalPanel extends JPanel {
         pb.directory(new File(System.getProperty("user.home")));
         Process process = pb.start();
         // 使用匿名内部类实现 ProcessTtyConnector（它是抽象类）
-        ttyConnector = new ProcessTtyConnector(process, java.nio.charset.StandardCharsets.UTF_8) {
+        ttyConnector = new ProcessTtyConnector(process, StandardCharsets.UTF_8) {
             @Override
             public String getName() {
                 return "Local Shell";
@@ -164,11 +189,15 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     private List<String> getShellCommand() {
-        String os = System.getProperty("os.name").toLowerCase();
+        String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("win")) {
-            return List.of("cmd.exe");
+            return List.of("powershell.exe");
         } else {
-            return List.of("/bin/bash");
+            String shell = System.getenv("SHELL");
+            if (shell != null && !shell.isBlank() && new File(shell).canExecute()) {
+                return List.of(shell, "-l");
+            }
+            return List.of(os.contains("mac") ? "/bin/zsh" : "/bin/bash", "-l");
         }
     }
 
@@ -179,17 +208,17 @@ public class SwingTerminalPanel extends JPanel {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
         SwingUtilities.invokeLater(() -> {
-            java.awt.Color bg = isDarkTheme ? new java.awt.Color(43, 45, 48) : java.awt.Color.WHITE;
-            java.awt.Color fg = isDarkTheme ? new java.awt.Color(223, 225, 229) : new java.awt.Color(30, 30, 30);
+            Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
+            Color fg = isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
             setBackground(bg);
             jediTermWidget.getComponent().setBackground(bg);
             // 更新终端内部样式
-            com.jediterm.terminal.TextStyle newStyle = new com.jediterm.terminal.TextStyle(
-                    new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(fg.getRed(), fg.getGreen(), fg.getBlue())),
-                    new com.jediterm.terminal.TerminalColor(new com.jediterm.core.Color(bg.getRed(), bg.getGreen(), bg.getBlue()))
+            TextStyle newStyle = new TextStyle(
+                    new TerminalColor(new com.jediterm.core.Color(fg.getRed(), fg.getGreen(), fg.getBlue())),
+                    new TerminalColor(new com.jediterm.core.Color(bg.getRed(), bg.getGreen(), bg.getBlue()))
             );
             // 通过 TerminalPanel 更新样式
-            com.jediterm.terminal.ui.TerminalPanel terminalPanel = jediTermWidget.getTerminalPanel();
+            TerminalPanel terminalPanel = jediTermWidget.getTerminalPanel();
             if (terminalPanel != null) {
                 terminalPanel.setBackground(bg);
                 terminalPanel.repaint();

@@ -32,9 +32,12 @@ public class ThemeUtils {
     }
 
     /**
-     * 初始化 FlatLaf Look and Feel 及语义化设计令牌。
+     * 初始化 FlatLaf Look and Feel 及语义化设计令牌与全局字体。
      */
     public static void initLookAndFeel() {
+        // 初始化并注册中英文思源黑体与 JetBrains Mono 等宽字体
+        FontUtils.initGlobalFonts();
+
         String theme = getEffectiveTheme();
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(theme);
         if (isDark) {

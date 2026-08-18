@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
@@ -7,6 +8,7 @@ import com.jgl.bovinishell.core.monitor.SystemMetrics;
 import com.jgl.bovinishell.core.monitor.SystemMonitorTask;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +19,7 @@ import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.beans.Beans;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 右侧系统信息面板 (SystemInfoPanel)
@@ -307,7 +310,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         cmdArea.setBackground(UIManager.getColor("TextField.background"));
         cmdArea.setForeground(UIManager.getColor("Label.foreground"));
         cmdArea.setCaretColor(UIManager.getColor("Label.foreground"));
-        cmdArea.setFont(new Font("Monospaced", Font.PLAIN, 11));
+        cmdArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
         cmdArea.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")),
                 new EmptyBorder(4, 6, 4, 6)));
@@ -418,9 +421,9 @@ public class SystemInfoPanel extends RoundedCardPanel {
         stopMonitoring();
         this.currentSshService = sshService;
         statusDot.setForeground(ThemeUtils.getSuccessColor());
-        monitorFuture = com.jgl.bovinishell.core.AppExecutors.scheduler().scheduleAtFixedRate(
+        monitorFuture = AppExecutors.scheduler().scheduleAtFixedRate(
                 new SystemMonitorTask(currentSshService, this::updateUIWithMetrics),
-                0, 3, java.util.concurrent.TimeUnit.SECONDS
+                0, 3, TimeUnit.SECONDS
         );
     }
 
@@ -456,7 +459,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
     }
 
     private void updateUIWithMetrics(SystemMetrics metrics) {
-        if (metrics == null) return;
+        if (metrics == null || monitorFuture == null || currentSshService == null) return;
         sysLabel.setText(metrics.getSystemInfo() != null ? metrics.getSystemInfo() : "—");
         upLabel.setText(metrics.getUptime() != null ? metrics.getUptime() : "—");
         loadLabel.setText(metrics.getLoad() != null ? metrics.getLoad() : "—");

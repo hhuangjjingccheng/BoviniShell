@@ -1,26 +1,29 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
+import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
+import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
-import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.AWTEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
-import com.jgl.bovinishell.utils.PopupMenuUtils;
-import com.jgl.bovinishell.config.I18nKeys;
 
 /**
  * Swing 版本的终端区域控制器。
@@ -89,7 +92,7 @@ public class TerminalAreaController {
         this.terminalTabbedPane.setOpaque(false);
         this.terminalContentArea = new JPanel(new BorderLayout());
         this.terminalContentArea.setOpaque(false);
-        this.terminalAreaView = new com.jgl.bovinishell.ui.components.RoundedCardPanel(new BorderLayout());
+        this.terminalAreaView = new RoundedCardPanel(new BorderLayout());
         this.customTabScrollPane = new JScrollPane();
         this.customTabScrollPane.setOpaque(false);
         this.customTabScrollPane.getViewport().setOpaque(false);
@@ -210,7 +213,7 @@ public class TerminalAreaController {
     }
 
     private JPanel createWelcomeView() {
-        JPanel panel = new com.jgl.bovinishell.ui.components.RoundedCardPanel(null) {
+        JPanel panel = new RoundedCardPanel(null) {
             @Override
             public void doLayout() {
                 super.doLayout();
@@ -341,7 +344,7 @@ public class TerminalAreaController {
                     }
                 }
             }
-        }, java.awt.AWTEvent.KEY_EVENT_MASK);
+        }, AWTEvent.KEY_EVENT_MASK);
         // 历史按钮
         historyBtn.addActionListener(e -> toggleHistoryOverlay());
         // 搜索按钮
@@ -531,11 +534,11 @@ public class TerminalAreaController {
                 ((SwingTerminalPanel) comp).requestFocusInWindow();
                 TerminalTab tab = model.getTabByPanel((SwingTerminalPanel) comp);
                 if (tab != null) {
-                    EventBusManager.post(new com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent(tab.getId()));
+                    EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 }
             }
         } else {
-            EventBusManager.post(new com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent(null));
+            EventBusManager.post(new TerminalTabSwitchedEvent(null));
         }
     }
 

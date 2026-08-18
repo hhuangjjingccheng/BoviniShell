@@ -6,6 +6,7 @@ import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ExceptionCategory;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.utils.FontUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -149,7 +150,7 @@ public class ExceptionDialog extends JDialog {
 
         stackArea = new JTextArea();
         stackArea.setEditable(false);
-        stackArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
+        stackArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
         stackArea.setBackground(UIManager.getColor("Panel.background"));
         stackArea.setForeground(UIManager.getColor("Label.disabledForeground"));
 

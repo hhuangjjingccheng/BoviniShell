@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ssh;
 
 import com.google.inject.Inject;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.sftp.client.SftpClient;
@@ -17,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * SFTP 服务实现类。
@@ -26,11 +26,7 @@ import java.util.concurrent.Executors;
 public class SftpServiceImpl implements SftpService {
     private static final Logger log = LoggerFactory.getLogger(SftpServiceImpl.class);
     private final SshService sshService;
-    private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "sftp-worker");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService executor = AppExecutors.io();
 
     @Inject
     public SftpServiceImpl(SshService sshService) {
@@ -168,6 +164,8 @@ public class SftpServiceImpl implements SftpService {
         }, executor);
     }
 
+    private static final int BUFFER_SIZE = 32 * 1024; // 32KB SFTP 优化吞吐块
+
     private void uploadFile(SftpClient client, File localFile, String remoteDir, ProgressTask parentTask) throws IOException {
         String remotePath = remoteDir + "/" + localFile.getName();
         if (localFile.isDirectory()) {
@@ -181,14 +179,14 @@ public class SftpServiceImpl implements SftpService {
         } else {
             try (InputStream in = Files.newInputStream(localFile.toPath());
                  OutputStream out = client.write(remotePath)) {
-                byte[] buffer = new byte[8192];
+                byte[] buffer = new byte[BUFFER_SIZE];
                 int read;
                 long total = 0;
                 long size = localFile.length();
                 while ((read = in.read(buffer)) > 0) {
                     out.write(buffer, 0, read);
                     total += read;
-                    if (parentTask != null) {
+                    if (parentTask != null && size > 0) {
                         parentTask.setProgress((double) total / size);
                         parentTask.setStatusMessage("上传: " + localFile.getName() + " (" + total + "/" + size + ")");
                     }
@@ -217,22 +215,22 @@ public class SftpServiceImpl implements SftpService {
         File localFile = new File(localBaseDir, remoteFile.getFilename());
         if (remoteFile.isDirectory()) {
             localFile.mkdirs();
-            List<SftpFileItem> children = listDir(remotePath).join();
-            for (SftpFileItem child : children) {
-                downloadFile(client, child, remotePath, localFile, parentTask);
+            Iterable<SftpClient.DirEntry> entries = client.readDir(remotePath);
+            for (SftpClient.DirEntry entry : entries) {
+                downloadFile(client, SftpFileItem.from(entry), remotePath, localFile, parentTask);
             }
         } else {
             localFile.getParentFile().mkdirs();
             try (InputStream in = client.read(remotePath);
                  OutputStream out = Files.newOutputStream(localFile.toPath())) {
-                byte[] buffer = new byte[8192];
+                byte[] buffer = new byte[BUFFER_SIZE];
                 int read;
                 long total = 0;
                 long size = remoteFile.getSize();
                 while ((read = in.read(buffer)) > 0) {
                     out.write(buffer, 0, read);
                     total += read;
-                    if (parentTask != null) {
+                    if (parentTask != null && size > 0) {
                         parentTask.setProgress((double) total / size);
                         parentTask.setStatusMessage("下载: " + remoteFile.getFilename() + " (" + total + "/" + size + ")");
                     }

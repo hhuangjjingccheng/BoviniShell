@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import java.awt.Color;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -48,7 +49,7 @@ public class IconUtils {
                 FlatSVGIcon svgIcon = new FlatSVGIcon("icon/" + name + ".svg", width, height);
                 svgIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> {
                     boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-                    return isDark ? java.awt.Color.WHITE : color;
+                    return isDark ? Color.WHITE : color;
                 }));
                 return svgIcon;
             } catch (Exception e) {

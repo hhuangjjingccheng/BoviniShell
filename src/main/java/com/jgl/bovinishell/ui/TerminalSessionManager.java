@@ -1,7 +1,9 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
 import com.jgl.bovinishell.model.NotificationItem;
@@ -15,10 +17,10 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import com.jgl.bovinishell.config.I18nKeys;
 
 /**
  * Swing 版本的终端会话管理器。
@@ -68,7 +70,7 @@ public class TerminalSessionManager {
             log.error("Failed to create terminal panel", e);
             NotificationItem item = new NotificationItem(
                     I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                    java.time.LocalDateTime.now().toString(),
+                    LocalDateTime.now().toString(),
                     NotificationItem.NotificationType.ERROR
             );
             item.setSubtitle(I18nUtils.getString(I18nKeys.NOTIFICATION_TERMINAL_CREATE_FAILED) + e.getMessage());
@@ -105,7 +107,7 @@ public class TerminalSessionManager {
                 log.error("SSH connection failed for " + config.getHost(), e);
                 throw new RuntimeException(e);
             }
-        }, com.jgl.bovinishell.core.AppExecutors.io()).thenAcceptAsync(result -> {
+        }, AppExecutors.io()).thenAcceptAsync(result -> {
             // 在 EDT 中创建终端面板并替换占位符
             SwingUtilities.invokeLater(() -> {
                 try {
@@ -138,7 +140,7 @@ public class TerminalSessionManager {
                     NotificationItem item = new NotificationItem(
                             I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
                             I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + e.getMessage(),
-                            java.time.LocalDateTime.now().toString(),
+                            LocalDateTime.now().toString(),
                             null, null,
                             NotificationItem.NotificationType.ERROR
                     );
@@ -155,7 +157,7 @@ public class TerminalSessionManager {
                 NotificationItem item = new NotificationItem(
                         I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
                         I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + ex.getMessage(),
-                        java.time.LocalDateTime.now().toString(),
+                        LocalDateTime.now().toString(),
                         null, null,
                         NotificationItem.NotificationType.ERROR
                 );
@@ -216,9 +218,12 @@ public class TerminalSessionManager {
         if (index >= 0) {
             terminalTabbedPane.removeTabAt(index);
         }
-        // 关闭终端面板
+        // 关闭终端面板与底层 SSH 服务
         if (tab.getTerminalPanel() != null) {
             tab.getTerminalPanel().close();
+            if (tab.getTerminalPanel().getSshService() != null) {
+                tab.getTerminalPanel().getSshService().disconnect();
+            }
         }
         // 减少会话计数
         if (tab.getConfig() != null) {
@@ -240,6 +245,9 @@ public class TerminalSessionManager {
             for (TerminalTab tab : tabs) {
                 if (tab.getTerminalPanel() != null) {
                     tab.getTerminalPanel().close();
+                    if (tab.getTerminalPanel().getSshService() != null) {
+                        tab.getTerminalPanel().getSshService().disconnect();
+                    }
                 }
             }
         }

@@ -1,32 +1,41 @@
 package com.jgl.bovinishell;
 
-import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
-import com.jgl.bovinishell.model.NotificationItem;
-
-import java.io.File;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.GlobalExceptionHandler;
 import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.keymanager.KeyManagerService;
+import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
-import javax.swing.SwingUtilities;
+import com.jgl.bovinishell.utils.FontUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.swing.*;
+import java.io.File;
 
 /**
  * 程序的独立启动器类。
  * <p>
- * 现在直接启动 Swing 主窗口，不再需要 JavaFX Application.launch()。
+ * 直接启动 Swing 主窗口，完成环境预热与依赖注入容器初始化。
  */
-
 public class BoviniShellLauncher {
+    private static final Logger log = LoggerFactory.getLogger(BoviniShellLauncher.class);
+
     /**
-     * 执行 main 相关的操作逻辑。
+     * 应用程序入口主方法。
+     *
+     * @param args 启动命令行参数
      */
     public static void main(String[] args) {
         // macOS 原生外观适配：必须在 AWT/Swing 初始化之前设置（详见 https://www.formdev.com/flatlaf/macos/）。
@@ -46,7 +55,8 @@ public class BoviniShellLauncher {
         System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
         // 注册 Ed25519（EdDSA）支持：Apache SSHD 的 Ed25519 依赖 net.i2p.crypto:eddsa，
         // 必须在任何 sshd 密钥写入/加载（含 SSH 连接时的主机密钥校验）之前完成注册。
-        com.jgl.bovinishell.keymanager.KeyManagerService.ensureEdDSASupport();
+        KeyManagerService.ensureEdDSASupport();
+        log.info("Starting BoviniShell Launcher on Java {}...", System.getProperty("java.version"));
         // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
         // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示
@@ -62,9 +72,12 @@ public class BoviniShellLauncher {
         });
         // 注册 JVM 退出钩子，安全关闭全局线程池与 SshClient
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            com.jgl.bovinishell.core.AppExecutors.shutdown();
-            com.jgl.bovinishell.ssh.SshClientManager.shutdown();
+            AppExecutors.shutdown();
+            SshClientManager.shutdown();
         }, "bovini-shutdown-hook"));
+
+        // 在主线程预加载并注册全局中英文思源黑体与 JetBrains Mono 字体
+        FontUtils.initGlobalFonts();
 
         // 启动 Swing 应用程序（在 EDT 中）
         SwingUtilities.invokeLater(() -> {

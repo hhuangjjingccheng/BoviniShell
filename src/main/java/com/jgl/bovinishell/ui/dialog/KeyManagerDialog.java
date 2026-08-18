@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.LocalDataManager;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.utils.FontUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -148,7 +149,7 @@ public class KeyManagerDialog extends JDialog {
         publicKeyArea.setForeground(FG_MUTED);
         publicKeyArea.setCaretColor(FG_BODY);
         publicKeyArea.setEditable(false);
-        publicKeyArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        publicKeyArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         publicKeyArea.setLineWrap(true);
         publicKeyArea.setWrapStyleWord(true);
         publicKeyArea.setText("选择一个密钥查看公钥...");

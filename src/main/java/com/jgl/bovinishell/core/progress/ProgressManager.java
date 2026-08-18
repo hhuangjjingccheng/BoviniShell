@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.core.progress;
 
+import com.jgl.bovinishell.core.AppExecutors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -7,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * 进度管理器，用于管理后台长时间运行任务的进度。
@@ -16,7 +18,7 @@ public class ProgressManager {
     private static final Logger log = LoggerFactory.getLogger(ProgressManager.class);
     private static final ProgressManager INSTANCE = new ProgressManager();
     private final ConcurrentMap<String, ProgressTask> tasks = new ConcurrentHashMap<>();
-    private final List<ProgressListener> listeners = new ArrayList<>();
+    private final List<ProgressListener> listeners = new CopyOnWriteArrayList<>();
 
     private ProgressManager() {
     }
@@ -31,7 +33,7 @@ public class ProgressManager {
     public void registerTask(ProgressTask task) {
         tasks.put(task.getDescription(), task);
         notifyTaskAdded(task);
-        java.util.concurrent.CompletableFuture.runAsync(() -> {
+        AppExecutors.io().submit(() -> {
             try {
                 task.execute();
             } catch (Exception e) {

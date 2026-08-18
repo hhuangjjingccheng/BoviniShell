@@ -10,6 +10,7 @@ import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,8 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.beans.Beans;
+import java.io.File;
+import java.util.Locale;
 
 /**
  * 主窗口 (MainWindow)
@@ -69,7 +72,7 @@ public class MainWindow extends JFrame {
     }
 
     public static void main(String[] args) {
-        System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + java.io.File.separator + "logs");
+        System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
         AppContext.init();
         SwingUtilities.invokeLater(() -> {
             try {
@@ -108,7 +111,7 @@ public class MainWindow extends JFrame {
             UIManager.put("Table.selectionForeground", Color.WHITE);
             UIManager.put("Table.selectionInactiveForeground", Color.WHITE);
             UIManager.put("SplitPane.dividerSize", 1);
-            UIManager.put("defaultFont", new Font("SansSerif", Font.PLAIN, 13));
+            UIManager.put("defaultFont", FontUtils.getUIFont(Font.PLAIN, 13f));
         } catch (Exception e) {
             log.warn("Failed to set FlatLaf", e);
         }
@@ -250,9 +253,9 @@ public class MainWindow extends JFrame {
     private void loadConfigAndLocale() {
         AppConfig config = AppConfigManager.loadConfig();
         if (AppConstants.LANG_EN_US.equalsIgnoreCase(config.getLanguage())) {
-            java.util.Locale.setDefault(java.util.Locale.of("en", "US"));
+            Locale.setDefault(Locale.of("en", "US"));
         } else {
-            java.util.Locale.setDefault(java.util.Locale.of("zh", "CN"));
+            Locale.setDefault(Locale.of("zh", "CN"));
         }
     }
 }

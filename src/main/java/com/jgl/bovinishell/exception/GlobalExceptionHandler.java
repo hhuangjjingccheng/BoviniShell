@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.exception;
 
+import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -8,9 +9,8 @@ import javax.swing.*;
 /**
  * 全局未捕获异常处理器。
  * <p>
- * 捕获来自 JavaFX 线程或其他线程的未处理异常，按【其他异常 (OTHER)】或指定类别归类后统一记日志并弹窗。
+ * 捕获来自 Java 线程或其他线程的未处理异常，按【其他异常 (OTHER)】或指定类别归类后统一记日志并弹窗。
  */
-
 public class GlobalExceptionHandler implements Thread.UncaughtExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -29,8 +29,6 @@ public class GlobalExceptionHandler implements Thread.UncaughtExceptionHandler {
     }
 
     private void showErrorDialog(BaseException ex) {
-        SwingUtilities.invokeLater(() -> {
-            com.jgl.bovinishell.ui.dialog.ExceptionDialog.showDialog(null, ex);
-        });
+        SwingUtilities.invokeLater(() -> ExceptionDialog.showDialog(null, ex));
     }
 }

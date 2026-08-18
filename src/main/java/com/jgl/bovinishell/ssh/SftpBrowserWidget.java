@@ -14,7 +14,9 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -447,8 +449,8 @@ public class SftpBrowserWidget extends JPanel {
 
     private String formatTime(long timestampMillis) {
         if (timestampMillis <= 0) return "";
-        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm");
-        return sdf.format(new java.util.Date(timestampMillis));
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+        return sdf.format(new Date(timestampMillis));
     }
 
     private String formatPermissions(int permissions) {

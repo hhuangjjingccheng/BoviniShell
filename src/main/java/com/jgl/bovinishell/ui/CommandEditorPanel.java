@@ -5,6 +5,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 
 import javax.swing.*;
@@ -33,7 +34,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
     /**
      * @wbp.parser.constructor
-     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器调用）
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
      */
     public CommandEditorPanel() {
         this(null);
@@ -64,14 +65,14 @@ public class CommandEditorPanel extends RoundedCardPanel {
                 new EmptyBorder(0, 8, 0, 8)
         ));
 
-        titleLabel = new JLabel("命令编辑器");
+        titleLabel = new JLabel("命令编辑器 (Command Editor)");
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         topPanel.add(titleLabel, BorderLayout.WEST);
 
         foldBtn = new JButton();
-        foldBtn.setIcon(new FlatSVGIcon("icon/minus.svg", 16, 16));
+        foldBtn.setIcon(new FlatSVGIcon("icon/chevron-down.svg", 14, 14));
         foldBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        foldBtn.setToolTipText("收起命令编辑器");
+        foldBtn.setToolTipText("折叠");
         foldBtn.setFocusable(false);
         foldBtn.setPreferredSize(new Dimension(20, 20));
         topPanel.add(foldBtn, BorderLayout.EAST);
@@ -79,7 +80,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
         // 2. 中间：多行文本编辑器
         commandTextArea = new JTextArea();
-        commandTextArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        commandTextArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);
         commandTextArea.setOpaque(false);
@@ -106,7 +107,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         formatBtn.setToolTipText("格式化命令");
         formatBtn.setFocusable(false);
-        formatBtn.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        formatBtn.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
 
         optionsBtn = new JButton("选项 ∨");
         optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
