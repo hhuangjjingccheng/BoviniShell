@@ -26,6 +26,13 @@ public class ThemeUtils {
     }
 
     /**
+     * 获取悬浮卡片主体背景色 (深色模式下为精致卡片灰 #2B2D30，浅色模式下为纯白)。
+     */
+    public static Color getCardBackgroundColor() {
+        return isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+    }
+
+    /**
      * 获取通用控件（按钮、输入框、标签页、进度条等）的标准圆角弧度。
      */
     public static int getComponentArc() {

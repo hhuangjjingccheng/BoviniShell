@@ -4,13 +4,18 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -24,28 +29,30 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Swing 版本的 SFTP 文件浏览器组件。
  * <p>
- * 对应原 JavaFX 的 SftpBrowserWidget。
+ * 支持查看文件全量属性（名称、大小、类型、修改时间、权限、用户/用户组），并提供 IDEA 规范的悬浮横纵滚动条。
  */
-
 public class SftpBrowserWidget extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(SftpBrowserWidget.class);
-    // 表格列
-    private static final String[] COLUMN_NAMES = {"名称", "大小", "类型", "修改时间", "权限", "所有者"};
+    private static final String[] COLUMN_NAMES = {"名称", "大小", "类型", "修改时间", "权限", "用户/用户组"};
+
     private final SshService sshService;
     private final SftpService sftpService;
+    private final List<SftpFileItem> currentFileList = new ArrayList<>();
     private String currentPath = ".";
+
     // UI 组件
     private JTextField pathField;
     private JButton backBtn;
     private JTable fileTable;
     private DefaultTableModel tableModel;
     private JPopupMenu contextMenu;
-    private JLabel breadcrumbLabel;
 
     public SftpBrowserWidget(SshService sshService) {
         this.sshService = sshService;
         this.sftpService = new SftpServiceImpl(sshService);
         setLayout(new BorderLayout());
+        setBackground(ThemeUtils.getCardBackgroundColor());
+        setOpaque(true);
         initComponents();
         initLayout();
         initEventHandlers();
@@ -53,15 +60,26 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void initComponents() {
-        // 路径栏
+        // 1. 路径导航栏
         pathField = new JTextField(currentPath);
+        pathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         pathField.setEditable(false);
+        pathField.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5));
+        pathField.setPreferredSize(new Dimension(-1, 26));
+        pathField.putClientProperty("JTextField.Search.placeholderText", "远程路径...");
+
         backBtn = new JButton();
-        backBtn.setIcon(new FlatSVGIcon("icon/arrow-up.svg", 16, 16));
+        backBtn.setIcon(new FlatSVGIcon("icon/arrow-up.svg", 14, 14));
         backBtn.setToolTipText("返回上级目录");
         backBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        backBtn.setPreferredSize(new Dimension(30, 25));
-        // 文件表格
+        backBtn.setFocusable(false);
+        backBtn.setPreferredSize(new Dimension(24, 24));
+        backBtn.setMinimumSize(new Dimension(24, 24));
+        backBtn.setMaximumSize(new Dimension(24, 24));
+        backBtn.setMargin(new Insets(2, 2, 2, 2));
+        backBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        // 2. 文件列表表格
         tableModel = new DefaultTableModel(COLUMN_NAMES, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -74,18 +92,183 @@ public class SftpBrowserWidget extends JPanel {
             }
         };
         fileTable = new JTable(tableModel);
+        fileTable.setBackground(ThemeUtils.getCardBackgroundColor());
+        fileTable.setOpaque(true);
         fileTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        fileTable.setRowHeight(24);
-        fileTable.getTableHeader().setReorderingAllowed(false);
-        fileTable.setAutoCreateRowSorter(true);
+        fileTable.setRowHeight(28);
+        fileTable.setShowGrid(false);
+        fileTable.setIntercellSpacing(new Dimension(0, 0));
         fileTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        fileTable.setBorder(new EmptyBorder(0, 0, 0, 0));
+
+        // 表头定制：卡片灰背景 + 细分割线
+        JTableHeader tableHeader = fileTable.getTableHeader();
+        tableHeader.setReorderingAllowed(false);
+        tableHeader.setResizingAllowed(true);
+        tableHeader.setPreferredSize(new Dimension(-1, 24));
+        tableHeader.setBackground(ThemeUtils.getCardBackgroundColor());
+        tableHeader.setOpaque(true);
+        tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                setBackground(ThemeUtils.getCardBackgroundColor());
+                setFont(table.getFont().deriveFont(Font.BOLD, 11f));
+                setForeground(UIManager.getColor("Label.disabledForeground"));
+                setHorizontalAlignment(column == 0 ? SwingConstants.LEFT : SwingConstants.CENTER);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(1, 0, 1, column < table.getColumnCount() - 1 ? 1 : 0, ThemeUtils.getHeaderSeparatorColor()),
+                        new EmptyBorder(0, 6, 0, 6)
+                ));
+                return this;
+            }
+        });
+
         // 设置列宽
         fileTable.getColumnModel().getColumn(0).setPreferredWidth(200); // 名称
-        fileTable.getColumnModel().getColumn(1).setPreferredWidth(80);  // 大小
+        fileTable.getColumnModel().getColumn(1).setPreferredWidth(75);  // 大小
         fileTable.getColumnModel().getColumn(2).setPreferredWidth(60);  // 类型
-        fileTable.getColumnModel().getColumn(3).setPreferredWidth(140); // 时间
-        fileTable.getColumnModel().getColumn(4).setPreferredWidth(80);  // 权限
-        fileTable.getColumnModel().getColumn(5).setPreferredWidth(80);  // 所有者
+        fileTable.getColumnModel().getColumn(3).setPreferredWidth(135); // 修改时间
+        fileTable.getColumnModel().getColumn(4).setPreferredWidth(85);  // 权限
+        fileTable.getColumnModel().getColumn(5).setPreferredWidth(95);  // 用户/用户组
+
+        // 列 0：名称（带矢量文件/文件夹图标）
+        fileTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                if (isSelected) {
+                    setBackground(UIManager.getColor("Tree.selectionBackground"));
+                    setForeground(UIManager.getColor("Tree.selectionForeground"));
+                } else {
+                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setForeground(UIManager.getColor("Label.foreground"));
+                }
+                setBorder(new EmptyBorder(0, 6, 0, 4));
+                setFont(table.getFont().deriveFont(12f));
+                int modelRow = table.convertRowIndexToModel(row);
+                if (modelRow >= 0 && modelRow < currentFileList.size()) {
+                    SftpFileItem item = currentFileList.get(modelRow);
+                    if (item.isDirectory()) {
+                        setIcon(UIManager.getIcon("FileView.directoryIcon"));
+                    } else {
+                        setIcon(UIManager.getIcon("FileView.fileIcon"));
+                    }
+                    setToolTipText(item.getFilename() + " (" + formatSize(item.getSize()) + ", " + formatTime(item.getModifyTimeMillis()) + ")");
+                }
+                return this;
+            }
+        });
+
+        // 列 1：大小（居中对齐）
+        fileTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                if (isSelected) {
+                    setBackground(UIManager.getColor("Tree.selectionBackground"));
+                    setForeground(UIManager.getColor("Tree.selectionForeground"));
+                } else {
+                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setBorder(new EmptyBorder(0, 4, 0, 4));
+                setFont(table.getFont().deriveFont(11f));
+                return this;
+            }
+        });
+
+        // 列 2：类型（居中对齐）
+        fileTable.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                if (isSelected) {
+                    setBackground(UIManager.getColor("Tree.selectionBackground"));
+                    setForeground(UIManager.getColor("Tree.selectionForeground"));
+                } else {
+                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setBorder(new EmptyBorder(0, 4, 0, 4));
+                setFont(table.getFont().deriveFont(11.5f));
+                return this;
+            }
+        });
+
+        // 列 3：修改时间（居中对齐）
+        fileTable.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                if (isSelected) {
+                    setBackground(UIManager.getColor("Tree.selectionBackground"));
+                    setForeground(UIManager.getColor("Tree.selectionForeground"));
+                } else {
+                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setBorder(new EmptyBorder(0, 4, 0, 4));
+                setFont(table.getFont().deriveFont(11.5f));
+                return this;
+            }
+        });
+
+        // 列 4：权限（居中对齐，等宽字感）
+        fileTable.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                if (isSelected) {
+                    setBackground(UIManager.getColor("Tree.selectionBackground"));
+                    setForeground(UIManager.getColor("Tree.selectionForeground"));
+                } else {
+                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setBorder(new EmptyBorder(0, 4, 0, 4));
+                setFont(table.getFont().deriveFont(11.5f));
+                return this;
+            }
+        });
+
+        // 列 5：用户/用户组（居中对齐）
+        fileTable.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                if (isSelected) {
+                    setBackground(UIManager.getColor("Tree.selectionBackground"));
+                    setForeground(UIManager.getColor("Tree.selectionForeground"));
+                } else {
+                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setBorder(new EmptyBorder(0, 4, 0, 6));
+                setFont(table.getFont().deriveFont(11.5f));
+                return this;
+            }
+        });
+
         // 右键菜单
         contextMenu = new JPopupMenu();
         JMenuItem downloadItem = new JMenuItem("下载");
@@ -97,6 +280,7 @@ public class SftpBrowserWidget extends JPanel {
         JMenuItem deleteItem = new JMenuItem("删除");
         JMenuItem permissionItem = new JMenuItem("权限");
         JMenuItem refreshItem = new JMenuItem("刷新");
+
         contextMenu.add(downloadItem);
         contextMenu.addSeparator();
         contextMenu.add(uploadItem);
@@ -111,7 +295,7 @@ public class SftpBrowserWidget extends JPanel {
         contextMenu.add(permissionItem);
         contextMenu.addSeparator();
         contextMenu.add(refreshItem);
-        // 菜单项动作
+
         downloadItem.addActionListener(e -> downloadSelected());
         uploadItem.addActionListener(e -> uploadFiles());
         uploadFolderItem.addActionListener(e -> uploadFolder());
@@ -136,27 +320,27 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void initLayout() {
-        // 顶部工具栏
-        JPanel topBar = new JPanel(new BorderLayout());
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
-        JPanel pathPanel = new JPanel(new BorderLayout());
-        pathPanel.add(backBtn, BorderLayout.WEST);
-        pathPanel.add(pathField, BorderLayout.CENTER);
-        topBar.add(pathPanel, BorderLayout.CENTER);
-        // 中心表格
+        // 顶部路径导航栏
+        JPanel topBar = new JPanel(new BorderLayout(6, 0));
+        topBar.setBackground(ThemeUtils.getCardBackgroundColor());
+        topBar.setOpaque(true);
+        topBar.setBorder(BorderFactory.createEmptyBorder(6, 8, 4, 8));
+        topBar.add(backBtn, BorderLayout.WEST);
+        topBar.add(pathField, BorderLayout.CENTER);
+
+        // 中心全属性文件列表 (透出统一卡片灰背景，应用 IDEA 悬浮滚动条)
         JScrollPane scrollPane = new JScrollPane(fileTable);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 4, 8, 4));
+        scrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
+        scrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
+        scrollPane.setOpaque(true);
+        scrollPane.getViewport().setOpaque(true);
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
+
         add(topBar, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
-        // 底部面包屑
-        breadcrumbLabel = new JLabel(" . " + currentPath);
-        breadcrumbLabel.setFont(breadcrumbLabel.getFont().deriveFont(12f));
-        breadcrumbLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        breadcrumbLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        add(breadcrumbLabel, BorderLayout.SOUTH);
     }
 
     private void initEventHandlers() {
@@ -168,12 +352,13 @@ public class SftpBrowserWidget extends JPanel {
                     int row = fileTable.rowAtPoint(e.getPoint());
                     if (row >= 0) {
                         int modelRow = fileTable.convertRowIndexToModel(row);
-                        String name = (String) tableModel.getValueAt(modelRow, 0);
-                        String type = (String) tableModel.getValueAt(modelRow, 2);
-                        if ("目录".equals(type)) {
-                            navigateTo(name);
-                        } else {
-                            downloadFile(name);
+                        if (modelRow >= 0 && modelRow < currentFileList.size()) {
+                            SftpFileItem item = currentFileList.get(modelRow);
+                            if (item.isDirectory()) {
+                                navigateTo(item.getFilename());
+                            } else {
+                                downloadFile(item.getFilename());
+                            }
                         }
                     }
                 }
@@ -193,8 +378,10 @@ public class SftpBrowserWidget extends JPanel {
                 }
             }
         });
+
         // 返回上级目录
         backBtn.addActionListener(e -> goBack());
+
         // 路径栏回车导航
         pathField.addActionListener(e -> {
             String path = pathField.getText().trim();
@@ -226,18 +413,31 @@ public class SftpBrowserWidget extends JPanel {
                 SwingUtilities.invokeLater(() -> {
                     currentPath = resolvedPath;
                     pathField.setText(currentPath);
-                    updateBreadcrumb();
+                    currentFileList.clear();
+                    currentFileList.addAll(files);
                     tableModel.setRowCount(0);
+                    int maxNameWidth = 200;
+                    FontMetrics fm = fileTable.getFontMetrics(fileTable.getFont().deriveFont(12f));
                     for (SftpFileItem item : files) {
                         tableModel.addRow(new Object[]{
                                 item.getFilename(),
-                                formatSize(item.getSize()),
+                                item.isDirectory() ? "" : formatSize(item.getSize()),
                                 item.isDirectory() ? "目录" : "文件",
                                 formatTime(item.getModifyTimeMillis()),
                                 formatPermissions(item.getPermissions()),
                                 item.getOwner() + ":" + item.getGroup()
                         });
+                        int itemWidth = fm.stringWidth(item.getFilename()) + 38;
+                        if (itemWidth > maxNameWidth) {
+                            maxNameWidth = itemWidth;
+                        }
                     }
+                    fileTable.getColumnModel().getColumn(0).setPreferredWidth(maxNameWidth);
+                    fileTable.getColumnModel().getColumn(1).setPreferredWidth(75);
+                    fileTable.getColumnModel().getColumn(2).setPreferredWidth(60);
+                    fileTable.getColumnModel().getColumn(3).setPreferredWidth(135);
+                    fileTable.getColumnModel().getColumn(4).setPreferredWidth(85);
+                    fileTable.getColumnModel().getColumn(5).setPreferredWidth(95);
                     complete();
                 });
             }
@@ -264,12 +464,9 @@ public class SftpBrowserWidget extends JPanel {
         List<SftpFileItem> items = new ArrayList<>();
         for (int row : selectedRows) {
             int modelRow = fileTable.convertRowIndexToModel(row);
-            String name = (String) tableModel.getValueAt(modelRow, 0);
-            boolean isDir = "目录".equals(tableModel.getValueAt(modelRow, 2));
-            SftpFileItem item = new SftpFileItem();
-            item.setFilename(name);
-            item.setDirectory(isDir);
-            items.add(item);
+            if (modelRow >= 0 && modelRow < currentFileList.size()) {
+                items.add(currentFileList.get(modelRow));
+            }
         }
         downloadFiles(items);
     }
@@ -283,7 +480,7 @@ public class SftpBrowserWidget extends JPanel {
 
     private void downloadFiles(List<SftpFileItem> items) {
         File desktopDir = new File(System.getProperty("user.home"), "Desktop");
-        File downloadDir = new File(desktopDir, "FXDownload");
+        File downloadDir = new File(desktopDir, "BoviniDownload");
         if (!downloadDir.exists()) downloadDir.mkdirs();
         long totalSize = items.stream().mapToLong(SftpFileItem::getSize).sum();
         ProgressTask task = new ProgressTask("下载中...", totalSize) {
@@ -367,7 +564,8 @@ public class SftpBrowserWidget extends JPanel {
         int row = fileTable.getSelectedRow();
         if (row < 0) return;
         int modelRow = fileTable.convertRowIndexToModel(row);
-        String oldName = (String) tableModel.getValueAt(modelRow, 0);
+        if (modelRow < 0 || modelRow >= currentFileList.size()) return;
+        String oldName = currentFileList.get(modelRow).getFilename();
         String newName = JOptionPane.showInputDialog(this, "新名称:", oldName);
         if (newName != null && !newName.trim().isEmpty() && !newName.equals(oldName)) {
             CompletableFuture.runAsync(() -> {
@@ -395,7 +593,9 @@ public class SftpBrowserWidget extends JPanel {
         List<String> names = new ArrayList<>();
         for (int row : selectedRows) {
             int modelRow = fileTable.convertRowIndexToModel(row);
-            names.add((String) tableModel.getValueAt(modelRow, 0));
+            if (modelRow >= 0 && modelRow < currentFileList.size()) {
+                names.add(currentFileList.get(modelRow).getFilename());
+            }
         }
         CompletableFuture.runAsync(() -> {
             try {
@@ -417,8 +617,10 @@ public class SftpBrowserWidget extends JPanel {
         int row = fileTable.getSelectedRow();
         if (row < 0) return;
         int modelRow = fileTable.convertRowIndexToModel(row);
-        String name = (String) tableModel.getValueAt(modelRow, 0);
-        String currentPerm = (String) tableModel.getValueAt(modelRow, 4);
+        if (modelRow < 0 || modelRow >= currentFileList.size()) return;
+        SftpFileItem item = currentFileList.get(modelRow);
+        String name = item.getFilename();
+        String currentPerm = Integer.toOctalString(item.getPermissions());
         String newPerm = JOptionPane.showInputDialog(this, "权限 (八进制):", currentPerm);
         if (newPerm != null && !newPerm.trim().isEmpty()) {
             try {
@@ -442,6 +644,7 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private String formatSize(long size) {
+        if (size <= 0) return "";
         if (size < 1024) return size + " B";
         if (size < 1024 * 1024) return String.format("%.1f KB", size / 1024.0);
         if (size < 1024 * 1024 * 1024) return String.format("%.1f MB", size / (1024.0 * 1024));
@@ -478,17 +681,5 @@ public class SftpBrowserWidget extends JPanel {
 
     public String getCurrentPath() {
         return currentPath;
-    }
-
-    private void updateBreadcrumb() {
-        String displayPath = currentPath.replace("/", " > ");
-        if (displayPath.startsWith(" > ")) {
-            displayPath = displayPath.substring(3);
-        }
-        if (displayPath.isEmpty() || displayPath.equals(".")) {
-            breadcrumbLabel.setText(" . root");
-        } else {
-            breadcrumbLabel.setText(" . root > " + displayPath);
-        }
     }
 }

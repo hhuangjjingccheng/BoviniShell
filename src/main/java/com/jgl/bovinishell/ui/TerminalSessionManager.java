@@ -128,7 +128,8 @@ public class TerminalSessionManager {
                     newTab.setConnected(true);
                     newTab.setOnClose(() -> closeTab(newTab));
                     addTabToUI(folderName, newTab);
-                    // 强制派发会话切换事件，确保右侧状态栏能监控新会话
+                    // 强制派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话
+                    EventBusManager.post(new TerminalTabSwitchedEvent(newTab.getId()));
                     EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
                     if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
                         mainWindow.getToolWindowManager().showRight("SystemInfo");
@@ -243,6 +244,7 @@ public class TerminalSessionManager {
             if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
                 mainWindow.getToolWindowManager().hideRight();
             }
+            EventBusManager.post(new TerminalTabSwitchedEvent(null));
             EventBusManager.post(new SessionSwitchedEvent(null, null));
         }
         terminalTabbedPane.repaint();
@@ -330,6 +332,7 @@ public class TerminalSessionManager {
         if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
             mainWindow.getToolWindowManager().hideRight();
         }
+        EventBusManager.post(new TerminalTabSwitchedEvent(null));
         EventBusManager.post(new SessionSwitchedEvent(null, null));
     }
 
@@ -473,6 +476,7 @@ public class TerminalSessionManager {
             List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
             if (folderTabs != null && index < folderTabs.size()) {
                 TerminalTab tab = folderTabs.get(index);
+                EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 if (tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() != null) {
                     SshService sshService = tab.getTerminalPanel().getSshService();
                     if (sshService.getSession() != null && !sshService.getSession().isClosed()) {
@@ -483,6 +487,7 @@ public class TerminalSessionManager {
                 }
             }
         }
+        EventBusManager.post(new TerminalTabSwitchedEvent(null));
         EventBusManager.post(new SessionSwitchedEvent(null, null));
     }
 
