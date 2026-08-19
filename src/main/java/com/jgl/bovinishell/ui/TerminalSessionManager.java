@@ -38,6 +38,7 @@ public class TerminalSessionManager {
         this.model = model;
         this.terminalTabbedPane = terminalTabbedPane;
         this.mainWindow = mainWindow;
+        this.terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
         // 订阅事件
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
         EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatus);
@@ -129,6 +130,9 @@ public class TerminalSessionManager {
                     addTabToUI(folderName, newTab);
                     // 强制派发会话切换事件，确保右侧状态栏能监控新会话
                     EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
+                    if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                        mainWindow.getToolWindowManager().showRight("SystemInfo");
+                    }
                 } catch (Exception e) {
                     log.error("Failed to create terminal panel after SSH connect", e);
                     // 移除占位符
@@ -231,11 +235,15 @@ public class TerminalSessionManager {
         if (tab.getConfig() != null) {
             model.decrementSessionCount(tab.getConfig().getName());
         }
-        // 如果关闭的是最后一个标签页，展示欢迎页面
+        // 如果关闭的是最后一个标签页，展示欢迎页面并隐藏右侧系统信息面板
         if (terminalTabbedPane.getTabCount() == 0) {
             if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
                 mainWindow.getTerminalAreaController().showWelcomeView();
             }
+            if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                mainWindow.getToolWindowManager().hideRight();
+            }
+            EventBusManager.post(new SessionSwitchedEvent(null, null));
         }
         terminalTabbedPane.repaint();
     }
@@ -319,6 +327,10 @@ public class TerminalSessionManager {
         }
         model.getFolderTabsMap().clear();
         terminalTabbedPane.removeAll();
+        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+            mainWindow.getToolWindowManager().hideRight();
+        }
+        EventBusManager.post(new SessionSwitchedEvent(null, null));
     }
 
     /**
@@ -449,10 +461,29 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 检查文件夹是否有活动会话
+     * 标签页切换响应：自动派发对应会话状态切换事件
      */
-    public boolean hasActiveSessions(String folderName) {
-        return model.getFolderTabsMap().containsKey(folderName) && !model.getFolderTabsMap().get(folderName).isEmpty();
+    private void onTabSelectionChanged() {
+        if (model.isSwitchingFolder()) {
+            return;
+        }
+        int index = terminalTabbedPane.getSelectedIndex();
+        if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
+            String folderName = model.getCurrentFolder();
+            List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+            if (folderTabs != null && index < folderTabs.size()) {
+                TerminalTab tab = folderTabs.get(index);
+                if (tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() != null) {
+                    SshService sshService = tab.getTerminalPanel().getSshService();
+                    if (sshService.getSession() != null && !sshService.getSession().isClosed()) {
+                        String host = tab.getConfig() != null ? tab.getConfig().getHost() : "";
+                        EventBusManager.post(new SessionSwitchedEvent(sshService, host));
+                        return;
+                    }
+                }
+            }
+        }
+        EventBusManager.post(new SessionSwitchedEvent(null, null));
     }
 
     /**

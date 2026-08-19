@@ -194,9 +194,12 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
 
-        // 默认显示左侧资源管理器与右侧同步状态卡片
+        // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示
         toolWindowManager.showLeft("Explorer");
-        toolWindowManager.showRight("SystemInfo");
+    }
+
+    public ToolWindowManager getToolWindowManager() {
+        return toolWindowManager;
     }
 
     private void initMacWindowStyle() {

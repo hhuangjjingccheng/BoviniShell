@@ -1,8 +1,10 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.utils.IconUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -14,11 +16,13 @@ import java.beans.Beans;
  * 最右侧图标导航栏 (FarRightBarPanel)
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ * 保持常态可点击视觉，若当前无活跃连接则弹出友好气泡提示。
  */
 public class FarRightBarPanel extends JPanel {
     private MainWindow mainWindow;
     private RightToolIconButton sysInfoIcon;
     private RightToolIconButton notificationIcon;
+    private boolean hasActiveSession = false;
 
     public static class RightToolIconButton extends JButton {
         public RightToolIconButton() {
@@ -99,7 +103,21 @@ public class FarRightBarPanel extends JPanel {
      * 运行时事件绑定
      */
     private void initEvents() {
-        sysInfoIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("SystemInfo")));
+        sysInfoIcon.addActionListener(e -> {
+            if (hasActiveSession) {
+                EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
+            } else {
+                ToastUtils.showToast(this, "暂无活跃的连接");
+            }
+        });
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
+
+        EventBusManager.subscribe(SessionSwitchedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                this.hasActiveSession = event.getSshService() != null &&
+                        event.getSshService().getSession() != null &&
+                        !event.getSshService().getSession().isClosed();
+            });
+        });
     }
 }

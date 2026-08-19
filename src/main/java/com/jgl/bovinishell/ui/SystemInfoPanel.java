@@ -4,21 +4,27 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
+import com.jgl.bovinishell.core.monitor.DiskMountInfo;
 import com.jgl.bovinishell.core.monitor.SystemMetrics;
 import com.jgl.bovinishell.core.monitor.SystemMonitorTask;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.components.MetricBar;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.beans.Beans;
+import java.util.List;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -26,31 +32,37 @@ import java.util.concurrent.TimeUnit;
  * 右侧系统信息面板 (SystemInfoPanel)
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ * 遵循现代运维监控布局规范：
+ * 1. 顶部 Header 标题栏。
+ * 2. 中间卡片：IP 行、系统信息操作、基本信息（系统/运行/负载 与下方 CPU/内存 绝对左对齐）、指标胶囊条以及全量磁盘挂载点自适应高度表格。
+ * 3. 底部固定区域：实时双向网络吞吐与 Ping / 本机状态，严格与上方 IP/复制 左右端点对齐。
  */
 public class SystemInfoPanel extends RoundedCardPanel {
     private static final Logger log = LoggerFactory.getLogger(SystemInfoPanel.class);
+    private static final String[] TABLE_COLUMNS = {"文件系统", "挂载点", "总大小", "已用", "可用"};
 
-    private JProgressBar cpuBar;
-    private JProgressBar memBar;
-    private JProgressBar swapBar;
-    private JProgressBar diskBar;
-    private JLabel cpuLabel;
-    private JLabel memLabel;
-    private JLabel swapLabel;
-    private JLabel diskLabel;
-    private JLabel memDetail;
-    private JLabel swapDetail;
-    private JLabel diskDetail;
-    private JLabel sysLabel;
-    private JLabel upLabel;
-    private JLabel loadLabel;
-    private JLabel upVal;
-    private JLabel dnVal;
     private JLabel statusDot;
     private JLabel ipLabel;
     private JButton copyBtn;
     private JButton sysInfoBtn;
-    private JTextArea cmdArea;
+
+    private JLabel sysLabel;
+    private JLabel upLabel;
+    private JLabel loadLabel;
+
+    private MetricBar cpuBar;
+    private MetricBar memBar;
+    private MetricBar swapBar;
+    private MetricBar diskBar;
+
+    private DefaultTableModel tableModel;
+    private JTable diskTable;
+    private JScrollPane tableScroll;
+
+    private JLabel upVal;
+    private JLabel dnVal;
+    private JLabel pingVal;
+    private JButton localBtn;
 
     private SshService currentSshService;
     private ScheduledFuture<?> monitorFuture;
@@ -72,72 +84,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
 
-        cpuBar = new JProgressBar(0, 100);
-        cpuBar.setPreferredSize(new Dimension(60, 10));
-        memBar = new JProgressBar(0, 100);
-        memBar.setPreferredSize(new Dimension(60, 10));
-        swapBar = new JProgressBar(0, 100);
-        swapBar.setPreferredSize(new Dimension(60, 10));
-        diskBar = new JProgressBar(0, 100);
-        diskBar.setPreferredSize(new Dimension(60, 10));
-
-        cpuLabel = new JLabel("0%");
-        cpuLabel.setForeground(ThemeUtils.getInfoColor());
-        cpuLabel.setFont(cpuLabel.getFont().deriveFont(10f));
-
-        memLabel = new JLabel("0%");
-        memLabel.setForeground(ThemeUtils.getInfoColor());
-        memLabel.setFont(memLabel.getFont().deriveFont(10f));
-
-        swapLabel = new JLabel("0%");
-        swapLabel.setForeground(ThemeUtils.getInfoColor());
-        swapLabel.setFont(swapLabel.getFont().deriveFont(10f));
-
-        diskLabel = new JLabel("0%");
-        diskLabel.setForeground(ThemeUtils.getInfoColor());
-        diskLabel.setFont(diskLabel.getFont().deriveFont(10f));
-
-        memDetail = new JLabel("0/0");
-        memDetail.setForeground(new Color(0xA9, 0xB7, 0xC6));
-        memDetail.setFont(memDetail.getFont().deriveFont(10f));
-
-        swapDetail = new JLabel("0/0");
-        swapDetail.setForeground(new Color(0xA9, 0xB7, 0xC6));
-        swapDetail.setFont(swapDetail.getFont().deriveFont(10f));
-
-        diskDetail = new JLabel("0/0");
-        diskDetail.setForeground(new Color(0xA9, 0xB7, 0xC6));
-        diskDetail.setFont(diskDetail.getFont().deriveFont(10f));
-
-        sysLabel = new JLabel(" — ");
-        sysLabel.setForeground(UIManager.getColor("Label.foreground"));
-        sysLabel.setFont(sysLabel.getFont().deriveFont(11f));
-
-        upLabel = new JLabel(" — ");
-        upLabel.setForeground(UIManager.getColor("Label.foreground"));
-        upLabel.setFont(upLabel.getFont().deriveFont(11f));
-
-        loadLabel = new JLabel(" — ");
-        loadLabel.setForeground(UIManager.getColor("Label.foreground"));
-        loadLabel.setFont(loadLabel.getFont().deriveFont(11f));
-
-        upVal = new JLabel("0 B/s");
-        upVal.setForeground(UIManager.getColor("Label.disabledForeground"));
-        upVal.setFont(upVal.getFont().deriveFont(11f));
-
-        dnVal = new JLabel("0 B/s");
-        dnVal.setForeground(UIManager.getColor("Label.disabledForeground"));
-        dnVal.setFont(dnVal.getFont().deriveFont(11f));
-
-        statusDot = new JLabel("\u25CF");
-        statusDot.setForeground(new Color(0x86, 0x8A, 0x91));
-        statusDot.setFont(statusDot.getFont().deriveFont(10f));
-
-        ipLabel = new JLabel(" — ");
-        ipLabel.setForeground(UIManager.getColor("Label.foreground"));
-        ipLabel.setFont(ipLabel.getFont().deriveFont(11f));
-
-        // 1. 顶部 Header
+        // 1. 顶部 Header 标题栏
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
@@ -146,242 +93,258 @@ public class SystemInfoPanel extends RoundedCardPanel {
         JPanel headerLeft = new JPanel();
         headerLeft.setLayout(new BoxLayout(headerLeft, BoxLayout.X_AXIS));
         headerLeft.setOpaque(false);
+
         JLabel title = new JLabel("同步状态");
         title.setForeground(UIManager.getColor("Label.foreground"));
         title.setFont(title.getFont().deriveFont(Font.BOLD, 12f));
         title.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        statusDot = new JLabel("\u25CF");
+        statusDot.setForeground(new Color(0x86, 0x8A, 0x91));
+        statusDot.setFont(statusDot.getFont().deriveFont(10f));
         statusDot.setAlignmentY(Component.CENTER_ALIGNMENT);
+
         headerLeft.add(title);
         headerLeft.add(Box.createHorizontalStrut(4));
         headerLeft.add(statusDot);
         headerPanel.add(headerLeft, BorderLayout.WEST);
         add(headerPanel, BorderLayout.NORTH);
 
-        // 2. 中间内容区
+        // 2. 中间卡片主容器
         JPanel wrap = new JPanel();
         wrap.setLayout(new BoxLayout(wrap, BoxLayout.Y_AXIS));
         wrap.setOpaque(false);
         wrap.setBorder(new EmptyBorder(8, 10, 8, 10));
 
-        // IP 行
-        JPanel ipRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        // 2.1 IP 栏与复制按钮
+        JPanel ipRow = new JPanel(new BorderLayout(6, 0));
         ipRow.setOpaque(false);
         ipRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        ipRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+        ipRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
 
-        JLabel ipLbl = new JLabel("IP");
-        ipLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
-        ipLbl.setFont(ipLbl.getFont().deriveFont(11f));
+        JPanel ipLeft = new JPanel();
+        ipLeft.setLayout(new BoxLayout(ipLeft, BoxLayout.X_AXIS));
+        ipLeft.setOpaque(false);
+        JLabel ipTag = new JLabel("IP");
+        ipTag.setForeground(UIManager.getColor("Label.disabledForeground"));
+        ipTag.setFont(ipTag.getFont().deriveFont(Font.BOLD, 11f));
+
+        ipLabel = new JLabel(" — ");
+        ipLabel.setForeground(UIManager.getColor("Label.foreground"));
+        ipLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
+
+        ipLeft.add(ipTag);
+        ipLeft.add(Box.createHorizontalStrut(8));
+        ipLeft.add(ipLabel);
 
         copyBtn = new JButton("复制");
         copyBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         copyBtn.setFocusable(false);
-        copyBtn.setFont(copyBtn.getFont().deriveFont(10f));
+        copyBtn.setFont(copyBtn.getFont().deriveFont(10.5f));
+        copyBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        ipRow.add(ipLbl);
-        ipRow.add(Box.createHorizontalGlue());
-        ipRow.add(ipLabel);
-        ipRow.add(copyBtn);
+        ipRow.add(ipLeft, BorderLayout.WEST);
+        ipRow.add(copyBtn, BorderLayout.EAST);
         wrap.add(ipRow);
-        wrap.add(Box.createVerticalStrut(4));
+        wrap.add(Box.createVerticalStrut(6));
 
-        // 系统信息按钮
+        // 2.2 系统信息高亮主操作按钮
         sysInfoBtn = new JButton("系统信息");
         sysInfoBtn.putClientProperty("JButton.buttonType", "default");
         sysInfoBtn.setFocusable(false);
         sysInfoBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         sysInfoBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        sysInfoBtn.setFont(sysInfoBtn.getFont().deriveFont(Font.BOLD, 12f));
         wrap.add(sysInfoBtn);
-        wrap.add(Box.createVerticalStrut(8));
+        wrap.add(Box.createVerticalStrut(10));
 
-        // 系统文本行
-        JPanel sysRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        sysRow.setOpaque(false);
-        sysRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sysRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel kSys = new JLabel("系统");
-        kSys.setForeground(UIManager.getColor("Label.disabledForeground"));
-        kSys.setFont(kSys.getFont().deriveFont(11f));
-        sysRow.add(kSys);
-        sysRow.add(Box.createHorizontalStrut(4));
-        sysRow.add(sysLabel);
-        wrap.add(sysRow);
-        wrap.add(Box.createVerticalStrut(2));
+        // 2.3 基本信息行 (系统、运行、负载) - 与下方 CPU 保持绝对左对齐
+        wrap.add(createInfoRow("系统", sysLabel = new JLabel(" — ")));
+        wrap.add(Box.createVerticalStrut(3));
+        wrap.add(createInfoRow("运行", upLabel = new JLabel(" — ")));
+        wrap.add(Box.createVerticalStrut(3));
+        wrap.add(createInfoRow("负载", loadLabel = new JLabel(" — ")));
+        wrap.add(Box.createVerticalStrut(10));
 
-        // 运行时间行
-        JPanel upRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        upRow.setOpaque(false);
-        upRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        upRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel kUp = new JLabel("运行");
-        kUp.setForeground(UIManager.getColor("Label.disabledForeground"));
-        kUp.setFont(kUp.getFont().deriveFont(11f));
-        upRow.add(kUp);
-        upRow.add(Box.createHorizontalStrut(4));
-        upRow.add(upLabel);
-        wrap.add(upRow);
-        wrap.add(Box.createVerticalStrut(2));
+        // 2.4 性能胶囊指标条 (CPU, 内存, 交换, 磁盘)
+        cpuBar = new MetricBar();
+        memBar = new MetricBar();
+        swapBar = new MetricBar();
+        diskBar = new MetricBar();
 
-        // 负载行
-        JPanel loadRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        loadRow.setOpaque(false);
-        loadRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        loadRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel kLoad = new JLabel("负载");
-        kLoad.setForeground(UIManager.getColor("Label.disabledForeground"));
-        kLoad.setFont(kLoad.getFont().deriveFont(11f));
-        loadRow.add(kLoad);
-        loadRow.add(Box.createHorizontalStrut(4));
-        loadRow.add(loadLabel);
-        wrap.add(loadRow);
-        wrap.add(Box.createVerticalStrut(8));
+        wrap.add(createMetricRow("CPU", cpuBar));
+        wrap.add(Box.createVerticalStrut(6));
+        wrap.add(createMetricRow("内存", memBar));
+        wrap.add(Box.createVerticalStrut(6));
+        wrap.add(createMetricRow("交换", swapBar));
+        wrap.add(Box.createVerticalStrut(6));
+        wrap.add(createMetricRow("磁盘", diskBar));
+        wrap.add(Box.createVerticalStrut(10));
 
-        // CPU 进度条行
-        JPanel cpuRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        cpuRow.setOpaque(false);
-        cpuRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        cpuRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel lblCpu = new JLabel("CPU");
-        lblCpu.setForeground(UIManager.getColor("Label.disabledForeground"));
-        lblCpu.setFont(lblCpu.getFont().deriveFont(11f));
-        lblCpu.setPreferredSize(new Dimension(30, 16));
-        cpuRow.add(lblCpu);
-        cpuRow.add(cpuBar);
-        cpuRow.add(cpuLabel);
-        wrap.add(cpuRow);
-        wrap.add(Box.createVerticalStrut(4));
+        // 2.5 全量磁盘挂载点信息表格 (扩展高度适配全量挂载展示)
+        tableModel = new DefaultTableModel(TABLE_COLUMNS, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
 
-        // 内存 进度条行
-        JPanel memRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        memRow.setOpaque(false);
-        memRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        memRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel lblMem = new JLabel("内存");
-        lblMem.setForeground(UIManager.getColor("Label.disabledForeground"));
-        lblMem.setFont(lblMem.getFont().deriveFont(11f));
-        lblMem.setPreferredSize(new Dimension(30, 16));
-        memRow.add(lblMem);
-        memRow.add(memBar);
-        memRow.add(memLabel);
-        memRow.add(Box.createHorizontalStrut(4));
-        memRow.add(memDetail);
-        wrap.add(memRow);
-        wrap.add(Box.createVerticalStrut(4));
+        diskTable = new JTable(tableModel);
+        diskTable.setRowHeight(22);
+        diskTable.setShowGrid(false);
+        diskTable.setIntercellSpacing(new Dimension(0, 0));
+        diskTable.setFont(diskTable.getFont().deriveFont(11f));
+        diskTable.getTableHeader().setFont(diskTable.getTableHeader().getFont().deriveFont(Font.BOLD, 10.5f));
+        diskTable.getTableHeader().setReorderingAllowed(false);
+        diskTable.setOpaque(false);
 
-        // 交换 进度条行
-        JPanel swapRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        swapRow.setOpaque(false);
-        swapRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        swapRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel lblSwap = new JLabel("交换");
-        lblSwap.setForeground(UIManager.getColor("Label.disabledForeground"));
-        lblSwap.setFont(lblSwap.getFont().deriveFont(11f));
-        lblSwap.setPreferredSize(new Dimension(30, 16));
-        swapRow.add(lblSwap);
-        swapRow.add(swapBar);
-        swapRow.add(swapLabel);
-        swapRow.add(Box.createHorizontalStrut(4));
-        swapRow.add(swapDetail);
-        wrap.add(swapRow);
-        wrap.add(Box.createVerticalStrut(4));
+        // 设置表格列宽与对齐
+        DefaultTableCellRenderer leftRenderer = new DefaultTableCellRenderer();
+        leftRenderer.setHorizontalAlignment(SwingConstants.LEFT);
+        DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
+        rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
 
-        // 磁盘 进度条行
-        JPanel diskRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        diskRow.setOpaque(false);
-        diskRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        diskRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-        JLabel lblDisk = new JLabel("磁盘");
-        lblDisk.setForeground(UIManager.getColor("Label.disabledForeground"));
-        lblDisk.setFont(lblDisk.getFont().deriveFont(11f));
-        lblDisk.setPreferredSize(new Dimension(30, 16));
-        diskRow.add(lblDisk);
-        diskRow.add(diskBar);
-        diskRow.add(diskLabel);
-        diskRow.add(Box.createHorizontalStrut(4));
-        diskRow.add(diskDetail);
-        wrap.add(diskRow);
-        wrap.add(Box.createVerticalStrut(8));
+        diskTable.getColumnModel().getColumn(0).setPreferredWidth(80);
+        diskTable.getColumnModel().getColumn(1).setPreferredWidth(70);
+        diskTable.getColumnModel().getColumn(2).setPreferredWidth(45);
+        diskTable.getColumnModel().getColumn(3).setPreferredWidth(45);
+        diskTable.getColumnModel().getColumn(4).setPreferredWidth(45);
 
-        // 命令小标题
-        JLabel cmdLbl = new JLabel("命令");
-        cmdLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
-        cmdLbl.setFont(cmdLbl.getFont().deriveFont(Font.BOLD, 11f));
-        cmdLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        wrap.add(cmdLbl);
-        wrap.add(Box.createVerticalStrut(4));
+        diskTable.getColumnModel().getColumn(2).setCellRenderer(rightRenderer);
+        diskTable.getColumnModel().getColumn(3).setCellRenderer(rightRenderer);
+        diskTable.getColumnModel().getColumn(4).setCellRenderer(rightRenderer);
 
-        cmdArea = new JTextArea();
-        cmdArea.setBackground(UIManager.getColor("TextField.background"));
-        cmdArea.setForeground(UIManager.getColor("Label.foreground"));
-        cmdArea.setCaretColor(UIManager.getColor("Label.foreground"));
-        cmdArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
-        cmdArea.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")),
-                new EmptyBorder(4, 6, 4, 6)));
+        tableScroll = new JScrollPane(diskTable);
+        ScrollBarUtils.applyIdeaScrollBar(tableScroll);
+        tableScroll.setPreferredSize(new Dimension(-1, 240));
+        tableScroll.setMinimumSize(new Dimension(0, 180));
+        tableScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        tableScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tableScroll.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        wrap.add(tableScroll);
 
-        JScrollPane cmdScroll = new JScrollPane(cmdArea);
-        cmdScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        ScrollBarUtils.applyIdeaScrollBar(cmdScroll);
-        cmdScroll.setPreferredSize(new Dimension(0, 80));
-        cmdScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
-        cmdScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
-        wrap.add(cmdScroll);
-        wrap.add(Box.createVerticalStrut(4));
-
-        // 表格占位符
-        JLabel tableEmpty = new JLabel("表中无内容");
-        tableEmpty.setForeground(UIManager.getColor("Label.disabledForeground"));
-        tableEmpty.setFont(tableEmpty.getFont().deriveFont(11f));
-        tableEmpty.setAlignmentX(Component.LEFT_ALIGNMENT);
-        wrap.add(tableEmpty);
-        wrap.add(Box.createVerticalStrut(8));
-
-        // 网络占位
-        JPanel netRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        netRow.setOpaque(false);
-        netRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        netRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-
-        JLabel upIcon = new JLabel("\u2191");
-        upIcon.setForeground(ThemeUtils.getDangerColor());
-        upIcon.setFont(upIcon.getFont().deriveFont(Font.BOLD, 11f));
-        JLabel dnIcon = new JLabel("\u2193");
-        dnIcon.setForeground(ThemeUtils.getSuccessColor());
-        dnIcon.setFont(dnIcon.getFont().deriveFont(Font.BOLD, 11f));
-
-        netRow.add(upIcon);
-        netRow.add(upVal);
-        netRow.add(Box.createHorizontalStrut(8));
-        netRow.add(dnIcon);
-        netRow.add(dnVal);
-        wrap.add(netRow);
-        wrap.add(Box.createVerticalStrut(2));
-
-        JPanel pingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        pingRow.setOpaque(false);
-        pingRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        pingRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
-
-        JLabel pingVal = new JLabel("0ms");
-        pingVal.setForeground(ThemeUtils.getPingColor());
-        pingVal.setFont(pingVal.getFont().deriveFont(Font.BOLD, 11f));
-        JButton localBtn = new JButton("本机");
-        localBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        localBtn.setFocusable(false);
-        localBtn.setFont(localBtn.getFont().deriveFont(10f));
-        pingRow.add(pingVal);
-        pingRow.add(Box.createHorizontalGlue());
-        pingRow.add(localBtn);
-        wrap.add(pingRow);
-
+        // 组装中间卡片滚动容器
         JScrollPane outerScroll = new JScrollPane(wrap);
         outerScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         ScrollBarUtils.applyIdeaScrollBar(outerScroll);
 
-        JPanel outer = new JPanel(new BorderLayout());
-        outer.setOpaque(false);
-        outer.add(outerScroll);
-        add(outer, BorderLayout.CENTER);
+        JPanel centerPanel = new JPanel(new BorderLayout());
+        centerPanel.setOpaque(false);
+        centerPanel.add(outerScroll, BorderLayout.CENTER);
+        add(centerPanel, BorderLayout.CENTER);
+
+        // 3. 底部固定区域 (实时网速上下行对称分布 + Ping / 本机)
+        JPanel bottomPanel = new JPanel();
+        bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
+        bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(new EmptyBorder(6, 10, 10, 10));
+
+        JPanel netRow = new JPanel(new BorderLayout());
+        netRow.setOpaque(false);
+        netRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        netRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+
+        // 左侧上行速率 (红色箭头)
+        JPanel netUp = new JPanel();
+        netUp.setLayout(new BoxLayout(netUp, BoxLayout.X_AXIS));
+        netUp.setOpaque(false);
+
+        JLabel upArrow = new JLabel("\u2191");
+        upArrow.setForeground(ThemeUtils.getDangerColor());
+        upArrow.setFont(upArrow.getFont().deriveFont(Font.BOLD, 12f));
+
+        upVal = new JLabel("0.0 KB/s");
+        upVal.setForeground(UIManager.getColor("Label.foreground"));
+        upVal.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
+
+        netUp.add(upArrow);
+        netUp.add(Box.createHorizontalStrut(6));
+        netUp.add(upVal);
+        netRow.add(netUp, BorderLayout.WEST);
+
+        // 右侧下行速率 (绿色箭头)
+        JPanel netDn = new JPanel();
+        netDn.setLayout(new BoxLayout(netDn, BoxLayout.X_AXIS));
+        netDn.setOpaque(false);
+
+        JLabel dnArrow = new JLabel("\u2193");
+        dnArrow.setForeground(ThemeUtils.getSuccessColor());
+        dnArrow.setFont(dnArrow.getFont().deriveFont(Font.BOLD, 12f));
+
+        dnVal = new JLabel("0.0 KB/s");
+        dnVal.setForeground(UIManager.getColor("Label.foreground"));
+        dnVal.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
+
+        netDn.add(dnArrow);
+        netDn.add(Box.createHorizontalStrut(6));
+        netDn.add(dnVal);
+        netRow.add(netDn, BorderLayout.EAST);
+
+        bottomPanel.add(netRow);
+        bottomPanel.add(Box.createVerticalStrut(4));
+
+        JPanel pingRow = new JPanel(new BorderLayout());
+        pingRow.setOpaque(false);
+        pingRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pingRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+
+        pingVal = new JLabel("0ms");
+        pingVal.setForeground(ThemeUtils.getPingColor());
+        pingVal.setFont(FontUtils.getTerminalFont(Font.BOLD, 11f));
+
+        localBtn = new JButton("本机");
+        localBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        localBtn.setFocusable(false);
+        localBtn.setFont(localBtn.getFont().deriveFont(10.5f));
+        localBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        pingRow.add(pingVal, BorderLayout.WEST);
+        pingRow.add(localBtn, BorderLayout.EAST);
+        bottomPanel.add(pingRow);
+
+        add(bottomPanel, BorderLayout.SOUTH);
+    }
+
+    private JPanel createInfoRow(String key, JLabel valueLabel) {
+        JPanel row = new JPanel();
+        row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+
+        JLabel keyLabel = new JLabel(key);
+        keyLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        keyLabel.setFont(keyLabel.getFont().deriveFont(11f));
+        keyLabel.setPreferredSize(new Dimension(36, 18));
+        keyLabel.setMinimumSize(new Dimension(36, 18));
+        keyLabel.setMaximumSize(new Dimension(36, 18));
+
+        valueLabel.setForeground(UIManager.getColor("Label.foreground"));
+        valueLabel.setFont(valueLabel.getFont().deriveFont(11f));
+
+        row.add(keyLabel);
+        row.add(Box.createHorizontalStrut(8));
+        row.add(valueLabel);
+        row.add(Box.createHorizontalGlue());
+        return row;
+    }
+
+    private JPanel createMetricRow(String key, MetricBar bar) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+
+        JLabel keyLabel = new JLabel(key);
+        keyLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        keyLabel.setFont(keyLabel.getFont().deriveFont(11f));
+        keyLabel.setPreferredSize(new Dimension(36, 18));
+        keyLabel.setMinimumSize(new Dimension(36, 18));
+        keyLabel.setMaximumSize(new Dimension(36, 18));
+
+        row.add(keyLabel, BorderLayout.WEST);
+        row.add(bar, BorderLayout.CENTER);
+        return row;
     }
 
     /**
@@ -392,6 +355,17 @@ public class SystemInfoPanel extends RoundedCardPanel {
             String ip = ipLabel.getText().trim();
             if (!ip.isEmpty() && !ip.equals("—")) {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(ip), null);
+                ToastUtils.showToast(this, "IP 已复制到剪贴板");
+            } else {
+                ToastUtils.showToast(this, "暂无活跃的连接");
+            }
+        });
+
+        sysInfoBtn.addActionListener(e -> {
+            if (currentSshService != null && currentSshService.getSession() != null && !currentSshService.getSession().isClosed()) {
+                AppExecutors.io().execute(new SystemMonitorTask(currentSshService, this::updateUIWithMetrics));
+            } else {
+                ToastUtils.showToast(this, "暂无活跃的连接");
             }
         });
 
@@ -447,37 +421,41 @@ public class SystemInfoPanel extends RoundedCardPanel {
         sysLabel.setText(" — ");
         upLabel.setText(" — ");
         loadLabel.setText(" — ");
-        cpuBar.setValue(0);
-        cpuLabel.setText("0%");
-        memBar.setValue(0);
-        memLabel.setText("0%");
-        memDetail.setText("0/0");
-        swapBar.setValue(0);
-        swapLabel.setText("0%");
-        swapDetail.setText("0/0");
-        diskBar.setValue(0);
-        diskLabel.setText("0%");
-        diskDetail.setText("0/0");
-        upVal.setText("0 B/s");
-        dnVal.setText("0 B/s");
+        cpuBar.updateMetrics(0, "0%", "");
+        memBar.updateMetrics(0, "0%", "0 / 0");
+        swapBar.updateMetrics(0, "0%", "0 / 0");
+        diskBar.updateMetrics(0, "0%", "0 / 0");
+        tableModel.setRowCount(0);
+        upVal.setText("0.0 KB/s");
+        dnVal.setText("0.0 KB/s");
     }
 
     private void updateUIWithMetrics(SystemMetrics metrics) {
         if (metrics == null || monitorFuture == null || currentSshService == null) return;
-        sysLabel.setText(metrics.getSystemInfo() != null ? metrics.getSystemInfo() : "—");
-        upLabel.setText(metrics.getUptime() != null ? metrics.getUptime() : "—");
-        loadLabel.setText(metrics.getLoad() != null ? metrics.getLoad() : "—");
-        cpuBar.setValue(metrics.getCpuUsage());
-        cpuLabel.setText(metrics.getCpuUsage() + "%");
-        memBar.setValue(metrics.getMemUsage());
-        memLabel.setText(metrics.getMemUsage() + "%");
-        memDetail.setText(metrics.getMemDetail().isEmpty() ? "0/0" : metrics.getMemDetail());
-        swapBar.setValue(metrics.getSwapUsage());
-        swapLabel.setText(metrics.getSwapUsage() + "%");
-        swapDetail.setText(metrics.getSwapDetail().isEmpty() ? "0/0" : metrics.getSwapDetail());
-        diskBar.setValue(metrics.getDiskUsage());
-        diskLabel.setText(metrics.getDiskUsage() + "%");
-        diskDetail.setText(metrics.getDiskDetail().isEmpty() ? "0/0" : metrics.getDiskDetail());
+        sysLabel.setText(metrics.getSystemInfo() != null && !metrics.getSystemInfo().isEmpty() ? metrics.getSystemInfo() : "—");
+        upLabel.setText(metrics.getUptime() != null && !metrics.getUptime().isEmpty() ? metrics.getUptime() : "—");
+        loadLabel.setText(metrics.getLoad() != null && !metrics.getLoad().isEmpty() ? metrics.getLoad() : "—");
+
+        cpuBar.updateMetrics(metrics.getCpuUsage(), metrics.getCpuUsage() + "%", "");
+        memBar.updateMetrics(metrics.getMemUsage(), metrics.getMemUsage() + "%", metrics.getMemDetail());
+        swapBar.updateMetrics(metrics.getSwapUsage(), metrics.getSwapUsage() + "%", metrics.getSwapDetail());
+        diskBar.updateMetrics(metrics.getDiskUsage(), metrics.getDiskUsage() + "%", metrics.getDiskDetail());
+
+        // 更新磁盘分区表格
+        tableModel.setRowCount(0);
+        List<DiskMountInfo> mounts = metrics.getDiskMounts();
+        if (mounts != null && !mounts.isEmpty()) {
+            for (DiskMountInfo m : mounts) {
+                tableModel.addRow(new Object[]{
+                        m.getFilesystem(),
+                        m.getMountPoint(),
+                        m.getTotalSize(),
+                        m.getUsedSize(),
+                        m.getAvailSize()
+                });
+            }
+        }
+
         upVal.setText(formatSpeed(metrics.getNetTxSpeed()));
         dnVal.setText(formatSpeed(metrics.getNetRxSpeed()));
     }

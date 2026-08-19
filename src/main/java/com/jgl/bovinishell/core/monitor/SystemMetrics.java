@@ -1,22 +1,25 @@
 package com.jgl.bovinishell.core.monitor;
 
-/**
- * POJO class holding parsed system metrics from target SSH host.
- */
+import java.util.ArrayList;
+import java.util.List;
 
+/**
+ * 远程服务器系统性能指标实体类。
+ */
 public class SystemMetrics {
-    private String systemInfo; // e.g. "Linux web01 ..."
-    private String uptime;     // e.g. "up 2 days, 3 hours"
-    private String load;       // e.g. "0.05 0.10 0.15"
+    private String systemInfo; // 例如 "Ubuntu 22.04.5 LTS"
+    private String uptime;     // 例如 "36天 19小时"
+    private String load;       // 例如 "0.00 0.00 0.00"
     private int cpuUsage;      // 0-100
     private int memUsage;      // 0-100
-    private String memDetail;  // "1024M / 2048M"
+    private String memDetail;  // "1 GB / 1.6 GB"
     private int swapUsage;     // 0-100
-    private String swapDetail; // "512M / 1024M"
+    private String swapDetail; // "735 MB / 1023 MB"
     private int diskUsage;     // 0-100
-    private String diskDetail; // "10G / 50G"
-    private long netRxSpeed;   // Bytes per second
-    private long netTxSpeed;   // Bytes per second
+    private String diskDetail; // "10.6 GB / 39 GB"
+    private long netRxSpeed;   // 每秒下载字节数
+    private long netTxSpeed;   // 每秒上传字节数
+    private List<DiskMountInfo> diskMounts; // 挂载磁盘列表
 
     public SystemMetrics() {
         this.systemInfo = "";
@@ -31,6 +34,7 @@ public class SystemMetrics {
         this.diskDetail = "";
         this.netRxSpeed = 0L;
         this.netTxSpeed = 0L;
+        this.diskMounts = new ArrayList<>();
     }
 
     public SystemMetrics(String systemInfo, String uptime, String load, int cpuUsage,
@@ -144,6 +148,14 @@ public class SystemMetrics {
 
     public void setNetTxSpeed(long netTxSpeed) {
         this.netTxSpeed = netTxSpeed;
+    }
+
+    public List<DiskMountInfo> getDiskMounts() {
+        return diskMounts;
+    }
+
+    public void setDiskMounts(List<DiskMountInfo> diskMounts) {
+        this.diskMounts = diskMounts;
     }
 
     @Override

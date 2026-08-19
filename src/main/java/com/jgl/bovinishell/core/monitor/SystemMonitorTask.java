@@ -12,25 +12,29 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Task for fetching and parsing system performance metrics from a remote server via SSH.
+ * 远程服务器系统性能监控采集任务。
+ * <p>
+ * 定期通过 SSH 执行标准化轻量采集指令，并解析为结构化的 SystemMetrics 实体对象。
  */
-
 public class SystemMonitorTask implements Runnable {
     public static final String MONITOR_SCRIPT =
-            "echo \"===SYS===\"; uname -snm; " +
+            "echo \"===SYS===\"; (cat /etc/os-release 2>/dev/null | grep -i PRETTY_NAME | head -n1 | cut -d= -f2 | tr -d '\"') || uname -snm; " +
                     "echo \"===UP===\"; uptime -p 2>/dev/null || uptime; " +
                     "echo \"===LOAD===\"; cat /proc/loadavg 2>/dev/null; " +
                     "echo \"===MEM===\"; free -m 2>/dev/null; " +
-                    "echo \"===DISK===\"; df -h / 2>/dev/null; " +
+                    "echo \"===DISK===\"; df -h 2>/dev/null; " +
                     "echo \"===NET===\"; cat /proc/net/dev 2>/dev/null | awk '/:/ && !/lo:/ {rx+=$2; tx+=$10} END {print rx, tx}'; " +
                     "echo \"===CPU===\"; top -bn1 2>/dev/null | grep -i \"Cpu(s)\"";
+
     private static final Logger log = LoggerFactory.getLogger(SystemMonitorTask.class);
     private static final Pattern CPU_IDLE_PATTERN = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*%?\\s*id", Pattern.CASE_INSENSITIVE);
+
     private final SshService sshService;
     private final MonitorCallback callback;
     private long lastRxBytes = -1;
     private long lastTxBytes = -1;
     private long lastTimestamp = -1;
+
     public SystemMonitorTask(SshService sshService, MonitorCallback callback) {
         this.sshService = sshService;
         this.callback = callback;
@@ -48,9 +52,9 @@ public class SystemMonitorTask implements Runnable {
                 parseMetrics(output, metrics);
             }
         } catch (IOException e) {
-            log.warn("IOException occurred while executing remote monitor command: {}", e.getMessage());
+            log.warn("执行远程系统监控指令时发生 IO 异常: {}", e.getMessage());
         } catch (Exception e) {
-            log.warn("Unexpected error during system metrics monitoring: {}", e.getMessage(), e);
+            log.warn("系统性能监控采集解析异常: {}", e.getMessage(), e);
         } finally {
             if (callback != null) {
                 SwingUtilities.invokeLater(() -> callback.onMetricsUpdated(metrics));
@@ -75,25 +79,28 @@ public class SystemMonitorTask implements Runnable {
                 sb.append(line);
             }
         }
-        // 1. SYS
+
+        // 1. 系统名称
         try {
             String sysStr = getSectionString(sections, "===SYS===");
             if (!sysStr.isEmpty()) {
                 metrics.setSystemInfo(sysStr.trim());
             }
         } catch (Exception e) {
-            log.debug("Error parsing SYS section", e);
+            log.debug("解析系统信息异常", e);
         }
-        // 2. UP
+
+        // 2. 运行时间
         try {
             String upStr = getSectionString(sections, "===UP===");
             if (!upStr.isEmpty()) {
-                metrics.setUptime(upStr.trim());
+                metrics.setUptime(formatUptime(upStr));
             }
         } catch (Exception e) {
-            log.debug("Error parsing UP section", e);
+            log.debug("解析运行时间异常", e);
         }
-        // 3. LOAD
+
+        // 3. 系统负载
         try {
             String loadStr = getSectionString(sections, "===LOAD===");
             if (!loadStr.isEmpty()) {
@@ -105,44 +112,67 @@ public class SystemMonitorTask implements Runnable {
                 }
             }
         } catch (Exception e) {
-            log.debug("Error parsing LOAD section", e);
+            log.debug("解析系统负载异常", e);
         }
-        // 4. MEM
+
+        // 4. 内存与交换分区
         try {
             String memStr = getSectionString(sections, "===MEM===");
             if (!memStr.isEmpty()) {
                 parseMemSection(memStr, metrics);
             }
         } catch (Exception e) {
-            log.debug("Error parsing MEM section", e);
+            log.debug("解析内存信息异常", e);
         }
-        // 5. DISK
+
+        // 5. 磁盘分区与挂载点
         try {
             String diskStr = getSectionString(sections, "===DISK===");
             if (!diskStr.isEmpty()) {
                 parseDiskSection(diskStr, metrics);
             }
         } catch (Exception e) {
-            log.debug("Error parsing DISK section", e);
+            log.debug("解析磁盘挂载信息异常", e);
         }
-        // 6. NET
+
+        // 6. 网络吞吐速率
         try {
             String netStr = getSectionString(sections, "===NET===");
             if (!netStr.isEmpty()) {
                 parseNetSection(netStr, metrics);
             }
         } catch (Exception e) {
-            log.debug("Error parsing NET section", e);
+            log.debug("解析网络速率异常", e);
         }
-        // 7. CPU
+
+        // 7. CPU 利用率
         try {
             String cpuStr = getSectionString(sections, "===CPU===");
             if (!cpuStr.isEmpty()) {
                 parseCpuSection(cpuStr, metrics);
             }
         } catch (Exception e) {
-            log.debug("Error parsing CPU section", e);
+            log.debug("解析 CPU 利用率异常", e);
         }
+    }
+
+    private String formatUptime(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "—";
+        String s = raw.trim();
+        if (s.startsWith("up ")) {
+            s = s.substring(3).trim();
+        }
+        s = s.replaceAll("weeks?", "周")
+                .replaceAll("days?", "天")
+                .replaceAll("hours?", "小时")
+                .replaceAll("minutes?", "分钟")
+                .replaceAll("mins?", "分钟")
+                .replaceAll("seconds?", "秒")
+                .replaceAll("secs?", "秒")
+                .replaceAll(",", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return s.isEmpty() ? "—" : s;
     }
 
     private String getSectionString(Map<String, StringBuilder> sections, String marker) {
@@ -162,7 +192,7 @@ public class SystemMonitorTask implements Runnable {
                     if (total > 0) {
                         int usage = (int) Math.round((double) used / total * 100.0);
                         metrics.setMemUsage(Math.min(100, Math.max(0, usage)));
-                        metrics.setMemDetail(used + "M / " + total + "M");
+                        metrics.setMemDetail(formatBytesMb(used) + " / " + formatBytesMb(total));
                     }
                 }
             } else if (trimmed.toLowerCase().startsWith("swap:")) {
@@ -173,49 +203,59 @@ public class SystemMonitorTask implements Runnable {
                     if (total > 0) {
                         int usage = (int) Math.round((double) used / total * 100.0);
                         metrics.setSwapUsage(Math.min(100, Math.max(0, usage)));
-                        metrics.setSwapDetail(used + "M / " + total + "M");
+                        metrics.setSwapDetail(formatBytesMb(used) + " / " + formatBytesMb(total));
                     } else {
                         metrics.setSwapUsage(0);
-                        metrics.setSwapDetail("0M / 0M");
+                        metrics.setSwapDetail("0 MB / 0 MB");
                     }
                 }
             }
         }
     }
 
+    private String formatBytesMb(long mb) {
+        if (mb >= 1024) {
+            double gb = mb / 1024.0;
+            if (gb == (long) gb) {
+                return String.format("%d GB", (long) gb);
+            } else {
+                return String.format("%.1f GB", gb);
+            }
+        }
+        return mb + " MB";
+    }
+
     private void parseDiskSection(String diskStr, SystemMetrics metrics) {
         String[] lines = diskStr.split("\\r?\\n");
+        metrics.getDiskMounts().clear();
+        DiskMountInfo rootDisk = null;
         for (String line : lines) {
             String trimmed = line.trim();
             if (trimmed.toLowerCase().startsWith("filesystem") || trimmed.isEmpty()) {
                 continue;
             }
             String[] tokens = trimmed.split("\\s+");
-            int percentIdx = -1;
-            for (int i = 0; i < tokens.length; i++) {
-                if (tokens[i].endsWith("%")) {
-                    percentIdx = i;
-                    break;
+            if (tokens.length >= 6) {
+                String fs = tokens[0];
+                String size = tokens[1];
+                String used = tokens[2];
+                String avail = tokens[3];
+                String percentStr = tokens[4].replace("%", "").trim();
+                String mount = tokens[5];
+                int percent = parseIntOrDefault(percentStr, 0);
+
+                DiskMountInfo mountInfo = new DiskMountInfo(fs, mount, size, used, avail, percent);
+                metrics.getDiskMounts().add(mountInfo);
+
+                if ("/".equals(mount) || rootDisk == null) {
+                    rootDisk = mountInfo;
                 }
             }
-            if (percentIdx >= 0) {
-                String usageStr = tokens[percentIdx].replace("%", "").trim();
-                int usage = parseIntOrDefault(usageStr, 0);
-                metrics.setDiskUsage(Math.min(100, Math.max(0, usage)));
-                if (percentIdx >= 3) {
-                    String size = tokens[percentIdx - 3];
-                    String used = tokens[percentIdx - 2];
-                    metrics.setDiskDetail(used + " / " + size);
-                } else if (tokens.length >= 3) {
-                    metrics.setDiskDetail(tokens[2] + " / " + tokens[1]);
-                }
-                break;
-            } else if (tokens.length >= 5) {
-                int usage = parseIntOrDefault(tokens[4].replace("%", "").trim(), 0);
-                metrics.setDiskUsage(Math.min(100, Math.max(0, usage)));
-                metrics.setDiskDetail(tokens[2] + " / " + tokens[1]);
-                break;
-            }
+        }
+
+        if (rootDisk != null) {
+            metrics.setDiskUsage(rootDisk.getUsePercent());
+            metrics.setDiskDetail(rootDisk.getUsedSize() + " / " + rootDisk.getTotalSize());
         }
     }
 
