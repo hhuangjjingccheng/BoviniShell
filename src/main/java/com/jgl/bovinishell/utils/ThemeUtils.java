@@ -128,20 +128,25 @@ public class ThemeUtils {
         UIManager.put("TabbedPane.contentAreaColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.tabBackground", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.selectedBackground", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.selectedInactiveBackground", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.inactiveBackground", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.hoverColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.focusColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.showTabSeparators", false);
         UIManager.put("TabbedPane.showHiddenTabs", false);
         UIManager.put("TabbedPane.tabHeight", getHeaderHeight());
         UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0));
-        UIManager.put("TabbedPane.tabInsets", new Insets(2, 4, 2, 4));
+        UIManager.put("TabbedPane.tabInsets", new Insets(3, 4, 3, 4));
         UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0));
-        UIManager.put("TabbedPane.underlineHeight", 1);
+        UIManager.put("TabbedPane.underlineHeight", 0);
         UIManager.put("TabbedPane.selectedUnderlineHeight", 0);
-        UIManager.put("TabbedPane.underlineColor", getHeaderSeparatorColor());
+        UIManager.put("TabbedPane.selectedInactiveUnderlineHeight", 0);
+        UIManager.put("TabbedPane.underlineColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.selectedUnderlineColor", new Color(0, 0, 0, 0));
-        UIManager.put("TabbedPane.contentSeparatorHeight", 1);
-        UIManager.put("TabbedPane.contentSeparatorColor", getHeaderSeparatorColor());
+        UIManager.put("TabbedPane.selectedInactiveUnderlineColor", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.inactiveUnderlineColor", new Color(0, 0, 0, 0));
+        UIManager.put("TabbedPane.contentSeparatorHeight", 0);
+        UIManager.put("TabbedPane.contentSeparatorColor", new Color(0, 0, 0, 0));
     }
 
     /**
