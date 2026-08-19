@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.ScriptManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
@@ -38,7 +39,7 @@ import java.util.List;
  * 2. 右侧卡片：脚本具体内容编辑与多会话分发控制台 (Script Editor Card)。
  */
 public class CommandEditorPanel extends JPanel {
-    private static final int DEFAULT_PANEL_HEIGHT = 185;
+    private static final int DEFAULT_PANEL_HEIGHT = AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT;
     private static final int DEFAULT_LEFT_WIDTH = 280;
     private static final int BADGE_HEIGHT = 26;
     private static final int ICON_SIZE = 14;

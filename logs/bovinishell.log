@@ -6064,3 +6064,321 @@
 2026-08-19 09:07:11.147 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - IOException occurred while executing remote monitor command: No exit status returned for command=echo "===SYS==="; uname -snm; echo "===UP==="; uptime -p 2>/dev/null || uptime; echo "===LOAD==="; cat /proc/loadavg 2>/dev/null; echo "===MEM==="; free -m 2>/dev/null; echo "===DISK==="; df -h / 2>/dev/null; echo "===NET==="; cat /proc/net/dev 2>/dev/null | awk '/:/ && !/lo:/ {rx+=$2; tx+=$10} END {print rx, tx}'; echo "===CPU==="; top -bn1 2>/dev/null | grep -i "Cpu(s)"
 2026-08-19 09:13:00.321 [bovini-scheduler-1] WARN  c.j.b.core.monitor.SystemMonitorTask - IOException occurred while executing remote monitor command: SSH Session is not active.
 2026-08-19 09:13:03.321 [bovini-scheduler-1] WARN  c.j.b.core.monitor.SystemMonitorTask - IOException occurred while executing remote monitor command: SSH Session is not active.
+2026-08-19 10:11:44.511 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: No exit status returned for command=echo "===SYS==="; (cat /etc/os-release 2>/dev/null | grep -i PRETTY_NAME | head -n1 | cut -d= -f2 | tr -d '"') || uname -snm; echo "===UP==="; uptime -p 2>/dev/null || uptime; echo "===LOAD==="; cat /proc/loadavg 2>/dev/null; echo "===MEM==="; free -m 2>/dev/null; echo "===DISK==="; df -h 2>/dev/null; echo "===NET==="; cat /proc/net/dev 2>/dev/null | awk '/:/ && !/lo:/ {rx+=$2; tx+=$10} END {print rx, tx}'; echo "===CPU==="; top -bn1 2>/dev/null | grep -i "Cpu(s)"
+2026-08-19 10:11:47.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:11:50.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:11:53.351 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:11:56.353 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:11:59.351 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:02.355 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:05.353 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:08.351 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:11.355 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:14.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:17.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:20.351 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:23.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:26.353 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:29.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:32.357 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:35.352 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:38.356 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:41.357 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:44.354 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:47.352 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:50.357 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:53.352 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:56.357 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:12:59.357 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:02.355 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:05.352 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:08.357 [bovini-scheduler-3] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:11.356 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:14.357 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:17.352 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:20.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:23.354 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:26.352 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:29.352 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:32.357 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:35.352 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:38.354 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:41.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:44.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:47.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:50.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:53.357 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:56.358 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:13:59.358 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:02.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:05.358 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:08.358 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:11.354 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:14.355 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:17.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:20.358 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:23.353 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:26.355 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:29.358 [bovini-scheduler-4] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:32.358 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:35.358 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:38.355 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:41.353 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:44.355 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:47.355 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:50.354 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:53.356 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:56.354 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:14:59.359 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:02.359 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:05.359 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:08.358 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:11.358 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:14.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:17.294 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:20.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:23.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:26.293 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:29.294 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:32.293 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:35.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:38.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:41.290 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:44.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:47.292 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:50.290 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:53.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:56.294 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:15:59.293 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:16:02.292 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:16:05.294 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 10:16:08.289 [bovini-scheduler-2] WARN  c.j.b.core.monitor.SystemMonitorTask - 执行远程系统监控指令时发生 IO 异常: SSH Session is not active.
+2026-08-19 14:34:47.624 [AWT-EventQueue-0] ERROR c.j.b.config.LocalDataManager - JSON parsing error in file [scripts.json]
+com.jgl.bovinishell.exception.ProgramException: Config JSON syntax error: scripts.json
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:73)
+	at com.jgl.bovinishell.config.LocalDataManager.loadJsonData(LocalDataManager.java:50)
+	at com.jgl.bovinishell.config.LocalDataManager.loadData(LocalDataManager.java:69)
+	at com.jgl.bovinishell.config.ScriptManager.loadScripts(ScriptManager.java:26)
+	at com.jgl.bovinishell.config.ScriptManager.getCategories(ScriptManager.java:56)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.showCategoryMenu(CommandEditorPanel.java:544)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.lambda$initEvents$1(CommandEditorPanel.java:325)
+	at java.desktop/javax.swing.AbstractButton.fireActionPerformed(AbstractButton.java:1972)
+	at java.desktop/javax.swing.AbstractButton$Handler.actionPerformed(AbstractButton.java:2314)
+	at java.desktop/javax.swing.DefaultButtonModel.fireActionPerformed(DefaultButtonModel.java:407)
+	at java.desktop/javax.swing.DefaultButtonModel.setPressed(DefaultButtonModel.java:262)
+	at java.desktop/javax.swing.plaf.basic.BasicButtonListener.mouseReleased(BasicButtonListener.java:279)
+	at java.desktop/java.awt.AWTEventMulticaster.mouseReleased(AWTEventMulticaster.java:299)
+	at java.desktop/java.awt.Component.processMouseEvent(Component.java:6621)
+	at java.desktop/javax.swing.JComponent.processMouseEvent(JComponent.java:3398)
+	at java.desktop/java.awt.Component.processEvent(Component.java:6386)
+	at java.desktop/java.awt.Container.processEvent(Container.java:2266)
+	at java.desktop/java.awt.Component.dispatchEventImpl(Component.java:4996)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2324)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.LightweightDispatcher.retargetMouseEvent(Container.java:4948)
+	at java.desktop/java.awt.LightweightDispatcher.processMouseEvent(Container.java:4575)
+	at java.desktop/java.awt.LightweightDispatcher.dispatchEvent(Container.java:4516)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2310)
+	at java.desktop/java.awt.Window.dispatchEventImpl(Window.java:2780)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:775)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:98)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:747)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:745)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:744)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: com.google.gson.JsonIOException: Cannot set value of 'static final' field 'com.jgl.bovinishell.model.ScriptItem#serialVersionUID'
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$1.readIntoField(ReflectiveTypeAdapterFactory.java:220)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$FieldReflectionAdapter.readField(ReflectiveTypeAdapterFactory.java:433)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$Adapter.read(ReflectiveTypeAdapterFactory.java:393)
+	at com.google.gson.internal.bind.TypeAdapterRuntimeTypeWrapper.read(TypeAdapterRuntimeTypeWrapper.java:40)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:82)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:61)
+	at com.google.gson.Gson.fromJson(Gson.java:1227)
+	at com.google.gson.Gson.fromJson(Gson.java:1137)
+	at com.google.gson.Gson.fromJson(Gson.java:1107)
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:71)
+	... 42 common frames omitted
+2026-08-19 14:34:51.770 [AWT-EventQueue-0] ERROR c.j.b.config.LocalDataManager - JSON parsing error in file [scripts.json]
+com.jgl.bovinishell.exception.ProgramException: Config JSON syntax error: scripts.json
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:73)
+	at com.jgl.bovinishell.config.LocalDataManager.loadJsonData(LocalDataManager.java:50)
+	at com.jgl.bovinishell.config.LocalDataManager.loadData(LocalDataManager.java:69)
+	at com.jgl.bovinishell.config.ScriptManager.loadScripts(ScriptManager.java:26)
+	at com.jgl.bovinishell.config.ScriptManager.getScriptsByCategory(ScriptManager.java:74)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.refreshScriptBadges(CommandEditorPanel.java:394)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.lambda$showCategoryMenu$8(CommandEditorPanel.java:555)
+	at java.desktop/javax.swing.AbstractButton.fireActionPerformed(AbstractButton.java:1972)
+	at java.desktop/javax.swing.AbstractButton$Handler.actionPerformed(AbstractButton.java:2314)
+	at java.desktop/javax.swing.DefaultButtonModel.fireActionPerformed(DefaultButtonModel.java:407)
+	at java.desktop/javax.swing.DefaultButtonModel.setPressed(DefaultButtonModel.java:262)
+	at java.desktop/javax.swing.AbstractButton.doClick(AbstractButton.java:374)
+	at java.desktop/javax.swing.plaf.basic.BasicMenuItemUI.doClick(BasicMenuItemUI.java:986)
+	at java.desktop/javax.swing.plaf.basic.BasicMenuItemUI$Handler.mouseReleased(BasicMenuItemUI.java:1030)
+	at java.desktop/java.awt.Component.processMouseEvent(Component.java:6621)
+	at java.desktop/javax.swing.JComponent.processMouseEvent(JComponent.java:3398)
+	at java.desktop/java.awt.Component.processEvent(Component.java:6386)
+	at java.desktop/java.awt.Container.processEvent(Container.java:2266)
+	at java.desktop/java.awt.Component.dispatchEventImpl(Component.java:4996)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2324)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.LightweightDispatcher.retargetMouseEvent(Container.java:4948)
+	at java.desktop/java.awt.LightweightDispatcher.processMouseEvent(Container.java:4575)
+	at java.desktop/java.awt.LightweightDispatcher.dispatchEvent(Container.java:4516)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2310)
+	at java.desktop/java.awt.Window.dispatchEventImpl(Window.java:2780)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:775)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:98)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:747)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:745)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:744)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: com.google.gson.JsonIOException: Cannot set value of 'static final' field 'com.jgl.bovinishell.model.ScriptItem#serialVersionUID'
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$1.readIntoField(ReflectiveTypeAdapterFactory.java:220)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$FieldReflectionAdapter.readField(ReflectiveTypeAdapterFactory.java:433)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$Adapter.read(ReflectiveTypeAdapterFactory.java:393)
+	at com.google.gson.internal.bind.TypeAdapterRuntimeTypeWrapper.read(TypeAdapterRuntimeTypeWrapper.java:40)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:82)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:61)
+	at com.google.gson.Gson.fromJson(Gson.java:1227)
+	at com.google.gson.Gson.fromJson(Gson.java:1137)
+	at com.google.gson.Gson.fromJson(Gson.java:1107)
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:71)
+	... 43 common frames omitted
+2026-08-19 14:34:53.220 [AWT-EventQueue-0] ERROR c.j.b.config.LocalDataManager - JSON parsing error in file [scripts.json]
+com.jgl.bovinishell.exception.ProgramException: Config JSON syntax error: scripts.json
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:73)
+	at com.jgl.bovinishell.config.LocalDataManager.loadJsonData(LocalDataManager.java:50)
+	at com.jgl.bovinishell.config.LocalDataManager.loadData(LocalDataManager.java:69)
+	at com.jgl.bovinishell.config.ScriptManager.loadScripts(ScriptManager.java:26)
+	at com.jgl.bovinishell.config.ScriptManager.getCategories(ScriptManager.java:56)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.showCategoryMenu(CommandEditorPanel.java:544)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.lambda$initEvents$1(CommandEditorPanel.java:325)
+	at java.desktop/javax.swing.AbstractButton.fireActionPerformed(AbstractButton.java:1972)
+	at java.desktop/javax.swing.AbstractButton$Handler.actionPerformed(AbstractButton.java:2314)
+	at java.desktop/javax.swing.DefaultButtonModel.fireActionPerformed(DefaultButtonModel.java:407)
+	at java.desktop/javax.swing.DefaultButtonModel.setPressed(DefaultButtonModel.java:262)
+	at java.desktop/javax.swing.plaf.basic.BasicButtonListener.mouseReleased(BasicButtonListener.java:279)
+	at java.desktop/java.awt.AWTEventMulticaster.mouseReleased(AWTEventMulticaster.java:299)
+	at java.desktop/java.awt.Component.processMouseEvent(Component.java:6621)
+	at java.desktop/javax.swing.JComponent.processMouseEvent(JComponent.java:3398)
+	at java.desktop/java.awt.Component.processEvent(Component.java:6386)
+	at java.desktop/java.awt.Container.processEvent(Container.java:2266)
+	at java.desktop/java.awt.Component.dispatchEventImpl(Component.java:4996)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2324)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.LightweightDispatcher.retargetMouseEvent(Container.java:4948)
+	at java.desktop/java.awt.LightweightDispatcher.processMouseEvent(Container.java:4575)
+	at java.desktop/java.awt.LightweightDispatcher.dispatchEvent(Container.java:4516)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2310)
+	at java.desktop/java.awt.Window.dispatchEventImpl(Window.java:2780)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:775)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:98)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:747)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:745)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:744)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: com.google.gson.JsonIOException: Cannot set value of 'static final' field 'com.jgl.bovinishell.model.ScriptItem#serialVersionUID'
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$1.readIntoField(ReflectiveTypeAdapterFactory.java:220)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$FieldReflectionAdapter.readField(ReflectiveTypeAdapterFactory.java:433)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$Adapter.read(ReflectiveTypeAdapterFactory.java:393)
+	at com.google.gson.internal.bind.TypeAdapterRuntimeTypeWrapper.read(TypeAdapterRuntimeTypeWrapper.java:40)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:82)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:61)
+	at com.google.gson.Gson.fromJson(Gson.java:1227)
+	at com.google.gson.Gson.fromJson(Gson.java:1137)
+	at com.google.gson.Gson.fromJson(Gson.java:1107)
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:71)
+	... 42 common frames omitted
+2026-08-19 14:35:03.591 [AWT-EventQueue-0] ERROR c.j.b.config.LocalDataManager - JSON parsing error in file [scripts.json]
+com.jgl.bovinishell.exception.ProgramException: Config JSON syntax error: scripts.json
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:73)
+	at com.jgl.bovinishell.config.LocalDataManager.loadJsonData(LocalDataManager.java:50)
+	at com.jgl.bovinishell.config.LocalDataManager.loadData(LocalDataManager.java:69)
+	at com.jgl.bovinishell.config.ScriptManager.loadScripts(ScriptManager.java:26)
+	at com.jgl.bovinishell.config.ScriptManager.getCategories(ScriptManager.java:56)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.showCategoryMenu(CommandEditorPanel.java:544)
+	at com.jgl.bovinishell.ui.CommandEditorPanel.lambda$initEvents$1(CommandEditorPanel.java:325)
+	at java.desktop/javax.swing.AbstractButton.fireActionPerformed(AbstractButton.java:1972)
+	at java.desktop/javax.swing.AbstractButton$Handler.actionPerformed(AbstractButton.java:2314)
+	at java.desktop/javax.swing.DefaultButtonModel.fireActionPerformed(DefaultButtonModel.java:407)
+	at java.desktop/javax.swing.DefaultButtonModel.setPressed(DefaultButtonModel.java:262)
+	at java.desktop/javax.swing.plaf.basic.BasicButtonListener.mouseReleased(BasicButtonListener.java:279)
+	at java.desktop/java.awt.AWTEventMulticaster.mouseReleased(AWTEventMulticaster.java:299)
+	at java.desktop/java.awt.Component.processMouseEvent(Component.java:6621)
+	at java.desktop/javax.swing.JComponent.processMouseEvent(JComponent.java:3398)
+	at java.desktop/java.awt.Component.processEvent(Component.java:6386)
+	at java.desktop/java.awt.Container.processEvent(Container.java:2266)
+	at java.desktop/java.awt.Component.dispatchEventImpl(Component.java:4996)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2324)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.LightweightDispatcher.retargetMouseEvent(Container.java:4948)
+	at java.desktop/java.awt.LightweightDispatcher.processMouseEvent(Container.java:4575)
+	at java.desktop/java.awt.LightweightDispatcher.dispatchEvent(Container.java:4516)
+	at java.desktop/java.awt.Container.dispatchEventImpl(Container.java:2310)
+	at java.desktop/java.awt.Window.dispatchEventImpl(Window.java:2780)
+	at java.desktop/java.awt.Component.dispatchEvent(Component.java:4828)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:775)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:98)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:747)
+	at java.desktop/java.awt.EventQueue$5.run(EventQueue.java:745)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:744)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: com.google.gson.JsonIOException: Cannot set value of 'static final' field 'com.jgl.bovinishell.model.ScriptItem#serialVersionUID'
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$1.readIntoField(ReflectiveTypeAdapterFactory.java:220)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$FieldReflectionAdapter.readField(ReflectiveTypeAdapterFactory.java:433)
+	at com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$Adapter.read(ReflectiveTypeAdapterFactory.java:393)
+	at com.google.gson.internal.bind.TypeAdapterRuntimeTypeWrapper.read(TypeAdapterRuntimeTypeWrapper.java:40)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:82)
+	at com.google.gson.internal.bind.CollectionTypeAdapterFactory$Adapter.read(CollectionTypeAdapterFactory.java:61)
+	at com.google.gson.Gson.fromJson(Gson.java:1227)
+	at com.google.gson.Gson.fromJson(Gson.java:1137)
+	at com.google.gson.Gson.fromJson(Gson.java:1107)
+	at com.jgl.bovinishell.config.LocalDataManager.lambda$loadData$0(LocalDataManager.java:71)
+	... 42 common frames omitted

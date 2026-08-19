@@ -67,7 +67,7 @@ public class MainWindow extends JFrame {
         }
         setTitle("BoviniShell");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1280, 850);
+        setSize(AppConstants.DEFAULT_WINDOW_WIDTH, AppConstants.DEFAULT_WINDOW_HEIGHT);
         setLocationRelativeTo(null);
     }
 

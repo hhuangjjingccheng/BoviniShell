@@ -127,9 +127,9 @@ public class ToolWindowManager {
         verticalSplit.setDividerSize(4);
         int totalHeight = verticalSplit.getHeight();
         if (totalHeight > 0) {
-            verticalSplit.setDividerLocation(totalHeight - 200);
+            verticalSplit.setDividerLocation(totalHeight - AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT);
         } else {
-            verticalSplit.setDividerLocation(0.75);
+            verticalSplit.setDividerLocation(0.70);
         }
         verticalSplit.revalidate();
         verticalSplit.repaint();

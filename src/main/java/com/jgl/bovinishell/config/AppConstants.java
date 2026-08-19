@@ -21,17 +21,23 @@ public class AppConstants {
     public static final String THEME_LIGHT = "light";
     /** 深色主题标识 */
     public static final String THEME_DARK = "dark";
-    /** 左侧资源管理器默认宽度 (原 240px 的 2/3 为 160px) */
+    /** 主窗口默认初始宽度 */
+    public static final int DEFAULT_WINDOW_WIDTH = 1280;
+    /** 主窗口默认初始高度  */
+    public static final int DEFAULT_WINDOW_HEIGHT = 1020;
+    /** 左侧资源管理器默认宽度  */
     public static final int DEFAULT_LEFT_PANEL_WIDTH = 160;
-    /** 右侧工具面板（通知 / 同步状态）默认宽度 (原 280px 的 3/4 为 210px) */
+    /** 右侧工具面板（通知 / 同步状态）默认宽度  */
     public static final int DEFAULT_RIGHT_PANEL_WIDTH = 210;
-    /** 主工作区与悬浮卡片标准圆角弧度 (IDEA New UI 标准 12px) */
+    /** 底部工具窗口（命令编辑器）默认高度  */
+    public static final int DEFAULT_BOTTOM_PANEL_HEIGHT = 350;
+    /** 主工作区与悬浮卡片标准圆角弧度  */
     public static final int DEFAULT_CARD_ARC = 12;
-    /** 通用控件、按钮、输入框、标签页标准圆角弧度 (8px) */
+    /** 通用控件、按钮、输入框、标签页标准圆角弧度 */
     public static final int DEFAULT_COMPONENT_ARC = 8;
-    /** 微型控件、头像徽标标准圆角弧度 (6px) */
+    /** 微型控件、头像徽标标准圆角弧度  */
     public static final int DEFAULT_SMALL_ARC = 6;
-    /** 顶部工具窗口标题栏与主终端标签页统一基准高度 (30px)，确保水平分割线对齐 */
+    /** 顶部工具窗口标题栏与主终端标签页统一基准高度，确保水平分割线对齐 */
     public static final int DEFAULT_HEADER_HEIGHT = 30;
     /** 参考 IDEA 规范的纤细滚动条宽度 (8px) */
     public static final int DEFAULT_SCROLLBAR_WIDTH = 8;
