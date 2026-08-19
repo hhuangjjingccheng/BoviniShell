@@ -204,16 +204,6 @@ public class ThemeUtils {
     }
 
     /**
-     * 公共渲染方法：绘制标签页按钮的悬浮与选中态背景。
-     *
-     * @param g2         Graphics2D 绘图上下文
-     * @param w          宽度
-     * @param h          高度
-     * @param arc        圆角弧度
-     * @param isDark     是否为暗色模式
-     * @param isSelected 是否处于选中状态
-     */
-    /**
      * 公共渲染方法：参考 IntelliJ IDEA New UI 标签页标准，绘制具有微圆角与选中聚焦状态的标签胶囊背景。
      *
      * @param g2         Graphics2D 绘图上下文

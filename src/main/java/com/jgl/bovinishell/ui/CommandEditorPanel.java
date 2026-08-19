@@ -1,28 +1,64 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.ScriptManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.model.ScriptItem;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.components.WrapLayout;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.*;
+import javax.swing.border.Border;
+import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.beans.Beans;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 底部命令编辑器面板 (CommandEditorPanel)
  * <p>
- * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ * 遵循高级架构规范，采用左右双悬浮卡片体系：
+ * 1. 左侧卡片：Shell 脚本目录分类与可视化脚本徽标管理面板 (Script Explorer Card)。
+ * 2. 右侧卡片：脚本具体内容编辑与多会话分发控制台 (Script Editor Card)。
  */
-public class CommandEditorPanel extends RoundedCardPanel {
+public class CommandEditorPanel extends JPanel {
+    private static final int DEFAULT_PANEL_HEIGHT = 185;
+    private static final int DEFAULT_LEFT_WIDTH = 280;
+    private static final int BADGE_HEIGHT = 26;
+    private static final int ICON_SIZE = 14;
+    private static final int BTN_SIZE = 24;
+
     private MainWindow mainWindow;
-    private JLabel titleLabel;
+
+    // 左侧卡片组件
+    private RoundedCardPanel leftCard;
+    private JButton categoryBtn;
+    private JButton searchToggleBtn;
+    private JButton addScriptBtn;
+    private JPanel searchBarPanel;
+    private JTextField searchField;
+    private JPanel badgesPanel;
+    private JScrollPane badgeScrollPane;
+
+    // 右侧卡片组件
+    private RoundedCardPanel rightCard;
+    private JLabel editorTitleLabel;
     private JButton foldBtn;
     private JTextArea commandTextArea;
     private JButton saveBtn;
@@ -31,8 +67,15 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private JLabel sendToLabel;
     private JComboBox<String> targetComboBox;
     private JButton sendBtn;
-    private boolean clearAfterSend = true;
+
+    // 运行状态与配置数据
+    private String currentCategory = ScriptManager.DEFAULT_CATEGORY;
+    private ScriptItem selectedScript = null;
+    private List<ScriptItem> displayedScripts = new ArrayList<>();
+    private final List<JButton> badgeButtonList = new ArrayList<>();
+    private boolean clearAfterSend = false;
     private boolean appendCR = true;
+    private boolean isSearchVisible = false;
 
     /**
      * @wbp.parser.constructor
@@ -44,56 +87,179 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
     public CommandEditorPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
+        setOpaque(false);
+        setLayout(new BorderLayout());
+        setPreferredSize(new Dimension(0, DEFAULT_PANEL_HEIGHT));
+        setMinimumSize(new Dimension(0, 120));
+
         initComponents();
         if (!Beans.isDesignTime()) {
             initEvents();
+            refreshCategories();
+            refreshScriptBadges();
         }
     }
 
     /**
-     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     * 纯 UI 组件初始化（双卡片分栏布局）
      */
     private void initComponents() {
-        setLayout(new BorderLayout());
-        setPreferredSize(new Dimension(0, 160));
-        setMinimumSize(new Dimension(0, 100));
+        // 构建左侧卡片：脚本分类与徽标库
+        leftCard = buildLeftExplorerCard();
+
+        // 构建右侧卡片：代码编辑器与执行操作栏
+        rightCard = buildRightEditorCard();
+
+        // 使用 JSplitPane 连接左右双卡片
+        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCard, rightCard);
+        splitPane.setOpaque(false);
+        splitPane.setBorder(null);
+        splitPane.setDividerSize(4);
+        splitPane.setContinuousLayout(true);
+        splitPane.setDividerLocation(DEFAULT_LEFT_WIDTH);
+
+        add(splitPane, BorderLayout.CENTER);
+    }
+
+    /**
+     * 构建左侧卡片：分类下拉选择、检索与流式脚本徽标库
+     */
+    private RoundedCardPanel buildLeftExplorerCard() {
+        RoundedCardPanel card = new RoundedCardPanel(new BorderLayout());
+        card.setBackground(ThemeUtils.getCardBackgroundColor());
+        card.setOpaque(true);
+        card.setMinimumSize(new Dimension(200, 100));
+
+        // 1. 顶栏：分类按钮 (左) + 搜索/新建按钮 (右)
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        headerPanel.setOpaque(true);
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
+
+        categoryBtn = new JButton(currentCategory + " \u25BE");
+        categoryBtn.setIcon(new FlatSVGIcon("icon/folder.svg", ICON_SIZE, ICON_SIZE));
+        categoryBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        categoryBtn.setFont(categoryBtn.getFont().deriveFont(Font.BOLD, 12f));
+        categoryBtn.setFocusable(false);
+        categoryBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        categoryBtn.setToolTipText("切换脚本分类");
+        headerPanel.add(categoryBtn, BorderLayout.WEST);
+
+        JPanel rightActions = new JPanel(new GridBagLayout());
+        rightActions.setOpaque(false);
+
+        searchToggleBtn = createToolBarBtn("search.svg", "快速搜索脚本");
+        addScriptBtn = createToolBarBtn("add-rounded.svg", "在当前分类新建脚本");
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(0, 0, 0, 2);
+        rightActions.add(searchToggleBtn, gbc);
+
+        gbc.insets = new Insets(0, 2, 0, 0);
+        rightActions.add(addScriptBtn, gbc);
+
+        headerPanel.add(rightActions, BorderLayout.EAST);
+
+        // 2. 快捷搜索条（默认隐藏，点击 🔍 展开）
+        searchBarPanel = new JPanel(new BorderLayout(4, 0));
+        searchBarPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        searchBarPanel.setOpaque(true);
+        searchBarPanel.setBorder(new CompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(4, 8, 4, 8)
+        ));
+        searchBarPanel.setVisible(false);
+
+        searchField = new JTextField();
+        searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        searchField.putClientProperty("JTextField.Search.placeholderText", "搜索脚本名称或内容...");
+        searchField.putClientProperty("JTextField.showClearButton", true);
+        searchField.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5));
+        searchBarPanel.add(searchField, BorderLayout.CENTER);
+
+        JPanel topContainer = new JPanel();
+        topContainer.setLayout(new BoxLayout(topContainer, BoxLayout.Y_AXIS));
+        topContainer.setOpaque(false);
+        topContainer.add(headerPanel);
+        topContainer.add(searchBarPanel);
+        card.add(topContainer, BorderLayout.NORTH);
+
+        // 3. 中心区域：自适应流式徽标面板
+        badgesPanel = new JPanel(new WrapLayout(FlowLayout.LEFT, 6, 6));
+        badgesPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        badgesPanel.setOpaque(true);
+        badgesPanel.setBorder(new EmptyBorder(6, 6, 6, 6));
+
+        badgeScrollPane = new JScrollPane(badgesPanel);
+        badgeScrollPane.setBorder(null);
+        badgeScrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
+        badgeScrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
+        badgeScrollPane.setOpaque(true);
+        badgeScrollPane.getViewport().setOpaque(true);
+        badgeScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        badgeScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        ScrollBarUtils.applyIdeaScrollBar(badgeScrollPane);
+
+        card.add(badgeScrollPane, BorderLayout.CENTER);
+        return card;
+    }
+
+    /**
+     * 构建右侧卡片：代码编辑器与底部发送执行栏
+     */
+    private RoundedCardPanel buildRightEditorCard() {
+        RoundedCardPanel card = new RoundedCardPanel(new BorderLayout());
+        card.setBackground(ThemeUtils.getCardBackgroundColor());
+        card.setOpaque(true);
 
         // 1. 顶栏：标题 + 折叠按钮
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.setOpaque(false);
-        topPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
-        topPanel.setBorder(ThemeUtils.createHeaderBorder());
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        headerPanel.setOpaque(true);
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        titleLabel = new JLabel("命令编辑器 (Command Editor)");
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
-        topPanel.add(titleLabel, BorderLayout.WEST);
+        editorTitleLabel = new JLabel("命令编辑器");
+        editorTitleLabel.setFont(editorTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
+        headerPanel.add(editorTitleLabel, BorderLayout.WEST);
 
-        foldBtn = new JButton();
-        foldBtn.setIcon(new FlatSVGIcon("icon/chevron-down.svg", 14, 14));
-        foldBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        foldBtn.setToolTipText("折叠");
-        foldBtn.setFocusable(false);
-        foldBtn.setPreferredSize(new Dimension(20, 20));
-        topPanel.add(foldBtn, BorderLayout.EAST);
-        add(topPanel, BorderLayout.NORTH);
+        foldBtn = createToolBarBtn("minus.svg", "最小化/折叠");
+        headerPanel.add(foldBtn, BorderLayout.EAST);
+        card.add(headerPanel, BorderLayout.NORTH);
 
-        // 2. 中间：多行文本编辑器
+        // 2. 中间：代码编辑视口（带内嵌微蓝/灰边框）
         commandTextArea = new JTextArea();
         commandTextArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);
-        commandTextArea.setOpaque(false);
+        commandTextArea.setTabSize(4);
+        commandTextArea.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFA, 0xFA, 0xFA));
+        commandTextArea.setForeground(UIManager.getColor("Label.foreground"));
+        commandTextArea.setCaretColor(UIManager.getColor("Label.foreground"));
+        commandTextArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
-        JScrollPane scrollPane = new JScrollPane(commandTextArea);
-        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
-        scrollPane.setBorder(new EmptyBorder(4, 8, 0, 8));
-        add(scrollPane, BorderLayout.CENTER);
+        JScrollPane editorScrollPane = new JScrollPane(commandTextArea);
+        editorScrollPane.setBorder(new LineBorder(ThemeUtils.isDark() ? new Color(0x35, 0x74, 0xF0, 100) : new Color(0x35, 0x74, 0xF0, 130), 1, true));
+        editorScrollPane.setBackground(commandTextArea.getBackground());
+        editorScrollPane.getViewport().setBackground(commandTextArea.getBackground());
+        editorScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        editorScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        ScrollBarUtils.applyIdeaScrollBar(editorScrollPane);
 
-        // 3. 底栏：保存、选项、发送到下拉框、发送按钮
+        JPanel editorWrapper = new JPanel(new BorderLayout());
+        editorWrapper.setOpaque(false);
+        editorWrapper.setBorder(new EmptyBorder(6, 8, 4, 8));
+        editorWrapper.add(editorScrollPane, BorderLayout.CENTER);
+        card.add(editorWrapper, BorderLayout.CENTER);
+
+        // 3. 底栏：保存、格式化、选项、发送到下拉框、发送按钮
         JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.setOpaque(false);
-        bottomPanel.setBorder(new EmptyBorder(4, 8, 0, 8));
+        bottomPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        bottomPanel.setOpaque(true);
+        bottomPanel.setBorder(new EmptyBorder(2, 8, 6, 8));
 
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         leftBtns.setOpaque(false);
@@ -101,16 +267,20 @@ public class CommandEditorPanel extends RoundedCardPanel {
         saveBtn = new JButton("保存");
         saveBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         saveBtn.setFocusable(false);
+        saveBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        saveBtn.setToolTipText("保存当前脚本修改 (Command+S / Ctrl+S)");
 
-        formatBtn = new JButton("<>");
+        formatBtn = new JButton("\u25C0\u25B6");
         formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        formatBtn.setToolTipText("格式化命令");
+        formatBtn.setToolTipText("格式化 / 清理空行");
         formatBtn.setFocusable(false);
-        formatBtn.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
+        formatBtn.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
+        formatBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        optionsBtn = new JButton("选项 ∨");
+        optionsBtn = new JButton("选项 \u25BE");
         optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         optionsBtn.setFocusable(false);
+        optionsBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         leftBtns.add(saveBtn);
         leftBtns.add(formatBtn);
@@ -120,13 +290,18 @@ public class CommandEditorPanel extends RoundedCardPanel {
         rightBtns.setOpaque(false);
 
         sendToLabel = new JLabel("发送到:");
+        sendToLabel.setFont(sendToLabel.getFont().deriveFont(12f));
+        sendToLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+
         targetComboBox = new JComboBox<>(new String[]{"当前会话", "全部会话"});
         targetComboBox.setFocusable(false);
+        targetComboBox.setFont(targetComboBox.getFont().deriveFont(12f));
 
         sendBtn = new JButton("发送");
         sendBtn.putClientProperty("JButton.buttonType", "default");
         sendBtn.setFocusable(false);
-        sendBtn.setFont(sendBtn.getFont().deriveFont(Font.BOLD));
+        sendBtn.setFont(sendBtn.getFont().deriveFont(Font.BOLD, 12f));
+        sendBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         rightBtns.add(sendToLabel);
         rightBtns.add(targetComboBox);
@@ -134,58 +309,479 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
         bottomPanel.add(leftBtns, BorderLayout.WEST);
         bottomPanel.add(rightBtns, BorderLayout.EAST);
-        add(bottomPanel, BorderLayout.SOUTH);
+        card.add(bottomPanel, BorderLayout.SOUTH);
+
+        return card;
     }
 
     /**
-     * 运行时事件绑定
+     * 运行时事件交互绑定
      */
     private void initEvents() {
+        // 1. 折叠按钮
         foldBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
 
+        // 2. 分类切换下拉菜单
+        categoryBtn.addActionListener(e -> showCategoryMenu());
+
+        // 3. 搜索栏切换与实时过滤
+        searchToggleBtn.addActionListener(e -> {
+            isSearchVisible = !isSearchVisible;
+            searchBarPanel.setVisible(isSearchVisible);
+            if (isSearchVisible) {
+                searchField.requestFocusInWindow();
+            } else {
+                searchField.setText("");
+                filterScripts("");
+            }
+            leftCard.revalidate();
+            leftCard.repaint();
+        });
+
+        searchField.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyReleased(KeyEvent e) {
+                filterScripts(searchField.getText().trim());
+            }
+        });
+
+        // 4. 新建脚本按钮
+        addScriptBtn.addActionListener(e -> createNewScriptDialog());
+
+        // 5. 编辑器快捷键绑定
         commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("meta ENTER"), "sendCmd");
+        commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("ctrl ENTER"), "sendCmd");
         commandTextArea.getActionMap().put("sendCmd", new AbstractAction() {
             @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+            public void actionPerformed(ActionEvent e) {
                 sendCommands();
             }
         });
 
-        saveBtn.addActionListener(e -> {
-            String text = commandTextArea.getText().trim();
-            if (!text.isEmpty()) {
-                JOptionPane.showMessageDialog(mainWindow, "命令已保存！", "提示", JOptionPane.INFORMATION_MESSAGE);
+        commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("meta S"), "saveScript");
+        commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("ctrl S"), "saveScript");
+        commandTextArea.getActionMap().put("saveScript", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                saveCurrentScript();
             }
         });
 
+        // 6. 保存按钮
+        saveBtn.addActionListener(e -> saveCurrentScript());
+
+        // 7. 格式化按钮
+        formatBtn.addActionListener(e -> formatScriptContent());
+
+        // 8. 选项菜单
+        optionsBtn.addActionListener(e -> showOptionsMenu());
+
+        // 9. 发送按钮
+        sendBtn.addActionListener(e -> sendCommands());
+    }
+
+    /**
+     * 刷新分类列表
+     */
+    private void refreshCategories() {
+        categoryBtn.setText(currentCategory + " \u25BE");
+    }
+
+    /**
+     * 刷新左侧脚本胶囊徽标
+     */
+    private void refreshScriptBadges() {
+        displayedScripts = ScriptManager.getScriptsByCategory(currentCategory);
+        renderBadges();
+    }
+
+    /**
+     * 关键字过滤渲染脚本
+     */
+    private void filterScripts(String keyword) {
+        List<ScriptItem> all = ScriptManager.loadScripts();
+        if (keyword.isEmpty()) {
+            displayedScripts = ScriptManager.getScriptsByCategory(currentCategory);
+        } else {
+            displayedScripts = new ArrayList<>();
+            String lower = keyword.toLowerCase();
+            for (ScriptItem item : all) {
+                if ((item.getName() != null && item.getName().toLowerCase().contains(lower))
+                        || (item.getContent() != null && item.getContent().toLowerCase().contains(lower))) {
+                    displayedScripts.add(item);
+                }
+            }
+        }
+        renderBadges();
+    }
+
+    /**
+     * 渲染流式脚本胶囊组件
+     */
+    private void renderBadges() {
+        badgesPanel.removeAll();
+        badgeButtonList.clear();
+
+        if (displayedScripts.isEmpty()) {
+            JLabel emptyLabel = new JLabel("暂无脚本 (点击右上角 + 创建)");
+            emptyLabel.setFont(emptyLabel.getFont().deriveFont(11.5f));
+            emptyLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+            emptyLabel.setBorder(new EmptyBorder(16, 8, 16, 8));
+            badgesPanel.add(emptyLabel);
+        } else {
+            for (ScriptItem item : displayedScripts) {
+                JButton badgeBtn = createScriptBadgeButton(item);
+                badgeButtonList.add(badgeBtn);
+                badgesPanel.add(badgeBtn);
+            }
+
+            // 若当前未选中脚本或选中项已不在列表中，默认选中第一项
+            if (selectedScript == null || !displayedScripts.contains(selectedScript)) {
+                selectScript(displayedScripts.get(0));
+            } else {
+                updateBadgeSelectionStyles();
+            }
+        }
+
+        badgesPanel.revalidate();
+        badgesPanel.repaint();
+    }
+
+    /**
+     * 创建单个 Shell 脚本胶囊徽标按钮
+     */
+    private JButton createScriptBadgeButton(ScriptItem item) {
+        JButton btn = new JButton(item.getName());
+        btn.setIcon(new FlatSVGIcon("icon/file-type-shell.svg", ICON_SIZE, ICON_SIZE));
+        btn.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
+        btn.setFocusable(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setToolTipText("<html><b>" + item.getName() + "</b><br><pre>" + escapeHtml(item.getContent()) + "</pre></html>");
+
+        updateSingleBadgeStyle(btn, item.equals(selectedScript));
+
+        // 单击选中、双击执行
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    selectScript(item);
+                    if (e.getClickCount() == 2) {
+                        sendCommands();
+                    }
+                } else if (SwingUtilities.isRightMouseButton(e)) {
+                    selectScript(item);
+                    showBadgeContextMenu(btn, item, e.getX(), e.getY());
+                }
+            }
+        });
+
+        return btn;
+    }
+
+    /**
+     * 更新单个徽标按钮的外观样式（未选中态 vs 选中亮蓝态）
+     */
+    private void updateSingleBadgeStyle(JButton btn, boolean isSelected) {
+        boolean isDark = ThemeUtils.isDark();
+        if (isSelected) {
+            Color activeBorder = new Color(0x35, 0x74, 0xF0);
+            Color activeBg = isDark ? new Color(0x20, 0x2A, 0x40) : new Color(0xEB, 0xF2, 0xFF);
+            Color activeFg = isDark ? Color.WHITE : new Color(0x1B, 0x59, 0xD4);
+
+            btn.setBackground(activeBg);
+            btn.setForeground(activeFg);
+            btn.setBorder(new CompoundBorder(
+                    new LineBorder(activeBorder, 1, true),
+                    new EmptyBorder(2, 8, 2, 8)
+            ));
+        } else {
+            Color normalBorder = isDark ? new Color(0x3A, 0x3D, 0x42) : new Color(0xD8, 0xDC, 0xE2);
+            Color normalBg = isDark ? new Color(0x23, 0x24, 0x27) : new Color(0xF4, 0xF5, 0xF8);
+            Color normalFg = UIManager.getColor("Label.foreground");
+
+            btn.setBackground(normalBg);
+            btn.setForeground(normalFg);
+            btn.setBorder(new CompoundBorder(
+                    new LineBorder(normalBorder, 1, true),
+                    new EmptyBorder(2, 8, 2, 8)
+            ));
+        }
+        btn.putClientProperty("JButton.buttonType", "roundRect");
+    }
+
+    /**
+     * 选中指定脚本并载入右侧代码编辑器
+     */
+    private void selectScript(ScriptItem item) {
+        selectedScript = item;
+        if (item != null) {
+            editorTitleLabel.setText("命令编辑器 - " + item.getName());
+            commandTextArea.setText(item.getContent() != null ? item.getContent() : "");
+            commandTextArea.setCaretPosition(0);
+        } else {
+            editorTitleLabel.setText("命令编辑器");
+        }
+        updateBadgeSelectionStyles();
+    }
+
+    /**
+     * 批量更新所有徽标的高亮选中状态
+     */
+    private void updateBadgeSelectionStyles() {
+        for (int i = 0; i < displayedScripts.size() && i < badgeButtonList.size(); i++) {
+            ScriptItem item = displayedScripts.get(i);
+            JButton btn = badgeButtonList.get(i);
+            updateSingleBadgeStyle(btn, item.equals(selectedScript));
+        }
+    }
+
+    /**
+     * 弹出分类切换菜单
+     */
+    private void showCategoryMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        List<String> categories = ScriptManager.getCategories();
+
+        for (String cat : categories) {
+            JMenuItem catItem = new JMenuItem(cat);
+            if (cat.equals(currentCategory)) {
+                catItem.setFont(catItem.getFont().deriveFont(Font.BOLD));
+                catItem.setText("✓ " + cat);
+            }
+            catItem.addActionListener(e -> {
+                currentCategory = cat;
+                refreshCategories();
+                refreshScriptBadges();
+            });
+            menu.add(catItem);
+        }
+
+        menu.addSeparator();
+
+        JMenuItem addCatItem = new JMenuItem("+ 新建分类...");
+        addCatItem.addActionListener(e -> createNewCategoryDialog());
+        menu.add(addCatItem);
+
+        if (!ScriptManager.DEFAULT_CATEGORY.equals(currentCategory)) {
+            JMenuItem renameCatItem = new JMenuItem("✏ 重命名当前分类...");
+            renameCatItem.addActionListener(e -> renameCurrentCategoryDialog());
+            menu.add(renameCatItem);
+
+            JMenuItem deleteCatItem = new JMenuItem("🗑 删除当前分类");
+            deleteCatItem.addActionListener(e -> deleteCurrentCategoryDialog());
+            menu.add(deleteCatItem);
+        }
+
+        PopupMenuUtils.installToggleListener(menu, categoryBtn);
+        menu.show(categoryBtn, 0, categoryBtn.getHeight() + 2);
+    }
+
+    /**
+     * 弹出脚本胶囊徽标右键管理菜单
+     */
+    private void showBadgeContextMenu(Component invoker, ScriptItem item, int x, int y) {
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem runItem = new JMenuItem("⚡ 运行此脚本");
+        runItem.addActionListener(e -> sendCommands());
+        menu.add(runItem);
+
+        menu.addSeparator();
+
+        JMenuItem renameItem = new JMenuItem("✏ 重命名...");
+        renameItem.addActionListener(e -> {
+            String newName = JOptionPane.showInputDialog(mainWindow, "请输入新的脚本名称：", item.getName());
+            if (newName != null && !newName.trim().isEmpty()) {
+                item.setName(newName.trim());
+                ScriptManager.saveOrUpdateScript(item);
+                selectScript(item);
+                renderBadges();
+                ToastUtils.showToast(this, "脚本已重命名为：" + newName.trim());
+            }
+        });
+        menu.add(renameItem);
+
+        JMenuItem moveCatItem = new JMenuItem("📁 修改所属分类...");
+        moveCatItem.addActionListener(e -> {
+            List<String> categories = ScriptManager.getCategories();
+            String chosen = (String) JOptionPane.showInputDialog(mainWindow, "请选择目标分类：", "修改分类",
+                    JOptionPane.QUESTION_MESSAGE, null, categories.toArray(), item.getCategory());
+            if (chosen != null && !chosen.trim().isEmpty()) {
+                item.setCategory(chosen.trim());
+                ScriptManager.saveOrUpdateScript(item);
+                refreshScriptBadges();
+                ToastUtils.showToast(this, "已移动至分类：" + chosen.trim());
+            }
+        });
+        menu.add(moveCatItem);
+
+        JMenuItem copyItem = new JMenuItem("📋 复制脚本内容");
+        copyItem.addActionListener(e -> {
+            if (item.getContent() != null) {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(item.getContent()), null);
+                ToastUtils.showToast(this, "脚本内容已复制到剪贴板");
+            }
+        });
+        menu.add(copyItem);
+
+        menu.addSeparator();
+
+        JMenuItem deleteItem = new JMenuItem("🗑 删除脚本");
+        deleteItem.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(mainWindow,
+                    "确定要删除脚本 \"" + item.getName() + "\" 吗？",
+                    "确认删除", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                ScriptManager.deleteScript(item.getId());
+                if (item.equals(selectedScript)) {
+                    selectedScript = null;
+                }
+                refreshScriptBadges();
+                ToastUtils.showToast(this, "脚本已删除");
+            }
+        });
+        menu.add(deleteItem);
+
+        menu.show(invoker, x, y);
+    }
+
+    /**
+     * 弹出右侧底栏选项菜单
+     */
+    private void showOptionsMenu() {
         JPopupMenu optionsMenu = new JPopupMenu();
-        JMenuItem shortcutItem = new JMenuItem("按Command+Return发送");
+        JMenuItem shortcutItem = new JMenuItem("快捷键：Command/Ctrl + Return 直接发送");
         shortcutItem.setEnabled(false);
         optionsMenu.add(shortcutItem);
+
+        JMenuItem saveShortcutItem = new JMenuItem("快捷键：Command/Ctrl + S 保存脚本");
+        saveShortcutItem.setEnabled(false);
+        optionsMenu.add(saveShortcutItem);
         optionsMenu.addSeparator();
 
-        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空", clearAfterSend);
+        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空编辑器", clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         optionsMenu.add(clearItem);
 
-        JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem("末尾添加回车符CR", appendCR);
+        JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem("末尾添加回车换行符 CR", appendCR);
         appendCRItem.addActionListener(e -> appendCR = appendCRItem.isSelected());
         optionsMenu.add(appendCRItem);
 
         PopupMenuUtils.installToggleListener(optionsMenu, optionsBtn);
-        optionsBtn.addActionListener(e -> {
-            if (PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
-                return;
-            }
-            optionsMenu.show(optionsBtn, 0, -optionsMenu.getPreferredSize().height);
-        });
-
-        sendBtn.addActionListener(e -> sendCommands());
+        if (PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
+            return;
+        }
+        optionsMenu.show(optionsBtn, 0, -optionsMenu.getPreferredSize().height);
     }
 
+    /**
+     * 新建脚本对话框
+     */
+    private void createNewScriptDialog() {
+        String name = JOptionPane.showInputDialog(mainWindow, "请输入新脚本名称：", "新建脚本", JOptionPane.PLAIN_MESSAGE);
+        if (name != null && !name.trim().isEmpty()) {
+            ScriptItem newItem = new ScriptItem(name.trim(), currentCategory, "#!/bin/bash\n# " + name.trim() + "\n");
+            ScriptManager.saveOrUpdateScript(newItem);
+            refreshScriptBadges();
+            selectScript(newItem);
+            commandTextArea.requestFocusInWindow();
+            ToastUtils.showToast(this, "脚本 \"" + name.trim() + "\" 创建成功");
+        }
+    }
+
+    /**
+     * 新建分类对话框
+     */
+    private void createNewCategoryDialog() {
+        String name = JOptionPane.showInputDialog(mainWindow, "请输入新分类名称：", "新建分类", JOptionPane.PLAIN_MESSAGE);
+        if (name != null && !name.trim().isEmpty()) {
+            currentCategory = name.trim();
+            refreshCategories();
+            refreshScriptBadges();
+            ToastUtils.showToast(this, "分类 \"" + name.trim() + "\" 已创建");
+        }
+    }
+
+    /**
+     * 重命名分类对话框
+     */
+    private void renameCurrentCategoryDialog() {
+        String newName = JOptionPane.showInputDialog(mainWindow, "请输入分类新名称：", currentCategory);
+        if (newName != null && !newName.trim().isEmpty() && !newName.trim().equals(currentCategory)) {
+            List<ScriptItem> all = ScriptManager.loadScripts();
+            for (ScriptItem item : all) {
+                if (currentCategory.equals(item.getCategory())) {
+                    item.setCategory(newName.trim());
+                }
+            }
+            ScriptManager.saveScripts(all);
+            currentCategory = newName.trim();
+            refreshCategories();
+            refreshScriptBadges();
+            ToastUtils.showToast(this, "分类已重命名为：" + currentCategory);
+        }
+    }
+
+    /**
+     * 删除分类对话框
+     */
+    private void deleteCurrentCategoryDialog() {
+        int confirm = JOptionPane.showConfirmDialog(mainWindow,
+                "确定要删除分类 \"" + currentCategory + "\" 及其下所有脚本吗？",
+                "删除分类", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            List<ScriptItem> all = ScriptManager.loadScripts();
+            all.removeIf(item -> currentCategory.equals(item.getCategory()));
+            ScriptManager.saveScripts(all);
+            currentCategory = ScriptManager.DEFAULT_CATEGORY;
+            refreshCategories();
+            refreshScriptBadges();
+            ToastUtils.showToast(this, "分类已删除");
+        }
+    }
+
+    /**
+     * 保存当前编辑器中的脚本内容
+     */
+    private void saveCurrentScript() {
+        String content = commandTextArea.getText();
+        if (selectedScript != null) {
+            selectedScript.setContent(content);
+            ScriptManager.saveOrUpdateScript(selectedScript);
+            ToastUtils.showToast(this, "脚本 \"" + selectedScript.getName() + "\" 已保存");
+        } else {
+            String name = JOptionPane.showInputDialog(mainWindow, "请输入保存的脚本名称：", "另存为脚本", JOptionPane.PLAIN_MESSAGE);
+            if (name != null && !name.trim().isEmpty()) {
+                ScriptItem newItem = new ScriptItem(name.trim(), currentCategory, content);
+                ScriptManager.saveOrUpdateScript(newItem);
+                refreshScriptBadges();
+                selectScript(newItem);
+                ToastUtils.showToast(this, "脚本已保存为 \"" + name.trim() + "\"");
+            }
+        }
+    }
+
+    /**
+     * 格式化整理当前脚本内容
+     */
+    private void formatScriptContent() {
+        String text = commandTextArea.getText();
+        if (text == null || text.trim().isEmpty()) return;
+        String formatted = text.replaceAll("(?m)^\\s+$", "").replaceAll("\n{3,}", "\n\n");
+        commandTextArea.setText(formatted);
+        ToastUtils.showToast(this, "代码排版已整理");
+    }
+
+    /**
+     * 发送指令到目标会话
+     */
     private void sendCommands() {
         String code = commandTextArea.getText();
-        if (code == null || code.trim().isEmpty()) return;
+        if (code == null || code.trim().isEmpty()) {
+            ToastUtils.showToast(this, "发送内容不能为空");
+            return;
+        }
         if (appendCR) {
             if (!code.endsWith("\r") && !code.endsWith("\n")) {
                 code += "\r";
@@ -198,5 +794,33 @@ public class CommandEditorPanel extends RoundedCardPanel {
         if (clearAfterSend) {
             commandTextArea.setText("");
         }
+    }
+
+    /**
+     * 创建标准化工具栏小图标按钮
+     */
+    private JButton createToolBarBtn(String iconName, String tooltip) {
+        JButton btn = new JButton();
+        btn.setIcon(new FlatSVGIcon("icon/" + iconName, ICON_SIZE, ICON_SIZE));
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.setToolTipText(tooltip);
+        btn.setFocusable(false);
+        btn.setPreferredSize(new Dimension(BTN_SIZE, BTN_SIZE));
+        btn.setMinimumSize(new Dimension(BTN_SIZE, BTN_SIZE));
+        btn.setMaximumSize(new Dimension(BTN_SIZE, BTN_SIZE));
+        btn.setMargin(new Insets(2, 2, 2, 2));
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
+
+    /**
+     * HTML 转义工具方法
+     */
+    private String escapeHtml(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 }

@@ -27,7 +27,7 @@ public class SessionManager {
     private static final Logger log = LoggerFactory.getLogger(SessionManager.class);
     private static final Gson gson = new GsonBuilder()
             .setPrettyPrinting()
-            .excludeFieldsWithModifiers(Modifier.TRANSIENT)
+            .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
             .create();
     // 存放会话信息的本地 JSON 配置文件名称
     public static final String SESSIONS_FILE = AppConstants.APP_DATA_DIR + File.separator + "sessions.json";

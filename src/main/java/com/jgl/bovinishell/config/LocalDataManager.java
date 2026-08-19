@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.*;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -26,7 +27,7 @@ public class LocalDataManager {
     private static final Logger log = LoggerFactory.getLogger(LocalDataManager.class);
     private static final Gson gson = new GsonBuilder()
             .setPrettyPrinting()
-            .excludeFieldsWithModifiers(java.lang.reflect.Modifier.TRANSIENT)
+            .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
             .create();
     private static final Object lock = new Object();
 
