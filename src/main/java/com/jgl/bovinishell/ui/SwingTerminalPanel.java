@@ -13,6 +13,7 @@ import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -134,6 +135,13 @@ public class SwingTerminalPanel extends JPanel {
             }
         };
         return new JediTermWidget(settingsProvider) {
+            @Override
+            protected JScrollBar createScrollBar() {
+                JScrollBar scrollBar = super.createScrollBar();
+                ScrollBarUtils.applyIdeaScrollBar(scrollBar);
+                return scrollBar;
+            }
+
             @Override
             protected TerminalPanel createTerminalPanel(
                     SettingsProvider settingsProvider,

@@ -4,6 +4,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -88,10 +89,8 @@ public class NotificationPanel extends RoundedCardPanel {
         listPanel.setBorder(new EmptyBorder(4, 0, 4, 0));
 
         scroll = new JScrollPane(listPanel);
-        scroll.setBorder(null);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        ScrollBarUtils.applyIdeaScrollBar(scroll);
         add(scroll, BorderLayout.CENTER);
     }
 

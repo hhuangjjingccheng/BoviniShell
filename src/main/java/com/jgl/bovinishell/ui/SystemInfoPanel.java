@@ -9,6 +9,7 @@ import com.jgl.bovinishell.core.monitor.SystemMonitorTask;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -319,7 +320,8 @@ public class SystemInfoPanel extends RoundedCardPanel {
                 new EmptyBorder(4, 6, 4, 6)));
 
         JScrollPane cmdScroll = new JScrollPane(cmdArea);
-        cmdScroll.setBorder(null);
+        cmdScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        ScrollBarUtils.applyIdeaScrollBar(cmdScroll);
         cmdScroll.setPreferredSize(new Dimension(0, 80));
         cmdScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         cmdScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
@@ -373,9 +375,8 @@ public class SystemInfoPanel extends RoundedCardPanel {
         wrap.add(pingRow);
 
         JScrollPane outerScroll = new JScrollPane(wrap);
-        outerScroll.setBorder(null);
-        outerScroll.setOpaque(false);
-        outerScroll.getViewport().setOpaque(false);
+        outerScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        ScrollBarUtils.applyIdeaScrollBar(outerScroll);
 
         JPanel outer = new JPanel(new BorderLayout());
         outer.setOpaque(false);

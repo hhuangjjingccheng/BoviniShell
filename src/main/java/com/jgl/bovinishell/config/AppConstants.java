@@ -33,6 +33,10 @@ public class AppConstants {
     public static final int DEFAULT_SMALL_ARC = 6;
     /** 顶部工具窗口标题栏与主终端标签页统一基准高度 (30px)，确保水平分割线对齐 */
     public static final int DEFAULT_HEADER_HEIGHT = 30;
+    /** 参考 IDEA 规范的纤细滚动条宽度 (8px) */
+    public static final int DEFAULT_SCROLLBAR_WIDTH = 8;
+    /** 滚动条滑块最小高度/宽度 (24px) */
+    public static final int DEFAULT_SCROLLBAR_MIN_THUMB_SIZE = 24;
     /** 应用数据存放的根目录 */
     public static final String APP_DATA_DIR = determineAppDataDir();
     /** SSH 配置相关 */

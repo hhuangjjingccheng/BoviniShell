@@ -7,6 +7,7 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -84,9 +85,9 @@ public class CommandEditorPanel extends RoundedCardPanel {
         commandTextArea.setOpaque(false);
 
         JScrollPane scrollPane = new JScrollPane(commandTextArea);
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
         scrollPane.setBorder(new EmptyBorder(4, 8, 0, 8));
-        scrollPane.setOpaque(false);
-        scrollPane.getViewport().setOpaque(false);
         add(scrollPane, BorderLayout.CENTER);
 
         // 3. 底栏：保存、选项、发送到下拉框、发送按钮

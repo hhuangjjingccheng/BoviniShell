@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -147,7 +148,7 @@ public class SftpBrowserWidget extends JPanel {
         topBar.add(pathPanel, BorderLayout.CENTER);
         // 中心表格
         JScrollPane scrollPane = new JScrollPane(fileTable);
-        scrollPane.setBorder(null);
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
         add(topBar, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
         // 底部面包屑

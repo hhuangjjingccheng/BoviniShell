@@ -7,6 +7,7 @@ import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -131,6 +132,7 @@ public class KeyManagerDialog extends JDialog {
         keyTable.getColumnModel().getColumn(1).setPreferredWidth(160);
 
         JScrollPane tableScroll = new JScrollPane(keyTable);
+        ScrollBarUtils.applyIdeaScrollBar(tableScroll);
         tableScroll.setBackground(BG_CARD);
         tableScroll.getViewport().setBackground(BG_CARD);
         tableScroll.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
@@ -158,7 +160,7 @@ public class KeyManagerDialog extends JDialog {
                 new EmptyBorder(6, 8, 6, 8)));
 
         JScrollPane pubScroll = new JScrollPane(publicKeyArea);
-        pubScroll.setBorder(null);
+        ScrollBarUtils.applyIdeaScrollBar(pubScroll);
         pubScroll.getViewport().setBackground(BG_EDITOR);
         pubPanel.add(pubScroll, BorderLayout.CENTER);
 

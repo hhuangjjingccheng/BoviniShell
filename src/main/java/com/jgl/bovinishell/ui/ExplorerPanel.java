@@ -12,6 +12,7 @@ import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -95,9 +96,8 @@ public class ExplorerPanel extends RoundedCardPanel {
         sessionTree.setOpaque(false);
 
         scrollPane = new JScrollPane(sessionTree);
-        scrollPane.setBorder(null);
-        scrollPane.setOpaque(false);
-        scrollPane.getViewport().setOpaque(false);
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
         add(scrollPane, BorderLayout.CENTER);
     }
 

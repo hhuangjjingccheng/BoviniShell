@@ -13,6 +13,7 @@ import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -624,7 +625,7 @@ public class TerminalAreaController {
         // 顶部列表
         historyListView.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane scrollPane = new JScrollPane(historyListView);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
         popup.add(scrollPane, BorderLayout.CENTER);
         // 底部控制区
         JPanel bottomPanel = new JPanel(new BorderLayout());

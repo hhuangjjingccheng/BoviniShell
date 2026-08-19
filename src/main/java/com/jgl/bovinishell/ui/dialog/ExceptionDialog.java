@@ -7,6 +7,7 @@ import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ExceptionCategory;
 import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -156,6 +157,7 @@ public class ExceptionDialog extends JDialog {
 
         JScrollPane scrollPane = new JScrollPane(stackArea);
         scrollPane.setPreferredSize(new Dimension(500, 200));
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
         scrollPane.putClientProperty(FlatClientProperties.STYLE, "arc: 8;");
         Color borderColor = UIManager.getColor("Component.borderColor");
         if (borderColor == null) borderColor = Color.GRAY;

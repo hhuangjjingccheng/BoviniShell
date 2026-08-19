@@ -119,7 +119,9 @@ public class ThemeUtils {
         UIManager.put("TextComponent.arc", compArc);
         UIManager.put("TabbedPane.tabArc", compArc);
         UIManager.put("PopupMenu.arc", compArc);
-        UIManager.put("ScrollBar.thumbArc", compArc);
+
+        // 全局注册 IDEA 规范的悬浮极简滚动条
+        ScrollBarUtils.configureGlobalScrollBarDefaults();
 
         // 统一标签页与工具窗口顶部分割线高度与边距，消除深色标签框与下划线，保持 100% 透明平铺 (对标 IDEA)
         UIManager.put("TabbedPane.tabsOpaque", false);
