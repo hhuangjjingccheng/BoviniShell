@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
@@ -57,10 +58,10 @@ public class MainWindow extends JFrame {
      */
     public MainWindow() throws Exception {
         initLookAndFeel();
+        initMacWindowStyle();
         initComponents();
         if (!Beans.isDesignTime()) {
             initToolWindows();
-            initMacWindowStyle();
             subscribeEvents();
             loadConfigAndLocale();
             toolWindowManager.showLeft("Explorer");
@@ -209,11 +210,6 @@ public class MainWindow extends JFrame {
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
         }
-
-        addWindowStateListener(e -> {
-            boolean isFullScreen = (e.getNewState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
-            topBarPanel.updateMacPadding(isFullScreen);
-        });
 
         getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
             boolean isFullScreen = Boolean.TRUE.equals(e.getNewValue());

@@ -39,6 +39,8 @@ public class AppConstants {
     public static final int DEFAULT_SMALL_ARC = 6;
     /** 顶部工具窗口标题栏与主终端标签页统一基准高度，确保水平分割线对齐 */
     public static final int DEFAULT_HEADER_HEIGHT = 30;
+    /** 顶栏默认高度 (42px，原 28px 的 3/2) */
+    public static final int DEFAULT_TOP_BAR_HEIGHT = 42;
     /** 参考 IDEA 规范的纤细滚动条宽度 (8px) */
     public static final int DEFAULT_SCROLLBAR_WIDTH = 8;
     /** 滚动条滑块最小高度/宽度 (24px) */

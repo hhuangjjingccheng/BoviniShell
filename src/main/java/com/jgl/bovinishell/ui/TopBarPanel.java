@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
-import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
@@ -13,6 +12,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
+import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -23,17 +23,24 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Path2D;
 import java.beans.Beans;
 import java.util.List;
 
 /**
- * 顶栏组件 (TopBarPanel)
+ * 顶栏主工具栏组件 (TopBarPanel)
  * <p>
- * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ * 深度参考 JetBrains IntelliJ IDEA New UI 顶栏架构：
+ * 1. 左侧区域 (Left Section)：macOS 原生红绿灯安全占位 + 统一项目/分类胶囊按钮 (ProjectWidget)。
+ * 2. 中间区域 (Center Section)：沉浸式标题栏拖拽与双击缩放交互区。
+ * 3. 右侧工具栏 (Action Toolbar)：密钥管理、设置、通知中心、更多选项快捷操作组。
  */
 public class TopBarPanel extends JPanel {
+    private static final int TOOLBAR_ICON_SIZE = 15;
+    private static final int TOOLBAR_BTN_SIZE = 26;
+    private static final int TRAFFIC_LIGHTS_WIDTH = 76;
+    private static final int AVATAR_GAP_WIDTH = 14;
+    private static final int COMPONENT_GAP = 4;
+
     private static final Color[] AVATAR_COLORS = {
             new Color(0x5B, 0x2D, 0xCF),
             new Color(0x0D, 0x71, 0xBB),
@@ -47,12 +54,14 @@ public class TopBarPanel extends JPanel {
 
     private MainWindow mainWindow;
     private JButton projectDropdownBtn;
+    private JButton keyManagerBtn;
+    private JButton settingsBtn;
+    private JButton notificationBtn;
     private JButton moreBtn;
-    private JLabel avatarBadge;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
-    private JPanel fakeTrafficLightsPanel;
     private JPanel leftBox;
+    private JPanel centerBox;
     private JPanel rightBox;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
@@ -74,57 +83,91 @@ public class TopBarPanel extends JPanel {
     }
 
     /**
-     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     * 纯 UI 组件初始化（完全参考 IDEA New UI 布局模式）
      */
     private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(false);
         putClientProperty(FlatClientProperties.COMPONENT_TITLE_BAR_CAPTION, true);
-        setBorder(new EmptyBorder(4, 0, 4, 8));
+        setPreferredSize(new Dimension(-1, AppConstants.DEFAULT_TOP_BAR_HEIGHT));
+        setMinimumSize(new Dimension(-1, AppConstants.DEFAULT_TOP_BAR_HEIGHT));
+        setBorder(new EmptyBorder(0, 0, 0, 8));
 
-        // 1. 左侧：Avatar 徽章 + 项目/分类下拉按钮
+        // 1. 左侧：macOS 红绿灯安全占位 + IDEA 规范项目胶囊选择器 (ProjectWidget)
         leftBox = new JPanel();
         leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
         leftBox.setOpaque(false);
+        leftBox.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("mac")) {
-            fakeTrafficLightsPanel = createFakeMacTrafficLights();
-            fakeTrafficLightsPanel.setVisible(false);
-            leftBox.add(fakeTrafficLightsPanel);
-
-            nativeTrafficLightsPlaceholder = Box.createHorizontalStrut(76);
+            nativeTrafficLightsPlaceholder = Box.createHorizontalStrut(TRAFFIC_LIGHTS_WIDTH);
             leftBox.add(nativeTrafficLightsPlaceholder);
 
-            avatarGapStrut = Box.createHorizontalStrut(16);
+            avatarGapStrut = Box.createHorizontalStrut(AVATAR_GAP_WIDTH);
             leftBox.add(avatarGapStrut);
         } else {
-            leftBox.add(Box.createHorizontalStrut(6));
+            leftBox.add(Box.createHorizontalStrut(8));
         }
 
-        avatarBadge = new JLabel();
-        avatarBadge.setOpaque(false);
-        leftBox.add(avatarBadge);
-        leftBox.add(Box.createHorizontalStrut(6));
-
-        projectDropdownBtn = new JButton("默认 ∨");
+        // IDEA New UI ProjectWidget：一体化胶囊按钮（Avatar 图标 + 分类名 + ▾）
+        projectDropdownBtn = new JButton();
         projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        projectDropdownBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
         projectDropdownBtn.setFocusable(false);
+        projectDropdownBtn.setFont(projectDropdownBtn.getFont().deriveFont(Font.BOLD, 13f));
+        projectDropdownBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
+        projectDropdownBtn.setIconTextGap(6);
         leftBox.add(projectDropdownBtn);
 
-        // 2. 右侧：更多菜单按钮
-        rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        rightBox.setOpaque(false);
+        // 2. 中间：沉浸式标题栏拖拽与双击缩放区域
+        centerBox = new JPanel();
+        centerBox.setOpaque(false);
 
-        moreBtn = new JButton();
-        moreBtn.setIcon(new FlatSVGIcon("icon/more-vertical.svg", 16, 16));
-        moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        moreBtn.setToolTipText("更多");
-        moreBtn.setFocusable(false);
+        // 3. 右侧：IDEA 风格快捷动作工具栏 (Action Toolbar)
+        rightBox = new JPanel();
+        rightBox.setLayout(new BoxLayout(rightBox, BoxLayout.X_AXIS));
+        rightBox.setOpaque(false);
+        rightBox.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        keyManagerBtn = createToolbarButton("icon/key.svg", "密钥管理");
+        settingsBtn = createToolbarButton("icon/setting.svg", "设置");
+        notificationBtn = createToolbarButton("icon/notice-active.svg", "通知");
+
+        // IDEA 风格竖线分隔符
+        JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
+        sep.setPreferredSize(new Dimension(1, 16));
+        sep.setMaximumSize(new Dimension(1, 16));
+        sep.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        moreBtn = createToolbarButton("icon/more-vertical.svg", "更多");
+
+        rightBox.add(keyManagerBtn);
+        rightBox.add(Box.createHorizontalStrut(2));
+        rightBox.add(settingsBtn);
+        rightBox.add(Box.createHorizontalStrut(2));
+        rightBox.add(notificationBtn);
+        rightBox.add(Box.createHorizontalStrut(6));
+        rightBox.add(sep);
+        rightBox.add(Box.createHorizontalStrut(6));
         rightBox.add(moreBtn);
 
         add(leftBox, BorderLayout.WEST);
+        add(centerBox, BorderLayout.CENTER);
         add(rightBox, BorderLayout.EAST);
+    }
+
+    private JButton createToolbarButton(String iconPath, String tooltip) {
+        JButton btn = new JButton(new FlatSVGIcon(iconPath, TOOLBAR_ICON_SIZE, TOOLBAR_ICON_SIZE));
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,3,3,3;");
+        btn.setToolTipText(tooltip);
+        btn.setFocusable(false);
+        btn.setPreferredSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
+        btn.setMaximumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
+        btn.setMinimumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
+        btn.setAlignmentY(Component.CENTER_ALIGNMENT);
+        return btn;
     }
 
     /**
@@ -139,8 +182,8 @@ public class TopBarPanel extends JPanel {
         String initial = display.length() >= 2
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
-        avatarBadge.setIcon(new AvatarIcon(initial, getAvatarColor(currentFolder)));
-        projectDropdownBtn.setText(display + " ∨");
+        projectDropdownBtn.setIcon(new AvatarIcon(initial, getAvatarColor(currentFolder)));
+        projectDropdownBtn.setText(display + " ▾");
     }
 
     /**
@@ -154,6 +197,10 @@ public class TopBarPanel extends JPanel {
             showProjectPopupMenu(projectDropdownBtn);
         });
 
+        keyManagerBtn.addActionListener(e -> KeyManagerDialog.showDialog(mainWindow));
+        settingsBtn.addActionListener(e -> SettingsDialog.showDialog(mainWindow));
+        notificationBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
+
         moreBtn.addActionListener(e -> {
             if (PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
                 return;
@@ -164,125 +211,38 @@ public class TopBarPanel extends JPanel {
         EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(event.getFolderName()));
         });
+
+        // 双击顶部空白区域触发 macOS 原生窗口缩放（最大化/恢复）
+        MouseAdapter doubleClickListener = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                    if (mainWindow != null) {
+                        int state = mainWindow.getExtendedState();
+                        if ((state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH) {
+                            mainWindow.setExtendedState(Frame.NORMAL);
+                        } else {
+                            mainWindow.setExtendedState(Frame.MAXIMIZED_BOTH);
+                        }
+                    }
+                }
+            }
+        };
+        addMouseListener(doubleClickListener);
+        leftBox.addMouseListener(doubleClickListener);
+        centerBox.addMouseListener(doubleClickListener);
+        rightBox.addMouseListener(doubleClickListener);
     }
 
     public void updateMacPadding(boolean isFullScreen) {
-        if (fakeTrafficLightsPanel != null) {
-            fakeTrafficLightsPanel.setVisible(isFullScreen);
-        }
         if (nativeTrafficLightsPlaceholder != null) {
             nativeTrafficLightsPlaceholder.setVisible(!isFullScreen);
         }
+        if (avatarGapStrut != null) {
+            avatarGapStrut.setVisible(!isFullScreen);
+        }
         revalidate();
         repaint();
-    }
-
-    public static class MacTrafficDot extends JPanel {
-        private final Color color;
-        private final String type;
-        private final Runnable onClick;
-        private boolean hovered = false;
-
-        public MacTrafficDot() {
-            this(new Color(0xFF5F56), "close", null);
-        }
-
-        public MacTrafficDot(Color color, String type, Runnable onClick) {
-            this.color = color;
-            this.type = type;
-            this.onClick = onClick;
-            setPreferredSize(new Dimension(12, 12));
-            setMaximumSize(new Dimension(12, 12));
-            setMinimumSize(new Dimension(12, 12));
-            setOpaque(false);
-            setAlignmentY(Component.CENTER_ALIGNMENT);
-            if (onClick != null) {
-                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            }
-            addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseEntered(MouseEvent e) {
-                    hovered = true;
-                    repaint();
-                }
-
-                @Override
-                public void mouseExited(MouseEvent e) {
-                    hovered = false;
-                    repaint();
-                }
-
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                    if (SwingUtilities.isLeftMouseButton(e) && onClick != null) {
-                        onClick.run();
-                    }
-                }
-            });
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(color);
-            g2.fill(new Ellipse2D.Float(0, 0, 12, 12));
-            if (hovered && onClick != null) {
-                g2.setColor(new Color(0, 0, 0, 150));
-                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                if ("close".equals(type)) {
-                    g2.drawLine(3, 3, 9, 9);
-                    g2.drawLine(9, 3, 3, 9);
-                } else if ("max".equals(type)) {
-                    Path2D path = new Path2D.Float();
-                    path.moveTo(6.5, 2.5);
-                    path.lineTo(2.5, 2.5);
-                    path.lineTo(2.5, 6.5);
-                    path.closePath();
-                    path.moveTo(5.5, 9.5);
-                    path.lineTo(9.5, 9.5);
-                    path.lineTo(9.5, 5.5);
-                    path.closePath();
-                    g2.fill(path);
-                }
-            }
-            g2.dispose();
-        }
-    }
-
-    private JPanel createFakeMacTrafficLights() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.X_AXIS));
-        panel.setOpaque(false);
-        panel.setAlignmentY(Component.CENTER_ALIGNMENT);
-        panel.setBorder(new EmptyBorder(0, 12, 0, 8));
-
-        Color closeColor = new Color(0xFF5F56);
-        Color minColor = new Color(0x505050);
-        Color maxColor = new Color(0x27C93F);
-
-        MacTrafficDot closeDot = new MacTrafficDot(closeColor, "close", () -> System.exit(0));
-        MacTrafficDot minDot = new MacTrafficDot(minColor, "min", null);
-        MacTrafficDot maxDot = new MacTrafficDot(maxColor, "max", () -> {
-            try {
-                if (FlatNativeMacLibrary.isLoaded()) {
-                    FlatNativeMacLibrary.toggleWindowFullScreen(mainWindow);
-                } else if (mainWindow != null) {
-                    mainWindow.setExtendedState(Frame.NORMAL);
-                }
-            } catch (Throwable t) {
-                if (mainWindow != null) {
-                    mainWindow.setExtendedState(Frame.NORMAL);
-                }
-            }
-        });
-
-        panel.add(closeDot);
-        panel.add(Box.createHorizontalStrut(8));
-        panel.add(minDot);
-        panel.add(Box.createHorizontalStrut(8));
-        panel.add(maxDot);
-        return panel;
     }
 
     public void updateProjectDropdown(String folderName) {
@@ -292,11 +252,11 @@ public class TopBarPanel extends JPanel {
         if (display == null || display.isEmpty() || display.startsWith("!")) {
             display = "默认";
         }
-        projectDropdownBtn.setText(display + " ∨");
         String initial = display.length() >= 2
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
-        avatarBadge.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
+        projectDropdownBtn.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
+        projectDropdownBtn.setText(display + " ▾");
     }
 
     private Color getAvatarColor(String name) {
@@ -452,16 +412,16 @@ public class TopBarPanel extends JPanel {
 
     private void showMorePopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem keyManagerItem = new JMenuItem("🔑 密钥管理");
-        keyManagerItem.addActionListener(e -> KeyManagerDialog.showDialog(mainWindow));
-        menu.add(keyManagerItem);
 
-        JMenuItem settingsItem = new JMenuItem("⚙ 设置");
-        settingsItem.addActionListener(e -> SettingsDialog.showDialog(mainWindow));
-        menu.add(settingsItem);
+        JMenuItem aboutItem = new JMenuItem("关于 BoviniShell");
+        aboutItem.addActionListener(e -> JOptionPane.showMessageDialog(mainWindow,
+                "BoviniShell v1.0.0\nSSH 终端管理工具",
+                "关于", JOptionPane.INFORMATION_MESSAGE));
+        menu.add(aboutItem);
 
         menu.addSeparator();
-        JMenuItem exitItem = new JMenuItem("🚪 退出");
+
+        JMenuItem exitItem = new JMenuItem("退出");
         exitItem.addActionListener(e -> System.exit(0));
         menu.add(exitItem);
 
