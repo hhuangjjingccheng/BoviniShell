@@ -183,7 +183,7 @@ public class TopBarPanel extends JPanel {
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
         projectDropdownBtn.setIcon(new AvatarIcon(initial, getAvatarColor(currentFolder)));
-        projectDropdownBtn.setText(display + " ▾");
+        projectDropdownBtn.setText(display + " \u25BC");
     }
 
     /**
@@ -256,7 +256,7 @@ public class TopBarPanel extends JPanel {
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
         projectDropdownBtn.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
-        projectDropdownBtn.setText(display + " ▾");
+        projectDropdownBtn.setText(display + " \u25BC");
     }
 
     private Color getAvatarColor(String name) {

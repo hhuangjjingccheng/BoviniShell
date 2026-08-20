@@ -183,16 +183,19 @@ public class ExplorerPanel extends RoundedCardPanel {
 
     private void showSessionContextMenu(Component invoker, SessionConfig session, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem connectItem = new JMenuItem("⚡ 连接会话");
+        JMenuItem connectItem = new JMenuItem("连接会话");
+        connectItem.setIcon(new FlatSVGIcon("icon/flash.svg", 14, 14));
         connectItem.setFont(connectItem.getFont().deriveFont(Font.BOLD));
         connectItem.addActionListener(e -> EventBusManager.post(new OpenSessionEvent(session)));
         menu.add(connectItem);
 
-        JMenuItem editItem = new JMenuItem("✏ 编辑会话");
+        JMenuItem editItem = new JMenuItem("编辑会话");
+        editItem.setIcon(new FlatSVGIcon("icon/boxicons--edit.svg", 14, 14));
         editItem.addActionListener(e -> EventBusManager.post(new EditSessionEvent(session)));
         menu.add(editItem);
 
-        JMenuItem duplicateItem = new JMenuItem("📋 复制会话");
+        JMenuItem duplicateItem = new JMenuItem("复制会话");
+        duplicateItem.setIcon(new FlatSVGIcon("icon/file.svg", 14, 14));
         duplicateItem.addActionListener(e -> {
             SessionConfig dup = new SessionConfig();
             dup.setName(session.getName() + "_Copy");
@@ -210,7 +213,8 @@ public class ExplorerPanel extends RoundedCardPanel {
         menu.add(duplicateItem);
         menu.addSeparator();
 
-        JMenuItem deleteItem = new JMenuItem("🗑 删除会话");
+        JMenuItem deleteItem = new JMenuItem("删除会话");
+        deleteItem.setIcon(new FlatSVGIcon("icon/minus.svg", 14, 14));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
                     "确定要删除会话 [" + getSessionDisplayName(session) + "] 吗？", "删除确认", JOptionPane.YES_NO_OPTION);

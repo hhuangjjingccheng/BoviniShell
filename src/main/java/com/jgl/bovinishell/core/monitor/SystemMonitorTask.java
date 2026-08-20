@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  */
 public class SystemMonitorTask implements Runnable {
     public static final String MONITOR_SCRIPT =
-            "echo \"===SYS===\"; (cat /etc/os-release 2>/dev/null | grep -i PRETTY_NAME | head -n1 | cut -d= -f2 | tr -d '\"') || uname -snm; " +
+            "export LC_ALL=C LANG=C; " +
+                    "echo \"===SYS===\"; (cat /etc/os-release 2>/dev/null | grep -i PRETTY_NAME | head -n1 | cut -d= -f2 | tr -d '\"') || uname -snm; " +
                     "echo \"===UP===\"; uptime -p 2>/dev/null || uptime; " +
                     "echo \"===LOAD===\"; cat /proc/loadavg 2>/dev/null; " +
                     "echo \"===MEM===\"; free -m 2>/dev/null; " +
@@ -231,18 +232,28 @@ public class SystemMonitorTask implements Runnable {
         DiskMountInfo rootDisk = null;
         for (String line : lines) {
             String trimmed = line.trim();
-            if (trimmed.toLowerCase().startsWith("filesystem") || trimmed.isEmpty()) {
+            if (trimmed.isEmpty()
+                    || trimmed.toLowerCase().startsWith("filesystem")
+                    || trimmed.startsWith("文件系统")
+                    || trimmed.startsWith("Filesystem")) {
                 continue;
             }
             String[] tokens = trimmed.split("\\s+");
             if (tokens.length >= 6) {
+                String percentStr = tokens[4].replace("%", "").trim();
+                // 校验第 5 列是否为纯数字百分比，过滤非数据行或表头
+                int percent;
+                try {
+                    percent = Integer.parseInt(percentStr);
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+
                 String fs = tokens[0];
                 String size = tokens[1];
                 String used = tokens[2];
                 String avail = tokens[3];
-                String percentStr = tokens[4].replace("%", "").trim();
                 String mount = tokens[5];
-                int percent = parseIntOrDefault(percentStr, 0);
 
                 DiskMountInfo mountInfo = new DiskMountInfo(fs, mount, size, used, avail, percent);
                 metrics.getDiskMounts().add(mountInfo);
