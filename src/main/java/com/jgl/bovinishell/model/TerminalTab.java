@@ -22,7 +22,7 @@ public class TerminalTab {
     private final String id = UUID.randomUUID().toString();
     private String title;
     private final SessionConfig config;
-    private final SwingTerminalPanel terminalPanel;
+    private SwingTerminalPanel terminalPanel;
     private final TabComponentPanel tabComponent;
     private JTabbedPane parentTabbedPane;
     private TerminalSessionManager sessionManager;
@@ -67,6 +67,10 @@ public class TerminalTab {
 
     public SwingTerminalPanel getTerminalPanel() {
         return terminalPanel;
+    }
+
+    public void setTerminalPanel(SwingTerminalPanel terminalPanel) {
+        this.terminalPanel = terminalPanel;
     }
 
     public JComponent getTabComponent() {

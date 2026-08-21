@@ -12,6 +12,7 @@ import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -114,22 +115,26 @@ public class TerminalSessionManager {
                 try {
                     SwingTerminalPanel terminalPanel = new SwingTerminalPanel(
                             config, result.sshService, result.connector);
-                    // 从模型和 UI 中移除占位符标签页
-                    List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
-                    if (folderTabs != null) {
-                        folderTabs.remove(placeholderTab);
-                    }
                     int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
                     if (index >= 0) {
-                        terminalTabbedPane.removeTabAt(index);
+                        // 原地无缝替换占位标签页，彻底杜绝标签页销毁重建与黑屏闪烁
+                        placeholderTab.setTitle(tabTitle);
+                        placeholderTab.setTerminalPanel(terminalPanel);
+                        placeholderTab.setConnected(true);
+                        terminalTabbedPane.setTitleAt(index, tabTitle);
+                        terminalTabbedPane.setComponentAt(index, terminalPanel);
+                        terminalTabbedPane.setTabComponentAt(index, placeholderTab.getTabComponent());
+                        terminalTabbedPane.setSelectedIndex(index);
+                        terminalPanel.requestFocusInTerminal();
+                    } else {
+                        // 如果占位标签页在连接过程中已被关闭或不存在
+                        TerminalTab newTab = new TerminalTab(tabTitle, config, terminalPanel);
+                        newTab.setConnected(true);
+                        newTab.setOnClose(() -> closeTab(newTab));
+                        addTabToUI(folderName, newTab);
                     }
-                    // 创建并添加真正的终端标签页
-                    TerminalTab newTab = new TerminalTab(tabTitle, config, terminalPanel);
-                    newTab.setConnected(true);
-                    newTab.setOnClose(() -> closeTab(newTab));
-                    addTabToUI(folderName, newTab);
                     // 强制派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话
-                    EventBusManager.post(new TerminalTabSwitchedEvent(newTab.getId()));
+                    EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
                     EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
                     if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
                         mainWindow.getToolWindowManager().showRight("SystemInfo");
@@ -173,6 +178,16 @@ public class TerminalSessionManager {
     }
 
     /**
+     * 创建占位内容面板（带卡片背景，防止未连接时黑屏）
+     */
+    private JPanel createPlaceholderPanel() {
+        JPanel placeholder = new JPanel(new BorderLayout());
+        placeholder.setBackground(ThemeUtils.getCardBackgroundColor());
+        placeholder.setOpaque(true);
+        return placeholder;
+    }
+
+    /**
      * 将标签页添加到 UI
      */
     private void addTabToUI(String folderName, TerminalTab tab) {
@@ -180,7 +195,8 @@ public class TerminalSessionManager {
         tab.setParentContext(terminalTabbedPane, this);
         // 只有当前文件夹的标签页才显示在 TabbedPane 中
         if (folderName.equals(model.getCurrentFolder())) {
-            terminalTabbedPane.addTab(tab.getTitle(), tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel());
+            Component content = tab.getTerminalPanel() != null ? tab.getTerminalPanel() : createPlaceholderPanel();
+            terminalTabbedPane.addTab(tab.getTitle(), content);
             terminalTabbedPane.setTabComponentAt(terminalTabbedPane.getTabCount() - 1, tab.getTabComponent());
             // 选中新标签页
             terminalTabbedPane.setSelectedIndex(terminalTabbedPane.getTabCount() - 1);
@@ -358,7 +374,8 @@ public class TerminalSessionManager {
             if (folderTabs != null && !folderTabs.isEmpty()) {
                 for (TerminalTab tab : folderTabs) {
                     tab.setParentContext(terminalTabbedPane, this);
-                    terminalTabbedPane.addTab(tab.getTitle(), tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel());
+                    Component content = tab.getTerminalPanel() != null ? tab.getTerminalPanel() : createPlaceholderPanel();
+                    terminalTabbedPane.addTab(tab.getTitle(), content);
                     terminalTabbedPane.setTabComponentAt(terminalTabbedPane.getTabCount() - 1, tab.getTabComponent());
                 }
                 terminalTabbedPane.setSelectedIndex(0);

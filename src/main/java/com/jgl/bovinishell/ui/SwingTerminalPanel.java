@@ -60,11 +60,15 @@ public class SwingTerminalPanel extends JPanel {
         this.ttyConnector = connector;
         setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder());
-        // 检测当前主题
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
+        Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
+        setBackground(bg);
+        setOpaque(true);
         // 创建 JediTerm JediTermWidget
         jediTermWidget = createTerminalWidget();
+        jediTermWidget.getComponent().setBackground(bg);
+        jediTermWidget.getComponent().setOpaque(true);
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
 
         // 递归禁用终端内部所有组件的输入法，彻底杜绝 macOS OpenJDK 下 CapsLock/中文输入法触发的 CInputMethod 空指针异常
@@ -147,6 +151,7 @@ public class SwingTerminalPanel extends JPanel {
                     SettingsProvider settingsProvider,
                     StyleState styleState,
                     TerminalTextBuffer textBuffer) {
+                Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
                 TerminalPanel panel = new TerminalPanel(settingsProvider, textBuffer, styleState) {
                     @Override
                     public InputMethodRequests getInputMethodRequests() {
@@ -172,6 +177,8 @@ public class SwingTerminalPanel extends JPanel {
                         return baseFont;
                     }
                 };
+                panel.setBackground(bg);
+                panel.setOpaque(true);
                 panel.enableInputMethods(false);
                 return panel;
             }
@@ -212,25 +219,20 @@ public class SwingTerminalPanel extends JPanel {
     public void applyTheme() {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-        SwingUtilities.invokeLater(() -> {
-            Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
-            Color fg = isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
-            setBackground(bg);
+        Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
+        Color fg = isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
+        setBackground(bg);
+        if (jediTermWidget != null) {
             jediTermWidget.getComponent().setBackground(bg);
-            // 更新终端内部样式
-            TextStyle newStyle = new TextStyle(
-                    new TerminalColor(new com.jediterm.core.Color(fg.getRed(), fg.getGreen(), fg.getBlue())),
-                    new TerminalColor(new com.jediterm.core.Color(bg.getRed(), bg.getGreen(), bg.getBlue()))
-            );
             // 通过 TerminalPanel 更新样式
             TerminalPanel terminalPanel = jediTermWidget.getTerminalPanel();
             if (terminalPanel != null) {
                 terminalPanel.setBackground(bg);
                 terminalPanel.repaint();
             }
-            revalidate();
-            repaint();
-        });
+        }
+        revalidate();
+        repaint();
     }
 
     public void sendCommand(String command) {

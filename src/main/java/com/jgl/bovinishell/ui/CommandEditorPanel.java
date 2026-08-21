@@ -50,6 +50,7 @@ public class CommandEditorPanel extends JPanel {
     // 左侧卡片组件
     private RoundedCardPanel leftCard;
     private JButton categoryBtn;
+    private JLabel categoryTitleLabel;
     private JButton searchToggleBtn;
     private JButton addScriptBtn;
     private JPanel searchBarPanel;
@@ -138,13 +139,29 @@ public class CommandEditorPanel extends JPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        categoryBtn = new JButton(currentCategory + " \u25BC");
-        categoryBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+        categoryBtn = new JButton();
+        categoryBtn.setLayout(new BoxLayout(categoryBtn, BoxLayout.X_AXIS));
         categoryBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        categoryBtn.setFont(categoryBtn.getFont().deriveFont(Font.BOLD, 12f));
         categoryBtn.setFocusable(false);
         categoryBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         categoryBtn.setToolTipText("切换脚本分类");
+
+        JLabel folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+        folderIconLabel.setOpaque(false);
+
+        categoryTitleLabel = new JLabel(currentCategory);
+        categoryTitleLabel.setFont(categoryTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
+        categoryTitleLabel.setOpaque(false);
+
+        JLabel arrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 10, 10));
+        arrowLabel.setOpaque(false);
+
+        categoryBtn.add(folderIconLabel);
+        categoryBtn.add(Box.createHorizontalStrut(5));
+        categoryBtn.add(categoryTitleLabel);
+        categoryBtn.add(Box.createHorizontalStrut(5));
+        categoryBtn.add(arrowLabel);
+
         headerPanel.add(categoryBtn, BorderLayout.WEST);
 
         JPanel rightActions = new JPanel(new GridBagLayout());
@@ -231,36 +248,34 @@ public class CommandEditorPanel extends JPanel {
         headerPanel.add(foldBtn, BorderLayout.EAST);
         card.add(headerPanel, BorderLayout.NORTH);
 
-        // 2. 中间：代码编辑视口（带内嵌微蓝/灰边框）
+        // 2. 中间：代码编辑视口（无外边距，充满左右及顶部）
         commandTextArea = new JTextArea();
         commandTextArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);
         commandTextArea.setTabSize(4);
-        commandTextArea.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xFA, 0xFA, 0xFA));
+        commandTextArea.setBackground(ThemeUtils.getCardBackgroundColor());
         commandTextArea.setForeground(UIManager.getColor("Label.foreground"));
         commandTextArea.setCaretColor(UIManager.getColor("Label.foreground"));
         commandTextArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
         JScrollPane editorScrollPane = new JScrollPane(commandTextArea);
-        editorScrollPane.setBorder(new LineBorder(ThemeUtils.isDark() ? new Color(0x35, 0x74, 0xF0, 100) : new Color(0x35, 0x74, 0xF0, 130), 1, true));
+        editorScrollPane.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
         editorScrollPane.setBackground(commandTextArea.getBackground());
         editorScrollPane.getViewport().setBackground(commandTextArea.getBackground());
+        editorScrollPane.setOpaque(true);
+        editorScrollPane.getViewport().setOpaque(true);
         editorScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         editorScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(editorScrollPane);
 
-        JPanel editorWrapper = new JPanel(new BorderLayout());
-        editorWrapper.setOpaque(false);
-        editorWrapper.setBorder(new EmptyBorder(6, 8, 4, 8));
-        editorWrapper.add(editorScrollPane, BorderLayout.CENTER);
-        card.add(editorWrapper, BorderLayout.CENTER);
+        card.add(editorScrollPane, BorderLayout.CENTER);
 
         // 3. 底栏：保存、格式化、选项、发送到下拉框、发送按钮
         JPanel bottomPanel = new JPanel(new BorderLayout());
         bottomPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         bottomPanel.setOpaque(true);
-        bottomPanel.setBorder(new EmptyBorder(2, 8, 6, 8));
+        bottomPanel.setBorder(new EmptyBorder(4, 8, 4, 8));
 
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         leftBtns.setOpaque(false);
@@ -277,7 +292,10 @@ public class CommandEditorPanel extends JPanel {
         formatBtn.setFocusable(false);
         formatBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        optionsBtn = new JButton("选项 \u25BC");
+        optionsBtn = new JButton("选项");
+        optionsBtn.setIcon(AppIcons.ARROW.getRotated(90, 10, 10));
+        optionsBtn.setHorizontalTextPosition(SwingConstants.LEFT);
+        optionsBtn.setIconTextGap(4);
         optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         optionsBtn.setFocusable(false);
         optionsBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -384,7 +402,9 @@ public class CommandEditorPanel extends JPanel {
      * 刷新分类列表
      */
     private void refreshCategories() {
-        categoryBtn.setText(currentCategory + " \u25BC");
+        if (categoryTitleLabel != null) {
+            categoryTitleLabel.setText(currentCategory);
+        }
     }
 
     /**

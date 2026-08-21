@@ -54,6 +54,8 @@ public class TopBarPanel extends JPanel {
 
     private MainWindow mainWindow;
     private JButton projectDropdownBtn;
+    private JLabel projectAvatarLabel;
+    private JLabel projectTitleLabel;
     private JButton keyManagerBtn;
     private JButton settingsBtn;
     private JButton notificationBtn;
@@ -110,14 +112,30 @@ public class TopBarPanel extends JPanel {
             leftBox.add(Box.createHorizontalStrut(8));
         }
 
-        // IDEA New UI ProjectWidget：一体化胶囊按钮（Avatar 图标 + 分类名 + ▾）
+        // IDEA New UI ProjectWidget：一体化胶囊按钮（Avatar 图标 + 分类名 + 下拉箭头）
         projectDropdownBtn = new JButton();
+        projectDropdownBtn.setLayout(new BoxLayout(projectDropdownBtn, BoxLayout.X_AXIS));
         projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        projectDropdownBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
+        projectDropdownBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         projectDropdownBtn.setFocusable(false);
-        projectDropdownBtn.setFont(projectDropdownBtn.getFont().deriveFont(Font.BOLD, 13f));
         projectDropdownBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        projectDropdownBtn.setIconTextGap(6);
+
+        projectAvatarLabel = new JLabel();
+        projectAvatarLabel.setOpaque(false);
+
+        projectTitleLabel = new JLabel();
+        projectTitleLabel.setFont(projectTitleLabel.getFont().deriveFont(Font.BOLD, 13f));
+        projectTitleLabel.setOpaque(false);
+
+        JLabel projectArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 10, 10));
+        projectArrowLabel.setOpaque(false);
+
+        projectDropdownBtn.add(projectAvatarLabel);
+        projectDropdownBtn.add(Box.createHorizontalStrut(6));
+        projectDropdownBtn.add(projectTitleLabel);
+        projectDropdownBtn.add(Box.createHorizontalStrut(6));
+        projectDropdownBtn.add(projectArrowLabel);
+
         leftBox.add(projectDropdownBtn);
 
         // 2. 中间：沉浸式标题栏拖拽与双击缩放区域
@@ -173,18 +191,9 @@ public class TopBarPanel extends JPanel {
     /**
      * 运行时数据加载
      */
-    private void initData() {
-        String display = AppConstants.DEFAULT_FOLDER.equals(currentFolder) ?
-                I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : currentFolder;
-        if (display == null || display.isEmpty() || display.startsWith("!")) {
-            display = "默认";
-        }
-        String initial = display.length() >= 2
-                ? display.substring(0, 2).toUpperCase()
-                : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
-        projectDropdownBtn.setIcon(new AvatarIcon(initial, getAvatarColor(currentFolder)));
-        projectDropdownBtn.setText(display + " \u25BC");
-    }
+     private void initData() {
+         updateProjectDropdown(currentFolder);
+     }
 
     /**
      * 运行时事件绑定
@@ -255,8 +264,12 @@ public class TopBarPanel extends JPanel {
         String initial = display.length() >= 2
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
-        projectDropdownBtn.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
-        projectDropdownBtn.setText(display + " \u25BC");
+        if (projectAvatarLabel != null) {
+            projectAvatarLabel.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
+        }
+        if (projectTitleLabel != null) {
+            projectTitleLabel.setText(display);
+        }
     }
 
     private Color getAvatarColor(String name) {

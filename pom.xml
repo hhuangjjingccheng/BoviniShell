@@ -73,8 +73,7 @@
             <version>${sshd.version}</version>
         </dependency>
         <!-- EdDSA (Ed25519) 支持：Apache SSHD 的 Ed25519 密钥解析与签名依赖此轻量库（~50KB），
-             而非 JDK 内置实现（SSHD 不使用 JDK 的 Ed25519 引擎）。RSA 由 JDK 内置 SunRsaSign 提供。
-             以此替换原先笨重的 BouncyCastle（bcprov/bcpkix，共 ~5MB）。 -->
+             而非 JDK 内置实现（SSHD 不使用 JDK 的 Ed25519 引擎）。RSA 由 JDK 内置 SunRsaSign 提供。 -->
         <dependency>
             <groupId>net.i2p.crypto</groupId>
             <artifactId>eddsa</artifactId>

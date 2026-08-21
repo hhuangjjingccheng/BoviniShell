@@ -92,7 +92,7 @@ public class FarLeftBarPanel extends JPanel {
         gbc_sftp.gridx = 0;
         gbc_sftp.gridy = 1;
         gbc_sftp.anchor = GridBagConstraints.CENTER;
-        gbc_sftp.insets = new Insets(10, 0, 0, 0);
+        gbc_sftp.insets = new Insets(4, 0, 0, 0);
         topGroup.add(sftpIcon, gbc_sftp);
 
         add(topGroup, BorderLayout.NORTH);

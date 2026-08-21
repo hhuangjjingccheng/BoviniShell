@@ -94,6 +94,32 @@ public final class IconUtils {
     }
 
     /**
+     * 获取指定枚举并按指定角度旋转后的图标
+     *
+     * @param icon         图标枚举
+     * @param angleDegrees 顺时针旋转角度（例如 90 度）
+     * @param size         正方形尺寸
+     * @return 旋转后的 Icon 实例
+     */
+    public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int size) {
+        return getRotatedIcon(icon, angleDegrees, size, size);
+    }
+
+    /**
+     * 获取指定枚举并按指定角度旋转后的图标
+     *
+     * @param icon         图标枚举
+     * @param angleDegrees 顺时针旋转角度
+     * @param width        宽度
+     * @param height       高度
+     * @return 旋转后的 Icon 实例
+     */
+    public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int width, int height) {
+        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + width + "x" + height + "_rot" + (int) angleDegrees;
+        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(getIcon(icon, width, height), angleDegrees));
+    }
+
+    /**
      * 保持向下兼容的纯白图标获取方法
      */
     public static Icon getWhiteAdaptiveIcon(String name, int width, int height) {

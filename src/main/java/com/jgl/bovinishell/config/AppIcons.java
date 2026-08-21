@@ -132,6 +132,29 @@ public enum AppIcons {
     }
 
     /**
+     * 获取按指定角度顺时针旋转后的纯白矢量图标
+     *
+     * @param angleDegrees 顺时针旋转角度（如 90 度）
+     * @param size         图标尺寸
+     * @return 旋转后的 Icon 实例
+     */
+    public Icon getRotated(double angleDegrees, int size) {
+        return IconUtils.getRotatedIcon(this, angleDegrees, size);
+    }
+
+    /**
+     * 获取按指定角度顺时针旋转后的纯白矢量图标
+     *
+     * @param angleDegrees 顺时针旋转角度
+     * @param width        宽度
+     * @param height       高度
+     * @return 旋转后的 Icon 实例
+     */
+    public Icon getRotated(double angleDegrees, int width, int height) {
+        return IconUtils.getRotatedIcon(this, angleDegrees, width, height);
+    }
+
+    /**
      * 根据文件名（包含或不包含 .svg 扩展名）查找对应的强类型图标枚举
      *
      * @param name 文件名或标识符

@@ -90,7 +90,7 @@ public class FarRightBarPanel extends JPanel {
         gbc_sysInfo.gridx = 0;
         gbc_sysInfo.gridy = 0;
         gbc_sysInfo.anchor = GridBagConstraints.CENTER;
-        gbc_sysInfo.insets = new Insets(32, 0, 8, 0);
+        gbc_sysInfo.insets = new Insets(32, 0, 4, 0);
         topGroup.add(sysInfoIcon, gbc_sysInfo);
 
         notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE, "通知");
@@ -98,7 +98,7 @@ public class FarRightBarPanel extends JPanel {
         gbc_notification.gridx = 0;
         gbc_notification.gridy = 1;
         gbc_notification.anchor = GridBagConstraints.CENTER;
-        gbc_notification.insets = new Insets(0, 0, 8, 0);
+        gbc_notification.insets = new Insets(0, 0, 4, 0);
         topGroup.add(notificationIcon, gbc_notification);
 
         add(topGroup, BorderLayout.NORTH);
