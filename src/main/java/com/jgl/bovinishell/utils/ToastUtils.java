@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.utils;
 
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -23,60 +24,60 @@ public final class ToastUtils {
      * 在指定组件所属的顶层窗口居中偏上位置弹出 Toast 气泡提示。
      *
      * @param parent  触发提示的组件
-     * @param message 提示文本
+     * @param message 提示文本内容
      */
     public static void showToast(Component parent, String message) {
-        if (message == null || message.trim().isEmpty()) {
+        if (parent == null || message == null || message.trim().isEmpty()) {
             return;
         }
 
         SwingUtilities.invokeLater(() -> {
-            Window window = parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
+            Window window = SwingUtilities.getWindowAncestor(parent);
+            if (window == null && parent instanceof Window) {
+                window = (Window) parent;
+            }
             if (window == null) {
                 return;
             }
 
-            JRootPane rootPane = null;
-            if (window instanceof RootPaneContainer rpc) {
-                rootPane = rpc.getRootPane();
-            }
-            if (rootPane == null) {
+            if (!(window instanceof RootPaneContainer)) {
                 return;
             }
-
-            JLayeredPane layeredPane = rootPane.getLayeredPane();
+            final JLayeredPane layeredPane = ((RootPaneContainer) window).getLayeredPane();
             if (layeredPane == null) {
                 return;
             }
 
-            // 创建气泡面板
-            JPanel toastPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 6)) {
+            // 移除已存在的 Toast 弹窗
+            for (Component c : layeredPane.getComponentsInLayer(JLayeredPane.POPUP_LAYER)) {
+                if (c instanceof JPanel && "ToastBubble".equals(c.getName())) {
+                    layeredPane.remove(c);
+                }
+            }
+
+            // 构建新 Toast 卡片
+            JPanel toastPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4)) {
                 @Override
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
-                    try {
-                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        boolean isDark = ThemeUtils.isDark();
-                        Color bg = isDark ? new Color(43, 45, 48, 235) : new Color(30, 31, 34, 235);
-                        Color border = isDark ? new Color(92, 96, 105, 120) : new Color(200, 204, 210, 180);
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean isDark = ThemeUtils.isDark();
+                    Color bg = isDark ? new Color(0x2B, 0x2D, 0x30, 235) : new Color(0x1E, 0x1F, 0x22, 230);
+                    g2.setColor(bg);
+                    g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), TOAST_ARC, TOAST_ARC));
 
-                        g2.setColor(bg);
-                        g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), TOAST_ARC, TOAST_ARC));
-
-                        g2.setColor(border);
-                        g2.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 1, getHeight() - 1, TOAST_ARC, TOAST_ARC));
-                    } finally {
-                        g2.dispose();
-                    }
+                    Color borderClr = isDark ? new Color(0x4E, 0x51, 0x57, 180) : new Color(0x60, 0x63, 0x66, 160);
+                    g2.setColor(borderClr);
+                    g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1, getHeight() - 1, TOAST_ARC, TOAST_ARC));
+                    g2.dispose();
                 }
             };
+            toastPanel.setName("ToastBubble");
             toastPanel.setOpaque(false);
             toastPanel.setBorder(new EmptyBorder(4, 12, 4, 12));
 
-            // 图标指示器 (暖橙/琥珀警示色圆点)
-            JLabel dotLabel = new JLabel("\u25CF");
-            dotLabel.setForeground(ThemeUtils.getWarningColor());
-            dotLabel.setFont(dotLabel.getFont().deriveFont(11f));
+            // 图标指示器 (通知矢量图标)
+            JLabel dotLabel = new JLabel(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
 
             JLabel textLabel = new JLabel(message);
             textLabel.setForeground(Color.WHITE);

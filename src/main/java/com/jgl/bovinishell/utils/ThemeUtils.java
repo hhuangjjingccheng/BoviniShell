@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.utils;
 
 import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
@@ -107,6 +108,13 @@ public class ThemeUtils {
 
         // 注册 Bovini 语义色彩字典
         registerSemanticTokens(isDark);
+
+        // 全局配置 FlatSVGIcon 颜色过滤器：强制所有 SVG 矢量图标渲染为纯白色
+        FlatSVGIcon.ColorFilter.getInstance().setMapper(color -> {
+            if (color == null) return Color.WHITE;
+            int a = color.getAlpha();
+            return a == 0 ? color : new Color(255, 255, 255, a);
+        });
 
         // 全局注册基于设计规范的标准圆角弧度
         configureGlobalArcStyles();

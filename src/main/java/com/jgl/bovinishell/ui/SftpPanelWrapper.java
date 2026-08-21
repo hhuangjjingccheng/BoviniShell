@@ -1,6 +1,6 @@
 package com.jgl.bovinishell.ui;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
@@ -52,7 +52,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         JPanel btnPanel = new JPanel(new GridBagLayout());
         btnPanel.setOpaque(false);
 
-        JButton refreshBtn = createHeaderBtn("refresh.svg", "刷新");
+        JButton refreshBtn = createHeaderBtn(AppIcons.REFRESH, "刷新");
         refreshBtn.addActionListener(e -> {
             if (currentWidget != null) {
                 currentWidget.refresh();
@@ -61,7 +61,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             }
         });
 
-        JButton uploadBtn = createHeaderBtn("upload.svg", "上传");
+        JButton uploadBtn = createHeaderBtn(AppIcons.UPLOAD, "上传");
         uploadBtn.addActionListener(e -> {
             if (currentWidget != null) {
                 currentWidget.upload();
@@ -70,7 +70,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             }
         });
 
-        JButton downloadBtn = createHeaderBtn("download.svg", "下载");
+        JButton downloadBtn = createHeaderBtn(AppIcons.DOWNLOAD, "下载");
         downloadBtn.addActionListener(e -> {
             if (currentWidget != null) {
                 currentWidget.download();
@@ -166,9 +166,9 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         contentPanel.repaint();
     }
 
-    private JButton createHeaderBtn(String iconName, String tooltip) {
+    private JButton createHeaderBtn(AppIcons icon, String tooltip) {
         JButton btn = new JButton();
-        btn.setIcon(new FlatSVGIcon("icon/" + iconName, 14, 14));
+        btn.setIcon(icon.get(AppIcons.SIZE_SMALL));
         btn.setToolTipText(tooltip);
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
         btn.setFocusable(false);

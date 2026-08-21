@@ -1,7 +1,7 @@
 package com.jgl.bovinishell.ui;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
@@ -149,7 +149,7 @@ public class ProjectTabBarPanel extends JPanel {
             btn.add(textLabel, BorderLayout.CENTER);
 
             JButton closeBtn = new JButton();
-            closeBtn.setIcon(new FlatSVGIcon("icon/close-small.svg", 12, 12));
+            closeBtn.setIcon(AppIcons.CLOSE_SMALL.get(AppIcons.SIZE_TINY));
             closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
             closeBtn.setFocusable(false);
             closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

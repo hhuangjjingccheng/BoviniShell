@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
@@ -244,14 +245,12 @@ public class SystemInfoPanel extends RoundedCardPanel {
         netRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         netRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
 
-        // 左侧上行速率 (红色箭头)
+        // 左侧上行速率 (红色箭头图标)
         JPanel netUp = new JPanel();
         netUp.setLayout(new BoxLayout(netUp, BoxLayout.X_AXIS));
         netUp.setOpaque(false);
 
-        JLabel upArrow = new JLabel("\u2191");
-        upArrow.setForeground(ThemeUtils.getDangerColor());
-        upArrow.setFont(upArrow.getFont().deriveFont(Font.BOLD, 12f));
+        JLabel upArrow = new JLabel(AppIcons.ARROW_UP.get(AppIcons.SIZE_TINY));
 
         upVal = new JLabel("0.0 KB/s");
         upVal.setForeground(UIManager.getColor("Label.foreground"));
@@ -262,14 +261,12 @@ public class SystemInfoPanel extends RoundedCardPanel {
         netUp.add(upVal);
         netRow.add(netUp, BorderLayout.WEST);
 
-        // 右侧下行速率 (绿色箭头)
+        // 右侧下行速率 (绿色下载箭头图标)
         JPanel netDn = new JPanel();
         netDn.setLayout(new BoxLayout(netDn, BoxLayout.X_AXIS));
         netDn.setOpaque(false);
 
-        JLabel dnArrow = new JLabel("\u2193");
-        dnArrow.setForeground(ThemeUtils.getSuccessColor());
-        dnArrow.setFont(dnArrow.getFont().deriveFont(Font.BOLD, 12f));
+        JLabel dnArrow = new JLabel(AppIcons.DOWNLOAD.get(AppIcons.SIZE_TINY));
 
         dnVal = new JLabel("0.0 KB/s");
         dnVal.setForeground(UIManager.getColor("Label.foreground"));

@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
@@ -26,11 +27,11 @@ public class FarRightBarPanel extends JPanel {
 
     public static class RightToolIconButton extends JButton {
         public RightToolIconButton() {
-            this("computer", "提示");
+            this(AppIcons.COMPUTER, "提示");
         }
 
-        public RightToolIconButton(String iconName, String tooltip) {
-            setIcon(IconUtils.getWhiteAdaptiveIcon(iconName, 20, 20));
+        public RightToolIconButton(AppIcons icon, String tooltip) {
+            setIcon(icon.get(AppIcons.SIZE_LARGE));
             setToolTipText(tooltip);
             putClientProperty("JButton.buttonType", "toolBarButton");
             setFocusable(false);
@@ -39,6 +40,10 @@ public class FarRightBarPanel extends JPanel {
             setMargin(new Insets(4, 4, 4, 4));
             setMaximumSize(new Dimension(32, 32));
             setPreferredSize(new Dimension(32, 32));
+        }
+
+        public RightToolIconButton(String iconName, String tooltip) {
+            this(AppIcons.fromFileName(iconName), tooltip);
         }
 
         @Override
@@ -80,7 +85,7 @@ public class FarRightBarPanel extends JPanel {
         JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
-        sysInfoIcon = new RightToolIconButton("computer", "系统信息");
+        sysInfoIcon = new RightToolIconButton(AppIcons.COMPUTER, "系统信息");
         GridBagConstraints gbc_sysInfo = new GridBagConstraints();
         gbc_sysInfo.gridx = 0;
         gbc_sysInfo.gridy = 0;
@@ -88,7 +93,7 @@ public class FarRightBarPanel extends JPanel {
         gbc_sysInfo.insets = new Insets(32, 0, 8, 0);
         topGroup.add(sysInfoIcon, gbc_sysInfo);
 
-        notificationIcon = new RightToolIconButton("notice-active", "通知");
+        notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE, "通知");
         GridBagConstraints gbc_notification = new GridBagConstraints();
         gbc_notification.gridx = 0;
         gbc_notification.gridy = 1;

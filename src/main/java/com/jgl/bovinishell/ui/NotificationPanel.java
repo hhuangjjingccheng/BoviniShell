@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
@@ -134,9 +135,7 @@ public class NotificationPanel extends RoundedCardPanel {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
                 new EmptyBorder(6, 10, 6, 10)));
 
-        JLabel iconDot = new JLabel("\u25CF");
-        iconDot.setFont(iconDot.getFont().deriveFont(10f));
-        iconDot.setForeground(getTypeColor(item.getType()));
+        JLabel iconDot = new JLabel(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_TAB));
         iconDot.setVerticalAlignment(SwingConstants.TOP);
         card.add(iconDot, BorderLayout.WEST);
 

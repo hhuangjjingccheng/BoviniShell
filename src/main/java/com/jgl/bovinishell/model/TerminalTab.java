@@ -1,6 +1,6 @@
 package com.jgl.bovinishell.model;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.TerminalSessionManager;
@@ -105,14 +105,14 @@ public class TerminalTab {
             setBorder(new EmptyBorder(3, 8, 3, 6));
 
             // 1. 左侧终端类型图标
-            iconLabel = new JLabel(new FlatSVGIcon("icon/terminal.svg", 13, 13));
+            iconLabel = new JLabel(AppIcons.TERMINAL.get(AppIcons.SIZE_TAB));
 
             // 2. 中间会话标题
             textLabel = new JLabel(title);
             textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
 
             // 3. 右侧关闭按钮（带悬浮微圆角效果）
-            closeLabel = new JLabel(new FlatSVGIcon("icon/close-rounded.svg", 11, 11)) {
+            closeLabel = new JLabel(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE)) {
                 @Override
                 protected void paintComponent(Graphics g) {
                     if (isCloseHovered) {
@@ -224,17 +224,17 @@ public class TerminalTab {
             if (sessionManager == null) return;
             JPopupMenu menu = new JPopupMenu();
 
-            JMenuItem dupItem = new JMenuItem("复制标签页", new FlatSVGIcon("icon/terminal.svg", 13, 13));
+            JMenuItem dupItem = new JMenuItem("复制标签页", AppIcons.TERMINAL.get(AppIcons.SIZE_TAB));
             dupItem.addActionListener(e -> sessionManager.duplicateTab(TerminalTab.this));
             menu.add(dupItem);
 
             menu.addSeparator();
 
-            JMenuItem closeItem = new JMenuItem("关闭标签页");
+            JMenuItem closeItem = new JMenuItem("关闭标签页", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
             closeItem.addActionListener(e -> sessionManager.closeTab(TerminalTab.this));
             menu.add(closeItem);
 
-            JMenuItem closeOthersItem = new JMenuItem("关闭其他标签页");
+            JMenuItem closeOthersItem = new JMenuItem("关闭其他标签页", AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
             closeOthersItem.addActionListener(e -> sessionManager.closeOtherTabs(TerminalTab.this));
             menu.add(closeOthersItem);
 

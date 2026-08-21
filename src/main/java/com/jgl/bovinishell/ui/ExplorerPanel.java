@@ -1,7 +1,7 @@
 package com.jgl.bovinishell.ui;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
@@ -76,7 +76,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
         addBtn = new JButton();
-        addBtn.setIcon(new FlatSVGIcon("icon/add-rounded.svg", 14, 14));
+        addBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
         addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         addBtn.setToolTipText("新建会话");
         addBtn.setFocusable(false);
@@ -184,18 +184,18 @@ public class ExplorerPanel extends RoundedCardPanel {
     private void showSessionContextMenu(Component invoker, SessionConfig session, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
         JMenuItem connectItem = new JMenuItem("连接会话");
-        connectItem.setIcon(new FlatSVGIcon("icon/flash.svg", 14, 14));
+        connectItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
         connectItem.setFont(connectItem.getFont().deriveFont(Font.BOLD));
         connectItem.addActionListener(e -> EventBusManager.post(new OpenSessionEvent(session)));
         menu.add(connectItem);
 
         JMenuItem editItem = new JMenuItem("编辑会话");
-        editItem.setIcon(new FlatSVGIcon("icon/boxicons--edit.svg", 14, 14));
+        editItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         editItem.addActionListener(e -> EventBusManager.post(new EditSessionEvent(session)));
         menu.add(editItem);
 
         JMenuItem duplicateItem = new JMenuItem("复制会话");
-        duplicateItem.setIcon(new FlatSVGIcon("icon/file.svg", 14, 14));
+        duplicateItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         duplicateItem.addActionListener(e -> {
             SessionConfig dup = new SessionConfig();
             dup.setName(session.getName() + "_Copy");
@@ -214,7 +214,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         menu.addSeparator();
 
         JMenuItem deleteItem = new JMenuItem("删除会话");
-        deleteItem.setIcon(new FlatSVGIcon("icon/minus.svg", 14, 14));
+        deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
                     "确定要删除会话 [" + getSessionDisplayName(session) + "] 吗？", "删除确认", JOptionPane.YES_NO_OPTION);
@@ -238,10 +238,10 @@ public class ExplorerPanel extends RoundedCardPanel {
                 Object obj = node.getUserObject();
                 if (obj instanceof SessionConfig session) {
                     setText(getSessionDisplayName(session));
-                    setIcon(UIManager.getIcon("FileView.fileIcon"));
+                    setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
                 } else if (obj instanceof String str) {
-                    setText("∨ " + str);
-                    setIcon(UIManager.getIcon("FileView.directoryIcon"));
+                    setText(str);
+                    setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
                 }
             }
             return this;

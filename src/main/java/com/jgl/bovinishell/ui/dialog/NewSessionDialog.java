@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui.dialog;
 
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
 
@@ -170,6 +171,7 @@ public class NewSessionDialog extends JDialog {
         JPanel keyCard = new JPanel(new BorderLayout(4, 0));
         keyFilePathField = new JTextField();
         browseBtn = new JButton("浏览...");
+        browseBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         keyCard.add(keyFilePathField, BorderLayout.CENTER);
         keyCard.add(browseBtn, BorderLayout.EAST);
 

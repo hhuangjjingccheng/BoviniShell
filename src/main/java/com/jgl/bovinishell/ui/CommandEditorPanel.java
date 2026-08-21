@@ -1,7 +1,7 @@
 package com.jgl.bovinishell.ui;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.ScriptManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
@@ -139,7 +139,7 @@ public class CommandEditorPanel extends JPanel {
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
         categoryBtn = new JButton(currentCategory + " \u25BC");
-        categoryBtn.setIcon(new FlatSVGIcon("icon/folder.svg", ICON_SIZE, ICON_SIZE));
+        categoryBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         categoryBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         categoryBtn.setFont(categoryBtn.getFont().deriveFont(Font.BOLD, 12f));
         categoryBtn.setFocusable(false);
@@ -150,8 +150,8 @@ public class CommandEditorPanel extends JPanel {
         JPanel rightActions = new JPanel(new GridBagLayout());
         rightActions.setOpaque(false);
 
-        searchToggleBtn = createToolBarBtn("search.svg", "快速搜索脚本");
-        addScriptBtn = createToolBarBtn("add-rounded.svg", "在当前分类新建脚本");
+        searchToggleBtn = createToolBarBtn(AppIcons.SEARCH, "快速搜索脚本");
+        addScriptBtn = createToolBarBtn(AppIcons.ADD_ROUNDED, "在当前分类新建脚本");
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridy = 0;
@@ -227,7 +227,7 @@ public class CommandEditorPanel extends JPanel {
         editorTitleLabel.setFont(editorTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(editorTitleLabel, BorderLayout.WEST);
 
-        foldBtn = createToolBarBtn("minus.svg", "最小化/折叠");
+        foldBtn = createToolBarBtn(AppIcons.MINUS, "最小化/折叠");
         headerPanel.add(foldBtn, BorderLayout.EAST);
         card.add(headerPanel, BorderLayout.NORTH);
 
@@ -271,11 +271,10 @@ public class CommandEditorPanel extends JPanel {
         saveBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         saveBtn.setToolTipText("保存当前脚本修改 (Command+S / Ctrl+S)");
 
-        formatBtn = new JButton("\u25C0\u25B6");
+        formatBtn = new JButton(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
         formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         formatBtn.setToolTipText("格式化 / 清理空行");
         formatBtn.setFocusable(false);
-        formatBtn.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
         formatBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         optionsBtn = new JButton("选项 \u25BC");
@@ -453,7 +452,7 @@ public class CommandEditorPanel extends JPanel {
      */
     private JButton createScriptBadgeButton(ScriptItem item) {
         JButton btn = new JButton(item.getName());
-        btn.setIcon(new FlatSVGIcon("icon/file-type-shell.svg", ICON_SIZE, ICON_SIZE));
+        btn.setIcon(AppIcons.FILE_SHELL.get(AppIcons.SIZE_SMALL));
         btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -548,7 +547,9 @@ public class CommandEditorPanel extends JPanel {
             JMenuItem catItem = new JMenuItem(cat);
             if (cat.equals(currentCategory)) {
                 catItem.setFont(catItem.getFont().deriveFont(Font.BOLD));
-                catItem.setText("✓ " + cat);
+                catItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
+            } else {
+                catItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
             }
             catItem.addActionListener(e -> {
                 currentCategory = cat;
@@ -560,18 +561,19 @@ public class CommandEditorPanel extends JPanel {
 
         menu.addSeparator();
 
-        JMenuItem addCatItem = new JMenuItem("+ 新建分类...");
+        JMenuItem addCatItem = new JMenuItem("新建分类...");
+        addCatItem.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
         addCatItem.addActionListener(e -> createNewCategoryDialog());
         menu.add(addCatItem);
 
         if (!ScriptManager.DEFAULT_CATEGORY.equals(currentCategory)) {
             JMenuItem renameCatItem = new JMenuItem("重命名当前分类...");
-            renameCatItem.setIcon(new FlatSVGIcon("icon/boxicons--edit.svg", 14, 14));
+            renameCatItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
             renameCatItem.addActionListener(e -> renameCurrentCategoryDialog());
             menu.add(renameCatItem);
 
             JMenuItem deleteCatItem = new JMenuItem("删除当前分类");
-            deleteCatItem.setIcon(new FlatSVGIcon("icon/minus.svg", 14, 14));
+            deleteCatItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
             deleteCatItem.addActionListener(e -> deleteCurrentCategoryDialog());
             menu.add(deleteCatItem);
         }
@@ -587,14 +589,14 @@ public class CommandEditorPanel extends JPanel {
         JPopupMenu menu = new JPopupMenu();
 
         JMenuItem runItem = new JMenuItem("运行此脚本");
-        runItem.setIcon(new FlatSVGIcon("icon/flash.svg", 14, 14));
+        runItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
         runItem.addActionListener(e -> sendCommands());
         menu.add(runItem);
 
         menu.addSeparator();
 
         JMenuItem renameItem = new JMenuItem("重命名...");
-        renameItem.setIcon(new FlatSVGIcon("icon/boxicons--edit.svg", 14, 14));
+        renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         renameItem.addActionListener(e -> {
             String newName = JOptionPane.showInputDialog(mainWindow, "请输入新的脚本名称：", item.getName());
             if (newName != null && !newName.trim().isEmpty()) {
@@ -608,7 +610,7 @@ public class CommandEditorPanel extends JPanel {
         menu.add(renameItem);
 
         JMenuItem moveCatItem = new JMenuItem("修改所属分类...");
-        moveCatItem.setIcon(new FlatSVGIcon("icon/folder.svg", 14, 14));
+        moveCatItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         moveCatItem.addActionListener(e -> {
             List<String> categories = ScriptManager.getCategories();
             String chosen = (String) JOptionPane.showInputDialog(mainWindow, "请选择目标分类：", "修改分类",
@@ -623,7 +625,7 @@ public class CommandEditorPanel extends JPanel {
         menu.add(moveCatItem);
 
         JMenuItem copyItem = new JMenuItem("复制脚本内容");
-        copyItem.setIcon(new FlatSVGIcon("icon/file.svg", 14, 14));
+        copyItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         copyItem.addActionListener(e -> {
             if (item.getContent() != null) {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(item.getContent()), null);
@@ -635,7 +637,7 @@ public class CommandEditorPanel extends JPanel {
         menu.addSeparator();
 
         JMenuItem deleteItem = new JMenuItem("删除脚本");
-        deleteItem.setIcon(new FlatSVGIcon("icon/minus.svg", 14, 14));
+        deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
                     "确定要删除脚本 \"" + item.getName() + "\" 吗？",
@@ -807,9 +809,9 @@ public class CommandEditorPanel extends JPanel {
     /**
      * 创建标准化工具栏小图标按钮
      */
-    private JButton createToolBarBtn(String iconName, String tooltip) {
+    private JButton createToolBarBtn(AppIcons icon, String tooltip) {
         JButton btn = new JButton();
-        btn.setIcon(new FlatSVGIcon("icon/" + iconName, ICON_SIZE, ICON_SIZE));
+        btn.setIcon(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
         btn.setToolTipText(tooltip);
         btn.setFocusable(false);

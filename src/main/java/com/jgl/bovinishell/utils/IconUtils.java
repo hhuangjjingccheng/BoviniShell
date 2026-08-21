@@ -1,61 +1,145 @@
 package com.jgl.bovinishell.utils;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.AppIcons;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
-import java.awt.Color;
+import java.awt.*;
+import java.awt.event.ActionListener;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class IconUtils {
+/**
+ * 全局统一 SVG 矢量图标加载与缓存管理工具 (IconUtils)。
+ * <p>
+ * 基于 {@link AppIcons} 强类型枚举，提供线程安全的并发缓存、自动缺失兜底以及全局纯白渲染。
+ */
+public final class IconUtils {
     private static final Logger log = LoggerFactory.getLogger(IconUtils.class);
     private static final Map<String, Icon> ICON_CACHE = new ConcurrentHashMap<>();
 
+    static {
+        // 全局配置 FlatSVGIcon 管道过滤器：所有 SVG 矢量图标均统一转为纯白色 (#FFFFFF)
+        FlatSVGIcon.ColorFilter.getInstance().setMapper(color -> {
+            if (color == null) {
+                return Color.WHITE;
+            }
+            int alpha = color.getAlpha();
+            return alpha == 0 ? color : new Color(255, 255, 255, alpha);
+        });
+    }
+
+    private IconUtils() {
+    }
+
     /**
-     * 获取指定名称的 SVG 图标，默认大小 16x16
+     * 获取指定枚举的默认尺寸图标（16x16）
      *
-     * @param name src/main/resources/icon 目录下的 svg 文件名（不含扩展名）
+     * @param icon 图标枚举
+     * @return Icon 实例
+     */
+    public static Icon getIcon(AppIcons icon) {
+        return getIcon(icon, AppIcons.SIZE_MEDIUM, AppIcons.SIZE_MEDIUM);
+    }
+
+    /**
+     * 获取指定枚举的正方形尺寸图标
+     *
+     * @param icon 图标枚举
+     * @param size 宽高尺寸
+     * @return Icon 实例
+     */
+    public static Icon getIcon(AppIcons icon, int size) {
+        return getIcon(icon, size, size);
+    }
+
+    /**
+     * 获取指定枚举指定宽高的纯白矢量图标
+     *
+     * @param icon   图标枚举
+     * @param width  宽度
+     * @param height 高度
+     * @return Icon 实例
+     */
+    public static Icon getIcon(AppIcons icon, int width, int height) {
+        if (icon == null) {
+            icon = AppIcons.JAR;
+        }
+        return getIconByPath(icon.getResourcePath(), width, height);
+    }
+
+    /**
+     * 通过资源文件名或路径获取图标，默认 16x16
+     *
+     * @param name 文件名（如 "folder" 或 "folder.svg"）
+     * @return Icon 实例
      */
     public static Icon getIcon(String name) {
-        return getIcon(name, 16, 16);
+        return getIcon(name, AppIcons.SIZE_MEDIUM, AppIcons.SIZE_MEDIUM);
     }
 
     /**
-     * 获取指定名称和大小的 SVG 图标
+     * 通过资源文件名或路径获取图标
+     *
+     * @param name   文件名或路径
+     * @param width  宽度
+     * @param height 高度
+     * @return Icon 实例
      */
     public static Icon getIcon(String name, int width, int height) {
-        String key = name + "_" + width + "x" + height;
-        return ICON_CACHE.computeIfAbsent(key, k -> {
+        AppIcons icon = AppIcons.fromFileName(name);
+        return getIcon(icon, width, height);
+    }
+
+    /**
+     * 保持向下兼容的纯白图标获取方法
+     */
+    public static Icon getWhiteAdaptiveIcon(String name, int width, int height) {
+        return getIcon(name, width, height);
+    }
+
+    /**
+     * 内部通用图标缓存加载实现
+     *
+     * @param resourcePath classpath 路径（如 "icon/terminal.svg"）
+     * @param width        宽度
+     * @param height       高度
+     * @return Icon 实例
+     */
+    private static Icon getIconByPath(String resourcePath, int width, int height) {
+        String cacheKey = resourcePath + "_" + width + "x" + height;
+        return ICON_CACHE.computeIfAbsent(cacheKey, k -> {
             try {
-                // FlatSVGIcon 从 classpath 根目录加载
-                FlatSVGIcon svgIcon = new FlatSVGIcon("icon/" + name + ".svg", width, height);
-                return svgIcon;
+                return new FlatSVGIcon(resourcePath, width, height);
             } catch (Exception e) {
-                log.warn("Could not load SVG icon: {}", name, e);
-                return null;
+                log.warn("无法加载 SVG 图标: {}, 降级使用 jar.svg", resourcePath, e);
+                return new FlatSVGIcon(AppIcons.JAR.getResourcePath(), width, height);
             }
         });
     }
 
     /**
-     * 获取指定名称和大小的 SVG 图标，并在深色主题下强制将颜色转换为纯白
+     * 快捷创建标准工具栏图标按钮
+     *
+     * @param icon     图标枚举
+     * @param size     图标尺寸
+     * @param tooltip  悬停提示文本
+     * @param listener 点击事件监听器
+     * @return 配置完毕的 JButton
      */
-    public static Icon getWhiteAdaptiveIcon(String name, int width, int height) {
-        String key = name + "_white_" + width + "x" + height;
-        return ICON_CACHE.computeIfAbsent(key, k -> {
-            try {
-                FlatSVGIcon svgIcon = new FlatSVGIcon("icon/" + name + ".svg", width, height);
-                svgIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> {
-                    boolean isDark = ThemeUtils.getEffectiveTheme() != null && ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-                    return isDark ? Color.WHITE : color;
-                }));
-                return svgIcon;
-            } catch (Exception e) {
-                log.warn("Could not load SVG icon: {}", name, e);
-                return null;
-            }
-        });
+    public static JButton createIconButton(AppIcons icon, int size, String tooltip, ActionListener listener) {
+        JButton btn = new JButton(icon.get(size));
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.setFocusable(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (tooltip != null && !tooltip.isEmpty()) {
+            btn.setToolTipText(tooltip);
+        }
+        if (listener != null) {
+            btn.addActionListener(listener);
+        }
+        return btn;
     }
 }

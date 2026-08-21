@@ -6,6 +6,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
@@ -420,16 +421,19 @@ public class SettingsDialog extends JDialog {
 
     private void updateJavaValidationStatus(String path) {
         if (path == null || path.trim().isEmpty()) {
-            javaStatusLabel.setText("<html><font color='#6c757d'>ℹ "
+            javaStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
+            javaStatusLabel.setText("<html><font color='#6c757d'>"
                     + I18nUtils.getString(I18nKeys.SETTINGS_JAVA_EMPTY_HINT) + "</font></html>");
             return;
         }
 
         JavaEnvUtils.JavaEnvInfo info = JavaEnvUtils.inspectJavaHome(path);
         if (info.isValid()) {
-            javaStatusLabel.setText("<html><font color='#28a745'>✓ " + info.getStatusMessage() + "</font></html>");
+            javaStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
+            javaStatusLabel.setText("<html><font color='#28a745'>" + info.getStatusMessage() + "</font></html>");
         } else {
-            javaStatusLabel.setText("<html><font color='#dc3545'>✗ " + info.getStatusMessage() + "</font></html>");
+            javaStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+            javaStatusLabel.setText("<html><font color='#dc3545'>" + info.getStatusMessage() + "</font></html>");
         }
     }
 

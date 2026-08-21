@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui.dialog;
 
 import com.google.gson.reflect.TypeToken;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.LocalDataManager;
 import com.jgl.bovinishell.exception.BaseException;
@@ -176,18 +177,22 @@ public class KeyManagerDialog extends JDialog {
         leftBtns.setOpaque(false);
 
         importBtn = new JButton("导入密钥");
+        importBtn.setIcon(AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL));
         importBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         importBtn.setFocusable(false);
 
         generateBtn = new JButton("生成新密钥");
+        generateBtn.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
         generateBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         generateBtn.setFocusable(false);
 
         copyPubBtn = new JButton("复制公钥");
+        copyPubBtn.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         copyPubBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         copyPubBtn.setFocusable(false);
 
         removeBtn = new JButton("移除密钥");
+        removeBtn.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         removeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         removeBtn.setFocusable(false);
 
@@ -200,6 +205,7 @@ public class KeyManagerDialog extends JDialog {
         rightBtns.setOpaque(false);
 
         closeBtn = new JButton("关闭");
+        closeBtn.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
         closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         closeBtn.setFocusable(false);
         rightBtns.add(closeBtn);

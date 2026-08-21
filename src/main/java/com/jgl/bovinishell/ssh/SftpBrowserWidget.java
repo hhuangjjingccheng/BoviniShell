@@ -1,6 +1,6 @@
 package com.jgl.bovinishell.ssh;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
@@ -69,7 +69,7 @@ public class SftpBrowserWidget extends JPanel {
         pathField.putClientProperty("JTextField.Search.placeholderText", "远程路径...");
 
         backBtn = new JButton();
-        backBtn.setIcon(new FlatSVGIcon("icon/arrow-up.svg", 14, 14));
+        backBtn.setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_SMALL));
         backBtn.setToolTipText("返回上级目录");
         backBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         backBtn.setFocusable(false);
@@ -154,9 +154,9 @@ public class SftpBrowserWidget extends JPanel {
                 if (modelRow >= 0 && modelRow < currentFileList.size()) {
                     SftpFileItem item = currentFileList.get(modelRow);
                     if (item.isDirectory()) {
-                        setIcon(UIManager.getIcon("FileView.directoryIcon"));
+                        setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
                     } else {
-                        setIcon(UIManager.getIcon("FileView.fileIcon"));
+                        setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
                     }
                     setToolTipText(item.getFilename() + " (" + formatSize(item.getSize()) + ", " + formatTime(item.getModifyTimeMillis()) + ")");
                 }
@@ -272,14 +272,23 @@ public class SftpBrowserWidget extends JPanel {
         // 右键菜单
         contextMenu = new JPopupMenu();
         JMenuItem downloadItem = new JMenuItem("下载");
+        downloadItem.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL));
         JMenuItem uploadItem = new JMenuItem("上传文件");
+        uploadItem.setIcon(AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL));
         JMenuItem uploadFolderItem = new JMenuItem("上传文件夹");
+        uploadFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         JMenuItem newFolderItem = new JMenuItem("新建文件夹");
+        newFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         JMenuItem newFileItem = new JMenuItem("新建文件");
+        newFileItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         JMenuItem renameItem = new JMenuItem("重命名");
+        renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         JMenuItem deleteItem = new JMenuItem("删除");
+        deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         JMenuItem permissionItem = new JMenuItem("权限");
+        permissionItem.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
         JMenuItem refreshItem = new JMenuItem("刷新");
+        refreshItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
 
         contextMenu.add(downloadItem);
         contextMenu.addSeparator();

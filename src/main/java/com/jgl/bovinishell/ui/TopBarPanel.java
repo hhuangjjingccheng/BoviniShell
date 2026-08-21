@@ -1,10 +1,10 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
@@ -130,9 +130,9 @@ public class TopBarPanel extends JPanel {
         rightBox.setOpaque(false);
         rightBox.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        keyManagerBtn = createToolbarButton("icon/key.svg", "密钥管理");
-        settingsBtn = createToolbarButton("icon/setting.svg", "设置");
-        notificationBtn = createToolbarButton("icon/notice-active.svg", "通知");
+        keyManagerBtn = createToolbarButton(AppIcons.KEY, "密钥管理");
+        settingsBtn = createToolbarButton(AppIcons.SETTING, "设置");
+        notificationBtn = createToolbarButton(AppIcons.NOTICE_ACTIVE, "通知");
 
         // IDEA 风格竖线分隔符
         JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
@@ -140,7 +140,7 @@ public class TopBarPanel extends JPanel {
         sep.setMaximumSize(new Dimension(1, 16));
         sep.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        moreBtn = createToolbarButton("icon/more-vertical.svg", "更多");
+        moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, "更多");
 
         rightBox.add(keyManagerBtn);
         rightBox.add(Box.createHorizontalStrut(2));
@@ -157,8 +157,8 @@ public class TopBarPanel extends JPanel {
         add(rightBox, BorderLayout.EAST);
     }
 
-    private JButton createToolbarButton(String iconPath, String tooltip) {
-        JButton btn = new JButton(new FlatSVGIcon(iconPath, TOOLBAR_ICON_SIZE, TOOLBAR_ICON_SIZE));
+    private JButton createToolbarButton(AppIcons icon, String tooltip) {
+        JButton btn = new JButton(icon.get(TOOLBAR_ICON_SIZE));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
         btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,3,3,3;");
         btn.setToolTipText(tooltip);
@@ -270,12 +270,12 @@ public class TopBarPanel extends JPanel {
         List<String> folders = config.getFolders();
 
         JMenuItem newItem = new JMenuItem("新建会话...");
-        newItem.setIcon(UIManager.getIcon("Tree.leafIcon"));
+        newItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         newItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
         menu.add(newItem);
 
         JMenuItem addFolderItem = new JMenuItem("新建项目分类...");
-        addFolderItem.setIcon(UIManager.getIcon("Tree.closedIcon"));
+        addFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         addFolderItem.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(mainWindow, "请输入新分类名称：", "新建分类", JOptionPane.PLAIN_MESSAGE);
             if (name != null && !name.trim().isEmpty()) {
@@ -362,6 +362,7 @@ public class TopBarPanel extends JPanel {
     private void showFolderContextMenu(JComponent invoker, String folder, int x, int y) {
         JPopupMenu popup = new JPopupMenu();
         JMenuItem renameItem = new JMenuItem("重命名");
+        renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         renameItem.addActionListener(e -> {
             String newName = JOptionPane.showInputDialog(mainWindow, "请输入新的分类名称：", folder);
             if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
@@ -385,6 +386,7 @@ public class TopBarPanel extends JPanel {
             }
         });
         JMenuItem deleteItem = new JMenuItem("删除");
+        deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
                     "确定要删除分类 [" + folder + "] 吗？(会话将被移至默认分类)", "确认删除", JOptionPane.YES_NO_OPTION);
@@ -414,6 +416,7 @@ public class TopBarPanel extends JPanel {
         JPopupMenu menu = new JPopupMenu();
 
         JMenuItem aboutItem = new JMenuItem("关于 BoviniShell");
+        aboutItem.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
         aboutItem.addActionListener(e -> JOptionPane.showMessageDialog(mainWindow,
                 "BoviniShell v1.0.0\nSSH 终端管理工具",
                 "关于", JOptionPane.INFORMATION_MESSAGE));
@@ -422,6 +425,7 @@ public class TopBarPanel extends JPanel {
         menu.addSeparator();
 
         JMenuItem exitItem = new JMenuItem("退出");
+        exitItem.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
         exitItem.addActionListener(e -> System.exit(0));
         menu.add(exitItem);
 

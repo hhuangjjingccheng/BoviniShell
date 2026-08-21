@@ -1,7 +1,7 @@
 package com.jgl.bovinishell.ui;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -174,7 +174,8 @@ public class TerminalAreaController {
         optionsBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_OPTIONS));
         reconnectBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
         searchBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_SEARCH));
-        toggleBottomBarBtn.setText("▼");
+        toggleBottomBarBtn.setIcon(AppIcons.CHEVRON_DOWN.get(AppIcons.SIZE_SMALL));
+        toggleBottomBarBtn.setText("");
         // 搜索覆盖层
         searchOverlay.setVisible(false);
         searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
@@ -308,13 +309,13 @@ public class TerminalAreaController {
         // 底部按钮
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JButton welcomeAddBtn = new JButton();
-        welcomeAddBtn.setIcon(new FlatSVGIcon("icon/add-rounded.svg", 16, 16));
+        welcomeAddBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_MEDIUM));
         buttonPanel.add(welcomeAddBtn);
         JButton welcomeSearchBtn = new JButton();
-        welcomeSearchBtn.setIcon(new FlatSVGIcon("icon/search.svg", 16, 16));
+        welcomeSearchBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_MEDIUM));
         buttonPanel.add(welcomeSearchBtn);
         JButton welcomeSettingsBtn = new JButton();
-        welcomeSettingsBtn.setIcon(new FlatSVGIcon("icon/setting.svg", 16, 16));
+        welcomeSettingsBtn.setIcon(AppIcons.SETTING.get(AppIcons.SIZE_MEDIUM));
         buttonPanel.add(welcomeSettingsBtn);
         panel.add(buttonPanel, BorderLayout.SOUTH);
         return panel;
