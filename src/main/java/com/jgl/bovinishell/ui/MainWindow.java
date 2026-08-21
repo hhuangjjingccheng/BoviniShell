@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
@@ -72,18 +73,13 @@ public class MainWindow extends JFrame {
         setLocationRelativeTo(null);
     }
 
+    /**
+     * 开发期快速启动与调试入口，统一转发至全局启动器。
+     *
+     * @param args 命令行参数
+     */
     public static void main(String[] args) {
-        System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
-        AppContext.init();
-        SwingUtilities.invokeLater(() -> {
-            try {
-                new MainWindow().setVisible(true);
-            } catch (Exception e) {
-                log.error("Failed to start BoviniShell MainWindow", e);
-                JOptionPane.showMessageDialog(null, "Startup failed: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                System.exit(1);
-            }
-        });
+        BoviniShellLauncher.main(args);
     }
 
     private void initLookAndFeel() {
