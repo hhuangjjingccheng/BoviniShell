@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -23,6 +24,7 @@ public class FarRightBarPanel extends JPanel {
     private MainWindow mainWindow;
     private RightToolIconButton sysInfoIcon;
     private RightToolIconButton notificationIcon;
+    private RightToolIconButton keyManagerIcon;
     private boolean hasActiveSession = false;
 
     public static class RightToolIconButton extends JButton {
@@ -101,6 +103,14 @@ public class FarRightBarPanel extends JPanel {
         gbc_notification.insets = new Insets(0, 0, 4, 0);
         topGroup.add(notificationIcon, gbc_notification);
 
+        keyManagerIcon = new RightToolIconButton(AppIcons.KEY, "SSH 密钥管理");
+        GridBagConstraints gbc_keyManager = new GridBagConstraints();
+        gbc_keyManager.gridx = 0;
+        gbc_keyManager.gridy = 2;
+        gbc_keyManager.anchor = GridBagConstraints.CENTER;
+        gbc_keyManager.insets = new Insets(0, 0, 4, 0);
+        topGroup.add(keyManagerIcon, gbc_keyManager);
+
         add(topGroup, BorderLayout.NORTH);
     }
 
@@ -116,6 +126,7 @@ public class FarRightBarPanel extends JPanel {
             }
         });
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
+        keyManagerIcon.addActionListener(e -> KeyManagerDialog.showDialog(mainWindow));
 
         EventBusManager.subscribe(SessionSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {

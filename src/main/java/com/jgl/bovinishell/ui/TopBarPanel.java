@@ -56,7 +56,6 @@ public class TopBarPanel extends JPanel {
     private JButton projectDropdownBtn;
     private JLabel projectAvatarLabel;
     private JLabel projectTitleLabel;
-    private JButton keyManagerBtn;
     private JButton moreBtn;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
@@ -164,11 +163,7 @@ public class TopBarPanel extends JPanel {
         rightBox.setOpaque(false);
         rightBox.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        keyManagerBtn = createToolbarButton(AppIcons.KEY, "密钥管理");
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, "更多");
-
-        rightBox.add(keyManagerBtn);
-        rightBox.add(Box.createHorizontalStrut(4));
         rightBox.add(moreBtn);
 
         add(leftBox, BorderLayout.WEST);
@@ -206,8 +201,6 @@ public class TopBarPanel extends JPanel {
             }
             showProjectPopupMenu(projectDropdownBtn);
         });
-
-        keyManagerBtn.addActionListener(e -> KeyManagerDialog.showDialog(mainWindow));
 
         moreBtn.addActionListener(e -> {
             if (PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
