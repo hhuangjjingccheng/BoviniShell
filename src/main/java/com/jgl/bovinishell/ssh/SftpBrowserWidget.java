@@ -4,10 +4,13 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
+import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +20,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -45,7 +49,6 @@ public class SftpBrowserWidget extends JPanel {
     private JButton backBtn;
     private JTable fileTable;
     private DefaultTableModel tableModel;
-    private JPopupMenu contextMenu;
 
     public SftpBrowserWidget(SshService sshService) {
         this.sshService = sshService;
@@ -64,19 +67,58 @@ public class SftpBrowserWidget extends JPanel {
         pathField = new JTextField(currentPath);
         pathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         pathField.setEditable(false);
-        pathField.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5));
-        pathField.setPreferredSize(new Dimension(-1, 26));
+        pathField.setOpaque(false);
+        pathField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 1, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                BorderFactory.createEmptyBorder(0, 6, 0, 6)
+        ));
         pathField.putClientProperty("JTextField.Search.placeholderText", "远程路径...");
 
-        backBtn = new JButton();
+        backBtn = new JButton() {
+            private boolean hovered = false;
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        hovered = true;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        hovered = false;
+                        repaint();
+                    }
+                });
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    if (getModel().isPressed()) {
+                        g2.setColor(ThemeUtils.getToolButtonPressedBackground());
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                    } else if (hovered || getModel().isRollover()) {
+                        g2.setColor(ThemeUtils.getToolButtonHoverBackground());
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        backBtn.setContentAreaFilled(false);
+        backBtn.setBorderPainted(false);
+        backBtn.setFocusPainted(false);
+        backBtn.setOpaque(false);
         backBtn.setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_SMALL));
         backBtn.setToolTipText("返回上级目录");
-        backBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        backBtn.setFocusable(false);
-        backBtn.setPreferredSize(new Dimension(24, 24));
-        backBtn.setMinimumSize(new Dimension(24, 24));
-        backBtn.setMaximumSize(new Dimension(24, 24));
-        backBtn.setMargin(new Insets(2, 2, 2, 2));
+        backBtn.setPreferredSize(new Dimension(26, 26));
+        backBtn.setMinimumSize(new Dimension(26, 26));
+        backBtn.setMaximumSize(new Dimension(26, 26));
+        backBtn.setMargin(new Insets(0, 0, 0, 0));
         backBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         // 2. 文件列表表格
@@ -155,10 +197,15 @@ public class SftpBrowserWidget extends JPanel {
                     SftpFileItem item = currentFileList.get(modelRow);
                     if (item.isDirectory()) {
                         setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+                        String timeStr = formatTime(item.getModifyTimeMillis());
+                        setToolTipText(timeStr.isEmpty() ? item.getFilename() : item.getFilename() + " (" + timeStr + ")");
                     } else {
                         setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+                        String sizeStr = formatSize(item.getSize());
+                        String timeStr = formatTime(item.getModifyTimeMillis());
+                        String info = sizeStr.isEmpty() ? timeStr : (timeStr.isEmpty() ? sizeStr : sizeStr + ", " + timeStr);
+                        setToolTipText(info.isEmpty() ? item.getFilename() : item.getFilename() + " (" + info + ")");
                     }
-                    setToolTipText(item.getFilename() + " (" + formatSize(item.getSize()) + ", " + formatTime(item.getModifyTimeMillis()) + ")");
                 }
                 return this;
             }
@@ -269,51 +316,6 @@ public class SftpBrowserWidget extends JPanel {
             }
         });
 
-        // 右键菜单
-        contextMenu = new JPopupMenu();
-        JMenuItem downloadItem = new JMenuItem("下载");
-        downloadItem.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL));
-        JMenuItem uploadItem = new JMenuItem("上传文件");
-        uploadItem.setIcon(AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL));
-        JMenuItem uploadFolderItem = new JMenuItem("上传文件夹");
-        uploadFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
-        JMenuItem newFolderItem = new JMenuItem("新建文件夹");
-        newFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
-        JMenuItem newFileItem = new JMenuItem("新建文件");
-        newFileItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
-        JMenuItem renameItem = new JMenuItem("重命名");
-        renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
-        JMenuItem deleteItem = new JMenuItem("删除");
-        deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
-        JMenuItem permissionItem = new JMenuItem("权限");
-        permissionItem.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
-        JMenuItem refreshItem = new JMenuItem("刷新");
-        refreshItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
-
-        contextMenu.add(downloadItem);
-        contextMenu.addSeparator();
-        contextMenu.add(uploadItem);
-        contextMenu.add(uploadFolderItem);
-        contextMenu.addSeparator();
-        contextMenu.add(newFolderItem);
-        contextMenu.add(newFileItem);
-        contextMenu.addSeparator();
-        contextMenu.add(renameItem);
-        contextMenu.add(deleteItem);
-        contextMenu.addSeparator();
-        contextMenu.add(permissionItem);
-        contextMenu.addSeparator();
-        contextMenu.add(refreshItem);
-
-        downloadItem.addActionListener(e -> downloadSelected());
-        uploadItem.addActionListener(e -> uploadFiles());
-        uploadFolderItem.addActionListener(e -> uploadFolder());
-        newFolderItem.addActionListener(e -> createFolder());
-        newFileItem.addActionListener(e -> createFile());
-        renameItem.addActionListener(e -> renameSelected());
-        deleteItem.addActionListener(e -> deleteSelected());
-        permissionItem.addActionListener(e -> changePermissions());
-        refreshItem.addActionListener(e -> refresh());
     }
 
     public void refresh() {
@@ -329,11 +331,12 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void initLayout() {
-        // 顶部路径导航栏
-        JPanel topBar = new JPanel(new BorderLayout(6, 0));
+        // 顶部路径导航栏 (通栏条带设计：左侧返回按钮与右侧路径输入栏无缝衔接，由同色分割线竖向隔开)
+        JPanel topBar = new JPanel(new BorderLayout(0, 0));
         topBar.setBackground(ThemeUtils.getCardBackgroundColor());
         topBar.setOpaque(true);
-        topBar.setBorder(BorderFactory.createEmptyBorder(6, 8, 4, 8));
+        topBar.setPreferredSize(new Dimension(-1, 26));
+        topBar.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         topBar.add(backBtn, BorderLayout.WEST);
         topBar.add(pathField, BorderLayout.CENTER);
 
@@ -347,6 +350,23 @@ public class SftpBrowserWidget extends JPanel {
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
+
+        // 空白视口区域右键监听
+        scrollPane.getViewport().addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    showContextMenu(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    showContextMenu(e);
+                }
+            }
+        });
 
         add(topBar, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
@@ -401,13 +421,136 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void showContextMenu(MouseEvent e) {
-        int row = fileTable.rowAtPoint(e.getPoint());
-        if (row >= 0) {
-            fileTable.setRowSelectionInterval(row, row);
-        } else {
-            fileTable.getSelectionModel().clearSelection();
+        Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), fileTable);
+        int row = fileTable.rowAtPoint(p);
+        if (row >= 0 && row < fileTable.getRowCount()) {
+            if (!fileTable.isRowSelected(row)) {
+                fileTable.setRowSelectionInterval(row, row);
+            }
+            int modelRow = fileTable.convertRowIndexToModel(row);
+            if (modelRow >= 0 && modelRow < currentFileList.size()) {
+                SftpFileItem item = currentFileList.get(modelRow);
+                if (item.isDirectory()) {
+                    showFolderContextMenu(e, item);
+                } else {
+                    showFileContextMenu(e, item);
+                }
+                return;
+            }
         }
-        contextMenu.show(fileTable, e.getX(), e.getY());
+        fileTable.getSelectionModel().clearSelection();
+        showBlankAreaContextMenu(e);
+    }
+
+    /**
+     * 1. 文件夹右键弹出菜单
+     */
+    private void showFolderContextMenu(MouseEvent e, SftpFileItem item) {
+        JPopupMenu menu = new JPopupMenu();
+        String folderName = item.getFilename();
+        String targetDirPath = currentPath.endsWith("/") ? currentPath + folderName : currentPath + "/" + folderName;
+        boolean isSpecialDot = folderName.equals(".") || folderName.equals("..");
+
+        // 打开
+        menu.add(PopupMenuUtils.createMenuItem("打开", AppIcons.FOLDER, evt -> navigateTo(folderName)));
+
+        if (!isSpecialDot) {
+            // 下载
+            menu.add(PopupMenuUtils.createMenuItem("下载", AppIcons.DOWNLOAD, evt -> downloadSelected()));
+            menu.addSeparator();
+
+            // 上传到此目录
+            menu.add(PopupMenuUtils.createMenuItem("上传文件到此目录", AppIcons.UPLOAD, evt -> uploadFilesTo(targetDirPath)));
+            menu.add(PopupMenuUtils.createMenuItem("上传文件夹到此目录", AppIcons.FOLDER, evt -> uploadFolderTo(targetDirPath)));
+            menu.addSeparator();
+
+            // 在此新建
+            menu.add(PopupMenuUtils.createMenuItem("在此新建文件夹", AppIcons.FOLDER, evt -> createFolderIn(targetDirPath)));
+            menu.add(PopupMenuUtils.createMenuItem("在此新建文件", AppIcons.FILE, evt -> createFileIn(targetDirPath)));
+        }
+
+        menu.addSeparator();
+
+        // 复制路径与名称
+        menu.add(PopupMenuUtils.createMenuItem("复制路径", AppIcons.CASE, evt -> copyToClipboard(targetDirPath, "已复制路径: " + targetDirPath)));
+
+        if (!isSpecialDot) {
+            menu.add(PopupMenuUtils.createMenuItem("复制名称", AppIcons.EDIT, evt -> copyToClipboard(folderName, "已复制名称: " + folderName)));
+            menu.addSeparator();
+
+            // 重命名与删除
+            menu.add(PopupMenuUtils.createMenuItem("重命名", AppIcons.EDIT, evt -> renameSelected()));
+            menu.add(PopupMenuUtils.createMenuItem("删除", AppIcons.MINUS, evt -> deleteSelected()));
+            menu.addSeparator();
+
+            // 权限
+            menu.add(PopupMenuUtils.createMenuItem("权限", AppIcons.KEY, evt -> changePermissions()));
+        }
+
+        menu.addSeparator();
+
+        // 刷新
+        menu.add(PopupMenuUtils.createMenuItem("刷新", AppIcons.REFRESH, evt -> refresh()));
+
+        menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /**
+     * 2. 普通文件右键弹出菜单
+     */
+    private void showFileContextMenu(MouseEvent e, SftpFileItem item) {
+        JPopupMenu menu = new JPopupMenu();
+        String fileName = item.getFilename();
+        String targetFilePath = currentPath.endsWith("/") ? currentPath + fileName : currentPath + "/" + fileName;
+
+        // 下载
+        menu.add(PopupMenuUtils.createMenuItem("下载", AppIcons.DOWNLOAD, evt -> downloadSelected()));
+        menu.addSeparator();
+
+        // 复制路径与名称
+        menu.add(PopupMenuUtils.createMenuItem("复制路径", AppIcons.CASE, evt -> copyToClipboard(targetFilePath, "已复制路径: " + targetFilePath)));
+        menu.add(PopupMenuUtils.createMenuItem("复制名称", AppIcons.EDIT, evt -> copyToClipboard(fileName, "已复制文件名: " + fileName)));
+        menu.addSeparator();
+
+        // 重命名与删除
+        menu.add(PopupMenuUtils.createMenuItem("重命名", AppIcons.EDIT, evt -> renameSelected()));
+        menu.add(PopupMenuUtils.createMenuItem("删除", AppIcons.MINUS, evt -> deleteSelected()));
+        menu.addSeparator();
+
+        // 权限
+        menu.add(PopupMenuUtils.createMenuItem("权限", AppIcons.KEY, evt -> changePermissions()));
+        menu.addSeparator();
+
+        // 刷新
+        menu.add(PopupMenuUtils.createMenuItem("刷新", AppIcons.REFRESH, evt -> refresh()));
+
+        menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /**
+     * 3. 空白区域右键弹出菜单
+     */
+    private void showBlankAreaContextMenu(MouseEvent e) {
+        JPopupMenu menu = new JPopupMenu();
+
+        // 上传文件 / 上传文件夹
+        menu.add(PopupMenuUtils.createMenuItem("上传文件", AppIcons.UPLOAD, evt -> uploadFiles()));
+        menu.add(PopupMenuUtils.createMenuItem("上传文件夹", AppIcons.FOLDER, evt -> uploadFolder()));
+        menu.addSeparator();
+
+        // 新建文件夹 / 新建文件
+        menu.add(PopupMenuUtils.createMenuItem("新建文件夹", AppIcons.FOLDER, evt -> createFolder()));
+        menu.add(PopupMenuUtils.createMenuItem("新建文件", AppIcons.FILE, evt -> createFile()));
+        menu.addSeparator();
+
+        // 复制当前路径
+        menu.add(PopupMenuUtils.createMenuItem("复制当前路径", AppIcons.CASE, evt -> copyToClipboard(currentPath, "已复制当前路径: " + currentPath)));
+        menu.addSeparator();
+
+        // 刷新
+        menu.add(PopupMenuUtils.createMenuItem("刷新", AppIcons.REFRESH, evt -> refresh()));
+
+        menu.show(e.getComponent(), e.getX(), e.getY());
     }
 
     /**
@@ -419,15 +562,50 @@ public class SftpBrowserWidget extends JPanel {
             public void execute() throws Exception {
                 String resolvedPath = sftpService.canonicalPath(path).join();
                 List<SftpFileItem> files = sftpService.listDir(resolvedPath).join();
+
+                // 排序与过滤规则：
+                // 1. 过滤无意义的当前目录 "."；若在根目录下同时过滤 ".."
+                // 2. 文件夹优先排在普通文件前面
+                // 3. 同类型按名称首字母 (A-B-C) 不区分大小写升序排列
+                List<SftpFileItem> sortedFiles = new ArrayList<>();
+                for (SftpFileItem item : files) {
+                    String name = item.getFilename();
+                    if (".".equals(name)) {
+                        continue;
+                    }
+                    if ("..".equals(name) && "/".equals(resolvedPath)) {
+                        continue;
+                    }
+                    sortedFiles.add(item);
+                }
+
+                sortedFiles.sort((a, b) -> {
+                    // ".." 永远置顶排在最前
+                    if ("..".equals(a.getFilename())) return -1;
+                    if ("..".equals(b.getFilename())) return 1;
+
+                    // 文件夹优先于普通文件
+                    if (a.isDirectory() != b.isDirectory()) {
+                        return a.isDirectory() ? -1 : 1;
+                    }
+
+                    // 按名称不区分大小写字典序排序
+                    int cmp = a.getFilename().compareToIgnoreCase(b.getFilename());
+                    if (cmp != 0) {
+                        return cmp;
+                    }
+                    return a.getFilename().compareTo(b.getFilename());
+                });
+
                 SwingUtilities.invokeLater(() -> {
                     currentPath = resolvedPath;
                     pathField.setText(currentPath);
                     currentFileList.clear();
-                    currentFileList.addAll(files);
+                    currentFileList.addAll(sortedFiles);
                     tableModel.setRowCount(0);
                     int maxNameWidth = 200;
                     FontMetrics fm = fileTable.getFontMetrics(fileTable.getFont().deriveFont(12f));
-                    for (SftpFileItem item : files) {
+                    for (SftpFileItem item : sortedFiles) {
                         tableModel.addRow(new Object[]{
                                 item.getFilename(),
                                 item.isDirectory() ? "" : formatSize(item.getSize()),
@@ -503,30 +681,42 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void uploadFiles() {
+        uploadFilesTo(currentPath);
+    }
+
+    private void uploadFolder() {
+        uploadFolderTo(currentPath);
+    }
+
+    private void uploadFilesTo(String targetDirPath) {
         JFileChooser fc = new JFileChooser();
         fc.setMultiSelectionEnabled(true);
         fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File[] files = fc.getSelectedFiles();
-            uploadFiles(List.of(files));
+            uploadFiles(List.of(files), targetDirPath);
         }
     }
 
-    private void uploadFolder() {
+    private void uploadFolderTo(String targetDirPath) {
         JFileChooser fc = new JFileChooser();
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File dir = fc.getSelectedFile();
-            uploadFiles(List.of(dir));
+            uploadFiles(List.of(dir), targetDirPath);
         }
     }
 
     private void uploadFiles(List<File> files) {
+        uploadFiles(files, currentPath);
+    }
+
+    private void uploadFiles(List<File> files, String targetDirPath) {
         long totalSize = files.stream().mapToLong(File::length).sum();
         ProgressTask task = new ProgressTask("上传中...", totalSize) {
             @Override
             public void execute() throws Exception {
-                sftpService.uploadFiles(files, currentPath, this);
+                sftpService.uploadFiles(files, targetDirPath, this);
                 complete();
             }
         };
@@ -534,11 +724,15 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void createFolder() {
+        createFolderIn(currentPath);
+    }
+
+    private void createFolderIn(String targetDirPath) {
         String name = JOptionPane.showInputDialog(this, "文件夹名称:", "新建文件夹", JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
             CompletableFuture.runAsync(() -> {
                 try {
-                    sftpService.mkdir(currentPath + "/" + name.trim());
+                    sftpService.mkdir(targetDirPath + "/" + name.trim());
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
                         log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
@@ -552,11 +746,15 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void createFile() {
+        createFileIn(currentPath);
+    }
+
+    private void createFileIn(String targetDirPath) {
         String name = JOptionPane.showInputDialog(this, "文件名称:", "新建文件", JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
             CompletableFuture.runAsync(() -> {
                 try {
-                    sftpService.writeTextFile(currentPath + "/" + name.trim(), "");
+                    sftpService.writeTextFile(targetDirPath + "/" + name.trim(), "");
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
                         log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
@@ -566,6 +764,13 @@ public class SftpBrowserWidget extends JPanel {
                             log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
                 }
             });
+        }
+    }
+
+    private void copyToClipboard(String text, String tip) {
+        if (text != null && !text.isEmpty()) {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            ToastUtils.showToast(this, tip);
         }
     }
 
@@ -629,26 +834,29 @@ public class SftpBrowserWidget extends JPanel {
         if (modelRow < 0 || modelRow >= currentFileList.size()) return;
         SftpFileItem item = currentFileList.get(modelRow);
         String name = item.getFilename();
-        String currentPerm = Integer.toOctalString(item.getPermissions());
-        String newPerm = JOptionPane.showInputDialog(this, "权限 (八进制):", currentPerm);
-        if (newPerm != null && !newPerm.trim().isEmpty()) {
-            try {
-                int perm = Integer.parseInt(newPerm.trim(), 8);
-                CompletableFuture.runAsync(() -> {
-                    try {
-                        sftpService.chmod(currentPath + "/" + name, perm, false, 0);
-                        SwingUtilities.invokeLater(() -> {
-                            loadDirectory(currentPath);
-                            log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
-                        });
-                    } catch (Exception e) {
-                        SwingUtilities.invokeLater(() ->
-                                log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + ": {}", e.getMessage()));
-                    }
-                });
-            } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this, "无效的权限格式，请使用八进制数（如 755）", "错误", JOptionPane.ERROR_MESSAGE);
-            }
+        int currentPerm = item.getPermissions();
+
+        FilePermissionDialog dialog = new FilePermissionDialog(
+                SwingUtilities.getWindowAncestor(this),
+                name,
+                currentPerm,
+                item.isDirectory()
+        );
+        dialog.setVisible(true);
+        FilePermissionDialog.PermissionResult result = dialog.getResult();
+        if (result != null) {
+            CompletableFuture.runAsync(() -> {
+                try {
+                    sftpService.chmod(currentPath + "/" + name, result.getPermissions(), result.isRecursive(), result.getTargetFlag());
+                    SwingUtilities.invokeLater(() -> {
+                        loadDirectory(currentPath);
+                        log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    });
+                } catch (Exception e) {
+                    SwingUtilities.invokeLater(() ->
+                            log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + ": {}", e.getMessage()));
+                }
+            });
         }
     }
 

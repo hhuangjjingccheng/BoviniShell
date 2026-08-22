@@ -72,6 +72,31 @@ public class ThemeUtils {
     }
 
     /**
+     * 获取工具栏/微型操作按钮在鼠标悬停 (Hover) 状态下的背景色 (与侧边栏工具图标 Hover 保持完全一致)。
+     */
+    public static Color getToolButtonHoverBackground() {
+        Color c = UIManager.getColor("Button.toolbar.hoverBackground");
+        if (c != null) return c;
+        return isDark() ? new Color(255, 255, 255, 20) : new Color(0, 0, 0, 15);
+    }
+
+    /**
+     * 获取工具栏/微型操作按钮在鼠标按下 (Pressed) 状态下的背景色。
+     */
+    public static Color getToolButtonPressedBackground() {
+        Color c = UIManager.getColor("Button.toolbar.pressedBackground");
+        if (c != null) return c;
+        return isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 25);
+    }
+
+    /**
+     * 获取深浅模式下的输入框与搜索栏底色。
+     */
+    public static Color getInputFieldBackground() {
+        return isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5);
+    }
+
+    /**
      * 计算当前生效的主题 ID。
      */
     public static String getEffectiveTheme() {
