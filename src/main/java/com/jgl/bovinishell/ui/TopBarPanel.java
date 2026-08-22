@@ -12,6 +12,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
+import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -433,9 +434,7 @@ public class TopBarPanel extends JPanel {
 
         JMenuItem aboutItem = new JMenuItem("关于 BoviniShell");
         aboutItem.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-        aboutItem.addActionListener(e -> JOptionPane.showMessageDialog(mainWindow,
-                "BoviniShell v1.0.0\nSSH 终端管理工具",
-                "关于", JOptionPane.INFORMATION_MESSAGE));
+        aboutItem.addActionListener(e -> AboutDialog.showDialog(mainWindow));
         menu.add(aboutItem);
 
         menu.addSeparator();

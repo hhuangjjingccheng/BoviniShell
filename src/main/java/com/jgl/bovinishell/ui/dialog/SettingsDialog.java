@@ -1,42 +1,107 @@
 package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.formdev.flatlaf.FlatDarkLaf;
-import com.formdev.flatlaf.FlatLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
-import com.jgl.bovinishell.utils.ComboBoxUtils;
+import com.jgl.bovinishell.ui.components.TitledSeparator;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.TitledBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeCellRenderer;
+import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreePath;
+import javax.swing.tree.TreeSelectionModel;
 import java.awt.*;
 import java.beans.Beans;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
 
 /**
- * 系统设置对话框 (SettingsDialog)
+ * 参考 IntelliJ IDEA 架构重构的现代化系统设置中心 (SettingsDialog)
  * <p>
- * 提供外观主题、多语言、以及“依赖本机 JRE”的 Java 运行环境路径 (JAVA_HOME) 配置与自动检测。
- * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ * 采用 Master-Detail 双栏架构：
+ * <ul>
+ *   <li>左侧：实时搜索过滤框 + 分类树形导航栏 (JTree)；</li>
+ *   <li>顶部：动态面包屑层级路径导航 (Breadcrumb Header)；</li>
+ *   <li>右侧：基于 CardLayout 的多分组卡片设置面板；</li>
+ *   <li>底部：恢复默认、取消、应用与确定操作栏。</li>
+ * </ul>
  */
 public class SettingsDialog extends JDialog {
     private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
 
+    private static final int DEFAULT_WIDTH = 860;
+    private static final int DEFAULT_HEIGHT = 580;
+    private static final int MIN_WIDTH = 760;
+    private static final int MIN_HEIGHT = 480;
+    private static final int SIDEBAR_WIDTH = 220;
+    private static final int FORM_HORIZONTAL_GAP = 12;
+    private static final int FORM_VERTICAL_GAP = 10;
+    private static final float TITLE_FONT_SIZE = 13.5f;
+    private static final float LABEL_FONT_SIZE = 12.5f;
+    private static final float DESC_FONT_SIZE = 11.5f;
+
+    // 卡片面板键名
+    private static final String CARD_APPEARANCE = "card_appearance";
+    private static final String CARD_SYSTEM = "card_system";
+    private static final String CARD_TERMINAL_DISPLAY = "card_terminal_display";
+    private static final String CARD_TERMINAL_CONN = "card_terminal_conn";
+    private static final String CARD_JAVA_ENV = "card_java_env";
+    private static final String CARD_SCRIPT_EDITOR = "card_script_editor";
+    private static final String CARD_ABOUT = "card_about";
+
+    // 左侧导航
+    private JTextField searchField;
+    private JTree navTree;
+    private DefaultMutableTreeNode rootNode;
+    private DefaultTreeModel treeModel;
+
+    // 顶部面包屑
+    private JLabel breadcrumbLabel;
+
+    // 右侧内容卡片容器
+    private JPanel cardsPanel;
+    private CardLayout cardLayout;
+
+    // 1. 外观面板组件
     private DropdownSelectButton<String> themeSelectBtn;
     private DropdownSelectButton<String> langSelectBtn;
+    private JCheckBox compactModeCheckBox;
+
+    // 2. 系统面板组件
+    private JCheckBox restoreSessionsCheckBox;
+    private JCheckBox confirmExitCheckBox;
+    private JLabel dataPathValueLabel;
+
+    // 3. 终端显示组件
+    private DropdownSelectButton<String> termFontSelectBtn;
+    private DropdownSelectButton<Integer> termFontSizeSelectBtn;
+    private DropdownSelectButton<String> cursorShapeSelectBtn;
+    private JCheckBox cursorBlinkCheckBox;
+
+    // 4. 终端连接组件
+    private JTextField defaultPortField;
+    private DropdownSelectButton<Integer> timeoutSelectBtn;
+    private DropdownSelectButton<Integer> keepAliveSelectBtn;
+
+    // 5. Java 环境组件
     private JTextField javaHomeField;
     private DropdownSelectButton<JavaEnvItem> detectedJavaSelectBtn;
     private JButton refreshBtn;
@@ -44,10 +109,65 @@ public class SettingsDialog extends JDialog {
     private JLabel javaStatusLabel;
     private JLabel jvmVersionLabel;
     private JLabel jvmPathLabel;
+
+    // 6. 脚本编辑器组件
+    private JCheckBox clearAfterSendCheckBox;
+    private JCheckBox appendCRCheckBox;
+
+    // 底部操作按钮
+    private JButton restoreDefaultsBtn;
     private JButton cancelBtn;
     private JButton applyBtn;
+    private JButton okBtn;
+
     private Window ownerWindow;
 
+    /**
+     * 节点数据模型
+     */
+    public static class NavNodeUserObject {
+        private final String title;
+        private final String parentCategory;
+        private final String cardKey;
+        private final String keywords;
+
+        public NavNodeUserObject(String title, String parentCategory, String cardKey, String keywords) {
+            this.title = title;
+            this.parentCategory = parentCategory;
+            this.cardKey = cardKey;
+            this.keywords = keywords != null ? keywords.toLowerCase() : "";
+        }
+
+        public String getTitle() {
+            return title;
+        }
+
+        public String getParentCategory() {
+            return parentCategory;
+        }
+
+        public String getCardKey() {
+            return cardKey;
+        }
+
+        public boolean matches(String query) {
+            if (query == null || query.isBlank()) {
+                return true;
+            }
+            String q = query.toLowerCase().trim();
+            return title.toLowerCase().contains(q) || keywords.contains(q)
+                    || (parentCategory != null && parentCategory.toLowerCase().contains(q));
+        }
+
+        @Override
+        public String toString() {
+            return title;
+        }
+    }
+
+    /**
+     * Java 环境条目封装
+     */
     public static class JavaEnvItem {
         private final String title;
         private final JavaEnvUtils.JavaEnvInfo info;
@@ -72,9 +192,35 @@ public class SettingsDialog extends JDialog {
     }
 
     /**
-     * @wbp.parser.constructor
-     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器调用）
+     * 微调树形控件折叠/展开箭头垂直基准线的图标适配器
      */
+    private static class OffsetTreeIcon implements Icon {
+        private final Icon delegate;
+        private final int yOffset;
+
+        public OffsetTreeIcon(Icon delegate, int yOffset) {
+            this.delegate = delegate;
+            this.yOffset = yOffset;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            if (delegate != null) {
+                delegate.paintIcon(c, g, x, y + yOffset);
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return delegate != null ? delegate.getIconWidth() : 11;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return delegate != null ? delegate.getIconHeight() : 11;
+        }
+    }
+
     public SettingsDialog() {
         this(null);
     }
@@ -90,234 +236,761 @@ public class SettingsDialog extends JDialog {
     }
 
     /**
-     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     * 纯 UI 组件初始化（完全参考 IDEA New UI 左右 Master-Detail 架构）
      */
     private void initComponents() {
-        setSize(580, 480);
-        setMinimumSize(new Dimension(520, 420));
+        setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+        setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
-        JTabbedPane tabbedPane = new JTabbedPane();
-        tabbedPane.setBorder(new EmptyBorder(10, 10, 5, 10));
+        // 1. 左侧侧边栏面板 (搜索框 + 分类导航树)
+        JPanel leftSidebarPanel = new JPanel(new BorderLayout());
+        leftSidebarPanel.setPreferredSize(new Dimension(SIDEBAR_WIDTH, -1));
+        leftSidebarPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()));
+        leftSidebarPanel.setBackground(ThemeUtils.getInputFieldBackground());
 
-        // ==================== 选项卡 1: 常规偏好 ====================
-        JPanel generalPanel = new JPanel(new GridBagLayout());
-        generalPanel.setBorder(new EmptyBorder(16, 20, 16, 20));
+        // 搜索框容器
+        JPanel searchBox = new JPanel(new BorderLayout());
+        searchBox.setOpaque(false);
+        searchBox.setBorder(new EmptyBorder(12, 12, 8, 12));
 
-        // 外观主题
-        GridBagConstraints gbc_lblTheme = new GridBagConstraints();
-        gbc_lblTheme.insets = new Insets(8, 8, 8, 8);
-        gbc_lblTheme.fill = GridBagConstraints.HORIZONTAL;
-        gbc_lblTheme.gridx = 0;
-        gbc_lblTheme.gridy = 0;
-        gbc_lblTheme.weightx = 0;
-        generalPanel.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME)), gbc_lblTheme);
+        searchField = new JTextField();
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "搜索设置...");
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
+        searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        searchBox.add(searchField, BorderLayout.CENTER);
+        leftSidebarPanel.add(searchBox, BorderLayout.NORTH);
 
-        GridBagConstraints gbc_themeComboBox = new GridBagConstraints();
-        gbc_themeComboBox.insets = new Insets(8, 8, 8, 8);
-        gbc_themeComboBox.fill = GridBagConstraints.HORIZONTAL;
-        gbc_themeComboBox.gridx = 1;
-        gbc_themeComboBox.gridy = 0;
-        gbc_themeComboBox.weightx = 1.0;
-        themeSelectBtn = new DropdownSelectButton<>(new String[]{
-                I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME_DARK),
-                I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME_LIGHT)
-        });
+        // 微调树形节点折叠展开箭头图标垂直偏移，使箭头与汉字标题在 28px 行高中实现完美的视觉基准线对齐
+        Icon origCollapsed = UIManager.getIcon("Tree.collapsedIcon");
+        Icon origExpanded = UIManager.getIcon("Tree.expandedIcon");
+        if (origCollapsed != null && !(origCollapsed instanceof OffsetTreeIcon)) {
+            UIManager.put("Tree.collapsedIcon", new OffsetTreeIcon(origCollapsed, -1));
+        }
+        if (origExpanded != null && !(origExpanded instanceof OffsetTreeIcon)) {
+            UIManager.put("Tree.expandedIcon", new OffsetTreeIcon(origExpanded, -1));
+        }
+
+        // 导航树
+        rootNode = new DefaultMutableTreeNode("Root");
+        buildNavigationNodes(rootNode);
+        treeModel = new DefaultTreeModel(rootNode);
+
+        navTree = new JTree(treeModel);
+        navTree.setRootVisible(false);
+        navTree.setShowsRootHandles(true);
+        navTree.setRowHeight(28);
+        navTree.setOpaque(false);
+        navTree.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        navTree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
+        navTree.putClientProperty(FlatClientProperties.STYLE, "selectionArc: 6;");
+
+        // 定制树形节点渲染器（向上补偿基线偏差，实现像素级垂直绝对居中）
+        DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
+        renderer.setLeafIcon(null);
+        renderer.setClosedIcon(null);
+        renderer.setOpenIcon(null);
+        renderer.setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
+        renderer.setTextNonSelectionColor(UIManager.getColor("Label.foreground"));
+        renderer.setTextSelectionColor(Color.WHITE);
+        renderer.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        renderer.setBorder(BorderFactory.createEmptyBorder(0, 0, 3, 0));
+        navTree.setCellRenderer(renderer);
+
+        // 展开全部节点
+        expandAllNodes(navTree);
+
+        JScrollPane treeScroll = new JScrollPane(navTree);
+        treeScroll.setOpaque(false);
+        treeScroll.getViewport().setOpaque(false);
+        ScrollBarUtils.applyIdeaScrollBar(treeScroll);
+        treeScroll.setBorder(null);
+
+        JPanel treeContainer = new JPanel(new BorderLayout());
+        treeContainer.setOpaque(false);
+        treeContainer.setBorder(new EmptyBorder(0, 12, 8, 12));
+        treeContainer.add(treeScroll, BorderLayout.CENTER);
+
+        leftSidebarPanel.add(treeContainer, BorderLayout.CENTER);
+
+        // 2. 右侧内容区 (顶部面包屑 + 卡片内容)
+        JPanel rightContentPanel = new JPanel(new BorderLayout());
+        rightContentPanel.setOpaque(false);
+
+        // 顶部面包屑栏
+        JPanel breadcrumbBar = new JPanel(new BorderLayout());
+        breadcrumbBar.setOpaque(false);
+        breadcrumbBar.setBorder(new EmptyBorder(12, 16, 8, 16));
+
+        breadcrumbLabel = new JLabel("外观与行为  ›  外观");
+        breadcrumbLabel.setFont(FontUtils.getUIFont(Font.BOLD, TITLE_FONT_SIZE));
+        breadcrumbLabel.setForeground(UIManager.getColor("Label.foreground"));
+        breadcrumbBar.add(breadcrumbLabel, BorderLayout.WEST);
+        rightContentPanel.add(breadcrumbBar, BorderLayout.NORTH);
+
+        // 卡片容器
+        cardLayout = new CardLayout();
+        cardsPanel = new JPanel(cardLayout);
+        cardsPanel.setOpaque(false);
+        cardsPanel.setBorder(new EmptyBorder(0, 16, 8, 16));
+
+        // 构造各个分类的独立设置子面板
+        cardsPanel.add(createScrollablePanel(createAppearancePanel()), CARD_APPEARANCE);
+        cardsPanel.add(createScrollablePanel(createSystemSettingsPanel()), CARD_SYSTEM);
+        cardsPanel.add(createScrollablePanel(createTerminalDisplayPanel()), CARD_TERMINAL_DISPLAY);
+        cardsPanel.add(createScrollablePanel(createTerminalConnectionPanel()), CARD_TERMINAL_CONN);
+        cardsPanel.add(createScrollablePanel(createJavaRuntimePanel()), CARD_JAVA_ENV);
+        cardsPanel.add(createScrollablePanel(createScriptEditorPanel()), CARD_SCRIPT_EDITOR);
+        cardsPanel.add(createScrollablePanel(createAboutPanel()), CARD_ABOUT);
+
+        rightContentPanel.add(cardsPanel, BorderLayout.CENTER);
+
+        // 3. 底部操作栏
+        JPanel bottomBar = new JPanel(new BorderLayout());
+        bottomBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(10, 16, 10, 16)
+        ));
+        bottomBar.setOpaque(false);
+
+        restoreDefaultsBtn = new JButton("恢复默认设置");
+        restoreDefaultsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        restoreDefaultsBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        restoreDefaultsBtn.setFocusable(false);
+        restoreDefaultsBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightBtns.setOpaque(false);
+
+        cancelBtn = new JButton("取消");
+        cancelBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        cancelBtn.setFocusable(false);
+
+        applyBtn = new JButton("应用");
+        applyBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        applyBtn.setFocusable(false);
+
+        okBtn = new JButton("确定");
+        okBtn.putClientProperty("JButton.buttonType", "default");
+        okBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+        okBtn.setFocusable(false);
+
+        rightBtns.add(cancelBtn);
+        rightBtns.add(applyBtn);
+        rightBtns.add(okBtn);
+
+        bottomBar.add(restoreDefaultsBtn, BorderLayout.WEST);
+        bottomBar.add(rightBtns, BorderLayout.EAST);
+
+        getContentPane().add(leftSidebarPanel, BorderLayout.WEST);
+        getContentPane().add(rightContentPanel, BorderLayout.CENTER);
+        getContentPane().add(bottomBar, BorderLayout.SOUTH);
+    }
+
+    /**
+     * 构建分类导航树节点
+     */
+    private void buildNavigationNodes(DefaultMutableTreeNode root) {
+        // 1. 外观与行为
+        DefaultMutableTreeNode appearanceCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject("外观与行为", null, CARD_APPEARANCE, "theme language appearance ui font 主题 语言 外观"));
+        appearanceCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject("外观", "外观与行为", CARD_APPEARANCE, "theme language dark light 主题 亮色 暗色 语言")));
+        appearanceCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject("系统与常规", "外观与行为", CARD_SYSTEM, "startup exit confirm restore 启动 退出 确认 活跃会话")));
+        root.add(appearanceCategory);
+
+        // 2. 终端与连接
+        DefaultMutableTreeNode terminalCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject("终端设置", null, CARD_TERMINAL_DISPLAY, "terminal font cursor ssh port timeout 终端 字体 光标 端口 超时"));
+        terminalCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject("显示与字体", "终端设置", CARD_TERMINAL_DISPLAY, "font size cursor blink 字体 字号 光标 闪烁")));
+        terminalCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject("连接与超时", "终端设置", CARD_TERMINAL_CONN, "port timeout keepalive 心跳 端口 超时 连接")));
+        root.add(terminalCategory);
+
+        // 3. Java 运行环境
+        DefaultMutableTreeNode envCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject("运行环境", null, CARD_JAVA_ENV, "java jvm jre jdk java_home runtime 运行环境"));
+        envCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject("Java 环境", "运行环境", CARD_JAVA_ENV, "java_home jdk jre version 路径 检测")));
+        root.add(envCategory);
+
+        // 4. 编辑器与脚本
+        DefaultMutableTreeNode editorCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject("编辑器与脚本", null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut 脚本 发送 回车 快捷键"));
+        editorCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject("脚本选项", "编辑器与脚本", CARD_SCRIPT_EDITOR, "script send cr clear 脚本 发送 换行")));
+        root.add(editorCategory);
+
+        // 5. 关于
+        DefaultMutableTreeNode aboutCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject("关于", null, CARD_ABOUT, "about version copyright author 关于 版本 版权"));
+        root.add(aboutCategory);
+    }
+
+    private JScrollPane createScrollablePanel(JPanel content) {
+        JScrollPane scroll = new JScrollPane(content);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        ScrollBarUtils.applyIdeaScrollBar(scroll);
+        return scroll;
+    }
+
+    private JPanel createFormWrapper(JPanel formContent) {
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.setOpaque(false);
+        wrapper.setBorder(new EmptyBorder(4, 8, 16, 8));
+        wrapper.add(formContent, BorderLayout.NORTH);
+        return wrapper;
+    }
+
+    /**
+     * 1. 外观面板 (AppearancePanel)
+     */
+    private JPanel createAppearancePanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. 主题与语言
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 12);
+        form.add(new TitledSeparator("主题与语言 (Theme & Language)"), gbc);
+
+        gbc.gridy = 1;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel("界面主题:"), gbc);
+
+        gbc.gridx = 1;
+        themeSelectBtn = new DropdownSelectButton<>(new String[]{"Dark (暗色模式)", "Light (明亮模式)"});
+        themeSelectBtn.setPreferredSize(new Dimension(300, 30));
         themeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        generalPanel.add(themeSelectBtn, gbc_themeComboBox);
+        form.add(themeSelectBtn, gbc);
 
-        // 显示语言
-        GridBagConstraints gbc_lblLang = new GridBagConstraints();
-        gbc_lblLang.insets = new Insets(8, 8, 8, 8);
-        gbc_lblLang.fill = GridBagConstraints.HORIZONTAL;
-        gbc_lblLang.gridx = 0;
-        gbc_lblLang.gridy = 1;
-        gbc_lblLang.weightx = 0;
-        generalPanel.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE)), gbc_lblLang);
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        form.add(createFormLabel("显示语言:"), gbc);
 
-        GridBagConstraints gbc_langComboBox = new GridBagConstraints();
-        gbc_langComboBox.insets = new Insets(8, 8, 8, 8);
-        gbc_langComboBox.fill = GridBagConstraints.HORIZONTAL;
-        gbc_langComboBox.gridx = 1;
-        gbc_langComboBox.gridy = 1;
-        gbc_langComboBox.weightx = 1.0;
-        langSelectBtn = new DropdownSelectButton<>(new String[]{
-                I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE_ZH),
-                I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE_EN)
-        });
+        gbc.gridx = 1;
+        langSelectBtn = new DropdownSelectButton<>(new String[]{"简体中文", "English"});
+        langSelectBtn.setPreferredSize(new Dimension(300, 30));
         langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        generalPanel.add(langSelectBtn, gbc_langComboBox);
+        form.add(langSelectBtn, gbc);
 
-        // 占位弹性空间
-        GridBagConstraints gbc_filler = new GridBagConstraints();
-        gbc_filler.insets = new Insets(8, 8, 8, 8);
-        gbc_filler.fill = GridBagConstraints.HORIZONTAL;
-        gbc_filler.gridx = 0;
-        gbc_filler.gridy = 2;
-        gbc_filler.gridwidth = 2;
-        gbc_filler.weighty = 1.0;
-        generalPanel.add(new JPanel(), gbc_filler);
+        // 2. 界面排版
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 12);
+        form.add(new TitledSeparator("界面排版 (UI Options)"), gbc);
 
-        tabbedPane.addTab(I18nUtils.getString(I18nKeys.SETTINGS_TAB_GENERAL), generalPanel);
+        gbc.gridy = 4;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        compactModeCheckBox = new JCheckBox("紧凑排版模式 (Compact Mode)");
+        compactModeCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        compactModeCheckBox.setOpaque(false);
+        form.add(compactModeCheckBox, gbc);
 
-        // ==================== 选项卡 2: Java 运行环境 ====================
-        JPanel javaPanel = new JPanel();
-        javaPanel.setLayout(new BoxLayout(javaPanel, BoxLayout.Y_AXIS));
-        javaPanel.setBorder(new EmptyBorder(14, 16, 14, 16));
+        gbc.gridy = 5;
+        gbc.insets = new Insets(0, 22, 6, 12);
+        form.add(createDescriptionLabel("缩小工具栏与侧边栏的边距，提升小屏幕或高分屏下的展示利用率。"), gbc);
 
-        // 1. 当前运行 JVM 卡片
-        JPanel currentJvmPanel = new JPanel(new GridBagLayout());
-        currentJvmPanel.setBorder(BorderFactory.createTitledBorder(
-                BorderFactory.createEtchedBorder(),
-                I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CURRENT_JVM),
-                TitledBorder.LEFT, TitledBorder.TOP
+        return createFormWrapper(form);
+    }
+
+    /**
+     * 2. 系统与常规面板 (SystemSettingsPanel)
+     */
+    private JPanel createSystemSettingsPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. 启动与退出
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 12);
+        form.add(new TitledSeparator("启动与退出 (Startup & Shutdown)"), gbc);
+
+        gbc.gridy = 1;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        restoreSessionsCheckBox = new JCheckBox("启动时自动恢复上次活跃会话");
+        restoreSessionsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        restoreSessionsCheckBox.setOpaque(false);
+        form.add(restoreSessionsCheckBox, gbc);
+
+        gbc.gridy = 2;
+        gbc.insets = new Insets(0, 22, 10, 12);
+        form.add(createDescriptionLabel("软件重新启动时，自动尝试重新连接上次退出前仍处于连接状态的所有 SSH 会话。"), gbc);
+
+        gbc.gridy = 3;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        confirmExitCheckBox = new JCheckBox("退出应用时二次确认");
+        confirmExitCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        confirmExitCheckBox.setOpaque(false);
+        form.add(confirmExitCheckBox, gbc);
+
+        gbc.gridy = 4;
+        gbc.insets = new Insets(0, 22, 12, 12);
+        form.add(createDescriptionLabel("当存在正在连接的 SSH 会话时，点击关闭窗口弹出确认对话框，防止误关闭连接。"), gbc);
+
+        // 2. 数据与工作区
+        gbc.gridy = 5;
+        gbc.insets = new Insets(18, 0, 8, 12);
+        form.add(new TitledSeparator("数据与工作区 (Data & Storage)"), gbc);
+
+        gbc.gridy = 6;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        JPanel pathRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        pathRow.setOpaque(false);
+        JLabel pLbl = new JLabel("工作区配置路径:");
+        pLbl.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        String userHome = System.getProperty("user.home", "");
+        File configDir = new File(userHome, ".bovinishell");
+        dataPathValueLabel = new JLabel(configDir.getAbsolutePath());
+        dataPathValueLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
+        dataPathValueLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        pathRow.add(pLbl);
+        pathRow.add(dataPathValueLabel);
+        form.add(pathRow, gbc);
+
+        gbc.gridy = 7;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        form.add(createDescriptionLabel("包含所有会话清单、已导入私钥、自定义命令分类与全局用户偏好配置。"), gbc);
+
+        return createFormWrapper(form);
+    }
+
+    /**
+     * 3. 终端显示与字体面板 (TerminalDisplayPanel)
+     */
+    private JPanel createTerminalDisplayPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. 终端字体
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 12);
+        form.add(new TitledSeparator("终端字体 (Terminal Font)"), gbc);
+
+        gbc.gridy = 1;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel("等宽字体:"), gbc);
+
+        gbc.gridx = 1;
+        termFontSelectBtn = new DropdownSelectButton<>(new String[]{
+                "JetBrainsMono Nerd Font Mono",
+                "Menlo",
+                "Monaco",
+                "Courier New",
+                "Consolas"
+        });
+        termFontSelectBtn.setPreferredSize(new Dimension(300, 30));
+        termFontSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(termFontSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        form.add(createFormLabel("字号大小:"), gbc);
+
+        gbc.gridx = 1;
+        termFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{12, 13, 14, 15, 16, 18, 20});
+        termFontSizeSelectBtn.setPreferredSize(new Dimension(140, 30));
+        termFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(termFontSizeSelectBtn, gbc);
+
+        // 2. 光标样式
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 12);
+        form.add(new TitledSeparator("光标样式 (Cursor Style)"), gbc);
+
+        gbc.gridy = 4;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel("光标形状:"), gbc);
+
+        gbc.gridx = 1;
+        cursorShapeSelectBtn = new DropdownSelectButton<>(new String[]{
+                "方块 (Block)",
+                "下划线 (Underline)",
+                "竖线 (Bar / I-Beam)"
+        });
+        cursorShapeSelectBtn.setPreferredSize(new Dimension(200, 30));
+        cursorShapeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(cursorShapeSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 5;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        cursorBlinkCheckBox = new JCheckBox("光标周期闪烁 (Cursor Blinking)");
+        cursorBlinkCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        cursorBlinkCheckBox.setOpaque(false);
+        form.add(cursorBlinkCheckBox, gbc);
+
+        gbc.gridy = 6;
+        gbc.insets = new Insets(0, 22, 6, 12);
+        form.add(createDescriptionLabel("在终端获得焦点时周期性平滑闪烁光标。"), gbc);
+
+        return createFormWrapper(form);
+    }
+
+    /**
+     * 4. 终端连接面板 (TerminalConnectionPanel)
+     */
+    private JPanel createTerminalConnectionPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. SSH 网络与心跳
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 12);
+        form.add(new TitledSeparator("SSH 网络与心跳 (SSH Connection & Keep-Alive)"), gbc);
+
+        gbc.gridy = 1;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel("默认端口:"), gbc);
+
+        gbc.gridx = 1;
+        defaultPortField = new JTextField("22");
+        defaultPortField.setPreferredSize(new Dimension(140, 30));
+        defaultPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        defaultPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        form.add(defaultPortField, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        form.add(createFormLabel("连接超时:"), gbc);
+
+        gbc.gridx = 1;
+        timeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60});
+        timeoutSelectBtn.setPreferredSize(new Dimension(200, 30));
+        timeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(timeoutSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        form.add(createFormLabel("心跳保活:"), gbc);
+
+        gbc.gridx = 1;
+        keepAliveSelectBtn = new DropdownSelectButton<>(new Integer[]{15, 30, 60, 120});
+        keepAliveSelectBtn.setPreferredSize(new Dimension(200, 30));
+        keepAliveSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(keepAliveSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 4;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createDescriptionLabel("向远端 SSH 服务器定期发送心跳探测包，防止路由器与防火墙切断长时间空闲的连接通道。"), gbc);
+
+        return createFormWrapper(form);
+    }
+
+    /**
+     * 5. Java 环境配置面板 (JavaRuntimePanel)
+     */
+    private JPanel createJavaRuntimePanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. 当前 JVM 状态
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 12);
+        form.add(new TitledSeparator("当前 JVM 状态 (Current Runtime)"), gbc);
+
+        gbc.gridy = 1;
+        JPanel jvmInfoCard = new JPanel(new GridLayout(2, 1, 2, 4));
+        jvmInfoCard.setOpaque(false);
+        jvmInfoCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                new EmptyBorder(8, 12, 8, 12)
         ));
 
-        GridBagConstraints gbc_jvmVersion = new GridBagConstraints();
-        gbc_jvmVersion.insets = new Insets(4, 8, 4, 8);
-        gbc_jvmVersion.anchor = GridBagConstraints.WEST;
-        gbc_jvmVersion.fill = GridBagConstraints.HORIZONTAL;
-        gbc_jvmVersion.gridx = 0;
-        gbc_jvmVersion.gridy = 0;
-        gbc_jvmVersion.weightx = 1.0;
-        jvmVersionLabel = new JLabel("Java Runtime Info");
-        currentJvmPanel.add(jvmVersionLabel, gbc_jvmVersion);
+        jvmVersionLabel = new JLabel("Java: " + System.getProperty("java.version")
+                + " (" + System.getProperty("java.vendor") + ", " + System.getProperty("os.arch") + ")");
+        jvmVersionLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
 
-        GridBagConstraints gbc_jvmPath = new GridBagConstraints();
-        gbc_jvmPath.insets = new Insets(4, 8, 4, 8);
-        gbc_jvmPath.anchor = GridBagConstraints.WEST;
-        gbc_jvmPath.fill = GridBagConstraints.HORIZONTAL;
-        gbc_jvmPath.gridx = 0;
-        gbc_jvmPath.gridy = 1;
-        gbc_jvmPath.weightx = 1.0;
-        jvmPathLabel = new JLabel("Java Path");
-        currentJvmPanel.add(jvmPathLabel, gbc_jvmPath);
+        jvmPathLabel = new JLabel("Home: " + System.getProperty("java.home"));
+        jvmPathLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
+        jvmPathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
-        javaPanel.add(currentJvmPanel);
-        javaPanel.add(Box.createVerticalStrut(10));
+        jvmInfoCard.add(jvmVersionLabel);
+        jvmInfoCard.add(jvmPathLabel);
+        form.add(jvmInfoCard, gbc);
 
-        // 2. 自定义 Java 路径配置卡片
-        JPanel customJavaCard = new JPanel(new GridBagLayout());
-        customJavaCard.setBorder(BorderFactory.createTitledBorder(
-                BorderFactory.createEtchedBorder(),
-                I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CUSTOM_HOME),
-                TitledBorder.LEFT, TitledBorder.TOP
-        ));
+        // 2. 自定义 Java 路径
+        gbc.gridy = 2;
+        gbc.insets = new Insets(18, 0, 8, 12);
+        form.add(new TitledSeparator("自定义 Java 路径 (JAVA_HOME)"), gbc);
 
-        // 快速选择已检测环境
-        GridBagConstraints gbc_lblQuickSelect = new GridBagConstraints();
-        gbc_lblQuickSelect.insets = new Insets(6, 8, 6, 8);
-        gbc_lblQuickSelect.fill = GridBagConstraints.HORIZONTAL;
-        gbc_lblQuickSelect.gridx = 0;
-        gbc_lblQuickSelect.gridy = 0;
-        gbc_lblQuickSelect.weightx = 0;
-        customJavaCard.add(new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT)), gbc_lblQuickSelect);
+        gbc.gridy = 3;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        JPanel customHomePanel = new JPanel(new BorderLayout(8, 0));
+        customHomePanel.setOpaque(false);
 
-        GridBagConstraints gbc_detectedJava = new GridBagConstraints();
-        gbc_detectedJava.insets = new Insets(6, 8, 6, 8);
-        gbc_detectedJava.fill = GridBagConstraints.HORIZONTAL;
-        gbc_detectedJava.gridx = 1;
-        gbc_detectedJava.gridy = 0;
-        gbc_detectedJava.weightx = 1.0;
+        javaHomeField = new JTextField();
+        javaHomeField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "留空则自动检测系统 Java 21+ 环境");
+        javaHomeField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        javaHomeField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f)); // 使用 UIFont 避免占位符中文乱码
+
+        browseBtn = new JButton("浏览...");
+        browseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        browseBtn.setPreferredSize(new Dimension(84, 30));
+        browseBtn.setFocusable(false);
+
+        customHomePanel.add(javaHomeField, BorderLayout.CENTER);
+        customHomePanel.add(browseBtn, BorderLayout.EAST);
+        form.add(customHomePanel, gbc);
+
+        // 3. 快速选择与自动检测
+        gbc.gridy = 4;
+        JPanel quickSelectPanel = new JPanel(new BorderLayout(8, 0));
+        quickSelectPanel.setOpaque(false);
+
         detectedJavaSelectBtn = new DropdownSelectButton<>(JavaEnvItem::getTitle);
         detectedJavaSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        customJavaCard.add(detectedJavaSelectBtn, gbc_detectedJava);
 
-        GridBagConstraints gbc_refreshBtn = new GridBagConstraints();
-        gbc_refreshBtn.insets = new Insets(6, 8, 6, 8);
-        gbc_refreshBtn.fill = GridBagConstraints.HORIZONTAL;
-        gbc_refreshBtn.gridx = 2;
-        gbc_refreshBtn.gridy = 0;
-        gbc_refreshBtn.weightx = 0;
-        refreshBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_AUTO_DETECT));
-        customJavaCard.add(refreshBtn, gbc_refreshBtn);
+        refreshBtn = new JButton("自动检测");
+        refreshBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        refreshBtn.setPreferredSize(new Dimension(84, 30));
+        refreshBtn.setFocusable(false);
 
-        // 路径输入与浏览
-        GridBagConstraints gbc_lblJavaHome = new GridBagConstraints();
-        gbc_lblJavaHome.insets = new Insets(6, 8, 6, 8);
-        gbc_lblJavaHome.fill = GridBagConstraints.HORIZONTAL;
-        gbc_lblJavaHome.gridx = 0;
-        gbc_lblJavaHome.gridy = 1;
-        gbc_lblJavaHome.weightx = 0;
-        customJavaCard.add(new JLabel("JAVA_HOME:"), gbc_lblJavaHome);
+        quickSelectPanel.add(detectedJavaSelectBtn, BorderLayout.CENTER);
+        quickSelectPanel.add(refreshBtn, BorderLayout.EAST);
+        form.add(quickSelectPanel, gbc);
 
-        GridBagConstraints gbc_javaHomeField = new GridBagConstraints();
-        gbc_javaHomeField.insets = new Insets(6, 8, 6, 8);
-        gbc_javaHomeField.fill = GridBagConstraints.HORIZONTAL;
-        gbc_javaHomeField.gridx = 1;
-        gbc_javaHomeField.gridy = 1;
-        gbc_javaHomeField.weightx = 1.0;
-        javaHomeField = new JTextField();
-        javaHomeField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
-                I18nUtils.getString(I18nKeys.SETTINGS_JAVA_PLACEHOLDER));
-        customJavaCard.add(javaHomeField, gbc_javaHomeField);
-
-        GridBagConstraints gbc_browseBtn = new GridBagConstraints();
-        gbc_browseBtn.insets = new Insets(6, 8, 6, 8);
-        gbc_browseBtn.fill = GridBagConstraints.HORIZONTAL;
-        gbc_browseBtn.gridx = 2;
-        gbc_browseBtn.gridy = 1;
-        gbc_browseBtn.weightx = 0;
-        browseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_BROWSE));
-        customJavaCard.add(browseBtn, gbc_browseBtn);
-
-        // 校验状态展示
-        GridBagConstraints gbc_javaStatus = new GridBagConstraints();
-        gbc_javaStatus.insets = new Insets(6, 8, 6, 8);
-        gbc_javaStatus.fill = GridBagConstraints.HORIZONTAL;
-        gbc_javaStatus.gridx = 0;
-        gbc_javaStatus.gridy = 2;
-        gbc_javaStatus.gridwidth = 3;
-        gbc_javaStatus.weightx = 1.0;
+        // 4. 实时校验状态
+        gbc.gridy = 5;
+        gbc.insets = new Insets(6, 0, 2, 12);
         javaStatusLabel = new JLabel();
-        javaStatusLabel.setFont(javaStatusLabel.getFont().deriveFont(12f));
-        customJavaCard.add(javaStatusLabel, gbc_javaStatus);
+        javaStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        form.add(javaStatusLabel, gbc);
 
-        javaPanel.add(customJavaCard);
-        javaPanel.add(Box.createVerticalStrut(10));
+        gbc.gridy = 6;
+        gbc.insets = new Insets(0, 0, 6, 12);
+        form.add(createDescriptionLabel("提示：更改 Java 运行环境后，请重新启动 BoviniShell 启动器以生效。"), gbc);
 
-        // 3. 提示卡片
-        JPanel hintsPanel = new JPanel();
-        hintsPanel.setLayout(new BoxLayout(hintsPanel, BoxLayout.Y_AXIS));
-        hintsPanel.setBorder(new EmptyBorder(4, 6, 4, 6));
+        return createFormWrapper(form);
+    }
 
-        JLabel hint1 = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_EMPTY_HINT));
-        hint1.setForeground(UIManager.getColor("Label.disabledForeground"));
-        JLabel hint2 = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_RESTART_HINT));
-        hint2.setForeground(UIManager.getColor("Label.disabledForeground"));
+    /**
+     * 6. 脚本编辑器选项面板 (ScriptEditorPanel)
+     */
+    private JPanel createScriptEditorPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
 
-        hintsPanel.add(hint1);
-        hintsPanel.add(Box.createVerticalStrut(4));
-        hintsPanel.add(hint2);
-        javaPanel.add(hintsPanel);
+        // 1. 发送与执行行为
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 12);
+        form.add(new TitledSeparator("脚本执行行为 (Script Execution)"), gbc);
 
-        tabbedPane.addTab(I18nUtils.getString(I18nKeys.SETTINGS_TAB_JAVA_ENV), javaPanel);
+        gbc.gridy = 1;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        clearAfterSendCheckBox = new JCheckBox("发送后清空编辑器 (Clear after send)");
+        clearAfterSendCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        clearAfterSendCheckBox.setOpaque(false);
+        form.add(clearAfterSendCheckBox, gbc);
 
-        getContentPane().add(tabbedPane, BorderLayout.CENTER);
+        gbc.gridy = 2;
+        gbc.insets = new Insets(0, 22, 10, 12);
+        form.add(createDescriptionLabel("点击发送或按快捷键执行后，自动清空脚本编辑区内容。"), gbc);
 
-        // ==================== 底部按钮栏 ====================
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
-        cancelBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_CANCEL));
-        applyBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_SAVE_APPLY));
-        applyBtn.setFont(applyBtn.getFont().deriveFont(Font.BOLD));
+        gbc.gridy = 3;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        appendCRCheckBox = new JCheckBox("末尾追加回车换行符 CR (Append Carriage Return)");
+        appendCRCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        appendCRCheckBox.setOpaque(false);
+        form.add(appendCRCheckBox, gbc);
 
-        buttonPanel.add(cancelBtn);
-        buttonPanel.add(applyBtn);
-        getContentPane().add(buttonPanel, BorderLayout.SOUTH);
+        gbc.gridy = 4;
+        gbc.insets = new Insets(0, 22, 12, 12);
+        form.add(createDescriptionLabel("发送命令时若末尾缺少换行符，自动补充回车符直接触发远端终端执行。"), gbc);
+
+        // 2. 默认快捷键
+        gbc.gridy = 5;
+        gbc.insets = new Insets(18, 0, 8, 12);
+        form.add(new TitledSeparator("默认快捷键 (Keyboard Shortcuts)"), gbc);
+
+        gbc.gridy = 6;
+        gbc.insets = new Insets(4, 4, 4, 12);
+        JPanel shortcutBox = new JPanel(new GridLayout(2, 1, 4, 6));
+        shortcutBox.setOpaque(false);
+
+        JLabel sc1 = new JLabel("• 发送命令至当前/全部会话:   Command / Ctrl + Return");
+        sc1.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        JLabel sc2 = new JLabel("• 快速保存当前脚本:           Command / Ctrl + S");
+        sc2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+
+        shortcutBox.add(sc1);
+        shortcutBox.add(sc2);
+        form.add(shortcutBox, gbc);
+
+        return createFormWrapper(form);
+    }
+
+    /**
+     * 7. 关于面板 (AboutPanel)
+     */
+    private JPanel createAboutPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+
+        // 1. 大标题 BoviniShell
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.insets = new Insets(10, 4, 6, 4);
+        JLabel appTitle = new JLabel("BoviniShell");
+        appTitle.setFont(FontUtils.getUIFont(Font.BOLD, 26f));
+        form.add(appTitle, gbc);
+
+        // 2. 版本号 Version: 1.0.0
+        gbc.gridy = 1;
+        gbc.insets = new Insets(2, 4, 4, 4);
+        JLabel versionLbl = new JLabel("Version: 1.0.0");
+        versionLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
+        form.add(versionLbl, gbc);
+
+        // 3. 版权信息 Copyright © 2026. All rights reserved.
+        gbc.gridy = 2;
+        gbc.insets = new Insets(2, 4, 16, 4);
+        JLabel copyrightLbl = new JLabel("Copyright © 2026. All rights reserved.");
+        copyrightLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
+        form.add(copyrightLbl, gbc);
+
+        // 4. 开源声明小标题 Third-Party Open Source Licenses:
+        gbc.gridy = 3;
+        gbc.insets = new Insets(4, 4, 8, 4);
+        JLabel licenseTitle = new JLabel("Third-Party Open Source Licenses:");
+        licenseTitle.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
+        form.add(licenseTitle, gbc);
+
+        // 5. 开源许可协议多行文本滚动框
+        gbc.gridy = 4;
+        gbc.insets = new Insets(0, 4, 8, 4);
+        JTextArea licenseArea = new JTextArea(AppConstants.THIRD_PARTY_LICENSES);
+        licenseArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
+        licenseArea.setEditable(false);
+        licenseArea.setOpaque(false);
+        licenseArea.setCaretPosition(0);
+        licenseArea.setLineWrap(true);
+        licenseArea.setWrapStyleWord(true);
+        licenseArea.setMargin(new Insets(10, 12, 10, 12));
+
+        JScrollPane licenseScroll = new JScrollPane(licenseArea);
+        licenseScroll.setPreferredSize(new Dimension(540, 240));
+        licenseScroll.setOpaque(false);
+        licenseScroll.getViewport().setOpaque(false);
+        licenseScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        licenseScroll.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0x35, 0x74, 0xF0), 1, true),
+                new EmptyBorder(2, 2, 2, 2)
+        ));
+        ScrollBarUtils.applyIdeaScrollBar(licenseScroll);
+        form.add(licenseScroll, gbc);
+
+        return createFormWrapper(form);
+    }
+
+    private JLabel createFormLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        return label;
+    }
+
+    private JLabel createDescriptionLabel(String text) {
+        JLabel label = new JLabel("  " + text);
+        label.setFont(FontUtils.getUIFont(Font.PLAIN, DESC_FONT_SIZE));
+        label.setForeground(UIManager.getColor("Label.disabledForeground"));
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return label;
+    }
+
+    private JLabel createBulletLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        return label;
+    }
+
+    private void expandAllNodes(JTree tree) {
+        for (int i = 0; i < tree.getRowCount(); i++) {
+            tree.expandRow(i);
+        }
     }
 
     /**
      * 运行时数据加载
      */
     private void initData() {
-        JavaEnvUtils.JavaEnvInfo currentJvm = JavaEnvUtils.getCurrentJvmInfo();
-        jvmVersionLabel.setText("<html><b>Java " + currentJvm.getVersion() + "</b> ("
-                + (currentJvm.getVendor().isBlank() ? "Unknown Vendor" : currentJvm.getVendor())
-                + ", " + currentJvm.getArch() + ")</html>");
-        jvmPathLabel.setText("<html><font color='gray'>" + currentJvm.getHomePath() + "</font></html>");
-
         AppConfig config = AppConfigManager.loadConfig();
+
+        // 1. 外观
         if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
             themeSelectBtn.setSelectedIndex(0);
         } else {
@@ -328,19 +1001,92 @@ public class SettingsDialog extends JDialog {
         } else {
             langSelectBtn.setSelectedIndex(0);
         }
+        compactModeCheckBox.setSelected(false);
 
+        // 2. 系统
+        restoreSessionsCheckBox.setSelected(config.isRestoreActiveSessions());
+        confirmExitCheckBox.setSelected(config.isConfirmExit());
+
+        // 3. 终端显示
+        termFontSizeSelectBtn.setSelectedItem(config.getTerminalFontSize());
+        if ("UNDERLINE".equalsIgnoreCase(config.getTerminalCursorShape())) {
+            cursorShapeSelectBtn.setSelectedIndex(1);
+        } else if ("VERTICAL_BAR".equalsIgnoreCase(config.getTerminalCursorShape())) {
+            cursorShapeSelectBtn.setSelectedIndex(2);
+        } else {
+            cursorShapeSelectBtn.setSelectedIndex(0);
+        }
+        cursorBlinkCheckBox.setSelected(config.isTerminalCursorBlink());
+
+        // 4. 终端连接
+        defaultPortField.setText("22");
+        timeoutSelectBtn.setSelectedItem(config.getSshTimeoutSeconds());
+        keepAliveSelectBtn.setSelectedItem(config.getSshKeepAliveInterval());
+
+        // 5. Java 环境
         javaHomeField.setText(config.getCustomJavaHome());
         updateJavaValidationStatus(config.getCustomJavaHome());
-
-        // 异步/后台加载检测到的 Java 环境
         loadDetectedJavaEnvironments(config.getCustomJavaHome());
+
+        // 6. 脚本编辑器
+        clearAfterSendCheckBox.setSelected(config.isClearAfterSend());
+        appendCRCheckBox.setSelected(config.isAppendCR());
+
+        // 默认选中第一项
+        selectFirstNode();
+    }
+
+    private void selectFirstNode() {
+        if (navTree.getRowCount() > 1) {
+            navTree.setSelectionRow(1);
+        } else if (navTree.getRowCount() > 0) {
+            navTree.setSelectionRow(0);
+        }
     }
 
     /**
      * 运行时事件绑定
      */
     private void initEvents() {
-        // 监听输入框变化实时验证
+        // 树选择事件
+        navTree.addTreeSelectionListener(e -> {
+            TreePath path = e.getPath();
+            if (path == null) return;
+            DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+            if (node == null || !(node.getUserObject() instanceof NavNodeUserObject userObj)) return;
+
+            // 更新顶部面包屑
+            if (userObj.getParentCategory() != null) {
+                breadcrumbLabel.setText(userObj.getParentCategory() + "  ›  " + userObj.getTitle());
+            } else {
+                breadcrumbLabel.setText(userObj.getTitle());
+            }
+
+            // 切换右侧卡片
+            if (userObj.getCardKey() != null) {
+                cardLayout.show(cardsPanel, userObj.getCardKey());
+            }
+        });
+
+        // 搜索框实时过滤
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                filterNavigationTree(searchField.getText());
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                filterNavigationTree(searchField.getText());
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                filterNavigationTree(searchField.getText());
+            }
+        });
+
+        // JAVA_HOME 实时校验
         javaHomeField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -383,7 +1129,7 @@ public class SettingsDialog extends JDialog {
         // 自动检测刷新按钮
         refreshBtn.addActionListener(e -> loadDetectedJavaEnvironments(javaHomeField.getText()));
 
-        // 下拉框选择事件
+        // Java 下拉框选择事件
         detectedJavaSelectBtn.addActionListener(e -> {
             JavaEnvItem selected = detectedJavaSelectBtn.getSelectedItem();
             if (selected != null && selected.getInfo() != null) {
@@ -391,17 +1137,69 @@ public class SettingsDialog extends JDialog {
             }
         });
 
+        // 恢复默认按钮
+        restoreDefaultsBtn.addActionListener(e -> restoreDefaults());
+
+        // 底部动作按钮
         cancelBtn.addActionListener(e -> dispose());
 
         applyBtn.addActionListener(e -> {
+            saveSettings();
+            ToastUtils.showToast(this, "设置已应用");
+        });
+
+        okBtn.addActionListener(e -> {
             saveSettings();
             dispose();
         });
     }
 
-    public static void showDialog(Window owner) {
-        SettingsDialog dialog = new SettingsDialog(owner);
-        dialog.setVisible(true);
+    /**
+     * 实时过滤导航树
+     */
+    private void filterNavigationTree(String query) {
+        rootNode.removeAllChildren();
+        DefaultMutableTreeNode fullRoot = new DefaultMutableTreeNode("Root");
+        buildNavigationNodes(fullRoot);
+
+        if (query == null || query.isBlank()) {
+            for (int i = 0; i < fullRoot.getChildCount(); i++) {
+                rootNode.add((DefaultMutableTreeNode) fullRoot.getChildAt(i));
+            }
+        } else {
+            for (int i = 0; i < fullRoot.getChildCount(); i++) {
+                DefaultMutableTreeNode catNode = (DefaultMutableTreeNode) fullRoot.getChildAt(i);
+                DefaultMutableTreeNode matchedCat = filterNode(catNode, query.trim());
+                if (matchedCat != null) {
+                    rootNode.add(matchedCat);
+                }
+            }
+        }
+        treeModel.reload();
+        expandAllNodes(navTree);
+        selectFirstNode();
+    }
+
+    private DefaultMutableTreeNode filterNode(DefaultMutableTreeNode node, String query) {
+        if (node.getUserObject() instanceof NavNodeUserObject obj) {
+            DefaultMutableTreeNode copy = new DefaultMutableTreeNode(obj);
+            boolean matchedSelf = obj.matches(query);
+            boolean hasMatchedChild = false;
+
+            for (int i = 0; i < node.getChildCount(); i++) {
+                DefaultMutableTreeNode child = (DefaultMutableTreeNode) node.getChildAt(i);
+                DefaultMutableTreeNode matchedChild = filterNode(child, query);
+                if (matchedChild != null) {
+                    copy.add(matchedChild);
+                    hasMatchedChild = true;
+                }
+            }
+
+            if (matchedSelf || hasMatchedChild) {
+                return copy;
+            }
+        }
+        return null;
     }
 
     private void loadDetectedJavaEnvironments(String currentSelection) {
@@ -447,23 +1245,84 @@ public class SettingsDialog extends JDialog {
         }
     }
 
+    private void restoreDefaults() {
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "是否确认恢复所有设置为系统默认值？",
+                "恢复默认设置",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        themeSelectBtn.setSelectedIndex(0);
+        langSelectBtn.setSelectedIndex(0);
+        compactModeCheckBox.setSelected(false);
+        restoreSessionsCheckBox.setSelected(true);
+        confirmExitCheckBox.setSelected(true);
+        termFontSizeSelectBtn.setSelectedItem(13);
+        cursorShapeSelectBtn.setSelectedIndex(0);
+        cursorBlinkCheckBox.setSelected(true);
+        timeoutSelectBtn.setSelectedItem(15);
+        keepAliveSelectBtn.setSelectedItem(30);
+        javaHomeField.setText("");
+        clearAfterSendCheckBox.setSelected(false);
+        appendCRCheckBox.setSelected(true);
+
+        ToastUtils.showToast(this, "已恢复为默认设置（请点击应用生效）");
+    }
+
     private void saveSettings() {
         AppConfig config = AppConfigManager.loadConfig();
+
+        // 外观
         boolean dark = themeSelectBtn.getSelectedIndex() == 0;
-        config.setTheme(dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT);
+        String oldTheme = config.getTheme();
+        String newTheme = dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+        config.setTheme(newTheme);
+
         boolean en = langSelectBtn.getSelectedIndex() == 1;
         config.setLanguage(en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN);
 
+        // 系统
+        config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
+        config.setConfirmExit(confirmExitCheckBox.isSelected());
+
+        // 终端
+        Integer fontSize = termFontSizeSelectBtn.getSelectedItem();
+        config.setTerminalFontSize(fontSize != null ? fontSize : 13);
+        int cursorIdx = cursorShapeSelectBtn.getSelectedIndex();
+        config.setTerminalCursorShape(cursorIdx == 1 ? "UNDERLINE" : (cursorIdx == 2 ? "VERTICAL_BAR" : "BLOCK"));
+        config.setTerminalCursorBlink(cursorBlinkCheckBox.isSelected());
+
+        // 连接
+        Integer timeout = timeoutSelectBtn.getSelectedItem();
+        config.setSshTimeoutSeconds(timeout != null ? timeout : 15);
+        Integer keepAlive = keepAliveSelectBtn.getSelectedItem();
+        config.setSshKeepAliveInterval(keepAlive != null ? keepAlive : 30);
+
+        // Java 路径
         String customJava = javaHomeField.getText().trim();
         config.setCustomJavaHome(customJava);
 
+        // 脚本
+        config.setClearAfterSend(clearAfterSendCheckBox.isSelected());
+        config.setAppendCR(appendCRCheckBox.isSelected());
+
         AppConfigManager.saveConfig(config);
 
-        // 应用全局主题切换与组件刷新
-        try {
-            ThemeUtils.switchThemeGlobal(dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT);
-        } catch (Exception ex) {
-            log.warn("主题切换失败", ex);
+        // 若主题发生变更，触发全局即时热重载
+        if (!newTheme.equalsIgnoreCase(oldTheme)) {
+            try {
+                ThemeUtils.switchThemeGlobal(newTheme);
+            } catch (Exception ex) {
+                log.error("Failed to switch theme globally", ex);
+            }
         }
+    }
+
+    public static void showDialog(Window owner) {
+        SettingsDialog dialog = new SettingsDialog(owner);
+        dialog.setVisible(true);
     }
 }

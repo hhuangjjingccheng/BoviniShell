@@ -48,6 +48,42 @@ public class AppConfig {
      * 命令编辑器的自定义分类和命令。
      */
     private List<CommandCategory> commandCategories = new ArrayList<>();
+    /**
+     * 终端字体大小。
+     */
+    private int terminalFontSize = 13;
+    /**
+     * 终端光标样式 (BLOCK, UNDERLINE, VERTICAL_BAR)。
+     */
+    private String terminalCursorShape = "BLOCK";
+    /**
+     * 终端光标是否闪烁。
+     */
+    private boolean terminalCursorBlink = true;
+    /**
+     * SSH 连接超时时间（秒）。
+     */
+    private int sshTimeoutSeconds = 15;
+    /**
+     * SSH 心跳保活周期（秒）。
+     */
+    private int sshKeepAliveInterval = 30;
+    /**
+     * 启动时是否自动恢复活跃会话。
+     */
+    private boolean restoreActiveSessions = true;
+    /**
+     * 退出时是否二次确认。
+     */
+    private boolean confirmExit = true;
+    /**
+     * 脚本发送后是否自动清空编辑器。
+     */
+    private boolean clearAfterSend = false;
+    /**
+     * 脚本末尾是否自动追加回车换行符。
+     */
+    private boolean appendCR = true;
 
     /**
      * 获取当前语言设置。
@@ -172,5 +208,77 @@ public class AppConfig {
      */
     public void setCustomJavaHome(String customJavaHome) {
         this.customJavaHome = customJavaHome != null ? customJavaHome : "";
+    }
+
+    public int getTerminalFontSize() {
+        return terminalFontSize > 0 ? terminalFontSize : 13;
+    }
+
+    public void setTerminalFontSize(int terminalFontSize) {
+        this.terminalFontSize = terminalFontSize > 0 ? terminalFontSize : 13;
+    }
+
+    public String getTerminalCursorShape() {
+        return terminalCursorShape != null ? terminalCursorShape : "BLOCK";
+    }
+
+    public void setTerminalCursorShape(String terminalCursorShape) {
+        this.terminalCursorShape = terminalCursorShape != null ? terminalCursorShape : "BLOCK";
+    }
+
+    public boolean isTerminalCursorBlink() {
+        return terminalCursorBlink;
+    }
+
+    public void setTerminalCursorBlink(boolean terminalCursorBlink) {
+        this.terminalCursorBlink = terminalCursorBlink;
+    }
+
+    public int getSshTimeoutSeconds() {
+        return sshTimeoutSeconds > 0 ? sshTimeoutSeconds : 15;
+    }
+
+    public void setSshTimeoutSeconds(int sshTimeoutSeconds) {
+        this.sshTimeoutSeconds = sshTimeoutSeconds > 0 ? sshTimeoutSeconds : 15;
+    }
+
+    public int getSshKeepAliveInterval() {
+        return sshKeepAliveInterval > 0 ? sshKeepAliveInterval : 30;
+    }
+
+    public void setSshKeepAliveInterval(int sshKeepAliveInterval) {
+        this.sshKeepAliveInterval = sshKeepAliveInterval > 0 ? sshKeepAliveInterval : 30;
+    }
+
+    public boolean isRestoreActiveSessions() {
+        return restoreActiveSessions;
+    }
+
+    public void setRestoreActiveSessions(boolean restoreActiveSessions) {
+        this.restoreActiveSessions = restoreActiveSessions;
+    }
+
+    public boolean isConfirmExit() {
+        return confirmExit;
+    }
+
+    public void setConfirmExit(boolean confirmExit) {
+        this.confirmExit = confirmExit;
+    }
+
+    public boolean isClearAfterSend() {
+        return clearAfterSend;
+    }
+
+    public void setClearAfterSend(boolean clearAfterSend) {
+        this.clearAfterSend = clearAfterSend;
+    }
+
+    public boolean isAppendCR() {
+        return appendCR;
+    }
+
+    public void setAppendCR(boolean appendCR) {
+        this.appendCR = appendCR;
     }
 }
