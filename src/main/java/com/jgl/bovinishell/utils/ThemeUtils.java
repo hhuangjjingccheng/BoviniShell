@@ -160,6 +160,40 @@ public class ThemeUtils {
         UIManager.put("TabbedPane.tabArc", compArc);
         UIManager.put("PopupMenu.arc", compArc);
 
+        Color hoverBg = getToolButtonHoverBackground();
+        Color cardBg = getCardBackgroundColor();
+        Color inputBg = getInputFieldBackground();
+        Color separatorColor = getHeaderSeparatorColor();
+        boolean dark = isDark();
+
+        // 统一 ComboBox 全局外观，对齐暗色卡片菜单标准，消除 macOS 蓝条高亮
+        UIManager.put("ComboBox.buttonStyle", "none");
+        UIManager.put("ComboBox.buttonBackground", new Color(0, 0, 0, 0));
+        UIManager.put("ComboBox.buttonArrowColor", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("ComboBox.buttonHoverArrowColor", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("ComboBox.buttonPressedArrowColor", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("ComboBox.background", dark ? inputBg : Color.WHITE);
+        UIManager.put("ComboBox.selectionBackground", hoverBg);
+        UIManager.put("ComboBox.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("ComboBox.popupBackground", cardBg);
+        UIManager.put("ComboBox.popupInsets", new Insets(4, 4, 4, 4));
+        UIManager.put("ComboBox.selectionArc", compArc);
+        UIManager.put("ComboBox.selectionInsets", new Insets(1, 4, 1, 4));
+        UIManager.put("ComboBox.padding", new Insets(3, 8, 3, 8));
+        UIManager.put("ComboBox.arc", compArc);
+
+        // 统一 PopupMenu / MenuItem 全局菜单标准，消除蓝色选中项，统一使用暗色悬浮圆角
+        UIManager.put("PopupMenu.background", cardBg);
+        UIManager.put("PopupMenu.borderColor", separatorColor);
+        UIManager.put("PopupMenu.borderCornerRadius", 8);
+        UIManager.put("PopupMenu.borderInsets", new Insets(4, 1, 4, 1));
+        UIManager.put("MenuItem.selectionBackground", hoverBg);
+        UIManager.put("MenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("CheckBoxMenuItem.selectionBackground", hoverBg);
+        UIManager.put("CheckBoxMenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("RadioButtonMenuItem.selectionBackground", hoverBg);
+        UIManager.put("RadioButtonMenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+
         // 全局注册 IDEA 规范的悬浮极简滚动条
         ScrollBarUtils.configureGlobalScrollBarDefaults();
 

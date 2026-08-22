@@ -8,8 +8,11 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.utils.ComboBoxUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,10 +35,10 @@ import java.util.List;
 public class SettingsDialog extends JDialog {
     private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
 
-    private JComboBox<String> themeComboBox;
-    private JComboBox<String> langComboBox;
+    private DropdownSelectButton<String> themeSelectBtn;
+    private DropdownSelectButton<String> langSelectBtn;
     private JTextField javaHomeField;
-    private JComboBox<JavaEnvItem> detectedJavaComboBox;
+    private DropdownSelectButton<JavaEnvItem> detectedJavaSelectBtn;
     private JButton refreshBtn;
     private JButton browseBtn;
     private JLabel javaStatusLabel;
@@ -52,6 +55,10 @@ public class SettingsDialog extends JDialog {
         public JavaEnvItem(String title, JavaEnvUtils.JavaEnvInfo info) {
             this.title = title;
             this.info = info;
+        }
+
+        public String getTitle() {
+            return title;
         }
 
         public JavaEnvUtils.JavaEnvInfo getInfo() {
@@ -113,11 +120,12 @@ public class SettingsDialog extends JDialog {
         gbc_themeComboBox.gridx = 1;
         gbc_themeComboBox.gridy = 0;
         gbc_themeComboBox.weightx = 1.0;
-        themeComboBox = new JComboBox<>(new String[]{
+        themeSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME_DARK),
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_THEME_LIGHT)
         });
-        generalPanel.add(themeComboBox, gbc_themeComboBox);
+        themeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        generalPanel.add(themeSelectBtn, gbc_themeComboBox);
 
         // 显示语言
         GridBagConstraints gbc_lblLang = new GridBagConstraints();
@@ -134,11 +142,12 @@ public class SettingsDialog extends JDialog {
         gbc_langComboBox.gridx = 1;
         gbc_langComboBox.gridy = 1;
         gbc_langComboBox.weightx = 1.0;
-        langComboBox = new JComboBox<>(new String[]{
+        langSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE_ZH),
                 I18nUtils.getString(I18nKeys.SETTINGS_GENERAL_LANGUAGE_EN)
         });
-        generalPanel.add(langComboBox, gbc_langComboBox);
+        langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        generalPanel.add(langSelectBtn, gbc_langComboBox);
 
         // 占位弹性空间
         GridBagConstraints gbc_filler = new GridBagConstraints();
@@ -211,8 +220,9 @@ public class SettingsDialog extends JDialog {
         gbc_detectedJava.gridx = 1;
         gbc_detectedJava.gridy = 0;
         gbc_detectedJava.weightx = 1.0;
-        detectedJavaComboBox = new JComboBox<>();
-        customJavaCard.add(detectedJavaComboBox, gbc_detectedJava);
+        detectedJavaSelectBtn = new DropdownSelectButton<>(JavaEnvItem::getTitle);
+        detectedJavaSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        customJavaCard.add(detectedJavaSelectBtn, gbc_detectedJava);
 
         GridBagConstraints gbc_refreshBtn = new GridBagConstraints();
         gbc_refreshBtn.insets = new Insets(6, 8, 6, 8);
@@ -309,14 +319,14 @@ public class SettingsDialog extends JDialog {
 
         AppConfig config = AppConfigManager.loadConfig();
         if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
-            themeComboBox.setSelectedIndex(0);
+            themeSelectBtn.setSelectedIndex(0);
         } else {
-            themeComboBox.setSelectedIndex(1);
+            themeSelectBtn.setSelectedIndex(1);
         }
         if (AppConstants.LANG_EN_US.equalsIgnoreCase(config.getLanguage())) {
-            langComboBox.setSelectedIndex(1);
+            langSelectBtn.setSelectedIndex(1);
         } else {
-            langComboBox.setSelectedIndex(0);
+            langSelectBtn.setSelectedIndex(0);
         }
 
         javaHomeField.setText(config.getCustomJavaHome());
@@ -374,8 +384,8 @@ public class SettingsDialog extends JDialog {
         refreshBtn.addActionListener(e -> loadDetectedJavaEnvironments(javaHomeField.getText()));
 
         // 下拉框选择事件
-        detectedJavaComboBox.addActionListener(e -> {
-            JavaEnvItem selected = (JavaEnvItem) detectedJavaComboBox.getSelectedItem();
+        detectedJavaSelectBtn.addActionListener(e -> {
+            JavaEnvItem selected = detectedJavaSelectBtn.getSelectedItem();
             if (selected != null && selected.getInfo() != null) {
                 javaHomeField.setText(selected.getInfo().getHomePath());
             }
@@ -395,26 +405,26 @@ public class SettingsDialog extends JDialog {
     }
 
     private void loadDetectedJavaEnvironments(String currentSelection) {
-        detectedJavaComboBox.removeAllItems();
-        detectedJavaComboBox.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT_PROMPT), null));
+        detectedJavaSelectBtn.removeAllItems();
+        detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT_PROMPT), null));
 
         SwingUtilities.invokeLater(() -> {
             List<JavaEnvUtils.JavaEnvInfo> envs = JavaEnvUtils.detectAllJavaEnvironments();
             if (envs.isEmpty()) {
-                detectedJavaComboBox.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_NOT_FOUND), null));
+                detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_NOT_FOUND), null));
                 return;
             }
             JavaEnvItem matchedItem = null;
             for (JavaEnvUtils.JavaEnvInfo env : envs) {
                 JavaEnvItem item = new JavaEnvItem(env.getDisplayText(), env);
-                detectedJavaComboBox.addItem(item);
+                detectedJavaSelectBtn.addItem(item);
                 if (currentSelection != null && !currentSelection.isBlank()
                         && env.getHomePath().equalsIgnoreCase(currentSelection.trim())) {
                     matchedItem = item;
                 }
             }
             if (matchedItem != null) {
-                detectedJavaComboBox.setSelectedItem(matchedItem);
+                detectedJavaSelectBtn.setSelectedItem(matchedItem);
             }
         });
     }
@@ -439,9 +449,9 @@ public class SettingsDialog extends JDialog {
 
     private void saveSettings() {
         AppConfig config = AppConfigManager.loadConfig();
-        boolean dark = themeComboBox.getSelectedIndex() == 0;
+        boolean dark = themeSelectBtn.getSelectedIndex() == 0;
         config.setTheme(dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT);
-        boolean en = langComboBox.getSelectedIndex() == 1;
+        boolean en = langSelectBtn.getSelectedIndex() == 1;
         config.setLanguage(en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN);
 
         String customJava = javaHomeField.getText().trim();
@@ -449,17 +459,9 @@ public class SettingsDialog extends JDialog {
 
         AppConfigManager.saveConfig(config);
 
-        // 应用 FlatLaf 主题切换
+        // 应用全局主题切换与组件刷新
         try {
-            if (dark) {
-                UIManager.setLookAndFeel(new FlatDarkLaf());
-            } else {
-                UIManager.setLookAndFeel(new FlatLightLaf());
-            }
-            if (ownerWindow != null) {
-                SwingUtilities.updateComponentTreeUI(ownerWindow);
-            }
-            SwingUtilities.updateComponentTreeUI(this);
+            ThemeUtils.switchThemeGlobal(dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT);
         } catch (Exception ex) {
             log.warn("主题切换失败", ex);
         }

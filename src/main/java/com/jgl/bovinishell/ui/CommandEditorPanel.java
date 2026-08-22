@@ -8,9 +8,11 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.ScriptItem;
+import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.WrapLayout;
+import com.jgl.bovinishell.utils.ComboBoxUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -69,7 +71,7 @@ public class CommandEditorPanel extends JPanel {
     private JButton formatBtn;
     private JButton optionsBtn;
     private JLabel sendToLabel;
-    private JComboBox<String> targetComboBox;
+    private DropdownSelectButton<String> targetSelectBtn;
     private JButton sendBtn;
 
     // 运行状态与配置数据
@@ -353,9 +355,8 @@ public class CommandEditorPanel extends JPanel {
         sendToLabel.setFont(sendToLabel.getFont().deriveFont(12f));
         sendToLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
-        targetComboBox = new JComboBox<>(new String[]{"当前会话", "全部会话"});
-        targetComboBox.setFocusable(false);
-        targetComboBox.setFont(targetComboBox.getFont().deriveFont(12f));
+        targetSelectBtn = new DropdownSelectButton<>(new String[]{"当前会话", "全部会话"});
+        targetSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.UP);
 
         sendBtn = new JButton("发送");
         sendBtn.putClientProperty("JButton.buttonType", "default");
@@ -364,7 +365,7 @@ public class CommandEditorPanel extends JPanel {
         sendBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         rightBtns.add(sendToLabel);
-        rightBtns.add(targetComboBox);
+        rightBtns.add(targetSelectBtn);
         rightBtns.add(sendBtn);
 
         bottomPanel.add(leftBtns, BorderLayout.WEST);
@@ -850,7 +851,7 @@ public class CommandEditorPanel extends JPanel {
                 code += "\r";
             }
         }
-        String targetStr = (String) targetComboBox.getSelectedItem();
+        String targetStr = targetSelectBtn.getSelectedItem();
         SendCommandEvent.Target target = "全部会话".equals(targetStr) ?
                 SendCommandEvent.Target.ALL_SESSIONS : SendCommandEvent.Target.CURRENT_SESSION;
         EventBusManager.post(new SendCommandEvent(code, target));

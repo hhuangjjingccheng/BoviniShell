@@ -12,7 +12,6 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -57,8 +56,6 @@ public class TopBarPanel extends JPanel {
     private JLabel projectAvatarLabel;
     private JLabel projectTitleLabel;
     private JButton keyManagerBtn;
-    private JButton settingsBtn;
-    private JButton notificationBtn;
     private JButton moreBtn;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
@@ -167,25 +164,10 @@ public class TopBarPanel extends JPanel {
         rightBox.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         keyManagerBtn = createToolbarButton(AppIcons.KEY, "密钥管理");
-        settingsBtn = createToolbarButton(AppIcons.SETTING, "设置");
-        notificationBtn = createToolbarButton(AppIcons.NOTICE_ACTIVE, "通知");
-
-        // IDEA 风格竖线分隔符
-        JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
-        sep.setPreferredSize(new Dimension(1, 16));
-        sep.setMaximumSize(new Dimension(1, 16));
-        sep.setAlignmentY(Component.CENTER_ALIGNMENT);
-
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, "更多");
 
         rightBox.add(keyManagerBtn);
-        rightBox.add(Box.createHorizontalStrut(2));
-        rightBox.add(settingsBtn);
-        rightBox.add(Box.createHorizontalStrut(2));
-        rightBox.add(notificationBtn);
-        rightBox.add(Box.createHorizontalStrut(6));
-        rightBox.add(sep);
-        rightBox.add(Box.createHorizontalStrut(6));
+        rightBox.add(Box.createHorizontalStrut(4));
         rightBox.add(moreBtn);
 
         add(leftBox, BorderLayout.WEST);
@@ -225,8 +207,6 @@ public class TopBarPanel extends JPanel {
         });
 
         keyManagerBtn.addActionListener(e -> KeyManagerDialog.showDialog(mainWindow));
-        settingsBtn.addActionListener(e -> SettingsDialog.showDialog(mainWindow));
-        notificationBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
 
         moreBtn.addActionListener(e -> {
             if (PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
@@ -445,6 +425,11 @@ public class TopBarPanel extends JPanel {
 
     private void showMorePopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem settingsItem = new JMenuItem("设置");
+        settingsItem.setIcon(AppIcons.SETTING.get(AppIcons.SIZE_SMALL));
+        settingsItem.addActionListener(e -> SettingsDialog.showDialog(mainWindow));
+        menu.add(settingsItem);
 
         JMenuItem aboutItem = new JMenuItem("关于 BoviniShell");
         aboutItem.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));

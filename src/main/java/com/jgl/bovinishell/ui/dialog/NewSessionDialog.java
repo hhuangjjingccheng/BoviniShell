@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
+import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -19,11 +20,11 @@ import java.util.List;
  */
 public class NewSessionDialog extends JDialog {
     private JTextField nameField;
-    private JComboBox<String> folderComboBox;
+    private DropdownSelectButton<String> folderSelectBtn;
     private JTextField hostField;
     private JTextField portField;
     private JTextField usernameField;
-    private JComboBox<String> authTypeComboBox;
+    private DropdownSelectButton<String> authTypeSelectBtn;
     private JPasswordField passwordField;
     private JTextField keyFilePathField;
     private JButton browseBtn;
@@ -91,8 +92,9 @@ public class NewSessionDialog extends JDialog {
         gbc_folderComboBox.weightx = 1.0;
         gbc_folderComboBox.gridx = 1;
         gbc_folderComboBox.gridy = 1;
-        folderComboBox = new JComboBox<>();
-        formPanel.add(folderComboBox, gbc_folderComboBox);
+        folderSelectBtn = new DropdownSelectButton<>();
+        folderSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        formPanel.add(folderSelectBtn, gbc_folderComboBox);
 
         // 3. 主机地址
         GridBagConstraints gbc_lblHost = new GridBagConstraints();
@@ -155,8 +157,9 @@ public class NewSessionDialog extends JDialog {
         gbc_authTypeComboBox.weightx = 1.0;
         gbc_authTypeComboBox.gridx = 1;
         gbc_authTypeComboBox.gridy = 5;
-        authTypeComboBox = new JComboBox<>(new String[]{"密码认证", "私钥文件"});
-        formPanel.add(authTypeComboBox, gbc_authTypeComboBox);
+        authTypeSelectBtn = new DropdownSelectButton<>(new String[]{"密码认证", "私钥文件"});
+        authTypeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        formPanel.add(authTypeSelectBtn, gbc_authTypeComboBox);
 
         // 7. 认证卡片布局
         authCardLayout = new CardLayout();
@@ -209,10 +212,10 @@ public class NewSessionDialog extends JDialog {
     private void initData(SessionConfig existingConfig, String defaultFolder) {
         AppConfig config = AppConfigManager.loadConfig();
         for (String f : config.getFolders()) {
-            folderComboBox.addItem(f);
+            folderSelectBtn.addItem(f);
         }
         if (defaultFolder != null) {
-            folderComboBox.setSelectedItem(defaultFolder);
+            folderSelectBtn.setSelectedItem(defaultFolder);
         }
 
         saveBtn.setText(existingConfig == null ? "连接 & 保存" : "保存");
@@ -220,17 +223,17 @@ public class NewSessionDialog extends JDialog {
         if (existingConfig != null) {
             nameField.setText(existingConfig.getName());
             if (existingConfig.getFolderName() != null) {
-                folderComboBox.setSelectedItem(existingConfig.getFolderName());
+                folderSelectBtn.setSelectedItem(existingConfig.getFolderName());
             }
             hostField.setText(existingConfig.getHost());
             portField.setText(String.valueOf(existingConfig.getPort()));
             usernameField.setText(existingConfig.getUsername());
             if (existingConfig.getPrivateKeyPath() != null && !existingConfig.getPrivateKeyPath().isEmpty()) {
-                authTypeComboBox.setSelectedIndex(1);
+                authTypeSelectBtn.setSelectedIndex(1);
                 authCardLayout.show(authCardPanel, "Key");
                 keyFilePathField.setText(existingConfig.getPrivateKeyPath());
             } else {
-                authTypeComboBox.setSelectedIndex(0);
+                authTypeSelectBtn.setSelectedIndex(0);
                 authCardLayout.show(authCardPanel, "Password");
                 passwordField.setText(existingConfig.getPassword());
             }
@@ -248,8 +251,8 @@ public class NewSessionDialog extends JDialog {
             }
         });
 
-        authTypeComboBox.addActionListener(e -> {
-            if (authTypeComboBox.getSelectedIndex() == 0) {
+        authTypeSelectBtn.addActionListener(e -> {
+            if (authTypeSelectBtn.getSelectedIndex() == 0) {
                 authCardLayout.show(authCardPanel, "Password");
             } else {
                 authCardLayout.show(authCardPanel, "Key");
@@ -293,8 +296,8 @@ public class NewSessionDialog extends JDialog {
         config.setHost(host);
         config.setPort(port);
         config.setUsername(usernameField.getText().trim());
-        config.setFolderName((String) folderComboBox.getSelectedItem());
-        if (authTypeComboBox.getSelectedIndex() == 0) {
+        config.setFolderName(folderSelectBtn.getSelectedItem());
+        if (authTypeSelectBtn.getSelectedIndex() == 0) {
             config.setPassword(new String(passwordField.getPassword()));
             config.setPrivateKeyPath(null);
         } else {

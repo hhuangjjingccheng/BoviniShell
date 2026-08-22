@@ -1,0 +1,193 @@
+package com.jgl.bovinishell.ui.components;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * 通用下拉选择按钮组件 (DropdownSelectButton)
+ * <p>
+ * 基于原生 JPopupMenu 与 JCheckBoxMenuItem 实现，具有与系统选项菜单完全一致的暗色卡片背景、
+ * 纤细矢量对勾、微圆角悬停高亮与像素级对称留白，彻底解决传统 JComboBox 弹窗底色割裂问题。
+ *
+ * @param <T> 数据条目类型
+ */
+public class DropdownSelectButton<T> extends JButton {
+
+    private static final int ARROW_SIZE = 11;
+    private static final int ICON_TEXT_GAP = 6;
+    private static final int POPUP_OFFSET_Y = 2;
+    private static final float BUTTON_FONT_SIZE = 12f;
+    private static final float MENU_FONT_SIZE = 12.5f;
+
+    /**
+     * 弹窗展开方向
+     */
+    public enum PopupDirection {
+        /**
+         * 向上展开（适合底栏）
+         */
+        UP,
+        /**
+         * 向下展开（适合表单与顶栏）
+         */
+        DOWN,
+        /**
+         * 根据屏幕剩余空间自动判断
+         */
+        AUTO
+    }
+
+    private final List<T> items = new ArrayList<>();
+    private final Function<T, String> textExtractor;
+    private final List<Consumer<T>> selectionListeners = new ArrayList<>();
+    private T selectedItem;
+    private PopupDirection popupDirection = PopupDirection.AUTO;
+
+    public DropdownSelectButton(Function<T, String> textExtractor) {
+        this.textExtractor = textExtractor != null ? textExtractor : (item -> item != null ? item.toString() : "");
+        setHorizontalTextPosition(SwingConstants.LEFT);
+        setIconTextGap(ICON_TEXT_GAP);
+        setIcon(AppIcons.ARROW.getRotated(90, ARROW_SIZE));
+        setFont(FontUtils.getUIFont(Font.PLAIN, BUTTON_FONT_SIZE));
+        setFocusable(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
+
+        addActionListener(e -> showDropdownMenu());
+    }
+
+    public DropdownSelectButton() {
+        this((Function<T, String>) null);
+    }
+
+    public DropdownSelectButton(T[] initialItems) {
+        this((Function<T, String>) null);
+        if (initialItems != null) {
+            for (T item : initialItems) {
+                addItem(item);
+            }
+        }
+    }
+
+    public void setPopupDirection(PopupDirection popupDirection) {
+        this.popupDirection = popupDirection != null ? popupDirection : PopupDirection.AUTO;
+    }
+
+    public void addItem(T item) {
+        items.add(item);
+        if (selectedItem == null) {
+            setSelectedItem(item);
+        }
+    }
+
+    public void removeItem(T item) {
+        items.remove(item);
+        if (selectedItem != null && selectedItem.equals(item)) {
+            setSelectedItem(items.isEmpty() ? null : items.get(0));
+        }
+    }
+
+    public void removeAllItems() {
+        items.clear();
+        setSelectedItem(null);
+    }
+
+    public int getItemCount() {
+        return items.size();
+    }
+
+    public T getItemAt(int index) {
+        if (index >= 0 && index < items.size()) {
+            return items.get(index);
+        }
+        return null;
+    }
+
+    public void setSelectedIndex(int index) {
+        if (index >= 0 && index < items.size()) {
+            setSelectedItem(items.get(index));
+        } else {
+            setSelectedItem(null);
+        }
+    }
+
+    public int getSelectedIndex() {
+        if (selectedItem == null) {
+            return -1;
+        }
+        return items.indexOf(selectedItem);
+    }
+
+    public void setSelectedItem(T item) {
+        this.selectedItem = item;
+        setText(item != null ? textExtractor.apply(item) : "");
+        for (Consumer<T> listener : selectionListeners) {
+            listener.accept(item);
+        }
+    }
+
+    public T getSelectedItem() {
+        return selectedItem;
+    }
+
+    public void addSelectionListener(Consumer<T> listener) {
+        if (listener != null) {
+            selectionListeners.add(listener);
+        }
+    }
+
+    private void showDropdownMenu() {
+        if (PopupMenuUtils.shouldBlockPopupReopen(this)) {
+            return;
+        }
+        JPopupMenu menu = new JPopupMenu();
+        for (T item : items) {
+            boolean isSelected = item != null && item.equals(selectedItem);
+            JCheckBoxMenuItem menuItem = new JCheckBoxMenuItem(textExtractor.apply(item), isSelected);
+            menuItem.setFont(FontUtils.getUIFont(Font.PLAIN, MENU_FONT_SIZE));
+            menuItem.addActionListener(e -> {
+                setSelectedItem(item);
+                fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "selectionChanged"));
+            });
+            menu.add(menuItem);
+        }
+
+        PopupMenuUtils.installToggleListener(menu, this);
+        int menuHeight = menu.getPreferredSize().height;
+        int y;
+        if (popupDirection == PopupDirection.UP) {
+            y = -menuHeight - POPUP_OFFSET_Y;
+        } else if (popupDirection == PopupDirection.DOWN) {
+            y = getHeight() + POPUP_OFFSET_Y;
+        } else {
+            Point screenLoc = getLocationOnScreenSafe();
+            Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
+            if (screenLoc.y + getHeight() + menuHeight > screenSize.height - 40) {
+                y = -menuHeight - POPUP_OFFSET_Y;
+            } else {
+                y = getHeight() + POPUP_OFFSET_Y;
+            }
+        }
+        menu.show(this, 0, y);
+    }
+
+    private Point getLocationOnScreenSafe() {
+        try {
+            if (isShowing()) {
+                return getLocationOnScreen();
+            }
+        } catch (Exception ignored) {
+        }
+        return new Point(0, 0);
+    }
+}
