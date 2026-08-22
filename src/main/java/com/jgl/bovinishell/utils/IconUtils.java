@@ -115,8 +115,20 @@ public final class IconUtils {
      * @return 旋转后的 Icon 实例
      */
     public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int width, int height) {
-        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + width + "x" + height + "_rot" + (int) angleDegrees;
-        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(getIcon(icon, width, height), angleDegrees));
+        int srcWidth = width;
+        int srcHeight = height;
+        if (icon == AppIcons.ARROW && Math.abs(angleDegrees % 180) == 90) {
+            // arrow.svg 原始 viewBox 比例为 12:24 (1:2)
+            // 旋转 90/270 度时严格保持 1:2 比例加载源 SVG，确保原始 90 度尖角开合角度绝不失真拉伸
+            if (width == height || width > height) {
+                srcHeight = width;
+                srcWidth = Math.max(1, width / 2);
+            }
+        }
+        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + srcWidth + "x" + srcHeight + "_rot" + (int) angleDegrees;
+        int finalSrcWidth = srcWidth;
+        int finalSrcHeight = srcHeight;
+        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(getIcon(icon, finalSrcWidth, finalSrcHeight), angleDegrees));
     }
 
     /**

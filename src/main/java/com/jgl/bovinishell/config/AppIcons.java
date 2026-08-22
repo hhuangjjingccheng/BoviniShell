@@ -20,7 +20,7 @@ public enum AppIcons {
     ARROW("arrow.svg"),
     COMPUTER("computer.svg"),
     COMPUTER_BOX("boxicons--computer.svg"),
-    EDIT("boxicons--edit.svg"),
+    EDIT("edit.svg"),
     CASE("case.svg"),
     CHEVRON_DOWN("chevron-down.svg"),
     CLOSE_ROUNDED("close-rounded.svg"),

@@ -45,7 +45,7 @@ public class CommandEditorPanel extends JPanel {
     private static final int DEFAULT_LEFT_WIDTH = 280;
     private static final int BADGE_HEIGHT = 26;
     private static final int ICON_SIZE = 14;
-    private static final int BTN_SIZE = 24;
+    private static final int BTN_SIZE = 22;
 
     private MainWindow mainWindow;
 
@@ -145,19 +145,19 @@ public class CommandEditorPanel extends JPanel {
             @Override
             public Dimension getPreferredSize() {
                 Dimension d = super.getPreferredSize();
-                return new Dimension(d.width, 22);
+                return new Dimension(d.width, 24);
             }
 
             @Override
             public Dimension getMaximumSize() {
                 Dimension d = super.getMaximumSize();
-                return new Dimension(d.width, 22);
+                return new Dimension(d.width, 24);
             }
 
             @Override
             public Dimension getMinimumSize() {
                 Dimension d = super.getMinimumSize();
-                return new Dimension(d.width, 22);
+                return new Dimension(d.width, 24);
             }
         };
         categoryBtn.setLayout(new BoxLayout(categoryBtn, BoxLayout.X_AXIS));
@@ -168,20 +168,20 @@ public class CommandEditorPanel extends JPanel {
         categoryBtn.setToolTipText("切换脚本分类");
         categoryBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        JLabel folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+        JLabel folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM));
         folderIconLabel.setOpaque(false);
 
         categoryTitleLabel = new JLabel(currentCategory);
         categoryTitleLabel.setFont(categoryTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
         categoryTitleLabel.setOpaque(false);
 
-        JLabel arrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 10, 10));
+        JLabel arrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 13));
         arrowLabel.setOpaque(false);
 
         categoryBtn.add(folderIconLabel);
-        categoryBtn.add(Box.createHorizontalStrut(5));
+        categoryBtn.add(Box.createHorizontalStrut(6));
         categoryBtn.add(categoryTitleLabel);
-        categoryBtn.add(Box.createHorizontalStrut(5));
+        categoryBtn.add(Box.createHorizontalStrut(6));
         categoryBtn.add(arrowLabel);
 
         JPanel leftActions = new JPanel(new GridBagLayout());
@@ -274,8 +274,19 @@ public class CommandEditorPanel extends JPanel {
         editorTitleLabel.setFont(editorTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(editorTitleLabel, BorderLayout.WEST);
 
+        JPanel rightActions = new JPanel(new GridBagLayout());
+        rightActions.setOpaque(false);
+
         foldBtn = createToolBarBtn(AppIcons.MINUS, "最小化/折叠");
-        headerPanel.add(foldBtn, BorderLayout.EAST);
+
+        GridBagConstraints gbcFold = new GridBagConstraints();
+        gbcFold.gridx = 0;
+        gbcFold.gridy = 0;
+        gbcFold.anchor = GridBagConstraints.CENTER;
+        gbcFold.insets = new Insets(0, 0, 0, 0); // 与右边框保持一致
+        rightActions.add(foldBtn, gbcFold);
+
+        headerPanel.add(rightActions, BorderLayout.EAST);
         card.add(headerPanel, BorderLayout.NORTH);
 
         // 2. 中间：代码编辑视口（无外边距，充满左右及顶部）
@@ -324,7 +335,7 @@ public class CommandEditorPanel extends JPanel {
         formatBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         optionsBtn = new JButton("选项");
-        optionsBtn.setIcon(AppIcons.ARROW.getRotated(90, 10, 10));
+        optionsBtn.setIcon(AppIcons.ARROW.getRotated(90, 12));
         optionsBtn.setHorizontalTextPosition(SwingConstants.LEFT);
         optionsBtn.setIconTextGap(4);
         optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -591,42 +602,33 @@ public class CommandEditorPanel extends JPanel {
      * 弹出分类切换菜单
      */
     private void showCategoryMenu() {
+        if (PopupMenuUtils.shouldBlockPopupReopen(categoryBtn)) {
+            return;
+        }
         JPopupMenu menu = new JPopupMenu();
         List<String> categories = ScriptManager.getCategories();
 
         for (String cat : categories) {
-            JMenuItem catItem = new JMenuItem(cat);
-            if (cat.equals(currentCategory)) {
-                catItem.setFont(catItem.getFont().deriveFont(Font.BOLD));
-                catItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
-            } else {
-                catItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
-            }
-            catItem.addActionListener(e -> {
+            boolean isCurrent = cat.equals(currentCategory);
+            AppIcons icon = isCurrent ? AppIcons.FLASH : AppIcons.FOLDER;
+            JMenuItem catItem = PopupMenuUtils.createMenuItem(cat, icon, e -> {
                 currentCategory = cat;
                 refreshCategories();
                 refreshScriptBadges();
             });
+            if (isCurrent) {
+                catItem.setFont(catItem.getFont().deriveFont(Font.BOLD));
+            }
             menu.add(catItem);
         }
 
         menu.addSeparator();
 
-        JMenuItem addCatItem = new JMenuItem("新建分类...");
-        addCatItem.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
-        addCatItem.addActionListener(e -> createNewCategoryDialog());
-        menu.add(addCatItem);
+        menu.add(PopupMenuUtils.createMenuItem("新建分类...", AppIcons.ADD_ROUNDED, e -> createNewCategoryDialog()));
 
         if (!ScriptManager.DEFAULT_CATEGORY.equals(currentCategory)) {
-            JMenuItem renameCatItem = new JMenuItem("重命名当前分类...");
-            renameCatItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
-            renameCatItem.addActionListener(e -> renameCurrentCategoryDialog());
-            menu.add(renameCatItem);
-
-            JMenuItem deleteCatItem = new JMenuItem("删除当前分类");
-            deleteCatItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
-            deleteCatItem.addActionListener(e -> deleteCurrentCategoryDialog());
-            menu.add(deleteCatItem);
+            menu.add(PopupMenuUtils.createMenuItem("重命名当前分类...", AppIcons.EDIT, e -> renameCurrentCategoryDialog()));
+            menu.add(PopupMenuUtils.createMenuItem("删除当前分类", AppIcons.MINUS, e -> deleteCurrentCategoryDialog()));
         }
 
         PopupMenuUtils.installToggleListener(menu, categoryBtn);
@@ -864,12 +866,13 @@ public class CommandEditorPanel extends JPanel {
         JButton btn = new JButton();
         btn.setIcon(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
         btn.setToolTipText(tooltip);
         btn.setFocusable(false);
         btn.setPreferredSize(new Dimension(BTN_SIZE, BTN_SIZE));
         btn.setMinimumSize(new Dimension(BTN_SIZE, BTN_SIZE));
         btn.setMaximumSize(new Dimension(BTN_SIZE, BTN_SIZE));
-        btn.setMargin(new Insets(2, 2, 2, 2));
+        btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
     }

@@ -145,7 +145,7 @@ public class TopBarPanel extends JPanel {
         projectTitleLabel.setFont(projectTitleLabel.getFont().deriveFont(Font.BOLD, 13f));
         projectTitleLabel.setOpaque(false);
 
-        JLabel projectArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 10, 10));
+        JLabel projectArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 14));
         projectArrowLabel.setOpaque(false);
 
         projectDropdownBtn.add(projectAvatarLabel);

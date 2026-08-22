@@ -43,6 +43,11 @@ public class ExplorerPanel extends RoundedCardPanel {
     private JScrollPane scrollPane;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
 
+    private int hoveredRow = -1;
+    private boolean isEditIconHovered = false;
+    private static final int EDIT_BTN_SIZE = 20;
+    private static final int EDIT_RIGHT_MARGIN = 8;
+
     /**
      * @wbp.parser.constructor
      * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
@@ -104,7 +109,13 @@ public class ExplorerPanel extends RoundedCardPanel {
         // 2. 树形控件初始化
         rootNode = new DefaultMutableTreeNode("Root");
         treeModel = new DefaultTreeModel(rootNode);
-        sessionTree = new JTree(treeModel);
+        sessionTree = new JTree(treeModel) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                paintHoverEditButton(g);
+            }
+        };
         sessionTree.setRootVisible(false);
         sessionTree.setShowsRootHandles(false);
         sessionTree.setRowHeight(28);
@@ -142,9 +153,65 @@ public class ExplorerPanel extends RoundedCardPanel {
     private void initEvents() {
         addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
 
-        sessionTree.addMouseListener(new MouseAdapter() {
+        MouseAdapter mouseHandler = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                int row = getTreeRowForLocation(e.getX(), e.getY());
+                boolean wasEditHovered = isEditIconHovered;
+                int oldHoveredRow = hoveredRow;
+
+                hoveredRow = row;
+                isEditIconHovered = isInsideEditButton(row, e.getX(), e.getY());
+
+                if (isEditIconHovered) {
+                    sessionTree.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                } else {
+                    sessionTree.setCursor(Cursor.getDefaultCursor());
+                }
+
+                if (oldHoveredRow != hoveredRow || wasEditHovered != isEditIconHovered) {
+                    sessionTree.repaint();
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (hoveredRow != -1 || isEditIconHovered) {
+                    hoveredRow = -1;
+                    isEditIconHovered = false;
+                    sessionTree.setCursor(Cursor.getDefaultCursor());
+                    sessionTree.repaint();
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+                int row = getTreeRowForLocation(e.getX(), e.getY());
+                if (row >= 0 && isInsideEditButton(row, e.getX(), e.getY())) {
+                    TreePath path = sessionTree.getPathForRow(row);
+                    if (path != null) {
+                        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+                        if (node.getUserObject() instanceof SessionConfig session) {
+                            EventBusManager.post(new EditSessionEvent(session));
+                            e.consume();
+                        }
+                    }
+                }
+            }
+
             @Override
             public void mouseClicked(MouseEvent e) {
+                if (e.isConsumed()) {
+                    return;
+                }
+                int row = getTreeRowForLocation(e.getX(), e.getY());
+                if (row >= 0 && isInsideEditButton(row, e.getX(), e.getY())) {
+                    e.consume();
+                    return;
+                }
                 TreePath path = sessionTree.getPathForLocation(e.getX(), e.getY());
                 if (path == null) return;
                 DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
@@ -160,7 +227,10 @@ public class ExplorerPanel extends RoundedCardPanel {
                     }
                 }
             }
-        });
+        };
+
+        sessionTree.addMouseListener(mouseHandler);
+        sessionTree.addMouseMotionListener(mouseHandler);
 
         EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
@@ -246,6 +316,75 @@ public class ExplorerPanel extends RoundedCardPanel {
         menu.show(invoker, x, y);
     }
 
+    private int getTreeRowForLocation(int x, int y) {
+        int row = sessionTree.getClosestRowForLocation(x, y);
+        if (row >= 0 && row < sessionTree.getRowCount()) {
+            Rectangle bounds = sessionTree.getRowBounds(row);
+            if (bounds != null && y >= bounds.y && y < bounds.y + bounds.height) {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    private boolean isInsideEditButton(int row, int x, int y) {
+        if (row < 0 || row >= sessionTree.getRowCount()) {
+            return false;
+        }
+        TreePath path = sessionTree.getPathForRow(row);
+        if (path == null) {
+            return false;
+        }
+        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+        if (!(node.getUserObject() instanceof SessionConfig)) {
+            return false;
+        }
+        Rectangle rowBounds = sessionTree.getRowBounds(row);
+        if (rowBounds == null) {
+            return false;
+        }
+        int btnX = sessionTree.getWidth() - EDIT_RIGHT_MARGIN - EDIT_BTN_SIZE;
+        int btnY = rowBounds.y + (rowBounds.height - EDIT_BTN_SIZE) / 2;
+        Rectangle btnRect = new Rectangle(btnX - 2, btnY - 2, EDIT_BTN_SIZE + 4, EDIT_BTN_SIZE + 4);
+        return btnRect.contains(x, y);
+    }
+
+    private void paintHoverEditButton(Graphics g) {
+        if (hoveredRow < 0 || hoveredRow >= sessionTree.getRowCount()) {
+            return;
+        }
+        TreePath path = sessionTree.getPathForRow(hoveredRow);
+        if (path == null) {
+            return;
+        }
+        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+        if (!(node.getUserObject() instanceof SessionConfig)) {
+            return;
+        }
+        Rectangle rowBounds = sessionTree.getRowBounds(hoveredRow);
+        if (rowBounds == null) {
+            return;
+        }
+
+        int btnX = sessionTree.getWidth() - EDIT_RIGHT_MARGIN - EDIT_BTN_SIZE;
+        int btnY = rowBounds.y + (rowBounds.height - EDIT_BTN_SIZE) / 2;
+
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (isEditIconHovered) {
+                g2.setColor(ThemeUtils.getToolButtonHoverBackground());
+                g2.fillRoundRect(btnX, btnY, EDIT_BTN_SIZE, EDIT_BTN_SIZE, 6, 6);
+            }
+            Icon editIcon = AppIcons.EDIT.get(AppIcons.SIZE_SMALL);
+            int iconX = btnX + (EDIT_BTN_SIZE - editIcon.getIconWidth()) / 2;
+            int iconY = btnY + (EDIT_BTN_SIZE - editIcon.getIconHeight()) / 2;
+            editIcon.paintIcon(sessionTree, g2, iconX, iconY);
+        } finally {
+            g2.dispose();
+        }
+    }
+
     private static class SessionTreeCellRenderer extends DefaultTreeCellRenderer {
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel,
@@ -255,7 +394,7 @@ public class ExplorerPanel extends RoundedCardPanel {
                 Object obj = node.getUserObject();
                 if (obj instanceof SessionConfig session) {
                     setText(getSessionDisplayName(session));
-                    setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+                    setIcon(AppIcons.UBUNTU.get(AppIcons.SIZE_SMALL));
                 } else if (obj instanceof String str) {
                     setText(str);
                     setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
