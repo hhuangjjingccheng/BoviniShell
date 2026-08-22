@@ -99,6 +99,16 @@ public final class FontUtils {
         return getTerminalFont(Font.BOLD, size);
     }
 
+    /**
+     * 获取全局 CJK 中文字体回退基准字体 (思源黑体)
+     */
+    public static Font getFallbackFont() {
+        if (!initialized) {
+            initGlobalFonts();
+        }
+        return uiFont;
+    }
+
     private static Font loadAndRegisterFont(GraphicsEnvironment ge, String resourcePath, String debugName) {
         try (InputStream is = FontUtils.class.getClassLoader().getResourceAsStream(resourcePath)) {
             if (is == null) {

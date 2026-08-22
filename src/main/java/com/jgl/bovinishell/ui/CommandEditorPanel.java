@@ -7,6 +7,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.ScriptItem;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.WrapLayout;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -250,6 +251,7 @@ public class CommandEditorPanel extends JPanel {
 
         // 2. 中间：代码编辑视口（无外边距，充满左右及顶部）
         commandTextArea = new JTextArea();
+        FallbackTextAreaUI.apply(commandTextArea);
         commandTextArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);

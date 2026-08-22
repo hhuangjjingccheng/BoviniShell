@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.LocalDataManager;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 
@@ -148,6 +149,7 @@ public class KeyManagerDialog extends JDialog {
         pubPanel.add(pubLbl, BorderLayout.NORTH);
 
         publicKeyArea = new JTextArea(4, 0);
+        FallbackTextAreaUI.apply(publicKeyArea);
         publicKeyArea.setBackground(BG_EDITOR);
         publicKeyArea.setForeground(FG_MUTED);
         publicKeyArea.setCaretColor(FG_BODY);

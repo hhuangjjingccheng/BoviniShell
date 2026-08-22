@@ -5,6 +5,7 @@ import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ExceptionCategory;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 
@@ -162,6 +163,7 @@ public class ExceptionDialog extends JDialog {
         detailsTitleLabel.setBorder(new EmptyBorder(0, 0, 8, 0));
 
         stackArea = new JTextArea();
+        FallbackTextAreaUI.apply(stackArea);
         stackArea.setEditable(false);
         stackArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
         stackArea.setBackground(UIManager.getColor("Panel.background"));
