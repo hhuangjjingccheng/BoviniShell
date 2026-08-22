@@ -121,12 +121,14 @@ public class ProjectTabBarPanel extends JPanel {
                 }
             }
             boolean isSel = folder.equals(currentFolder);
-            JPanel btn = new JPanel(new BorderLayout(5, 0)) {
+            final boolean[] hoverState = new boolean[]{false, false}; // [0]: isTabHovered, [1]: isCloseHovered
+
+            JPanel btn = new JPanel(new BorderLayout(6, 0)) {
                 @Override
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
-                        ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getComponentArc(), ThemeUtils.isDark(), isSel);
+                        ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getSmallArc(), ThemeUtils.isDark(), isSel, hoverState[0] || hoverState[1]);
                     } finally {
                         g2.dispose();
                     }
@@ -134,62 +136,128 @@ public class ProjectTabBarPanel extends JPanel {
                 }
             };
             btn.setOpaque(false);
-            btn.setBorder(new EmptyBorder(4, 8, 4, 12));
+            btn.setBorder(new EmptyBorder(3, 8, 3, 6));
             btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
             JLabel textLabel = new JLabel(title, SwingConstants.CENTER);
             if (isSel) {
-                textLabel.setFont(textLabel.getFont().deriveFont(Font.BOLD));
-                textLabel.setForeground(UIManager.getColor("Label.foreground"));
+                textLabel.setFont(textLabel.getFont().deriveFont(Font.BOLD, 12f));
+                textLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
             } else {
-                Color disabledColor = UIManager.getColor("Label.disabledForeground");
-                if (disabledColor == null) disabledColor = Color.GRAY;
-                textLabel.setForeground(disabledColor);
+                Color muted = ThemeUtils.isDark() ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E);
+                textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
+                textLabel.setForeground(muted);
             }
             btn.add(textLabel, BorderLayout.CENTER);
 
-            JButton closeBtn = new JButton();
-            closeBtn.setIcon(AppIcons.CLOSE_SMALL.get(AppIcons.SIZE_TINY));
-            closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-            closeBtn.setFocusable(false);
-            closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            closeBtn.setPreferredSize(new Dimension(14, 14));
-            closeBtn.setMargin(new Insets(0, 0, 0, 0));
-            closeBtn.setContentAreaFilled(false);
-            closeBtn.setBorderPainted(false);
-            closeBtn.setVisible(isSel);
-            closeBtn.addActionListener(e -> {
-                model.closeFolder(folder);
-                if (mainWindow != null && mainWindow.getTerminalAreaController() != null && mainWindow.getTerminalAreaController().getSessionManager() != null) {
-                    mainWindow.getTerminalAreaController().getSessionManager().closeFolderTerminals(folder);
-                }
-                if (folder.equals(currentFolder)) {
-                    String nextFolder = AppConstants.DEFAULT_FOLDER;
-                    if (!model.getOpenedFolders().isEmpty()) {
-                        nextFolder = model.getOpenedFolders().get(model.getOpenedFolders().size() - 1);
+            // 右侧关闭按钮（选中时直接显示 X，未选中时悬停标签显示；仅在鼠标放在 X 上时才呈现深色圆角阴影）
+            JLabel closeLabel = new JLabel(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE)) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    if (!isSel && !hoverState[0] && !hoverState[1]) {
+                        return; // 非选中且鼠标未悬停在标签上时不显示 X
                     }
-                    if (!model.getOpenedFolders().contains(nextFolder)) {
-                        model.openFolder(nextFolder);
+                    if (hoverState[1]) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        Color hoverBg = ThemeUtils.isDark()
+                                ? (isSel ? new Color(0x4E, 0x68, 0x9B, 200) : new Color(255, 255, 255, 36))
+                                : (isSel ? new Color(0xB5, 0xCB, 0xF5) : new Color(0, 0, 0, 24));
+                        g2.setColor(hoverBg);
+                        int size = Math.min(getWidth(), getHeight());
+                        int x = (getWidth() - size) / 2;
+                        int y = (getHeight() - size) / 2;
+                        g2.fillRoundRect(x, y, size, size, 4, 4);
+                        g2.dispose();
                     }
-                    EventBusManager.post(new FolderSwitchedEvent(nextFolder));
-                } else {
-                    refreshProjectTabs();
+                    super.paintComponent(g);
                 }
-            });
-            btn.add(closeBtn, BorderLayout.EAST);
+            };
+            closeLabel.setOpaque(false);
+            closeLabel.setPreferredSize(new Dimension(16, 16));
+            closeLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-            btn.addMouseListener(new MouseAdapter() {
+            closeLabel.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hoverState[1] = true;
+                    hoverState[0] = true;
+                    btn.repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hoverState[1] = false;
+                    Point p = SwingUtilities.convertPoint(closeLabel, e.getPoint(), btn);
+                    hoverState[0] = btn.contains(p);
+                    btn.repaint();
+                }
+
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (mainWindow != null) {
-                        mainWindow.switchFolder(folder);
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        closeProjectTab(folder, currentFolder);
                     }
                 }
             });
+            btn.add(closeLabel, BorderLayout.EAST);
+
+            MouseAdapter tabMouseAdapter = new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hoverState[0] = true;
+                    btn.repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    Point p = e.getPoint();
+                    Component src = (Component) e.getSource();
+                    if (src != btn) {
+                        p = SwingUtilities.convertPoint(src, p, btn);
+                    }
+                    if (!btn.contains(p)) {
+                        hoverState[0] = false;
+                    }
+                    btn.repaint();
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        if (mainWindow != null) {
+                            mainWindow.switchFolder(folder);
+                        }
+                    } else if (SwingUtilities.isMiddleMouseButton(e)) {
+                        closeProjectTab(folder, currentFolder);
+                    }
+                }
+            };
+            btn.addMouseListener(tabMouseAdapter);
+            textLabel.addMouseListener(tabMouseAdapter);
 
             add(btn);
         }
         revalidate();
         repaint();
+    }
+
+    private void closeProjectTab(String folder, String currentFolder) {
+        model.closeFolder(folder);
+        if (mainWindow != null && mainWindow.getTerminalAreaController() != null && mainWindow.getTerminalAreaController().getSessionManager() != null) {
+            mainWindow.getTerminalAreaController().getSessionManager().closeFolderTerminals(folder);
+        }
+        if (folder.equals(currentFolder)) {
+            String nextFolder = AppConstants.DEFAULT_FOLDER;
+            if (!model.getOpenedFolders().isEmpty()) {
+                nextFolder = model.getOpenedFolders().get(model.getOpenedFolders().size() - 1);
+            }
+            if (!model.getOpenedFolders().contains(nextFolder)) {
+                model.openFolder(nextFolder);
+            }
+            EventBusManager.post(new FolderSwitchedEvent(nextFolder));
+        } else {
+            refreshProjectTabs();
+        }
     }
 }

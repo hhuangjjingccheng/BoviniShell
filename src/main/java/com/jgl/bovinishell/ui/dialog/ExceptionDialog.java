@@ -1,6 +1,5 @@
 package com.jgl.bovinishell.ui.dialog;
 
-import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.ColorFunctions;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
@@ -94,9 +93,22 @@ public class ExceptionDialog extends JDialog {
         badgeRow.setOpaque(false);
         badgeRow.setBorder(new EmptyBorder(12, 0, 16, 0));
 
-        badgeWrapperPanel = new JPanel(new BorderLayout());
+        badgeWrapperPanel = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(getBackground());
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         badgeWrapperPanel.setOpaque(false);
-        badgeWrapperPanel.putClientProperty(FlatClientProperties.STYLE, "background: #EF4444; arc: 10;");
+        badgeWrapperPanel.setBackground(Color.decode("#EF4444"));
 
         badgeTextLabel = new JLabel("程序错误");
         badgeTextLabel.setFont(badgeTextLabel.getFont().deriveFont(Font.BOLD, 12f));
@@ -158,7 +170,6 @@ public class ExceptionDialog extends JDialog {
         JScrollPane scrollPane = new JScrollPane(stackArea);
         scrollPane.setPreferredSize(new Dimension(500, 200));
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
-        scrollPane.putClientProperty(FlatClientProperties.STYLE, "arc: 8;");
         Color borderColor = UIManager.getColor("Component.borderColor");
         if (borderColor == null) borderColor = Color.GRAY;
         scrollPane.setBorder(BorderFactory.createLineBorder(ColorFunctions.mix(borderColor, Color.decode("#404040"), 0.5f), 1, true));
@@ -202,7 +213,7 @@ public class ExceptionDialog extends JDialog {
         mainTitleLabel.setText(String.format("[%s] %s", category.getDisplayName(), category.getEnglishName()));
 
         badgeTextLabel.setText(category.getDisplayName());
-        badgeWrapperPanel.putClientProperty(FlatClientProperties.STYLE, "background: " + category.getBadgeColor() + "; arc: 10;");
+        badgeWrapperPanel.setBackground(Color.decode(category.getBadgeColor()));
 
         codeLabel.setText("CODE: " + code.getCode());
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");

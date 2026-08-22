@@ -115,14 +115,21 @@ public class TerminalTab {
             textLabel = new JLabel(title);
             textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
 
-            // 3. 右侧关闭按钮（带悬浮微圆角效果）
+            // 3. 右侧关闭按钮（选中时直接显示 X，未选中时悬停标签显示；仅在鼠标放在 X 上时才呈现深色圆角阴影）
             closeLabel = new JLabel(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE)) {
                 @Override
                 protected void paintComponent(Graphics g) {
+                    boolean isSel = isTabSelected();
+                    if (!isSel && !isHovered && !isCloseHovered) {
+                        return; // 非选中且鼠标未悬停在标签上时不显示 X
+                    }
                     if (isCloseHovered) {
                         Graphics2D g2 = (Graphics2D) g.create();
                         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 36) : new Color(0, 0, 0, 24));
+                        Color hoverBg = ThemeUtils.isDark()
+                                ? (isSel ? new Color(0x4E, 0x68, 0x9B, 200) : new Color(255, 255, 255, 36))
+                                : (isSel ? new Color(0xB5, 0xCB, 0xF5) : new Color(0, 0, 0, 24));
+                        g2.setColor(hoverBg);
                         int size = Math.min(getWidth(), getHeight());
                         int x = (getWidth() - size) / 2;
                         int y = (getHeight() - size) / 2;
@@ -140,13 +147,16 @@ public class TerminalTab {
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     isCloseHovered = true;
-                    closeLabel.repaint();
+                    isHovered = true;
+                    repaint();
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
                     isCloseHovered = false;
-                    closeLabel.repaint();
+                    Point p = SwingUtilities.convertPoint(closeLabel, e.getPoint(), TabComponentPanel.this);
+                    isHovered = contains(p);
+                    repaint();
                 }
 
                 @Override
@@ -171,7 +181,14 @@ public class TerminalTab {
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    isHovered = false;
+                    Point p = e.getPoint();
+                    Component src = (Component) e.getSource();
+                    if (src != TabComponentPanel.this) {
+                        p = SwingUtilities.convertPoint(src, p, TabComponentPanel.this);
+                    }
+                    if (!contains(p)) {
+                        isHovered = false;
+                    }
                     repaint();
                 }
 
