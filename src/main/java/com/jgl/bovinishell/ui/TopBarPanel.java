@@ -36,7 +36,7 @@ import java.util.List;
  */
 public class TopBarPanel extends JPanel {
     private static final int TOOLBAR_ICON_SIZE = 15;
-    private static final int TOOLBAR_BTN_SIZE = 26;
+    private static final int TOOLBAR_BTN_SIZE = 30;
     private static final int TRAFFIC_LIGHTS_WIDTH = 76;
     private static final int AVATAR_GAP_WIDTH = 14;
     private static final int COMPONENT_GAP = 4;
@@ -113,7 +113,25 @@ public class TopBarPanel extends JPanel {
         }
 
         // IDEA New UI ProjectWidget：一体化胶囊按钮（Avatar 图标 + 分类名 + 下拉箭头）
-        projectDropdownBtn = new JButton();
+        projectDropdownBtn = new JButton() {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                return new Dimension(d.width, TOOLBAR_BTN_SIZE);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension d = super.getMaximumSize();
+                return new Dimension(d.width, TOOLBAR_BTN_SIZE);
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                Dimension d = super.getMinimumSize();
+                return new Dimension(d.width, TOOLBAR_BTN_SIZE);
+            }
+        };
         projectDropdownBtn.setLayout(new BoxLayout(projectDropdownBtn, BoxLayout.X_AXIS));
         projectDropdownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         projectDropdownBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");

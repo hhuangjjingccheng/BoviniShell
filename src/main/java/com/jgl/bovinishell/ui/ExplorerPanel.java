@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -75,13 +76,29 @@ public class ExplorerPanel extends RoundedCardPanel {
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
+        JPanel rightActions = new JPanel(new GridBagLayout());
+        rightActions.setOpaque(false);
+
         addBtn = new JButton();
         addBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
         addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        addBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
         addBtn.setToolTipText("新建会话");
         addBtn.setFocusable(false);
-        addBtn.setPreferredSize(new Dimension(24, 24));
-        headerPanel.add(addBtn, BorderLayout.EAST);
+        addBtn.setPreferredSize(new Dimension(22, 22));
+        addBtn.setMinimumSize(new Dimension(22, 22));
+        addBtn.setMaximumSize(new Dimension(22, 22));
+        addBtn.setMargin(new Insets(0, 0, 0, 0));
+        addBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(0, 0, 0, 0); // 与左侧标题 8px 内边距对称
+        rightActions.add(addBtn, gbc);
+
+        headerPanel.add(rightActions, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
 
         // 2. 树形控件初始化

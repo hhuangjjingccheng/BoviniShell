@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.ScriptManager;
@@ -140,12 +141,32 @@ public class CommandEditorPanel extends JPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        categoryBtn = new JButton();
+        categoryBtn = new JButton() {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                return new Dimension(d.width, 22);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension d = super.getMaximumSize();
+                return new Dimension(d.width, 22);
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                Dimension d = super.getMinimumSize();
+                return new Dimension(d.width, 22);
+            }
+        };
         categoryBtn.setLayout(new BoxLayout(categoryBtn, BoxLayout.X_AXIS));
         categoryBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        categoryBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 1,6,1,6;");
         categoryBtn.setFocusable(false);
         categoryBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         categoryBtn.setToolTipText("切换脚本分类");
+        categoryBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         JLabel folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         folderIconLabel.setOpaque(false);
@@ -163,7 +184,15 @@ public class CommandEditorPanel extends JPanel {
         categoryBtn.add(Box.createHorizontalStrut(5));
         categoryBtn.add(arrowLabel);
 
-        headerPanel.add(categoryBtn, BorderLayout.WEST);
+        JPanel leftActions = new JPanel(new GridBagLayout());
+        leftActions.setOpaque(false);
+        GridBagConstraints gbcLeft = new GridBagConstraints();
+        gbcLeft.gridx = 0;
+        gbcLeft.gridy = 0;
+        gbcLeft.anchor = GridBagConstraints.CENTER;
+        leftActions.add(categoryBtn, gbcLeft);
+
+        headerPanel.add(leftActions, BorderLayout.WEST);
 
         JPanel rightActions = new JPanel(new GridBagLayout());
         rightActions.setOpaque(false);
