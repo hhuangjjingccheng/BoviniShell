@@ -223,6 +223,18 @@ public class ThemeUtils {
         UIManager.put("TabbedPane.inactiveUnderlineColor", new Color(0, 0, 0, 0));
         UIManager.put("TabbedPane.contentSeparatorHeight", 0);
         UIManager.put("TabbedPane.contentSeparatorColor", new Color(0, 0, 0, 0));
+
+        // 统一全应用 SplitPane 分割栏外观，彻底去除卡片间三个点的效果 (grip dots)，使用纯色极简风格
+        UIManager.put("SplitPane.style", "plain");
+        UIManager.put("SplitPane.gripDotCount", 0);
+        UIManager.put("SplitPane.gripDotSize", 0);
+        UIManager.put("SplitPane.gripDotGap", 0);
+        UIManager.put("SplitPaneDivider.style", "plain");
+        UIManager.put("SplitPaneDivider.gripDotCount", 0);
+        UIManager.put("SplitPaneDivider.gripDotSize", 0);
+        UIManager.put("SplitPaneDivider.gripDotGap", 0);
+        UIManager.put("SplitPaneDivider.gripColor", new Color(0, 0, 0, 0));
+        UIManager.put("SplitPaneDivider.draggingColor", new Color(0, 0, 0, 0));
     }
 
     /**

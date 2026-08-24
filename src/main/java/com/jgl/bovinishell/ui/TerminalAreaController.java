@@ -215,19 +215,35 @@ public class TerminalAreaController {
 
         historyBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_HISTORY));
         historyBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        historyBtn.putClientProperty("JComponent.focusWidth", 0);
+        historyBtn.putClientProperty("Component.focusWidth", 0);
+        historyBtn.setFocusable(false);
+        historyBtn.setFocusPainted(false);
         historyBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
 
         optionsBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_OPTIONS));
         optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        optionsBtn.putClientProperty("JComponent.focusWidth", 0);
+        optionsBtn.putClientProperty("Component.focusWidth", 0);
+        optionsBtn.setFocusable(false);
+        optionsBtn.setFocusPainted(false);
         optionsBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
 
         connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
         connectionStatusBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        connectionStatusBtn.putClientProperty("JComponent.focusWidth", 0);
+        connectionStatusBtn.putClientProperty("Component.focusWidth", 0);
+        connectionStatusBtn.setFocusable(false);
+        connectionStatusBtn.setFocusPainted(false);
         connectionStatusBtn.setToolTipText("SSH 未连接 (点击重新连接)");
         updateConnectionStatus();
 
         searchBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_MEDIUM));
         searchBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchBtn.putClientProperty("JComponent.focusWidth", 0);
+        searchBtn.putClientProperty("Component.focusWidth", 0);
+        searchBtn.setFocusable(false);
+        searchBtn.setFocusPainted(false);
         searchBtn.setToolTipText("搜索终端内容 (Ctrl+F)");
 
         // 搜索覆盖层组件
@@ -246,30 +262,39 @@ public class TerminalAreaController {
         searchMatchCaseBtn.setIcon(AppIcons.CASE.get(AppIcons.SIZE_TINY));
         searchMatchCaseBtn.setText("");
         searchMatchCaseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchMatchCaseBtn.putClientProperty("JComponent.focusWidth", 0);
+        searchMatchCaseBtn.putClientProperty("Component.focusWidth", 0);
         searchMatchCaseBtn.setToolTipText("区分大小写");
         searchMatchCaseBtn.setPreferredSize(new Dimension(24, 24));
         searchMatchCaseBtn.setMinimumSize(new Dimension(24, 24));
         searchMatchCaseBtn.setMaximumSize(new Dimension(24, 24));
         searchMatchCaseBtn.setMargin(new Insets(0, 0, 0, 0));
         searchMatchCaseBtn.setFocusable(false);
+        searchMatchCaseBtn.setFocusPainted(false);
 
         searchPrevBtn.setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_TINY));
         searchPrevBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchPrevBtn.putClientProperty("JComponent.focusWidth", 0);
+        searchPrevBtn.putClientProperty("Component.focusWidth", 0);
         searchPrevBtn.setToolTipText("下一个匹配项 (Enter)");
         searchPrevBtn.setPreferredSize(new Dimension(24, 24));
         searchPrevBtn.setMinimumSize(new Dimension(24, 24));
         searchPrevBtn.setMaximumSize(new Dimension(24, 24));
         searchPrevBtn.setMargin(new Insets(0, 0, 0, 0));
         searchPrevBtn.setFocusable(false);
+        searchPrevBtn.setFocusPainted(false);
 
         searchCloseBtn.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_TINY));
         searchCloseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchCloseBtn.putClientProperty("JComponent.focusWidth", 0);
+        searchCloseBtn.putClientProperty("Component.focusWidth", 0);
         searchCloseBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_CLOSE) + " (Esc)");
         searchCloseBtn.setPreferredSize(new Dimension(24, 24));
         searchCloseBtn.setMinimumSize(new Dimension(24, 24));
         searchCloseBtn.setMaximumSize(new Dimension(24, 24));
         searchCloseBtn.setMargin(new Insets(0, 0, 0, 0));
         searchCloseBtn.setFocusable(false);
+        searchCloseBtn.setFocusPainted(false);
 
         // 历史覆盖层
         historyOverlay.setVisible(false);

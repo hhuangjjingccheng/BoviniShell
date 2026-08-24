@@ -123,6 +123,9 @@ public class CommandEditorPanel extends JPanel {
         splitPane.setDividerSize(4);
         splitPane.setContinuousLayout(true);
         splitPane.setDividerLocation(DEFAULT_LEFT_WIDTH);
+        splitPane.putClientProperty("JSplitPane.style", "plain");
+        splitPane.putClientProperty("JSplitPane.gripDotCount", 0);
+        splitPane.putClientProperty("SplitPane.style", "plain");
 
         add(splitPane, BorderLayout.CENTER);
     }

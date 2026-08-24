@@ -159,6 +159,9 @@ public class MainWindow extends JFrame {
         mainSplit.setResizeWeight(0.0);
         mainSplit.setDividerLocation(AppConstants.DEFAULT_LEFT_PANEL_WIDTH);
         mainSplit.setOpaque(false);
+        mainSplit.putClientProperty("JSplitPane.style", "plain");
+        mainSplit.putClientProperty("JSplitPane.gripDotCount", 0);
+        mainSplit.putClientProperty("SplitPane.style", "plain");
 
         horizSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainSplit, rightAnchor);
         horizSplit.setDividerSize(4);
@@ -166,12 +169,18 @@ public class MainWindow extends JFrame {
         horizSplit.setResizeWeight(1.0);
         horizSplit.setDividerLocation(0.85);
         horizSplit.setOpaque(false);
+        horizSplit.putClientProperty("JSplitPane.style", "plain");
+        horizSplit.putClientProperty("JSplitPane.gripDotCount", 0);
+        horizSplit.putClientProperty("SplitPane.style", "plain");
 
         verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, horizSplit, bottomAnchor);
         verticalSplit.setDividerSize(4);
         verticalSplit.setContinuousLayout(true);
         verticalSplit.setResizeWeight(0.85);
         verticalSplit.setOpaque(false);
+        verticalSplit.putClientProperty("JSplitPane.style", "plain");
+        verticalSplit.putClientProperty("JSplitPane.gripDotCount", 0);
+        verticalSplit.putClientProperty("SplitPane.style", "plain");
 
         centerWrapper = new JPanel(new BorderLayout());
         centerWrapper.setOpaque(false);
