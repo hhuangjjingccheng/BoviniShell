@@ -1,0 +1,57 @@
+BoviniShell NOTICES and Third-Party Licenses
+
+This application is built using several open-source libraries.
+We are grateful to the open-source community for their
+contributions.
+
+------------------------------------------------------------
+1. FlatLaf & FlatLaf Extras
+License: Apache License 2.0
+Copyright (c) FormDev Software GmbH (https://www.formdev.com/flatlaf/)
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+------------------------------------------------------------
+2. JediTerm
+License: Apache License 2.0
+Copyright (c) JetBrains s.r.o. (https://github.com/JetBrains/jediterm)
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+------------------------------------------------------------
+3. Apache MINA SSHD & SFTP
+License: Apache License 2.0
+Copyright (c) The Apache Software Foundation (https://mina.apache.org/sshd-project/)
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+------------------------------------------------------------
+4. Google Gson / Guice / Guava
+License: Apache License 2.0
+Copyright (c) Google LLC / Google Inc. (https://github.com/google)
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+------------------------------------------------------------
+5. Logback & SLF4J
+License: Eclipse Public License v1.0 / MIT License
+Copyright (C) 1999-2022 QOS.ch (https://logback.qos.ch)
+Copyright (c) 2004-2022 QOS.ch / SLF4J.ORG (https://www.slf4j.org)
+
+------------------------------------------------------------
+6. EdDSA (net.i2p.crypto)
+License: CC0 1.0 Universal (Public Domain Dedication)
+Copyright (c) 2014 Str4d (https://github.com/str4d/ed25519-java)
+
+------------------------------------------------------------
+7. JSVG
+License: MIT License
+Copyright (c) 2021-2024 Jannis Weis (https://github.com/weisJ/jsvg)

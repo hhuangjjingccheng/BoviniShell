@@ -70,28 +70,28 @@ public class AboutDialog extends JDialog {
         // 1. 大标题 BoviniShell
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(0, 0, 8, 0);
+        gbc.insets = new Insets(0, 15, 8, 0);
         titleLabel = new JLabel("BoviniShell");
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, TITLE_FONT_SIZE));
         contentPanel.add(titleLabel, gbc);
 
         // 2. 版本号 Version: 1.0.0
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 0, 4, 0);
+        gbc.insets = new Insets(2, 15, 4, 0);
         versionLabel = new JLabel("Version: 1.0.0");
         versionLabel.setFont(FontUtils.getUIFont(Font.PLAIN, TEXT_FONT_SIZE));
         contentPanel.add(versionLabel, gbc);
 
         // 3. 版权信息 Copyright © 2026. All rights reserved.
         gbc.gridy = 2;
-        gbc.insets = new Insets(2, 0, 18, 0);
+        gbc.insets = new Insets(2, 15, 18, 0);
         copyrightLabel = new JLabel("Copyright © 2026. All rights reserved.");
         copyrightLabel.setFont(FontUtils.getUIFont(Font.PLAIN, TEXT_FONT_SIZE));
         contentPanel.add(copyrightLabel, gbc);
 
         // 4. 开源声明小标题 Third-Party Open Source Licenses:
         gbc.gridy = 3;
-        gbc.insets = new Insets(4, 0, 8, 0);
+        gbc.insets = new Insets(4, 15, 8, 0);
         licenseHeaderLabel = new JLabel("Third-Party Open Source Licenses:");
         licenseHeaderLabel.setFont(FontUtils.getUIFont(Font.PLAIN, TEXT_FONT_SIZE));
         contentPanel.add(licenseHeaderLabel, gbc);

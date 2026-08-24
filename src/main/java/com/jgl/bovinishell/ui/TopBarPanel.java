@@ -23,6 +23,7 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
 import java.beans.Beans;
 import java.util.List;
 
@@ -36,7 +37,7 @@ import java.util.List;
  */
 public class TopBarPanel extends JPanel {
     private static final int TOOLBAR_ICON_SIZE = 15;
-    private static final int TOOLBAR_BTN_SIZE = 30;
+    private static final int TOOLBAR_BTN_SIZE = 32;
     private static final int TRAFFIC_LIGHTS_WIDTH = 76;
     private static final int AVATAR_GAP_WIDTH = 14;
     private static final int COMPONENT_GAP = 4;
@@ -90,7 +91,7 @@ public class TopBarPanel extends JPanel {
         putClientProperty(FlatClientProperties.COMPONENT_TITLE_BAR_CAPTION, true);
         setPreferredSize(new Dimension(-1, AppConstants.DEFAULT_TOP_BAR_HEIGHT));
         setMinimumSize(new Dimension(-1, AppConstants.DEFAULT_TOP_BAR_HEIGHT));
-        setBorder(new EmptyBorder(0, 0, 0, 8));
+        setBorder(new EmptyBorder(0, 0, 0, 4));
 
         // 1. 左侧：macOS 红绿灯安全占位 + IDEA 规范项目胶囊选择器 (ProjectWidget)
         leftBox = new JPanel();
@@ -172,16 +173,68 @@ public class TopBarPanel extends JPanel {
     }
 
     private JButton createToolbarButton(AppIcons icon, String tooltip) {
-        JButton btn = new JButton(icon.get(TOOLBAR_ICON_SIZE));
-        btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,3,3,3;");
-        btn.setToolTipText(tooltip);
-        btn.setFocusable(false);
-        btn.setPreferredSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
-        btn.setMaximumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
-        btn.setMinimumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
-        btn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        return btn;
+        return new CircularToolbarButton(icon.get(TOOLBAR_ICON_SIZE), tooltip);
+    }
+
+    /**
+     * 顶栏正圆形悬浮背景图标按钮
+     * 确保悬浮/按下背景为纯几何正圆，且圆心与图标几何中心 100% 像素级对齐。
+     */
+    private static class CircularToolbarButton extends JButton {
+        private static final int CIRCLE_DIAMETER = 28;
+
+        public CircularToolbarButton(Icon icon, String tooltip) {
+            super(icon);
+            setToolTipText(tooltip);
+            setFocusable(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
+            setMaximumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
+            setMinimumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
+            setAlignmentY(Component.CENTER_ALIGNMENT);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+
+                double cx = getWidth() / 2.0;
+                double cy = getHeight() / 2.0;
+
+                ButtonModel model = getModel();
+                if (model.isArmed() && model.isPressed()) {
+                    Color pressedBg = UIManager.getColor("Button.pressedBackground");
+                    if (pressedBg == null) {
+                        pressedBg = new Color(255, 255, 255, 38);
+                    }
+                    g2.setColor(pressedBg);
+                    g2.fill(new Ellipse2D.Double(cx - CIRCLE_DIAMETER / 2.0, cy - CIRCLE_DIAMETER / 2.0, CIRCLE_DIAMETER, CIRCLE_DIAMETER));
+                } else if (model.isRollover()) {
+                    Color hoverBg = UIManager.getColor("Button.hoverBackground");
+                    if (hoverBg == null) {
+                        hoverBg = new Color(255, 255, 255, 26);
+                    }
+                    g2.setColor(hoverBg);
+                    g2.fill(new Ellipse2D.Double(cx - CIRCLE_DIAMETER / 2.0, cy - CIRCLE_DIAMETER / 2.0, CIRCLE_DIAMETER, CIRCLE_DIAMETER));
+                }
+
+                Icon icon = getIcon();
+                if (icon != null) {
+                    int iconX = (int) Math.round(cx - icon.getIconWidth() / 2.0);
+                    int iconY = (int) Math.round(cy - icon.getIconHeight() / 2.0);
+                    icon.paintIcon(this, g2, iconX, iconY);
+                }
+            } finally {
+                g2.dispose();
+            }
+        }
     }
 
     /**

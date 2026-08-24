@@ -905,28 +905,28 @@ public class SettingsDialog extends JDialog {
         // 1. 大标题 BoviniShell
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(10, 4, 6, 4);
+        gbc.insets = new Insets(10, 16, 6, 4);
         JLabel appTitle = new JLabel("BoviniShell");
         appTitle.setFont(FontUtils.getUIFont(Font.BOLD, 26f));
         form.add(appTitle, gbc);
 
         // 2. 版本号 Version: 1.0.0
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 4, 4, 4);
+        gbc.insets = new Insets(2, 16, 4, 4);
         JLabel versionLbl = new JLabel("Version: 1.0.0");
         versionLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(versionLbl, gbc);
 
         // 3. 版权信息 Copyright © 2026. All rights reserved.
         gbc.gridy = 2;
-        gbc.insets = new Insets(2, 4, 16, 4);
+        gbc.insets = new Insets(2, 16, 16, 4);
         JLabel copyrightLbl = new JLabel("Copyright © 2026. All rights reserved.");
         copyrightLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(copyrightLbl, gbc);
 
         // 4. 开源声明小标题 Third-Party Open Source Licenses:
         gbc.gridy = 3;
-        gbc.insets = new Insets(4, 4, 8, 4);
+        gbc.insets = new Insets(4, 16, 8, 4);
         JLabel licenseTitle = new JLabel("Third-Party Open Source Licenses:");
         licenseTitle.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(licenseTitle, gbc);
