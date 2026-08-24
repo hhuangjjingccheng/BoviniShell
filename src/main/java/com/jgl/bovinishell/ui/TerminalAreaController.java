@@ -11,6 +11,7 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -41,7 +42,7 @@ public class TerminalAreaController {
     private final JPanel rootPanel;
     private final JPanel welcomeView;
     private final JTabbedPane terminalTabbedPane;
-    private final JPanel terminalContentArea;
+    private final JLayeredPane terminalContentArea;
     private final JPanel terminalAreaView;
     private final JScrollPane customTabScrollPane;
     private final JPanel customTabContainer;
@@ -49,16 +50,14 @@ public class TerminalAreaController {
     private final JTextField commandInputField;
     private final JButton historyBtn;
     private final JButton optionsBtn;
-    private final JButton reconnectBtn;
+    private final JButton connectionStatusBtn;
     private final JButton searchBtn;
-    private final JButton toggleBottomBarBtn;
     // 搜索覆盖层
     private final JPanel searchOverlay;
     private final JTextField searchField;
     private final JLabel searchResultLabel;
     private final JToggleButton searchMatchCaseBtn;
     private final JButton searchPrevBtn;
-    private final JButton searchNextBtn;
     private final JButton searchCloseBtn;
     // 历史覆盖层
     private final JPanel historyOverlay;
@@ -74,6 +73,10 @@ public class TerminalAreaController {
     // 核心组件
     private final TerminalModel model;
     private final TerminalSessionManager sessionManager;
+    // 连接状态指示色彩常量
+    private static final Color STATUS_CONNECTED_GREEN = new Color(0x10, 0xB9, 0x81);
+    private static final Color STATUS_DISCONNECTED_RED = new Color(0xEF, 0x44, 0x44);
+
     // 底部栏显示状态
     private boolean bottomBarVisible = true;
     private boolean searchOverlayVisible = false;
@@ -81,6 +84,7 @@ public class TerminalAreaController {
     private boolean clearAfterSend = true;
     private MainWindow mainWindow;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
+    private final Timer connectionStatusTimer = new Timer(2000, e -> updateConnectionStatus());
 
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -121,7 +125,46 @@ public class TerminalAreaController {
             }
         };
         this.terminalTabbedPane.setOpaque(false);
-        this.terminalContentArea = new JPanel(new BorderLayout());
+
+        // 搜索覆盖层面板（圆角与边框设计）
+        this.searchOverlay = new JPanel(new BorderLayout(8, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color bg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xF2, 0xF3, 0xF5);
+                    Color border = ThemeUtils.isDark() ? new Color(0x4E, 0x51, 0x57) : new Color(0xD0, 0xD4, 0xDC);
+                    g2.setColor(bg);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    g2.setColor(border);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        this.searchOverlay.setName("searchOverlay");
+        this.searchOverlay.setOpaque(false);
+        this.searchOverlay.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 6));
+        this.searchOverlay.setVisible(false);
+
+        // 终端内容分层容器
+        this.terminalContentArea = new JLayeredPane() {
+            @Override
+            public void doLayout() {
+                int w = getWidth();
+                int h = getHeight();
+                terminalTabbedPane.setBounds(0, 0, w, h);
+                if (searchOverlay != null && searchOverlay.isVisible()) {
+                    Dimension pref = searchOverlay.getPreferredSize();
+                    int sw = Math.min(w - 32, Math.max(340, pref.width));
+                    int sh = 32;
+                    int headerH = ThemeUtils.getHeaderHeight();
+                    searchOverlay.setBounds(w - sw - 16, headerH + 8, sw, sh);
+                }
+            }
+        };
         this.terminalContentArea.setOpaque(false);
         this.terminalAreaView = new RoundedCardPanel(new BorderLayout());
         this.customTabScrollPane = new JScrollPane();
@@ -136,16 +179,13 @@ public class TerminalAreaController {
         this.commandInputField = new JTextField();
         this.historyBtn = new JButton();
         this.optionsBtn = new JButton();
-        this.reconnectBtn = new JButton();
+        this.connectionStatusBtn = new JButton();
         this.searchBtn = new JButton();
-        this.toggleBottomBarBtn = new JButton();
         this.sessionManager = new TerminalSessionManager(model, terminalTabbedPane, mainWindow);
-        this.searchOverlay = new JPanel(new BorderLayout());
         this.searchField = new JTextField();
         this.searchResultLabel = new JLabel();
         this.searchMatchCaseBtn = new JToggleButton();
         this.searchPrevBtn = new JButton();
-        this.searchNextBtn = new JButton();
         this.searchCloseBtn = new JButton();
         this.historyOverlay = new JPanel(new BorderLayout());
         this.historyListView = new JList<>();
@@ -156,6 +196,7 @@ public class TerminalAreaController {
         initializeLayout();
         initializeEventHandlers();
         subscribeEvents();
+        connectionStatusTimer.start();
         // 初始显示欢迎视图
         showWelcomeView();
     }
@@ -170,19 +211,66 @@ public class TerminalAreaController {
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
         // 底部命令栏
         commandInputField.putClientProperty("JTextField.placeholderText", "命令输入（1、双击 Ctrl 输入 2、上下键切换）");
+        commandInputField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+
         historyBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_HISTORY));
+        historyBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        historyBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+
         optionsBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_OPTIONS));
-        reconnectBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
-        searchBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_SEARCH));
-        toggleBottomBarBtn.setIcon(AppIcons.CHEVRON_DOWN.get(AppIcons.SIZE_SMALL));
-        toggleBottomBarBtn.setText("");
-        // 搜索覆盖层
-        searchOverlay.setVisible(false);
+        optionsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        optionsBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+
+        connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
+        connectionStatusBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        connectionStatusBtn.setToolTipText("SSH 未连接 (点击重新连接)");
+        updateConnectionStatus();
+
+        searchBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_MEDIUM));
+        searchBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchBtn.setToolTipText("搜索终端内容 (Ctrl+F)");
+
+        // 搜索覆盖层组件
         searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
-        searchMatchCaseBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_MATCHCASE));
-        searchPrevBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_PREV));
-        searchNextBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_NEXT));
-        searchCloseBtn.setText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_CLOSE));
+        searchField.setBorder(null);
+        searchField.setOpaque(false);
+        searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        searchField.setPreferredSize(new Dimension(140, 26));
+
+        searchResultLabel.setText("0/0");
+        searchResultLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        searchResultLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        searchResultLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        searchResultLabel.setVerticalAlignment(SwingConstants.CENTER);
+
+        searchMatchCaseBtn.setIcon(AppIcons.CASE.get(AppIcons.SIZE_TINY));
+        searchMatchCaseBtn.setText("");
+        searchMatchCaseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchMatchCaseBtn.setToolTipText("区分大小写");
+        searchMatchCaseBtn.setPreferredSize(new Dimension(24, 24));
+        searchMatchCaseBtn.setMinimumSize(new Dimension(24, 24));
+        searchMatchCaseBtn.setMaximumSize(new Dimension(24, 24));
+        searchMatchCaseBtn.setMargin(new Insets(0, 0, 0, 0));
+        searchMatchCaseBtn.setFocusable(false);
+
+        searchPrevBtn.setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_TINY));
+        searchPrevBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchPrevBtn.setToolTipText("下一个匹配项 (Enter)");
+        searchPrevBtn.setPreferredSize(new Dimension(24, 24));
+        searchPrevBtn.setMinimumSize(new Dimension(24, 24));
+        searchPrevBtn.setMaximumSize(new Dimension(24, 24));
+        searchPrevBtn.setMargin(new Insets(0, 0, 0, 0));
+        searchPrevBtn.setFocusable(false);
+
+        searchCloseBtn.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_TINY));
+        searchCloseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchCloseBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_CLOSE) + " (Esc)");
+        searchCloseBtn.setPreferredSize(new Dimension(24, 24));
+        searchCloseBtn.setMinimumSize(new Dimension(24, 24));
+        searchCloseBtn.setMaximumSize(new Dimension(24, 24));
+        searchCloseBtn.setMargin(new Insets(0, 0, 0, 0));
+        searchCloseBtn.setFocusable(false);
+
         // 历史覆盖层
         historyOverlay.setVisible(false);
         historyListView.setModel(new DefaultListModel<>());
@@ -193,40 +281,56 @@ public class TerminalAreaController {
     }
 
     private void initializeLayout() {
-        // 终端内容区域
-        terminalContentArea.add(terminalTabbedPane, BorderLayout.CENTER);
+        // 终端内容区域 (分层面板)
+        terminalContentArea.add(terminalTabbedPane, JLayeredPane.DEFAULT_LAYER);
+        terminalContentArea.add(searchOverlay, JLayeredPane.POPUP_LAYER);
+
+        // 搜索覆盖层内部布局（使用 GridBagLayout 确保右侧 4 个元素严格垂直居中对齐）
+        JPanel searchControls = new JPanel(new GridBagLayout());
+        searchControls.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.fill = GridBagConstraints.NONE;
+
+        gbc.gridx = 0;
+        gbc.insets = new Insets(0, 4, 0, 4);
+        searchControls.add(searchResultLabel, gbc);
+
+        gbc.gridx = 1;
+        gbc.insets = new Insets(0, 2, 0, 2);
+        searchControls.add(searchMatchCaseBtn, gbc);
+
+        gbc.gridx = 2;
+        searchControls.add(searchPrevBtn, gbc);
+
+        gbc.gridx = 3;
+        gbc.insets = new Insets(0, 2, 0, 4);
+        searchControls.add(searchCloseBtn, gbc);
+
+        searchOverlay.add(searchField, BorderLayout.CENTER);
+        searchOverlay.add(searchControls, BorderLayout.EAST);
+
         // 终端区域视图（包含终端内容、底部栏）
         terminalAreaView.add(terminalContentArea, BorderLayout.CENTER);
         terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
-        // 底部栏布局
+
+        // 底部栏布局 (参考图一)
         JPanel bottomBarLeft = new JPanel(new BorderLayout());
         bottomBarLeft.setOpaque(false);
         bottomBarLeft.add(commandInputField, BorderLayout.CENTER);
-        JPanel bottomBarRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+
+        JPanel bottomBarRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         bottomBarRight.setOpaque(false);
         bottomBarRight.add(historyBtn);
         bottomBarRight.add(optionsBtn);
-        bottomBarRight.add(reconnectBtn);
+        bottomBarRight.add(connectionStatusBtn);
         bottomBarRight.add(searchBtn);
-        bottomBarRight.add(toggleBottomBarBtn);
+
         terminalBottomBar.add(bottomBarLeft, BorderLayout.CENTER);
         terminalBottomBar.add(bottomBarRight, BorderLayout.EAST);
-        terminalBottomBar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        // 搜索覆盖层布局
-        JPanel searchTop = new JPanel(new BorderLayout());
-        searchTop.add(searchField, BorderLayout.CENTER);
-        JPanel searchTopRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        searchTopRight.add(searchMatchCaseBtn);
-        searchTopRight.add(searchPrevBtn);
-        searchTopRight.add(searchNextBtn);
-        searchTopRight.add(searchCloseBtn);
-        searchTop.add(searchTopRight, BorderLayout.EAST);
-        searchOverlay.add(searchTop, BorderLayout.NORTH);
-        searchOverlay.add(searchResultLabel, BorderLayout.CENTER);
-        searchOverlay.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
+        terminalBottomBar.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+
         // 历史覆盖层布局
         JPanel historyTop = new JPanel(new BorderLayout());
         historyTop.add(historySearchField, BorderLayout.CENTER);
@@ -237,6 +341,7 @@ public class TerminalAreaController {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
                 BorderFactory.createEmptyBorder(4, 8, 4, 8)
         ));
+
         // 中心卡片区域布局
         centerCardPanel.add(welcomeView, "welcome");
         centerCardPanel.add(terminalAreaView, "terminal");
@@ -323,28 +428,22 @@ public class TerminalAreaController {
 
     private void initializeEventHandlers() {
         // 命令输入框回车发送
-        commandInputField.addActionListener(e -> {
-            String cmd = commandInputField.getText().trim();
-            if (!cmd.isEmpty()) {
-                sessionManager.sendCommandToCurrent(cmd);
-                addToHistory(cmd);
-                if (clearAfterSend) {
-                    commandInputField.setText("");
-                }
-            }
-        });
+        commandInputField.addActionListener(e -> sendCurrentCommand());
+        // 闪电按钮（SSH 连接状态指示与快速重连）
+        connectionStatusBtn.addActionListener(e -> reconnectCurrentSession());
+
         // 键盘上下键切换历史
         commandInputField.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
-            public void keyPressed(java.awt.event.KeyEvent e) {
-                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_UP) {
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_UP) {
                     if (!commandHistory.isEmpty()) {
                         if (historyIndex < commandHistory.size() - 1) {
                             historyIndex++;
                             commandInputField.setText(commandHistory.get(historyIndex));
                         }
                     }
-                } else if (e.getKeyCode() == java.awt.event.KeyEvent.VK_DOWN) {
+                } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
                     if (!commandHistory.isEmpty()) {
                         if (historyIndex > 0) {
                             historyIndex--;
@@ -357,40 +456,48 @@ public class TerminalAreaController {
                 }
             }
         });
-        // 全局双击 Ctrl 聚焦输入框
+        // 全局按键监听（双击 Ctrl 聚焦输入框、Ctrl+F/Cmd+F 打开搜索、Esc 关闭搜索）
         Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
-            if (event instanceof java.awt.event.KeyEvent) {
-                java.awt.event.KeyEvent ke = (java.awt.event.KeyEvent) event;
-                if (ke.getID() == java.awt.event.KeyEvent.KEY_PRESSED && ke.getKeyCode() == java.awt.event.KeyEvent.VK_CONTROL) {
-                    long currentTime = System.currentTimeMillis();
-                    Long lastTime = (Long) commandInputField.getClientProperty("lastCtrlTime");
-                    if (lastTime != null && (currentTime - lastTime < 300)) {
-                        SwingUtilities.invokeLater(() -> {
-                            if (!bottomBarVisible) {
-                                toggleBottomBar();
-                            }
-                            commandInputField.requestFocusInWindow();
-                        });
-                        commandInputField.putClientProperty("lastCtrlTime", 0L);
-                    } else {
-                        commandInputField.putClientProperty("lastCtrlTime", currentTime);
+            if (event instanceof KeyEvent ke) {
+                if (ke.getID() == KeyEvent.KEY_PRESSED) {
+                    if (ke.getKeyCode() == KeyEvent.VK_CONTROL) {
+                        long currentTime = System.currentTimeMillis();
+                        Long lastTime = (Long) commandInputField.getClientProperty("lastCtrlTime");
+                        if (lastTime != null && (currentTime - lastTime < 300)) {
+                            SwingUtilities.invokeLater(() -> {
+                                if (!bottomBarVisible) {
+                                    toggleBottomBar();
+                                }
+                                commandInputField.requestFocusInWindow();
+                            });
+                            commandInputField.putClientProperty("lastCtrlTime", 0L);
+                        } else {
+                            commandInputField.putClientProperty("lastCtrlTime", currentTime);
+                        }
+                    } else if (ke.getKeyCode() == KeyEvent.VK_F && (ke.isControlDown() || ke.isMetaDown())) {
+                        if (terminalAreaView.isShowing()) {
+                            SwingUtilities.invokeLater(this::toggleSearchOverlay);
+                            ke.consume();
+                        }
+                    } else if (ke.getKeyCode() == KeyEvent.VK_ESCAPE && searchOverlayVisible) {
+                        SwingUtilities.invokeLater(this::hideSearchOverlay);
+                        ke.consume();
                     }
                 }
             }
         }, AWTEvent.KEY_EVENT_MASK);
+
         // 历史按钮
         historyBtn.addActionListener(e -> toggleHistoryOverlay());
         // 搜索按钮
         searchBtn.addActionListener(e -> toggleSearchOverlay());
-        // 重连按钮
-        reconnectBtn.addActionListener(e -> reconnectCurrentSession());
         // 选项按钮
         optionsBtn.addActionListener(e -> showTerminalOptions());
-        // 切换底部栏
-        toggleBottomBarBtn.addActionListener(e -> toggleBottomBar());
         // 搜索关闭
         searchCloseBtn.addActionListener(e -> hideSearchOverlay());
-        // 搜索字段变化
+        // 区分大小写切换
+        searchMatchCaseBtn.addActionListener(e -> performSearch());
+        // 搜索输入变化
         searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override
             public void insertUpdate(javax.swing.event.DocumentEvent e) {
@@ -407,9 +514,26 @@ public class TerminalAreaController {
                 performSearch();
             }
         });
-        // 搜索导航
-        searchPrevBtn.addActionListener(e -> navigateSearch(-1));
-        searchNextBtn.addActionListener(e -> navigateSearch(1));
+        // 搜索框回车与快捷键
+        searchField.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    if (e.isShiftDown()) {
+                        navigateSearch(-1);
+                    } else {
+                        navigateSearch(1);
+                    }
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    hideSearchOverlay();
+                    e.consume();
+                }
+            }
+        });
+        // 搜索导航按钮
+        searchPrevBtn.addActionListener(e -> navigateSearch(1));
+
         // 历史清除
         clearHistoryBtn.addActionListener(e -> clearHistory());
         // 历史搜索过滤
@@ -447,9 +571,9 @@ public class TerminalAreaController {
     }
 
     private void setupKeyBindings() {
-        // Ctrl+F 打开搜索
-        commandInputField.getInputMap(JComponent.WHEN_FOCUSED).put(
-                KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK), "openSearch");
+        // Ctrl+F / Cmd+F 打开搜索
+        KeyStroke ctrlF = KeyStroke.getKeyStroke(KeyEvent.VK_F, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+        commandInputField.getInputMap(JComponent.WHEN_FOCUSED).put(ctrlF, "openSearch");
         commandInputField.getActionMap().put("openSearch", new AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -485,6 +609,9 @@ public class TerminalAreaController {
             });
         });
         EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
+        EventBusManager.subscribe(SshSessionStatusEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribe(SessionSwitchedEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribe(TerminalTabSwitchedEvent.class, event -> updateConnectionStatus());
     }
 
     private void onFolderSwitched(FolderSwitchedEvent event) {
@@ -542,6 +669,7 @@ public class TerminalAreaController {
     // --- 事件处理 ---
     private void onOpenSession(OpenSessionEvent event) {
         showTerminalView();
+        updateConnectionStatus();
     }
 
     private void onShowExplorerView(ShowExplorerViewEvent event) {
@@ -573,10 +701,12 @@ public class TerminalAreaController {
         } else {
             EventBusManager.post(new TerminalTabSwitchedEvent(null));
         }
+        if (searchOverlayVisible && searchOverlay.isVisible()) {
+            performSearch();
+        }
+        updateConnectionStatus();
         terminalTabbedPane.repaint();
     }
-
-
 
     private void onFolderTabSelectionChanged() {
         int index = folderTabbedPane.getSelectedIndex();
@@ -589,6 +719,17 @@ public class TerminalAreaController {
     }
 
     // --- 底部栏功能 ---
+    private void sendCurrentCommand() {
+        String cmd = commandInputField.getText().trim();
+        if (!cmd.isEmpty()) {
+            sessionManager.sendCommandToCurrent(cmd);
+            addToHistory(cmd);
+            if (clearAfterSend) {
+                commandInputField.setText("");
+            }
+        }
+    }
+
     private void toggleBottomBar() {
         // 触发命令编辑器的显示/隐藏，而不是隐藏输入框本身
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
@@ -598,18 +739,27 @@ public class TerminalAreaController {
         searchOverlayVisible = !searchOverlayVisible;
         searchOverlay.setVisible(searchOverlayVisible);
         if (searchOverlayVisible) {
-            searchField.requestFocus();
-            searchField.selectAll();
+            terminalContentArea.revalidate();
+            terminalContentArea.repaint();
+            SwingUtilities.invokeLater(() -> {
+                searchField.requestFocusInWindow();
+                searchField.selectAll();
+                performSearch();
+            });
+        } else {
+            hideSearchOverlay();
         }
-        terminalContentArea.revalidate();
-        terminalContentArea.repaint();
     }
 
     private void hideSearchOverlay() {
-        if (searchOverlayVisible) {
+        if (searchOverlayVisible || searchOverlay.isVisible()) {
             searchOverlayVisible = false;
             searchOverlay.setVisible(false);
-            searchField.setText("");
+            SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+            if (currentPanel != null) {
+                currentPanel.clearSearch();
+                currentPanel.requestFocusInTerminal();
+            }
             terminalContentArea.revalidate();
             terminalContentArea.repaint();
         }
@@ -653,14 +803,39 @@ public class TerminalAreaController {
     }
 
     private void performSearch() {
-        // TODO: 实现终端内容搜索
+        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
         String query = searchField.getText();
         boolean matchCase = searchMatchCaseBtn.isSelected();
-        log.debug("Search: {} (matchCase={})", query, matchCase);
+        if (currentPanel == null || query == null || query.isEmpty()) {
+            if (currentPanel != null) {
+                currentPanel.clearSearch();
+            }
+            searchResultLabel.setText("0/0");
+            searchResultLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+            return;
+        }
+        currentPanel.search(query, matchCase);
+        int total = currentPanel.getFindResultTotalCount();
+        int current = currentPanel.getFindResultSelectedIndex();
+        if (total > 0) {
+            searchResultLabel.setText(current + "/" + total);
+            searchResultLabel.setForeground(UIManager.getColor("Label.foreground"));
+        } else {
+            searchResultLabel.setText("0/0");
+            searchResultLabel.setForeground(new Color(0xEF, 0x44, 0x44)); // 红色提示未找到匹配项
+        }
     }
 
     private void navigateSearch(int direction) {
-        // TODO: 实现搜索导航
+        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+        if (currentPanel == null) return;
+        int total = currentPanel.getFindResultTotalCount();
+        if (total == 0) return;
+        int current = direction > 0
+                ? currentPanel.selectNextFindResultItem()
+                : currentPanel.selectPrevFindResultItem();
+        searchResultLabel.setText(current + "/" + total);
+        searchResultLabel.setForeground(UIManager.getColor("Label.foreground"));
     }
 
     private void addToHistory(String cmd) {
@@ -700,18 +875,27 @@ public class TerminalAreaController {
     }
 
     private void reconnectCurrentSession() {
-        SwingTerminalPanel panel = sessionManager.getCurrentTerminalPanel();
-        if (panel != null && panel.getSessionConfig() != null) {
-            SessionConfig config = panel.getSessionConfig();
-            if (config.getHost() != null && !config.getHost().isEmpty()) {
-                // 关闭当前标签页并重新打开
-                int index = terminalTabbedPane.getSelectedIndex();
-                if (index >= 0) {
-                    sessionManager.closeTab(index);
-                }
-                sessionManager.openTerminalTab(config);
+        sessionManager.reconnectCurrentTab();
+        updateConnectionStatus();
+    }
+
+    /**
+     * 更新当前活动终端会话的 SSH 连接状态与闪电图标指示颜色
+     */
+    public void updateConnectionStatus() {
+        SwingUtilities.invokeLater(() -> {
+            SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+            boolean connected = currentPanel != null && currentPanel.isConnected();
+            if (connected) {
+                connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTED_GREEN));
+                connectionStatusBtn.setToolTipText("SSH 已连接 (点击重新连接)");
+            } else {
+                connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
+                connectionStatusBtn.setToolTipText("SSH 未连接 (点击重新连接)");
             }
-        }
+            connectionStatusBtn.revalidate();
+            connectionStatusBtn.repaint();
+        });
     }
 
     private void showTerminalOptions() {
@@ -723,6 +907,11 @@ public class TerminalAreaController {
         JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空", clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         popup.add(clearItem);
+        popup.addSeparator();
+        JMenuItem reconnectItem = new JMenuItem("重连当前会话");
+        reconnectItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
+        reconnectItem.addActionListener(e -> reconnectCurrentSession());
+        popup.add(reconnectItem);
         popup.show(optionsBtn, 0, -popup.getPreferredSize().height);
     }
 

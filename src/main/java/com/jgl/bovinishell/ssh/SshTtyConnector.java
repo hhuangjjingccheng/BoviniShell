@@ -150,7 +150,7 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public boolean isConnected() {
-        return isConnected;
+        return isConnected && channel != null && channel.isOpen();
     }
 
     @Override

@@ -434,6 +434,76 @@ public class TerminalSessionManager {
         }
     }
 
+    /**
+     * 原地重连指定终端标签页的 SSH 会话（不关闭/销毁标签页，不重复弹窗）
+     *
+     * @param tab 要重连的终端标签页
+     */
+    public void reconnectTab(TerminalTab tab) {
+        if (tab == null || tab.getConfig() == null) {
+            return;
+        }
+        SessionConfig config = tab.getConfig();
+        SwingTerminalPanel terminalPanel = tab.getTerminalPanel();
+        if (terminalPanel == null) {
+            return;
+        }
+        tab.setConnected(false);
+        // 在后台异步重新建立 SSH 连接
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                SshService sshService = new SshService();
+                boolean connected = sshService.connect(config);
+                if (!connected) {
+                    throw new RuntimeException("SSH connect failed");
+                }
+                SshTtyConnector connector = new SshTtyConnector(config, sshService);
+                return new SshConnectionResult(sshService, connector);
+            } catch (Exception e) {
+                log.error("SSH in-place reconnect failed for {}", config.getHost(), e);
+                throw new RuntimeException(e);
+            }
+        }, AppExecutors.io()).thenAcceptAsync(result -> {
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    terminalPanel.reconnect(result.sshService, result.connector);
+                    tab.setConnected(true);
+                    EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, result.sshService));
+                    EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
+                    EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
+                } catch (Exception e) {
+                    log.error("Failed to apply reconnected session to tab", e);
+                }
+            });
+        }, SwingUtilities::invokeLater).exceptionally(ex -> {
+            SwingUtilities.invokeLater(() -> {
+                tab.setConnected(false);
+                NotificationItem item = new NotificationItem(
+                        I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
+                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + ex.getMessage(),
+                        LocalDateTime.now().toString(),
+                        null, null,
+                        NotificationItem.NotificationType.ERROR
+                );
+                EventBusManager.post(new NewNotificationEvent(item));
+            });
+            return null;
+        });
+    }
+
+    /**
+     * 原地重连当前选中的终端标签页
+     */
+    public void reconnectCurrentTab() {
+        SwingTerminalPanel panel = getCurrentTerminalPanel();
+        if (panel != null) {
+            TerminalTab tab = model.getTabByPanel(panel);
+            if (tab != null) {
+                reconnectTab(tab);
+            }
+        }
+    }
+
     // --- 事件处理 ---
     private void onOpenSession(OpenSessionEvent event) {
         openTerminalTab(event.getSessionConfig());
@@ -441,13 +511,12 @@ public class TerminalSessionManager {
 
     private void onSshSessionStatus(SshSessionStatusEvent event) {
         if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
-            // 查找并关闭对应的标签页
             String folderName = model.getCurrentFolder();
             List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
             if (folderTabs != null) {
                 for (TerminalTab tab : folderTabs) {
-                    if (tab.getConfig() != null && tab.getConfig().getId().equals(event.getConfig().getId())) {
-                        closeTab(tab);
+                    if (tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() == event.getSshService()) {
+                        tab.setConnected(false);
                         break;
                     }
                 }

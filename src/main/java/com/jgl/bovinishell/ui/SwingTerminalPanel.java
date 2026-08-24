@@ -1,10 +1,14 @@
 package com.jgl.bovinishell.ui;
 
 import com.jediterm.terminal.ProcessTtyConnector;
+import com.jediterm.terminal.StyledTextConsumer;
+import com.jediterm.terminal.SubstringFinder;
 import com.jediterm.terminal.TerminalColor;
 import com.jediterm.terminal.TextStyle;
 import com.jediterm.terminal.TtyConnector;
+import com.jediterm.terminal.model.CharBuffer;
 import com.jediterm.terminal.model.StyleState;
+import com.jediterm.terminal.model.SubCharBuffer;
 import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.TerminalPanel;
@@ -13,6 +17,7 @@ import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -37,7 +42,7 @@ public class SwingTerminalPanel extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(SwingTerminalPanel.class);
     private final JediTermWidget jediTermWidget;
     private final SessionConfig config;
-    private final SshService sshService;
+    private SshService sshService;
     private TtyConnector ttyConnector;
     private boolean isDarkTheme;
 
@@ -158,6 +163,16 @@ public class SwingTerminalPanel extends JPanel {
                     @Override
                     public InputMethodRequests getInputMethodRequests() {
                         return null;
+                    }
+
+                    @Override
+                    public void paintComponent(Graphics g) {
+                        try {
+                            super.paintComponent(g);
+                        } catch (Exception e) {
+                            // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
+                            log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
+                        }
                     }
 
                     @Override
@@ -303,15 +318,186 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
-     * 重新连接（用于 SSH 断线重连）
+     * 判断当前终端是否处于连接状态
+     *
+     * @return true 若处于已连接状态，否则 false
      */
-    public void reconnect(TtyConnector newConnector) {
+    public boolean isConnected() {
+        if (ttyConnector instanceof SshTtyConnector sshTty) {
+            return sshTty.isConnected();
+        }
+        if (sshService != null && sshService.getSession() != null) {
+            return sshService.getSession().isOpen();
+        }
+        if (ttyConnector != null) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 原地重新连接（用于 SSH 断线重连与会话复用）
+     *
+     * @param newSshService 新建立的 SSH 服务实例
+     * @param newConnector  新建立的 TTY 连接器
+     */
+    public void reconnect(SshService newSshService, TtyConnector newConnector) {
+        if (this.sshService != null && this.sshService != newSshService) {
+            try {
+                this.sshService.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
+        this.sshService = newSshService;
         this.ttyConnector = newConnector;
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
                 jediTermWidget.setTtyConnector(newConnector);
                 jediTermWidget.start();
+                requestFocusInTerminal();
             }
         });
+    }
+
+    /**
+     * 重新连接（用于 SSH 断线重连）
+     */
+    public void reconnect(TtyConnector newConnector) {
+        reconnect(this.sshService, newConnector);
+    }
+
+    /**
+     * 在终端文本缓冲区中执行内容搜索并高亮显示所有匹配项
+     *
+     * @param pattern   搜索关键词
+     * @param matchCase 是否区分大小写
+     * @return 搜索结果对象
+     */
+    public SubstringFinder.FindResult search(String pattern, boolean matchCase) {
+        if (pattern == null || pattern.isEmpty() || jediTermWidget == null) {
+            clearSearch();
+            return null;
+        }
+        TerminalTextBuffer textBuffer = jediTermWidget.getTerminalTextBuffer();
+        if (textBuffer == null) {
+            clearSearch();
+            return null;
+        }
+        SubstringFinder finder = new SubstringFinder(pattern, !matchCase);
+        try {
+            textBuffer.processHistoryAndScreenLines(-textBuffer.getHistoryLinesCount(), -1, new StyledTextConsumer() {
+                @Override
+                public void consume(int x, int y, TextStyle style, CharBuffer characters, int startRow) {
+                    int offset = 0;
+                    int length = characters.length();
+                    CharBuffer cb = characters;
+                    if (cb instanceof SubCharBuffer subCharBuffer) {
+                        cb = subCharBuffer.getParent();
+                        offset = subCharBuffer.getOffset();
+                    }
+                    for (int i = offset; i < offset + length; i++) {
+                        finder.nextChar(x, y - startRow, cb, i);
+                    }
+                }
+
+                @Override
+                public void consumeNul(int x, int y, int nulIndex, TextStyle style, CharBuffer characters, int startRow) {
+                    // 忽略空字符
+                }
+
+                @Override
+                public void consumeQueue(int x, int y, int nulIndex, int startRow) {
+                    // 忽略排队
+                }
+            });
+        } catch (Exception e) {
+            log.debug("search processHistoryAndScreenLines caught exception: ", e);
+        }
+        SubstringFinder.FindResult result = finder.getResult();
+        TerminalPanel panel = jediTermWidget.getTerminalPanel();
+        if (panel != null) {
+            panel.setFindResult(result);
+            if (result != null && !result.getItems().isEmpty()) {
+                panel.selectNextFindResultItem();
+            }
+            panel.repaint();
+        }
+        return result;
+    }
+
+    /**
+     * 跳转至下一个匹配项
+     *
+     * @return 当前选中的匹配项索引（从 1 开始，0 表示无选中）
+     */
+    public int selectNextFindResultItem() {
+        if (jediTermWidget == null) return 0;
+        TerminalPanel panel = jediTermWidget.getTerminalPanel();
+        if (panel != null) {
+            panel.selectNextFindResultItem();
+            panel.repaint();
+            return getFindResultSelectedIndex();
+        }
+        return 0;
+    }
+
+    /**
+     * 跳转至上一个匹配项
+     *
+     * @return 当前选中的匹配项索引（从 1 开始，0 表示无选中）
+     */
+    public int selectPrevFindResultItem() {
+        if (jediTermWidget == null) return 0;
+        TerminalPanel panel = jediTermWidget.getTerminalPanel();
+        if (panel != null) {
+            panel.selectPrevFindResultItem();
+            panel.repaint();
+            return getFindResultSelectedIndex();
+        }
+        return 0;
+    }
+
+    /**
+     * 清除搜索高亮状态
+     */
+    public void clearSearch() {
+        if (jediTermWidget != null) {
+            TerminalPanel panel = jediTermWidget.getTerminalPanel();
+            if (panel != null) {
+                panel.setFindResult(null);
+                panel.repaint();
+            }
+        }
+    }
+
+    /**
+     * 获取当前选中匹配项的 1-based 索引
+     *
+     * @return 选中项序号
+     */
+    public int getFindResultSelectedIndex() {
+        if (jediTermWidget == null) return 0;
+        TerminalPanel panel = jediTermWidget.getTerminalPanel();
+        if (panel == null) return 0;
+        SubstringFinder.FindResult result = panel.getFindResult();
+        if (result == null || result.getItems().isEmpty() || result.selectedItem() == null) {
+            return 0;
+        }
+        List<?> items = result.getItems();
+        int idx = items.indexOf(result.selectedItem());
+        return idx >= 0 ? idx + 1 : 0;
+    }
+
+    /**
+     * 获取总匹配项数量
+     *
+     * @return 匹配总数
+     */
+    public int getFindResultTotalCount() {
+        if (jediTermWidget == null) return 0;
+        TerminalPanel panel = jediTermWidget.getTerminalPanel();
+        if (panel == null) return 0;
+        SubstringFinder.FindResult result = panel.getFindResult();
+        return (result != null && result.getItems() != null) ? result.getItems().size() : 0;
     }
 }

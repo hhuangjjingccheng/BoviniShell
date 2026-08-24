@@ -3,6 +3,7 @@ package com.jgl.bovinishell.config;
 import com.jgl.bovinishell.utils.IconUtils;
 
 import javax.swing.*;
+import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -118,6 +119,29 @@ public enum AppIcons {
      */
     public Icon get(int size) {
         return IconUtils.getIcon(this, size, size);
+    }
+
+    /**
+     * 获取指定等宽正方形尺寸和指定颜色的矢量图标
+     *
+     * @param size  图标宽高
+     * @param color 目标颜色
+     * @return Icon 实例
+     */
+    public Icon get(int size, Color color) {
+        return IconUtils.getColoredIcon(this, size, color);
+    }
+
+    /**
+     * 获取指定宽高和指定颜色的矢量图标
+     *
+     * @param width  宽度
+     * @param height 高度
+     * @param color  目标颜色
+     * @return Icon 实例
+     */
+    public Icon get(int width, int height, Color color) {
+        return IconUtils.getColoredIcon(this, width, height, color);
     }
 
     /**

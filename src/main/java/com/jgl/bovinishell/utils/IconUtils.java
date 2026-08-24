@@ -132,6 +132,50 @@ public final class IconUtils {
     }
 
     /**
+     * 获取指定枚举、指定尺寸和指定颜色的矢量图标
+     *
+     * @param icon   图标枚举
+     * @param width  宽度
+     * @param height 高度
+     * @param color  目标渲染颜色
+     * @return Icon 实例
+     */
+    public static Icon getColoredIcon(AppIcons icon, int width, int height, Color color) {
+        final AppIcons finalIcon = (icon != null) ? icon : AppIcons.JAR;
+        if (color == null) {
+            return getIcon(finalIcon, width, height);
+        }
+        final Color finalColor = color;
+        String cacheKey = finalIcon.getResourcePath() + "_" + width + "x" + height + "_c" + Integer.toHexString(finalColor.getRGB());
+        return ICON_CACHE.computeIfAbsent(cacheKey, k -> {
+            try {
+                FlatSVGIcon svgIcon = new FlatSVGIcon(finalIcon.getResourcePath(), width, height);
+                svgIcon.setColorFilter(new FlatSVGIcon.ColorFilter(c -> {
+                    if (c == null) return finalColor;
+                    int alpha = c.getAlpha();
+                    return alpha == 0 ? c : new Color(finalColor.getRed(), finalColor.getGreen(), finalColor.getBlue(), alpha);
+                }));
+                return svgIcon;
+            } catch (Exception e) {
+                log.warn("无法加载彩色 SVG 图标: {}", finalIcon.getResourcePath(), e);
+                return getIcon(finalIcon, width, height);
+            }
+        });
+    }
+
+    /**
+     * 获取指定枚举正方形尺寸和指定颜色的矢量图标
+     *
+     * @param icon  图标枚举
+     * @param size  宽高尺寸
+     * @param color 目标渲染颜色
+     * @return Icon 实例
+     */
+    public static Icon getColoredIcon(AppIcons icon, int size, Color color) {
+        return getColoredIcon(icon, size, size, color);
+    }
+
+    /**
      * 保持向下兼容的纯白图标获取方法
      */
     public static Icon getWhiteAdaptiveIcon(String name, int width, int height) {
