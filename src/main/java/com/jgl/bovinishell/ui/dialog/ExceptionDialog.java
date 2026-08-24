@@ -26,17 +26,24 @@ import java.time.format.DateTimeFormatter;
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class ExceptionDialog extends JDialog {
+    private static final int DEFAULT_WIDTH = 600;
+    private static final int DEFAULT_COLLAPSED_HEIGHT = 300;
+    private static final int DEFAULT_EXPANDED_HEIGHT = 540;
+    private static final int STACK_SCROLL_HEIGHT = 200;
+
     private BaseException exception;
     private JLabel mainTitleLabel;
     private JPanel badgeWrapperPanel;
     private JLabel badgeTextLabel;
     private JLabel codeLabel;
     private JLabel timeLabel;
-    private JLabel msgLabel;
-    private JLabel suggestionLabel;
+    private JLabel errHeaderLabel;
+    private JTextArea msgArea;
+    private JTextArea suggestionArea;
     private JPanel detailsPanel;
     private JLabel detailsTitleLabel;
     private JTextArea stackArea;
+    private JScrollPane stackScrollPane;
     private JLabel toggleLabel;
     private JButton sendLogBtn;
     private boolean detailsVisible = false;
@@ -74,25 +81,30 @@ public class ExceptionDialog extends JDialog {
      */
     private void initComponents() {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(560, 240);
-        setResizable(false);
+        setMinimumSize(new Dimension(DEFAULT_WIDTH, 260));
+        setResizable(true);
         setLocationRelativeTo(getOwner());
 
-        JPanel root = new JPanel(new BorderLayout());
-        root.setBorder(new EmptyBorder(20, 20, 20, 20));
+        JPanel root = new JPanel(new BorderLayout(0, 16));
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        // 1. 顶部标题
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setOpaque(false);
+        // 1. 上半部分内容面板 (topSection)
+        JPanel topSection = new JPanel();
+        topSection.setLayout(new BoxLayout(topSection, BoxLayout.Y_AXIS));
+        topSection.setOpaque(false);
+
+        // 1.1 大标题
         mainTitleLabel = new JLabel("[程序错误] Program Error");
-        mainTitleLabel.setFont(mainTitleLabel.getFont().deriveFont(Font.PLAIN, 16f));
+        mainTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 16f));
         mainTitleLabel.setForeground(UIManager.getColor("Label.foreground"));
-        headerPanel.add(mainTitleLabel, BorderLayout.NORTH);
+        mainTitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        topSection.add(mainTitleLabel);
+        topSection.add(Box.createVerticalStrut(12));
 
-        // 2. 徽章行 (Badge Row)
+        // 1.2 徽章行 (Badge Row)
         JPanel badgeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         badgeRow.setOpaque(false);
-        badgeRow.setBorder(new EmptyBorder(12, 0, 16, 0));
+        badgeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         badgeWrapperPanel = new JPanel(new BorderLayout()) {
             @Override
@@ -101,7 +113,7 @@ public class ExceptionDialog extends JDialog {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.setColor(getBackground());
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                 } finally {
                     g2.dispose();
                 }
@@ -112,88 +124,90 @@ public class ExceptionDialog extends JDialog {
         badgeWrapperPanel.setBackground(Color.decode("#EF4444"));
 
         badgeTextLabel = new JLabel("程序错误");
-        badgeTextLabel.setFont(badgeTextLabel.getFont().deriveFont(Font.BOLD, 12f));
+        badgeTextLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         badgeTextLabel.setForeground(Color.WHITE);
-        badgeTextLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        badgeTextLabel.setBorder(new EmptyBorder(3, 8, 3, 8));
         badgeWrapperPanel.add(badgeTextLabel, BorderLayout.CENTER);
 
         codeLabel = new JLabel("CODE: 50001");
-        codeLabel.setFont(codeLabel.getFont().deriveFont(Font.BOLD, 12f));
+        codeLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         codeLabel.setForeground(UIManager.getColor("Label.foreground"));
 
         timeLabel = new JLabel("2026-08-18 12:00:00");
-        timeLabel.setFont(timeLabel.getFont().deriveFont(Font.PLAIN, 12f));
+        timeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         timeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
         badgeRow.add(badgeWrapperPanel);
         badgeRow.add(codeLabel);
         badgeRow.add(timeLabel);
+        topSection.add(badgeRow);
+        topSection.add(Box.createVerticalStrut(14));
 
-        // 3. 错误信息与建议
-        JPanel msgPanel = new JPanel();
-        msgPanel.setLayout(new BoxLayout(msgPanel, BoxLayout.Y_AXIS));
-        msgPanel.setOpaque(false);
+        // 1.3 错误描述与建议文本
+        errHeaderLabel = new JLabel("错误信息");
+        errHeaderLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+        errHeaderLabel.setForeground(UIManager.getColor("Label.foreground"));
+        errHeaderLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        topSection.add(errHeaderLabel);
+        topSection.add(Box.createVerticalStrut(4));
 
-        msgLabel = new JLabel("<html><b>发生未捕获的运行时异常</b></html>");
-        msgLabel.setFont(msgLabel.getFont().deriveFont(13f));
-        suggestionLabel = new JLabel("<html>建议检查网络或日志详情。</html>");
-        suggestionLabel.setFont(suggestionLabel.getFont().deriveFont(12f));
-        suggestionLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        msgLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        suggestionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        msgArea = createAutoWrapTextArea(FontUtils.getUIFont(Font.PLAIN, 12.5f), null);
+        topSection.add(msgArea);
+        topSection.add(Box.createVerticalStrut(10));
 
-        msgPanel.add(msgLabel);
-        msgPanel.add(Box.createVerticalStrut(10));
-        msgPanel.add(suggestionLabel);
+        suggestionArea = createAutoWrapTextArea(FontUtils.getUIFont(Font.PLAIN, 12f), UIManager.getColor("Label.disabledForeground"));
+        topSection.add(suggestionArea);
 
-        JPanel topContainer = new JPanel(new BorderLayout());
-        topContainer.setOpaque(false);
-        topContainer.add(headerPanel, BorderLayout.NORTH);
-        topContainer.add(badgeRow, BorderLayout.CENTER);
-        topContainer.add(msgPanel, BorderLayout.SOUTH);
-        root.add(topContainer, BorderLayout.NORTH);
-
-        // 4. 堆栈信息面板 (初始隐藏)
-        detailsPanel = new JPanel(new BorderLayout());
+        // 2. 堆栈信息面板 (detailsPanel)
+        detailsPanel = new JPanel(new BorderLayout(0, 8));
         detailsPanel.setOpaque(false);
-        detailsPanel.setBorder(new EmptyBorder(16, 0, 16, 0));
+        detailsPanel.setBorder(new EmptyBorder(14, 0, 0, 0));
 
         detailsTitleLabel = new JLabel("详细错误堆栈信息 (Stack Trace):");
-        detailsTitleLabel.setFont(detailsTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
-        detailsTitleLabel.setBorder(new EmptyBorder(0, 0, 8, 0));
+        detailsTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
 
         stackArea = new JTextArea();
         FallbackTextAreaUI.apply(stackArea);
         stackArea.setEditable(false);
-        stackArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
-        stackArea.setBackground(UIManager.getColor("Panel.background"));
-        stackArea.setForeground(UIManager.getColor("Label.disabledForeground"));
+        stackArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
+        stackArea.setBackground(new Color(0x22, 0x24, 0x27));
+        stackArea.setForeground(new Color(0xBE, 0xC5, 0xD1));
+        stackArea.setMargin(new Insets(10, 12, 10, 12));
 
-        JScrollPane scrollPane = new JScrollPane(stackArea);
-        scrollPane.setPreferredSize(new Dimension(500, 200));
-        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
+        stackScrollPane = new JScrollPane(stackArea);
+        stackScrollPane.setPreferredSize(new Dimension(DEFAULT_WIDTH - 60, STACK_SCROLL_HEIGHT));
+        ScrollBarUtils.applyIdeaScrollBar(stackScrollPane);
         Color borderColor = UIManager.getColor("Component.borderColor");
         if (borderColor == null) borderColor = Color.GRAY;
-        scrollPane.setBorder(BorderFactory.createLineBorder(ColorFunctions.mix(borderColor, Color.decode("#404040"), 0.5f), 1, true));
+        stackScrollPane.setBorder(BorderFactory.createLineBorder(ColorFunctions.mix(borderColor, Color.decode("#404040"), 0.5f), 1, true));
 
         detailsPanel.add(detailsTitleLabel, BorderLayout.NORTH);
-        detailsPanel.add(scrollPane, BorderLayout.CENTER);
+        detailsPanel.add(stackScrollPane, BorderLayout.CENTER);
         detailsPanel.setVisible(false);
-        root.add(detailsPanel, BorderLayout.CENTER);
 
-        // 5. 底部操作栏
+        // 3. 中间工作容器 (centerContainer)
+        JPanel centerContainer = new JPanel(new BorderLayout(0, 8));
+        centerContainer.setOpaque(false);
+        centerContainer.add(topSection, BorderLayout.NORTH);
+        centerContainer.add(detailsPanel, BorderLayout.CENTER);
+
+        root.add(centerContainer, BorderLayout.CENTER);
+
+        // 4. 底部操作栏
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
-        bottomBar.setBorder(new EmptyBorder(16, 0, 0, 0));
+        bottomBar.setBorder(new EmptyBorder(8, 0, 0, 0));
 
         toggleLabel = new JLabel("显示详细信息");
         toggleLabel.setIcon(UIManager.getIcon("Tree.collapsedIcon"));
         toggleLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        toggleLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         toggleLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
         sendLogBtn = new JButton("发送日志");
         sendLogBtn.putClientProperty("JButton.buttonType", "default");
-        sendLogBtn.setBackground(new Color(0x3B, 0x82, 0xF6));
+        sendLogBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+        sendLogBtn.setBackground(new Color(0x35, 0x74, 0xF0));
         sendLogBtn.setForeground(Color.WHITE);
 
         bottomBar.add(toggleLabel, BorderLayout.WEST);
@@ -201,6 +215,39 @@ public class ExceptionDialog extends JDialog {
         root.add(bottomBar, BorderLayout.SOUTH);
 
         setContentPane(root);
+        pack();
+        setSize(DEFAULT_WIDTH, Math.max(DEFAULT_COLLAPSED_HEIGHT, getPreferredSize().height));
+    }
+
+    /**
+     * 创建支持自动折行且精确动态计算高度的文本显示框
+     */
+    private JTextArea createAutoWrapTextArea(Font font, Color fg) {
+        JTextArea area = new JTextArea() {
+            @Override
+            public Dimension getPreferredSize() {
+                int w = getWidth() > 0 ? getWidth() : (DEFAULT_WIDTH - 60);
+                javax.swing.text.View view = getUI().getRootView(this);
+                if (view != null) {
+                    view.setSize(w, Short.MAX_VALUE);
+                    float h = view.getPreferredSpan(javax.swing.text.View.Y_AXIS);
+                    return new Dimension(w, (int) Math.ceil(h));
+                }
+                return super.getPreferredSize();
+            }
+        };
+        FallbackTextAreaUI.apply(area);
+        area.setFont(font);
+        if (fg != null) {
+            area.setForeground(fg);
+        }
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setEditable(false);
+        area.setOpaque(false);
+        area.setBorder(null);
+        area.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return area;
     }
 
     /**
@@ -221,13 +268,24 @@ public class ExceptionDialog extends JDialog {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         timeLabel.setText(ex.getTimestamp().format(formatter));
 
-        msgLabel.setText("<html><b>" + (ex.getMessage() != null ? ex.getMessage().replace("\n", "<br>") : "") + "</b></html>");
-        suggestionLabel.setText("<html>" + code.getSuggestion() + "</html>");
+        String rawMsg = ex.getMessage() != null ? ex.getMessage() : "";
+        String cleanMsg = rawMsg.replaceFirst("^(错误|ERROR)[:：\\s\\n]+", "");
+        msgArea.setText(cleanMsg);
+
+        String sug = code.getSuggestion() != null ? code.getSuggestion() : "";
+        if (!sug.startsWith("建议")) {
+            sug = "建议：" + sug;
+        }
+        suggestionArea.setText(sug);
 
         StringWriter sw = new StringWriter();
         ex.printStackTrace(new PrintWriter(sw));
         stackTraceText = sw.toString();
         stackArea.setText(stackTraceText);
+        stackArea.setCaretPosition(0);
+
+        pack();
+        setSize(DEFAULT_WIDTH, Math.max(DEFAULT_COLLAPSED_HEIGHT, getPreferredSize().height));
     }
 
     /**
@@ -253,9 +311,16 @@ public class ExceptionDialog extends JDialog {
         toggleLabel.setText(detailsVisible ? "隐藏详细信息" : "显示详细信息");
         toggleLabel.setIcon(UIManager.getIcon(detailsVisible ? "Tree.expandedIcon" : "Tree.collapsedIcon"));
         if (detailsVisible) {
-            setSize(560, 480);
+            setSize(DEFAULT_WIDTH, DEFAULT_EXPANDED_HEIGHT);
+            SwingUtilities.invokeLater(() -> {
+                if (stackScrollPane != null) {
+                    stackScrollPane.getVerticalScrollBar().setValue(0);
+                    stackScrollPane.getHorizontalScrollBar().setValue(0);
+                }
+            });
         } else {
-            setSize(560, 240);
+            pack();
+            setSize(DEFAULT_WIDTH, Math.max(DEFAULT_COLLAPSED_HEIGHT, getPreferredSize().height));
         }
         revalidate();
         repaint();

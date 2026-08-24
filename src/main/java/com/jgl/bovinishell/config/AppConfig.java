@@ -49,6 +49,18 @@ public class AppConfig {
      */
     private List<CommandCategory> commandCategories = new ArrayList<>();
     /**
+     * 用户自定义的界面字体名称（留空表示使用系统原生默认字体）。
+     */
+    private String uiFontFamily = "";
+    /**
+     * 用户自定义的界面字体大小（默认 13pt）。
+     */
+    private int uiFontSize = 13;
+    /**
+     * 用户自定义的终端等宽字体名称（留空表示使用系统原生默认字体）。
+     */
+    private String terminalFontFamily = "";
+    /**
      * 终端字体大小。
      */
     private int terminalFontSize = 13;
@@ -208,6 +220,30 @@ public class AppConfig {
      */
     public void setCustomJavaHome(String customJavaHome) {
         this.customJavaHome = customJavaHome != null ? customJavaHome : "";
+    }
+
+    public String getUiFontFamily() {
+        return uiFontFamily != null ? uiFontFamily : "";
+    }
+
+    public void setUiFontFamily(String uiFontFamily) {
+        this.uiFontFamily = uiFontFamily != null ? uiFontFamily : "";
+    }
+
+    public int getUiFontSize() {
+        return uiFontSize > 0 ? uiFontSize : 13;
+    }
+
+    public void setUiFontSize(int uiFontSize) {
+        this.uiFontSize = uiFontSize > 0 ? uiFontSize : 13;
+    }
+
+    public String getTerminalFontFamily() {
+        return terminalFontFamily != null ? terminalFontFamily : "";
+    }
+
+    public void setTerminalFontFamily(String terminalFontFamily) {
+        this.terminalFontFamily = terminalFontFamily != null ? terminalFontFamily : "";
     }
 
     public int getTerminalFontSize() {

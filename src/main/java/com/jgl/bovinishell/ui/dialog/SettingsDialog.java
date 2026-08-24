@@ -83,6 +83,8 @@ public class SettingsDialog extends JDialog {
     // 1. 外观面板组件
     private DropdownSelectButton<String> themeSelectBtn;
     private DropdownSelectButton<String> langSelectBtn;
+    private DropdownSelectButton<String> uiFontSelectBtn;
+    private DropdownSelectButton<Integer> uiFontSizeSelectBtn;
     private JCheckBox compactModeCheckBox;
 
     // 2. 系统面板组件
@@ -491,23 +493,61 @@ public class SettingsDialog extends JDialog {
         langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(langSelectBtn, gbc);
 
-        // 2. 界面排版
+        // 2. 界面字体
         gbc.gridx = 0;
         gbc.gridy = 3;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("界面排版 (UI Options)"), gbc);
+        form.add(new TitledSeparator("界面字体 (UI Font)"), gbc);
 
         gbc.gridy = 4;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel("界面字体:"), gbc);
+
+        gbc.gridx = 1;
+        uiFontSelectBtn = new DropdownSelectButton<>();
+        uiFontSelectBtn.setPreferredSize(new Dimension(300, 30));
+        uiFontSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(uiFontSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 5;
+        form.add(createFormLabel("字号大小:"), gbc);
+
+        gbc.gridx = 1;
+        uiFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{11, 12, 13, 14, 15, 16, 18});
+        uiFontSizeSelectBtn.setPreferredSize(new Dimension(140, 30));
+        uiFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(uiFontSizeSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 6;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        form.add(createDescriptionLabel("💡 界面字体设置将在重启软件后完全生效。"), gbc);
+
+        // 3. 界面排版
+        gbc.gridx = 0;
+        gbc.gridy = 7;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 12);
+        form.add(new TitledSeparator("界面排版 (UI Options)"), gbc);
+
+        gbc.gridy = 8;
         gbc.insets = new Insets(4, 0, 2, 12);
         compactModeCheckBox = new JCheckBox("紧凑排版模式 (Compact Mode)");
         compactModeCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         compactModeCheckBox.setOpaque(false);
         form.add(compactModeCheckBox, gbc);
 
-        gbc.gridy = 5;
+        gbc.gridy = 9;
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel("缩小工具栏与侧边栏的边距，提升小屏幕或高分屏下的展示利用率。"), gbc);
 
@@ -609,13 +649,7 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel("等宽字体:"), gbc);
 
         gbc.gridx = 1;
-        termFontSelectBtn = new DropdownSelectButton<>(new String[]{
-                "JetBrainsMono Nerd Font Mono",
-                "Menlo",
-                "Monaco",
-                "Courier New",
-                "Consolas"
-        });
+        termFontSelectBtn = new DropdownSelectButton<>();
         termFontSelectBtn.setPreferredSize(new Dimension(300, 30));
         termFontSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(termFontSelectBtn, gbc);
@@ -630,16 +664,22 @@ public class SettingsDialog extends JDialog {
         termFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(termFontSizeSelectBtn, gbc);
 
-        // 2. 光标样式
         gbc.gridx = 0;
         gbc.gridy = 3;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        form.add(createDescriptionLabel("💡 终端字体设置将在重启或重新打开终端标签页时生效。"), gbc);
+
+        // 2. 光标样式
+        gbc.gridx = 0;
+        gbc.gridy = 4;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
         form.add(new TitledSeparator("光标样式 (Cursor Style)"), gbc);
 
-        gbc.gridy = 4;
+        gbc.gridy = 5;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -657,7 +697,7 @@ public class SettingsDialog extends JDialog {
         form.add(cursorShapeSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(6, 0, 2, 12);
         cursorBlinkCheckBox = new JCheckBox("光标周期闪烁 (Cursor Blinking)");
@@ -665,7 +705,7 @@ public class SettingsDialog extends JDialog {
         cursorBlinkCheckBox.setOpaque(false);
         form.add(cursorBlinkCheckBox, gbc);
 
-        gbc.gridy = 6;
+        gbc.gridy = 7;
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel("在终端获得焦点时周期性平滑闪烁光标。"), gbc);
 
@@ -1001,6 +1041,23 @@ public class SettingsDialog extends JDialog {
         } else {
             langSelectBtn.setSelectedIndex(0);
         }
+
+        uiFontSelectBtn.removeAllItems();
+        List<String> uiFonts = FontUtils.getRecommendedUIFonts();
+        String currentUiFont = config.getUiFontFamily();
+        if (currentUiFont != null && !currentUiFont.isBlank() && !uiFonts.contains(currentUiFont) && FontUtils.isFontAvailable(currentUiFont)) {
+            uiFonts.add(currentUiFont);
+        }
+        for (String f : uiFonts) {
+            uiFontSelectBtn.addItem(f);
+        }
+        if (currentUiFont != null && !currentUiFont.isBlank() && uiFonts.contains(currentUiFont)) {
+            uiFontSelectBtn.setSelectedItem(currentUiFont);
+        } else {
+            uiFontSelectBtn.setSelectedItem(FontUtils.DEFAULT_FONT_OPTION);
+        }
+        uiFontSizeSelectBtn.setSelectedItem(config.getUiFontSize() > 0 ? config.getUiFontSize() : 13);
+
         compactModeCheckBox.setSelected(false);
 
         // 2. 系统
@@ -1008,6 +1065,20 @@ public class SettingsDialog extends JDialog {
         confirmExitCheckBox.setSelected(config.isConfirmExit());
 
         // 3. 终端显示
+        termFontSelectBtn.removeAllItems();
+        List<String> termFonts = FontUtils.getRecommendedTerminalFonts();
+        String currentTermFont = config.getTerminalFontFamily();
+        if (currentTermFont != null && !currentTermFont.isBlank() && !termFonts.contains(currentTermFont) && FontUtils.isFontAvailable(currentTermFont)) {
+            termFonts.add(currentTermFont);
+        }
+        for (String f : termFonts) {
+            termFontSelectBtn.addItem(f);
+        }
+        if (currentTermFont != null && !currentTermFont.isBlank() && termFonts.contains(currentTermFont)) {
+            termFontSelectBtn.setSelectedItem(currentTermFont);
+        } else {
+            termFontSelectBtn.setSelectedItem(FontUtils.DEFAULT_FONT_OPTION);
+        }
         termFontSizeSelectBtn.setSelectedItem(config.getTerminalFontSize());
         if ("UNDERLINE".equalsIgnoreCase(config.getTerminalCursorShape())) {
             cursorShapeSelectBtn.setSelectedIndex(1);
@@ -1257,9 +1328,12 @@ public class SettingsDialog extends JDialog {
 
         themeSelectBtn.setSelectedIndex(0);
         langSelectBtn.setSelectedIndex(0);
+        uiFontSelectBtn.setSelectedItem(FontUtils.DEFAULT_FONT_OPTION);
+        uiFontSizeSelectBtn.setSelectedItem(13);
         compactModeCheckBox.setSelected(false);
         restoreSessionsCheckBox.setSelected(true);
         confirmExitCheckBox.setSelected(true);
+        termFontSelectBtn.setSelectedItem(FontUtils.DEFAULT_FONT_OPTION);
         termFontSizeSelectBtn.setSelectedItem(13);
         cursorShapeSelectBtn.setSelectedIndex(0);
         cursorBlinkCheckBox.setSelected(true);
@@ -1284,11 +1358,18 @@ public class SettingsDialog extends JDialog {
         boolean en = langSelectBtn.getSelectedIndex() == 1;
         config.setLanguage(en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN);
 
+        String selectedUiFont = uiFontSelectBtn.getSelectedItem();
+        config.setUiFontFamily(selectedUiFont != null && !FontUtils.DEFAULT_FONT_OPTION.equals(selectedUiFont) ? selectedUiFont : "");
+        Integer uiSize = uiFontSizeSelectBtn.getSelectedItem();
+        config.setUiFontSize(uiSize != null ? uiSize : 13);
+
         // 系统
         config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
         config.setConfirmExit(confirmExitCheckBox.isSelected());
 
         // 终端
+        String selectedTermFont = termFontSelectBtn.getSelectedItem();
+        config.setTerminalFontFamily(selectedTermFont != null && !FontUtils.DEFAULT_FONT_OPTION.equals(selectedTermFont) ? selectedTermFont : "");
         Integer fontSize = termFontSizeSelectBtn.getSelectedItem();
         config.setTerminalFontSize(fontSize != null ? fontSize : 13);
         int cursorIdx = cursorShapeSelectBtn.getSelectedIndex();

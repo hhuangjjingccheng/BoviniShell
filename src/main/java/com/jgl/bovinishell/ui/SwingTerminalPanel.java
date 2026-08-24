@@ -10,6 +10,7 @@ import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -119,7 +120,8 @@ public class SwingTerminalPanel extends JPanel {
 
             @Override
             public float getTerminalFontSize() {
-                return 14f;
+                int size = AppConfigManager.loadConfig().getTerminalFontSize();
+                return size > 0 ? (float) size : 13f;
             }
 
             @Override

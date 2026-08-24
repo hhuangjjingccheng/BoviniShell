@@ -105,7 +105,7 @@ public class MainWindow extends JFrame {
             UIManager.put("Table.selectionForeground", Color.WHITE);
             UIManager.put("Table.selectionInactiveForeground", Color.WHITE);
             UIManager.put("SplitPane.dividerSize", 1);
-            UIManager.put("defaultFont", FontUtils.getUIFont(Font.PLAIN, 13f));
+            UIManager.put("defaultFont", FontUtils.getUIFont(Font.PLAIN, config.getUiFontSize() > 0 ? config.getUiFontSize() : 13f));
         } catch (Exception e) {
             log.warn("Failed to set FlatLaf", e);
         }
