@@ -15,6 +15,7 @@ import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
 import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 
@@ -387,16 +388,11 @@ public class TopBarPanel extends JPanel {
         String initial = displayName.length() >= 2
                 ? displayName.substring(0, 2).toUpperCase()
                 : (displayName.length() > 0 ? String.valueOf(displayName.charAt(0)).toUpperCase() : "?");
-        boolean isDark = UIManager.getBoolean("laf.dark");
-        String pathColor = isDark ? "#7A7A7A" : "#8C8C8C";
-        String htmlText = String.format(
-                "<html><div style='padding-left: 4px;'><b>%s</b><br/><font color='%s'>~/Projects/%s</font></div></html>",
-                displayName, pathColor, displayName
-        );
-        JMenuItem item = new JMenuItem(htmlText);
+        JMenuItem item = new JMenuItem(displayName);
+        item.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         item.setIcon(new AvatarIcon(initial, getAvatarColor(folder)));
         item.setIconTextGap(8);
-        item.setBorder(new EmptyBorder(4, 8, 4, 16));
+        item.setBorder(new EmptyBorder(5, 8, 5, 16));
         item.addActionListener(e -> {
             if (mainWindow != null) {
                 mainWindow.switchFolder(folder);

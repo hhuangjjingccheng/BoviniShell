@@ -1,13 +1,16 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.HistoryManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
 import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.event.CommandExecutedEvent;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -16,12 +19,14 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.AWTEvent;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -59,17 +64,18 @@ public class TerminalAreaController {
     private final JToggleButton searchMatchCaseBtn;
     private final JButton searchPrevBtn;
     private final JButton searchCloseBtn;
-    // 历史覆盖层
-    private final JPanel historyOverlay;
+    // 历史组件
     private final JList<String> historyListView;
     private final JButton clearHistoryBtn;
     private final JTextField historySearchField;
+    private JPopupMenu historyPopup;
     // 文件夹标签栏（左侧）
     private final JTabbedPane folderTabbedPane;
     private final Map<String, JList<String>> folderSessionLists = new HashMap<>();
     private final JPanel centerCardPanel;
-    // 命令历史
-    private final List<String> commandHistory = new ArrayList<>();
+    // 底栏命令草稿与历史导航索引
+    private String commandDraft = "";
+    private int historyNavIndex = -1;
     // 核心组件
     private final TerminalModel model;
     private final TerminalSessionManager sessionManager;
@@ -80,7 +86,6 @@ public class TerminalAreaController {
     // 底部栏显示状态
     private boolean bottomBarVisible = true;
     private boolean searchOverlayVisible = false;
-    private int historyIndex = -1;
     private boolean clearAfterSend = true;
     private MainWindow mainWindow;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
@@ -187,7 +192,6 @@ public class TerminalAreaController {
         this.searchMatchCaseBtn = new JToggleButton();
         this.searchPrevBtn = new JButton();
         this.searchCloseBtn = new JButton();
-        this.historyOverlay = new JPanel(new BorderLayout());
         this.historyListView = new JList<>();
         this.clearHistoryBtn = new JButton();
         this.historySearchField = new JTextField();
@@ -296,11 +300,11 @@ public class TerminalAreaController {
         searchCloseBtn.setFocusable(false);
         searchCloseBtn.setFocusPainted(false);
 
-        // 历史覆盖层
-        historyOverlay.setVisible(false);
+        // 历史组件初始化
         historyListView.setModel(new DefaultListModel<>());
+        historyListView.setCellRenderer(new HistoryListCellRenderer());
         clearHistoryBtn.setText(I18nUtils.getString(I18nKeys.INDEX_HISTORY_CLEAR));
-        historySearchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_HISTORY_SEARCH));
+        historySearchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.INDEX_HISTORY_SEARCH));
         // 默认文件夹
         addDefaultFolder();
     }
@@ -355,17 +359,6 @@ public class TerminalAreaController {
         terminalBottomBar.add(bottomBarLeft, BorderLayout.CENTER);
         terminalBottomBar.add(bottomBarRight, BorderLayout.EAST);
         terminalBottomBar.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
-
-        // 历史覆盖层布局
-        JPanel historyTop = new JPanel(new BorderLayout());
-        historyTop.add(historySearchField, BorderLayout.CENTER);
-        historyTop.add(clearHistoryBtn, BorderLayout.EAST);
-        historyOverlay.add(historyTop, BorderLayout.NORTH);
-        historyOverlay.add(new JScrollPane(historyListView), BorderLayout.CENTER);
-        historyOverlay.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
 
         // 中心卡片区域布局
         centerCardPanel.add(welcomeView, "welcome");
@@ -460,23 +453,36 @@ public class TerminalAreaController {
         // 键盘上下键切换历史
         commandInputField.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
+            public void keyTyped(KeyEvent e) {
+                if (e.getKeyChar() != KeyEvent.VK_ENTER && e.getKeyChar() != KeyEvent.VK_ESCAPE) {
+                    historyNavIndex = -1;
+                }
+            }
+
+            @Override
             public void keyPressed(KeyEvent e) {
+                List<String> history = HistoryManager.getHistory();
                 if (e.getKeyCode() == KeyEvent.VK_UP) {
-                    if (!commandHistory.isEmpty()) {
-                        if (historyIndex < commandHistory.size() - 1) {
-                            historyIndex++;
-                            commandInputField.setText(commandHistory.get(historyIndex));
+                    if (!history.isEmpty()) {
+                        if (historyNavIndex == -1) {
+                            commandDraft = commandInputField.getText();
                         }
+                        if (historyNavIndex < history.size() - 1) {
+                            historyNavIndex++;
+                            commandInputField.setText(history.get(historyNavIndex));
+                        }
+                        e.consume();
                     }
                 } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
-                    if (!commandHistory.isEmpty()) {
-                        if (historyIndex > 0) {
-                            historyIndex--;
-                            commandInputField.setText(commandHistory.get(historyIndex));
-                        } else if (historyIndex == 0) {
-                            historyIndex = -1;
-                            commandInputField.setText("");
+                    if (!history.isEmpty() && historyNavIndex >= 0) {
+                        if (historyNavIndex > 0) {
+                            historyNavIndex--;
+                            commandInputField.setText(history.get(historyNavIndex));
+                        } else if (historyNavIndex == 0) {
+                            historyNavIndex = -1;
+                            commandInputField.setText(commandDraft != null ? commandDraft : "");
                         }
+                        e.consume();
                     }
                 }
             }
@@ -578,16 +584,91 @@ public class TerminalAreaController {
                 filterHistory();
             }
         });
-        // 历史双击发送
+        // 历史搜索框按键联动（上下键选择、Enter 执行、Shift+Enter 填入、Esc 关闭）
+        historySearchField.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_UP) {
+                    int idx = historyListView.getSelectedIndex();
+                    if (idx > 0) {
+                        historyListView.setSelectedIndex(idx - 1);
+                        historyListView.ensureIndexIsVisible(idx - 1);
+                    }
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
+                    int idx = historyListView.getSelectedIndex();
+                    if (idx < historyListView.getModel().getSize() - 1) {
+                        historyListView.setSelectedIndex(idx + 1);
+                        historyListView.ensureIndexIsVisible(idx + 1);
+                    }
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    String selected = historyListView.getSelectedValue();
+                    if (selected == null && historyListView.getModel().getSize() > 0) {
+                        selected = historyListView.getModel().getElementAt(0);
+                    }
+                    if (selected != null) {
+                        if (e.isShiftDown()) {
+                            fillCommandToInput(selected);
+                        } else {
+                            executeHistoryCommand(selected);
+                        }
+                        if (historyPopup != null) {
+                            historyPopup.setVisible(false);
+                        }
+                    }
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    if (historyPopup != null) {
+                        historyPopup.setVisible(false);
+                    }
+                    e.consume();
+                }
+            }
+        });
+        // 历史列表交互（双击执行、右键菜单）
         historyListView.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     String selected = historyListView.getSelectedValue();
                     if (selected != null) {
-                        commandInputField.setText(selected);
-                        hideHistoryOverlay();
+                        executeHistoryCommand(selected);
+                        if (historyPopup != null) {
+                            historyPopup.setVisible(false);
+                        }
                     }
+                } else if (SwingUtilities.isRightMouseButton(e)) {
+                    int row = historyListView.locationToIndex(e.getPoint());
+                    if (row >= 0) {
+                        historyListView.setSelectedIndex(row);
+                        showHistoryContextMenu(historyListView, e.getX(), e.getY());
+                    }
+                }
+            }
+        });
+        // 历史列表回车执行与 Esc 关闭
+        historyListView.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    String selected = historyListView.getSelectedValue();
+                    if (selected != null) {
+                        if (e.isShiftDown()) {
+                            fillCommandToInput(selected);
+                        } else {
+                            executeHistoryCommand(selected);
+                        }
+                        if (historyPopup != null) {
+                            historyPopup.setVisible(false);
+                        }
+                    }
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    if (historyPopup != null) {
+                        historyPopup.setVisible(false);
+                    }
+                    e.consume();
                 }
             }
         });
@@ -624,12 +705,26 @@ public class TerminalAreaController {
         EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
         EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
         EventBusManager.subscribe(OpenDetailedSystemInfoEvent.class, this::onOpenDetailedSystemInfo);
+        EventBusManager.subscribe(CommandExecutedEvent.class, event -> {
+            if (event != null && event.getCommand() != null) {
+                SwingUtilities.invokeLater(() -> {
+                    HistoryManager.addCommand(event.getCommand());
+                    if (historyPopup != null && historyPopup.isShowing()) {
+                        filterHistory();
+                    }
+                });
+            }
+        });
         EventBusManager.subscribe(SendCommandEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
                     sessionManager.sendCommandToAll(event.getCommand());
                 } else {
                     sessionManager.sendCommandToCurrent(event.getCommand());
+                }
+                HistoryManager.addCommand(event.getCommand());
+                if (historyPopup != null && historyPopup.isShowing()) {
+                    filterHistory();
                 }
             });
         });
@@ -748,10 +843,15 @@ public class TerminalAreaController {
         String cmd = commandInputField.getText().trim();
         if (!cmd.isEmpty()) {
             sessionManager.sendCommandToCurrent(cmd);
-            addToHistory(cmd);
+            HistoryManager.addCommand(cmd);
+            if (historyPopup != null && historyPopup.isShowing()) {
+                filterHistory();
+            }
             if (clearAfterSend) {
                 commandInputField.setText("");
             }
+            commandDraft = "";
+            historyNavIndex = -1;
         }
     }
 
@@ -794,37 +894,171 @@ public class TerminalAreaController {
         if (PopupMenuUtils.shouldBlockPopupReopen(historyBtn)) {
             return;
         }
-        JPopupMenu popup = new JPopupMenu();
-        PopupMenuUtils.installToggleListener(popup, historyBtn);
-        popup.setLayout(new BorderLayout());
-        popup.setPreferredSize(new Dimension(500, 250));
-        // 顶部列表
+        if (historyPopup != null && historyPopup.isShowing()) {
+            historyPopup.setVisible(false);
+            return;
+        }
+
+        historyPopup = new JPopupMenu();
+        PopupMenuUtils.installToggleListener(historyPopup, historyBtn);
+        historyPopup.setLayout(new BorderLayout());
+        int popupWidth = 520;
+        int popupHeight = 300;
+        historyPopup.setPreferredSize(new Dimension(popupWidth, popupHeight));
+
+        // 1. 中间历史列表
         historyListView.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        historyListView.setCellRenderer(new HistoryListCellRenderer());
+        historyListView.setBackground(ThemeUtils.isDark() ? new Color(0x22, 0x24, 0x27) : new Color(0xF8, 0xF9, 0xFA));
+        historyListView.setSelectionBackground(ThemeUtils.isDark() ? new Color(0x25, 0x32, 0x4D) : new Color(0xD4, 0xE2, 0xFF));
+        historyListView.setSelectionForeground(ThemeUtils.isDark() ? Color.WHITE : Color.BLACK);
+
         JScrollPane scrollPane = new JScrollPane(historyListView);
+        scrollPane.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
-        popup.add(scrollPane, BorderLayout.CENTER);
-        // 底部控制区
-        JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        JPanel controls = new JPanel(new BorderLayout());
-        JLabel hintLabel = new JLabel("按左右方向键选择字段");
-        hintLabel.setForeground(new Color(0x4C, 0xAF, 0x50)); // 绿色文本
-        hintLabel.setFont(hintLabel.getFont().deriveFont(12f));
+        historyPopup.add(scrollPane, BorderLayout.CENTER);
+
+        // 2. 底部控制区
+        JPanel bottomPanel = new JPanel(new BorderLayout(0, 6));
+        bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+
+        // 2.1 提示与清空按钮行
+        JPanel hintRow = new JPanel(new BorderLayout());
+        hintRow.setOpaque(false);
+        JLabel hintLabel = new JLabel("💡 ↑/↓ 导航，Enter 执行，Shift+Enter 填入");
+        hintLabel.setForeground(ThemeUtils.isDark() ? new Color(0x30, 0xD1, 0x58) : new Color(0x28, 0xC8, 0x40));
+        hintLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+
         clearHistoryBtn.setText("清空列表");
-        controls.add(hintLabel, BorderLayout.WEST);
-        controls.add(clearHistoryBtn, BorderLayout.EAST);
-        bottomPanel.add(controls, BorderLayout.NORTH);
-        bottomPanel.add(Box.createVerticalStrut(8), BorderLayout.CENTER);
-        historySearchField.putClientProperty("JTextField.placeholderText", "搜索历史记录（模糊匹配）...");
+        clearHistoryBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        clearHistoryBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        clearHistoryBtn.setFocusable(false);
+        clearHistoryBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        hintRow.add(hintLabel, BorderLayout.WEST);
+        hintRow.add(clearHistoryBtn, BorderLayout.EAST);
+        bottomPanel.add(hintRow, BorderLayout.NORTH);
+
+        // 2.2 搜索框
+        historySearchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        historySearchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
+        historySearchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "搜索历史记录（模糊匹配）...");
+        historySearchField.setText("");
         bottomPanel.add(historySearchField, BorderLayout.SOUTH);
-        popup.add(bottomPanel, BorderLayout.SOUTH);
-        updateHistoryList();
-        popup.show(historyBtn, 0, -250);
+
+        historyPopup.add(bottomPanel, BorderLayout.SOUTH);
+
+        filterHistory();
+
+        int x = Math.min(0, historyBtn.getWidth() - popupWidth);
+        int y = -popupHeight - 4;
+        historyPopup.show(historyBtn, x, y);
         SwingUtilities.invokeLater(historySearchField::requestFocusInWindow);
     }
 
     private void hideHistoryOverlay() {
-        // JPopupMenu 会自动隐藏，此处保留方法以防其他地方调用
+        if (historyPopup != null && historyPopup.isShowing()) {
+            historyPopup.setVisible(false);
+        }
+    }
+
+    private void filterHistory() {
+        String filter = historySearchField.getText() != null ? historySearchField.getText().trim().toLowerCase() : "";
+        DefaultListModel<String> model = (DefaultListModel<String>) historyListView.getModel();
+        model.clear();
+        List<String> all = HistoryManager.getHistory();
+        for (String cmd : all) {
+            if (filter.isEmpty() || cmd.toLowerCase().contains(filter)) {
+                model.addElement(cmd);
+            }
+        }
+        if (model.getSize() > 0) {
+            historyListView.setSelectedIndex(0);
+        }
+    }
+
+    private void clearHistory() {
+        int confirm = JOptionPane.showConfirmDialog(
+                mainWindow,
+                "是否确认清空所有历史命令记录？",
+                "清空历史",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (confirm == JOptionPane.YES_OPTION) {
+            HistoryManager.clearHistory();
+            filterHistory();
+            ToastUtils.showToast(mainWindow, "历史记录已清空");
+        }
+    }
+
+    private void executeHistoryCommand(String cmd) {
+        if (cmd == null || cmd.trim().isEmpty()) return;
+        sessionManager.sendCommandToCurrent(cmd);
+        HistoryManager.addCommand(cmd);
+        if (clearAfterSend) {
+            commandInputField.setText("");
+        } else {
+            commandInputField.setText(cmd);
+        }
+        commandDraft = "";
+        historyNavIndex = -1;
+    }
+
+    private void fillCommandToInput(String cmd) {
+        if (cmd == null) return;
+        commandInputField.setText(cmd);
+        commandInputField.requestFocusInWindow();
+        commandInputField.selectAll();
+        commandDraft = "";
+        historyNavIndex = -1;
+    }
+
+    private void showHistoryContextMenu(Component invoker, int x, int y) {
+        String selected = historyListView.getSelectedValue();
+        if (selected == null) return;
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem runItem = new JMenuItem("执行命令");
+        runItem.setIcon(AppIcons.TERMINAL.get(AppIcons.SIZE_SMALL));
+        runItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        runItem.addActionListener(ev -> {
+            executeHistoryCommand(selected);
+            if (historyPopup != null) historyPopup.setVisible(false);
+        });
+        menu.add(runItem);
+
+        JMenuItem fillItem = new JMenuItem("填入输入框");
+        fillItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
+        fillItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        fillItem.addActionListener(ev -> {
+            fillCommandToInput(selected);
+            if (historyPopup != null) historyPopup.setVisible(false);
+        });
+        menu.add(fillItem);
+
+        JMenuItem copyItem = new JMenuItem("复制命令");
+        copyItem.setIcon(AppIcons.FILE_OUTLINE.get(AppIcons.SIZE_SMALL));
+        copyItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        copyItem.addActionListener(ev -> {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(selected), null);
+            ToastUtils.showToast(mainWindow, "命令已复制到剪贴板");
+        });
+        menu.add(copyItem);
+
+        menu.addSeparator();
+
+        JMenuItem deleteItem = new JMenuItem("从历史中删除");
+        deleteItem.setIcon(AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
+        deleteItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        deleteItem.addActionListener(ev -> {
+            HistoryManager.removeCommand(selected);
+            filterHistory();
+        });
+        menu.add(deleteItem);
+
+        menu.show(invoker, x, y);
     }
 
     private void performSearch() {
@@ -861,42 +1095,6 @@ public class TerminalAreaController {
                 : currentPanel.selectPrevFindResultItem();
         searchResultLabel.setText(current + "/" + total);
         searchResultLabel.setForeground(UIManager.getColor("Label.foreground"));
-    }
-
-    private void addToHistory(String cmd) {
-        if (cmd.isEmpty()) return;
-        // 避免重复
-        commandHistory.remove(cmd);
-        commandHistory.add(0, cmd);
-        if (commandHistory.size() > 1000) {
-            commandHistory.remove(commandHistory.size() - 1);
-        }
-        historyIndex = -1;
-        updateHistoryList();
-    }
-
-    private void updateHistoryList() {
-        DefaultListModel<String> model = (DefaultListModel<String>) historyListView.getModel();
-        model.clear();
-        for (String cmd : commandHistory) {
-            model.addElement(cmd);
-        }
-    }
-
-    private void filterHistory() {
-        String filter = historySearchField.getText().toLowerCase();
-        DefaultListModel<String> model = (DefaultListModel<String>) historyListView.getModel();
-        model.clear();
-        for (String cmd : commandHistory) {
-            if (filter.isEmpty() || cmd.toLowerCase().contains(filter)) {
-                model.addElement(cmd);
-            }
-        }
-    }
-
-    private void clearHistory() {
-        commandHistory.clear();
-        updateHistoryList();
     }
 
     private void reconnectCurrentSession() {
@@ -943,6 +1141,30 @@ public class TerminalAreaController {
     private void openSessionByName(String sessionName) {
         // TODO: 根据名称查找配置并打开
         log.info("Open session by name: {}", sessionName);
+    }
+
+    // --- 历史命令列表渲染器 ---
+    private static class HistoryListCellRenderer extends DefaultListCellRenderer {
+        private static final Icon TERMINAL_ICON = AppIcons.TERMINAL.get(14);
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+            JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+            label.setIcon(TERMINAL_ICON);
+            label.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12.5f));
+            label.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+            String cmd = value != null ? value.toString() : "";
+            label.setText(cmd);
+            label.setToolTipText(cmd);
+            if (isSelected) {
+                label.setBackground(ThemeUtils.isDark() ? new Color(0x25, 0x32, 0x4D) : new Color(0xD4, 0xE2, 0xFF));
+                label.setForeground(ThemeUtils.isDark() ? Color.WHITE : Color.BLACK);
+            } else {
+                label.setBackground(list.getBackground());
+                label.setForeground(list.getForeground());
+            }
+            return label;
+        }
     }
 
     // --- 会话列表渲染器 ---
