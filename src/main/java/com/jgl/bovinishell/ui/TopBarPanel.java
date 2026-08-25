@@ -39,7 +39,7 @@ import java.util.List;
 public class TopBarPanel extends JPanel {
     private static final int TOOLBAR_ICON_SIZE = 15;
     private static final int TOOLBAR_BTN_SIZE = 32;
-    private static final int TRAFFIC_LIGHTS_WIDTH = 76;
+    private static final int TRAFFIC_LIGHTS_WIDTH = 70;
     private static final int AVATAR_GAP_WIDTH = 14;
     private static final int COMPONENT_GAP = 4;
 

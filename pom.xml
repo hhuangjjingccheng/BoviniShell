@@ -18,6 +18,7 @@
         <logback.version>1.5.32</logback.version>
         <guice.version>7.0.0</guice.version>
         <guava.version>33.4.0-jre</guava.version>
+        <jna.version>5.14.0</jna.version>
         <junit.version>5.12.1</junit.version>
     </properties>
     <repositories>
@@ -102,6 +103,12 @@
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
             <version>${guava.version}</version>
+        </dependency>
+        <!-- JNA (Java Native Access)，用于在 macOS 下与底层 AppKit/Objective-C Runtime 交互以高保真控制原生窗口与红绿灯 -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+            <version>${jna.version}</version>
         </dependency>
         <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->
         <dependency>

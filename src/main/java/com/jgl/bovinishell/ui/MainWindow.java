@@ -13,6 +13,7 @@ import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -209,11 +210,11 @@ public class MainWindow extends JFrame {
     }
 
     private void initMacWindowStyle() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("mac")) {
+        if (MacWindowUtils.isMac()) {
             getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+            MacWindowUtils.applyTrafficLightsOffset(this, 2);
         }
 
         getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
