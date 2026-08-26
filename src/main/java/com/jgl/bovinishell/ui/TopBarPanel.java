@@ -376,7 +376,9 @@ public class TopBarPanel extends JPanel {
             }
         }
         PopupMenuUtils.installToggleListener(menu, invoker);
-        menu.show(invoker, 0, invoker.getHeight() + 4);
+        int avatarX = (projectAvatarLabel != null && projectAvatarLabel.getX() > 0) ? projectAvatarLabel.getX() : 6;
+        int popupX = avatarX - 12;
+        menu.show(invoker, popupX, invoker.getHeight() + 4);
     }
 
     private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, JComponent invoker) {
@@ -392,7 +394,7 @@ public class TopBarPanel extends JPanel {
         item.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         item.setIcon(new AvatarIcon(initial, getAvatarColor(folder)));
         item.setIconTextGap(8);
-        item.setBorder(new EmptyBorder(5, 8, 5, 16));
+        item.setBorder(new EmptyBorder(5, 12, 5, 16));
         item.addActionListener(e -> {
             if (mainWindow != null) {
                 mainWindow.switchFolder(folder);

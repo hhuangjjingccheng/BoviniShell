@@ -1,16 +1,41 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
-import java.awt.*;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -18,18 +43,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 左侧通知面板 (NotificationPanel)
+ * 左侧通知面板 (NotificationPanel) - 采用纯正 IntelliJ IDEA 卡片流设计规范。
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class NotificationPanel extends RoundedCardPanel {
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private JLabel titleLabel;
     private JLabel timelineLabel;
     private JButton clearBtn;
     private JPanel listPanel;
     private JScrollPane scroll;
+    private JPanel emptyPanel;
     private final List<NotificationItem> items = new ArrayList<>();
 
     /**
@@ -50,59 +76,78 @@ public class NotificationPanel extends RoundedCardPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
 
-        // 1. 顶部标题条
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
-        header.setBorder(ThemeUtils.createHeaderBorder());
+        // 1. 顶部主标题条 ("通知")
+        JPanel topHeader = new JPanel(new BorderLayout());
+        topHeader.setOpaque(false);
+        topHeader.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        topHeader.setBorder(ThemeUtils.createHeaderBorder());
 
         titleLabel = new JLabel("通知");
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
-        header.add(titleLabel, BorderLayout.WEST);
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+        topHeader.add(titleLabel, BorderLayout.WEST);
 
-        JPanel headerRight = new JPanel();
-        headerRight.setLayout(new BoxLayout(headerRight, BoxLayout.X_AXIS));
-        headerRight.setOpaque(false);
+        // 2. 下方副操作工具栏 (左侧: "时间轴", 右侧: "清除所有")
+        JPanel subHeader = new JPanel(new BorderLayout());
+        subHeader.setOpaque(false);
+        subHeader.setPreferredSize(new Dimension(-1, 30));
+        subHeader.setBorder(new EmptyBorder(6, 12, 6, 12));
 
         timelineLabel = new JLabel("时间轴");
         timelineLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        timelineLabel.setFont(timelineLabel.getFont().deriveFont(11f));
-        timelineLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
-        headerRight.add(timelineLabel);
-        headerRight.add(Box.createHorizontalStrut(8));
+        timelineLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        subHeader.add(timelineLabel, BorderLayout.WEST);
 
         clearBtn = new JButton("清除所有");
         clearBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        clearBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 4; margin: 1,4,1,4;");
         clearBtn.setFocusable(false);
-        clearBtn.setFont(clearBtn.getFont().deriveFont(Font.BOLD, 11f));
+        clearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         clearBtn.setForeground(ThemeUtils.getInfoColor());
-        clearBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        headerRight.add(clearBtn);
+        clearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        subHeader.add(clearBtn, BorderLayout.EAST);
 
-        header.add(headerRight, BorderLayout.EAST);
-        add(header, BorderLayout.NORTH);
+        // 组合顶部区域
+        JPanel headerContainer = new JPanel();
+        headerContainer.setLayout(new BoxLayout(headerContainer, BoxLayout.Y_AXIS));
+        headerContainer.setOpaque(false);
+        headerContainer.add(topHeader);
+        headerContainer.add(subHeader);
+        add(headerContainer, BorderLayout.NORTH);
 
-        // 2. 通知列表区
-        listPanel = new JPanel();
+        // 3. 通知卡片列表滚动容器
+        listPanel = new ScrollableListPanel();
         listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
         listPanel.setOpaque(false);
-        listPanel.setBorder(new EmptyBorder(4, 0, 4, 0));
+        listPanel.setBorder(new EmptyBorder(2, 10, 10, 10));
 
         scroll = new JScrollPane(listPanel);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         ScrollBarUtils.applyIdeaScrollBar(scroll);
+        
+        // 监听视口拉伸，动态重新排版自适应换行
+        scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                listPanel.revalidate();
+                listPanel.repaint();
+            }
+        });
         add(scroll, BorderLayout.CENTER);
+
+        // 4. 初始化空状态视图
+        emptyPanel = createEmptyPanel();
     }
 
     /**
-     * 初始数据
+     * 初始演示数据
      */
     private void initData() {
-        addNotification(new NotificationItem("连接已断开",
-                "服务器 [43.112.68.39] 已断开连接。", "11:53:11", null, null, NotificationItem.NotificationType.ERROR));
         addNotification(new NotificationItem("日志发送",
-                "日志发送成功！感谢您的反馈。", "10:51:28", null, null, NotificationItem.NotificationType.INFO));
+                "日志发送成功！感谢您的反馈。", "10:34", null, null, NotificationItem.NotificationType.INFO));
+        addNotification(new NotificationItem("连接已断开",
+                "服务器 [43.112.68.39] 已断开连接。", "10:31", null, null, NotificationItem.NotificationType.ERROR));
     }
 
     /**
@@ -110,74 +155,361 @@ public class NotificationPanel extends RoundedCardPanel {
      */
     private void initEvents() {
         clearBtn.addActionListener(e -> clearAll());
-        EventBusManager.subscribe(NewNotificationEvent.class, event -> {
-            SwingUtilities.invokeLater(() -> addNotification(event.getItem()));
-        });
+        try {
+            EventBusManager.subscribe(NewNotificationEvent.class, event -> {
+                SwingUtilities.invokeLater(() -> addNotification(event.getItem()));
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
+    /**
+     * 添加一条新通知
+     *
+     * @param item 通知数据模型
+     */
     public void addNotification(NotificationItem item) {
         if (item == null) return;
         if (item.getTime() == null || item.getTime().isEmpty()) {
             item.setTime(LocalTime.now().format(TIME_FMT));
+        } else if (item.getTime().length() > 5 && item.getTime().contains(":")) {
+            // 将 HH:mm:ss 紧凑转换为 HH:mm
+            String[] parts = item.getTime().split(":");
+            if (parts.length >= 2) {
+                item.setTime(parts[0] + ":" + parts[1]);
+            }
+        }
+        if (listPanel.isAncestorOf(emptyPanel)) {
+            listPanel.remove(emptyPanel);
         }
         items.add(0, item);
-        JPanel card = buildCard(item);
-        listPanel.add(card, 0);
+        rebuildList();
+    }
+
+    /**
+     * 重建列表视图（添加卡片与卡片之间的均匀间隙，并在底部填充伸缩区防止卡片高度被拉伸）
+     */
+    private void rebuildList() {
+        listPanel.removeAll();
+        if (items.isEmpty()) {
+            listPanel.add(emptyPanel);
+        } else {
+            for (int i = 0; i < items.size(); i++) {
+                if (i > 0) {
+                    listPanel.add(Box.createVerticalStrut(6));
+                }
+                listPanel.add(buildCard(items.get(i)));
+            }
+            // 关键：底部放置伸缩胶水，使所有卡片紧凑贴合顶部，不会被垂直拉大
+            listPanel.add(Box.createVerticalGlue());
+        }
         listPanel.revalidate();
         listPanel.repaint();
     }
 
+    /**
+     * 构建单条现代 IDEA 风格独立圆角浮动卡片
+     */
     private JPanel buildCard(NotificationItem item) {
-        JPanel card = new JPanel(new BorderLayout(6, 0));
+        JPanel card = new JPanel(new BorderLayout(8, 0)) {
+            private boolean hovered = false;
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        hovered = true;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        hovered = false;
+                        repaint();
+                    }
+                });
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref.height);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    // 绘制 IDEA 风格半透明卡片圆角背景
+                    Color bg = hovered
+                            ? (ThemeUtils.isDark() ? new Color(255, 255, 255, 26) : new Color(0, 0, 0, 16))
+                            : (ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 8));
+                    g2.setColor(bg);
+                    g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 8, 8));
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         card.setOpaque(false);
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
-                new EmptyBorder(6, 10, 6, 10)));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setBorder(new EmptyBorder(9, 10, 9, 10));
 
-        JLabel iconDot = new JLabel(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_TAB));
-        iconDot.setVerticalAlignment(SwingConstants.TOP);
-        card.add(iconDot, BorderLayout.WEST);
+        // 1. 左侧：IDEA 风格实心圆形语义状态图标 (16x16)
+        Icon statusIcon = createStatusIcon(item);
+        JLabel iconLabel = new JLabel(statusIcon);
+        iconLabel.setVerticalAlignment(SwingConstants.TOP);
+        iconLabel.setBorder(new EmptyBorder(2, 0, 0, 0));
+        card.add(iconLabel, BorderLayout.WEST);
 
+        // 2. 右侧：时间戳 (HH:mm) - 靠右上角固定
+        if (item.getTime() != null && !item.getTime().isEmpty()) {
+            JLabel timeLbl = new JLabel(item.getTime());
+            timeLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+            timeLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+            timeLbl.setVerticalAlignment(SwingConstants.TOP);
+            timeLbl.setBorder(new EmptyBorder(2, 4, 0, 0));
+            card.add(timeLbl, BorderLayout.EAST);
+        }
+
+        // 3. 中间：通知主体内容 (支持拉伸动态自适应宽度与自动折行)
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
+        content.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel titleLbl = new JLabel(item.getTitle() != null ? item.getTitle() : "");
-        titleLbl.setForeground(UIManager.getColor("Label.foreground"));
-        titleLbl.setFont(titleLbl.getFont().deriveFont(Font.BOLD, 12f));
-        content.add(titleLbl);
+        // 主信息标题 (IDEA 采用蓝色强调色显示通知操作与核心状态)
+        String mainText = item.getTitle() != null ? item.getTitle() : "";
+        WrappingTextArea titleArea = new WrappingTextArea(mainText);
+        titleArea.setAlignmentX(Component.LEFT_ALIGNMENT);
+        titleArea.setForeground(ThemeUtils.getInfoColor());
+        titleArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        content.add(titleArea);
 
+        // 详细描述内容 (次级文本颜色，自适应宽度自动换行)
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
-            JLabel subLbl = new JLabel("<html><body style='width:160px'>" + item.getSubtitle() + "</body></html>");
-            subLbl.setForeground(UIManager.getColor("Label.foreground"));
-            subLbl.setFont(subLbl.getFont().deriveFont(11f));
-            content.add(subLbl);
+            content.add(Box.createVerticalStrut(2));
+            WrappingTextArea subArea = new WrappingTextArea(item.getSubtitle());
+            subArea.setAlignmentX(Component.LEFT_ALIGNMENT);
+            Color subColor = ThemeUtils.isDark() ? new Color(0xAA, 0xAC, 0xB3) : new Color(0x60, 0x63, 0x68);
+            subArea.setForeground(subColor);
+            subArea.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+            content.add(subArea);
         }
+
+        // 附加操作按钮 (若存在)
+        if (item.getActionText() != null && !item.getActionText().isEmpty()) {
+            content.add(Box.createVerticalStrut(4));
+            JButton actionBtn = new JButton(item.getActionText());
+            actionBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
+            actionBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+            actionBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+            actionBtn.setForeground(ThemeUtils.getInfoColor());
+            actionBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            if (item.getAction() != null) {
+                actionBtn.addActionListener(e -> item.getAction().run());
+            }
+            content.add(actionBtn);
+        }
+
         card.add(content, BorderLayout.CENTER);
-
-        JLabel timeLbl = new JLabel(item.getTime() != null ? item.getTime() : "");
-        timeLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
-        timeLbl.setFont(timeLbl.getFont().deriveFont(10f));
-        timeLbl.setVerticalAlignment(SwingConstants.TOP);
-        card.add(timeLbl, BorderLayout.EAST);
-
         return card;
     }
 
-    private Color getTypeColor(NotificationItem.NotificationType type) {
-        if (type == null) return ThemeUtils.getInfoColor();
-        return switch (type) {
-            case ERROR -> ThemeUtils.getDangerColor();
-            case WARNING -> ThemeUtils.getWarningColor();
-            default -> ThemeUtils.getInfoColor();
-        };
+    /**
+     * 强制视口宽度 100% 同步的滚动面板容器 (ScrollableListPanel)
+     */
+    private static class ScrollableListPanel extends JPanel implements javax.swing.Scrollable {
+        public ScrollableListPanel() {
+            super();
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true; // 关键：强制跟随 JScrollPane 视口宽度，支持实时拖拽拉伸自适应
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 
+    /**
+     * 自适应动态折行文本组件 (WrappingTextArea)
+     * 在任何宽度变化（拖拽、拉伸）下均能精准自动换行并计算高度。
+     */
+    private static class WrappingTextArea extends JTextArea {
+        public WrappingTextArea(String text) {
+            super(text);
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setEditable(false);
+            setFocusable(false);
+            setOpaque(false);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            java.awt.Container parent = getParent();
+            if (parent != null) {
+                int w = parent.getWidth();
+                if (w > 0) {
+                    setSize(w, Short.MAX_VALUE);
+                    return super.getPreferredSize();
+                }
+            }
+            return d;
+        }
+    }
+
+    /**
+     * 根据通知类型创建 IDEA 标准圆形状态图标
+     */
+    private Icon createStatusIcon(NotificationItem item) {
+        NotificationItem.NotificationType type = item.getType();
+        String title = item.getTitle() != null ? item.getTitle() : "";
+        String sub = item.getSubtitle() != null ? item.getSubtitle() : "";
+
+        CircularStatusIcon.StatusType statusType;
+
+        if (type == NotificationItem.NotificationType.ERROR
+                || title.contains("断开") || title.contains("失败") || title.contains("错误")
+                || sub.contains("断开") || sub.contains("失败") || sub.contains("错误")) {
+            statusType = CircularStatusIcon.StatusType.ERROR;
+        } else if (type == NotificationItem.NotificationType.WARNING
+                || title.contains("警告") || sub.contains("警告")) {
+            statusType = CircularStatusIcon.StatusType.WARNING;
+        } else if (title.contains("成功") || sub.contains("成功") || title.contains("完成") || sub.contains("完成")) {
+            statusType = CircularStatusIcon.StatusType.INFO;
+        } else {
+            statusType = CircularStatusIcon.StatusType.INFO;
+        }
+
+        return new CircularStatusIcon(statusType);
+    }
+
+    /**
+     * 创建无新通知时的优雅空状态视图
+     */
+    private JPanel createEmptyPanel() {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(40, 16, 16, 16));
+
+        JLabel emptyIcon = new JLabel(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_LARGE, UIManager.getColor("Label.disabledForeground")));
+        emptyIcon.setAlignmentX(Component.CENTER_ALIGNMENT);
+        p.add(emptyIcon);
+        p.add(Box.createVerticalStrut(10));
+
+        JLabel emptyLbl = new JLabel("暂无新通知");
+        emptyLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        emptyLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+        emptyLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+        p.add(emptyLbl);
+
+        return p;
+    }
+
+    /**
+     * 清空所有通知并展示空状态
+     */
     private void clearAll() {
         items.clear();
-        listPanel.removeAll();
-        listPanel.revalidate();
-        listPanel.repaint();
+        rebuildList();
+    }
+
+    /**
+     * IDEA 规范圆形状态图标 (CircularStatusIcon)
+     */
+    private static class CircularStatusIcon implements Icon {
+        public enum StatusType {
+            INFO, SUCCESS, WARNING, ERROR
+        }
+
+        private final StatusType status;
+        private final int size = 16;
+
+        public CircularStatusIcon(StatusType status) {
+            this.status = status;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                Color circleColor;
+                switch (status) {
+                    case ERROR -> circleColor = ThemeUtils.getDangerColor();
+                    case WARNING -> circleColor = ThemeUtils.getWarningColor();
+                    case SUCCESS -> circleColor = ThemeUtils.getSuccessColor();
+                    default -> circleColor = ThemeUtils.getInfoColor();
+                }
+
+                // 1. 绘制实心圆形背景 (15x15)
+                g2.setColor(circleColor);
+                g2.fillOval(x + 1, y + 1, 14, 14);
+
+                // 2. 绘制白色中心符号
+                g2.setColor(Color.WHITE);
+                switch (status) {
+                    case INFO -> {
+                        // 绘制标准 "i"
+                        g2.fillOval(x + 7, y + 4, 2, 2);
+                        g2.fillRect(x + 7, y + 7, 2, 5);
+                    }
+                    case SUCCESS -> {
+                        // 绘制精细 "✓"
+                        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        g2.drawLine(x + 4, y + 8, x + 7, y + 11);
+                        g2.drawLine(x + 7, y + 11, x + 12, y + 5);
+                    }
+                    case ERROR -> {
+                        // 绘制 "✕"
+                        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        g2.drawLine(x + 5, y + 5, x + 11, y + 11);
+                        g2.drawLine(x + 11, y + 5, x + 5, y + 11);
+                    }
+                    case WARNING -> {
+                        // 绘制 "!"
+                        g2.fillRect(x + 7, y + 4, 2, 5);
+                        g2.fillOval(x + 7, y + 10, 2, 2);
+                    }
+                }
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return size;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return size;
+        }
     }
 }
