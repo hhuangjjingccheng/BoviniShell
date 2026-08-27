@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.ui;
 
+import com.jediterm.core.util.TermSize;
+import com.jediterm.terminal.CursorShape;
 import com.jediterm.terminal.ProcessTtyConnector;
 import com.jediterm.terminal.StyledTextConsumer;
 import com.jediterm.terminal.SubstringFinder;
@@ -14,6 +16,7 @@ import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
+import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ssh.SshService;
@@ -24,11 +27,23 @@ import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.BorderFactory;
+import javax.swing.JPanel;
+import javax.swing.JScrollBar;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.im.InputMethodRequests;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -77,6 +92,13 @@ public class SwingTerminalPanel extends JPanel {
         jediTermWidget.getComponent().setOpaque(true);
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
 
+        // 绑定点击聚焦监听，确保用户点击终端任意区域立即激活光标闪烁与焦点
+        setupClickToFocus(this);
+        setupClickToFocus(jediTermWidget);
+        if (jediTermWidget.getTerminalPanel() != null) {
+            setupClickToFocus(jediTermWidget.getTerminalPanel());
+        }
+
         // 递归禁用终端内部所有组件的输入法，彻底杜绝 macOS OpenJDK 下 CapsLock/中文输入法触发的 CInputMethod 空指针异常
         disableInputMethodsRecursively(this);
         disableInputMethodsRecursively(jediTermWidget);
@@ -92,6 +114,13 @@ public class SwingTerminalPanel extends JPanel {
             // 本地终端
             startLocalTerminal();
         }
+
+        TerminalPanel tp = jediTermWidget.getTerminalPanel();
+        if (tp != null) {
+            tp.setCursorVisible(true);
+            applyCursorConfig(tp);
+        }
+
         // 应用主题
         applyTheme();
         // 设置最小尺寸防止布局异常
@@ -127,6 +156,12 @@ public class SwingTerminalPanel extends JPanel {
             public float getTerminalFontSize() {
                 int size = AppConfigManager.loadConfig().getTerminalFontSize();
                 return size > 0 ? (float) size : 13f;
+            }
+
+            @Override
+            public int caretBlinkingMs() {
+                boolean blink = AppConfigManager.loadConfig().isTerminalCursorBlink();
+                return blink ? 505 : 0;
             }
 
             @Override
@@ -197,6 +232,8 @@ public class SwingTerminalPanel extends JPanel {
                 panel.setBackground(bg);
                 panel.setOpaque(true);
                 panel.enableInputMethods(false);
+                applyCursorConfig(panel);
+                setupClickToFocus(panel);
                 return panel;
             }
         };
@@ -288,7 +325,7 @@ public class SwingTerminalPanel extends JPanel {
     /**
      * 获取底层 JediTerm TerminalPanel
      */
-    public com.jediterm.terminal.ui.TerminalPanel getTerminalPanel() {
+    public TerminalPanel getTerminalPanel() {
         return jediTermWidget != null ? jediTermWidget.getTerminalPanel() : null;
     }
 
@@ -312,7 +349,15 @@ public class SwingTerminalPanel extends JPanel {
     public void requestFocusInTerminal() {
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
-                jediTermWidget.requestFocus();
+                TerminalPanel tp = jediTermWidget.getTerminalPanel();
+                if (tp != null) {
+                    tp.setCursorVisible(true);
+                    applyCursorConfig(tp);
+                    tp.requestFocusInWindow();
+                    tp.repaint();
+                } else {
+                    jediTermWidget.requestFocusInWindow();
+                }
             }
         });
     }
@@ -336,6 +381,30 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
+     * 重连前准备：提前释放旧连接与停止终端运行会话，防止多线程竞争死锁与重连闪烁
+     */
+    public void prepareForReconnect() {
+        if (this.ttyConnector != null) {
+            try {
+                this.ttyConnector.close();
+            } catch (Exception ignored) {
+            }
+        }
+        if (this.jediTermWidget != null) {
+            try {
+                this.jediTermWidget.stop();
+            } catch (Exception ignored) {
+            }
+        }
+        if (this.sshService != null) {
+            try {
+                this.sshService.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /**
      * 原地重新连接（用于 SSH 断线重连与会话复用）
      *
      * @param newSshService 新建立的 SSH 服务实例
@@ -348,12 +417,28 @@ public class SwingTerminalPanel extends JPanel {
             } catch (Exception ignored) {
             }
         }
+        if (this.ttyConnector != null && this.ttyConnector != newConnector) {
+            try {
+                this.ttyConnector.close();
+            } catch (Exception ignored) {
+            }
+        }
         this.sshService = newSshService;
         this.ttyConnector = newConnector;
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
+                TerminalPanel tp = jediTermWidget.getTerminalPanel();
+                if (tp != null) {
+                    // 清理此前注册的自定义 KeyListener，防止每次重连重复叠加按键监听
+                    cleanCustomKeyListeners(tp);
+                }
                 jediTermWidget.setTtyConnector(newConnector);
                 jediTermWidget.start();
+                if (tp != null) {
+                    tp.setCursorVisible(true);
+                    applyCursorConfig(tp);
+                    tp.repaint();
+                }
                 requestFocusInTerminal();
             }
         });
@@ -364,6 +449,84 @@ public class SwingTerminalPanel extends JPanel {
      */
     public void reconnect(TtyConnector newConnector) {
         reconnect(this.sshService, newConnector);
+    }
+
+    /**
+     * 清理 TerminalPanel 内部累积的自定义按键监听器，防止每次重连重复叠加
+     */
+    private void cleanCustomKeyListeners(TerminalPanel panel) {
+        if (panel == null) return;
+        try {
+            Field field = TerminalPanel.class.getDeclaredField("myCustomKeyListeners");
+            field.setAccessible(true);
+            Object listObj = field.get(panel);
+            if (listObj instanceof List<?> list) {
+                list.clear();
+            }
+        } catch (Exception e) {
+            log.debug("Failed to clean custom key listeners: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 绑定点击获得焦点监听器
+     */
+    private void setupClickToFocus(Component c) {
+        if (c == null) return;
+        c.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInTerminal();
+            }
+        });
+    }
+
+    /**
+     * 根据系统设置应用终端光标形状与闪烁配置
+     */
+    private void applyCursorConfig(TerminalPanel panel) {
+        if (panel == null) return;
+        AppConfig appConfig = AppConfigManager.loadConfig();
+        boolean blink = appConfig.isTerminalCursorBlink();
+        String shapeStr = appConfig.getTerminalCursorShape();
+        CursorShape shape;
+        if ("UNDERLINE".equalsIgnoreCase(shapeStr)) {
+            shape = blink ? CursorShape.BLINK_UNDERLINE : CursorShape.STEADY_UNDERLINE;
+        } else if ("VERTICAL_BAR".equalsIgnoreCase(shapeStr)) {
+            shape = blink ? CursorShape.BLINK_VERTICAL_BAR : CursorShape.STEADY_VERTICAL_BAR;
+        } else {
+            shape = blink ? CursorShape.BLINK_BLOCK : CursorShape.STEADY_BLOCK;
+        }
+        panel.setDefaultCursorShape(shape);
+        panel.setCursorShape(shape);
+        panel.setBlinkingPeriod(blink ? 505 : 0);
+        panel.setCursorVisible(true);
+    }
+
+    /**
+     * 获取终端当前列数
+     */
+    public int getTerminalColumns() {
+        if (jediTermWidget != null && jediTermWidget.getTerminalPanel() != null) {
+            TermSize size = jediTermWidget.getTerminalPanel().getTerminalSizeFromComponent();
+            if (size != null && size.getColumns() > 0) {
+                return size.getColumns();
+            }
+        }
+        return 120;
+    }
+
+    /**
+     * 获取终端当前行数
+     */
+    public int getTerminalRows() {
+        if (jediTermWidget != null && jediTermWidget.getTerminalPanel() != null) {
+            TermSize size = jediTermWidget.getTerminalPanel().getTerminalSizeFromComponent();
+            if (size != null && size.getRows() > 0) {
+                return size.getRows();
+            }
+        }
+        return 40;
     }
 
     /**

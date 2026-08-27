@@ -1,18 +1,23 @@
 package com.jgl.bovinishell.ssh;
 
+import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.event.CommandExecutedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ServerException;
 import org.apache.sshd.client.channel.ChannelShell;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.*;
-import java.io.*;
+import java.awt.Dimension;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
-import com.jgl.bovinishell.core.EventBusManager;
-import com.jgl.bovinishell.event.CommandExecutedEvent;
-import com.jgl.bovinishell.exception.ServerException;
 
 @SuppressWarnings("deprecation")
 
@@ -22,6 +27,8 @@ import com.jgl.bovinishell.exception.ServerException;
 public class SshTtyConnector implements TtyConnector {
     private static final Logger log = LoggerFactory.getLogger(SshTtyConnector.class);
     private static final int PIPE_BUFFER_SIZE = 64 * 1024; // 64KB 高吞吐管道缓冲区
+    private static final int DEFAULT_COLUMNS = 120;
+    private static final int DEFAULT_ROWS = 40;
 
     private final SshService sshService;
     private final String name;
@@ -37,14 +44,18 @@ public class SshTtyConnector implements TtyConnector {
     private volatile boolean isConnected = false;
 
     public SshTtyConnector(SessionConfig config, SshService sshService) {
+        this(config, sshService, DEFAULT_COLUMNS, DEFAULT_ROWS);
+    }
+
+    public SshTtyConnector(SessionConfig config, SshService sshService, int cols, int rows) {
         this.sshService = sshService;
         this.name = config.getHost();
         if (sshService.getSession() != null) {
             try {
                 channel = sshService.getSession().createShellChannel();
                 channel.setPtyType("xterm-256color");
-                channel.setPtyColumns(120);
-                channel.setPtyLines(40);
+                channel.setPtyColumns(cols > 0 ? cols : DEFAULT_COLUMNS);
+                channel.setPtyLines(rows > 0 ? rows : DEFAULT_ROWS);
 
                 // 扩容管道缓冲区至 64KB，极大降低高并发/大输出下的锁竞争与上下文切换
                 in = new PipedInputStream(PIPE_BUFFER_SIZE);
@@ -169,6 +180,17 @@ public class SshTtyConnector implements TtyConnector {
     @Override
     public boolean ready() throws IOException {
         return reader != null && reader.ready();
+    }
+
+    @Override
+    public void resize(TermSize termSize) {
+        if (channel != null && termSize != null && isConnected) {
+            try {
+                channel.sendWindowChange(termSize.getColumns(), termSize.getRows());
+            } catch (IOException e) {
+                log.debug("Failed to send window change: {}", e.getMessage());
+            }
+        }
     }
 
     @Override

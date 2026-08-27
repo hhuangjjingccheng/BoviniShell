@@ -449,6 +449,12 @@ public class TerminalSessionManager {
             return;
         }
         tab.setConnected(false);
+        int cols = terminalPanel.getTerminalColumns();
+        int rows = terminalPanel.getTerminalRows();
+
+        // 关键步骤1：先优雅停止旧终端会话并关闭旧管道流，让旧 EmulatorTask 安全退出
+        terminalPanel.prepareForReconnect();
+
         // 在后台异步重新建立 SSH 连接
         CompletableFuture.supplyAsync(() -> {
             try {
@@ -457,25 +463,24 @@ public class TerminalSessionManager {
                 if (!connected) {
                     throw new RuntimeException("SSH connect failed");
                 }
-                SshTtyConnector connector = new SshTtyConnector(config, sshService);
+                SshTtyConnector connector = new SshTtyConnector(config, sshService, cols, rows);
                 return new SshConnectionResult(sshService, connector);
             } catch (Exception e) {
                 log.error("SSH in-place reconnect failed for {}", config.getHost(), e);
                 throw new RuntimeException(e);
             }
-        }, AppExecutors.io()).thenAcceptAsync(result -> {
+        }, AppExecutors.io()).thenAccept(result -> {
             SwingUtilities.invokeLater(() -> {
                 try {
                     terminalPanel.reconnect(result.sshService, result.connector);
                     tab.setConnected(true);
                     EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, result.sshService));
                     EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
-                    EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 } catch (Exception e) {
                     log.error("Failed to apply reconnected session to tab", e);
                 }
             });
-        }, SwingUtilities::invokeLater).exceptionally(ex -> {
+        }).exceptionally(ex -> {
             SwingUtilities.invokeLater(() -> {
                 tab.setConnected(false);
                 NotificationItem item = new NotificationItem(
@@ -562,6 +567,9 @@ public class TerminalSessionManager {
             List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
             if (folderTabs != null && index < folderTabs.size()) {
                 TerminalTab tab = folderTabs.get(index);
+                if (tab.getTerminalPanel() != null) {
+                    tab.getTerminalPanel().requestFocusInTerminal();
+                }
                 EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 if (tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() != null) {
                     SshService sshService = tab.getTerminalPanel().getSshService();
