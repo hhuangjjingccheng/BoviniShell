@@ -12,17 +12,43 @@ import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTree;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
-import java.awt.*;
+import javax.swing.tree.TreeSelectionModel;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.Beans;
@@ -119,14 +145,24 @@ public class ExplorerPanel extends RoundedCardPanel {
         sessionTree.setRootVisible(false);
         sessionTree.setShowsRootHandles(false);
         sessionTree.setRowHeight(28);
-        sessionTree.setBorder(new EmptyBorder(4, 4, 4, 4));
+        sessionTree.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        sessionTree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
+        sessionTree.putClientProperty(FlatClientProperties.STYLE, "selectionArc: 6;");
         sessionTree.setCellRenderer(new SessionTreeCellRenderer());
         sessionTree.setOpaque(false);
 
         scrollPane = new JScrollPane(sessionTree);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        scrollPane.setBorder(null);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
-        add(scrollPane, BorderLayout.CENTER);
+
+        JPanel treeContainer = new JPanel(new BorderLayout());
+        treeContainer.setOpaque(false);
+        treeContainer.setBorder(new EmptyBorder(4, 8, 4, 8));
+        treeContainer.add(scrollPane, BorderLayout.CENTER);
+        add(treeContainer, BorderLayout.CENTER);
     }
 
     /**
@@ -153,6 +189,24 @@ public class ExplorerPanel extends RoundedCardPanel {
     private void initEvents() {
         addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
 
+        sessionTree.addTreeSelectionListener(e -> {
+            Point p = sessionTree.getMousePosition();
+            if (p != null) {
+                int row = getTreeRowForLocation(p.x, p.y);
+                if (row >= 0 && sessionTree.isRowSelected(row)) {
+                    hoveredRow = row;
+                    isEditIconHovered = isInsideEditButton(row, p.x, p.y);
+                } else {
+                    hoveredRow = -1;
+                    isEditIconHovered = false;
+                }
+            } else {
+                hoveredRow = -1;
+                isEditIconHovered = false;
+            }
+            sessionTree.repaint();
+        });
+
         MouseAdapter mouseHandler = new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
@@ -160,8 +214,14 @@ public class ExplorerPanel extends RoundedCardPanel {
                 boolean wasEditHovered = isEditIconHovered;
                 int oldHoveredRow = hoveredRow;
 
-                hoveredRow = row;
-                isEditIconHovered = isInsideEditButton(row, e.getX(), e.getY());
+                // 核心逻辑：仅当该行处于选中状态且鼠标悬浮在其上时，才激活编辑图标交互
+                if (row >= 0 && sessionTree.isRowSelected(row)) {
+                    hoveredRow = row;
+                    isEditIconHovered = isInsideEditButton(row, e.getX(), e.getY());
+                } else {
+                    hoveredRow = -1;
+                    isEditIconHovered = false;
+                }
 
                 if (isEditIconHovered) {
                     sessionTree.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -331,6 +391,10 @@ public class ExplorerPanel extends RoundedCardPanel {
         if (row < 0 || row >= sessionTree.getRowCount()) {
             return false;
         }
+        // 核心约束：仅当该行处于选中状态时才允许触发编辑按钮
+        if (!sessionTree.isRowSelected(row)) {
+            return false;
+        }
         TreePath path = sessionTree.getPathForRow(row);
         if (path == null) {
             return false;
@@ -351,6 +415,10 @@ public class ExplorerPanel extends RoundedCardPanel {
 
     private void paintHoverEditButton(Graphics g) {
         if (hoveredRow < 0 || hoveredRow >= sessionTree.getRowCount()) {
+            return;
+        }
+        // 核心约束：仅当该悬浮行处于选中状态时才绘制编辑图标
+        if (!sessionTree.isRowSelected(hoveredRow)) {
             return;
         }
         TreePath path = sessionTree.getPathForRow(hoveredRow);
@@ -386,6 +454,17 @@ public class ExplorerPanel extends RoundedCardPanel {
     }
 
     private static class SessionTreeCellRenderer extends DefaultTreeCellRenderer {
+        public SessionTreeCellRenderer() {
+            setLeafIcon(null);
+            setClosedIcon(null);
+            setOpenIcon(null);
+            setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
+            setTextNonSelectionColor(UIManager.getColor("Label.foreground"));
+            setTextSelectionColor(Color.WHITE);
+            setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+            setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        }
+
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel,
                                                       boolean expanded, boolean leaf, int row, boolean hasFocus) {
