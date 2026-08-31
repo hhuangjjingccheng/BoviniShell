@@ -255,6 +255,8 @@ public interface I18nKeys {
     String SFTP_MSG_READ_FAILED = "sftp.msg.read_failed";
     String SFTP_MSG_SAVE_SUCCESS = "sftp.msg.save_success";
     String SFTP_MSG_UPLOAD_FAILED = "sftp.msg.upload_failed";
+    String SFTP_TITLE = "sftp.title";
+    String SFTP_MINIMIZE = "sftp.minimize";
     String SFTP_TABLE_MODIFIED = "sftp.table.modified";
     String SFTP_TABLE_NAME = "sftp.table.name";
     String SFTP_TABLE_PERMISSIONS = "sftp.table.permissions";

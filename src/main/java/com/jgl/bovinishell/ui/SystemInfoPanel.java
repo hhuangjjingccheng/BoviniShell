@@ -22,6 +22,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.beans.Beans;
@@ -106,8 +107,6 @@ public class SystemInfoPanel extends RoundedCardPanel {
         statusDot.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         headerLeft.add(title);
-        headerLeft.add(Box.createHorizontalStrut(4));
-        headerLeft.add(statusDot);
         headerPanel.add(headerLeft, BorderLayout.WEST);
         add(headerPanel, BorderLayout.NORTH);
 
@@ -190,38 +189,144 @@ public class SystemInfoPanel extends RoundedCardPanel {
             }
         };
 
-        diskTable = new JTable(tableModel);
+        diskTable = new JTable(tableModel) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return getParent() instanceof JViewport
+                        && (((JViewport) getParent()).getWidth() > getPreferredSize().width);
+            }
+
+            @Override
+            public void doLayout() {
+                if (getScrollableTracksViewportWidth()) {
+                    int available = getParent().getWidth();
+                    int totalPref = 0;
+                    for (int i = 0; i < getColumnCount(); i++) {
+                        totalPref += getColumnModel().getColumn(i).getPreferredWidth();
+                    }
+                    int diff = available - totalPref;
+                    if (diff > 0) {
+                        int add0 = diff / 2;
+                        int add1 = diff - add0;
+                        getColumnModel().getColumn(0).setWidth(getColumnModel().getColumn(0).getPreferredWidth() + add0);
+                        getColumnModel().getColumn(1).setWidth(getColumnModel().getColumn(1).getPreferredWidth() + add1);
+                        for (int i = 2; i < getColumnCount(); i++) {
+                            getColumnModel().getColumn(i).setWidth(getColumnModel().getColumn(i).getPreferredWidth());
+                        }
+                        return;
+                    }
+                }
+                super.doLayout();
+            }
+
+            @Override
+            public void paint(Graphics g) {
+                super.paint(g);
+                // 当视口高度大于当前行总高度时，将表头列竖线向下延伸铺满整个表格视口区域
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(getGridColor());
+                    javax.swing.table.TableColumnModel cm = getColumnModel();
+                    int totalHeight = getHeight();
+                    int rowsHeight = getRowCount() * getRowHeight();
+                    if (totalHeight > rowsHeight) {
+                        int x = 0;
+                        for (int i = 0; i < cm.getColumnCount() - 1; i++) {
+                            x += cm.getColumn(i).getWidth();
+                            g2.drawLine(x - 1, rowsHeight, x - 1, totalHeight);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        diskTable.setBackground(ThemeUtils.getCardBackgroundColor());
+        diskTable.setOpaque(true);
+        diskTable.setFillsViewportHeight(true);
+        diskTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         diskTable.setRowHeight(22);
         diskTable.setShowGrid(false);
-        diskTable.setIntercellSpacing(new Dimension(0, 0));
+        diskTable.setShowVerticalLines(true);
+        diskTable.setGridColor(ThemeUtils.getHeaderSeparatorColor());
+        diskTable.setIntercellSpacing(new Dimension(1, 0));
         diskTable.setFont(diskTable.getFont().deriveFont(11f));
-        diskTable.getTableHeader().setFont(diskTable.getTableHeader().getFont().deriveFont(Font.BOLD, 10.5f));
-        diskTable.getTableHeader().setReorderingAllowed(false);
-        diskTable.setOpaque(false);
 
-        // 设置表格列宽与对齐
+        // 表头定制：卡片灰背景 + 统一分割线
+        JTableHeader tableHeader = diskTable.getTableHeader();
+        tableHeader.setFont(diskTable.getTableHeader().getFont().deriveFont(Font.BOLD, 10.5f));
+        tableHeader.setReorderingAllowed(false);
+        tableHeader.setResizingAllowed(true);
+        tableHeader.setPreferredSize(new Dimension(-1, 24));
+        tableHeader.setBackground(ThemeUtils.getCardBackgroundColor());
+        tableHeader.setOpaque(true);
+        tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                setBackground(ThemeUtils.getCardBackgroundColor());
+                setFont(table.getTableHeader().getFont());
+                setForeground(UIManager.getColor("Label.disabledForeground"));
+                setHorizontalAlignment(column <= 1 ? SwingConstants.LEFT : SwingConstants.RIGHT);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, column < table.getColumnCount() - 1 ? 1 : 0, ThemeUtils.getHeaderSeparatorColor()),
+                        new EmptyBorder(0, 4, 0, 4)
+                ));
+                return this;
+            }
+        });
+
+        // 设置表格列宽与对齐（总首选宽度设为 386px，窄屏时出现水平滚动条，宽屏时自适应铺满）
         DefaultTableCellRenderer leftRenderer = new DefaultTableCellRenderer();
         leftRenderer.setHorizontalAlignment(SwingConstants.LEFT);
         DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
         rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
 
-        diskTable.getColumnModel().getColumn(0).setPreferredWidth(80);
-        diskTable.getColumnModel().getColumn(1).setPreferredWidth(70);
-        diskTable.getColumnModel().getColumn(2).setPreferredWidth(45);
-        diskTable.getColumnModel().getColumn(3).setPreferredWidth(45);
-        diskTable.getColumnModel().getColumn(4).setPreferredWidth(45);
+        int[] prefWidths = {110, 120, 52, 52, 52};
+        for (int i = 0; i < 5; i++) {
+            diskTable.getColumnModel().getColumn(i).setPreferredWidth(prefWidths[i]);
+            diskTable.getColumnModel().getColumn(i).setWidth(prefWidths[i]);
+        }
 
         diskTable.getColumnModel().getColumn(2).setCellRenderer(rightRenderer);
         diskTable.getColumnModel().getColumn(3).setCellRenderer(rightRenderer);
         diskTable.getColumnModel().getColumn(4).setCellRenderer(rightRenderer);
 
         tableScroll = new JScrollPane(diskTable);
+        tableScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        tableScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(tableScroll);
         tableScroll.setPreferredSize(new Dimension(-1, 240));
         tableScroll.setMinimumSize(new Dimension(0, 180));
         tableScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         tableScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         tableScroll.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+
+        // 表头右上角角落面板：将“可用”列的下边框线向右延伸贴边，垂直滚动条起始于下边框正下方
+        JPanel headerCorner = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        headerCorner.setBackground(ThemeUtils.getCardBackgroundColor());
+        headerCorner.setOpaque(true);
+        tableScroll.setCorner(JScrollPane.UPPER_RIGHT_CORNER, headerCorner);
+
+        // 双滚动条交界右下角面板：保持深色卡片背景色一致
+        JPanel lowerRightCorner = new JPanel();
+        lowerRightCorner.setBackground(ThemeUtils.getCardBackgroundColor());
+        lowerRightCorner.setOpaque(true);
+        tableScroll.setCorner(JScrollPane.LOWER_RIGHT_CORNER, lowerRightCorner);
         wrap.add(tableScroll);
 
         // 组装中间卡片滚动容器

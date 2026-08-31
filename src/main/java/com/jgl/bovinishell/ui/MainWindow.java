@@ -150,8 +150,11 @@ public class MainWindow extends JFrame {
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
+        leftAnchor.setOpaque(false);
         rightAnchor = new JPanel(new BorderLayout());
+        rightAnchor.setOpaque(false);
         bottomAnchor = new JPanel(new BorderLayout());
+        bottomAnchor.setOpaque(false);
 
         // 3-way split pane
         mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftAnchor, terminalAreaController.getRootPanel());
@@ -196,7 +199,7 @@ public class MainWindow extends JFrame {
         toolWindowManager = new ToolWindowManager(mainSplit, horizSplit, verticalSplit,
                 leftAnchor, rightAnchor, bottomAnchor);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
-        toolWindowManager.registerToolWindow("Sftp", "left", sftpPanelWrapper);
+        toolWindowManager.registerToolWindow("Sftp", "bottom", sftpPanelWrapper);
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);

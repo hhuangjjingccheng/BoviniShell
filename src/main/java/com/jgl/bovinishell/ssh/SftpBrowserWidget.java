@@ -55,7 +55,7 @@ public class SftpBrowserWidget extends JPanel {
         this.sftpService = new SftpServiceImpl(sshService);
         setLayout(new BorderLayout());
         setBackground(ThemeUtils.getCardBackgroundColor());
-        setOpaque(true);
+        setOpaque(false);
         initComponents();
         initLayout();
         initEventHandlers();
@@ -133,14 +133,39 @@ public class SftpBrowserWidget extends JPanel {
                 return String.class;
             }
         };
-        fileTable = new JTable(tableModel);
+        fileTable = new JTable(tableModel) {
+            @Override
+            public void paint(Graphics g) {
+                super.paint(g);
+                // 当视口高度大于当前行总高度时，将表头列竖线向下延伸铺满整个表格视口区域
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(getGridColor());
+                    javax.swing.table.TableColumnModel cm = getColumnModel();
+                    int totalHeight = getHeight();
+                    int rowsHeight = getRowCount() * getRowHeight();
+                    if (totalHeight > rowsHeight) {
+                        int x = 0;
+                        for (int i = 0; i < cm.getColumnCount() - 1; i++) {
+                            x += cm.getColumn(i).getWidth();
+                            g2.drawLine(x - 1, rowsHeight, x - 1, totalHeight);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
         fileTable.setBackground(ThemeUtils.getCardBackgroundColor());
         fileTable.setOpaque(true);
+        fileTable.setFillsViewportHeight(true);
         fileTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         fileTable.setRowHeight(28);
         fileTable.setShowGrid(false);
-        fileTable.setIntercellSpacing(new Dimension(0, 0));
-        fileTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        fileTable.setShowVerticalLines(true);
+        fileTable.setGridColor(ThemeUtils.getHeaderSeparatorColor());
+        fileTable.setIntercellSpacing(new Dimension(1, 0));
+        fileTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         fileTable.setBorder(new EmptyBorder(0, 0, 0, 0));
 
         // 表头定制：卡片灰背景 + 细分割线
@@ -168,13 +193,19 @@ public class SftpBrowserWidget extends JPanel {
             }
         });
 
-        // 设置列宽
-        fileTable.getColumnModel().getColumn(0).setPreferredWidth(200); // 名称
-        fileTable.getColumnModel().getColumn(1).setPreferredWidth(75);  // 大小
-        fileTable.getColumnModel().getColumn(2).setPreferredWidth(60);  // 类型
-        fileTable.getColumnModel().getColumn(3).setPreferredWidth(135); // 修改时间
-        fileTable.getColumnModel().getColumn(4).setPreferredWidth(85);  // 权限
-        fileTable.getColumnModel().getColumn(5).setPreferredWidth(95);  // 用户/用户组
+        // 设置列宽（底部宽屏通栏布局自适应配比：名称占据最大弹性空间，其他列保持整洁紧凑）
+        fileTable.getColumnModel().getColumn(0).setPreferredWidth(320); // 名称
+        fileTable.getColumnModel().getColumn(0).setMinWidth(150);
+        fileTable.getColumnModel().getColumn(1).setPreferredWidth(90);  // 大小
+        fileTable.getColumnModel().getColumn(1).setMinWidth(70);
+        fileTable.getColumnModel().getColumn(2).setPreferredWidth(75);  // 类型
+        fileTable.getColumnModel().getColumn(2).setMinWidth(60);
+        fileTable.getColumnModel().getColumn(3).setPreferredWidth(140); // 修改时间
+        fileTable.getColumnModel().getColumn(3).setMinWidth(130);
+        fileTable.getColumnModel().getColumn(4).setPreferredWidth(90);  // 权限
+        fileTable.getColumnModel().getColumn(4).setMinWidth(80);
+        fileTable.getColumnModel().getColumn(5).setPreferredWidth(110); // 用户/用户组
+        fileTable.getColumnModel().getColumn(5).setMinWidth(90);
 
         // 列 0：名称（带矢量文件/文件夹图标）
         fileTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
@@ -211,7 +242,7 @@ public class SftpBrowserWidget extends JPanel {
             }
         });
 
-        // 列 1：大小（居中对齐）
+        // 列 1：大小（右对齐，符合数字与容量排版习惯）
         fileTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -225,8 +256,8 @@ public class SftpBrowserWidget extends JPanel {
                     setBackground(ThemeUtils.getCardBackgroundColor());
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
-                setHorizontalAlignment(SwingConstants.CENTER);
-                setBorder(new EmptyBorder(0, 4, 0, 4));
+                setHorizontalAlignment(SwingConstants.RIGHT);
+                setBorder(new EmptyBorder(0, 4, 0, 12));
                 setFont(table.getFont().deriveFont(11f));
                 return this;
             }
@@ -342,14 +373,34 @@ public class SftpBrowserWidget extends JPanel {
 
         // 中心全属性文件列表 (透出统一卡片灰背景，应用 IDEA 悬浮滚动条)
         JScrollPane scrollPane = new JScrollPane(fileTable);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 4, 8, 4));
         scrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
         scrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
-        scrollPane.setOpaque(true);
-        scrollPane.getViewport().setOpaque(true);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
+        // 确保底部具有 8px 呼吸间距，防止拉到最底时表格数据和滚动条挤占卡片底部圆角
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+
+        // 表头右上角角落面板：将“用户/用户组”列的上下边框线向右延伸贴边，垂直滚动条起始于下边框正下方
+        JPanel headerCorner = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawLine(0, 0, getWidth(), 0);
+                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        headerCorner.setBackground(ThemeUtils.getCardBackgroundColor());
+        headerCorner.setOpaque(true);
+        scrollPane.setCorner(JScrollPane.UPPER_RIGHT_CORNER, headerCorner);
 
         // 空白视口区域右键监听
         scrollPane.getViewport().addMouseListener(new MouseAdapter() {

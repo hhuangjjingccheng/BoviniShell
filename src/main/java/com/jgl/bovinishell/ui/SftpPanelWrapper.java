@@ -1,13 +1,16 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
+import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SftpBrowserWidget;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -41,11 +44,11 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         // 1. 顶栏：标题 + 右侧操作按钮组 (与 ExplorerPanel 完全统一)
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        headerPanel.setOpaque(true);
+        headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        titleLabel = new JLabel("SFTP");
+        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TITLE, "SFTP 资源管理器"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
@@ -79,6 +82,9 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             }
         });
 
+        JButton foldBtn = createHeaderBtn(AppIcons.MINUS, I18nUtils.getString(I18nKeys.SFTP_MINIMIZE, "最小化/折叠"));
+        foldBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
+
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridy = 0;
         gbc.anchor = GridBagConstraints.CENTER;
@@ -88,8 +94,11 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         gbc.insets = new Insets(0, 2, 0, 2);
         btnPanel.add(uploadBtn, gbc);
 
-        gbc.insets = new Insets(0, 2, 0, 0);
+        gbc.insets = new Insets(0, 2, 0, 2);
         btnPanel.add(downloadBtn, gbc);
+
+        gbc.insets = new Insets(0, 2, 0, 0);
+        btnPanel.add(foldBtn, gbc);
 
         headerPanel.add(btnPanel, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
@@ -97,7 +106,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         // 2. 主体内容面板
         contentPanel = new JPanel(new BorderLayout());
         contentPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        contentPanel.setOpaque(true);
+        contentPanel.setOpaque(false);
         add(contentPanel, BorderLayout.CENTER);
 
         noSessionLabel = new JLabel("暂无活跃连接");
@@ -140,9 +149,10 @@ public class SftpPanelWrapper extends RoundedCardPanel {
     private void updateSftpView(String tabId) {
         contentPanel.removeAll();
         currentWidget = null;
+        String baseTitle = I18nUtils.getString(I18nKeys.SFTP_TITLE, "SFTP 资源管理器");
         if (tabId == null || terminalAreaController == null) {
-            titleLabel.setText("SFTP");
-            titleLabel.setToolTipText("SFTP 文件管理器");
+            titleLabel.setText(baseTitle);
+            titleLabel.setToolTipText(baseTitle);
             contentPanel.add(noSessionLabel, BorderLayout.CENTER);
         } else {
             TerminalTab tab = terminalAreaController.getModel().getTab(tabId);
@@ -151,14 +161,14 @@ public class SftpPanelWrapper extends RoundedCardPanel {
                     && !tab.getTerminalPanel().getSshService().getSession().isClosed()) {
                 String name = tab.getConfig() != null && tab.getConfig().getName() != null && !tab.getConfig().getName().isEmpty()
                         ? tab.getConfig().getName() : (tab.getConfig() != null ? tab.getConfig().getHost() : "");
-                titleLabel.setText("SFTP");
-                titleLabel.setToolTipText(name.isEmpty() ? "SFTP 文件管理器" : "SFTP 文件管理器 - " + name);
+                titleLabel.setText(name.isEmpty() ? baseTitle : baseTitle + " - [" + name + "]");
+                titleLabel.setToolTipText(name.isEmpty() ? baseTitle : baseTitle + " - " + name);
                 SftpBrowserWidget widget = widgetCache.computeIfAbsent(tabId, id -> new SftpBrowserWidget(tab.getTerminalPanel().getSshService()));
                 currentWidget = widget;
                 contentPanel.add(widget, BorderLayout.CENTER);
             } else {
-                titleLabel.setText("SFTP");
-                titleLabel.setToolTipText("SFTP 文件管理器");
+                titleLabel.setText(baseTitle);
+                titleLabel.setToolTipText(baseTitle);
                 contentPanel.add(noSessionLabel, BorderLayout.CENTER);
             }
         }
