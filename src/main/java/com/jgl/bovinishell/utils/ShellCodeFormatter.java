@@ -1,0 +1,339 @@
+package com.jgl.bovinishell.utils;
+
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Shell 脚本智能格式化引擎 (ShellCodeFormatter)
+ * <p>
+ * 支持双引擎架构：
+ * 1. 外部引擎优先：检测系统或用户配置的工业级 shfmt 引擎 (shfmt -i 4 -ci -sr)；
+ * 2. 内置纯 Java 引擎兜底：具备 Shell 语法树感知能力（缩进栈、控制流、操作符留白、HereDoc/字符串字面量保护）。
+ */
+public final class ShellCodeFormatter {
+    private static final Logger log = LoggerFactory.getLogger(ShellCodeFormatter.class);
+    private static final String INDENT = "    "; // 4 空格缩进
+
+    // HereDoc 开启标记正则：如 <<EOF, <<- 'EOF', << "DELIM" 等
+    private static final Pattern HEREDOC_START_PATTERN = Pattern.compile("<<-?\\s*['\"]?([A-Za-z0-9_]+)['\"]?");
+
+    private ShellCodeFormatter() {
+    }
+
+    /**
+     * 格式化指定的 Shell 脚本代码
+     *
+     * @param script 原始脚本内容
+     * @return 格式化后的脚本内容
+     */
+    public static String format(String script) {
+        if (script == null || script.trim().isEmpty()) {
+            return script;
+        }
+
+        // 1. 尝试使用外部 shfmt 执行格式化
+        String shfmtPath = getShfmtExecutablePath();
+        if (shfmtPath != null && !shfmtPath.isBlank()) {
+            String shfmtResult = formatWithShfmt(script, shfmtPath);
+            if (shfmtResult != null && !shfmtResult.trim().isEmpty()) {
+                return shfmtResult;
+            }
+        }
+
+        // 2. 兜底使用内置 Shell 语法感知格式化器
+        return formatWithInternalEngine(script);
+    }
+
+    /**
+     * 获取有效的 shfmt 可执行程序路径
+     * 优先级：用户配置自定义路径 > 系统环境 PATH
+     *
+     * @return 可执行绝对路径或命令名，不存在时返回 null
+     */
+    public static String getShfmtExecutablePath() {
+        try {
+            AppConfig config = AppConfigManager.loadConfig();
+            if (config != null && config.getCustomShfmtPath() != null && !config.getCustomShfmtPath().isBlank()) {
+                File customFile = new File(config.getCustomShfmtPath().trim());
+                if (customFile.exists() && customFile.canExecute()) {
+                    return customFile.getAbsolutePath();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        // 自动探测常见的系统路径与 PATH
+        return detectSystemShfmt();
+    }
+
+    /**
+     * 检测系统环境中是否已安装 shfmt
+     */
+    public static String detectSystemShfmt() {
+        String[] commonPaths = {
+                "/usr/local/bin/shfmt",
+                "/opt/homebrew/bin/shfmt",
+                "/usr/bin/shfmt",
+                "/bin/shfmt"
+        };
+        for (String p : commonPaths) {
+            File f = new File(p);
+            if (f.exists() && f.canExecute()) {
+                return p;
+            }
+        }
+
+        // 调用 which shfmt 或 where shfmt 探测
+        try {
+            boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+            String cmd = isWindows ? "where shfmt" : "which shfmt";
+            Process proc = Runtime.getRuntime().exec(cmd);
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+                String line = reader.readLine();
+                if (line != null && !line.isBlank()) {
+                    File f = new File(line.trim());
+                    if (f.exists() && f.canExecute()) {
+                        return f.getAbsolutePath();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        return null;
+    }
+
+    /**
+     * 调用外部 shfmt 命令进行格式化
+     */
+    private static String formatWithShfmt(String script, String shfmtPath) {
+        try {
+            // shfmt 常用生产参数：-i 4（缩进4格） -ci（case语句缩进） -sr（重定向操作符空格规范）
+            ProcessBuilder pb = new ProcessBuilder(shfmtPath, "-i", "4", "-ci", "-sr");
+            Process process = pb.start();
+
+            try (OutputStream os = process.getOutputStream()) {
+                os.write(script.getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            }
+
+            ByteArrayOutputStream outputBuffer = new ByteArrayOutputStream();
+            try (InputStream is = process.getInputStream()) {
+                is.transferTo(outputBuffer);
+            }
+
+            int exitCode = process.waitFor();
+            if (exitCode == 0) {
+                return outputBuffer.toString(StandardCharsets.UTF_8);
+            } else {
+                log.debug("shfmt process returned non-zero exit code: {}", exitCode);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to format script using shfmt: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 内置纯 Java Shell 语法感知格式化引擎实现
+     */
+    public static String formatWithInternalEngine(String script) {
+        String[] rawLines = script.split("\n", -1);
+        List<String> outputLines = new ArrayList<>();
+
+        int indentLevel = 0;
+        boolean inHeredoc = false;
+        String heredocEndMarker = null;
+        boolean inCaseBlock = false;
+        int caseBlockDepth = 0;
+        boolean lastLineWasBlank = false;
+
+        for (String rawLine : rawLines) {
+            String trimmed = rawLine.trim();
+
+            // 1. 处理空行
+            if (trimmed.isEmpty()) {
+                if (inHeredoc) {
+                    outputLines.add("");
+                } else if (!lastLineWasBlank && !outputLines.isEmpty()) {
+                    outputLines.add("");
+                    lastLineWasBlank = true;
+                }
+                continue;
+            }
+            lastLineWasBlank = false;
+
+            // 2. HereDoc 保护区处理
+            if (inHeredoc) {
+                outputLines.add(rawLine.stripTrailing());
+                if (trimmed.equals(heredocEndMarker)) {
+                    inHeredoc = false;
+                    heredocEndMarker = null;
+                }
+                continue;
+            }
+
+            // 检查当前行是否开启 HereDoc
+            if (trimmed.contains("<<")) {
+                Matcher m = HEREDOC_START_PATTERN.matcher(trimmed);
+                if (m.find()) {
+                    inHeredoc = true;
+                    heredocEndMarker = m.group(1);
+                }
+            }
+
+            // 3. 计算本行闭合关键字降级缩进
+            boolean isElif = trimmed.startsWith("elif ") || trimmed.equals("elif") || trimmed.startsWith("elif[") || trimmed.startsWith("elif;");
+            boolean isElse = trimmed.equals("else") || trimmed.startsWith("else ");
+            boolean isFi = trimmed.equals("fi") || trimmed.startsWith("fi;") || trimmed.startsWith("fi ");
+            boolean isDone = trimmed.equals("done") || trimmed.startsWith("done;") || trimmed.startsWith("done ");
+            boolean isEsac = trimmed.equals("esac") || trimmed.startsWith("esac;") || trimmed.startsWith("esac ");
+            boolean isCloseBrace = trimmed.equals("}") || trimmed.startsWith("};");
+            boolean isCaseClauseEnd = trimmed.equals(";;") || trimmed.startsWith(";; ") || trimmed.equals(";&") || trimmed.equals(";;&");
+
+            if (isFi || isDone || isCloseBrace) {
+                indentLevel = Math.max(0, indentLevel - 1);
+            } else if (isEsac) {
+                indentLevel = Math.max(0, indentLevel - 1);
+                if (caseBlockDepth > 0) caseBlockDepth--;
+                inCaseBlock = caseBlockDepth > 0;
+            } else if (isElse || isElif) {
+                // else / elif 与开头的 if 平级
+                indentLevel = Math.max(0, indentLevel - 1);
+            } else if (isCaseClauseEnd) {
+                // case 分支内容缩进退格
+                indentLevel = Math.max(0, indentLevel - 1);
+            }
+
+            // 4. 规范行内符号间距（管道符、逻辑运算符、测试括号等）
+            String formattedLine = formatLineTokens(trimmed);
+
+            // 5. 应用计算出的缩进级别
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < indentLevel; i++) {
+                sb.append(INDENT);
+            }
+            sb.append(formattedLine);
+            outputLines.add(sb.toString().stripTrailing());
+
+            // 6. 计算后续行需要开启的递增缩进
+            boolean openThen = (trimmed.endsWith("then") || trimmed.contains("; then") || trimmed.contains(";then")) && !isFi;
+            boolean openDo = (trimmed.endsWith("do") || trimmed.contains("; do") || trimmed.contains(";do")) && !isDone;
+            boolean openBrace = trimmed.endsWith("{");
+            boolean openCase = trimmed.startsWith("case ") && trimmed.contains(" in");
+            boolean isCasePattern = inCaseBlock && !isEsac && !isCaseClauseEnd && trimmed.endsWith(")");
+
+            if (isElse || isElif || openThen || openDo || openBrace) {
+                indentLevel++;
+            } else if (openCase) {
+                indentLevel++;
+                caseBlockDepth++;
+                inCaseBlock = true;
+            } else if (isCasePattern) {
+                indentLevel++;
+            }
+        }
+
+        // 拼接最终代码并在末尾规范单换行
+        StringBuilder result = new StringBuilder();
+        for (String line : outputLines) {
+            result.append(line).append("\n");
+        }
+        return result.toString().stripTrailing() + "\n";
+    }
+
+    /**
+     * 规范单行内的运算符与关键词空格（严格保护字符串字面量与注释）
+     */
+    private static String formatLineTokens(String line) {
+        if (line.startsWith("#")) {
+            // 注释行保护，除 shebang 外保证 # 后有一个空格
+            if (line.startsWith("#!") || line.length() == 1) {
+                return line;
+            }
+            if (line.charAt(1) != ' ') {
+                return "# " + line.substring(1).trim();
+            }
+            return line;
+        }
+
+        // 分离行内有效代码与行尾注释 (例如 echo "hi" # my comment)
+        // 逐字符扫描以严格保护单双引号内的任何字符
+        StringBuilder result = new StringBuilder();
+        StringBuilder nonQuoted = new StringBuilder();
+        char inQuote = 0;
+        boolean escaped = false;
+
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (escaped) {
+                if (inQuote != 0) {
+                    result.append('\\').append(c);
+                } else {
+                    nonQuoted.append('\\').append(c);
+                }
+                escaped = false;
+                continue;
+            }
+
+            if (c == '\\') {
+                escaped = true;
+                continue;
+            }
+
+            if (inQuote == 0) {
+                if (c == '\'' || c == '"') {
+                    result.append(formatNonQuoted(nonQuoted.toString()));
+                    nonQuoted.setLength(0);
+                    inQuote = c;
+                    result.append(c);
+                } else {
+                    nonQuoted.append(c);
+                }
+            } else {
+                result.append(c);
+                if (c == inQuote) {
+                    inQuote = 0;
+                }
+            }
+        }
+
+        if (inQuote == 0 && nonQuoted.length() > 0) {
+            result.append(formatNonQuoted(nonQuoted.toString()));
+        } else if (nonQuoted.length() > 0) {
+            result.append(nonQuoted);
+        }
+
+        return result.toString().trim();
+    }
+
+    /**
+     * 规范非引号区域的运算符与关键词间距
+     */
+    private static String formatNonQuoted(String s) {
+        // 规范逻辑运算符
+        s = s.replaceAll("\\s*&&\\s*", " && ");
+        s = s.replaceAll("\\s*\\|\\|\\s*", " || ");
+        // 规范管道符 (排除 ||)
+        s = s.replaceAll("(?<!\\|)\\s*\\|\\s*(?!\\|)", " | ");
+        // 规范分号后紧跟 then/do
+        s = s.replaceAll(";\\s*then\\b", "; then");
+        s = s.replaceAll(";\\s*do\\b", "; do");
+        // 规范测试方括号内侧留白: [ expr ]
+        s = s.replaceAll("\\[\\s+", "[ ");
+        s = s.replaceAll("\\s+\\]", " ]");
+        // 规范双中括号: [[ expr ]]
+        s = s.replaceAll("\\[\\[\\s+", "[[ ");
+        s = s.replaceAll("\\s+\\]\\]", " ]]");
+        return s;
+    }
+}

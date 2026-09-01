@@ -34,6 +34,7 @@ public enum AppIcons {
     FLASH("flash.svg"),
     FOLDER("folder.svg"),
     FOLDER_SCRIPT("folder-and-script.svg"),
+    FORMAT("format.svg"),
     HOLLOW_CIRCLE("hollow--circle.svg"),
     JAR("jar.svg"),
     KEY("key.svg"),

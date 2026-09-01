@@ -115,6 +115,10 @@ public class SettingsDialog extends JDialog {
     // 6. 脚本编辑器组件
     private JCheckBox clearAfterSendCheckBox;
     private JCheckBox appendCRCheckBox;
+    private JTextField shfmtPathField;
+    private JButton shfmtBrowseBtn;
+    private JButton shfmtDetectBtn;
+    private JLabel shfmtStatusLabel;
 
     // 底部操作按钮
     private JButton restoreDefaultsBtn;
@@ -909,23 +913,71 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(0, 22, 12, 12);
         form.add(createDescriptionLabel("发送命令时若末尾缺少换行符，自动补充回车符直接触发远端终端执行。"), gbc);
 
-        // 2. 默认快捷键
+        // 2. Shell 格式化引擎配置 (shfmt)
         gbc.gridy = 5;
-        gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("默认快捷键 (Keyboard Shortcuts)"), gbc);
+        gbc.insets = new Insets(14, 0, 8, 12);
+        form.add(new TitledSeparator("Shell 脚本格式化引擎 (Formatting Engine)"), gbc);
 
         gbc.gridy = 6;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        JPanel shfmtInputPanel = new JPanel(new BorderLayout(8, 0));
+        shfmtInputPanel.setOpaque(false);
+
+        shfmtPathField = new JTextField();
+        shfmtPathField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "留空则自动检测系统 PATH 中的 shfmt");
+        shfmtPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        shfmtPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+
+        JPanel shfmtBtnBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        shfmtBtnBox.setOpaque(false);
+
+        shfmtBrowseBtn = new JButton("浏览...");
+        shfmtBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        shfmtBrowseBtn.setPreferredSize(new Dimension(76, 30));
+        shfmtBrowseBtn.setFocusable(false);
+
+        shfmtDetectBtn = new JButton("自动检测");
+        shfmtDetectBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        shfmtDetectBtn.setPreferredSize(new Dimension(84, 30));
+        shfmtDetectBtn.setFocusable(false);
+
+        shfmtBtnBox.add(shfmtBrowseBtn);
+        shfmtBtnBox.add(shfmtDetectBtn);
+
+        shfmtInputPanel.add(shfmtPathField, BorderLayout.CENTER);
+        shfmtInputPanel.add(shfmtBtnBox, BorderLayout.EAST);
+        form.add(shfmtInputPanel, gbc);
+
+        gbc.gridy = 7;
+        gbc.insets = new Insets(2, 0, 2, 12);
+        shfmtStatusLabel = new JLabel();
+        shfmtStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        form.add(shfmtStatusLabel, gbc);
+
+        gbc.gridy = 8;
+        gbc.insets = new Insets(0, 0, 12, 12);
+        form.add(createDescriptionLabel("若检测到工业级 shfmt，将优先使用其进行 AST 级排版；未安装时将自动降级为内置纯 Java 语法缩进引擎。"), gbc);
+
+        // 3. 默认快捷键
+        gbc.gridy = 9;
+        gbc.insets = new Insets(14, 0, 8, 12);
+        form.add(new TitledSeparator("默认快捷键 (Keyboard Shortcuts)"), gbc);
+
+        gbc.gridy = 10;
         gbc.insets = new Insets(4, 4, 4, 12);
-        JPanel shortcutBox = new JPanel(new GridLayout(2, 1, 4, 6));
+        JPanel shortcutBox = new JPanel(new GridLayout(3, 1, 4, 6));
         shortcutBox.setOpaque(false);
 
         JLabel sc1 = new JLabel("• 发送命令至当前/全部会话:   Command / Ctrl + Return");
         sc1.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         JLabel sc2 = new JLabel("• 快速保存当前脚本:           Command / Ctrl + S");
         sc2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        JLabel sc3 = new JLabel("• 格式化当前 Shell 脚本:      Option + Command + L (Mac) / Ctrl + Alt + L");
+        sc3.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
 
         shortcutBox.add(sc1);
         shortcutBox.add(sc2);
+        shortcutBox.add(sc3);
         form.add(shortcutBox, gbc);
 
         return createFormWrapper(form);
@@ -1102,6 +1154,8 @@ public class SettingsDialog extends JDialog {
         // 6. 脚本编辑器
         clearAfterSendCheckBox.setSelected(config.isClearAfterSend());
         appendCRCheckBox.setSelected(config.isAppendCR());
+        shfmtPathField.setText(config.getCustomShfmtPath());
+        updateShfmtValidationStatus(config.getCustomShfmtPath());
 
         // 默认选中第一项
         selectFirstNode();
@@ -1205,6 +1259,54 @@ public class SettingsDialog extends JDialog {
             JavaEnvItem selected = detectedJavaSelectBtn.getSelectedItem();
             if (selected != null && selected.getInfo() != null) {
                 javaHomeField.setText(selected.getInfo().getHomePath());
+            }
+        });
+
+        // shfmt 路径输入监听
+        shfmtPathField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updateShfmtValidationStatus(shfmtPathField.getText());
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updateShfmtValidationStatus(shfmtPathField.getText());
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updateShfmtValidationStatus(shfmtPathField.getText());
+            }
+        });
+
+        // shfmt 浏览文件按钮
+        shfmtBrowseBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle("选择 shfmt 可执行文件");
+            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+            String curr = shfmtPathField.getText().trim();
+            if (!curr.isEmpty() && new File(curr).exists()) {
+                chooser.setCurrentDirectory(new File(curr).getParentFile());
+            }
+            int ret = chooser.showOpenDialog(this);
+            if (ret == JFileChooser.APPROVE_OPTION) {
+                File selected = chooser.getSelectedFile();
+                if (selected != null) {
+                    shfmtPathField.setText(selected.getAbsolutePath());
+                }
+            }
+        });
+
+        // shfmt 自动检测按钮
+        shfmtDetectBtn.addActionListener(e -> {
+            String sys = com.jgl.bovinishell.utils.ShellCodeFormatter.detectSystemShfmt();
+            if (sys != null) {
+                shfmtPathField.setText(sys);
+                ToastUtils.showToast(this, "已自动检测并填入系统 shfmt 路径");
+            } else {
+                updateShfmtValidationStatus(shfmtPathField.getText());
+                ToastUtils.showToast(this, "未在系统常见路径中找到 shfmt，将使用内置引擎");
             }
         });
 
@@ -1316,6 +1418,31 @@ public class SettingsDialog extends JDialog {
         }
     }
 
+    private void updateShfmtValidationStatus(String path) {
+        if (path != null && !path.trim().isEmpty()) {
+            File customFile = new File(path.trim());
+            if (customFile.exists() && customFile.canExecute()) {
+                shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
+                shfmtStatusLabel.setText("<html><font color='#28a745'>✓ 自定义 shfmt 可用 (" + customFile.getAbsolutePath() + ")</font></html>");
+                return;
+            } else {
+                shfmtStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+                shfmtStatusLabel.setText("<html><font color='#dc3545'>✗ 指定的路径不存在或不可执行</font></html>");
+                return;
+            }
+        }
+
+        // 探测系统环境
+        String sysPath = com.jgl.bovinishell.utils.ShellCodeFormatter.detectSystemShfmt();
+        if (sysPath != null) {
+            shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
+            shfmtStatusLabel.setText("<html><font color='#28a745'>✓ 已在系统 PATH 中检测到 shfmt (" + sysPath + ")</font></html>");
+        } else {
+            shfmtStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
+            shfmtStatusLabel.setText("<html><font color='#6c757d'>未检测到 shfmt（格式化将使用内置纯 Java 语法缩进引擎）</font></html>");
+        }
+    }
+
     private void restoreDefaults() {
         int confirm = JOptionPane.showConfirmDialog(this,
                 "是否确认恢复所有设置为系统默认值？",
@@ -1342,6 +1469,8 @@ public class SettingsDialog extends JDialog {
         javaHomeField.setText("");
         clearAfterSendCheckBox.setSelected(false);
         appendCRCheckBox.setSelected(true);
+        shfmtPathField.setText("");
+        updateShfmtValidationStatus("");
 
         ToastUtils.showToast(this, "已恢复为默认设置（请点击应用生效）");
     }
@@ -1389,6 +1518,7 @@ public class SettingsDialog extends JDialog {
         // 脚本
         config.setClearAfterSend(clearAfterSendCheckBox.isSelected());
         config.setAppendCR(appendCRCheckBox.isSelected());
+        config.setCustomShfmtPath(shfmtPathField.getText().trim());
 
         AppConfigManager.saveConfig(config);
 

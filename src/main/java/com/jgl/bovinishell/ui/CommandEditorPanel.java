@@ -333,9 +333,9 @@ public class CommandEditorPanel extends JPanel {
         saveBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         saveBtn.setToolTipText("保存当前脚本修改 (Command+S / Ctrl+S)");
 
-        formatBtn = new JButton(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
+        formatBtn = new JButton(AppIcons.FORMAT.get(AppIcons.SIZE_SMALL));
         formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        formatBtn.setToolTipText("格式化 / 清理空行");
+        formatBtn.setToolTipText("格式化代码 (⌥⌘L / Ctrl+Alt+L)");
         formatBtn.setFocusable(false);
         formatBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
@@ -428,6 +428,16 @@ public class CommandEditorPanel extends JPanel {
             @Override
             public void actionPerformed(ActionEvent e) {
                 saveCurrentScript();
+            }
+        });
+
+        // 格式化快捷键：⌥⌘L (Mac) 或 Ctrl+Alt+L (Win/Linux)
+        commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("meta alt L"), "formatScript");
+        commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("ctrl alt L"), "formatScript");
+        commandTextArea.getActionMap().put("formatScript", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                formatScriptContent();
             }
         });
 
@@ -835,9 +845,15 @@ public class CommandEditorPanel extends JPanel {
     private void formatScriptContent() {
         String text = commandTextArea.getText();
         if (text == null || text.trim().isEmpty()) return;
-        String formatted = text.replaceAll("(?m)^\\s+$", "").replaceAll("\n{3,}", "\n\n");
-        commandTextArea.setText(formatted);
-        ToastUtils.showToast(this, "代码排版已整理");
+        int caretPos = commandTextArea.getCaretPosition();
+        String formatted = com.jgl.bovinishell.utils.ShellCodeFormatter.format(text);
+        if (!text.equals(formatted)) {
+            commandTextArea.setText(formatted);
+            commandTextArea.setCaretPosition(Math.min(caretPos, formatted.length()));
+            ToastUtils.showToast(this, "Shell 脚本已格式化");
+        } else {
+            ToastUtils.showToast(this, "代码格式良好，无需修改");
+        }
     }
 
     /**

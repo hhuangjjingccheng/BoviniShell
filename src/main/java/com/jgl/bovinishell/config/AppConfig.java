@@ -96,6 +96,10 @@ public class AppConfig {
      * 脚本末尾是否自动追加回车换行符。
      */
     private boolean appendCR = true;
+    /**
+     * 用户自定义的 shfmt Shell 脚本格式化工具路径。
+     */
+    private String customShfmtPath = "";
 
     /**
      * 获取当前语言设置。
@@ -316,5 +320,13 @@ public class AppConfig {
 
     public void setAppendCR(boolean appendCR) {
         this.appendCR = appendCR;
+    }
+
+    public String getCustomShfmtPath() {
+        return customShfmtPath;
+    }
+
+    public void setCustomShfmtPath(String customShfmtPath) {
+        this.customShfmtPath = customShfmtPath;
     }
 }
