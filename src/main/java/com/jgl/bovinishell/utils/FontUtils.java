@@ -230,6 +230,23 @@ public final class FontUtils {
         return uiFont != null ? uiFont : new Font(Font.SANS_SERIF, Font.PLAIN, 13);
     }
 
+    // 专用于头像与徽标英文字母渲染的西文字体候选列表（确保英文字符高挑挺拔、不压扁、留白舒适）
+    private static final String[] AVATAR_LATIN_FONTS = {
+            "SF Pro Text", "SF Pro Display", "SF Pro", "Inter", "Helvetica Neue", "Arial", "Segoe UI", Font.SANS_SERIF
+    };
+
+    /**
+     * 获取专用于头像/徽标英文字母渲染的西文字体
+     */
+    public static Font getAvatarFont(int style, float size) {
+        for (String family : AVATAR_LATIN_FONTS) {
+            if (isFontAvailable(family)) {
+                return new Font(family, style, (int) Math.round(size)).deriveFont(style, size);
+            }
+        }
+        return getUIFont(style, size);
+    }
+
     private static String resolveEffectiveFont(String configuredFamily, String[] osCandidates, String ultimateFallback) {
         if (configuredFamily != null && !configuredFamily.isBlank() && !DEFAULT_FONT_OPTION.equalsIgnoreCase(configuredFamily.trim())) {
             String trimmed = configuredFamily.trim();

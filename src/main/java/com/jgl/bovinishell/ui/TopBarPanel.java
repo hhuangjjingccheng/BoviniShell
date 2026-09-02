@@ -17,6 +17,7 @@ import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.PinyinUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 
 import javax.swing.*;
@@ -301,9 +302,7 @@ public class TopBarPanel extends JPanel {
         this.currentFolder = folderName;
         String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ?
                 AppConstants.DEFAULT_PROJECT_CATEGORY : folderName;
-        String initial = display.length() >= 2
-                ? display.substring(0, 2).toUpperCase()
-                : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
+        String initial = PinyinUtils.getInitialLetters(display);
         if (projectAvatarLabel != null) {
             projectAvatarLabel.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
         }
@@ -384,9 +383,7 @@ public class TopBarPanel extends JPanel {
     private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, JComponent invoker) {
         String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
                 ? AppConstants.DEFAULT_PROJECT_CATEGORY : folder;
-        String initial = displayName.length() >= 2
-                ? displayName.substring(0, 2).toUpperCase()
-                : (displayName.length() > 0 ? String.valueOf(displayName.charAt(0)).toUpperCase() : "?");
+        String initial = PinyinUtils.getInitialLetters(displayName);
         JMenuItem item = new JMenuItem(displayName);
         item.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         item.setIcon(new AvatarIcon(initial, getAvatarColor(folder)));
