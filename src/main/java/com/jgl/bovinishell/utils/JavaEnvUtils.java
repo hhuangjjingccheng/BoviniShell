@@ -126,7 +126,7 @@ public class JavaEnvUtils {
          */
         public String getDisplayText() {
             if (!valid) {
-                return (homePath != null ? homePath : "") + " (无效/不兼容)";
+                return (homePath != null ? homePath : "") + " (Invalid/Incompatible)";
             }
             StringBuilder sb = new StringBuilder();
             sb.append("Java ").append(version != null ? version : majorVersion);
@@ -163,7 +163,7 @@ public class JavaEnvUtils {
         String exePath = Paths.get(home, "bin", exeName).toString();
 
         boolean valid = major >= 21;
-        String msg = valid ? "当前运行 JVM (Java " + ver + ")" : "当前 JVM 版本过低 (" + ver + " < 21)";
+        String msg = valid ? "Current JVM (Java " + ver + ")" : "JVM Version Too Low (" + ver + " < 21)";
         return new JavaEnvInfo(home, exePath, ver, major, vendor, arch, valid, msg);
     }
 
@@ -175,7 +175,7 @@ public class JavaEnvUtils {
      */
     public static JavaEnvInfo inspectJavaHome(String rawPath) {
         if (rawPath == null || rawPath.trim().isEmpty()) {
-            return new JavaEnvInfo("", "", "", 0, "", "", false, "未指定路径");
+            return new JavaEnvInfo("", "", "", 0, "", "", false, "Path not specified");
         }
 
         String cleanedPath = rawPath.trim();
@@ -186,7 +186,7 @@ public class JavaEnvUtils {
 
         File dir = new File(cleanedPath);
         if (!dir.exists()) {
-            return new JavaEnvInfo(cleanedPath, "", "", 0, "", "", false, "路径不存在: " + cleanedPath);
+            return new JavaEnvInfo(cleanedPath, "", "", 0, "", "", false, "Path does not exist: " + cleanedPath);
         }
 
         // macOS 下，如果用户选择了类似 xxx.jdk 目录，自动解析其 Contents/Home
@@ -209,7 +209,7 @@ public class JavaEnvUtils {
         File javaExe = new File(dir, "bin" + File.separator + exeName);
 
         if (!javaExe.exists() || !javaExe.canExecute()) {
-            return new JavaEnvInfo(homePath, "", "", 0, "", "", false, "未在 bin 目录下找到可执行的 " + exeName);
+            return new JavaEnvInfo(homePath, "", "", 0, "", "", false, "Executable not found in bin: " + exeName);
         }
 
         // 优先从 release 文件读取（极快且无需启动外部进程）
@@ -250,9 +250,9 @@ public class JavaEnvUtils {
         boolean valid = major >= 21;
         String statusMsg;
         if (!valid) {
-            statusMsg = "Java 版本不满足要求（需要 Java 21+，检测到版本: " + (version != null ? version : "未知") + "）";
+            statusMsg = "Java version requirement not met (Requires Java 21+, detected: " + (version != null ? version : "Unknown") + ")";
         } else {
-            statusMsg = "校验成功: Java " + version + (vendor != null ? " (" + vendor + ")" : "") + (arch != null ? " [" + arch + "]" : "");
+            statusMsg = "Verified: Java " + version + (vendor != null ? " (" + vendor + ")" : "") + (arch != null ? " [" + arch + "]" : "");
         }
 
         return new JavaEnvInfo(homePath, javaExe.getAbsolutePath(), version != null ? version : "",

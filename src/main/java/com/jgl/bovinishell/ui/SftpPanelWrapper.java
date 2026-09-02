@@ -48,41 +48,41 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TITLE, "SFTP 资源管理器"));
+        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TITLE));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
         JPanel btnPanel = new JPanel(new GridBagLayout());
         btnPanel.setOpaque(false);
 
-        JButton refreshBtn = createHeaderBtn(AppIcons.REFRESH, "刷新");
+        JButton refreshBtn = createHeaderBtn(AppIcons.REFRESH, I18nUtils.getString(I18nKeys.COMMON_REFRESH));
         refreshBtn.addActionListener(e -> {
             if (currentWidget != null) {
                 currentWidget.refresh();
             } else {
-                ToastUtils.showToast(this, "暂无活跃的连接");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
             }
         });
 
-        JButton uploadBtn = createHeaderBtn(AppIcons.UPLOAD, "上传");
+        JButton uploadBtn = createHeaderBtn(AppIcons.UPLOAD, I18nUtils.getString(I18nKeys.COMMON_UPLOAD));
         uploadBtn.addActionListener(e -> {
             if (currentWidget != null) {
                 currentWidget.upload();
             } else {
-                ToastUtils.showToast(this, "暂无活跃的连接");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
             }
         });
 
-        JButton downloadBtn = createHeaderBtn(AppIcons.DOWNLOAD, "下载");
+        JButton downloadBtn = createHeaderBtn(AppIcons.DOWNLOAD, I18nUtils.getString(I18nKeys.COMMON_DOWNLOAD));
         downloadBtn.addActionListener(e -> {
             if (currentWidget != null) {
                 currentWidget.download();
             } else {
-                ToastUtils.showToast(this, "暂无活跃的连接");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
             }
         });
 
-        JButton foldBtn = createHeaderBtn(AppIcons.MINUS, I18nUtils.getString(I18nKeys.SFTP_MINIMIZE, "最小化/折叠"));
+        JButton foldBtn = createHeaderBtn(AppIcons.MINUS, I18nUtils.getString(I18nKeys.COMMON_MINIMIZE));
         foldBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
 
         GridBagConstraints gbc = new GridBagConstraints();
@@ -109,7 +109,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         contentPanel.setOpaque(false);
         add(contentPanel, BorderLayout.CENTER);
 
-        noSessionLabel = new JLabel("暂无活跃连接");
+        noSessionLabel = new JLabel(I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
         noSessionLabel.setHorizontalAlignment(SwingConstants.CENTER);
         noSessionLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         noSessionLabel.setFont(noSessionLabel.getFont().deriveFont(12f));
@@ -149,7 +149,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
     private void updateSftpView(String tabId) {
         contentPanel.removeAll();
         currentWidget = null;
-        String baseTitle = I18nUtils.getString(I18nKeys.SFTP_TITLE, "SFTP 资源管理器");
+        String baseTitle = I18nUtils.getString(I18nKeys.SFTP_TITLE);
         if (tabId == null || terminalAreaController == null) {
             titleLabel.setText(baseTitle);
             titleLabel.setToolTipText(baseTitle);

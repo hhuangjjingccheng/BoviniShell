@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.model;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -245,25 +247,25 @@ public class TerminalTab {
             if (sessionManager == null) return;
             JPopupMenu menu = new JPopupMenu();
 
-            JMenuItem dupItem = new JMenuItem("复制标签页", AppIcons.TERMINAL.get(AppIcons.SIZE_TAB));
+            JMenuItem dupItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_DUPLICATE), AppIcons.TERMINAL.get(AppIcons.SIZE_TAB));
             dupItem.addActionListener(e -> sessionManager.duplicateTab(TerminalTab.this));
             menu.add(dupItem);
 
             menu.addSeparator();
 
-            JMenuItem closeItem = new JMenuItem("关闭标签页", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+            JMenuItem closeItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
             closeItem.addActionListener(e -> sessionManager.closeTab(TerminalTab.this));
             menu.add(closeItem);
 
-            JMenuItem closeOthersItem = new JMenuItem("关闭其他标签页", AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
+            JMenuItem closeOthersItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER), AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
             closeOthersItem.addActionListener(e -> sessionManager.closeOtherTabs(TerminalTab.this));
             menu.add(closeOthersItem);
 
-            JMenuItem closeRightItem = new JMenuItem("关闭右侧标签页");
+            JMenuItem closeRightItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
             closeRightItem.addActionListener(e -> sessionManager.closeRightTabs(TerminalTab.this));
             menu.add(closeRightItem);
 
-            JMenuItem closeAllItem = new JMenuItem("关闭所有标签页");
+            JMenuItem closeAllItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
             closeAllItem.addActionListener(e -> sessionManager.closeAllTabsInCurrentFolder());
             menu.add(closeAllItem);
 

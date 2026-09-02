@@ -165,7 +165,7 @@ public class TopBarPanel extends JPanel {
         rightBox.setOpaque(false);
         rightBox.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, "更多");
+        moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, I18nUtils.getString(I18nKeys.TOPBAR_MORE));
         rightBox.add(moreBtn);
 
         add(leftBox, BorderLayout.WEST);
@@ -284,9 +284,6 @@ public class TopBarPanel extends JPanel {
             }
         };
         addMouseListener(doubleClickListener);
-        leftBox.addMouseListener(doubleClickListener);
-        centerBox.addMouseListener(doubleClickListener);
-        rightBox.addMouseListener(doubleClickListener);
     }
 
     public void updateMacPadding(boolean isFullScreen) {
@@ -303,10 +300,7 @@ public class TopBarPanel extends JPanel {
     public void updateProjectDropdown(String folderName) {
         this.currentFolder = folderName;
         String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ?
-                I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folderName;
-        if (display == null || display.isEmpty() || display.startsWith("!")) {
-            display = "默认";
-        }
+                AppConstants.DEFAULT_PROJECT_CATEGORY : folderName;
         String initial = display.length() >= 2
                 ? display.substring(0, 2).toUpperCase()
                 : (display.length() > 0 ? String.valueOf(display.charAt(0)).toUpperCase() : "?");
@@ -328,15 +322,18 @@ public class TopBarPanel extends JPanel {
         AppConfig config = AppConfigManager.loadConfig();
         List<String> folders = config.getFolders();
 
-        JMenuItem newItem = new JMenuItem("新建会话...");
+        JMenuItem newItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
         newItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         newItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
         menu.add(newItem);
 
-        JMenuItem addFolderItem = new JMenuItem("新建项目分类...");
+        JMenuItem addFolderItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_CATEGORY));
         addFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         addFolderItem.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(mainWindow, "请输入新分类名称：", "新建分类", JOptionPane.PLAIN_MESSAGE);
+            String name = JOptionPane.showInputDialog(mainWindow,
+                    I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
+                    I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY),
+                    JOptionPane.PLAIN_MESSAGE);
             if (name != null && !name.trim().isEmpty()) {
                 String cleanName = name.trim();
                 if (!config.getFolders().contains(cleanName)) {
@@ -347,14 +344,17 @@ public class TopBarPanel extends JPanel {
                         mainWindow.refreshData();
                     }
                 } else {
-                    JOptionPane.showMessageDialog(mainWindow, "分类已存在！", "提示", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(mainWindow,
+                            I18nUtils.getString(I18nKeys.TOPBAR_MSG_CATEGORY_EXISTS),
+                            I18nUtils.getString(I18nKeys.COMMON_INFO),
+                            JOptionPane.WARNING_MESSAGE);
                 }
             }
         });
         menu.add(addFolderItem);
         menu.addSeparator();
 
-        JLabel openedHeader = new JLabel("Open Projects");
+        JLabel openedHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_OPENED_PROJECTS));
         openedHeader.setFont(openedHeader.getFont().deriveFont(Font.BOLD, 10f));
         openedHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
         openedHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
@@ -364,7 +364,7 @@ public class TopBarPanel extends JPanel {
         menu.add(currentItem);
         menu.addSeparator();
 
-        JLabel allHeader = new JLabel("Recent Projects");
+        JLabel allHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_ALL_PROJECTS));
         allHeader.setFont(allHeader.getFont().deriveFont(Font.BOLD, 10f));
         allHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
         allHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
@@ -383,10 +383,7 @@ public class TopBarPanel extends JPanel {
 
     private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, JComponent invoker) {
         String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
-                ? I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT) : folder;
-        if (displayName == null || displayName.isEmpty() || displayName.startsWith("!")) {
-            displayName = "默认";
-        }
+                ? AppConstants.DEFAULT_PROJECT_CATEGORY : folder;
         String initial = displayName.length() >= 2
                 ? displayName.substring(0, 2).toUpperCase()
                 : (displayName.length() > 0 ? String.valueOf(displayName.charAt(0)).toUpperCase() : "?");
@@ -417,10 +414,11 @@ public class TopBarPanel extends JPanel {
 
     private void showFolderContextMenu(JComponent invoker, String folder, int x, int y) {
         JPopupMenu popup = new JPopupMenu();
-        JMenuItem renameItem = new JMenuItem("重命名");
+        JMenuItem renameItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_RENAME));
         renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         renameItem.addActionListener(e -> {
-            String newName = JOptionPane.showInputDialog(mainWindow, "请输入新的分类名称：", folder);
+            String newName = JOptionPane.showInputDialog(mainWindow,
+                    I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), folder);
             if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
                 AppConfig config = AppConfigManager.loadConfig();
                 int idx = config.getFolders().indexOf(folder);
@@ -441,11 +439,13 @@ public class TopBarPanel extends JPanel {
                 }
             }
         });
-        JMenuItem deleteItem = new JMenuItem("删除");
+        JMenuItem deleteItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_DELETE));
         deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
-                    "确定要删除分类 [" + folder + "] 吗？(会话将被移至默认分类)", "确认删除", JOptionPane.YES_NO_OPTION);
+                    I18nUtils.getString(I18nKeys.TOPBAR_CONFIRM_DELETE_CATEGORY, folder),
+                    I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
+                    JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
                 AppConfig config = AppConfigManager.loadConfig();
                 config.getFolders().remove(folder);
@@ -471,19 +471,19 @@ public class TopBarPanel extends JPanel {
     private void showMorePopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem settingsItem = new JMenuItem("设置");
+        JMenuItem settingsItem = new JMenuItem(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE));
         settingsItem.setIcon(AppIcons.SETTING.get(AppIcons.SIZE_SMALL));
         settingsItem.addActionListener(e -> SettingsDialog.showDialog(mainWindow));
         menu.add(settingsItem);
 
-        JMenuItem aboutItem = new JMenuItem("关于 BoviniShell");
+        JMenuItem aboutItem = new JMenuItem(I18nUtils.getString(I18nKeys.ABOUT_TITLE));
         aboutItem.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
         aboutItem.addActionListener(e -> AboutDialog.showDialog(mainWindow));
         menu.add(aboutItem);
 
         menu.addSeparator();
 
-        JMenuItem exitItem = new JMenuItem("退出");
+        JMenuItem exitItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_CLOSE));
         exitItem.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
         exitItem.addActionListener(e -> System.exit(0));
         menu.add(exitItem);

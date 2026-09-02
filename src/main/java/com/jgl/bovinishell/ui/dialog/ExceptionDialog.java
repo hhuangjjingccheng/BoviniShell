@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.ui.dialog;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.formdev.flatlaf.util.ColorFunctions;
 import com.jgl.bovinishell.exception.BaseException;
@@ -39,7 +41,6 @@ public class ExceptionDialog extends JDialog {
     private JLabel timeLabel;
     private JLabel errHeaderLabel;
     private JTextArea msgArea;
-    private JTextArea suggestionArea;
     private JPanel detailsPanel;
     private JLabel detailsTitleLabel;
     private JTextArea stackArea;
@@ -54,12 +55,12 @@ public class ExceptionDialog extends JDialog {
      * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
      */
     public ExceptionDialog() {
-        this(null, new ProgramException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "示例异常信息：网络连接已断开"));
+        this(null, new ProgramException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Example runtime error"));
     }
 
     public ExceptionDialog(Window owner, BaseException exception) {
-        super(owner, "BoviniShell 异常提示", ModalityType.APPLICATION_MODAL);
-        this.exception = exception != null ? exception : new ProgramException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "未知异常");
+        super(owner, I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_TITLE), ModalityType.APPLICATION_MODAL);
+        this.exception = exception != null ? exception : new ProgramException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Unknown error");
         initComponents();
         if (!Beans.isDesignTime()) {
             initData(this.exception);
@@ -94,7 +95,7 @@ public class ExceptionDialog extends JDialog {
         topSection.setOpaque(false);
 
         // 1.1 大标题
-        mainTitleLabel = new JLabel("[程序错误] Program Error");
+        mainTitleLabel = new JLabel("Program Error");
         mainTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 16f));
         mainTitleLabel.setForeground(UIManager.getColor("Label.foreground"));
         mainTitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -123,7 +124,7 @@ public class ExceptionDialog extends JDialog {
         badgeWrapperPanel.setOpaque(false);
         badgeWrapperPanel.setBackground(Color.decode("#EF4444"));
 
-        badgeTextLabel = new JLabel("程序错误");
+        badgeTextLabel = new JLabel("ERROR");
         badgeTextLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         badgeTextLabel.setForeground(Color.WHITE);
         badgeTextLabel.setBorder(new EmptyBorder(3, 8, 3, 8));
@@ -144,7 +145,7 @@ public class ExceptionDialog extends JDialog {
         topSection.add(Box.createVerticalStrut(14));
 
         // 1.3 错误描述与建议文本
-        errHeaderLabel = new JLabel("错误信息");
+        errHeaderLabel = new JLabel(I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_ERROR_INFO));
         errHeaderLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         errHeaderLabel.setForeground(UIManager.getColor("Label.foreground"));
         errHeaderLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -153,17 +154,13 @@ public class ExceptionDialog extends JDialog {
 
         msgArea = createAutoWrapTextArea(FontUtils.getUIFont(Font.PLAIN, 12.5f), null);
         topSection.add(msgArea);
-        topSection.add(Box.createVerticalStrut(10));
-
-        suggestionArea = createAutoWrapTextArea(FontUtils.getUIFont(Font.PLAIN, 12f), UIManager.getColor("Label.disabledForeground"));
-        topSection.add(suggestionArea);
 
         // 2. 堆栈信息面板 (detailsPanel)
         detailsPanel = new JPanel(new BorderLayout(0, 8));
         detailsPanel.setOpaque(false);
         detailsPanel.setBorder(new EmptyBorder(14, 0, 0, 0));
 
-        detailsTitleLabel = new JLabel("详细错误堆栈信息 (Stack Trace):");
+        detailsTitleLabel = new JLabel(I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_STACK_TRACE));
         detailsTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
 
         stackArea = new JTextArea();
@@ -198,13 +195,13 @@ public class ExceptionDialog extends JDialog {
         bottomBar.setOpaque(false);
         bottomBar.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        toggleLabel = new JLabel("显示详细信息");
+        toggleLabel = new JLabel(I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_SHOW_DETAILS));
         toggleLabel.setIcon(UIManager.getIcon("Tree.collapsedIcon"));
         toggleLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         toggleLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         toggleLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
-        sendLogBtn = new JButton("发送日志");
+        sendLogBtn = new JButton(I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_SEND_LOG));
         sendLogBtn.putClientProperty("JButton.buttonType", "default");
         sendLogBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         sendLogBtn.setBackground(new Color(0x35, 0x74, 0xF0));
@@ -272,12 +269,6 @@ public class ExceptionDialog extends JDialog {
         String cleanMsg = rawMsg.replaceFirst("^(错误|ERROR)[:：\\s\\n]+", "");
         msgArea.setText(cleanMsg);
 
-        String sug = code.getSuggestion() != null ? code.getSuggestion() : "";
-        if (!sug.startsWith("建议")) {
-            sug = "建议：" + sug;
-        }
-        suggestionArea.setText(sug);
-
         StringWriter sw = new StringWriter();
         ex.printStackTrace(new PrintWriter(sw));
         stackTraceText = sw.toString();
@@ -301,14 +292,19 @@ public class ExceptionDialog extends JDialog {
 
         sendLogBtn.addActionListener(e -> {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(stackTraceText), null);
-            JOptionPane.showMessageDialog(ExceptionDialog.this, "日志已复制到剪贴板！", "成功", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(ExceptionDialog.this,
+                    I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED),
+                    I18nUtils.getString(I18nKeys.COMMON_INFO),
+                    JOptionPane.INFORMATION_MESSAGE);
         });
     }
 
     private void toggleDetails() {
         detailsVisible = !detailsVisible;
         detailsPanel.setVisible(detailsVisible);
-        toggleLabel.setText(detailsVisible ? "隐藏详细信息" : "显示详细信息");
+        toggleLabel.setText(detailsVisible ?
+                I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_HIDE_DETAILS) :
+                I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_SHOW_DETAILS));
         toggleLabel.setIcon(UIManager.getIcon(detailsVisible ? "Tree.expandedIcon" : "Tree.collapsedIcon"));
         if (detailsVisible) {
             setSize(DEFAULT_WIDTH, DEFAULT_EXPANDED_HEIGHT);

@@ -103,7 +103,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        titleLabel = new JLabel("会话 (Sessions)");
+        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.EXPLORER_TITLE));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
@@ -114,7 +114,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         addBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
         addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         addBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
-        addBtn.setToolTipText("新建会话");
+        addBtn.setToolTipText(I18nUtils.getString(I18nKeys.EXPLORER_NEW_SESSION));
         addBtn.setFocusable(false);
         addBtn.setPreferredSize(new Dimension(22, 22));
         addBtn.setMinimumSize(new Dimension(22, 22));
@@ -172,9 +172,9 @@ public class ExplorerPanel extends RoundedCardPanel {
         if (Beans.isDesignTime()) {
             rootNode.removeAllChildren();
             SessionConfig s1 = new SessionConfig();
-            s1.setName("生产服务器 (47.98.179.188)");
+            s1.setName("Server 1 (47.98.179.188)");
             SessionConfig s2 = new SessionConfig();
-            s2.setName("开发服务器 (43.112.68.39)");
+            s2.setName("Server 2 (43.112.68.39)");
             rootNode.add(new DefaultMutableTreeNode(s1));
             rootNode.add(new DefaultMutableTreeNode(s2));
             treeModel.reload();
@@ -309,10 +309,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         rootNode.removeAllChildren();
         String displayFolder = currentFolder;
         if (AppConstants.DEFAULT_FOLDER.equals(currentFolder)) {
-            displayFolder = I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT);
-            if (displayFolder == null || displayFolder.isEmpty() || displayFolder.equals("!index.folder.default!")) {
-                displayFolder = "默认";
-            }
+            displayFolder = AppConstants.DEFAULT_PROJECT_CATEGORY;
         }
         titleLabel.setText(displayFolder);
         List<SessionConfig> sessions = SessionManager.loadSessions();
@@ -330,18 +327,18 @@ public class ExplorerPanel extends RoundedCardPanel {
 
     private void showSessionContextMenu(Component invoker, SessionConfig session, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem connectItem = new JMenuItem("连接会话");
+        JMenuItem connectItem = new JMenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_CONNECT));
         connectItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
         connectItem.setFont(connectItem.getFont().deriveFont(Font.BOLD));
         connectItem.addActionListener(e -> EventBusManager.post(new OpenSessionEvent(session)));
         menu.add(connectItem);
 
-        JMenuItem editItem = new JMenuItem("编辑会话");
+        JMenuItem editItem = new JMenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_EDIT));
         editItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         editItem.addActionListener(e -> EventBusManager.post(new EditSessionEvent(session)));
         menu.add(editItem);
 
-        JMenuItem duplicateItem = new JMenuItem("复制会话");
+        JMenuItem duplicateItem = new JMenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_DUPLICATE));
         duplicateItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         duplicateItem.addActionListener(e -> {
             SessionConfig dup = new SessionConfig();
@@ -360,11 +357,13 @@ public class ExplorerPanel extends RoundedCardPanel {
         menu.add(duplicateItem);
         menu.addSeparator();
 
-        JMenuItem deleteItem = new JMenuItem("删除会话");
+        JMenuItem deleteItem = new JMenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_DELETE));
         deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
-                    "确定要删除会话 [" + getSessionDisplayName(session) + "] 吗？", "删除确认", JOptionPane.YES_NO_OPTION);
+                    I18nUtils.getString(I18nKeys.EXPLORER_CONFIRM_DELETE_MSG, getSessionDisplayName(session)),
+                    I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
+                    JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
                 List<SessionConfig> list = SessionManager.loadSessions();
                 list.removeIf(s -> s.getId().equals(session.getId()));

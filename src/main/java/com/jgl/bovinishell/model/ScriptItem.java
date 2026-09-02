@@ -18,7 +18,7 @@ public class ScriptItem {
 
     public ScriptItem() {
         this.id = UUID.randomUUID().toString();
-        this.category = "默认分类";
+        this.category = com.jgl.bovinishell.config.AppConstants.DEFAULT_SCRIPT_CATEGORY;
         long now = System.currentTimeMillis();
         this.createTimeMillis = now;
         this.updateTimeMillis = now;
@@ -27,7 +27,7 @@ public class ScriptItem {
     public ScriptItem(String name, String category, String content) {
         this.id = UUID.randomUUID().toString();
         this.name = name;
-        this.category = category != null && !category.trim().isEmpty() ? category.trim() : "默认分类";
+        this.category = category != null && !category.trim().isEmpty() ? category.trim() : com.jgl.bovinishell.config.AppConstants.DEFAULT_SCRIPT_CATEGORY;
         this.content = content != null ? content : "";
         long now = System.currentTimeMillis();
         this.createTimeMillis = now;
@@ -55,7 +55,7 @@ public class ScriptItem {
     }
 
     public void setCategory(String category) {
-        this.category = category != null && !category.trim().isEmpty() ? category.trim() : "默认分类";
+        this.category = category != null && !category.trim().isEmpty() ? category.trim() : com.jgl.bovinishell.config.AppConstants.DEFAULT_SCRIPT_CATEGORY;
     }
 
     public String getContent() {

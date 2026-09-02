@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.ui.dialog;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
@@ -37,7 +39,7 @@ public class AboutDialog extends JDialog {
     }
 
     public AboutDialog(Window owner) {
-        super(owner, "关于", ModalityType.APPLICATION_MODAL);
+        super(owner, I18nUtils.getString(I18nKeys.ABOUT_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents();
         if (!Beans.isDesignTime()) {
             initData();
@@ -127,7 +129,7 @@ public class AboutDialog extends JDialog {
         JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bottomBar.setOpaque(false);
 
-        closeButton = new JButton("关闭");
+        closeButton = new JButton(I18nUtils.getString(I18nKeys.ABOUT_CLOSE));
         closeButton.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         closeButton.setPreferredSize(new Dimension(84, 30));
         closeButton.setFocusable(false);

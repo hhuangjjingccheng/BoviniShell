@@ -69,7 +69,7 @@ public class ProjectTabBarPanel extends JPanel {
         JPanel mockTab1 = new JPanel(new BorderLayout(5, 0));
         mockTab1.setOpaque(false);
         mockTab1.setBorder(new EmptyBorder(4, 8, 4, 12));
-        JLabel lbl1 = new JLabel("默认项目 - 终端 1", SwingConstants.CENTER);
+        JLabel lbl1 = new JLabel("Default - Terminal 1", SwingConstants.CENTER);
         lbl1.setFont(lbl1.getFont().deriveFont(Font.BOLD));
         mockTab1.add(lbl1, BorderLayout.CENTER);
         add(mockTab1);
@@ -77,7 +77,7 @@ public class ProjectTabBarPanel extends JPanel {
         JPanel mockTab2 = new JPanel(new BorderLayout(5, 0));
         mockTab2.setOpaque(false);
         mockTab2.setBorder(new EmptyBorder(4, 8, 4, 12));
-        JLabel lbl2 = new JLabel("生产环境", SwingConstants.CENTER);
+        JLabel lbl2 = new JLabel("Production", SwingConstants.CENTER);
         lbl2.setForeground(UIManager.getColor("Label.disabledForeground"));
         mockTab2.add(lbl2, BorderLayout.CENTER);
         add(mockTab2);
@@ -109,10 +109,7 @@ public class ProjectTabBarPanel extends JPanel {
         for (String folder : openedFolders) {
             String title = folder;
             if (folder.equals(AppConstants.DEFAULT_FOLDER)) {
-                title = I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT);
-                if (title == null || title.isEmpty() || title.startsWith("!")) {
-                    title = "默认";
-                }
+                title = AppConstants.DEFAULT_PROJECT_CATEGORY;
             }
             if (folder.equals(currentFolder)) {
                 int selectedIndex = terminalTabbedPane.getSelectedIndex();

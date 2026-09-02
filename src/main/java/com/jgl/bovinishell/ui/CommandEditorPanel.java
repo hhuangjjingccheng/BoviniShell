@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.ScriptManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
@@ -14,6 +15,7 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.WrapLayout;
 import com.jgl.bovinishell.utils.ComboBoxUtils;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -170,7 +172,7 @@ public class CommandEditorPanel extends JPanel {
         categoryBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 1,6,1,6;");
         categoryBtn.setFocusable(false);
         categoryBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        categoryBtn.setToolTipText("切换脚本分类");
+        categoryBtn.setToolTipText(I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY));
         categoryBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         JLabel folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM));
@@ -202,8 +204,8 @@ public class CommandEditorPanel extends JPanel {
         JPanel rightActions = new JPanel(new GridBagLayout());
         rightActions.setOpaque(false);
 
-        searchToggleBtn = createToolBarBtn(AppIcons.SEARCH, "快速搜索脚本");
-        addScriptBtn = createToolBarBtn(AppIcons.ADD_ROUNDED, "在当前分类新建脚本");
+        searchToggleBtn = createToolBarBtn(AppIcons.SEARCH, I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SEARCH));
+        addScriptBtn = createToolBarBtn(AppIcons.ADD_ROUNDED, I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_NEW_SCRIPT));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridy = 0;
@@ -228,7 +230,7 @@ public class CommandEditorPanel extends JPanel {
 
         searchField = new JTextField();
         searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        searchField.putClientProperty("JTextField.Search.placeholderText", "搜索脚本名称或内容...");
+        searchField.putClientProperty("JTextField.Search.placeholderText", I18nUtils.getString(I18nKeys.CMDEDITOR_SEARCH_PLACEHOLDER));
         searchField.putClientProperty("JTextField.showClearButton", true);
         searchField.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5));
         searchBarPanel.add(searchField, BorderLayout.CENTER);
@@ -275,14 +277,14 @@ public class CommandEditorPanel extends JPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        editorTitleLabel = new JLabel("命令编辑器");
+        editorTitleLabel = new JLabel(I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
         editorTitleLabel.setFont(editorTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(editorTitleLabel, BorderLayout.WEST);
 
         JPanel rightActions = new JPanel(new GridBagLayout());
         rightActions.setOpaque(false);
 
-        foldBtn = createToolBarBtn(AppIcons.MINUS, "最小化/折叠");
+        foldBtn = createToolBarBtn(AppIcons.MINUS, I18nUtils.getString(I18nKeys.CMDEDITOR_MINIMIZE));
 
         GridBagConstraints gbcFold = new GridBagConstraints();
         gbcFold.gridx = 0;
@@ -327,19 +329,19 @@ public class CommandEditorPanel extends JPanel {
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         leftBtns.setOpaque(false);
 
-        saveBtn = new JButton("保存");
+        saveBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_SAVE));
         saveBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         saveBtn.setFocusable(false);
         saveBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        saveBtn.setToolTipText("保存当前脚本修改 (Command+S / Ctrl+S)");
+        saveBtn.setToolTipText(I18nUtils.getString(I18nKeys.COMMON_SAVE));
 
         formatBtn = new JButton(AppIcons.FORMAT.get(AppIcons.SIZE_SMALL));
         formatBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        formatBtn.setToolTipText("格式化代码 (⌥⌘L / Ctrl+Alt+L)");
+        formatBtn.setToolTipText(I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_FORMAT));
         formatBtn.setFocusable(false);
         formatBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        optionsBtn = new JButton("选项");
+        optionsBtn = new JButton(I18nUtils.getString(I18nKeys.CMDEDITOR_OPTIONS));
         optionsBtn.setIcon(AppIcons.ARROW.getRotated(90, 12));
         optionsBtn.setHorizontalTextPosition(SwingConstants.LEFT);
         optionsBtn.setIconTextGap(4);
@@ -354,14 +356,17 @@ public class CommandEditorPanel extends JPanel {
         JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         rightBtns.setOpaque(false);
 
-        sendToLabel = new JLabel("发送到:");
+        sendToLabel = new JLabel(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_TO));
         sendToLabel.setFont(sendToLabel.getFont().deriveFont(12f));
         sendToLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
-        targetSelectBtn = new DropdownSelectButton<>(new String[]{"当前会话", "全部会话"});
+        targetSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION),
+                I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
+        });
         targetSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.UP);
 
-        sendBtn = new JButton("发送");
+        sendBtn = new JButton(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND));
         sendBtn.putClientProperty("JButton.buttonType", "default");
         sendBtn.setFocusable(false);
         sendBtn.setFont(sendBtn.getFont().deriveFont(Font.BOLD, 12f));
@@ -499,7 +504,7 @@ public class CommandEditorPanel extends JPanel {
         badgeButtonList.clear();
 
         if (displayedScripts.isEmpty()) {
-            JLabel emptyLabel = new JLabel("暂无脚本 (点击右上角 + 创建)");
+            JLabel emptyLabel = new JLabel(I18nUtils.getString(I18nKeys.CMDEDITOR_EMPTY_HINT));
             emptyLabel.setFont(emptyLabel.getFont().deriveFont(11.5f));
             emptyLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
             emptyLabel.setBorder(new EmptyBorder(16, 8, 16, 8));
@@ -592,11 +597,11 @@ public class CommandEditorPanel extends JPanel {
     private void selectScript(ScriptItem item) {
         selectedScript = item;
         if (item != null) {
-            editorTitleLabel.setText("命令编辑器 - " + item.getName());
+            editorTitleLabel.setText(I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE) + " - " + item.getName());
             commandTextArea.setText(item.getContent() != null ? item.getContent() : "");
             commandTextArea.setCaretPosition(0);
         } else {
-            editorTitleLabel.setText("命令编辑器");
+            editorTitleLabel.setText(I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
         }
         updateBadgeSelectionStyles();
     }
@@ -638,11 +643,11 @@ public class CommandEditorPanel extends JPanel {
 
         menu.addSeparator();
 
-        menu.add(PopupMenuUtils.createMenuItem("新建分类...", AppIcons.ADD_ROUNDED, e -> createNewCategoryDialog()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_CATEGORY), AppIcons.ADD_ROUNDED, e -> createNewCategoryDialog()));
 
         if (!ScriptManager.DEFAULT_CATEGORY.equals(currentCategory)) {
-            menu.add(PopupMenuUtils.createMenuItem("重命名当前分类...", AppIcons.EDIT, e -> renameCurrentCategoryDialog()));
-            menu.add(PopupMenuUtils.createMenuItem("删除当前分类", AppIcons.MINUS, e -> deleteCurrentCategoryDialog()));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY), AppIcons.EDIT, e -> renameCurrentCategoryDialog()));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE_CATEGORY), AppIcons.MINUS, e -> deleteCurrentCategoryDialog()));
         }
 
         PopupMenuUtils.installToggleListener(menu, categoryBtn);
@@ -655,67 +660,68 @@ public class CommandEditorPanel extends JPanel {
     private void showBadgeContextMenu(Component invoker, ScriptItem item, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem runItem = new JMenuItem("运行此脚本");
+        JMenuItem runItem = new JMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND));
         runItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
         runItem.addActionListener(e -> sendCommands());
         menu.add(runItem);
 
         menu.addSeparator();
 
-        JMenuItem renameItem = new JMenuItem("重命名...");
+        JMenuItem renameItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_RENAME) + "...");
         renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         renameItem.addActionListener(e -> {
-            String newName = JOptionPane.showInputDialog(mainWindow, "请输入新的脚本名称：", item.getName());
+            String newName = JOptionPane.showInputDialog(mainWindow,
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME), item.getName());
             if (newName != null && !newName.trim().isEmpty()) {
                 item.setName(newName.trim());
                 ScriptManager.saveOrUpdateScript(item);
                 selectScript(item);
                 renderBadges();
-                ToastUtils.showToast(this, "脚本已重命名为：" + newName.trim());
             }
         });
         menu.add(renameItem);
 
-        JMenuItem moveCatItem = new JMenuItem("修改所属分类...");
+        JMenuItem moveCatItem = new JMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY) + "...");
         moveCatItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         moveCatItem.addActionListener(e -> {
             List<String> categories = ScriptManager.getCategories();
-            String chosen = (String) JOptionPane.showInputDialog(mainWindow, "请选择目标分类：", "修改分类",
+            String chosen = (String) JOptionPane.showInputDialog(mainWindow,
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY),
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY_TITLE),
                     JOptionPane.QUESTION_MESSAGE, null, categories.toArray(), item.getCategory());
             if (chosen != null && !chosen.trim().isEmpty()) {
                 item.setCategory(chosen.trim());
                 ScriptManager.saveOrUpdateScript(item);
                 refreshScriptBadges();
-                ToastUtils.showToast(this, "已移动至分类：" + chosen.trim());
             }
         });
         menu.add(moveCatItem);
 
-        JMenuItem copyItem = new JMenuItem("复制脚本内容");
+        JMenuItem copyItem = new JMenuItem(I18nUtils.getString(I18nKeys.SYSINFO_COPY));
         copyItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         copyItem.addActionListener(e -> {
             if (item.getContent() != null) {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(item.getContent()), null);
-                ToastUtils.showToast(this, "脚本内容已复制到剪贴板");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
             }
         });
         menu.add(copyItem);
 
         menu.addSeparator();
 
-        JMenuItem deleteItem = new JMenuItem("删除脚本");
+        JMenuItem deleteItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_DELETE));
         deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.addActionListener(e -> {
             int confirm = JOptionPane.showConfirmDialog(mainWindow,
-                    "确定要删除脚本 \"" + item.getName() + "\" 吗？",
-                    "确认删除", JOptionPane.YES_NO_OPTION);
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_CONFIRM_DELETE_SCRIPT, item.getName()),
+                    I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE), JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
                 ScriptManager.deleteScript(item.getId());
                 if (item.equals(selectedScript)) {
                     selectedScript = null;
                 }
                 refreshScriptBadges();
-                ToastUtils.showToast(this, "脚本已删除");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE));
             }
         });
         menu.add(deleteItem);
@@ -728,20 +734,20 @@ public class CommandEditorPanel extends JPanel {
      */
     private void showOptionsMenu() {
         JPopupMenu optionsMenu = new JPopupMenu();
-        JMenuItem shortcutItem = new JMenuItem("快捷键：Command/Ctrl + Return 直接发送");
+        JMenuItem shortcutItem = new JMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_SHORTCUT));
         shortcutItem.setEnabled(false);
         optionsMenu.add(shortcutItem);
 
-        JMenuItem saveShortcutItem = new JMenuItem("快捷键：Command/Ctrl + S 保存脚本");
+        JMenuItem saveShortcutItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_SAVE));
         saveShortcutItem.setEnabled(false);
         optionsMenu.add(saveShortcutItem);
         optionsMenu.addSeparator();
 
-        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空编辑器", clearAfterSend);
+        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND), clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         optionsMenu.add(clearItem);
 
-        JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem("末尾添加回车换行符 CR", appendCR);
+        JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR), appendCR);
         appendCRItem.addActionListener(e -> appendCR = appendCRItem.isSelected());
         optionsMenu.add(appendCRItem);
 
@@ -756,14 +762,16 @@ public class CommandEditorPanel extends JPanel {
      * 新建脚本对话框
      */
     private void createNewScriptDialog() {
-        String name = JOptionPane.showInputDialog(mainWindow, "请输入新脚本名称：", "新建脚本", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(mainWindow,
+                I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+                I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_SCRIPT_TITLE),
+                JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
             ScriptItem newItem = new ScriptItem(name.trim(), currentCategory, "#!/bin/bash\n# " + name.trim() + "\n");
             ScriptManager.saveOrUpdateScript(newItem);
             refreshScriptBadges();
             selectScript(newItem);
             commandTextArea.requestFocusInWindow();
-            ToastUtils.showToast(this, "脚本 \"" + name.trim() + "\" 创建成功");
         }
     }
 
@@ -771,12 +779,15 @@ public class CommandEditorPanel extends JPanel {
      * 新建分类对话框
      */
     private void createNewCategoryDialog() {
-        String name = JOptionPane.showInputDialog(mainWindow, "请输入新分类名称：", "新建分类", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(mainWindow,
+                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
+                I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY),
+                JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
             currentCategory = name.trim();
             refreshCategories();
             refreshScriptBadges();
-            ToastUtils.showToast(this, "分类 \"" + name.trim() + "\" 已创建");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY));
         }
     }
 
@@ -784,7 +795,8 @@ public class CommandEditorPanel extends JPanel {
      * 重命名分类对话框
      */
     private void renameCurrentCategoryDialog() {
-        String newName = JOptionPane.showInputDialog(mainWindow, "请输入分类新名称：", currentCategory);
+        String newName = JOptionPane.showInputDialog(mainWindow,
+                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), currentCategory);
         if (newName != null && !newName.trim().isEmpty() && !newName.trim().equals(currentCategory)) {
             List<ScriptItem> all = ScriptManager.loadScripts();
             for (ScriptItem item : all) {
@@ -796,7 +808,7 @@ public class CommandEditorPanel extends JPanel {
             currentCategory = newName.trim();
             refreshCategories();
             refreshScriptBadges();
-            ToastUtils.showToast(this, "分类已重命名为：" + currentCategory);
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY_TITLE));
         }
     }
 
@@ -805,8 +817,8 @@ public class CommandEditorPanel extends JPanel {
      */
     private void deleteCurrentCategoryDialog() {
         int confirm = JOptionPane.showConfirmDialog(mainWindow,
-                "确定要删除分类 \"" + currentCategory + "\" 及其下所有脚本吗？",
-                "删除分类", JOptionPane.YES_NO_OPTION);
+                I18nUtils.getString(I18nKeys.CMDEDITOR_CONFIRM_DELETE_CATEGORY, currentCategory),
+                I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE_CATEGORY_TITLE), JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION) {
             List<ScriptItem> all = ScriptManager.loadScripts();
             all.removeIf(item -> currentCategory.equals(item.getCategory()));
@@ -814,7 +826,7 @@ public class CommandEditorPanel extends JPanel {
             currentCategory = ScriptManager.DEFAULT_CATEGORY;
             refreshCategories();
             refreshScriptBadges();
-            ToastUtils.showToast(this, "分类已删除");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_DELETE));
         }
     }
 
@@ -826,15 +838,16 @@ public class CommandEditorPanel extends JPanel {
         if (selectedScript != null) {
             selectedScript.setContent(content);
             ScriptManager.saveOrUpdateScript(selectedScript);
-            ToastUtils.showToast(this, "脚本 \"" + selectedScript.getName() + "\" 已保存");
         } else {
-            String name = JOptionPane.showInputDialog(mainWindow, "请输入保存的脚本名称：", "另存为脚本", JOptionPane.PLAIN_MESSAGE);
+            String name = JOptionPane.showInputDialog(mainWindow,
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_SCRIPT_TITLE),
+                    JOptionPane.PLAIN_MESSAGE);
             if (name != null && !name.trim().isEmpty()) {
                 ScriptItem newItem = new ScriptItem(name.trim(), currentCategory, content);
                 ScriptManager.saveOrUpdateScript(newItem);
                 refreshScriptBadges();
                 selectScript(newItem);
-                ToastUtils.showToast(this, "脚本已保存为 \"" + name.trim() + "\"");
             }
         }
     }
@@ -850,9 +863,7 @@ public class CommandEditorPanel extends JPanel {
         if (!text.equals(formatted)) {
             commandTextArea.setText(formatted);
             commandTextArea.setCaretPosition(Math.min(caretPos, formatted.length()));
-            ToastUtils.showToast(this, "Shell 脚本已格式化");
-        } else {
-            ToastUtils.showToast(this, "代码格式良好，无需修改");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.CMDEDITOR_TOAST_FORMATTED));
         }
     }
 
@@ -862,7 +873,7 @@ public class CommandEditorPanel extends JPanel {
     private void sendCommands() {
         String code = commandTextArea.getText();
         if (code == null || code.trim().isEmpty()) {
-            ToastUtils.showToast(this, "发送内容不能为空");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.CMDEDITOR_MSG_EMPTY_CONTENT));
             return;
         }
         if (appendCR) {
@@ -871,7 +882,7 @@ public class CommandEditorPanel extends JPanel {
             }
         }
         String targetStr = targetSelectBtn.getSelectedItem();
-        SendCommandEvent.Target target = "全部会话".equals(targetStr) ?
+        SendCommandEvent.Target target = targetSelectBtn.getSelectedIndex() == 1 ?
                 SendCommandEvent.Target.ALL_SESSIONS : SendCommandEvent.Target.CURRENT_SESSION;
         EventBusManager.post(new SendCommandEvent(code, target));
         if (clearAfterSend) {

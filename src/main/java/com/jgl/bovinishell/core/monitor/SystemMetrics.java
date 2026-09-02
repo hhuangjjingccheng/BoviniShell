@@ -8,7 +8,7 @@ import java.util.List;
  */
 public class SystemMetrics {
     private String systemInfo; // 例如 "Ubuntu 22.04.5 LTS"
-    private String uptime;     // 例如 "36天 19小时"
+    private String uptime;     // e.g. "36d 19h"
     private String load;       // 例如 "0.00 0.00 0.00"
     private int cpuUsage;      // 0-100
     private int memUsage;      // 0-100

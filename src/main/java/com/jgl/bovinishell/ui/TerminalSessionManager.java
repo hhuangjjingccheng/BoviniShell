@@ -91,7 +91,7 @@ public class TerminalSessionManager {
      */
     private void openSshTerminalTab(SessionConfig config, String folderName, String tabTitle) {
         // 先创建一个占位标签页，显示"连接中..."
-        TerminalTab placeholderTab = new TerminalTab(tabTitle + " (连接中...)", config, null);
+        TerminalTab placeholderTab = new TerminalTab(tabTitle + com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_CONNECTING), config, null);
         placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
         // 在后台专用 IO 线程池建立 SSH 连接
@@ -413,7 +413,10 @@ public class TerminalSessionManager {
         if (panel != null) {
             panel.sendCommand(command);
         } else {
-            JOptionPane.showMessageDialog(terminalTabbedPane, "当前没有连接的服务器，无法发送命令！", "提示", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(terminalTabbedPane,
+                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
+                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.COMMON_INFO),
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -430,7 +433,10 @@ public class TerminalSessionManager {
                 }
             }
         } else {
-            JOptionPane.showMessageDialog(terminalTabbedPane, "当前没有连接的服务器，无法发送命令！", "提示", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(terminalTabbedPane,
+                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
+                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.COMMON_INFO),
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
 

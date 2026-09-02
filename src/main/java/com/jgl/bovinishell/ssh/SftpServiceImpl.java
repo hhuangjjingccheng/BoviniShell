@@ -188,7 +188,7 @@ public class SftpServiceImpl implements SftpService {
                     total += read;
                     if (parentTask != null && size > 0) {
                         parentTask.setProgress((double) total / size);
-                        parentTask.setStatusMessage("上传: " + localFile.getName() + " (" + total + "/" + size + ")");
+                        parentTask.setStatusMessage("Upload: " + localFile.getName() + " (" + total + "/" + size + ")");
                     }
                 }
             }
@@ -232,7 +232,7 @@ public class SftpServiceImpl implements SftpService {
                     total += read;
                     if (parentTask != null && size > 0) {
                         parentTask.setProgress((double) total / size);
-                        parentTask.setStatusMessage("下载: " + remoteFile.getFilename() + " (" + total + "/" + size + ")");
+                        parentTask.setStatusMessage("Download: " + remoteFile.getFilename() + " (" + total + "/" + size + ")");
                     }
                 }
             }

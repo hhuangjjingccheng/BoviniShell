@@ -214,7 +214,7 @@ public class TerminalAreaController {
         folderTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
         // 底部命令栏
-        commandInputField.putClientProperty("JTextField.placeholderText", "命令输入（1、双击 Ctrl 输入 2、上下键切换）");
+        commandInputField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_PLACEHOLDER));
         commandInputField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
 
         historyBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_HISTORY));
@@ -239,7 +239,7 @@ public class TerminalAreaController {
         connectionStatusBtn.putClientProperty("Component.focusWidth", 0);
         connectionStatusBtn.setFocusable(false);
         connectionStatusBtn.setFocusPainted(false);
-        connectionStatusBtn.setToolTipText("SSH 未连接 (点击重新连接)");
+        connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
         updateConnectionStatus();
 
         searchBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_MEDIUM));
@@ -248,7 +248,7 @@ public class TerminalAreaController {
         searchBtn.putClientProperty("Component.focusWidth", 0);
         searchBtn.setFocusable(false);
         searchBtn.setFocusPainted(false);
-        searchBtn.setToolTipText("搜索终端内容 (Ctrl+F)");
+        searchBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
 
         // 搜索覆盖层组件
         searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
@@ -268,7 +268,7 @@ public class TerminalAreaController {
         searchMatchCaseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         searchMatchCaseBtn.putClientProperty("JComponent.focusWidth", 0);
         searchMatchCaseBtn.putClientProperty("Component.focusWidth", 0);
-        searchMatchCaseBtn.setToolTipText("区分大小写");
+        searchMatchCaseBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_MATCHCASE));
         searchMatchCaseBtn.setPreferredSize(new Dimension(24, 24));
         searchMatchCaseBtn.setMinimumSize(new Dimension(24, 24));
         searchMatchCaseBtn.setMaximumSize(new Dimension(24, 24));
@@ -280,7 +280,7 @@ public class TerminalAreaController {
         searchPrevBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         searchPrevBtn.putClientProperty("JComponent.focusWidth", 0);
         searchPrevBtn.putClientProperty("Component.focusWidth", 0);
-        searchPrevBtn.setToolTipText("下一个匹配项 (Enter)");
+        searchPrevBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_PREV));
         searchPrevBtn.setPreferredSize(new Dimension(24, 24));
         searchPrevBtn.setMinimumSize(new Dimension(24, 24));
         searchPrevBtn.setMaximumSize(new Dimension(24, 24));
@@ -292,7 +292,7 @@ public class TerminalAreaController {
         searchCloseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         searchCloseBtn.putClientProperty("JComponent.focusWidth", 0);
         searchCloseBtn.putClientProperty("Component.focusWidth", 0);
-        searchCloseBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_CLOSE) + " (Esc)");
+        searchCloseBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_CLOSE));
         searchCloseBtn.setPreferredSize(new Dimension(24, 24));
         searchCloseBtn.setMinimumSize(new Dimension(24, 24));
         searchCloseBtn.setMaximumSize(new Dimension(24, 24));
@@ -926,11 +926,11 @@ public class TerminalAreaController {
         // 2.1 提示与清空按钮行
         JPanel hintRow = new JPanel(new BorderLayout());
         hintRow.setOpaque(false);
-        JLabel hintLabel = new JLabel("💡 ↑/↓ 导航，Enter 执行，Shift+Enter 填入");
+        JLabel hintLabel = new JLabel(I18nUtils.getString(I18nKeys.INDEX_HISTORY_HINT));
         hintLabel.setForeground(ThemeUtils.isDark() ? new Color(0x30, 0xD1, 0x58) : new Color(0x28, 0xC8, 0x40));
         hintLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
 
-        clearHistoryBtn.setText("清空列表");
+        clearHistoryBtn.setText(I18nUtils.getString(I18nKeys.INDEX_HISTORY_CLEAR));
         clearHistoryBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         clearHistoryBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         clearHistoryBtn.setFocusable(false);
@@ -943,7 +943,7 @@ public class TerminalAreaController {
         // 2.2 搜索框
         historySearchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         historySearchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
-        historySearchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "搜索历史记录（模糊匹配）...");
+        historySearchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.INDEX_HISTORY_SEARCH));
         historySearchField.setText("");
         bottomPanel.add(historySearchField, BorderLayout.SOUTH);
 
@@ -981,15 +981,15 @@ public class TerminalAreaController {
     private void clearHistory() {
         int confirm = JOptionPane.showConfirmDialog(
                 mainWindow,
-                "是否确认清空所有历史命令记录？",
-                "清空历史",
+                I18nUtils.getString(I18nKeys.INDEX_HISTORY_CONFIRM_CLEAR_MSG),
+                I18nUtils.getString(I18nKeys.INDEX_HISTORY_CONFIRM_CLEAR_TITLE),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE
         );
         if (confirm == JOptionPane.YES_OPTION) {
             HistoryManager.clearHistory();
             filterHistory();
-            ToastUtils.showToast(mainWindow, "历史记录已清空");
+            ToastUtils.showToast(mainWindow, I18nUtils.getString(I18nKeys.INDEX_HISTORY_CONFIRM_CLEAR_TITLE));
         }
     }
 
@@ -1020,7 +1020,7 @@ public class TerminalAreaController {
         if (selected == null) return;
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem runItem = new JMenuItem("执行命令");
+        JMenuItem runItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RUN));
         runItem.setIcon(AppIcons.TERMINAL.get(AppIcons.SIZE_SMALL));
         runItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         runItem.addActionListener(ev -> {
@@ -1029,7 +1029,7 @@ public class TerminalAreaController {
         });
         menu.add(runItem);
 
-        JMenuItem fillItem = new JMenuItem("填入输入框");
+        JMenuItem fillItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_FILL));
         fillItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         fillItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         fillItem.addActionListener(ev -> {
@@ -1038,18 +1038,18 @@ public class TerminalAreaController {
         });
         menu.add(fillItem);
 
-        JMenuItem copyItem = new JMenuItem("复制命令");
+        JMenuItem copyItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_COPY));
         copyItem.setIcon(AppIcons.FILE_OUTLINE.get(AppIcons.SIZE_SMALL));
         copyItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         copyItem.addActionListener(ev -> {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(selected), null);
-            ToastUtils.showToast(mainWindow, "命令已复制到剪贴板");
+            ToastUtils.showToast(mainWindow, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
         });
         menu.add(copyItem);
 
         menu.addSeparator();
 
-        JMenuItem deleteItem = new JMenuItem("从历史中删除");
+        JMenuItem deleteItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_DELETE_HISTORY));
         deleteItem.setIcon(AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         deleteItem.addActionListener(ev -> {
@@ -1111,10 +1111,10 @@ public class TerminalAreaController {
             boolean connected = currentPanel != null && currentPanel.isConnected();
             if (connected) {
                 connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTED_GREEN));
-                connectionStatusBtn.setToolTipText("SSH 已连接 (点击重新连接)");
+                connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
             } else {
                 connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
-                connectionStatusBtn.setToolTipText("SSH 未连接 (点击重新连接)");
+                connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
             }
             connectionStatusBtn.revalidate();
             connectionStatusBtn.repaint();
@@ -1127,11 +1127,11 @@ public class TerminalAreaController {
         }
         JPopupMenu popup = new JPopupMenu();
         PopupMenuUtils.installToggleListener(popup, optionsBtn);
-        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem("发送后清空", clearAfterSend);
+        JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND), clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         popup.add(clearItem);
         popup.addSeparator();
-        JMenuItem reconnectItem = new JMenuItem("重连当前会话");
+        JMenuItem reconnectItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
         reconnectItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
         reconnectItem.addActionListener(e -> reconnectCurrentSession());
         popup.add(reconnectItem);

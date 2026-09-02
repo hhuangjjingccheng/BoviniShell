@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.ui;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
@@ -82,7 +84,7 @@ public class NotificationPanel extends RoundedCardPanel {
         topHeader.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         topHeader.setBorder(ThemeUtils.createHeaderBorder());
 
-        titleLabel = new JLabel("通知");
+        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         topHeader.add(titleLabel, BorderLayout.WEST);
@@ -93,12 +95,12 @@ public class NotificationPanel extends RoundedCardPanel {
         subHeader.setPreferredSize(new Dimension(-1, 30));
         subHeader.setBorder(new EmptyBorder(6, 12, 6, 12));
 
-        timelineLabel = new JLabel("时间轴");
+        timelineLabel = new JLabel(I18nUtils.getString(I18nKeys.NOTIFICATION_TIMELINE));
         timelineLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         timelineLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         subHeader.add(timelineLabel, BorderLayout.WEST);
 
-        clearBtn = new JButton("清除所有");
+        clearBtn = new JButton(I18nUtils.getString(I18nKeys.NOTIFICATION_CLEAR_ALL));
         clearBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         clearBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 4; margin: 1,4,1,4;");
         clearBtn.setFocusable(false);
@@ -144,10 +146,8 @@ public class NotificationPanel extends RoundedCardPanel {
      * 初始演示数据
      */
     private void initData() {
-        addNotification(new NotificationItem("日志发送",
-                "日志发送成功！感谢您的反馈。", "10:34", null, null, NotificationItem.NotificationType.INFO));
-        addNotification(new NotificationItem("连接已断开",
-                "服务器 [43.112.68.39] 已断开连接。", "10:31", null, null, NotificationItem.NotificationType.ERROR));
+        addNotification(new NotificationItem(I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_TITLE_1), I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_SUBTITLE_1), "10:34", null, null, NotificationItem.NotificationType.INFO));
+        addNotification(new NotificationItem(I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_TITLE_2), I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_SUBTITLE_2), "10:31", null, null, NotificationItem.NotificationType.ERROR));
     }
 
     /**
@@ -391,14 +391,14 @@ public class NotificationPanel extends RoundedCardPanel {
         CircularStatusIcon.StatusType statusType;
 
         if (type == NotificationItem.NotificationType.ERROR
-                || title.contains("断开") || title.contains("失败") || title.contains("错误")
-                || sub.contains("断开") || sub.contains("失败") || sub.contains("错误")) {
+                || title.toLowerCase().contains("fail") || title.toLowerCase().contains("error") || title.toLowerCase().contains("disconnect")
+                || sub.toLowerCase().contains("error") || sub.toLowerCase().contains("disconnect")) {
             statusType = CircularStatusIcon.StatusType.ERROR;
         } else if (type == NotificationItem.NotificationType.WARNING
-                || title.contains("警告") || sub.contains("警告")) {
+                || title.toLowerCase().contains("warn") || sub.toLowerCase().contains("warn")) {
             statusType = CircularStatusIcon.StatusType.WARNING;
-        } else if (title.contains("成功") || sub.contains("成功") || title.contains("完成") || sub.contains("完成")) {
-            statusType = CircularStatusIcon.StatusType.INFO;
+        } else if (title.toLowerCase().contains("success") || sub.toLowerCase().contains("success")) {
+            statusType = CircularStatusIcon.StatusType.SUCCESS;
         } else {
             statusType = CircularStatusIcon.StatusType.INFO;
         }
@@ -420,7 +420,7 @@ public class NotificationPanel extends RoundedCardPanel {
         p.add(emptyIcon);
         p.add(Box.createVerticalStrut(10));
 
-        JLabel emptyLbl = new JLabel("暂无新通知");
+        JLabel emptyLbl = new JLabel(I18nUtils.getString(I18nKeys.NOTIFICATION_EMPTY));
         emptyLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         emptyLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
         emptyLbl.setAlignmentX(Component.CENTER_ALIGNMENT);

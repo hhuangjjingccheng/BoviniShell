@@ -26,9 +26,37 @@ public class AppConstants {
      */
     public static final String DEFAULT_FOLDER = "default";
     /**
+     * 默认的项目分类名称
+     */
+    public static final String DEFAULT_PROJECT_CATEGORY = "默认";
+    /**
+     * 默认的 Shell 脚本分类名称
+     */
+    public static final String DEFAULT_SCRIPT_CATEGORY = "默认分类";
+    /**
      * SSH 协议默认的连接端口
      */
     public static final int DEFAULT_SSH_PORT = 22;
+    /**
+     * SSH 协议默认连接超时时间（秒）
+     */
+    public static final int DEFAULT_SSH_TIMEOUT_SECONDS = 15;
+    /**
+     * SSH 协议默认心跳保活周期（秒）
+     */
+    public static final int DEFAULT_SSH_KEEPALIVE_INTERVAL = 30;
+    /**
+     * 默认界面字体大小
+     */
+    public static final int DEFAULT_UI_FONT_SIZE = 13;
+    /**
+     * 默认终端字体大小
+     */
+    public static final int DEFAULT_TERMINAL_FONT_SIZE = 13;
+    /**
+     * 默认终端光标样式
+     */
+    public static final String DEFAULT_TERMINAL_CURSOR_SHAPE = "BLOCK";
     /**
      * 浅色主题标识
      */

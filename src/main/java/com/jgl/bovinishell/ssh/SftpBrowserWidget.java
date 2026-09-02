@@ -37,7 +37,14 @@ import java.util.concurrent.CompletableFuture;
  */
 public class SftpBrowserWidget extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(SftpBrowserWidget.class);
-    private static final String[] COLUMN_NAMES = {"名称", "大小", "类型", "修改时间", "权限", "用户/用户组"};
+    private static final String[] COLUMN_NAMES = {
+            I18nUtils.getString(I18nKeys.SFTP_TABLE_NAME),
+            I18nUtils.getString(I18nKeys.SFTP_TABLE_SIZE),
+            I18nUtils.getString(I18nKeys.SFTP_TABLE_TYPE),
+            I18nUtils.getString(I18nKeys.SFTP_TABLE_MODIFIED),
+            I18nUtils.getString(I18nKeys.SFTP_TABLE_PERMISSIONS),
+            I18nUtils.getString(I18nKeys.SFTP_TABLE_GROUP)
+    };
 
     private final SshService sshService;
     private final SftpService sftpService;
@@ -72,7 +79,7 @@ public class SftpBrowserWidget extends JPanel {
                 BorderFactory.createMatteBorder(0, 1, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
                 BorderFactory.createEmptyBorder(0, 6, 0, 6)
         ));
-        pathField.putClientProperty("JTextField.Search.placeholderText", "远程路径...");
+        pathField.putClientProperty("JTextField.Search.placeholderText", I18nUtils.getString(I18nKeys.SFTP_PATH_HINT));
 
         backBtn = new JButton() {
             private boolean hovered = false;
@@ -114,7 +121,7 @@ public class SftpBrowserWidget extends JPanel {
         backBtn.setFocusPainted(false);
         backBtn.setOpaque(false);
         backBtn.setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_SMALL));
-        backBtn.setToolTipText("返回上级目录");
+        backBtn.setToolTipText(I18nUtils.getString(I18nKeys.SFTP_BACK));
         backBtn.setPreferredSize(new Dimension(26, 26));
         backBtn.setMinimumSize(new Dimension(26, 26));
         backBtn.setMaximumSize(new Dimension(26, 26));
@@ -503,45 +510,45 @@ public class SftpBrowserWidget extends JPanel {
         boolean isSpecialDot = folderName.equals(".") || folderName.equals("..");
 
         // 打开
-        menu.add(PopupMenuUtils.createMenuItem("打开", AppIcons.FOLDER, evt -> navigateTo(folderName)));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_OPEN), AppIcons.FOLDER, evt -> navigateTo(folderName)));
 
         if (!isSpecialDot) {
             // 下载
-            menu.add(PopupMenuUtils.createMenuItem("下载", AppIcons.DOWNLOAD, evt -> downloadSelected()));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD), AppIcons.DOWNLOAD, evt -> downloadSelected()));
             menu.addSeparator();
 
             // 上传到此目录
-            menu.add(PopupMenuUtils.createMenuItem("上传文件到此目录", AppIcons.UPLOAD, evt -> uploadFilesTo(targetDirPath)));
-            menu.add(PopupMenuUtils.createMenuItem("上传文件夹到此目录", AppIcons.FOLDER, evt -> uploadFolderTo(targetDirPath)));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FILE_TO_DIR), AppIcons.UPLOAD, evt -> uploadFilesTo(targetDirPath)));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER_TO_DIR), AppIcons.FOLDER, evt -> uploadFolderTo(targetDirPath)));
             menu.addSeparator();
 
             // 在此新建
-            menu.add(PopupMenuUtils.createMenuItem("在此新建文件夹", AppIcons.FOLDER, evt -> createFolderIn(targetDirPath)));
-            menu.add(PopupMenuUtils.createMenuItem("在此新建文件", AppIcons.FILE, evt -> createFileIn(targetDirPath)));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER_HERE), AppIcons.FOLDER, evt -> createFolderIn(targetDirPath)));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE_HERE), AppIcons.FILE, evt -> createFileIn(targetDirPath)));
         }
 
         menu.addSeparator();
 
         // 复制路径与名称
-        menu.add(PopupMenuUtils.createMenuItem("复制路径", AppIcons.CASE, evt -> copyToClipboard(targetDirPath, "已复制路径: " + targetDirPath)));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_COPY_PATH), AppIcons.CASE, evt -> copyToClipboard(targetDirPath, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED))));
 
         if (!isSpecialDot) {
-            menu.add(PopupMenuUtils.createMenuItem("复制名称", AppIcons.EDIT, evt -> copyToClipboard(folderName, "已复制名称: " + folderName)));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_COPY_NAME), AppIcons.EDIT, evt -> copyToClipboard(folderName, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED))));
             menu.addSeparator();
 
             // 重命名与删除
-            menu.add(PopupMenuUtils.createMenuItem("重命名", AppIcons.EDIT, evt -> renameSelected()));
-            menu.add(PopupMenuUtils.createMenuItem("删除", AppIcons.MINUS, evt -> deleteSelected()));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_RENAME), AppIcons.EDIT, evt -> renameSelected()));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DELETE), AppIcons.MINUS, evt -> deleteSelected()));
             menu.addSeparator();
 
             // 权限
-            menu.add(PopupMenuUtils.createMenuItem("权限", AppIcons.KEY, evt -> changePermissions()));
+            menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_PERMISSIONS), AppIcons.KEY, evt -> changePermissions()));
         }
 
         menu.addSeparator();
 
         // 刷新
-        menu.add(PopupMenuUtils.createMenuItem("刷新", AppIcons.REFRESH, evt -> refresh()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH), AppIcons.REFRESH, evt -> refresh()));
 
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
@@ -555,25 +562,25 @@ public class SftpBrowserWidget extends JPanel {
         String targetFilePath = currentPath.endsWith("/") ? currentPath + fileName : currentPath + "/" + fileName;
 
         // 下载
-        menu.add(PopupMenuUtils.createMenuItem("下载", AppIcons.DOWNLOAD, evt -> downloadSelected()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD), AppIcons.DOWNLOAD, evt -> downloadSelected()));
         menu.addSeparator();
 
         // 复制路径与名称
-        menu.add(PopupMenuUtils.createMenuItem("复制路径", AppIcons.CASE, evt -> copyToClipboard(targetFilePath, "已复制路径: " + targetFilePath)));
-        menu.add(PopupMenuUtils.createMenuItem("复制名称", AppIcons.EDIT, evt -> copyToClipboard(fileName, "已复制文件名: " + fileName)));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_COPY_PATH), AppIcons.CASE, evt -> copyToClipboard(targetFilePath, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED))));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_COPY_NAME), AppIcons.EDIT, evt -> copyToClipboard(fileName, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED))));
         menu.addSeparator();
 
         // 重命名与删除
-        menu.add(PopupMenuUtils.createMenuItem("重命名", AppIcons.EDIT, evt -> renameSelected()));
-        menu.add(PopupMenuUtils.createMenuItem("删除", AppIcons.MINUS, evt -> deleteSelected()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_RENAME), AppIcons.EDIT, evt -> renameSelected()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DELETE), AppIcons.MINUS, evt -> deleteSelected()));
         menu.addSeparator();
 
         // 权限
-        menu.add(PopupMenuUtils.createMenuItem("权限", AppIcons.KEY, evt -> changePermissions()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_PERMISSIONS), AppIcons.KEY, evt -> changePermissions()));
         menu.addSeparator();
 
         // 刷新
-        menu.add(PopupMenuUtils.createMenuItem("刷新", AppIcons.REFRESH, evt -> refresh()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH), AppIcons.REFRESH, evt -> refresh()));
 
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
@@ -585,21 +592,21 @@ public class SftpBrowserWidget extends JPanel {
         JPopupMenu menu = new JPopupMenu();
 
         // 上传文件 / 上传文件夹
-        menu.add(PopupMenuUtils.createMenuItem("上传文件", AppIcons.UPLOAD, evt -> uploadFiles()));
-        menu.add(PopupMenuUtils.createMenuItem("上传文件夹", AppIcons.FOLDER, evt -> uploadFolder()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FILE), AppIcons.UPLOAD, evt -> uploadFiles()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER), AppIcons.FOLDER, evt -> uploadFolder()));
         menu.addSeparator();
 
         // 新建文件夹 / 新建文件
-        menu.add(PopupMenuUtils.createMenuItem("新建文件夹", AppIcons.FOLDER, evt -> createFolder()));
-        menu.add(PopupMenuUtils.createMenuItem("新建文件", AppIcons.FILE, evt -> createFile()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER), AppIcons.FOLDER, evt -> createFolder()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE), AppIcons.FILE, evt -> createFile()));
         menu.addSeparator();
 
         // 复制当前路径
-        menu.add(PopupMenuUtils.createMenuItem("复制当前路径", AppIcons.CASE, evt -> copyToClipboard(currentPath, "已复制当前路径: " + currentPath)));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_COPY_CURRENT_PATH), AppIcons.CASE, evt -> copyToClipboard(currentPath, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED))));
         menu.addSeparator();
 
         // 刷新
-        menu.add(PopupMenuUtils.createMenuItem("刷新", AppIcons.REFRESH, evt -> refresh()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH), AppIcons.REFRESH, evt -> refresh()));
 
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
@@ -608,7 +615,7 @@ public class SftpBrowserWidget extends JPanel {
      * 加载远程目录内容
      */
     public void loadDirectory(String path) {
-        ProgressTask task = new ProgressTask("加载目录: " + path) {
+        ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MSG_LOADING_DIR, path)) {
             @Override
             public void execute() throws Exception {
                 String resolvedPath = sftpService.canonicalPath(path).join();
@@ -660,7 +667,7 @@ public class SftpBrowserWidget extends JPanel {
                         tableModel.addRow(new Object[]{
                                 item.getFilename(),
                                 item.isDirectory() ? "" : formatSize(item.getSize()),
-                                item.isDirectory() ? "目录" : "文件",
+                                item.isDirectory() ? I18nUtils.getString(I18nKeys.SFTP_TYPE_DIR) : I18nUtils.getString(I18nKeys.SFTP_TYPE_FILE),
                                 formatTime(item.getModifyTimeMillis()),
                                 formatPermissions(item.getPermissions()),
                                 item.getOwner() + ":" + item.getGroup()
@@ -721,7 +728,7 @@ public class SftpBrowserWidget extends JPanel {
         File downloadDir = new File(desktopDir, "BoviniDownload");
         if (!downloadDir.exists()) downloadDir.mkdirs();
         long totalSize = items.stream().mapToLong(SftpFileItem::getSize).sum();
-        ProgressTask task = new ProgressTask("下载中...", totalSize) {
+        ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOADING), totalSize) {
             @Override
             public void execute() throws Exception {
                 sftpService.downloadFiles(items, currentPath, downloadDir, this);
@@ -764,7 +771,7 @@ public class SftpBrowserWidget extends JPanel {
 
     private void uploadFiles(List<File> files, String targetDirPath) {
         long totalSize = files.stream().mapToLong(File::length).sum();
-        ProgressTask task = new ProgressTask("上传中...", totalSize) {
+        ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOADING), totalSize) {
             @Override
             public void execute() throws Exception {
                 sftpService.uploadFiles(files, targetDirPath, this);
@@ -779,7 +786,7 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void createFolderIn(String targetDirPath) {
-        String name = JOptionPane.showInputDialog(this, "文件夹名称:", "新建文件夹", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(this, I18nUtils.getString(I18nKeys.SFTP_PROMPT_FOLDER_NAME), I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER), JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
             CompletableFuture.runAsync(() -> {
                 try {
@@ -801,7 +808,7 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void createFileIn(String targetDirPath) {
-        String name = JOptionPane.showInputDialog(this, "文件名称:", "新建文件", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(this, I18nUtils.getString(I18nKeys.SFTP_PROMPT_FILE_NAME), I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE), JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
             CompletableFuture.runAsync(() -> {
                 try {
@@ -831,7 +838,7 @@ public class SftpBrowserWidget extends JPanel {
         int modelRow = fileTable.convertRowIndexToModel(row);
         if (modelRow < 0 || modelRow >= currentFileList.size()) return;
         String oldName = currentFileList.get(modelRow).getFilename();
-        String newName = JOptionPane.showInputDialog(this, "新名称:", oldName);
+        String newName = JOptionPane.showInputDialog(this, I18nUtils.getString(I18nKeys.SFTP_PROMPT_NEW_NAME), oldName);
         if (newName != null && !newName.trim().isEmpty() && !newName.equals(oldName)) {
             CompletableFuture.runAsync(() -> {
                 try {
@@ -851,9 +858,7 @@ public class SftpBrowserWidget extends JPanel {
     private void deleteSelected() {
         int[] selectedRows = fileTable.getSelectedRows();
         if (selectedRows.length == 0) return;
-        int confirm = JOptionPane.showConfirmDialog(this,
-                "确定要删除选中的 " + selectedRows.length + " 个项目吗？",
-                "确认删除", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        int confirm = JOptionPane.showConfirmDialog(this, I18nUtils.getString(I18nKeys.SFTP_CONFIRM_DELETE_ITEMS, selectedRows.length), I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) return;
         List<String> names = new ArrayList<>();
         for (int row : selectedRows) {

@@ -1,8 +1,10 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
 
 import javax.swing.*;
@@ -24,7 +26,7 @@ public class FarLeftBarPanel extends JPanel {
 
     public static class ToolIconButton extends JButton {
         public ToolIconButton() {
-            this(AppIcons.FOLDER, "提示");
+            this(AppIcons.FOLDER, I18nUtils.getString(I18nKeys.COMMON_INFO));
         }
 
         public ToolIconButton(AppIcons icon, String tooltip) {
@@ -79,7 +81,7 @@ public class FarLeftBarPanel extends JPanel {
         JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
-        explorerIcon = new ToolIconButton(AppIcons.FOLDER, "资源管理器");
+        explorerIcon = new ToolIconButton(AppIcons.FOLDER, I18nUtils.getString(I18nKeys.FARLEFT_EXPLORER));
         GridBagConstraints gbc_explorer = new GridBagConstraints();
         gbc_explorer.gridx = 0;
         gbc_explorer.gridy = 0;
@@ -87,7 +89,7 @@ public class FarLeftBarPanel extends JPanel {
         gbc_explorer.insets = new Insets(32, 0, 0, 0);
         topGroup.add(explorerIcon, gbc_explorer);
 
-        sftpIcon = new ToolIconButton(AppIcons.SFTP, "SFTP管理器");
+        sftpIcon = new ToolIconButton(AppIcons.SFTP, I18nUtils.getString(I18nKeys.FARLEFT_SFTP));
         GridBagConstraints gbc_sftp = new GridBagConstraints();
         gbc_sftp.gridx = 0;
         gbc_sftp.gridy = 1;
@@ -100,7 +102,7 @@ public class FarLeftBarPanel extends JPanel {
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
 
-        cmdIcon = new ToolIconButton(AppIcons.TERMINAL, "命令编辑器");
+        cmdIcon = new ToolIconButton(AppIcons.TERMINAL, I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
         GridBagConstraints bottomGbc = new GridBagConstraints();
         bottomGbc.gridx = 0;
         bottomGbc.gridy = 0;

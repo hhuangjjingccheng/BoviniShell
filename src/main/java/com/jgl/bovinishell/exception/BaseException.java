@@ -18,7 +18,7 @@ public abstract class BaseException extends RuntimeException {
     private final Map<String, Object> contextMap = new HashMap<>();
 
     public BaseException(ExceptionCategory category, ErrorCode errorCode) {
-        super(errorCode != null ? errorCode.getDefaultMessage() : category.getDisplayName());
+        super(errorCode != null ? errorCode.getMessage() : category.getDisplayName());
         this.category = category;
         this.errorCode = errorCode != null ? errorCode : ErrorCode.UNKNOWN_ERROR;
         this.timestamp = LocalDateTime.now();
@@ -32,7 +32,7 @@ public abstract class BaseException extends RuntimeException {
     }
 
     public BaseException(ExceptionCategory category, ErrorCode errorCode, Throwable cause) {
-        super(errorCode != null ? errorCode.getDefaultMessage() : category.getDisplayName(), cause);
+        super(errorCode != null ? errorCode.getMessage() : category.getDisplayName(), cause);
         this.category = category;
         this.errorCode = errorCode != null ? errorCode : ErrorCode.UNKNOWN_ERROR;
         this.timestamp = LocalDateTime.now();

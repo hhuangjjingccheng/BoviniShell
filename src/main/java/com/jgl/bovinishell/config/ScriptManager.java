@@ -14,7 +14,7 @@ import java.util.Set;
  * 负责用户自定义 Shell 脚本的持久化存储、分类管理及增删改查。
  */
 public class ScriptManager {
-    public static final String DEFAULT_CATEGORY = "默认分类";
+    public static final String DEFAULT_CATEGORY = AppConstants.DEFAULT_SCRIPT_CATEGORY;
     private static final String SCRIPTS_FILE_NAME = "scripts.json";
 
     /**
@@ -123,12 +123,12 @@ public class ScriptManager {
      */
     private static List<ScriptItem> createDefaultScripts() {
         List<ScriptItem> defaults = new ArrayList<>();
-        defaults.add(new ScriptItem("清屏1", DEFAULT_CATEGORY, "clear\n"));
-        defaults.add(new ScriptItem("清屏2", DEFAULT_CATEGORY, "printf \"\\033c\"\n"));
-        defaults.add(new ScriptItem("清屏3", DEFAULT_CATEGORY, "reset\n"));
-        defaults.add(new ScriptItem("系统信息", "常用运维", "uname -a\nuptime\n"));
-        defaults.add(new ScriptItem("磁盘空间", "常用运维", "df -h\n"));
-        defaults.add(new ScriptItem("内存使用", "常用运维", "free -m\n"));
+        defaults.add(new ScriptItem("Clear 1", DEFAULT_CATEGORY, "clear\n"));
+        defaults.add(new ScriptItem("Clear 2", DEFAULT_CATEGORY, "printf \"\\033c\"\n"));
+        defaults.add(new ScriptItem("Reset", DEFAULT_CATEGORY, "reset\n"));
+        defaults.add(new ScriptItem("System Info", "Ops", "uname -a\nuptime\n"));
+        defaults.add(new ScriptItem("Disk Space", "Ops", "df -h\n"));
+        defaults.add(new ScriptItem("Memory Usage", "Ops", "free -m\n"));
         return defaults;
     }
 }

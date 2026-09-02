@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.ui;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.AppExecutors;
@@ -41,7 +43,13 @@ import java.util.concurrent.TimeUnit;
  */
 public class SystemInfoPanel extends RoundedCardPanel {
     private static final Logger log = LoggerFactory.getLogger(SystemInfoPanel.class);
-    private static final String[] TABLE_COLUMNS = {"文件系统", "挂载点", "总大小", "已用", "可用"};
+    private static final String[] TABLE_COLUMNS = {
+            I18nUtils.getString(I18nKeys.SYSINFO_TABLE_FILESYSTEM),
+            I18nUtils.getString(I18nKeys.SYSINFO_TABLE_MOUNTPOINT),
+            I18nUtils.getString(I18nKeys.SYSINFO_TABLE_TOTAL_SIZE),
+            I18nUtils.getString(I18nKeys.SYSINFO_TABLE_USED),
+            I18nUtils.getString(I18nKeys.SYSINFO_TABLE_AVAILABLE)
+    };
 
     private JLabel statusDot;
     private JLabel ipLabel;
@@ -96,7 +104,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         headerLeft.setLayout(new BoxLayout(headerLeft, BoxLayout.X_AXIS));
         headerLeft.setOpaque(false);
 
-        JLabel title = new JLabel("同步状态");
+        JLabel title = new JLabel(I18nUtils.getString(I18nKeys.SYSINFO_SYNC_STATUS));
         title.setForeground(UIManager.getColor("Label.foreground"));
         title.setFont(title.getFont().deriveFont(Font.BOLD, 12f));
         title.setAlignmentY(Component.CENTER_ALIGNMENT);
@@ -137,7 +145,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         ipLeft.add(Box.createHorizontalStrut(8));
         ipLeft.add(ipLabel);
 
-        copyBtn = new JButton("复制");
+        copyBtn = new JButton(I18nUtils.getString(I18nKeys.SYSINFO_COPY));
         copyBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         copyBtn.setFocusable(false);
         copyBtn.setFont(copyBtn.getFont().deriveFont(10.5f));
@@ -149,7 +157,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         wrap.add(Box.createVerticalStrut(6));
 
         // 2.2 系统信息高亮主操作按钮
-        sysInfoBtn = new JButton("系统信息");
+        sysInfoBtn = new JButton(I18nUtils.getString(I18nKeys.SYSINFO_TITLE));
         sysInfoBtn.putClientProperty("JButton.buttonType", "default");
         sysInfoBtn.setFocusable(false);
         sysInfoBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -159,11 +167,11 @@ public class SystemInfoPanel extends RoundedCardPanel {
         wrap.add(Box.createVerticalStrut(10));
 
         // 2.3 基本信息行 (系统、运行、负载) - 与下方 CPU 保持绝对左对齐
-        wrap.add(createInfoRow("系统", sysLabel = new JLabel(" — ")));
+        wrap.add(createInfoRow(I18nUtils.getString(I18nKeys.SYSINFO_SYSTEM), sysLabel = new JLabel(" — ")));
         wrap.add(Box.createVerticalStrut(3));
-        wrap.add(createInfoRow("运行", upLabel = new JLabel(" — ")));
+        wrap.add(createInfoRow(I18nUtils.getString(I18nKeys.SYSINFO_UPTIME), upLabel = new JLabel(" — ")));
         wrap.add(Box.createVerticalStrut(3));
-        wrap.add(createInfoRow("负载", loadLabel = new JLabel(" — ")));
+        wrap.add(createInfoRow(I18nUtils.getString(I18nKeys.SYSINFO_LOAD), loadLabel = new JLabel(" — ")));
         wrap.add(Box.createVerticalStrut(10));
 
         // 2.4 性能胶囊指标条 (CPU, 内存, 交换, 磁盘)
@@ -174,11 +182,11 @@ public class SystemInfoPanel extends RoundedCardPanel {
 
         wrap.add(createMetricRow("CPU", cpuBar));
         wrap.add(Box.createVerticalStrut(6));
-        wrap.add(createMetricRow("内存", memBar));
+        wrap.add(createMetricRow(I18nUtils.getString(I18nKeys.SYSINFO_MEMORY), memBar));
         wrap.add(Box.createVerticalStrut(6));
-        wrap.add(createMetricRow("交换", swapBar));
+        wrap.add(createMetricRow(I18nUtils.getString(I18nKeys.SYSINFO_SWAP), swapBar));
         wrap.add(Box.createVerticalStrut(6));
-        wrap.add(createMetricRow("磁盘", diskBar));
+        wrap.add(createMetricRow(I18nUtils.getString(I18nKeys.SYSINFO_DISK), diskBar));
         wrap.add(Box.createVerticalStrut(10));
 
         // 2.5 全量磁盘挂载点信息表格 (扩展高度适配全量挂载展示)
@@ -394,7 +402,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         pingVal.setForeground(ThemeUtils.getPingColor());
         pingVal.setFont(FontUtils.getTerminalFont(Font.BOLD, 11f));
 
-        localBtn = new JButton("本机");
+        localBtn = new JButton(I18nUtils.getString(I18nKeys.SYSINFO_LOCAL));
         localBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         localBtn.setFocusable(false);
         localBtn.setFont(localBtn.getFont().deriveFont(10.5f));
@@ -457,9 +465,9 @@ public class SystemInfoPanel extends RoundedCardPanel {
             String ip = ipLabel.getText().trim();
             if (!ip.isEmpty() && !ip.equals("—")) {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(ip), null);
-                ToastUtils.showToast(this, "IP 已复制到剪贴板");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
             } else {
-                ToastUtils.showToast(this, "暂无活跃的连接");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.FAR_RIGHT_NO_ACTIVE_CONNECTION));
             }
         });
 
@@ -467,7 +475,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
             if (currentSshService != null && currentSshService.getSession() != null && !currentSshService.getSession().isClosed()) {
                 AppExecutors.io().execute(new SystemMonitorTask(currentSshService, this::updateUIWithMetrics));
             } else {
-                ToastUtils.showToast(this, "暂无活跃的连接");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.FAR_RIGHT_NO_ACTIVE_CONNECTION));
             }
         });
 
@@ -479,7 +487,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         log.info("SystemInfoPanel.onSessionSwitched received: {}", event.getIp());
         if (event.getSshService() != null && event.getSshService().getSession() != null && !event.getSshService().getSession().isClosed()) {
             log.info("SystemInfoPanel starting monitoring for IP: {}", event.getIp());
-            ipLabel.setText(event.getIp() != null ? event.getIp() : "未知 IP");
+            ipLabel.setText(event.getIp() != null ? event.getIp() : " — ");
             startMonitoring(event.getSshService());
         } else {
             log.info("SystemInfoPanel stopping monitoring, conditions not met");

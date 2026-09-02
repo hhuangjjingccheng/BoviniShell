@@ -1,4 +1,7 @@
 package com.jgl.bovinishell.ui.dialog;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
@@ -43,7 +46,9 @@ public class NewSessionDialog extends JDialog {
     }
 
     public NewSessionDialog(Window owner, SessionConfig existingConfig, String defaultFolder) {
-        super(owner, existingConfig == null ? "新建 SSH 会话" : "编辑 SSH 会话", ModalityType.APPLICATION_MODAL);
+        super(owner, existingConfig == null ?
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_TITLE) :
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_EDIT_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents();
         if (!Beans.isDesignTime()) {
             initData(existingConfig, defaultFolder);
@@ -68,7 +73,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblName.insets = new Insets(6, 6, 6, 6);
         gbc_lblName.gridx = 0;
         gbc_lblName.gridy = 0;
-        formPanel.add(new JLabel("会话名称:"), gbc_lblName);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_SESSION_NAME)), gbc_lblName);
 
         GridBagConstraints gbc_nameField = new GridBagConstraints();
         gbc_nameField.insets = new Insets(6, 6, 6, 6);
@@ -84,7 +89,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblFolder.insets = new Insets(6, 6, 6, 6);
         gbc_lblFolder.gridx = 0;
         gbc_lblFolder.gridy = 1;
-        formPanel.add(new JLabel("所属分类:"), gbc_lblFolder);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_CATEGORY)), gbc_lblFolder);
 
         GridBagConstraints gbc_folderComboBox = new GridBagConstraints();
         gbc_folderComboBox.insets = new Insets(6, 6, 6, 6);
@@ -101,7 +106,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblHost.insets = new Insets(6, 6, 6, 6);
         gbc_lblHost.gridx = 0;
         gbc_lblHost.gridy = 2;
-        formPanel.add(new JLabel("主机 (IP/域名):"), gbc_lblHost);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_HOST)), gbc_lblHost);
 
         GridBagConstraints gbc_hostField = new GridBagConstraints();
         gbc_hostField.insets = new Insets(6, 6, 6, 6);
@@ -117,7 +122,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblPort.insets = new Insets(6, 6, 6, 6);
         gbc_lblPort.gridx = 0;
         gbc_lblPort.gridy = 3;
-        formPanel.add(new JLabel("端口:"), gbc_lblPort);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PORT)), gbc_lblPort);
 
         GridBagConstraints gbc_portField = new GridBagConstraints();
         gbc_portField.insets = new Insets(6, 6, 6, 6);
@@ -125,7 +130,7 @@ public class NewSessionDialog extends JDialog {
         gbc_portField.weightx = 1.0;
         gbc_portField.gridx = 1;
         gbc_portField.gridy = 3;
-        portField = new JTextField("22", 6);
+        portField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT), 6);
         formPanel.add(portField, gbc_portField);
 
         // 5. 用户名
@@ -133,7 +138,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblUser.insets = new Insets(6, 6, 6, 6);
         gbc_lblUser.gridx = 0;
         gbc_lblUser.gridy = 4;
-        formPanel.add(new JLabel("用户名:"), gbc_lblUser);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_USERNAME)), gbc_lblUser);
 
         GridBagConstraints gbc_usernameField = new GridBagConstraints();
         gbc_usernameField.insets = new Insets(6, 6, 6, 6);
@@ -149,7 +154,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblAuth.insets = new Insets(6, 6, 6, 6);
         gbc_lblAuth.gridx = 0;
         gbc_lblAuth.gridy = 5;
-        formPanel.add(new JLabel("认证方式:"), gbc_lblAuth);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_AUTH_METHOD)), gbc_lblAuth);
 
         GridBagConstraints gbc_authTypeComboBox = new GridBagConstraints();
         gbc_authTypeComboBox.insets = new Insets(6, 6, 6, 6);
@@ -157,7 +162,10 @@ public class NewSessionDialog extends JDialog {
         gbc_authTypeComboBox.weightx = 1.0;
         gbc_authTypeComboBox.gridx = 1;
         gbc_authTypeComboBox.gridy = 5;
-        authTypeSelectBtn = new DropdownSelectButton<>(new String[]{"密码认证", "私钥文件"});
+        authTypeSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_AUTH_PASSWORD),
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_AUTH_PUBLIC_KEY)
+        });
         authTypeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         formPanel.add(authTypeSelectBtn, gbc_authTypeComboBox);
 
@@ -173,7 +181,7 @@ public class NewSessionDialog extends JDialog {
         // 私钥卡片
         JPanel keyCard = new JPanel(new BorderLayout(4, 0));
         keyFilePathField = new JTextField();
-        browseBtn = new JButton("浏览...");
+        browseBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_BROWSE));
         browseBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         keyCard.add(keyFilePathField, BorderLayout.CENTER);
         keyCard.add(browseBtn, BorderLayout.EAST);
@@ -185,7 +193,7 @@ public class NewSessionDialog extends JDialog {
         gbc_lblCred.insets = new Insets(6, 6, 6, 6);
         gbc_lblCred.gridx = 0;
         gbc_lblCred.gridy = 6;
-        formPanel.add(new JLabel("凭据信息:"), gbc_lblCred);
+        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PASSWORD)), gbc_lblCred);
 
         GridBagConstraints gbc_authCardPanel = new GridBagConstraints();
         gbc_authCardPanel.insets = new Insets(6, 6, 6, 6);
@@ -197,8 +205,8 @@ public class NewSessionDialog extends JDialog {
 
         // 底部按钮栏
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
-        cancelBtn = new JButton("取消");
-        saveBtn = new JButton("确定");
+        cancelBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_CANCEL));
+        saveBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_OK));
         saveBtn.putClientProperty("JButton.buttonType", "default");
         saveBtn.setFont(saveBtn.getFont().deriveFont(Font.BOLD));
         buttonPanel.add(cancelBtn);
@@ -218,7 +226,9 @@ public class NewSessionDialog extends JDialog {
             folderSelectBtn.setSelectedItem(defaultFolder);
         }
 
-        saveBtn.setText(existingConfig == null ? "连接 & 保存" : "保存");
+        saveBtn.setText(existingConfig == null ?
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_SAVE) :
+                I18nUtils.getString(I18nKeys.COMMON_SAVE));
 
         if (existingConfig != null) {
             nameField.setText(existingConfig.getName());
@@ -277,14 +287,14 @@ public class NewSessionDialog extends JDialog {
     private boolean saveSession(SessionConfig existingConfig) {
         String host = hostField.getText().trim();
         if (host.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "请输入主机地址！", "错误", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_HOST), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
             return false;
         }
         int port = 22;
         try {
             port = Integer.parseInt(portField.getText().trim());
         } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "端口格式无效！", "错误", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
             return false;
         }
         String name = nameField.getText().trim();

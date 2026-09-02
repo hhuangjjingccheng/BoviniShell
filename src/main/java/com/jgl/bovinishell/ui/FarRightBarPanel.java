@@ -1,10 +1,12 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -29,7 +31,7 @@ public class FarRightBarPanel extends JPanel {
 
     public static class RightToolIconButton extends JButton {
         public RightToolIconButton() {
-            this(AppIcons.COMPUTER, "提示");
+            this(AppIcons.COMPUTER, I18nUtils.getString(I18nKeys.COMMON_INFO));
         }
 
         public RightToolIconButton(AppIcons icon, String tooltip) {
@@ -87,7 +89,7 @@ public class FarRightBarPanel extends JPanel {
         JPanel topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
-        sysInfoIcon = new RightToolIconButton(AppIcons.COMPUTER, "系统信息");
+        sysInfoIcon = new RightToolIconButton(AppIcons.COMPUTER, I18nUtils.getString(I18nKeys.SYSINFO_TITLE));
         GridBagConstraints gbc_sysInfo = new GridBagConstraints();
         gbc_sysInfo.gridx = 0;
         gbc_sysInfo.gridy = 0;
@@ -95,7 +97,7 @@ public class FarRightBarPanel extends JPanel {
         gbc_sysInfo.insets = new Insets(32, 0, 4, 0);
         topGroup.add(sysInfoIcon, gbc_sysInfo);
 
-        notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE, "通知");
+        notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE, I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE));
         GridBagConstraints gbc_notification = new GridBagConstraints();
         gbc_notification.gridx = 0;
         gbc_notification.gridy = 1;
@@ -103,7 +105,7 @@ public class FarRightBarPanel extends JPanel {
         gbc_notification.insets = new Insets(0, 0, 4, 0);
         topGroup.add(notificationIcon, gbc_notification);
 
-        keyManagerIcon = new RightToolIconButton(AppIcons.KEY, "SSH 密钥管理");
+        keyManagerIcon = new RightToolIconButton(AppIcons.KEY, I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
         GridBagConstraints gbc_keyManager = new GridBagConstraints();
         gbc_keyManager.gridx = 0;
         gbc_keyManager.gridy = 2;
@@ -122,7 +124,7 @@ public class FarRightBarPanel extends JPanel {
             if (hasActiveSession) {
                 EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
             } else {
-                ToastUtils.showToast(this, "暂无活跃的连接");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
             }
         });
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));

@@ -163,13 +163,13 @@ public class SystemMonitorTask implements Runnable {
         if (s.startsWith("up ")) {
             s = s.substring(3).trim();
         }
-        s = s.replaceAll("weeks?", "周")
-                .replaceAll("days?", "天")
-                .replaceAll("hours?", "小时")
-                .replaceAll("minutes?", "分钟")
-                .replaceAll("mins?", "分钟")
-                .replaceAll("seconds?", "秒")
-                .replaceAll("secs?", "秒")
+        s = s.replaceAll("weeks?", "w")
+                .replaceAll("days?", "d")
+                .replaceAll("hours?", "h")
+                .replaceAll("minutes?", "m")
+                .replaceAll("mins?", "m")
+                .replaceAll("seconds?", "s")
+                .replaceAll("secs?", "s")
                 .replaceAll(",", "")
                 .replaceAll("\\s+", " ")
                 .trim();

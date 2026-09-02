@@ -85,7 +85,7 @@ public class BoviniShellLauncher {
                 new MainWindow().setVisible(true);
             } catch (Exception e) {
                 BaseException ex = new ProgramException(
-                        ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "启动失败: " + e.getMessage(), e);
+                        ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Launch error: " + e.getMessage(), e);
                 ExceptionDialog.showDialog(null, ex);
                 System.exit(1);
             }

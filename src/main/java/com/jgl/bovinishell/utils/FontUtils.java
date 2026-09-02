@@ -27,7 +27,7 @@ import java.util.TreeSet;
 public final class FontUtils {
     private static final Logger log = LoggerFactory.getLogger(FontUtils.class);
 
-    public static final String DEFAULT_FONT_OPTION = "系统默认 (跟随系统)";
+    public static final String DEFAULT_FONT_OPTION = "System Default";
 
     private static Font uiFont;
     private static Font terminalFont;

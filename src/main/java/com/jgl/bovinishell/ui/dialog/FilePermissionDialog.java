@@ -1,4 +1,6 @@
 package com.jgl.bovinishell.ui.dialog;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -94,7 +96,7 @@ public class FilePermissionDialog extends JDialog {
      * @param isDirectory        当前目标是否为目录
      */
     public FilePermissionDialog(Window owner, String fileName, int currentPermissions, boolean isDirectory) {
-        super(owner, "修改文件权限", ModalityType.APPLICATION_MODAL);
+        super(owner, I18nUtils.getString(I18nKeys.FILEPERM_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents();
         if (!Beans.isDesignTime()) {
             initData(fileName, currentPermissions, isDirectory);
@@ -120,7 +122,7 @@ public class FilePermissionDialog extends JDialog {
         topPanel.setOpaque(false);
         topPanel.setBorder(new EmptyBorder(0, 2, 10, 2));
 
-        fileNameLabel = new JLabel("文件名");
+        fileNameLabel = new JLabel(I18nUtils.getString(I18nKeys.FILEPERM_LABEL_FILE_NAME));
         fileNameLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 14f));
         fileNameLabel.setForeground(UIManager.getColor("Label.foreground"));
         topPanel.add(fileNameLabel, BorderLayout.WEST);
@@ -132,30 +134,30 @@ public class FilePermissionDialog extends JDialog {
         centerPanel.setOpaque(false);
 
         // 初始化各个复选框
-        ownerReadCb = new JCheckBox("读取");
-        ownerWriteCb = new JCheckBox("写入");
-        ownerExecCb = new JCheckBox("执行");
+        ownerReadCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_READ));
+        ownerWriteCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_WRITE));
+        ownerExecCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_EXECUTE));
 
-        groupReadCb = new JCheckBox("读取");
-        groupWriteCb = new JCheckBox("写入");
-        groupExecCb = new JCheckBox("执行");
+        groupReadCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_READ));
+        groupWriteCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_WRITE));
+        groupExecCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_EXECUTE));
 
-        othersReadCb = new JCheckBox("读取");
-        othersWriteCb = new JCheckBox("写入");
-        othersExecCb = new JCheckBox("执行");
+        othersReadCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_READ));
+        othersWriteCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_WRITE));
+        othersExecCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_EXECUTE));
 
         // 卡片 1：所有者 (Owner)
-        JPanel ownerCard = createPermissionCard("所有者", ownerReadCb, ownerWriteCb, ownerExecCb);
+        JPanel ownerCard = createPermissionCard(I18nUtils.getString(I18nKeys.FILEPERM_OWNER), ownerReadCb, ownerWriteCb, ownerExecCb);
         centerPanel.add(ownerCard);
         centerPanel.add(Box.createVerticalStrut(CARD_GAP));
 
         // 卡片 2：组 (Group)
-        JPanel groupCard = createPermissionCard("组", groupReadCb, groupWriteCb, groupExecCb);
+        JPanel groupCard = createPermissionCard(I18nUtils.getString(I18nKeys.FILEPERM_GROUP), groupReadCb, groupWriteCb, groupExecCb);
         centerPanel.add(groupCard);
         centerPanel.add(Box.createVerticalStrut(CARD_GAP));
 
         // 卡片 3：其他 (Others)
-        JPanel othersCard = createPermissionCard("其他", othersReadCb, othersWriteCb, othersExecCb);
+        JPanel othersCard = createPermissionCard(I18nUtils.getString(I18nKeys.FILEPERM_OTHERS), othersReadCb, othersWriteCb, othersExecCb);
         centerPanel.add(othersCard);
         centerPanel.add(Box.createVerticalStrut(CARD_GAP));
 
@@ -170,11 +172,11 @@ public class FilePermissionDialog extends JDialog {
         bottomBar.setOpaque(false);
         bottomBar.setBorder(new EmptyBorder(10, 0, 0, 0));
 
-        cancelBtn = new JButton("取消");
+        cancelBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_CANCEL));
         cancelBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         cancelBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        okBtn = new JButton("确定");
+        okBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_OK));
         okBtn.setFont(FontUtils.getUIFont(Font.BOLD, 13f));
         okBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         okBtn.putClientProperty("JButton.buttonType", "default");
@@ -287,7 +289,7 @@ public class FilePermissionDialog extends JDialog {
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
 
-        recursiveCb = new JCheckBox("递归设置子目录");
+        recursiveCb = new JCheckBox(I18nUtils.getString(I18nKeys.FILEPERM_RECURSIVE));
         styleCheckBox(recursiveCb);
         recursiveCb.setAlignmentX(Component.LEFT_ALIGNMENT);
         content.add(recursiveCb);
@@ -300,9 +302,9 @@ public class FilePermissionDialog extends JDialog {
         radioGroupPanel.setBorder(new EmptyBorder(0, 22, 0, 0));
         radioGroupPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        applyAllRb = new JRadioButton("应用到文件和目录", true);
-        applyFilesOnlyRb = new JRadioButton("只应用到文件");
-        applyDirsOnlyRb = new JRadioButton("只应用到目录");
+        applyAllRb = new JRadioButton(I18nUtils.getString(I18nKeys.FILEPERM_APPLY_ALL), true);
+        applyFilesOnlyRb = new JRadioButton(I18nUtils.getString(I18nKeys.FILEPERM_APPLY_FILES_ONLY));
+        applyDirsOnlyRb = new JRadioButton(I18nUtils.getString(I18nKeys.FILEPERM_APPLY_DIRS_ONLY));
 
         ButtonGroup bg = new ButtonGroup();
         bg.add(applyAllRb);
@@ -353,7 +355,7 @@ public class FilePermissionDialog extends JDialog {
      * 运行时数据加载与状态绑定
      */
     private void initData(String fileName, int currentPermissions, boolean isDirectory) {
-        fileNameLabel.setText(fileName != null ? fileName : "未指定文件");
+        fileNameLabel.setText(fileName != null ? fileName : I18nUtils.getString(I18nKeys.FILEPERM_LABEL_FILE_NAME));
 
         // 解析现有权限位 (User / Group / Others)
         ownerReadCb.setSelected((currentPermissions & 0400) != 0);

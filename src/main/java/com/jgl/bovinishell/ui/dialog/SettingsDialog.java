@@ -262,7 +262,7 @@ public class SettingsDialog extends JDialog {
         searchBox.setBorder(new EmptyBorder(12, 12, 8, 12));
 
         searchField = new JTextField();
-        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "搜索设置...");
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.SETTINGS_SEARCH_HINT));
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         searchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
         searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
@@ -330,7 +330,7 @@ public class SettingsDialog extends JDialog {
         breadcrumbBar.setOpaque(false);
         breadcrumbBar.setBorder(new EmptyBorder(12, 16, 8, 16));
 
-        breadcrumbLabel = new JLabel("外观与行为  ›  外观");
+        breadcrumbLabel = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR) + "  ›  " + I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
         breadcrumbLabel.setFont(FontUtils.getUIFont(Font.BOLD, TITLE_FONT_SIZE));
         breadcrumbLabel.setForeground(UIManager.getColor("Label.foreground"));
         breadcrumbBar.add(breadcrumbLabel, BorderLayout.WEST);
@@ -361,7 +361,7 @@ public class SettingsDialog extends JDialog {
         ));
         bottomBar.setOpaque(false);
 
-        restoreDefaultsBtn = new JButton("恢复默认设置");
+        restoreDefaultsBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_RESTORE));
         restoreDefaultsBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         restoreDefaultsBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         restoreDefaultsBtn.setFocusable(false);
@@ -370,15 +370,15 @@ public class SettingsDialog extends JDialog {
         JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightBtns.setOpaque(false);
 
-        cancelBtn = new JButton("取消");
+        cancelBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_CANCEL));
         cancelBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         cancelBtn.setFocusable(false);
 
-        applyBtn = new JButton("应用");
+        applyBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_APPLY));
         applyBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         applyBtn.setFocusable(false);
 
-        okBtn = new JButton("确定");
+        okBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_OK));
         okBtn.putClientProperty("JButton.buttonType", "default");
         okBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         okBtn.setFocusable(false);
@@ -401,39 +401,39 @@ public class SettingsDialog extends JDialog {
     private void buildNavigationNodes(DefaultMutableTreeNode root) {
         // 1. 外观与行为
         DefaultMutableTreeNode appearanceCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject("外观与行为", null, CARD_APPEARANCE, "theme language appearance ui font 主题 语言 外观"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), null, CARD_APPEARANCE, "theme language appearance ui font"));
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject("外观", "外观与行为", CARD_APPEARANCE, "theme language dark light 主题 亮色 暗色 语言")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), CARD_APPEARANCE, "theme language dark light")));
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject("系统与常规", "外观与行为", CARD_SYSTEM, "startup exit confirm restore 启动 退出 确认 活跃会话")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEM), I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), CARD_SYSTEM, "startup exit confirm restore session")));
         root.add(appearanceCategory);
 
         // 2. 终端与连接
         DefaultMutableTreeNode terminalCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject("终端设置", null, CARD_TERMINAL_DISPLAY, "terminal font cursor ssh port timeout 终端 字体 光标 端口 超时"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), null, CARD_TERMINAL_DISPLAY, "terminal font cursor ssh port timeout"));
         terminalCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject("显示与字体", "终端设置", CARD_TERMINAL_DISPLAY, "font size cursor blink 字体 字号 光标 闪烁")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_DISPLAY), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_DISPLAY, "font size cursor blink")));
         terminalCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject("连接与超时", "终端设置", CARD_TERMINAL_CONN, "port timeout keepalive 心跳 端口 超时 连接")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_CONNECTION), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_CONN, "port timeout keepalive")));
         root.add(terminalCategory);
 
         // 3. Java 运行环境
         DefaultMutableTreeNode envCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject("运行环境", null, CARD_JAVA_ENV, "java jvm jre jdk java_home runtime 运行环境"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_RUNTIME_ENV), null, CARD_JAVA_ENV, "java jvm jre jdk java_home runtime"));
         envCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject("Java 环境", "运行环境", CARD_JAVA_ENV, "java_home jdk jre version 路径 检测")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_JAVA_ENV), I18nUtils.getString(I18nKeys.SETTINGS_TREE_RUNTIME_ENV), CARD_JAVA_ENV, "java_home jdk jre version detect")));
         root.add(envCategory);
 
         // 4. 编辑器与脚本
         DefaultMutableTreeNode editorCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject("编辑器与脚本", null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut 脚本 发送 回车 快捷键"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut format shfmt"));
         editorCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject("脚本选项", "编辑器与脚本", CARD_SCRIPT_EDITOR, "script send cr clear 脚本 发送 换行")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SCRIPT_OPTIONS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), CARD_SCRIPT_EDITOR, "script send cr clear format shfmt")));
         root.add(editorCategory);
 
         // 5. 关于
         DefaultMutableTreeNode aboutCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject("关于", null, CARD_ABOUT, "about version copyright author 关于 版本 版权"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT), null, CARD_ABOUT, "about version copyright author"));
         root.add(aboutCategory);
     }
 
@@ -472,24 +472,24 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(4, 0, 8, 12);
-        form.add(new TitledSeparator("主题与语言 (Theme & Language)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_THEME_LANG)), gbc);
 
         gbc.gridy = 1;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel("界面主题:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_THEME)), gbc);
 
         gbc.gridx = 1;
-        themeSelectBtn = new DropdownSelectButton<>(new String[]{"Dark (暗色模式)", "Light (明亮模式)"});
+        themeSelectBtn = new DropdownSelectButton<>(new String[]{"Dark", "Light"});
         themeSelectBtn.setPreferredSize(new Dimension(300, 30));
         themeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(themeSelectBtn, gbc);
 
         gbc.gridx = 0;
         gbc.gridy = 2;
-        form.add(createFormLabel("显示语言:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_LANGUAGE)), gbc);
 
         gbc.gridx = 1;
         langSelectBtn = new DropdownSelectButton<>(new String[]{"简体中文", "English"});
@@ -504,14 +504,14 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("界面字体 (UI Font)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_FONT)), gbc);
 
         gbc.gridy = 4;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel("界面字体:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_UI_FONT)), gbc);
 
         gbc.gridx = 1;
         uiFontSelectBtn = new DropdownSelectButton<>();
@@ -521,7 +521,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 0;
         gbc.gridy = 5;
-        form.add(createFormLabel("字号大小:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FONT_SIZE)), gbc);
 
         gbc.gridx = 1;
         uiFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{11, 12, 13, 14, 15, 16, 18});
@@ -533,7 +533,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel("💡 界面字体设置将在重启软件后完全生效。"), gbc);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_UI_FONT_RESTART)), gbc);
 
         // 3. 界面排版
         gbc.gridx = 0;
@@ -542,18 +542,18 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("界面排版 (UI Options)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_OPTIONS)), gbc);
 
         gbc.gridy = 8;
         gbc.insets = new Insets(4, 0, 2, 12);
-        compactModeCheckBox = new JCheckBox("紧凑排版模式 (Compact Mode)");
+        compactModeCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_COMPACT_MODE));
         compactModeCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         compactModeCheckBox.setOpaque(false);
         form.add(compactModeCheckBox, gbc);
 
         gbc.gridy = 9;
         gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel("缩小工具栏与侧边栏的边距，提升小屏幕或高分屏下的展示利用率。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_COMPACT_MODE)), gbc);
 
         return createFormWrapper(form);
     }
@@ -575,40 +575,40 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(4, 0, 8, 12);
-        form.add(new TitledSeparator("启动与退出 (Startup & Shutdown)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_STARTUP_EXIT)), gbc);
 
         gbc.gridy = 1;
         gbc.insets = new Insets(4, 0, 2, 12);
-        restoreSessionsCheckBox = new JCheckBox("启动时自动恢复上次活跃会话");
+        restoreSessionsCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_RESTORE_SESSIONS));
         restoreSessionsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         restoreSessionsCheckBox.setOpaque(false);
         form.add(restoreSessionsCheckBox, gbc);
 
         gbc.gridy = 2;
         gbc.insets = new Insets(0, 22, 10, 12);
-        form.add(createDescriptionLabel("软件重新启动时，自动尝试重新连接上次退出前仍处于连接状态的所有 SSH 会话。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_RESTORE_SESSIONS)), gbc);
 
         gbc.gridy = 3;
         gbc.insets = new Insets(4, 0, 2, 12);
-        confirmExitCheckBox = new JCheckBox("退出应用时二次确认");
+        confirmExitCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CONFIRM_EXIT));
         confirmExitCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         confirmExitCheckBox.setOpaque(false);
         form.add(confirmExitCheckBox, gbc);
 
         gbc.gridy = 4;
         gbc.insets = new Insets(0, 22, 12, 12);
-        form.add(createDescriptionLabel("当存在正在连接的 SSH 会话时，点击关闭窗口弹出确认对话框，防止误关闭连接。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CONFIRM_EXIT)), gbc);
 
         // 2. 数据与工作区
         gbc.gridy = 5;
         gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("数据与工作区 (Data & Storage)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DATA_STORAGE)), gbc);
 
         gbc.gridy = 6;
         gbc.insets = new Insets(4, 0, 2, 12);
         JPanel pathRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         pathRow.setOpaque(false);
-        JLabel pLbl = new JLabel("工作区配置路径:");
+        JLabel pLbl = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_DATA_PATH));
         pLbl.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         String userHome = System.getProperty("user.home", "");
         File configDir = new File(userHome, ".bovinishell");
@@ -621,7 +621,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridy = 7;
         gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel("包含所有会话清单、已导入私钥、自定义命令分类与全局用户偏好配置。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_DATA_STORAGE)), gbc);
 
         return createFormWrapper(form);
     }
@@ -643,14 +643,14 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(4, 0, 8, 12);
-        form.add(new TitledSeparator("终端字体 (Terminal Font)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_FONT)), gbc);
 
         gbc.gridy = 1;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel("等宽字体:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_FONT)), gbc);
 
         gbc.gridx = 1;
         termFontSelectBtn = new DropdownSelectButton<>();
@@ -660,7 +660,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 0;
         gbc.gridy = 2;
-        form.add(createFormLabel("字号大小:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FONT_SIZE)), gbc);
 
         gbc.gridx = 1;
         termFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{12, 13, 14, 15, 16, 18, 20});
@@ -672,7 +672,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridy = 3;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel("💡 终端字体设置将在重启或重新打开终端标签页时生效。"), gbc);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_TERM_FONT_RESTART)), gbc);
 
         // 2. 光标样式
         gbc.gridx = 0;
@@ -681,20 +681,20 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("光标样式 (Cursor Style)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_CURSOR_STYLE)), gbc);
 
         gbc.gridy = 5;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel("光标形状:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CURSOR_SHAPE)), gbc);
 
         gbc.gridx = 1;
         cursorShapeSelectBtn = new DropdownSelectButton<>(new String[]{
-                "方块 (Block)",
-                "下划线 (Underline)",
-                "竖线 (Bar / I-Beam)"
+                "BLOCK",
+                "UNDERLINE",
+                "VERTICAL_BAR"
         });
         cursorShapeSelectBtn.setPreferredSize(new Dimension(200, 30));
         cursorShapeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
@@ -704,14 +704,14 @@ public class SettingsDialog extends JDialog {
         gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(6, 0, 2, 12);
-        cursorBlinkCheckBox = new JCheckBox("光标周期闪烁 (Cursor Blinking)");
+        cursorBlinkCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CURSOR_BLINK));
         cursorBlinkCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         cursorBlinkCheckBox.setOpaque(false);
         form.add(cursorBlinkCheckBox, gbc);
 
         gbc.gridy = 7;
         gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel("在终端获得焦点时周期性平滑闪烁光标。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CURSOR_BLINK)), gbc);
 
         return createFormWrapper(form);
     }
@@ -733,17 +733,17 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(4, 0, 8, 12);
-        form.add(new TitledSeparator("SSH 网络与心跳 (SSH Connection & Keep-Alive)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SSH_CONNECTION)), gbc);
 
         gbc.gridy = 1;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel("默认端口:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_DEFAULT_PORT)), gbc);
 
         gbc.gridx = 1;
-        defaultPortField = new JTextField("22");
+        defaultPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
         defaultPortField.setPreferredSize(new Dimension(140, 30));
         defaultPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         defaultPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
@@ -751,7 +751,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 0;
         gbc.gridy = 2;
-        form.add(createFormLabel("连接超时:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CONNECT_TIMEOUT)), gbc);
 
         gbc.gridx = 1;
         timeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60});
@@ -761,7 +761,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 0;
         gbc.gridy = 3;
-        form.add(createFormLabel("心跳保活:"), gbc);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_KEEPALIVE_INTERVAL)), gbc);
 
         gbc.gridx = 1;
         keepAliveSelectBtn = new DropdownSelectButton<>(new Integer[]{15, 30, 60, 120});
@@ -773,7 +773,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridy = 4;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createDescriptionLabel("向远端 SSH 服务器定期发送心跳探测包，防止路由器与防火墙切断长时间空闲的连接通道。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEEPALIVE)), gbc);
 
         return createFormWrapper(form);
     }
@@ -795,7 +795,7 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(4, 0, 8, 12);
-        form.add(new TitledSeparator("当前 JVM 状态 (Current Runtime)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JVM_RUNTIME)), gbc);
 
         gbc.gridy = 1;
         JPanel jvmInfoCard = new JPanel(new GridLayout(2, 1, 2, 4));
@@ -820,7 +820,7 @@ public class SettingsDialog extends JDialog {
         // 2. 自定义 Java 路径
         gbc.gridy = 2;
         gbc.insets = new Insets(18, 0, 8, 12);
-        form.add(new TitledSeparator("自定义 Java 路径 (JAVA_HOME)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JAVA_HOME)), gbc);
 
         gbc.gridy = 3;
         gbc.insets = new Insets(6, 0, 6, 12);
@@ -828,11 +828,11 @@ public class SettingsDialog extends JDialog {
         customHomePanel.setOpaque(false);
 
         javaHomeField = new JTextField();
-        javaHomeField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "留空则自动检测系统 Java 21+ 环境");
+        javaHomeField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.SETTINGS_JAVA_HOME_HINT));
         javaHomeField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         javaHomeField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f)); // 使用 UIFont 避免占位符中文乱码
 
-        browseBtn = new JButton("浏览...");
+        browseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_BROWSE));
         browseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         browseBtn.setPreferredSize(new Dimension(84, 30));
         browseBtn.setFocusable(false);
@@ -849,7 +849,7 @@ public class SettingsDialog extends JDialog {
         detectedJavaSelectBtn = new DropdownSelectButton<>(JavaEnvItem::getTitle);
         detectedJavaSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
 
-        refreshBtn = new JButton("自动检测");
+        refreshBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_AUTO_DETECT));
         refreshBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         refreshBtn.setPreferredSize(new Dimension(84, 30));
         refreshBtn.setFocusable(false);
@@ -867,7 +867,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridy = 6;
         gbc.insets = new Insets(0, 0, 6, 12);
-        form.add(createDescriptionLabel("提示：更改 Java 运行环境后，请重新启动 BoviniShell 启动器以生效。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_JAVA_RESTART)), gbc);
 
         return createFormWrapper(form);
     }
@@ -889,34 +889,34 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(4, 0, 8, 12);
-        form.add(new TitledSeparator("脚本执行行为 (Script Execution)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SCRIPT_EXEC)), gbc);
 
         gbc.gridy = 1;
         gbc.insets = new Insets(4, 0, 2, 12);
-        clearAfterSendCheckBox = new JCheckBox("发送后清空编辑器 (Clear after send)");
+        clearAfterSendCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND));
         clearAfterSendCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         clearAfterSendCheckBox.setOpaque(false);
         form.add(clearAfterSendCheckBox, gbc);
 
         gbc.gridy = 2;
         gbc.insets = new Insets(0, 22, 10, 12);
-        form.add(createDescriptionLabel("点击发送或按快捷键执行后，自动清空脚本编辑区内容。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CLEAR_AFTER_SEND)), gbc);
 
         gbc.gridy = 3;
         gbc.insets = new Insets(4, 0, 2, 12);
-        appendCRCheckBox = new JCheckBox("末尾追加回车换行符 CR (Append Carriage Return)");
+        appendCRCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR));
         appendCRCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         appendCRCheckBox.setOpaque(false);
         form.add(appendCRCheckBox, gbc);
 
         gbc.gridy = 4;
         gbc.insets = new Insets(0, 22, 12, 12);
-        form.add(createDescriptionLabel("发送命令时若末尾缺少换行符，自动补充回车符直接触发远端终端执行。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_ADD_CR)), gbc);
 
         // 2. Shell 格式化引擎配置 (shfmt)
         gbc.gridy = 5;
         gbc.insets = new Insets(14, 0, 8, 12);
-        form.add(new TitledSeparator("Shell 脚本格式化引擎 (Formatting Engine)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FORMATTING_ENGINE)), gbc);
 
         gbc.gridy = 6;
         gbc.insets = new Insets(4, 0, 4, 12);
@@ -924,19 +924,19 @@ public class SettingsDialog extends JDialog {
         shfmtInputPanel.setOpaque(false);
 
         shfmtPathField = new JTextField();
-        shfmtPathField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "留空则自动检测系统 PATH 中的 shfmt");
+        shfmtPathField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_PATH_HINT));
         shfmtPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         shfmtPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
 
         JPanel shfmtBtnBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         shfmtBtnBox.setOpaque(false);
 
-        shfmtBrowseBtn = new JButton("浏览...");
+        shfmtBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_BROWSE));
         shfmtBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         shfmtBrowseBtn.setPreferredSize(new Dimension(76, 30));
         shfmtBrowseBtn.setFocusable(false);
 
-        shfmtDetectBtn = new JButton("自动检测");
+        shfmtDetectBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_AUTO_DETECT));
         shfmtDetectBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         shfmtDetectBtn.setPreferredSize(new Dimension(84, 30));
         shfmtDetectBtn.setFocusable(false);
@@ -956,23 +956,23 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridy = 8;
         gbc.insets = new Insets(0, 0, 12, 12);
-        form.add(createDescriptionLabel("若检测到工业级 shfmt，将优先使用其进行 AST 级排版；未安装时将自动降级为内置纯 Java 语法缩进引擎。"), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_SHFMT_ENGINE)), gbc);
 
         // 3. 默认快捷键
         gbc.gridy = 9;
         gbc.insets = new Insets(14, 0, 8, 12);
-        form.add(new TitledSeparator("默认快捷键 (Keyboard Shortcuts)"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SHORTCUTS)), gbc);
 
         gbc.gridy = 10;
         gbc.insets = new Insets(4, 4, 4, 12);
         JPanel shortcutBox = new JPanel(new GridLayout(3, 1, 4, 6));
         shortcutBox.setOpaque(false);
 
-        JLabel sc1 = new JLabel("• 发送命令至当前/全部会话:   Command / Ctrl + Return");
+        JLabel sc1 = new JLabel("• " + I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUT_SEND));
         sc1.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        JLabel sc2 = new JLabel("• 快速保存当前脚本:           Command / Ctrl + S");
+        JLabel sc2 = new JLabel("• " + I18nUtils.getString(I18nKeys.COMMON_SAVE) + ": Command / Ctrl + S");
         sc2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        JLabel sc3 = new JLabel("• 格式化当前 Shell 脚本:      Option + Command + L (Mac) / Ctrl + Alt + L");
+        JLabel sc3 = new JLabel("• " + I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUT_FORMAT));
         sc3.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
 
         shortcutBox.add(sc1);
@@ -1283,7 +1283,7 @@ public class SettingsDialog extends JDialog {
         // shfmt 浏览文件按钮
         shfmtBrowseBtn.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle("选择 shfmt 可执行文件");
+            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CHOOSER_TITLE));
             chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             String curr = shfmtPathField.getText().trim();
             if (!curr.isEmpty() && new File(curr).exists()) {
@@ -1303,10 +1303,10 @@ public class SettingsDialog extends JDialog {
             String sys = com.jgl.bovinishell.utils.ShellCodeFormatter.detectSystemShfmt();
             if (sys != null) {
                 shfmtPathField.setText(sys);
-                ToastUtils.showToast(this, "已自动检测并填入系统 shfmt 路径");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_TOAST_DETECTED));
             } else {
                 updateShfmtValidationStatus(shfmtPathField.getText());
-                ToastUtils.showToast(this, "未在系统常见路径中找到 shfmt，将使用内置引擎");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_TOAST_NOT_FOUND));
             }
         });
 
@@ -1318,7 +1318,7 @@ public class SettingsDialog extends JDialog {
 
         applyBtn.addActionListener(e -> {
             saveSettings();
-            ToastUtils.showToast(this, "设置已应用");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
         });
 
         okBtn.addActionListener(e -> {
@@ -1423,11 +1423,11 @@ public class SettingsDialog extends JDialog {
             File customFile = new File(path.trim());
             if (customFile.exists() && customFile.canExecute()) {
                 shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-                shfmtStatusLabel.setText("<html><font color='#28a745'>✓ 自定义 shfmt 可用 (" + customFile.getAbsolutePath() + ")</font></html>");
+                shfmtStatusLabel.setText("<html><font color='#28a745'>✓ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CUSTOM_AVAILABLE) + " (" + customFile.getAbsolutePath() + ")</font></html>");
                 return;
             } else {
                 shfmtStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-                shfmtStatusLabel.setText("<html><font color='#dc3545'>✗ 指定的路径不存在或不可执行</font></html>");
+                shfmtStatusLabel.setText("<html><font color='#dc3545'>✗ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CUSTOM_UNAVAILABLE) + "</font></html>");
                 return;
             }
         }
@@ -1436,17 +1436,17 @@ public class SettingsDialog extends JDialog {
         String sysPath = com.jgl.bovinishell.utils.ShellCodeFormatter.detectSystemShfmt();
         if (sysPath != null) {
             shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-            shfmtStatusLabel.setText("<html><font color='#28a745'>✓ 已在系统 PATH 中检测到 shfmt (" + sysPath + ")</font></html>");
+            shfmtStatusLabel.setText("<html><font color='#28a745'>✓ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_SYSTEM_DETECTED) + " (" + sysPath + ")</font></html>");
         } else {
             shfmtStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
-            shfmtStatusLabel.setText("<html><font color='#6c757d'>未检测到 shfmt（格式化将使用内置纯 Java 语法缩进引擎）</font></html>");
+            shfmtStatusLabel.setText("<html><font color='#6c757d'>" + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_FALLBACK_BUILTIN) + "</font></html>");
         }
     }
 
     private void restoreDefaults() {
         int confirm = JOptionPane.showConfirmDialog(this,
-                "是否确认恢复所有设置为系统默认值？",
-                "恢复默认设置",
+                I18nUtils.getString(I18nKeys.SETTINGS_CONFIRM_RESTORE_MSG),
+                I18nUtils.getString(I18nKeys.SETTINGS_BTN_RESTORE),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) {
@@ -1472,7 +1472,7 @@ public class SettingsDialog extends JDialog {
         shfmtPathField.setText("");
         updateShfmtValidationStatus("");
 
-        ToastUtils.showToast(this, "已恢复为默认设置（请点击应用生效）");
+        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_RESTORED));
     }
 
     private void saveSettings() {
