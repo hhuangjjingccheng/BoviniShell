@@ -294,9 +294,9 @@ public class CommandEditorPanel extends JPanel {
         headerPanel.add(rightActions, BorderLayout.EAST);
         card.add(headerPanel, BorderLayout.NORTH);
 
-        // 2. 中间：代码编辑视口（无外边距，充满左右及顶部）
+        // 2. 中间：代码编辑视口（无外边距，充满左右及顶部，支持 Shell 语法高亮与中文字体回退）
         commandTextArea = new JTextArea();
-        FallbackTextAreaUI.apply(commandTextArea);
+        FallbackTextAreaUI.applyShellSyntax(commandTextArea);
         commandTextArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);
