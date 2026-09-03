@@ -54,15 +54,15 @@ public class TerminalSessionManager {
         String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
         // 确保文件夹存在
         model.getFolderTabsMap().computeIfAbsent(folderName, k -> new ArrayList<>());
-        // 生成标签标题
+        // 生成标签序号与会话名称
         int count = model.incrementAndGetSessionCount(config.getName());
-        String tabTitle = count > 1 ? count + " " + config.getName() : config.getName();
+        String tabTitle = config.getName();
         // 创建终端面板
         SwingTerminalPanel terminalPanel;
         try {
             if (config.getHost() != null && !config.getHost().isEmpty()) {
                 // SSH 会话：异步连接
-                openSshTerminalTab(config, folderName, tabTitle);
+                openSshTerminalTab(config, folderName, count, tabTitle);
                 return;
             } else {
                 // 本地终端
@@ -81,7 +81,7 @@ public class TerminalSessionManager {
             return;
         }
         // 创建标签页模型并添加到 UI
-        TerminalTab tab = new TerminalTab(tabTitle, config, terminalPanel);
+        TerminalTab tab = new TerminalTab(count, tabTitle, config, terminalPanel);
         tab.setOnClose(() -> closeTab(tab));
         addTabToUI(folderName, tab);
     }
@@ -89,9 +89,10 @@ public class TerminalSessionManager {
     /**
      * 异步打开 SSH 终端标签页
      */
-    private void openSshTerminalTab(SessionConfig config, String folderName, String tabTitle) {
+    private void openSshTerminalTab(SessionConfig config, String folderName, int sessionIndex, String tabTitle) {
         // 先创建一个占位标签页，显示"连接中..."
-        TerminalTab placeholderTab = new TerminalTab(tabTitle + com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_CONNECTING), config, null);
+        String connectingTitle = tabTitle + I18nUtils.getString(I18nKeys.INDEX_TAB_CONNECTING);
+        TerminalTab placeholderTab = new TerminalTab(sessionIndex, connectingTitle, config, null);
         placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
         // 在后台专用 IO 线程池建立 SSH 连接
@@ -128,7 +129,7 @@ public class TerminalSessionManager {
                         terminalPanel.requestFocusInTerminal();
                     } else {
                         // 如果占位标签页在连接过程中已被关闭或不存在
-                        TerminalTab newTab = new TerminalTab(tabTitle, config, terminalPanel);
+                        TerminalTab newTab = new TerminalTab(sessionIndex, tabTitle, config, terminalPanel);
                         newTab.setConnected(true);
                         newTab.setOnClose(() -> closeTab(newTab));
                         addTabToUI(folderName, newTab);

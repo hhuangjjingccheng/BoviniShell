@@ -1,11 +1,12 @@
 package com.jgl.bovinishell.model;
-import com.jgl.bovinishell.config.I18nKeys;
-import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.TerminalSessionManager;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -18,10 +19,11 @@ import java.util.UUID;
 /**
  * 终端标签页模型与 UI 呈现组件
  * <p>
- * 深度参考 IntelliJ IDEA New UI 标签页标准设计，支持微圆角胶囊背景、聚焦高亮、悬浮动画、右键菜单与中键快速关闭。
+ * 深度参考 IntelliJ IDEA New UI 标签页标准设计，支持序号置于图标前方、微圆角胶囊背景、聚焦高亮、悬浮动画、右键菜单与中键快速关闭。
  */
 public class TerminalTab {
     private final String id = UUID.randomUUID().toString();
+    private int sessionIndex;
     private String title;
     private final SessionConfig config;
     private SwingTerminalPanel terminalPanel;
@@ -32,11 +34,16 @@ public class TerminalTab {
     private boolean connected = false;
     private Runnable onClose;
 
-    public TerminalTab(String title, SessionConfig config, SwingTerminalPanel terminalPanel) {
+    public TerminalTab(int sessionIndex, String title, SessionConfig config, SwingTerminalPanel terminalPanel) {
+        this.sessionIndex = sessionIndex;
         this.title = title;
         this.config = config;
         this.terminalPanel = terminalPanel;
         this.tabComponent = new TabComponentPanel();
+    }
+
+    public TerminalTab(String title, SessionConfig config, SwingTerminalPanel terminalPanel) {
+        this(1, title, config, terminalPanel);
     }
 
     public void setParentContext(JTabbedPane parentTabbedPane, TerminalSessionManager sessionManager) {
@@ -50,6 +57,17 @@ public class TerminalTab {
 
     public String getId() {
         return id;
+    }
+
+    public int getSessionIndex() {
+        return sessionIndex;
+    }
+
+    public void setSessionIndex(int sessionIndex) {
+        this.sessionIndex = sessionIndex;
+        if (tabComponent != null) {
+            tabComponent.updateIndex(sessionIndex);
+        }
     }
 
     public String getTitle() {
@@ -101,21 +119,35 @@ public class TerminalTab {
     private class TabComponentPanel extends JPanel {
         private boolean isHovered = false;
         private boolean isCloseHovered = false;
+        private final JLabel indexLabel;
         private final JLabel iconLabel;
         private final JLabel textLabel;
         private final JLabel closeLabel;
+        private final JPanel leftBox;
 
         public TabComponentPanel() {
             super(new BorderLayout(6, 0));
             setOpaque(false);
             setBorder(new EmptyBorder(3, 8, 3, 6));
 
-            // 1. 左侧终端类型图标
-            iconLabel = new JLabel(AppIcons.TERMINAL.get(AppIcons.SIZE_TAB));
+            // 1. 左侧区域：会话序号 + Ubuntu 矢量 SVG 图标（序号在图标前面）
+            leftBox = new JPanel();
+            leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
+            leftBox.setOpaque(false);
+
+            indexLabel = new JLabel(sessionIndex > 0 ? String.valueOf(sessionIndex) : "");
+            indexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+            indexLabel.setVisible(sessionIndex > 0);
+
+            iconLabel = new JLabel(AppIcons.UBUNTU.get(AppIcons.SIZE_TAB));
+
+            leftBox.add(indexLabel);
+            leftBox.add(Box.createHorizontalStrut(5));
+            leftBox.add(iconLabel);
 
             // 2. 中间会话标题
             textLabel = new JLabel(title);
-            textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
+            textLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
 
             // 3. 右侧关闭按钮（选中时直接显示 X，未选中时悬停标签显示；仅在鼠标放在 X 上时才呈现深色圆角阴影）
             closeLabel = new JLabel(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE)) {
@@ -169,7 +201,7 @@ public class TerminalTab {
                 }
             });
 
-            add(iconLabel, BorderLayout.WEST);
+            add(leftBox, BorderLayout.WEST);
             add(textLabel, BorderLayout.CENTER);
             add(closeLabel, BorderLayout.EAST);
 
@@ -208,8 +240,19 @@ public class TerminalTab {
             };
 
             addMouseListener(tabMouseAdapter);
-            textLabel.addMouseListener(tabMouseAdapter);
+            leftBox.addMouseListener(tabMouseAdapter);
+            indexLabel.addMouseListener(tabMouseAdapter);
             iconLabel.addMouseListener(tabMouseAdapter);
+            textLabel.addMouseListener(tabMouseAdapter);
+        }
+
+        public void updateIndex(int newIndex) {
+            if (indexLabel != null) {
+                indexLabel.setText(newIndex > 0 ? String.valueOf(newIndex) : "");
+                indexLabel.setVisible(newIndex > 0);
+                revalidate();
+                repaint();
+            }
         }
 
         public void updateTitle(String newTitle) {
@@ -247,25 +290,25 @@ public class TerminalTab {
             if (sessionManager == null) return;
             JPopupMenu menu = new JPopupMenu();
 
-            JMenuItem dupItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_DUPLICATE), AppIcons.TERMINAL.get(AppIcons.SIZE_TAB));
+            JMenuItem dupItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_DUPLICATE), AppIcons.UBUNTU.get(AppIcons.SIZE_TAB));
             dupItem.addActionListener(e -> sessionManager.duplicateTab(TerminalTab.this));
             menu.add(dupItem);
 
             menu.addSeparator();
 
-            JMenuItem closeItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+            JMenuItem closeItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
             closeItem.addActionListener(e -> sessionManager.closeTab(TerminalTab.this));
             menu.add(closeItem);
 
-            JMenuItem closeOthersItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER), AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
+            JMenuItem closeOthersItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER), AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
             closeOthersItem.addActionListener(e -> sessionManager.closeOtherTabs(TerminalTab.this));
             menu.add(closeOthersItem);
 
-            JMenuItem closeRightItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
+            JMenuItem closeRightItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
             closeRightItem.addActionListener(e -> sessionManager.closeRightTabs(TerminalTab.this));
             menu.add(closeRightItem);
 
-            JMenuItem closeAllItem = new JMenuItem(com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
+            JMenuItem closeAllItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
             closeAllItem.addActionListener(e -> sessionManager.closeAllTabsInCurrentFolder());
             menu.add(closeAllItem);
 
@@ -283,12 +326,21 @@ public class TerminalTab {
             }
 
             if (isSel) {
-                textLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
-                textLabel.setFont(textLabel.getFont().deriveFont(Font.BOLD, 12f));
+                Color textColor = ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x1F, 0x22);
+                textLabel.setForeground(textColor);
+                textLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                if (indexLabel != null) {
+                    indexLabel.setForeground(textColor);
+                    indexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                }
             } else {
                 Color muted = ThemeUtils.isDark() ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E);
                 textLabel.setForeground(muted);
-                textLabel.setFont(textLabel.getFont().deriveFont(Font.PLAIN, 12f));
+                textLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+                if (indexLabel != null) {
+                    indexLabel.setForeground(muted);
+                    indexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+                }
             }
 
             super.paintComponent(g);
