@@ -287,7 +287,12 @@ public class TerminalAreaController {
                         idx = getCurrentFolderTabs().indexOf(tab);
                     }
                     if (idx >= 0 && idx < terminalTabbedPane.getTabCount()) {
-                        terminalTabbedPane.setSelectedIndex(idx);
+                        if (terminalTabbedPane.getSelectedIndex() != idx) {
+                            terminalTabbedPane.setSelectedIndex(idx);
+                        } else {
+                            tiledTerminalPanel.selectTab(tab);
+                            EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
+                        }
                     }
                     updateConnectionStatus();
                 },

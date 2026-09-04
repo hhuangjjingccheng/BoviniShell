@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
@@ -756,5 +757,103 @@ class TiledTerminalLayoutTest {
 
         assertTrue(panel1.isVisible(), "还原后 panel1 必须保持可见");
         assertTrue(panel2.isVisible(), "还原后 panel2 必须保持可见");
+    }
+
+    @Test
+    @DisplayName("验证平铺模式下点击任意卡片区域（深层终端文本、顶栏、图标等）立即切换为活跃 SSH，且点击关闭按钮不误激活")
+    void testClickDeepComponentActivatesCard() {
+        TiledTerminalPanel tiledPanel = new TiledTerminalPanel();
+        List<TerminalTab> tabs = createMockTabs(3);
+        AtomicReference<TerminalTab> selectedTabRef = new AtomicReference<>();
+        AtomicReference<TerminalTab> closedTabRef = new AtomicReference<>();
+
+        tiledPanel.setCallbacks(
+                selectedTabRef::set,
+                closedTabRef::set,
+                null
+        );
+        tiledPanel.arrangeTabs(tabs, tabs.get(0));
+
+        List<TerminalTileCard> cards = tiledPanel.getTileCards();
+        assertEquals(3, cards.size());
+        TerminalTileCard card1 = cards.get(0);
+        TerminalTileCard card2 = cards.get(1);
+        TerminalTileCard card3 = cards.get(2);
+
+        // 初始状态：卡片 1 为活跃卡片
+        assertTrue(card1.isActive(), "初始卡片 1 应处于激活态");
+        assertFalse(card2.isActive(), "初始卡片 2 应处于非激活态");
+        assertFalse(card3.isActive(), "初始卡片 3 应处于非激活态");
+        assertSame(tabs.get(0), tiledPanel.getActiveTab());
+
+        // 1. 模拟点击卡片 2 内部深层组件（例如中心区域的终端/占位子面板）
+        Component centerComp = ((BorderLayout) card2.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        assertNotNull(centerComp, "卡片 2 必定包含中心终端组件");
+
+        // 派发 MOUSE_PRESSED 事件到 centerComp
+        MouseEvent clickCenter = new MouseEvent(
+                centerComp,
+                MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(),
+                0,
+                10, 10,
+                1,
+                false
+        );
+        centerComp.dispatchEvent(clickCenter);
+
+        // 断言卡片 2 立即被激活
+        assertTrue(card2.isActive(), "点击深层终端区域后卡片 2 应切换为激活态");
+        assertFalse(card1.isActive(), "卡片 1 自动切换为非激活态");
+        assertFalse(card3.isActive(), "卡片 3 保持非激活态");
+        assertSame(tabs.get(1), tiledPanel.getActiveTab(), "活跃标签同步切换为 tab 2");
+        assertSame(tabs.get(1), selectedTabRef.get(), "上层选择回调正确接收到 tab 2");
+
+        // 2. 模拟点击卡片 3 顶栏标题组件
+        JLabel card3Title = null;
+        for (Component c : card3.getHeaderPanel().getComponents()) {
+            if (c instanceof JLabel lbl && lbl.getText().contains("Ubuntu-Test-3")) {
+                card3Title = lbl;
+                break;
+            }
+        }
+        assertNotNull(card3Title, "卡片 3 顶栏应包含标题组件");
+
+        MouseEvent clickTitle = new MouseEvent(
+                card3Title,
+                MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(),
+                0,
+                5, 5,
+                1,
+                false
+        );
+        card3Title.dispatchEvent(clickTitle);
+
+        assertTrue(card3.isActive(), "点击卡片 3 标题后卡片 3 应切换为激活态");
+        assertFalse(card2.isActive(), "卡片 2 自动变为非激活态");
+        assertSame(tabs.get(2), tiledPanel.getActiveTab(), "活跃标签切换为 tab 3");
+        assertSame(tabs.get(2), selectedTabRef.get());
+
+        // 3. 模拟点击关闭按钮：触发关闭回调，但不会因点击误激活或扰乱状态
+        JLabel closeBtn = card1.getCloseBtn();
+        assertNotNull(closeBtn);
+        MouseEvent clickClose = new MouseEvent(
+                closeBtn,
+                MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(),
+                0,
+                5, 5,
+                1,
+                false
+        );
+        closeBtn.dispatchEvent(clickClose);
+
+        // 卡片 1 依然不能被激活，活跃仍是卡片 3
+        assertFalse(card1.isActive(), "点击关闭按钮绝不能误激活该卡片");
+        assertTrue(card3.isActive(), "卡片 3 保持激活");
+
+        // 清理释放
+        tiledPanel.clearCards();
     }
 }

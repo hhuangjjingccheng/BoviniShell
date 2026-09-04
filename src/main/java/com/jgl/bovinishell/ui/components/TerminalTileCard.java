@@ -9,6 +9,9 @@ import com.jgl.bovinishell.utils.ThemeUtils;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.AWTEventListener;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
@@ -35,6 +38,7 @@ public class TerminalTileCard extends RoundedCardPanel {
     private Runnable onReconnectListener;
     private MouseAdapter cardFocusAdapter;
     private FocusAdapter terminalFocusListener;
+    private AWTEventListener awtEventListener;
 
     private boolean active = false;
 
@@ -184,20 +188,71 @@ public class TerminalTileCard extends RoundedCardPanel {
         cardFocusAdapter = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+                Component comp = e.getComponent();
+                if (comp != closeBtn && (comp == null || !SwingUtilities.isDescendingFrom(comp, closeBtn))) {
+                    requestCardFocus();
+                }
+            }
+        };
+        terminalFocusListener = new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
                 requestCardFocus();
             }
         };
-        headerPanel.addMouseListener(cardFocusAdapter);
-        addMouseListener(cardFocusAdapter);
-        if (terminalPanel != null) {
-            terminalPanel.addMouseListener(cardFocusAdapter);
-            terminalFocusListener = new FocusAdapter() {
-                @Override
-                public void focusGained(FocusEvent e) {
-                    requestCardFocus();
+
+        // 递归为卡片及所有子组件（顶栏、标题、图标、控制台、滚动条等）绑定点击与聚焦监听
+        bindFocusListenersRecursively(this);
+
+        // AWT 全局事件监听作为多层保障，彻底防止 JediTerm 内部子组件（TerminalPanel / ScrollBar）吞噬 mousePressed 事件
+        try {
+            awtEventListener = event -> {
+                if (event instanceof MouseEvent me && me.getID() == MouseEvent.MOUSE_PRESSED) {
+                    Component comp = me.getComponent();
+                    if (comp != null && comp != closeBtn && !SwingUtilities.isDescendingFrom(comp, closeBtn)
+                            && (comp == this || SwingUtilities.isDescendingFrom(comp, this))) {
+                        requestCardFocus();
+                    }
+                } else if (event instanceof FocusEvent fe && fe.getID() == FocusEvent.FOCUS_GAINED) {
+                    Component comp = fe.getComponent();
+                    if (comp != null && (comp == this || SwingUtilities.isDescendingFrom(comp, this))) {
+                        requestCardFocus();
+                    }
                 }
             };
-            terminalPanel.addFocusListener(terminalFocusListener);
+            Toolkit.getDefaultToolkit().addAWTEventListener(
+                    awtEventListener,
+                    AWTEvent.MOUSE_EVENT_MASK | AWTEvent.FOCUS_EVENT_MASK
+            );
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void bindFocusListenersRecursively(Component comp) {
+        if (comp == null || comp == closeBtn || SwingUtilities.isDescendingFrom(comp, closeBtn)) return;
+        comp.addMouseListener(cardFocusAdapter);
+        comp.addFocusListener(terminalFocusListener);
+        if (comp instanceof Container container) {
+            container.addContainerListener(new ContainerAdapter() {
+                @Override
+                public void componentAdded(ContainerEvent e) {
+                    bindFocusListenersRecursively(e.getChild());
+                }
+            });
+            for (Component child : container.getComponents()) {
+                bindFocusListenersRecursively(child);
+            }
+        }
+    }
+
+    private void unbindFocusListenersRecursively(Component comp) {
+        if (comp == null) return;
+        comp.removeMouseListener(cardFocusAdapter);
+        comp.removeFocusListener(terminalFocusListener);
+        if (comp instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                unbindFocusListenersRecursively(child);
+            }
         }
     }
 
@@ -231,24 +286,22 @@ public class TerminalTileCard extends RoundedCardPanel {
     }
 
     /**
-     * 释放卡片组件资源：解除终端面板上挂载的聚焦/鼠标监听器，将终端面板从卡片容器脱离
+     * 释放卡片组件资源：解除全局 AWT 监听器与子组件监听器，将终端面板从卡片容器脱离
      */
     public void dispose() {
+        if (awtEventListener != null) {
+            try {
+                Toolkit.getDefaultToolkit().removeAWTEventListener(awtEventListener);
+            } catch (Throwable ignored) {
+            }
+            awtEventListener = null;
+        }
+        unbindFocusListenersRecursively(this);
         if (terminalPanel != null) {
-            if (cardFocusAdapter != null) {
-                terminalPanel.removeMouseListener(cardFocusAdapter);
-            }
-            if (terminalFocusListener != null) {
-                terminalPanel.removeFocusListener(terminalFocusListener);
-            }
+            unbindFocusListenersRecursively(terminalPanel);
             remove(terminalPanel);
             terminalPanel.setVisible(true);
-        }
-        if (cardFocusAdapter != null) {
-            removeMouseListener(cardFocusAdapter);
-            if (headerPanel != null) {
-                headerPanel.removeMouseListener(cardFocusAdapter);
-            }
+            terminalPanel.setOpaque(true);
         }
         onSelectListener = null;
         onCloseListener = null;
@@ -308,6 +361,9 @@ public class TerminalTileCard extends RoundedCardPanel {
     }
 
     public void requestCardFocus() {
+        if (active) {
+            return;
+        }
         if (onSelectListener != null) {
             onSelectListener.accept(tab);
         }
