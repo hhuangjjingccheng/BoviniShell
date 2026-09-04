@@ -33,7 +33,10 @@ import java.awt.*;
 import java.awt.AWTEvent;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
+import com.jgl.bovinishell.ui.components.TerminalTileCard;
+import com.jgl.bovinishell.ui.components.TiledTerminalPanel;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +65,11 @@ public class TerminalAreaController {
     private final JButton optionsBtn;
     private final JButton connectionStatusBtn;
     private final JButton searchBtn;
+    // 多终端平铺排版组件（独立悬浮卡片容器与底栏卡片）
+    private final TiledTerminalPanel tiledTerminalPanel;
+    private final JPanel tiledViewContainer;
+    private final RoundedCardPanel tiledBottomBarCard;
+    private boolean tiledMode = false;
     // 搜索覆盖层
     private final JPanel searchOverlay;
     private final JTextField searchField;
@@ -166,12 +174,12 @@ public class TerminalAreaController {
             public void doLayout() {
                 int w = getWidth();
                 int h = getHeight();
+                int headerH = ThemeUtils.getHeaderHeight();
                 terminalTabbedPane.setBounds(0, 0, w, h);
                 if (searchOverlay != null && searchOverlay.isVisible()) {
                     Dimension pref = searchOverlay.getPreferredSize();
                     int sw = Math.min(w - 32, Math.max(340, pref.width));
                     int sh = 32;
-                    int headerH = ThemeUtils.getHeaderHeight();
                     searchOverlay.setBounds(w - sw - 16, headerH + 8, sw, sh);
                 }
             }
@@ -192,6 +200,14 @@ public class TerminalAreaController {
         this.optionsBtn = new JButton();
         this.connectionStatusBtn = new JButton();
         this.searchBtn = new JButton();
+        this.tiledTerminalPanel = new TiledTerminalPanel();
+        this.tiledBottomBarCard = new RoundedCardPanel(new BorderLayout());
+        this.tiledBottomBarCard.setArc(10);
+        this.tiledBottomBarCard.setOpaque(false);
+        this.tiledViewContainer = new JPanel(new BorderLayout(0, 4));
+        this.tiledViewContainer.setOpaque(false);
+        this.tiledViewContainer.add(this.tiledTerminalPanel, BorderLayout.CENTER);
+        this.tiledViewContainer.add(this.tiledBottomBarCard, BorderLayout.SOUTH);
         this.sessionManager = new TerminalSessionManager(model, terminalTabbedPane, mainWindow);
         this.searchField = new JTextField();
         this.searchResultLabel = new JLabel();
@@ -216,6 +232,7 @@ public class TerminalAreaController {
         terminalTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
         terminalTabbedPane.putClientProperty("JTabbedPane.showHiddenTabs", false);
+        terminalTabbedPane.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_AREA_INSETS, new Insets(0, 0, 0, 8));
         // 文件夹标签栏设置
         folderTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());
@@ -255,6 +272,28 @@ public class TerminalAreaController {
         searchBtn.setFocusable(false);
         searchBtn.setFocusPainted(false);
         searchBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
+
+        // 平铺容器交互回调绑定
+        tiledTerminalPanel.setCallbacks(
+                tab -> {
+                    if (!tiledMode || tab == null) {
+                        return;
+                    }
+                    int idx = -1;
+                    if (tab.getTabComponent() != null) {
+                        idx = terminalTabbedPane.indexOfTabComponent(tab.getTabComponent());
+                    }
+                    if (idx < 0) {
+                        idx = getCurrentFolderTabs().indexOf(tab);
+                    }
+                    if (idx >= 0 && idx < terminalTabbedPane.getTabCount()) {
+                        terminalTabbedPane.setSelectedIndex(idx);
+                    }
+                    updateConnectionStatus();
+                },
+                tab -> sessionManager.closeTab(tab),
+                tab -> sessionManager.reconnectTab(tab)
+        );
 
         // 搜索覆盖层组件
         searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
@@ -346,7 +385,7 @@ public class TerminalAreaController {
         searchOverlay.add(searchField, BorderLayout.CENTER);
         searchOverlay.add(searchControls, BorderLayout.EAST);
 
-        // 终端区域视图（包含终端内容、底部栏）
+        // 单会话终端区域视图（整张独立圆角卡片：包含单会话标签页容器与底栏）
         terminalAreaView.add(terminalContentArea, BorderLayout.CENTER);
         terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
 
@@ -366,9 +405,10 @@ public class TerminalAreaController {
         terminalBottomBar.add(bottomBarRight, BorderLayout.EAST);
         terminalBottomBar.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
 
-        // 中心卡片区域布局
+        // 中心卡片区域布局 (欢迎页 vs 单会话整卡片 vs 平铺多独立卡片容器)
         centerCardPanel.add(welcomeView, "welcome");
         centerCardPanel.add(terminalAreaView, "terminal");
+        centerCardPanel.add(tiledViewContainer, "tiled");
         // 根面板布局
         rootPanel.setLayout(new BorderLayout());
         rootPanel.add(centerCardPanel, BorderLayout.CENTER);
@@ -494,35 +534,37 @@ public class TerminalAreaController {
             }
         });
         // 全局按键监听（双击 Ctrl 聚焦输入框、Ctrl+F/Cmd+F 打开搜索、Esc 关闭搜索）
-        Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
-            if (event instanceof KeyEvent ke) {
-                if (ke.getID() == KeyEvent.KEY_PRESSED) {
-                    if (ke.getKeyCode() == KeyEvent.VK_CONTROL) {
-                        long currentTime = System.currentTimeMillis();
-                        Long lastTime = (Long) commandInputField.getClientProperty("lastCtrlTime");
-                        if (lastTime != null && (currentTime - lastTime < 300)) {
-                            SwingUtilities.invokeLater(() -> {
-                                if (!bottomBarVisible) {
-                                    toggleBottomBar();
-                                }
-                                commandInputField.requestFocusInWindow();
-                            });
-                            commandInputField.putClientProperty("lastCtrlTime", 0L);
-                        } else {
-                            commandInputField.putClientProperty("lastCtrlTime", currentTime);
-                        }
-                    } else if (ke.getKeyCode() == KeyEvent.VK_F && (ke.isControlDown() || ke.isMetaDown())) {
-                        if (terminalAreaView.isShowing()) {
-                            SwingUtilities.invokeLater(this::toggleSearchOverlay);
+        if (!GraphicsEnvironment.isHeadless()) {
+            Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
+                if (event instanceof KeyEvent ke) {
+                    if (ke.getID() == KeyEvent.KEY_PRESSED) {
+                        if (ke.getKeyCode() == KeyEvent.VK_CONTROL) {
+                            long currentTime = System.currentTimeMillis();
+                            Long lastTime = (Long) commandInputField.getClientProperty("lastCtrlTime");
+                            if (lastTime != null && (currentTime - lastTime < 300)) {
+                                SwingUtilities.invokeLater(() -> {
+                                    if (!bottomBarVisible) {
+                                        toggleBottomBar();
+                                    }
+                                    commandInputField.requestFocusInWindow();
+                                });
+                                commandInputField.putClientProperty("lastCtrlTime", 0L);
+                            } else {
+                                commandInputField.putClientProperty("lastCtrlTime", currentTime);
+                            }
+                        } else if (ke.getKeyCode() == KeyEvent.VK_F && (ke.isControlDown() || ke.isMetaDown())) {
+                            if (terminalAreaView.isShowing()) {
+                                SwingUtilities.invokeLater(this::toggleSearchOverlay);
+                                ke.consume();
+                            }
+                        } else if (ke.getKeyCode() == KeyEvent.VK_ESCAPE && searchOverlayVisible) {
+                            SwingUtilities.invokeLater(this::hideSearchOverlay);
                             ke.consume();
                         }
-                    } else if (ke.getKeyCode() == KeyEvent.VK_ESCAPE && searchOverlayVisible) {
-                        SwingUtilities.invokeLater(this::hideSearchOverlay);
-                        ke.consume();
                     }
                 }
-            }
-        }, AWTEvent.KEY_EVENT_MASK);
+            }, AWTEvent.KEY_EVENT_MASK);
+        }
 
         // 历史按钮
         historyBtn.addActionListener(e -> toggleHistoryOverlay());
@@ -684,7 +726,10 @@ public class TerminalAreaController {
 
     private void setupKeyBindings() {
         // Ctrl+F / Cmd+F 打开搜索
-        KeyStroke ctrlF = KeyStroke.getKeyStroke(KeyEvent.VK_F, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+        int shortcutMask = GraphicsEnvironment.isHeadless()
+                ? KeyEvent.CTRL_DOWN_MASK
+                : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        KeyStroke ctrlF = KeyStroke.getKeyStroke(KeyEvent.VK_F, shortcutMask);
         commandInputField.getInputMap(JComponent.WHEN_FOCUSED).put(ctrlF, "openSearch");
         commandInputField.getActionMap().put("openSearch", new AbstractAction() {
             @Override
@@ -784,11 +829,17 @@ public class TerminalAreaController {
     }
 
     public void showWelcomeView() {
+        if (tiledMode) {
+            setTiledMode(false);
+        }
         CardLayout cl = (CardLayout) centerCardPanel.getLayout();
         cl.show(centerCardPanel, "welcome");
     }
 
     public void showTerminalView() {
+        if (tiledMode) {
+            return;
+        }
         CardLayout cl = (CardLayout) centerCardPanel.getLayout();
         cl.show(centerCardPanel, "terminal");
     }
@@ -799,7 +850,9 @@ public class TerminalAreaController {
 
     // --- 事件处理 ---
     private void onOpenSession(OpenSessionEvent event) {
-        showTerminalView();
+        if (!tiledMode) {
+            showTerminalView();
+        }
         updateConnectionStatus();
     }
 
@@ -821,10 +874,34 @@ public class TerminalAreaController {
     private void onTabSelectionChanged() {
         int index = terminalTabbedPane.getSelectedIndex();
         if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
-            Component comp = terminalTabbedPane.getComponentAt(index);
-            if (comp instanceof SwingTerminalPanel) {
-                ((SwingTerminalPanel) comp).requestFocusInWindow();
-                TerminalTab tab = model.getTabByPanel((SwingTerminalPanel) comp);
+            if (tiledMode) {
+                List<TerminalTab> tabs = getCurrentFolderTabs();
+                if (index < tabs.size()) {
+                    TerminalTab tab = tabs.get(index);
+                    tiledTerminalPanel.selectTab(tab);
+                    if (tab.getTerminalPanel() != null) {
+                        tab.getTerminalPanel().requestFocusInTerminal();
+                    }
+                    EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
+                }
+            } else {
+                List<TerminalTab> tabs = getCurrentFolderTabs();
+                TerminalTab tab = null;
+                Component currentTabComp = terminalTabbedPane.getTabComponentAt(index);
+                if (currentTabComp != null) {
+                    for (TerminalTab t : tabs) {
+                        if (t.getTabComponent() == currentTabComp) {
+                            tab = t;
+                            break;
+                        }
+                    }
+                }
+                if (tab == null && index < tabs.size()) {
+                    tab = tabs.get(index);
+                }
+                if (tab != null && tab.getTerminalPanel() != null) {
+                    tab.getTerminalPanel().requestFocusInTerminal();
+                }
                 if (tab != null) {
                     EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 }
@@ -837,6 +914,188 @@ public class TerminalAreaController {
         }
         updateConnectionStatus();
         terminalTabbedPane.repaint();
+    }
+
+    // --- 多终端平铺排版 (Tiled Arrangement) 控制 ---
+
+    public void toggleArrangeMode() {
+        setTiledMode(!tiledMode);
+    }
+
+    public void setTiledMode(boolean enabled) {
+        List<TerminalTab> tabs = getCurrentFolderTabs();
+        if (enabled && tabs.size() < 2) {
+            enabled = false;
+        }
+
+        this.tiledMode = enabled;
+
+        if (tiledMode) {
+            // 1. 点击后将左右下已打开的卡片关闭
+            if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                mainWindow.getToolWindowManager().hideLeft();
+                mainWindow.getToolWindowManager().hideRight();
+                mainWindow.getToolWindowManager().hideBottom();
+            }
+
+            // 2. 先将 tabbedPane 中的组件替换为占位 JPanel，防止 Swing 级联删除 Tab 标签
+            for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
+                terminalTabbedPane.setComponentAt(i, new JPanel());
+            }
+
+            // 确保所有终端面板可见性为 true
+            for (TerminalTab tab : tabs) {
+                if (tab.getTerminalPanel() != null) {
+                    tab.getTerminalPanel().setVisible(true);
+                }
+            }
+
+            // 3. 将全局底栏挂载到底部独立的悬浮圆角卡片中
+            tiledBottomBarCard.add(terminalBottomBar, BorderLayout.CENTER);
+
+            // 4. 组织多终端平铺排版（各个终端均为独立圆角卡片）
+            TerminalTab activeTab = getActiveTabFromSelection();
+            tiledTerminalPanel.arrangeTabs(tabs, activeTab);
+
+            // 5. 切换到平铺独立卡片视图容器
+            CardLayout cl = (CardLayout) centerCardPanel.getLayout();
+            cl.show(centerCardPanel, "tiled");
+
+            // 默认聚焦底栏命令输入框（针对当前点亮的终端会话）
+            SwingUtilities.invokeLater(commandInputField::requestFocusInWindow);
+        } else {
+            // 还原为普通单会话标签页模式
+            TerminalTab activeTab = tiledTerminalPanel.getActiveTab();
+            tiledTerminalPanel.clearCards();
+            restoreTabbedComponents();
+
+            // 将全局底栏移回单会话终端卡片底部
+            terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
+
+            if (activeTab != null) {
+                int targetIdx = -1;
+                if (activeTab.getTabComponent() != null) {
+                    targetIdx = terminalTabbedPane.indexOfTabComponent(activeTab.getTabComponent());
+                }
+                if (targetIdx < 0) {
+                    targetIdx = tabs.indexOf(activeTab);
+                }
+                if (targetIdx >= 0 && targetIdx < terminalTabbedPane.getTabCount()) {
+                    terminalTabbedPane.setSelectedIndex(targetIdx);
+                }
+            }
+            CardLayout cl = (CardLayout) centerCardPanel.getLayout();
+            cl.show(centerCardPanel, tabs.isEmpty() ? "welcome" : "terminal");
+        }
+
+        // 6. 同步顶栏平铺按钮高亮状态
+        if (mainWindow != null && mainWindow.getTopBarPanel() != null) {
+            mainWindow.getTopBarPanel().updateArrangeButton(tabs.size() >= 2, tiledMode);
+        }
+
+        terminalAreaView.revalidate();
+        terminalAreaView.repaint();
+        tiledViewContainer.revalidate();
+        tiledViewContainer.repaint();
+        centerCardPanel.revalidate();
+        centerCardPanel.repaint();
+        updateConnectionStatus();
+    }
+
+    public void onTabsCountChanged() {
+        SwingUtilities.invokeLater(() -> {
+            List<TerminalTab> tabs = getCurrentFolderTabs();
+            int count = tabs.size();
+            boolean canArrange = count >= 2;
+            if (mainWindow != null && mainWindow.getTopBarPanel() != null) {
+                mainWindow.getTopBarPanel().updateArrangeButton(canArrange, tiledMode);
+            }
+            centerCardPanel.revalidate();
+            centerCardPanel.repaint();
+
+            if (tiledMode) {
+                if (count < 2) {
+                    setTiledMode(false);
+                } else {
+                    for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
+                        terminalTabbedPane.setComponentAt(i, new JPanel());
+                    }
+                    for (TerminalTab tab : tabs) {
+                        if (tab.getTerminalPanel() != null) {
+                            tab.getTerminalPanel().setVisible(true);
+                        }
+                    }
+                    tiledBottomBarCard.add(terminalBottomBar, BorderLayout.CENTER);
+                    tiledTerminalPanel.arrangeTabs(tabs, tiledTerminalPanel.getActiveTab());
+                    CardLayout cl = (CardLayout) centerCardPanel.getLayout();
+                    cl.show(centerCardPanel, "tiled");
+                    tiledViewContainer.revalidate();
+                    tiledViewContainer.repaint();
+                    centerCardPanel.revalidate();
+                    centerCardPanel.repaint();
+                }
+            }
+        });
+    }
+
+    public boolean isTiledMode() {
+        return tiledMode;
+    }
+
+    public SwingTerminalPanel getTiledActiveTerminalPanel() {
+        return tiledMode ? tiledTerminalPanel.getActiveTerminalPanel() : null;
+    }
+
+    public TiledTerminalPanel getTiledTerminalPanel() {
+        return tiledTerminalPanel;
+    }
+
+    public JPanel getTiledViewContainer() {
+        return tiledViewContainer;
+    }
+
+    public RoundedCardPanel getTiledBottomBarCard() {
+        return tiledBottomBarCard;
+    }
+
+    private List<TerminalTab> getCurrentFolderTabs() {
+        String folder = model.getCurrentFolder();
+        List<TerminalTab> list = model.getFolderTabsMap().get(folder);
+        return list != null ? list : Collections.emptyList();
+    }
+
+    private TerminalTab getActiveTabFromSelection() {
+        int idx = terminalTabbedPane.getSelectedIndex();
+        List<TerminalTab> tabs = getCurrentFolderTabs();
+        if (idx >= 0 && idx < tabs.size()) {
+            return tabs.get(idx);
+        }
+        return !tabs.isEmpty() ? tabs.get(0) : null;
+    }
+
+    private void restoreTabbedComponents() {
+        List<TerminalTab> tabs = getCurrentFolderTabs();
+        for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
+            TerminalTab tab = tabs.get(i);
+            Component expected = tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel();
+            if (terminalTabbedPane.getComponentAt(i) != expected) {
+                terminalTabbedPane.setComponentAt(i, expected);
+            }
+            if (tab.getTabComponent() != null && terminalTabbedPane.getTabComponentAt(i) != tab.getTabComponent()) {
+                terminalTabbedPane.setTabComponentAt(i, tab.getTabComponent());
+            }
+            if (tab.getTerminalPanel() != null) {
+                tab.getTerminalPanel().setVisible(true);
+            }
+            tab.setParentContext(terminalTabbedPane, sessionManager);
+        }
+        int idx = terminalTabbedPane.getSelectedIndex();
+        if (idx >= 0 && idx < tabs.size()) {
+            TerminalTab tab = tabs.get(idx);
+            if (tab != null && tab.getTerminalPanel() != null) {
+                tab.getTerminalPanel().requestFocusInTerminal();
+            }
+        }
     }
 
     private void onFolderTabSelectionChanged() {
@@ -1165,6 +1424,9 @@ public class TerminalAreaController {
      */
     public void updateConnectionStatus() {
         SwingUtilities.invokeLater(() -> {
+            if (tiledMode) {
+                tiledTerminalPanel.updateConnectionStatus();
+            }
             SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
             if (currentPanel == null) {
                 connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));

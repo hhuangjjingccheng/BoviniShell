@@ -230,6 +230,10 @@ public class MainWindow extends JFrame {
         return terminalAreaController;
     }
 
+    public TopBarPanel getTopBarPanel() {
+        return topBarPanel;
+    }
+
     private void subscribeEvents() {
         EventBusManager.subscribe(OpenNewSessionDialogEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {

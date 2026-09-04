@@ -1,0 +1,316 @@
+package com.jgl.bovinishell.ui.components;
+
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.ui.SwingTerminalPanel;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.function.Consumer;
+
+/**
+ * 平铺排版模式下的独立终端卡片组件 (TerminalTileCard)。
+ * <p>
+ * 每个卡片均为独立的悬浮圆角卡片容器 (RoundedCardPanel)：
+ * 1. 拥有标准的卡片圆角 (10px)、立体微投影与环境高光；
+ * 2. 顶栏 (Header)：会话序号、系统图标、会话标题、独立关闭按钮；
+ * 3. 中心 (Center)：独立的 JediTerm 终端控制台，子组件由卡片容器严格进行圆角裁剪。
+ */
+public class TerminalTileCard extends RoundedCardPanel {
+    private static final Color ACTIVE_ICON_COLOR = Color.decode("#3574F0");
+    private static final Color INACTIVE_ICON_DARK = new Color(0x7A, 0x7E, 0x85);
+    private static final Color INACTIVE_ICON_LIGHT = new Color(0x8A, 0x8D, 0x94);
+
+    private final TerminalTab tab;
+    private final SwingTerminalPanel terminalPanel;
+    private Consumer<TerminalTab> onSelectListener;
+    private Runnable onCloseListener;
+    private Runnable onReconnectListener;
+    private MouseAdapter cardFocusAdapter;
+    private FocusAdapter terminalFocusListener;
+
+    private boolean active = false;
+
+    // 顶栏组件
+    private final JPanel headerPanel;
+    private final JLabel indexLabel;
+    private final JLabel iconLabel;
+    private final JLabel titleLabel;
+    private final JLabel closeBtn;
+
+    public TerminalTileCard(TerminalTab tab, Consumer<TerminalTab> onSelectListener, Runnable onCloseListener) {
+        this(tab, onSelectListener, onCloseListener, null);
+    }
+
+    public TerminalTileCard(TerminalTab tab, Consumer<TerminalTab> onSelectListener, Runnable onCloseListener, Runnable onReconnectListener) {
+        super(new BorderLayout());
+        setArc(10);
+        this.tab = tab;
+        this.terminalPanel = tab != null ? tab.getTerminalPanel() : null;
+        this.onSelectListener = onSelectListener;
+        this.onCloseListener = onCloseListener;
+        this.onReconnectListener = onReconnectListener;
+
+        setOpaque(false);
+        // 底部预留 5px 内边距，使中心终端组件不遮挡卡片底部的 10px 圆角弧线与微高光，彻底实现左下角与右下角圆润
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
+
+        // --- 1. 顶栏标题条 (高度 26px) ---
+        headerPanel = new JPanel(new BorderLayout(6, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    // 与平铺前的 SSH 标签栏及下方主区域严格保持一致的底色，消除任何色差
+                    Color bg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+                    g2.setColor(bg);
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+
+                    // 底部分割线 (与平铺前的标签栏底部分割线一致)
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        headerPanel.setOpaque(false);
+        headerPanel.setBorder(new EmptyBorder(3, 8, 3, 6));
+        headerPanel.setPreferredSize(new Dimension(100, 26));
+
+        // 左侧：序号 + 系统图标
+        JPanel leftBox = new JPanel();
+        leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
+        leftBox.setOpaque(false);
+
+        int idx = tab != null ? tab.getSessionIndex() : 0;
+        indexLabel = new JLabel(idx > 0 ? String.valueOf(idx) : "");
+        indexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        indexLabel.setForeground(ThemeUtils.isDark() ? new Color(0xAF, 0xB1, 0xB3) : new Color(0x60, 0x63, 0x66));
+
+        Color initialIconColor = active
+                ? ACTIVE_ICON_COLOR
+                : (ThemeUtils.isDark() ? INACTIVE_ICON_DARK : INACTIVE_ICON_LIGHT);
+        iconLabel = new JLabel(AppIcons.UBUNTU.get(AppIcons.SIZE_TAB, initialIconColor));
+
+        leftBox.add(indexLabel);
+        leftBox.add(Box.createHorizontalStrut(5));
+        leftBox.add(iconLabel);
+
+        // 中间：标题
+        String title = tab != null ? tab.getTitle() : "Terminal";
+        titleLabel = new JLabel(title);
+        titleLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        titleLabel.setForeground(ThemeUtils.isDark() ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E));
+
+        // 右侧：独立关闭按钮
+        closeBtn = new JLabel(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE)) {
+            private boolean hovered = false;
+
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        hovered = true;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        hovered = false;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        if (SwingUtilities.isLeftMouseButton(e) && onCloseListener != null) {
+                            onCloseListener.run();
+                        }
+                    }
+                });
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (hovered) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        Color hoverBg = ThemeUtils.isDark() ? new Color(255, 255, 255, 36) : new Color(0, 0, 0, 24);
+                        g2.setColor(hoverBg);
+                        int s = Math.min(getWidth(), getHeight());
+                        g2.fillRoundRect((getWidth() - s) / 2, (getHeight() - s) / 2, s, s, 4, 4);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
+        closeBtn.setOpaque(false);
+        closeBtn.setPreferredSize(new Dimension(16, 16));
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        closeBtn.setToolTipText("关闭该终端");
+
+        headerPanel.add(leftBox, BorderLayout.WEST);
+        headerPanel.add(titleLabel, BorderLayout.CENTER);
+        headerPanel.add(closeBtn, BorderLayout.EAST);
+
+        add(headerPanel, BorderLayout.NORTH);
+
+        // --- 2. 中心终端控制台 ---
+        if (terminalPanel != null) {
+            terminalPanel.setVisible(true);
+            add(terminalPanel, BorderLayout.CENTER);
+            terminalPanel.revalidate();
+            terminalPanel.repaint();
+        } else {
+            // 测试环境或尚未绑定真实终端时，以与真实终端完全相同的底色占位填充
+            JPanel placeholderTerminal = new JPanel();
+            placeholderTerminal.setBackground(ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE);
+            add(placeholderTerminal, BorderLayout.CENTER);
+        }
+
+        // --- 3. 聚焦点击适配 ---
+        cardFocusAdapter = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestCardFocus();
+            }
+        };
+        headerPanel.addMouseListener(cardFocusAdapter);
+        addMouseListener(cardFocusAdapter);
+        if (terminalPanel != null) {
+            terminalPanel.addMouseListener(cardFocusAdapter);
+            terminalFocusListener = new FocusAdapter() {
+                @Override
+                public void focusGained(FocusEvent e) {
+                    requestCardFocus();
+                }
+            };
+            terminalPanel.addFocusListener(terminalFocusListener);
+        }
+    }
+
+    /**
+     * 更新当前卡片的连接状态指示（保留空实现以兼容上层批量通知）
+     */
+    public void updateConnectionStatus() {
+        // 命令与连接状态现已统一收敛至底部全局底栏展示
+    }
+
+    public TerminalTab getTab() {
+        return tab;
+    }
+
+    public SwingTerminalPanel getTerminalPanel() {
+        return terminalPanel;
+    }
+
+    public JLabel getIconLabel() {
+        return iconLabel;
+    }
+
+    public JLabel getCloseBtn() {
+        return closeBtn;
+    }
+
+    public void closeCard() {
+        if (onCloseListener != null) {
+            onCloseListener.run();
+        }
+    }
+
+    /**
+     * 释放卡片组件资源：解除终端面板上挂载的聚焦/鼠标监听器，将终端面板从卡片容器脱离
+     */
+    public void dispose() {
+        if (terminalPanel != null) {
+            if (cardFocusAdapter != null) {
+                terminalPanel.removeMouseListener(cardFocusAdapter);
+            }
+            if (terminalFocusListener != null) {
+                terminalPanel.removeFocusListener(terminalFocusListener);
+            }
+            remove(terminalPanel);
+            terminalPanel.setVisible(true);
+        }
+        if (cardFocusAdapter != null) {
+            removeMouseListener(cardFocusAdapter);
+            if (headerPanel != null) {
+                headerPanel.removeMouseListener(cardFocusAdapter);
+            }
+        }
+        onSelectListener = null;
+        onCloseListener = null;
+        onReconnectListener = null;
+    }
+
+    public JPanel getHeaderPanel() {
+        return headerPanel;
+    }
+
+    public void updateIndex(int newIndex) {
+        if (indexLabel != null) {
+            indexLabel.setText(newIndex > 0 ? String.valueOf(newIndex) : "");
+            indexLabel.setVisible(newIndex > 0);
+            indexLabel.repaint();
+        }
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        if (this.active != active) {
+            this.active = active;
+            if (titleLabel != null) {
+                if (active) {
+                    titleLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
+                    titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                } else {
+                    titleLabel.setForeground(ThemeUtils.isDark() ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E));
+                    titleLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+                }
+            }
+            if (indexLabel != null) {
+                if (active) {
+                    indexLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
+                    indexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+                } else {
+                    indexLabel.setForeground(ThemeUtils.isDark() ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E));
+                    indexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+                }
+            }
+            if (iconLabel != null) {
+                Color iconColor = active
+                        ? ACTIVE_ICON_COLOR
+                        : (ThemeUtils.isDark() ? INACTIVE_ICON_DARK : INACTIVE_ICON_LIGHT);
+                iconLabel.setIcon(AppIcons.UBUNTU.get(AppIcons.SIZE_TAB, iconColor));
+            }
+            headerPanel.repaint();
+            repaint();
+            if (active && terminalPanel != null) {
+                terminalPanel.setVisible(true);
+                terminalPanel.requestFocusInTerminal();
+            }
+        }
+    }
+
+    public void requestCardFocus() {
+        if (onSelectListener != null) {
+            onSelectListener.accept(tab);
+        }
+        setActive(true);
+    }
+}

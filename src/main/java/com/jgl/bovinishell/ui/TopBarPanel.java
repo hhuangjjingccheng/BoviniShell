@@ -61,6 +61,7 @@ public class TopBarPanel extends JPanel {
     private JButton projectDropdownBtn;
     private JLabel projectAvatarLabel;
     private JLabel projectTitleLabel;
+    private JButton arrangeBtn;
     private JButton moreBtn;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
@@ -167,6 +168,15 @@ public class TopBarPanel extends JPanel {
         rightBox.setLayout(new BoxLayout(rightBox, BoxLayout.X_AXIS));
         rightBox.setOpaque(false);
         rightBox.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        arrangeBtn = createToolbarButton(AppIcons.ARRANGE, "平铺排版");
+        arrangeBtn.setVisible(false);
+        arrangeBtn.addActionListener(e -> {
+            if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                mainWindow.getTerminalAreaController().toggleArrangeMode();
+            }
+        });
+        rightBox.add(arrangeBtn);
 
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, I18nUtils.getString(I18nKeys.TOPBAR_MORE));
         rightBox.add(moreBtn);
@@ -468,5 +478,33 @@ public class TopBarPanel extends JPanel {
 
         PopupMenuUtils.installToggleListener(menu, invoker);
         menu.show(invoker, 0, invoker.getHeight());
+    }
+
+    /**
+     * 更新顶栏平铺排版图标的可见性与激活高亮状态。
+     *
+     * @param visible 是否可见（当会话标签数 >= 2 时显示）
+     * @param active  是否处于激活高亮状态（平铺模式下高亮主题蓝并显示还原提示）
+     */
+    public void updateArrangeButton(boolean visible, boolean active) {
+        if (arrangeBtn == null) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> {
+            arrangeBtn.setVisible(visible);
+            if (active) {
+                arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE, Color.decode("#3574F0")));
+                arrangeBtn.setToolTipText("还原标签模式");
+            } else {
+                arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE));
+                arrangeBtn.setToolTipText("平铺排版");
+            }
+            rightBox.revalidate();
+            rightBox.repaint();
+        });
+    }
+
+    public JButton getArrangeBtn() {
+        return arrangeBtn;
     }
 }

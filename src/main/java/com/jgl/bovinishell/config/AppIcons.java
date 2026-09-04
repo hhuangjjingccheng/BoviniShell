@@ -17,6 +17,7 @@ public enum AppIcons {
     ADD_ROUNDED("add-rounded.svg"),
     AI("ai.svg"),
     APP("app.svg"),
+    ARRANGE("arrange.svg"),
     ARROW_UP("arrow-up.svg"),
     ARROW("arrow.svg"),
     COMPUTER("computer.svg"),
