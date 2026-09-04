@@ -8,7 +8,9 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
@@ -417,22 +419,10 @@ public class TopBarPanel extends JPanel {
             String newName = JOptionPane.showInputDialog(mainWindow,
                     I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), folder);
             if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
-                AppConfig config = AppConfigManager.loadConfig();
-                int idx = config.getFolders().indexOf(folder);
-                if (idx >= 0) {
-                    config.getFolders().set(idx, newName.trim());
-                    AppConfigManager.saveConfig(config);
-                    List<SessionConfig> sessions = SessionManager.loadSessions();
-                    for (SessionConfig sc : sessions) {
-                        if (folder.equals(sc.getFolderName())) {
-                            sc.setFolderName(newName.trim());
-                        }
-                    }
-                    SessionManager.saveSessions(sessions);
-                    if (mainWindow != null) {
-                        mainWindow.switchFolder(newName.trim());
-                        mainWindow.refreshData();
-                    }
+                AppContext.getService(SessionHierarchyService.class).renameFolder(folder, newName.trim());
+                if (mainWindow != null) {
+                    mainWindow.switchFolder(newName.trim());
+                    mainWindow.refreshData();
                 }
             }
         });
@@ -444,16 +434,7 @@ public class TopBarPanel extends JPanel {
                     I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
                     JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
-                AppConfig config = AppConfigManager.loadConfig();
-                config.getFolders().remove(folder);
-                AppConfigManager.saveConfig(config);
-                List<SessionConfig> sessions = SessionManager.loadSessions();
-                for (SessionConfig sc : sessions) {
-                    if (folder.equals(sc.getFolderName())) {
-                        sc.setFolderName(AppConstants.DEFAULT_FOLDER);
-                    }
-                }
-                SessionManager.saveSessions(sessions);
+                AppContext.getService(SessionHierarchyService.class).deleteFolder(folder, AppConstants.DEFAULT_FOLDER);
                 if (mainWindow != null) {
                     mainWindow.switchFolder(AppConstants.DEFAULT_FOLDER);
                     mainWindow.refreshData();

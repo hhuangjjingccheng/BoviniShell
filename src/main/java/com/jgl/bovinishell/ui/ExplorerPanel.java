@@ -6,7 +6,10 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.repository.SessionRepository;
+import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
@@ -74,6 +77,9 @@ public class ExplorerPanel extends RoundedCardPanel {
     private static final int EDIT_BTN_SIZE = 20;
     private static final int EDIT_RIGHT_MARGIN = 8;
 
+    private final SessionRepository sessionRepository;
+    private final SessionHierarchyService hierarchyService;
+
     /**
      * @wbp.parser.constructor
      * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
@@ -83,7 +89,13 @@ public class ExplorerPanel extends RoundedCardPanel {
     }
 
     public ExplorerPanel(MainWindow mainWindow) {
+        this(mainWindow, AppContext.getService(SessionRepository.class), AppContext.getService(SessionHierarchyService.class));
+    }
+
+    public ExplorerPanel(MainWindow mainWindow, SessionRepository sessionRepository, SessionHierarchyService hierarchyService) {
         this.mainWindow = mainWindow;
+        this.sessionRepository = sessionRepository != null ? sessionRepository : AppContext.getService(SessionRepository.class);
+        this.hierarchyService = hierarchyService != null ? hierarchyService : AppContext.getService(SessionHierarchyService.class);
         initComponents();
         initData();
         if (!Beans.isDesignTime()) {
@@ -301,8 +313,7 @@ public class ExplorerPanel extends RoundedCardPanel {
     }
 
     private static String getSessionDisplayName(SessionConfig session) {
-        if (session == null) return "";
-        return session.getName() != null && !session.getName().isEmpty() ? session.getName() : session.getHost();
+        return session != null ? session.getDisplayName() : "";
     }
 
     public void refreshTree() {
@@ -312,7 +323,7 @@ public class ExplorerPanel extends RoundedCardPanel {
             displayFolder = AppConstants.DEFAULT_PROJECT_CATEGORY;
         }
         titleLabel.setText(displayFolder);
-        List<SessionConfig> sessions = SessionManager.loadSessions();
+        List<SessionConfig> sessions = sessionRepository != null ? sessionRepository.findAll() : SessionManager.loadSessions();
         for (SessionConfig session : sessions) {
             String sFolder = session.getFolderName() != null ? session.getFolderName() : AppConstants.DEFAULT_FOLDER;
             if (sFolder.equals(currentFolder)) {
@@ -341,17 +352,17 @@ public class ExplorerPanel extends RoundedCardPanel {
         JMenuItem duplicateItem = new JMenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_DUPLICATE));
         duplicateItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         duplicateItem.addActionListener(e -> {
-            SessionConfig dup = new SessionConfig();
-            dup.setName(session.getName() + "_Copy");
-            dup.setHost(session.getHost());
-            dup.setPort(session.getPort());
-            dup.setUsername(session.getUsername());
-            dup.setPassword(session.getPassword());
-            dup.setPrivateKeyPath(session.getPrivateKeyPath());
-            dup.setFolderName(session.getFolderName());
-            List<SessionConfig> list = SessionManager.loadSessions();
-            list.add(dup);
-            SessionManager.saveSessions(list);
+            if (hierarchyService != null) {
+                hierarchyService.duplicateSession(session.getId(), session.getDisplayName() + "_Copy");
+            } else if (sessionRepository != null) {
+                SessionConfig dup = session.cloneWithNewName(session.getDisplayName() + "_Copy");
+                sessionRepository.save(dup);
+            } else {
+                SessionConfig dup = session.cloneWithNewName(session.getDisplayName() + "_Copy");
+                List<SessionConfig> list = SessionManager.loadSessions();
+                list.add(dup);
+                SessionManager.saveSessions(list);
+            }
             refreshTree();
         });
         menu.add(duplicateItem);
@@ -365,9 +376,13 @@ public class ExplorerPanel extends RoundedCardPanel {
                     I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
                     JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
-                List<SessionConfig> list = SessionManager.loadSessions();
-                list.removeIf(s -> s.getId().equals(session.getId()));
-                SessionManager.saveSessions(list);
+                if (sessionRepository != null) {
+                    sessionRepository.deleteById(session.getId());
+                } else {
+                    List<SessionConfig> list = SessionManager.loadSessions();
+                    list.removeIf(s -> s.getId().equals(session.getId()));
+                    SessionManager.saveSessions(list);
+                }
                 refreshTree();
             }
         });

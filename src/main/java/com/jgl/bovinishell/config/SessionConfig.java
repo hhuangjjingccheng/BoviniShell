@@ -41,6 +41,10 @@ public class SessionConfig {
      * 会话所属的文件夹名称，默认值为 AppConstants.DEFAULT_FOLDER
      */
     private String folderName = AppConstants.DEFAULT_FOLDER;
+    /**
+     * 终端协议类型（如 SSH, LOCAL, SERIAL 等，为空时根据 host 自动判定）
+     */
+    private String protocol;
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -139,13 +143,143 @@ public class SessionConfig {
         this.folderName = folderName;
     }
 
+    public String getProtocol() {
+        return protocol;
+    }
+
+    public void setProtocol(String protocol) {
+        this.protocol = protocol;
+    }
+
     /**
      * 重写 toString 方法。
-     * JavaFX 的 TreeView 或 ListView 等组件默认会调用对象的 toString() 方法来显示文本。
-     * 我们在这里指定：如果有名称则显示名称，没有则回退显示主机 IP。
+     * JavaFX/Swing 树组件默认会调用对象的 toString() 方法来显示文本。
      */
     @Override
     public String toString() {
-        return name != null && !name.isEmpty() ? name : host;
+        return getDisplayName();
+    }
+
+    // --- 领域充血化方法 (Rich Domain Model Behaviors) ---
+
+    /**
+     * 获取规范的会话展示名称
+     */
+    public String getDisplayName() {
+        if (name != null && !name.trim().isEmpty()) {
+            return name.trim();
+        }
+        if (host != null && !host.trim().isEmpty()) {
+            return host.trim();
+        }
+        return isLocal() ? "Local Terminal" : "Unnamed Session";
+    }
+
+    /**
+     * 判断是否为本地终端会话
+     */
+    public boolean isLocal() {
+        if (protocol != null && !protocol.isBlank()) {
+            return "LOCAL".equalsIgnoreCase(protocol);
+        }
+        return host == null || host.trim().isEmpty();
+    }
+
+    /**
+     * 判断是否为 SSH 远程会话
+     */
+    public boolean isSsh() {
+        if (protocol != null && !protocol.isBlank()) {
+            return "SSH".equalsIgnoreCase(protocol);
+        }
+        return host != null && !host.trim().isEmpty();
+    }
+
+    /**
+     * 获取有效端口号（缺省回退至默认 22 端口）
+     */
+    public int getEffectivePort() {
+        return (port > 0 && port <= 65535) ? port : AppConstants.DEFAULT_SSH_PORT;
+    }
+
+    /**
+     * 执行领域模型自检与合法性校验
+     */
+    public com.jgl.bovinishell.model.domain.ValidationResult validate() {
+        com.jgl.bovinishell.model.domain.ValidationResult result = new com.jgl.bovinishell.model.domain.ValidationResult();
+        if (isSsh()) {
+            if (host == null || host.trim().isEmpty()) {
+                result.addError("Host address cannot be empty");
+            }
+            if (port <= 0 || port > 65535) {
+                result.addError("Port must be between 1 and 65535");
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 精确深拷贝（保留原有 ID）
+     */
+    public SessionConfig copy() {
+        SessionConfig clone = new SessionConfig();
+        clone.id = this.id;
+        clone.name = this.name;
+        clone.host = this.host;
+        clone.port = this.port;
+        clone.username = this.username;
+        clone.password = this.password;
+        clone.privateKeyPath = this.privateKeyPath;
+        clone.folderName = this.folderName;
+        clone.protocol = this.protocol;
+        return clone;
+    }
+
+    /**
+     * 派生克隆（生成全新的 UUID，并指定新名称）
+     */
+    public SessionConfig cloneWithNewName(String newName) {
+        SessionConfig clone = copy();
+        clone.id = UUID.randomUUID().toString();
+        clone.name = newName;
+        return clone;
+    }
+
+    /**
+     * 从另一配置批量同步属性
+     */
+    public void applyFrom(SessionConfig source) {
+        if (source == null) {
+            return;
+        }
+        this.name = source.name;
+        this.host = source.host;
+        this.port = source.port;
+        this.username = source.username;
+        this.password = source.password;
+        this.privateKeyPath = source.privateKeyPath;
+        this.folderName = source.folderName;
+        this.protocol = source.protocol;
+    }
+
+    /**
+     * 生成用于日志或状态展示的安全脱敏连接摘要
+     */
+    public String getMaskedSummary() {
+        if (isLocal()) {
+            return getDisplayName() + " [LOCAL]";
+        }
+        StringBuilder sb = new StringBuilder();
+        if (username != null && !username.isBlank()) {
+            sb.append(username).append("@");
+        }
+        sb.append(host != null && !host.isBlank() ? host : "unknown");
+        sb.append(":").append(getEffectivePort());
+        if (protocol != null && !protocol.isBlank()) {
+            sb.append(" [").append(protocol.toUpperCase()).append("]");
+        } else {
+            sb.append(" [SSH]");
+        }
+        return sb.toString();
     }
 }

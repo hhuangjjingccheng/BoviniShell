@@ -38,6 +38,9 @@ public class BoviniShellLauncher {
      * @param args 启动命令行参数
      */
     public static void main(String[] args) {
+        // 初始化应用上下文（Guice 依赖注入容器）
+        AppContext.init();
+
         // macOS 原生外观适配：必须在 AWT/Swing 初始化之前设置（详见 https://www.formdev.com/flatlaf/macos/）。
         // FlatLaf 已内置 macOS 原生支持，窗口标题栏外观由系统驱动，无需 JNA / BouncyCastle 等额外依赖。
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
@@ -57,8 +60,7 @@ public class BoviniShellLauncher {
         // 必须在任何 sshd 密钥写入/加载（含 SSH 连接时的主机密钥校验）之前完成注册。
         KeyManagerService.ensureEdDSASupport();
         log.info("Starting BoviniShell Launcher on Java {}...", System.getProperty("java.version"));
-        // 初始化应用上下文（Guice 依赖注入容器）
-        AppContext.init();
+
         // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示
         EventBusManager.subscribe(NewNotificationEvent.class, event -> {
             NotificationItem item = event.getItem();

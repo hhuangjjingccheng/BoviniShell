@@ -8,6 +8,9 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.model.domain.ValidationResult;
+import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 
 import javax.swing.*;
@@ -286,10 +289,6 @@ public class NewSessionDialog extends JDialog {
 
     private boolean saveSession(SessionConfig existingConfig) {
         String host = hostField.getText().trim();
-        if (host.isEmpty()) {
-            JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_HOST), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
-            return false;
-        }
         int port = 22;
         try {
             port = Integer.parseInt(portField.getText().trim());
@@ -314,18 +313,22 @@ public class NewSessionDialog extends JDialog {
             config.setPrivateKeyPath(keyFilePathField.getText().trim());
             config.setPassword(null);
         }
-        List<SessionConfig> sessions = SessionManager.loadSessions();
-        if (existingConfig == null) {
-            sessions.add(config);
-        } else {
-            for (int i = 0; i < sessions.size(); i++) {
-                if (sessions.get(i).getId().equals(config.getId())) {
-                    sessions.set(i, config);
-                    break;
-                }
-            }
+
+        ValidationResult validation = config.validate();
+        if (!validation.isValid()) {
+            JOptionPane.showMessageDialog(this, validation.getFirstError(), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+            return false;
         }
-        SessionManager.saveSessions(sessions);
+
+        SessionRepository repo = AppContext.getService(SessionRepository.class);
+        if (repo != null) {
+            repo.save(config);
+        } else {
+            List<SessionConfig> sessions = SessionManager.loadSessions();
+            sessions.removeIf(s -> s.getId().equals(config.getId()));
+            sessions.add(config);
+            SessionManager.saveSessions(sessions);
+        }
         this.resultConfig = config;
         return true;
     }

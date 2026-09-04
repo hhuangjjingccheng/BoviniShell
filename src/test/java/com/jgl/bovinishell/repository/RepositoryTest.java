@@ -1,0 +1,165 @@
+package com.jgl.bovinishell.repository;
+
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.name.Names;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
+import com.jgl.bovinishell.model.ScriptItem;
+import com.jgl.bovinishell.repository.impl.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RepositoryTest {
+
+    @TempDir
+    static Path tempDir;
+
+    private Injector testInjector;
+
+    @BeforeEach
+    void setUp() {
+        String testDataDir = tempDir.toAbsolutePath().toString();
+        testInjector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bindConstant().annotatedWith(Names.named("app.data.dir")).to(testDataDir);
+                bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
+                bind(ConfigRepository.class).to(JsonConfigRepository.class).asEagerSingleton();
+                bind(SessionRepository.class).to(JsonSessionRepository.class).asEagerSingleton();
+                bind(ScriptRepository.class).to(JsonScriptRepository.class).asEagerSingleton();
+                bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
+                bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
+            }
+        });
+        AppContext.setInjectorForTesting(testInjector);
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        AppContext.shutdown();
+        Thread.sleep(100);
+    }
+
+    @Test
+    void testConfigRepository() {
+        ConfigRepository repo = testInjector.getInstance(ConfigRepository.class);
+        assertNotNull(repo);
+
+        AppConfig config = repo.loadConfig();
+        assertNotNull(config);
+
+        config.setTheme("Light");
+        config.setUiFontSize(15);
+        repo.saveConfig(config);
+
+        AppConfig reloaded = repo.loadConfig();
+        assertEquals("Light", reloaded.getTheme());
+        assertEquals(15, reloaded.getUiFontSize());
+    }
+
+    @Test
+    void testSessionRepository() {
+        SessionRepository repo = testInjector.getInstance(SessionRepository.class);
+        assertNotNull(repo);
+
+        SessionConfig session = new SessionConfig();
+        session.setName("Test-Ubuntu-Server");
+        session.setHost("192.168.1.100");
+        session.setPort(22);
+        session.setUsername("root");
+
+        repo.save(session);
+
+        List<SessionConfig> all = repo.findAll();
+        assertFalse(all.isEmpty());
+
+        Optional<SessionConfig> byName = repo.findByName("Test-Ubuntu-Server");
+        assertTrue(byName.isPresent());
+        assertEquals("192.168.1.100", byName.get().getHost());
+
+        repo.deleteById(session.getId());
+        Optional<SessionConfig> deleted = repo.findById(session.getId());
+        assertFalse(deleted.isPresent());
+    }
+
+    @Test
+    void testScriptRepository() {
+        ScriptRepository repo = testInjector.getInstance(ScriptRepository.class);
+        assertNotNull(repo);
+
+        List<ScriptItem> scripts = repo.findAll();
+        assertNotNull(scripts);
+        assertFalse(scripts.isEmpty(), "Default scripts should be initialized on empty directory");
+
+        List<String> categories = repo.getCategories();
+        assertTrue(categories.contains("默认分类"));
+
+        ScriptItem custom = new ScriptItem("Custom Deploy", "CI/CD", "docker-compose up -d\n");
+        scripts.add(custom);
+        repo.saveAll(scripts);
+
+        List<ScriptItem> reloaded = repo.findAll();
+        assertTrue(reloaded.stream().anyMatch(s -> "Custom Deploy".equals(s.getName())));
+    }
+
+    @Test
+    void testHistoryRepository() {
+        HistoryRepository repo = testInjector.getInstance(HistoryRepository.class);
+        assertNotNull(repo);
+
+        repo.addHistory("ls -la");
+        repo.addHistory("pwd");
+        repo.addHistory("ls -la"); // 重复项，应该被提升到最顶端并去重
+
+        List<String> history = repo.loadHistory();
+        assertEquals(2, history.size());
+        assertEquals("ls -la", history.get(0));
+        assertEquals("pwd", history.get(1));
+
+        repo.removeHistory("pwd");
+        assertEquals(1, repo.loadHistory().size());
+
+        repo.clearHistory();
+        assertTrue(repo.loadHistory().isEmpty());
+    }
+
+    @Test
+    void testKeyRepository() {
+        KeyRepository repo = testInjector.getInstance(KeyRepository.class);
+        assertNotNull(repo);
+
+        KeyConfig key = new KeyConfig("my-prod-key", "/home/user/.ssh/id_ed25519");
+        repo.addKey(key);
+
+        List<KeyConfig> keys = repo.findAll();
+        assertTrue(keys.stream().anyMatch(k -> "my-prod-key".equals(k.getName())));
+
+        repo.removeKey(key);
+        assertFalse(repo.findAll().stream().anyMatch(k -> "my-prod-key".equals(k.getName())));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void testLegacyFacades() {
+        // 验证既有静态 Manager 门面完全桥接到 Guice 仓储，保证平滑兼容
+        assertNotNull(com.jgl.bovinishell.config.AppConfigManager.loadConfig());
+        assertNotNull(com.jgl.bovinishell.config.SessionManager.loadSessions());
+        assertNotNull(com.jgl.bovinishell.config.ScriptManager.loadScripts());
+        assertNotNull(com.jgl.bovinishell.config.HistoryManager.getHistory());
+    }
+}

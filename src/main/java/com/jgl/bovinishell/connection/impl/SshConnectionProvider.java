@@ -1,0 +1,56 @@
+package com.jgl.bovinishell.connection.impl;
+
+import com.google.inject.Singleton;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.connection.ConnectionProvider;
+import com.jgl.bovinishell.connection.TerminalConnection;
+import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ssh.SshTtyConnector;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * SSH 协议连接策略提供者实现。
+ */
+@Singleton
+public class SshConnectionProvider implements ConnectionProvider {
+    private static final Logger log = LoggerFactory.getLogger(SshConnectionProvider.class);
+    public static final String PROTOCOL_SSH = "SSH";
+
+    @Override
+    public String getProtocol() {
+        return PROTOCOL_SSH;
+    }
+
+    @Override
+    public boolean supports(SessionConfig config) {
+        if (config == null) return false;
+        if (PROTOCOL_SSH.equalsIgnoreCase(config.getProtocol())) return true;
+        return config.getProtocol() == null && config.getHost() != null && !config.getHost().trim().isEmpty();
+    }
+
+    @Override
+    public CompletableFuture<TerminalConnection> openConnection(SessionConfig config) {
+        CompletableFuture<TerminalConnection> future = new CompletableFuture<>();
+        AppExecutors.io().execute(() -> {
+            try {
+                log.info("Establishing SSH connection to {}:{}...", config.getHost(), config.getPort());
+                SshService sshService = new SshService();
+                boolean connected = sshService.connect(config);
+                if (!connected) {
+                    throw new RuntimeException("SSH connection failed or authentication rejected for " + config.getHost());
+                }
+                SshTtyConnector connector = new SshTtyConnector(config, sshService);
+                SshConnection connection = new SshConnection(config, sshService, connector);
+                future.complete(connection);
+            } catch (Exception e) {
+                log.error("Failed to establish SSH connection for {}", config.getHost(), e);
+                future.completeExceptionally(e);
+            }
+        });
+        return future;
+    }
+}

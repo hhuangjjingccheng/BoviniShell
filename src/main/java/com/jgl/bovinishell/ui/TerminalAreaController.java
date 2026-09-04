@@ -6,11 +6,16 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.HistoryManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.connection.ConnectionStatus;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
+import com.jgl.bovinishell.core.event.ConnectionStateChangedEvent;
 import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.pipeline.CommandExecutionContext;
+import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -82,6 +87,7 @@ public class TerminalAreaController {
     // 连接状态指示色彩常量
     private static final Color STATUS_CONNECTED_GREEN = new Color(0x10, 0xB9, 0x81);
     private static final Color STATUS_DISCONNECTED_RED = new Color(0xEF, 0x44, 0x44);
+    private static final Color STATUS_CONNECTING_YELLOW = new Color(0xF5, 0x9E, 0x0B);
 
     // 底部栏显示状态
     private boolean bottomBarVisible = true;
@@ -89,7 +95,7 @@ public class TerminalAreaController {
     private boolean clearAfterSend = true;
     private MainWindow mainWindow;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
-    private final Timer connectionStatusTimer = new Timer(2000, e -> updateConnectionStatus());
+    private final Timer connectionStatusTimer = new Timer(5000, e -> updateConnectionStatus());
 
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -717,18 +723,23 @@ public class TerminalAreaController {
         });
         EventBusManager.subscribe(SendCommandEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
-                if (event.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
-                    sessionManager.sendCommandToAll(event.getCommand());
-                } else {
-                    sessionManager.sendCommandToCurrent(event.getCommand());
+                CommandExecutionContext ctx = executePipeline(event.getCommand(), event.getTarget());
+                if (ctx == null) {
+                    return;
                 }
-                HistoryManager.addCommand(event.getCommand());
+                if (ctx.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
+                    sessionManager.sendCommandToAll(ctx.getProcessedCommand());
+                } else {
+                    sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
+                }
+                HistoryManager.addCommand(ctx.getProcessedCommand());
                 if (historyPopup != null && historyPopup.isShowing()) {
                     filterHistory();
                 }
             });
         });
         EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
+        EventBusManager.subscribe(ConnectionStateChangedEvent.class, event -> updateConnectionStatus());
         EventBusManager.subscribe(SshSessionStatusEvent.class, event -> updateConnectionStatus());
         EventBusManager.subscribe(SessionSwitchedEvent.class, event -> updateConnectionStatus());
         EventBusManager.subscribe(TerminalTabSwitchedEvent.class, event -> updateConnectionStatus());
@@ -842,10 +853,13 @@ public class TerminalAreaController {
     private void sendCurrentCommand() {
         String cmd = commandInputField.getText().trim();
         if (!cmd.isEmpty()) {
-            sessionManager.sendCommandToCurrent(cmd);
-            HistoryManager.addCommand(cmd);
-            if (historyPopup != null && historyPopup.isShowing()) {
-                filterHistory();
+            CommandExecutionContext ctx = executePipeline(cmd, SendCommandEvent.Target.CURRENT_SESSION);
+            if (ctx != null) {
+                sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
+                HistoryManager.addCommand(ctx.getProcessedCommand());
+                if (historyPopup != null && historyPopup.isShowing()) {
+                    filterHistory();
+                }
             }
             if (clearAfterSend) {
                 commandInputField.setText("");
@@ -853,6 +867,50 @@ public class TerminalAreaController {
             commandDraft = "";
             historyNavIndex = -1;
         }
+    }
+
+    /**
+     * 通过命令执行管道调度指令（变量插值展开、高危阻断识别、历史记录审计等）。
+     * 若检测到高危命令，弹出二次确认弹窗防范误操作。
+     *
+     * @param rawCommand 原始指令
+     * @param target     执行目标（当前会话或全部会话）
+     * @return 经过管道处理的有效上下文对象；若被拦截或用户取消则返回 null
+     */
+    private CommandExecutionContext executePipeline(String rawCommand, SendCommandEvent.Target target) {
+        if (rawCommand == null || rawCommand.trim().isEmpty()) {
+            return null;
+        }
+        SessionConfig currentConfig = null;
+        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+        if (currentPanel != null) {
+            currentConfig = currentPanel.getSessionConfig();
+        }
+
+        CommandPipeline pipeline = AppContext.getService(CommandPipeline.class);
+        CommandExecutionContext ctx = pipeline != null
+                ? pipeline.execute(rawCommand, target, currentConfig)
+                : new CommandExecutionContext(rawCommand, target, currentConfig);
+
+        if (ctx.isCancelled()) {
+            return null;
+        }
+
+        if (ctx.isDangerous()) {
+            int confirm = JOptionPane.showConfirmDialog(
+                    mainWindow,
+                    "⚠️ 检测到高危破坏性命令:\n" + ctx.getDangerReason() + "\n\n"
+                            + "处理后命令:\n" + ctx.getProcessedCommand() + "\n\n"
+                            + "确定要发送到终端执行吗？此操作可能导致数据丢失或系统损坏！",
+                    "高危命令安全确认",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE
+            );
+            if (confirm != JOptionPane.YES_OPTION) {
+                return null;
+            }
+        }
+        return ctx;
     }
 
     private void toggleBottomBar() {
@@ -1103,17 +1161,34 @@ public class TerminalAreaController {
     }
 
     /**
-     * 更新当前活动终端会话的 SSH 连接状态与闪电图标指示颜色
+     * 更新当前活动终端会话的连接状态与闪电图标指示颜色
      */
     public void updateConnectionStatus() {
         SwingUtilities.invokeLater(() -> {
             SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
-            boolean connected = currentPanel != null && currentPanel.isConnected();
-            if (connected) {
-                connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTED_GREEN));
-                connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
-            } else {
+            if (currentPanel == null) {
                 connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
+                connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
+                connectionStatusBtn.revalidate();
+                connectionStatusBtn.repaint();
+                return;
+            }
+
+            if (currentPanel.getTerminalConnection() != null) {
+                ConnectionStatus status = currentPanel.getTerminalConnection().getStatus();
+                if (status == ConnectionStatus.CONNECTED) {
+                    connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTED_GREEN));
+                    connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
+                } else if (status == ConnectionStatus.CONNECTING || status == ConnectionStatus.RECONNECTING) {
+                    connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTING_YELLOW));
+                    connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_TAB_CONNECTING));
+                } else {
+                    connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
+                    connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
+                }
+            } else {
+                boolean connected = currentPanel.isConnected();
+                connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, connected ? STATUS_CONNECTED_GREEN : STATUS_DISCONNECTED_RED));
                 connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
             }
             connectionStatusBtn.revalidate();

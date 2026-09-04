@@ -3,6 +3,9 @@ package com.jgl.bovinishell.ui;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.connection.ConnectionManager;
+import com.jgl.bovinishell.connection.TerminalConnection;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
@@ -34,11 +37,17 @@ public class TerminalSessionManager {
     private final TerminalModel model;
     private final JTabbedPane terminalTabbedPane;
     private final MainWindow mainWindow;
+    private final ConnectionManager connectionManager;
 
     public TerminalSessionManager(TerminalModel model, JTabbedPane terminalTabbedPane, MainWindow mainWindow) {
+        this(model, terminalTabbedPane, mainWindow, AppContext.getService(ConnectionManager.class));
+    }
+
+    public TerminalSessionManager(TerminalModel model, JTabbedPane terminalTabbedPane, MainWindow mainWindow, ConnectionManager connectionManager) {
         this.model = model;
         this.terminalTabbedPane = terminalTabbedPane;
         this.mainWindow = mainWindow;
+        this.connectionManager = connectionManager != null ? connectionManager : AppContext.getService(ConnectionManager.class);
         this.terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
         // 订阅事件
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
@@ -48,7 +57,7 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 打开新的终端标签页（SSH 或本地）
+     * 打开新的终端标签页（统一通过策略模式路由 SSH 或本地终端）
      */
     public void openTerminalTab(SessionConfig config) {
         String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
@@ -57,65 +66,18 @@ public class TerminalSessionManager {
         // 生成标签序号与会话名称
         int count = model.incrementAndGetSessionCount(config.getName());
         String tabTitle = config.getName();
-        // 创建终端面板
-        SwingTerminalPanel terminalPanel;
-        try {
-            if (config.getHost() != null && !config.getHost().isEmpty()) {
-                // SSH 会话：异步连接
-                openSshTerminalTab(config, folderName, count, tabTitle);
-                return;
-            } else {
-                // 本地终端
-                terminalPanel = new SwingTerminalPanel();
-            }
-        } catch (Exception e) {
-            log.error("Failed to create terminal panel", e);
-            NotificationItem item = new NotificationItem(
-                    I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                    LocalDateTime.now().toString(),
-                    NotificationItem.NotificationType.ERROR
-            );
-            item.setSubtitle(I18nUtils.getString(I18nKeys.NOTIFICATION_TERMINAL_CREATE_FAILED) + e.getMessage());
-            EventBusManager.post(new NewNotificationEvent(item));
-            model.decrementSessionCount(config.getName());
-            return;
-        }
-        // 创建标签页模型并添加到 UI
-        TerminalTab tab = new TerminalTab(count, tabTitle, config, terminalPanel);
-        tab.setOnClose(() -> closeTab(tab));
-        addTabToUI(folderName, tab);
-    }
 
-    /**
-     * 异步打开 SSH 终端标签页
-     */
-    private void openSshTerminalTab(SessionConfig config, String folderName, int sessionIndex, String tabTitle) {
-        // 先创建一个占位标签页，显示"连接中..."
+        // 统一创建占位标签页，显示"连接中..."
         String connectingTitle = tabTitle + I18nUtils.getString(I18nKeys.INDEX_TAB_CONNECTING);
-        TerminalTab placeholderTab = new TerminalTab(sessionIndex, connectingTitle, config, null);
+        TerminalTab placeholderTab = new TerminalTab(count, connectingTitle, config, null);
         placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
-        // 在后台专用 IO 线程池建立 SSH 连接
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                SshService sshService = new SshService();
-                boolean connected = sshService.connect(config);
-                if (!connected) {
-                    throw new RuntimeException("SSH connection failed");
-                }
-                // 创建 TTY 连接器
-                SshTtyConnector connector = new SshTtyConnector(config, sshService);
-                return new SshConnectionResult(sshService, connector);
-            } catch (Exception e) {
-                log.error("SSH connection failed for " + config.getHost(), e);
-                throw new RuntimeException(e);
-            }
-        }, AppExecutors.io()).thenAcceptAsync(result -> {
-            // 在 EDT 中创建终端面板并替换占位符
+
+        // 通过连接管理器路由对应协议策略并异步建立连接
+        connectionManager.connect(config).thenAcceptAsync(connection -> {
             SwingUtilities.invokeLater(() -> {
                 try {
-                    SwingTerminalPanel terminalPanel = new SwingTerminalPanel(
-                            config, result.sshService, result.connector);
+                    SwingTerminalPanel terminalPanel = new SwingTerminalPanel(config, connection);
                     int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
                     if (index >= 0) {
                         // 原地无缝替换占位标签页，彻底杜绝标签页销毁重建与黑屏闪烁
@@ -129,53 +91,47 @@ public class TerminalSessionManager {
                         terminalPanel.requestFocusInTerminal();
                     } else {
                         // 如果占位标签页在连接过程中已被关闭或不存在
-                        TerminalTab newTab = new TerminalTab(sessionIndex, tabTitle, config, terminalPanel);
+                        TerminalTab newTab = new TerminalTab(count, tabTitle, config, terminalPanel);
                         newTab.setConnected(true);
                         newTab.setOnClose(() -> closeTab(newTab));
                         addTabToUI(folderName, newTab);
                     }
-                    // 强制派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话
+                    // 派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话
                     EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
-                    EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
-                    if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
-                        mainWindow.getToolWindowManager().showRight("SystemInfo");
+                    if (connection.getNativeHandle() instanceof SshService sshSvc) {
+                        EventBusManager.post(new SessionSwitchedEvent(sshSvc, config.getHost()));
+                        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                            mainWindow.getToolWindowManager().showRight("SystemInfo");
+                        }
                     }
                 } catch (Exception e) {
-                    log.error("Failed to create terminal panel after SSH connect", e);
-                    // 移除占位符
-                    int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
-                    if (index >= 0) {
-                        terminalTabbedPane.removeTabAt(index);
-                    }
-                    model.decrementSessionCount(config.getName());
-                    NotificationItem item = new NotificationItem(
-                            I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                            I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + e.getMessage(),
-                            LocalDateTime.now().toString(),
-                            null, null,
-                            NotificationItem.NotificationType.ERROR
-                    );
-                    EventBusManager.post(new NewNotificationEvent(item));
+                    handleConnectFailure(placeholderTab, config, e);
                 }
             });
-        }, SwingUtilities::invokeLater).exceptionally(ex -> {
-            SwingUtilities.invokeLater(() -> {
-                int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
-                if (index >= 0) {
-                    terminalTabbedPane.removeTabAt(index);
-                }
-                model.decrementSessionCount(config.getName());
-                NotificationItem item = new NotificationItem(
-                        I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + ex.getMessage(),
-                        LocalDateTime.now().toString(),
-                        null, null,
-                        NotificationItem.NotificationType.ERROR
-                );
-                EventBusManager.post(new NewNotificationEvent(item));
-            });
+        }, AppExecutors.io()).exceptionally(ex -> {
+            SwingUtilities.invokeLater(() -> handleConnectFailure(placeholderTab, config, ex));
             return null;
         });
+    }
+
+    private void handleConnectFailure(TerminalTab placeholderTab, SessionConfig config, Throwable ex) {
+        log.error("Failed to connect terminal session for {}", config != null ? config.getName() : "unknown", ex);
+        int index = terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
+        if (index >= 0) {
+            terminalTabbedPane.removeTabAt(index);
+        }
+        if (config != null) {
+            model.decrementSessionCount(config.getName());
+        }
+        String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Unknown error");
+        NotificationItem item = new NotificationItem(
+                I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
+                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + errorMsg,
+                LocalDateTime.now().toString(),
+                null, null,
+                NotificationItem.NotificationType.ERROR
+        );
+        EventBusManager.post(new NewNotificationEvent(item));
     }
 
     /**
@@ -456,33 +412,20 @@ public class TerminalSessionManager {
             return;
         }
         tab.setConnected(false);
-        int cols = terminalPanel.getTerminalColumns();
-        int rows = terminalPanel.getTerminalRows();
 
         // 关键步骤1：先优雅停止旧终端会话并关闭旧管道流，让旧 EmulatorTask 安全退出
         terminalPanel.prepareForReconnect();
 
-        // 在后台异步重新建立 SSH 连接
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                SshService sshService = new SshService();
-                boolean connected = sshService.connect(config);
-                if (!connected) {
-                    throw new RuntimeException("SSH connect failed");
-                }
-                SshTtyConnector connector = new SshTtyConnector(config, sshService, cols, rows);
-                return new SshConnectionResult(sshService, connector);
-            } catch (Exception e) {
-                log.error("SSH in-place reconnect failed for {}", config.getHost(), e);
-                throw new RuntimeException(e);
-            }
-        }, AppExecutors.io()).thenAccept(result -> {
+        // 通过连接管理器统一重新发起连接
+        connectionManager.connect(config).thenAccept(connection -> {
             SwingUtilities.invokeLater(() -> {
                 try {
-                    terminalPanel.reconnect(result.sshService, result.connector);
+                    terminalPanel.reconnect(connection);
                     tab.setConnected(true);
-                    EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, result.sshService));
-                    EventBusManager.post(new SessionSwitchedEvent(result.sshService, config.getHost()));
+                    if (connection.getNativeHandle() instanceof SshService sshService) {
+                        EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, sshService));
+                        EventBusManager.post(new SessionSwitchedEvent(sshService, config.getHost()));
+                    }
                 } catch (Exception e) {
                     log.error("Failed to apply reconnected session to tab", e);
                 }
@@ -490,9 +433,10 @@ public class TerminalSessionManager {
         }).exceptionally(ex -> {
             SwingUtilities.invokeLater(() -> {
                 tab.setConnected(false);
+                String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Reconnect failed");
                 NotificationItem item = new NotificationItem(
                         I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + ex.getMessage(),
+                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + errorMsg,
                         LocalDateTime.now().toString(),
                         null, null,
                         NotificationItem.NotificationType.ERROR
@@ -590,18 +534,5 @@ public class TerminalSessionManager {
         }
         EventBusManager.post(new TerminalTabSwitchedEvent(null));
         EventBusManager.post(new SessionSwitchedEvent(null, null));
-    }
-
-    /**
-     * SSH 连接结果内部类
-     */
-    private static class SshConnectionResult {
-        final SshService sshService;
-        final SshTtyConnector connector;
-
-        SshConnectionResult(SshService sshService, SshTtyConnector connector) {
-            this.sshService = sshService;
-            this.connector = connector;
-        }
     }
 }

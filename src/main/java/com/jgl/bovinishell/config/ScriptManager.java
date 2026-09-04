@@ -1,67 +1,50 @@
 package com.jgl.bovinishell.config;
 
-import com.google.gson.reflect.TypeToken;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.ScriptItem;
+import com.jgl.bovinishell.repository.ScriptRepository;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
- * Shell 脚本与指令片段管理器 (ScriptManager)。
+ * Shell 脚本与指令片段管理器 (兼容门面)。
  * <p>
- * 负责用户自定义 Shell 脚本的持久化存储、分类管理及增删改查。
+ * @deprecated 建议通过依赖注入直接使用 {@link ScriptRepository}，保留静态方法以确保历史代码向下兼容。
  */
+@Deprecated
 public class ScriptManager {
     public static final String DEFAULT_CATEGORY = AppConstants.DEFAULT_SCRIPT_CATEGORY;
-    private static final String SCRIPTS_FILE_NAME = "scripts.json";
+
+    private static ScriptRepository getRepository() {
+        return AppContext.getService(ScriptRepository.class);
+    }
 
     /**
-     * 加载所有已保存的脚本条目。若本地无配置，则自动初始化常用默认脚本。
+     * 加载所有已保存的脚本条目。
      *
      * @return 脚本列表
      */
     public static List<ScriptItem> loadScripts() {
-        List<ScriptItem> list = LocalDataManager.loadData(
-                SCRIPTS_FILE_NAME,
-                null,
-                new TypeToken<List<ScriptItem>>() {
-                },
-                ArrayList::new
-        );
-
-        if (list == null || list.isEmpty()) {
-            list = createDefaultScripts();
-            saveScripts(list);
-        }
-        return list;
+        return getRepository().findAll();
     }
 
     /**
-     * 将脚本列表持久化保存至本地 JSON。
+     * 将脚本列表持久化保存。
      *
      * @param scripts 脚本列表
      */
     public static void saveScripts(List<ScriptItem> scripts) {
-        LocalDataManager.saveData(SCRIPTS_FILE_NAME, scripts != null ? scripts : new ArrayList<>());
+        getRepository().saveAll(scripts);
     }
 
     /**
-     * 获取所有现存的分类名称列表（"默认分类" 始终排在首位）。
+     * 获取所有现存的分类名称列表。
      *
      * @return 分类名称列表
      */
     public static List<String> getCategories() {
-        List<ScriptItem> scripts = loadScripts();
-        Set<String> categorySet = new LinkedHashSet<>();
-        categorySet.add(DEFAULT_CATEGORY);
-        for (ScriptItem item : scripts) {
-            if (item.getCategory() != null && !item.getCategory().trim().isEmpty()) {
-                categorySet.add(item.getCategory().trim());
-            }
-        }
-        return new ArrayList<>(categorySet);
+        return getRepository().getCategories();
     }
 
     /**
@@ -89,7 +72,7 @@ public class ScriptManager {
      */
     public static void saveOrUpdateScript(ScriptItem item) {
         if (item == null) return;
-        List<ScriptItem> list = loadScripts();
+        List<ScriptItem> list = new ArrayList<>(loadScripts());
         boolean found = false;
         long now = System.currentTimeMillis();
         item.setUpdateTimeMillis(now);
@@ -113,22 +96,8 @@ public class ScriptManager {
      */
     public static void deleteScript(String id) {
         if (id == null) return;
-        List<ScriptItem> list = loadScripts();
+        List<ScriptItem> list = new ArrayList<>(loadScripts());
         list.removeIf(item -> id.equals(item.getId()));
         saveScripts(list);
-    }
-
-    /**
-     * 创建开箱即用的默认实用脚本条目。
-     */
-    private static List<ScriptItem> createDefaultScripts() {
-        List<ScriptItem> defaults = new ArrayList<>();
-        defaults.add(new ScriptItem("Clear 1", DEFAULT_CATEGORY, "clear\n"));
-        defaults.add(new ScriptItem("Clear 2", DEFAULT_CATEGORY, "printf \"\\033c\"\n"));
-        defaults.add(new ScriptItem("Reset", DEFAULT_CATEGORY, "reset\n"));
-        defaults.add(new ScriptItem("System Info", "Ops", "uname -a\nuptime\n"));
-        defaults.add(new ScriptItem("Disk Space", "Ops", "df -h\n"));
-        defaults.add(new ScriptItem("Memory Usage", "Ops", "free -m\n"));
-        return defaults;
     }
 }

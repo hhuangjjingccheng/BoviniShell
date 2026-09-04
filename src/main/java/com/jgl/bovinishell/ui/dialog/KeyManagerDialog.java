@@ -6,7 +6,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.google.gson.reflect.TypeToken;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.KeyConfig;
-import com.jgl.bovinishell.config.LocalDataManager;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
@@ -67,6 +68,8 @@ public class KeyManagerDialog extends JDialog {
     private List<KeyConfig> keyList = new ArrayList<>();
     private List<KeyConfig> currentDisplayList = new ArrayList<>();
 
+    private final KeyRepository keyRepository;
+
     /**
      * @wbp.parser.constructor
      * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
@@ -76,7 +79,12 @@ public class KeyManagerDialog extends JDialog {
     }
 
     public KeyManagerDialog(Window owner) {
+        this(owner, AppContext.getService(KeyRepository.class));
+    }
+
+    public KeyManagerDialog(Window owner, KeyRepository keyRepository) {
         super(owner, I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE), ModalityType.APPLICATION_MODAL);
+        this.keyRepository = keyRepository != null ? keyRepository : AppContext.getService(KeyRepository.class);
         initComponents();
         if (!Beans.isDesignTime()) {
             initData();
@@ -356,13 +364,7 @@ public class KeyManagerDialog extends JDialog {
     }
 
     private void loadKeys() {
-        keyList = LocalDataManager.loadData(
-                KEYS_FILE,
-                KEYS_TEMPLATE,
-                new TypeToken<List<KeyConfig>>() {
-                },
-                ArrayList::new
-        );
+        keyList = new ArrayList<>(keyRepository.findAll());
         refreshTable(keyList);
     }
 
@@ -410,7 +412,7 @@ public class KeyManagerDialog extends JDialog {
                 k.setName(name.trim());
                 k.setPath(f.getAbsolutePath());
                 keyList.add(k);
-                LocalDataManager.saveData(KEYS_FILE, keyList);
+                keyRepository.saveAll(keyList);
                 refreshTable(keyList);
             }
         }
@@ -432,7 +434,7 @@ public class KeyManagerDialog extends JDialog {
                 k.setName(name.trim());
                 k.setPath(privFile.getAbsolutePath());
                 keyList.add(k);
-                LocalDataManager.saveData(KEYS_FILE, keyList);
+                keyRepository.saveAll(keyList);
                 refreshTable(keyList);
                 JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS) + "\n" + privFile.getAbsolutePath(), I18nUtils.getString(I18nKeys.COMMON_INFO), JOptionPane.INFORMATION_MESSAGE);
             }
@@ -457,7 +459,7 @@ public class KeyManagerDialog extends JDialog {
         int opt = JOptionPane.showConfirmDialog(this, I18nUtils.getString(I18nKeys.KEYMANAGER_CONFIRM_REMOVE, k.getName()), I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE), JOptionPane.YES_NO_OPTION);
         if (opt == JOptionPane.YES_OPTION) {
             keyList.remove(k);
-            LocalDataManager.saveData(KEYS_FILE, keyList);
+            keyRepository.saveAll(keyList);
             filterTable();
         }
     }

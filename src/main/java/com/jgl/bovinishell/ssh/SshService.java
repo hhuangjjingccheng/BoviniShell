@@ -117,6 +117,13 @@ public class SshService {
     }
 
     /**
+     * 判断当前会话是否处于连接打开状态。
+     */
+    public boolean isConnected() {
+        return session != null && session.isOpen();
+    }
+
+    /**
      * 利用当前的 SSH 会话创建一个绑定的 SFTP 客户端，用于文件传输和文件树浏览。
      */
     public SftpClient createSftpClient() throws IOException {

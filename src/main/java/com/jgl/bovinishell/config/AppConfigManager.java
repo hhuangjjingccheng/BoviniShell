@@ -1,20 +1,25 @@
 package com.jgl.bovinishell.config;
 
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
+
 /**
- * 应用配置管理器，负责加载和保存应用程序的配置状态。
+ * 应用配置管理器（兼容门面）。
+ * <p>
+ * @deprecated 建议通过依赖注入直接使用 {@link ConfigRepository}，保留静态方法以确保历史代码向下兼容。
  */
+@Deprecated
 public class AppConfigManager {
+
+    private static ConfigRepository getRepository() {
+        return AppContext.getService(ConfigRepository.class);
+    }
 
     /**
      * 加载应用配置
      */
     public static AppConfig loadConfig() {
-        return LocalDataManager.loadData(
-                "app_config.json",
-                "/json/default_app_config.json",
-                AppConfig.class,
-                AppConfig::new
-        );
+        return getRepository().loadConfig();
     }
 
     /**
@@ -23,6 +28,6 @@ public class AppConfigManager {
      * @param config 需要保存的应用配置对象
      */
     public static void saveConfig(AppConfig config) {
-        LocalDataManager.saveData("app_config.json", config);
+        getRepository().saveConfig(config);
     }
 }

@@ -19,6 +19,7 @@ import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -59,6 +60,7 @@ public class SwingTerminalPanel extends JPanel {
     private final SessionConfig config;
     private SshService sshService;
     private TtyConnector ttyConnector;
+    private TerminalConnection terminalConnection;
     private boolean isDarkTheme;
 
     /**
@@ -66,6 +68,19 @@ public class SwingTerminalPanel extends JPanel {
      */
     public SwingTerminalPanel() throws IOException {
         this(null, null, null);
+    }
+
+    /**
+     * 基于统一 TerminalConnection 构建终端面板
+     *
+     * @param config     会话配置
+     * @param connection 统一终端连接对象
+     */
+    public SwingTerminalPanel(SessionConfig config, TerminalConnection connection) throws IOException {
+        this(config,
+                connection != null && connection.getNativeHandle() instanceof SshService ? (SshService) connection.getNativeHandle() : null,
+                connection != null ? connection.getTtyConnector() : null);
+        this.terminalConnection = connection;
     }
 
     /**
@@ -303,6 +318,13 @@ public class SwingTerminalPanel extends JPanel {
      * 关闭终端并释放资源
      */
     public void close() {
+        if (terminalConnection != null) {
+            try {
+                terminalConnection.disconnect();
+            } catch (Exception e) {
+                log.warn("Error disconnecting terminalConnection", e);
+            }
+        }
         if (ttyConnector != null) {
             try {
                 ttyConnector.close();
@@ -337,10 +359,23 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
+     * 获取统一终端连接
+     */
+    public TerminalConnection getTerminalConnection() {
+        return terminalConnection;
+    }
+
+    /**
      * 获取 SSH 服务
      */
     public SshService getSshService() {
-        return sshService;
+        if (sshService != null) {
+            return sshService;
+        }
+        if (terminalConnection != null && terminalConnection.getNativeHandle() instanceof SshService) {
+            return (SshService) terminalConnection.getNativeHandle();
+        }
+        return null;
     }
 
     /**
@@ -368,6 +403,9 @@ public class SwingTerminalPanel extends JPanel {
      * @return true 若处于已连接状态，否则 false
      */
     public boolean isConnected() {
+        if (terminalConnection != null) {
+            return terminalConnection.isConnected();
+        }
         if (ttyConnector instanceof SshTtyConnector sshTty) {
             return sshTty.isConnected();
         }
@@ -402,6 +440,26 @@ public class SwingTerminalPanel extends JPanel {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    /**
+     * 原地重新连接统一终端连接
+     *
+     * @param newConnection 新建立的终端连接策略实例
+     */
+    public void reconnect(TerminalConnection newConnection) {
+        if (this.terminalConnection != null && this.terminalConnection != newConnection) {
+            try {
+                this.terminalConnection.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
+        this.terminalConnection = newConnection;
+        SshService newSsh = (newConnection != null && newConnection.getNativeHandle() instanceof SshService)
+                ? (SshService) newConnection.getNativeHandle()
+                : null;
+        TtyConnector newConnector = newConnection != null ? newConnection.getTtyConnector() : null;
+        reconnect(newSsh, newConnector);
     }
 
     /**
