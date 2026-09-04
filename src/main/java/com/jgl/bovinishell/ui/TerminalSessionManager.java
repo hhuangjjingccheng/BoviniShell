@@ -102,13 +102,10 @@ public class TerminalSessionManager {
                         newTab.setOnClose(() -> closeTab(newTab));
                         addTabToUI(folderName, newTab);
                     }
-                    // 派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话
+                    // 派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话（不再默认强行自动弹出右侧同步状态卡片）
                     EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
                     if (connection.getNativeHandle() instanceof SshService sshSvc) {
                         EventBusManager.post(new SessionSwitchedEvent(sshSvc, config.getHost()));
-                        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
-                            mainWindow.getToolWindowManager().showRight("SystemInfo");
-                        }
                     }
                 } catch (Exception e) {
                     handleConnectFailure(placeholderTab, config, e);
