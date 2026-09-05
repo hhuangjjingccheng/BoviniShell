@@ -49,6 +49,7 @@ public class TiledTerminalPanel extends JPanel {
         setLayout(new BorderLayout());
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        setMinimumSize(new Dimension(0, 0));
     }
 
     public void setCallbacks(Consumer<TerminalTab> onSelect, Consumer<TerminalTab> onClose) {
@@ -90,6 +91,8 @@ public class TiledTerminalPanel extends JPanel {
         split.setDividerSize(4);
         split.setContinuousLayout(true);
         split.setResizeWeight(weight);
+        // 内部网格分屏面板显式声明弹性最小尺寸，防止各层级尺寸向上累加锁死外层窗口分割条
+        split.setMinimumSize(new Dimension(0, 0));
         split.putClientProperty("JSplitPane.style", "plain");
         split.putClientProperty("JSplitPane.gripDotCount", 0);
         split.putClientProperty("SplitPane.style", "plain");

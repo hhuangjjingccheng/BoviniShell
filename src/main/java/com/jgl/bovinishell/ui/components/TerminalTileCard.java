@@ -63,6 +63,8 @@ public class TerminalTileCard extends RoundedCardPanel {
         this.onReconnectListener = onReconnectListener;
 
         setOpaque(false);
+        // 显式允许卡片在多平铺分屏中弹性压缩，避免嵌套累加阻碍父级分屏拖拽
+        setMinimumSize(new Dimension(0, 0));
         // 底部预留 5px 内边距，使中心终端组件不遮挡卡片底部的 10px 圆角弧线与微高光，彻底实现左下角与右下角圆润
         setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
 

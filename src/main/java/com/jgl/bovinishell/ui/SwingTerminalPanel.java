@@ -138,8 +138,8 @@ public class SwingTerminalPanel extends JPanel {
 
         // 应用主题
         applyTheme();
-        // 设置最小尺寸防止布局异常
-        setMinimumSize(new Dimension(400, 300));
+        // 允许终端视口在平铺或分屏模式下弹性伸缩，避免固定死锁
+        setMinimumSize(new Dimension(0, 0));
         setPreferredSize(new Dimension(800, 600));
     }
 

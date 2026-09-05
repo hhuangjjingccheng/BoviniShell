@@ -204,8 +204,10 @@ public class TerminalAreaController {
         this.tiledBottomBarCard = new RoundedCardPanel(new BorderLayout());
         this.tiledBottomBarCard.setArc(10);
         this.tiledBottomBarCard.setOpaque(false);
+        this.tiledBottomBarCard.setMinimumSize(new Dimension(0, 0));
         this.tiledViewContainer = new JPanel(new BorderLayout(0, 4));
         this.tiledViewContainer.setOpaque(false);
+        this.tiledViewContainer.setMinimumSize(new Dimension(0, 0));
         this.tiledViewContainer.add(this.tiledTerminalPanel, BorderLayout.CENTER);
         this.tiledViewContainer.add(this.tiledBottomBarCard, BorderLayout.SOUTH);
         this.sessionManager = new TerminalSessionManager(model, terminalTabbedPane, mainWindow);
@@ -411,11 +413,14 @@ public class TerminalAreaController {
         terminalBottomBar.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
 
         // 中心卡片区域布局 (欢迎页 vs 单会话整卡片 vs 平铺多独立卡片容器)
+        centerCardPanel.setMinimumSize(new Dimension(0, 0));
         centerCardPanel.add(welcomeView, "welcome");
         centerCardPanel.add(terminalAreaView, "terminal");
         centerCardPanel.add(tiledViewContainer, "tiled");
+        terminalAreaView.setMinimumSize(new Dimension(0, 0));
         // 根面板布局
         rootPanel.setLayout(new BorderLayout());
+        rootPanel.setMinimumSize(new Dimension(0, 0));
         rootPanel.add(centerCardPanel, BorderLayout.CENTER);
     }
 

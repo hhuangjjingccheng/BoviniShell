@@ -151,10 +151,13 @@ public class MainWindow extends JFrame {
 
         leftAnchor = new JPanel(new BorderLayout());
         leftAnchor.setOpaque(false);
+        leftAnchor.setMinimumSize(new Dimension(0, 0));
         rightAnchor = new JPanel(new BorderLayout());
         rightAnchor.setOpaque(false);
+        rightAnchor.setMinimumSize(new Dimension(0, 0));
         bottomAnchor = new JPanel(new BorderLayout());
         bottomAnchor.setOpaque(false);
+        bottomAnchor.setMinimumSize(new Dimension(0, 80));
 
         // 3-way split pane
         mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftAnchor, terminalAreaController.getRootPanel());
@@ -163,6 +166,7 @@ public class MainWindow extends JFrame {
         mainSplit.setResizeWeight(0.0);
         mainSplit.setDividerLocation(AppConstants.DEFAULT_LEFT_PANEL_WIDTH);
         mainSplit.setOpaque(false);
+        mainSplit.setMinimumSize(new Dimension(0, 0));
         mainSplit.putClientProperty("JSplitPane.style", "plain");
         mainSplit.putClientProperty("JSplitPane.gripDotCount", 0);
         mainSplit.putClientProperty("SplitPane.style", "plain");
@@ -173,6 +177,8 @@ public class MainWindow extends JFrame {
         horizSplit.setResizeWeight(1.0);
         horizSplit.setDividerLocation(0.85);
         horizSplit.setOpaque(false);
+        // 顶部工作区设置 80px 防护下限，确保分割条向上拖拽不受子网格级联累加限制，底栏可自由大范围拉伸
+        horizSplit.setMinimumSize(new Dimension(0, 80));
         horizSplit.putClientProperty("JSplitPane.style", "plain");
         horizSplit.putClientProperty("JSplitPane.gripDotCount", 0);
         horizSplit.putClientProperty("SplitPane.style", "plain");

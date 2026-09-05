@@ -856,4 +856,78 @@ class TiledTerminalLayoutTest {
         // 清理释放
         tiledPanel.clearCards();
     }
+
+    @Test
+    @DisplayName("验证 4 终端平铺模式下打开命令编辑器，分割条具备弹性伸缩空间，绝不发生锁死或向下塌陷")
+    void testFourTiledTerminalsWithCommandEditorDividerNotDeadlocked() throws Exception {
+        // 1. 创建 4 个包含真实 SwingTerminalPanel 的 TerminalTab
+        List<TerminalTab> tabs = new ArrayList<>();
+        for (int i = 1; i <= 4; i++) {
+            SessionConfig cfg = new SessionConfig();
+            cfg.setHost("192.168.20.230");
+            SwingTerminalPanel stp = new SwingTerminalPanel(cfg, null);
+            TerminalTab tab = new TerminalTab(i, "192.168.20.230", cfg, stp);
+            tabs.add(tab);
+        }
+
+        // 2. 构造 TiledTerminalPanel 并排版为 2x2 网格
+        TiledTerminalPanel tiledPanel = new TiledTerminalPanel();
+        tiledPanel.arrangeTabs(tabs, tabs.get(0));
+        assertEquals(4, tiledPanel.getTileCards().size());
+
+        // 3. 构建模拟 MainWindow 的分屏层级结构
+        JPanel leftAnchor = new JPanel();
+        leftAnchor.setMinimumSize(new Dimension(0, 0));
+        JPanel rightAnchor = new JPanel();
+        rightAnchor.setMinimumSize(new Dimension(0, 0));
+        JPanel bottomAnchor = new JPanel(new BorderLayout());
+        CommandEditorPanel cmdEditor = new CommandEditorPanel(null);
+        bottomAnchor.add(cmdEditor, BorderLayout.CENTER);
+
+        JPanel tiledBottomBarCard = new JPanel();
+        tiledBottomBarCard.setPreferredSize(new Dimension(100, 38));
+        tiledBottomBarCard.setMinimumSize(new Dimension(0, 0));
+        JPanel tiledViewContainer = new JPanel(new BorderLayout(0, 4));
+        tiledViewContainer.setMinimumSize(new Dimension(0, 0));
+        tiledViewContainer.add(tiledPanel, BorderLayout.CENTER);
+        tiledViewContainer.add(tiledBottomBarCard, BorderLayout.SOUTH);
+
+        JSplitPane mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftAnchor, tiledViewContainer);
+        mainSplit.setDividerSize(4);
+        mainSplit.setMinimumSize(new Dimension(0, 0));
+
+        JSplitPane horizSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainSplit, rightAnchor);
+        horizSplit.setDividerSize(4);
+        horizSplit.setMinimumSize(new Dimension(0, 80));
+
+        JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, horizSplit, bottomAnchor);
+        verticalSplit.setDividerSize(4);
+        verticalSplit.setSize(1000, 800);
+        verticalSplit.doLayout();
+
+        // 4. 核心断言：最小分割条位置必须解除 681px 的死锁限制，恢复到合理的下限（<= 100px）
+        int minLoc = verticalSplit.getMinimumDividerLocation();
+        int maxLoc = verticalSplit.getMaximumDividerLocation();
+        assertTrue(minLoc <= 100, "4 终端平铺时，顶部工作区最小分割位置不得超过 100px，实测: " + minLoc);
+        assertTrue(maxLoc >= 600, "最大分割位置必须允许保留底部面板，实测: " + maxLoc);
+        assertTrue(maxLoc > minLoc, "必须具备充裕的双向可调节范围 (maxLoc > minLoc)");
+
+        // 5. 模拟打开底栏（默认预留 350px 给命令编辑器，目标分割位置为 450px）
+        int targetLoc = 800 - 350; // 450
+        verticalSplit.setDividerLocation(targetLoc);
+        assertEquals(450, verticalSplit.getDividerLocation(), "初始设置 450px 必须生效");
+
+        // 6. 验证分割条位置处于安全区间，点击或微调时绝不会被底层 UI 强行钳位下跳至 681px
+        int safeClampedLoc = Math.max(minLoc, Math.min(maxLoc, targetLoc));
+        assertEquals(450, safeClampedLoc, "在安全区间内点击分割条绝不得发生位置突变下跳");
+
+        // 7. 验证可以继续向上拉伸扩展命令编辑器（例如拉伸到 250px 位置）
+        int expandedLoc = 250;
+        assertTrue(expandedLoc >= minLoc, "向上拉伸到 250px 绝不受死锁限制");
+        verticalSplit.setDividerLocation(expandedLoc);
+        assertEquals(250, verticalSplit.getDividerLocation(), "命令编辑器成功向上拉伸扩展");
+
+        // 清理
+        tiledPanel.clearCards();
+    }
 }
