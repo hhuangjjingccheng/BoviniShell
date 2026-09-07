@@ -48,10 +48,20 @@ public interface SftpService {
     /**
      * 异步批量上传本地文件或文件夹到远程目录
      */
+    CompletableFuture<Void> uploadFiles(List<File> localFiles, String remoteDir);
+
+    /**
+     * 异步批量上传本地文件或文件夹到远程目录（带旧版 ProgressTask 兼容）
+     */
     CompletableFuture<Void> uploadFiles(List<File> localFiles, String remoteDir, ProgressTask parentTask);
 
     /**
      * 异步批量下载远程文件或文件夹到本地目录
+     */
+    CompletableFuture<Void> downloadFiles(List<SftpFileItem> remoteFiles, String remoteBaseDir, File localBaseDir);
+
+    /**
+     * 异步批量下载远程文件或文件夹到本地目录（带旧版 ProgressTask 兼容）
      */
     CompletableFuture<Void> downloadFiles(List<SftpFileItem> remoteFiles, String remoteBaseDir, File localBaseDir, ProgressTask parentTask);
 

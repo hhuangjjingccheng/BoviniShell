@@ -1,0 +1,290 @@
+package com.jgl.bovinishell.ui.transfer;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
+import java.awt.*;
+import java.awt.event.KeyEvent;
+import java.io.File;
+import java.util.List;
+
+/**
+ * 文件夹传输内容详情对话框 (FolderTransferDetailDialog)
+ * <p>
+ * 专门用于查看上传或下载的文件夹内包含的具体子文件夹与文件清单、层级路径、文件大小与传输结果。
+ * 遵循 IntelliJ IDEA New UI 现代对话框质感规范。
+ */
+public class FolderTransferDetailDialog extends JDialog {
+    private static final int DIALOG_WIDTH = 680;
+    private static final int DIALOG_HEIGHT = 460;
+
+    private final TransferTask task;
+    private JTextField searchField;
+    private JTable contentTable;
+    private DefaultTableModel tableModel;
+    private TableRowSorter<DefaultTableModel> sorter;
+    private JLabel summaryCountLabel;
+
+    public static void showDialog(Window owner, TransferTask task) {
+        FolderTransferDetailDialog dialog = new FolderTransferDetailDialog(owner, task);
+        dialog.setVisible(true);
+    }
+
+    public FolderTransferDetailDialog(Window owner, TransferTask task) {
+        super(owner, "文件夹传输详情 - " + task.getFileName(), ModalityType.MODELESS);
+        this.task = task;
+        task.ensureSubItemsDiscovered();
+        initComponents();
+        loadData();
+    }
+
+    private void initComponents() {
+        setSize(DIALOG_WIDTH, DIALOG_HEIGHT);
+        setMinimumSize(new Dimension(520, 360));
+        setLocationRelativeTo(getOwner());
+        getContentPane().setLayout(new BorderLayout());
+
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+
+        if (MacWindowUtils.isMac()) {
+            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
+            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+        }
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
+
+        // 1. 顶部 Header 区域
+        JPanel topPanel = new JPanel(new BorderLayout(8, 6));
+        topPanel.setOpaque(false);
+        int topPad = MacWindowUtils.isMac() ? 32 : 12;
+        topPanel.setBorder(new EmptyBorder(topPad, 16, 10, 16));
+
+        JPanel headerInfoBox = new JPanel(new BorderLayout(6, 4));
+        headerInfoBox.setOpaque(false);
+
+        JLabel titleLabel = new JLabel(task.getFileName());
+        titleLabel.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM, ThemeUtils.getInfoColor()));
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 14f));
+        titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+
+        summaryCountLabel = new JLabel("加载中...");
+        summaryCountLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        summaryCountLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+
+        headerInfoBox.add(titleLabel, BorderLayout.WEST);
+        headerInfoBox.add(summaryCountLabel, BorderLayout.EAST);
+
+        JLabel pathHintLabel = new JLabel((task.getType() == TransferTask.Type.UPLOAD ? "本地源路径: " : "保存路径: ")
+                + task.getLocalPath() + "  →  远程目标: " + task.getRemotePath());
+        pathHintLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        pathHintLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        headerInfoBox.add(pathHintLabel, BorderLayout.SOUTH);
+
+        topPanel.add(headerInfoBox, BorderLayout.NORTH);
+
+        // 搜索过滤栏
+        JPanel searchBar = new JPanel(new BorderLayout());
+        searchBar.setOpaque(false);
+        searchField = new JTextField();
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "搜索子文件夹或文件名称...");
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) { filter(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { filter(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { filter(); }
+        });
+        searchBar.add(searchField, BorderLayout.CENTER);
+        topPanel.add(searchBar, BorderLayout.SOUTH);
+
+        getContentPane().add(topPanel, BorderLayout.NORTH);
+
+        // 2. 中间表格
+        String[] columnNames = {"文件/目录名称", "相对路径", "类型", "大小", "状态"};
+        tableModel = new DefaultTableModel(columnNames, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        contentTable = new JTable(tableModel);
+        contentTable.setRowHeight(28);
+        contentTable.setShowHorizontalLines(true);
+        contentTable.setShowVerticalLines(false);
+        contentTable.setGridColor(ThemeUtils.getHeaderSeparatorColor());
+        contentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        contentTable.getTableHeader().setReorderingAllowed(false);
+        contentTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+
+        sorter = new TableRowSorter<>(tableModel);
+        contentTable.setRowSorter(sorter);
+
+        // 自定义单元格渲染器
+        contentTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setBorder(new EmptyBorder(0, 8, 0, 8));
+                int modelRow = table.convertRowIndexToModel(row);
+                String type = (String) tableModel.getValueAt(modelRow, 2);
+                if ("目录".equals(type)) {
+                    setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY, ThemeUtils.getInfoColor()));
+                } else {
+                    setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY, UIManager.getColor("Label.disabledForeground")));
+                }
+                return this;
+            }
+        });
+
+        DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
+        rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
+        rightRenderer.setBorder(new EmptyBorder(0, 4, 0, 8));
+        contentTable.getColumnModel().getColumn(3).setCellRenderer(rightRenderer);
+
+        contentTable.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setBorder(new EmptyBorder(0, 6, 0, 8));
+                String text = value != null ? value.toString() : "";
+                if (text.contains("已完成")) {
+                    setForeground(ThemeUtils.getSuccessColor());
+                } else if (text.contains("失败")) {
+                    setForeground(ThemeUtils.getDangerColor());
+                } else if (text.contains("传输中")) {
+                    setForeground(ThemeUtils.getInfoColor());
+                } else {
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                return this;
+            }
+        });
+
+        // 调整列宽
+        contentTable.getColumnModel().getColumn(0).setPreferredWidth(180);
+        contentTable.getColumnModel().getColumn(1).setPreferredWidth(220);
+        contentTable.getColumnModel().getColumn(2).setPreferredWidth(60);
+        contentTable.getColumnModel().getColumn(3).setPreferredWidth(80);
+        contentTable.getColumnModel().getColumn(4).setPreferredWidth(90);
+
+        JScrollPane scrollPane = new JScrollPane(contentTable);
+        scrollPane.setBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
+        getContentPane().add(scrollPane, BorderLayout.CENTER);
+
+        // 3. 底部操作栏
+        JPanel bottomPanel = new JPanel(new BorderLayout(8, 0));
+        bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(new EmptyBorder(10, 16, 12, 16));
+
+        JButton openLocalBtn = new JButton("在访达/资源管理器中打开");
+        openLocalBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        openLocalBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6;");
+        openLocalBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY));
+        openLocalBtn.setFocusable(false);
+        openLocalBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        openLocalBtn.addActionListener(e -> openLocalFolder());
+        bottomPanel.add(openLocalBtn, BorderLayout.WEST);
+
+        JButton closeBtn = new JButton("关闭");
+        closeBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6;");
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        closeBtn.addActionListener(e -> dispose());
+        bottomPanel.add(closeBtn, BorderLayout.EAST);
+
+        getContentPane().add(bottomPanel, BorderLayout.SOUTH);
+
+        // ESC 关闭
+        getRootPane().registerKeyboardAction(
+                e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+    }
+
+    private void loadData() {
+        tableModel.setRowCount(0);
+        List<TransferTask.TransferSubItem> items = task.getSubItems();
+        int dirCount = 0;
+        int fileCount = 0;
+        int completedCount = 0;
+
+        for (TransferTask.TransferSubItem item : items) {
+            String statusStr;
+            if (item.isCompleted() || task.getStatus() == TransferTask.Status.COMPLETED) {
+                statusStr = "✓ 已完成";
+                completedCount++;
+            } else if (item.isFailed()) {
+                statusStr = "✕ 失败";
+            } else if (task.getStatus() == TransferTask.Status.RUNNING) {
+                statusStr = "⏳ 传输中";
+            } else {
+                statusStr = "等待中";
+            }
+
+            if (item.isDirectory()) {
+                dirCount++;
+            } else {
+                fileCount++;
+            }
+
+            tableModel.addRow(new Object[]{
+                    item.getName(),
+                    item.getRelativePath(),
+                    item.isDirectory() ? "目录" : "文件",
+                    item.getFormattedSize(),
+                    statusStr
+            });
+        }
+
+        summaryCountLabel.setText("共 " + fileCount + " 个文件, " + dirCount + " 个子目录 (" + completedCount + " 项已完成)");
+    }
+
+    private void filter() {
+        String query = searchField.getText().trim();
+        if (query.isEmpty()) {
+            sorter.setRowFilter(null);
+        } else {
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(query)));
+        }
+    }
+
+    private void openLocalFolder() {
+        String path = task.getLocalPath();
+        if (path == null || path.isEmpty()) {
+            ToastUtils.showToast(this, "本地路径不存在");
+            return;
+        }
+        File f = new File(path);
+        if (!f.exists()) {
+            ToastUtils.showToast(this, "本地文件夹尚未创建: " + f.getName());
+            return;
+        }
+        try {
+            Desktop.getDesktop().open(f);
+        } catch (Exception e) {
+            ToastUtils.showToast(this, "打开本地文件夹失败: " + e.getMessage());
+        }
+    }
+}

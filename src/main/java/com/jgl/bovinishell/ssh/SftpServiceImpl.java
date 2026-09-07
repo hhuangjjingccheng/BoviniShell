@@ -3,6 +3,8 @@ package com.jgl.bovinishell.ssh;
 import com.google.inject.Inject;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.progress.ProgressTask;
+import com.jgl.bovinishell.core.transfer.TransferManager;
+import com.jgl.bovinishell.core.transfer.TransferTask;
 import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
@@ -78,7 +80,7 @@ public class SftpServiceImpl implements SftpService {
     public CompletableFuture<Void> delete(String path) {
         return CompletableFuture.runAsync(() -> {
             try (SftpClient client = createClient()) {
-                deleteRecursive(client, path);
+                deletePath(client, path);
             } catch (IOException e) {
                 log.error("Failed to delete: {}", path, e);
                 throw new RuntimeException(e);
@@ -86,17 +88,34 @@ public class SftpServiceImpl implements SftpService {
         }, executor);
     }
 
-    private void deleteRecursive(SftpClient client, String path) throws IOException {
-        Iterable<SftpClient.DirEntry> entries = client.readDir(path);
-        for (SftpClient.DirEntry entry : entries) {
-            String fullPath = path + "/" + entry.getFilename();
-            if (entry.getAttributes().isDirectory()) {
-                deleteRecursive(client, fullPath);
-            } else {
-                client.remove(fullPath);
+    private void deletePath(SftpClient client, String path) throws IOException {
+        SftpClient.Attributes attrs;
+        try {
+            attrs = client.lstat(path);
+        } catch (IOException e) {
+            try {
+                attrs = client.stat(path);
+            } catch (IOException ex) {
+                // If neither lstat nor stat succeeds, fallback to remove directly
+                client.remove(path);
+                return;
             }
         }
-        client.rmdir(path);
+
+        if (attrs != null && attrs.isDirectory()) {
+            Iterable<SftpClient.DirEntry> entries = client.readDir(path);
+            for (SftpClient.DirEntry entry : entries) {
+                String childName = entry.getFilename();
+                if (".".equals(childName) || "..".equals(childName)) {
+                    continue;
+                }
+                String childPath = path.endsWith("/") ? path + childName : path + "/" + childName;
+                deletePath(client, childPath);
+            }
+            client.rmdir(path);
+        } else {
+            client.remove(path);
+        }
     }
 
     @Override
@@ -131,8 +150,12 @@ public class SftpServiceImpl implements SftpService {
     private void chmodRecursive(SftpClient client, String path, int permissions, int targetFlag) throws IOException {
         Iterable<SftpClient.DirEntry> entries = client.readDir(path);
         for (SftpClient.DirEntry entry : entries) {
-            String fullPath = path + "/" + entry.getFilename();
-            if (entry.getAttributes().isDirectory()) {
+            String childName = entry.getFilename();
+            if (".".equals(childName) || "..".equals(childName)) {
+                continue;
+            }
+            String fullPath = path.endsWith("/") ? path + childName : path + "/" + childName;
+            if (entry.getAttributes() != null && entry.getAttributes().isDirectory()) {
                 if ((targetFlag & 2) != 0) { // directories
                     SftpClient.Attributes attrs = client.stat(fullPath);
                     attrs.setPermissions(permissions);
@@ -150,30 +173,87 @@ public class SftpServiceImpl implements SftpService {
     }
 
     @Override
+    public CompletableFuture<Void> uploadFiles(List<File> localFiles, String remoteDir) {
+        return uploadFiles(localFiles, remoteDir, null);
+    }
+
+    @Override
     public CompletableFuture<Void> uploadFiles(List<File> localFiles, String remoteDir, ProgressTask parentTask) {
-        return CompletableFuture.runAsync(() -> {
-            try (SftpClient client = createClient()) {
-                for (File localFile : localFiles) {
-                    if (parentTask != null && parentTask.isCancelled()) break;
-                    uploadFile(client, localFile, remoteDir, parentTask);
-                }
-            } catch (IOException e) {
-                log.error("Failed to upload files", e);
-                throw new RuntimeException(e);
+        CompletableFuture<Void> allFutures = CompletableFuture.runAsync(() -> {
+            for (File localFile : localFiles) {
+                if (parentTask != null && parentTask.isCancelled()) break;
+                long totalSize = localFile.isDirectory() ? calculateLocalDirectorySize(localFile) : localFile.length();
+                String targetRemotePath = remoteDir.endsWith("/") ? remoteDir + localFile.getName() : remoteDir + "/" + localFile.getName();
+
+                TransferTask task = new TransferTask(
+                        localFile.getName(),
+                        TransferTask.Type.UPLOAD,
+                        localFile.getAbsolutePath(),
+                        targetRemotePath,
+                        totalSize,
+                        localFile.isDirectory()
+                );
+
+                TransferManager.getInstance().submitTask(task, t -> {
+                    try (SftpClient client = createClient()) {
+                        uploadFileRecursive(client, localFile, remoteDir, t, parentTask, localFile.getAbsolutePath());
+                    } catch (IOException e) {
+                        log.error("SFTP 上传失败: {}", localFile.getName(), e);
+                        throw new RuntimeException(e);
+                    } finally {
+                        t.ensureSubItemsDiscovered();
+                    }
+                });
             }
-        }, executor);
+        }, AppExecutors.virtualExecutor());
+
+        return allFutures;
     }
 
     private static final int BUFFER_SIZE = 32 * 1024; // 32KB SFTP 优化吞吐块
 
-    private void uploadFile(SftpClient client, File localFile, String remoteDir, ProgressTask parentTask) throws IOException {
-        String remotePath = remoteDir + "/" + localFile.getName();
+    private void uploadFileRecursive(SftpClient client, File localFile, String remoteDir, TransferTask task, ProgressTask parentTask, String rootLocalPath) throws IOException {
+        if (task.isCancelRequested()) return;
+        String remotePath = remoteDir.endsWith("/") ? remoteDir + localFile.getName() : remoteDir + "/" + localFile.getName();
+
+        TransferTask.TransferSubItem currentSubItem = null;
+        if (!localFile.getAbsolutePath().equals(rootLocalPath)) {
+            String relPath = localFile.getAbsolutePath().substring(rootLocalPath.length());
+            if (relPath.startsWith(File.separator) || relPath.startsWith("/")) {
+                relPath = relPath.substring(1);
+            }
+            currentSubItem = new TransferTask.TransferSubItem(
+                    localFile.getName(),
+                    relPath,
+                    localFile.isDirectory(),
+                    localFile.isDirectory() ? 0 : localFile.length()
+            );
+            task.addSubItem(currentSubItem);
+        }
+
         if (localFile.isDirectory()) {
-            client.mkdir(remotePath);
+            try {
+                client.mkdir(remotePath);
+                if (currentSubItem != null) {
+                    currentSubItem.setCompleted(true);
+                }
+            } catch (IOException e) {
+                // 若远程目录已存在，静默忽略并继续上传子项
+                try {
+                    SftpClient.Attributes attrs = client.stat(remotePath);
+                    if (!attrs.isDirectory()) {
+                        if (currentSubItem != null) currentSubItem.setFailed(true);
+                        throw e;
+                    }
+                    if (currentSubItem != null) currentSubItem.setCompleted(true);
+                } catch (IOException ignored) {
+                }
+            }
             File[] children = localFile.listFiles();
             if (children != null) {
                 for (File child : children) {
-                    uploadFile(client, child, remotePath, parentTask);
+                    if (task.isCancelRequested()) break;
+                    uploadFileRecursive(client, child, remotePath, task, parentTask, rootLocalPath);
                 }
             }
         } else {
@@ -181,43 +261,114 @@ public class SftpServiceImpl implements SftpService {
                  OutputStream out = client.write(remotePath)) {
                 byte[] buffer = new byte[BUFFER_SIZE];
                 int read;
-                long total = 0;
-                long size = localFile.length();
                 while ((read = in.read(buffer)) > 0) {
+                    if (task.isCancelRequested()) break;
                     out.write(buffer, 0, read);
-                    total += read;
-                    if (parentTask != null && size > 0) {
-                        parentTask.setProgress((double) total / size);
-                        parentTask.setStatusMessage("Upload: " + localFile.getName() + " (" + total + "/" + size + ")");
+                    task.addTransferredBytes(read);
+                    if (currentSubItem != null) {
+                        currentSubItem.setTransferredBytes(currentSubItem.getTransferredBytes() + read);
                     }
+                    TransferManager.getInstance().reportTaskProgress(task);
+                    if (parentTask != null) {
+                        parentTask.setProgress(task.getProgress());
+                        parentTask.setStatusMessage("Upload: " + localFile.getName() + " (" + task.getPercent() + "%)");
+                    }
+                }
+                if (currentSubItem != null && !task.isCancelRequested()) {
+                    currentSubItem.setCompleted(true);
+                }
+            } catch (IOException e) {
+                if (currentSubItem != null) {
+                    currentSubItem.setFailed(true);
+                    currentSubItem.setErrorMessage(e.getMessage());
+                }
+                throw e;
+            }
+        }
+    }
+
+    private long calculateLocalDirectorySize(File dir) {
+        long size = 0;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isDirectory()) {
+                    size += calculateLocalDirectorySize(f);
+                } else {
+                    size += f.length();
                 }
             }
         }
+        return size;
+    }
+
+    @Override
+    public CompletableFuture<Void> downloadFiles(List<SftpFileItem> remoteFiles, String remoteBaseDir, File localBaseDir) {
+        return downloadFiles(remoteFiles, remoteBaseDir, localBaseDir, null);
     }
 
     @Override
     public CompletableFuture<Void> downloadFiles(List<SftpFileItem> remoteFiles, String remoteBaseDir, File localBaseDir, ProgressTask parentTask) {
         return CompletableFuture.runAsync(() -> {
-            try (SftpClient client = createClient()) {
-                for (SftpFileItem remoteFile : remoteFiles) {
-                    if (parentTask != null && parentTask.isCancelled()) break;
-                    downloadFile(client, remoteFile, remoteBaseDir, localBaseDir, parentTask);
-                }
-            } catch (IOException e) {
-                log.error("Failed to download files", e);
-                throw new RuntimeException(e);
+            for (SftpFileItem remoteFile : remoteFiles) {
+                if (parentTask != null && parentTask.isCancelled()) break;
+                String remotePath = remoteBaseDir.endsWith("/") ? remoteBaseDir + remoteFile.getFilename() : remoteBaseDir + "/" + remoteFile.getFilename();
+                File localFile = new File(localBaseDir, remoteFile.getFilename());
+
+                TransferTask task = new TransferTask(
+                        remoteFile.getFilename(),
+                        TransferTask.Type.DOWNLOAD,
+                        localFile.getAbsolutePath(),
+                        remotePath,
+                        remoteFile.getSize(),
+                        remoteFile.isDirectory()
+                );
+
+                TransferManager.getInstance().submitTask(task, t -> {
+                    try (SftpClient client = createClient()) {
+                        downloadFileRecursive(client, remotePath, localFile, remoteFile.isDirectory(), t, parentTask, remotePath);
+                    } catch (IOException e) {
+                        log.error("SFTP 下载失败: {}", remoteFile.getFilename(), e);
+                        throw new RuntimeException(e);
+                    } finally {
+                        t.ensureSubItemsDiscovered();
+                    }
+                });
             }
-        }, executor);
+        }, AppExecutors.virtualExecutor());
     }
 
-    private void downloadFile(SftpClient client, SftpFileItem remoteFile, String remoteBaseDir, File localBaseDir, ProgressTask parentTask) throws IOException {
-        String remotePath = remoteBaseDir + "/" + remoteFile.getFilename();
-        File localFile = new File(localBaseDir, remoteFile.getFilename());
-        if (remoteFile.isDirectory()) {
+    private void downloadFileRecursive(SftpClient client, String remotePath, File localFile, boolean isDirectory, TransferTask task, ProgressTask parentTask, String rootRemotePath) throws IOException {
+        if (task.isCancelRequested()) return;
+
+        TransferTask.TransferSubItem currentSubItem = null;
+        if (!remotePath.equals(rootRemotePath)) {
+            String relPath = remotePath.substring(rootRemotePath.length());
+            if (relPath.startsWith("/")) relPath = relPath.substring(1);
+            currentSubItem = new TransferTask.TransferSubItem(
+                    localFile.getName(),
+                    relPath,
+                    isDirectory,
+                    isDirectory ? 0 : localFile.length()
+            );
+            task.addSubItem(currentSubItem);
+        }
+
+        if (isDirectory) {
             localFile.mkdirs();
+            if (currentSubItem != null) currentSubItem.setCompleted(true);
             Iterable<SftpClient.DirEntry> entries = client.readDir(remotePath);
             for (SftpClient.DirEntry entry : entries) {
-                downloadFile(client, SftpFileItem.from(entry), remotePath, localFile, parentTask);
+                if (task.isCancelRequested()) break;
+                String childName = entry.getFilename();
+                // 关键防死循环修复：严格跳过当前目录 '.' 与父目录 '..'
+                if (".".equals(childName) || "..".equals(childName)) {
+                    continue;
+                }
+                String childRemotePath = remotePath.endsWith("/") ? remotePath + childName : remotePath + "/" + childName;
+                File childLocalFile = new File(localFile, childName);
+                boolean childIsDir = entry.getAttributes() != null && entry.getAttributes().isDirectory();
+                downloadFileRecursive(client, childRemotePath, childLocalFile, childIsDir, task, parentTask, rootRemotePath);
             }
         } else {
             localFile.getParentFile().mkdirs();
@@ -225,16 +376,28 @@ public class SftpServiceImpl implements SftpService {
                  OutputStream out = Files.newOutputStream(localFile.toPath())) {
                 byte[] buffer = new byte[BUFFER_SIZE];
                 int read;
-                long total = 0;
-                long size = remoteFile.getSize();
                 while ((read = in.read(buffer)) > 0) {
+                    if (task.isCancelRequested()) break;
                     out.write(buffer, 0, read);
-                    total += read;
-                    if (parentTask != null && size > 0) {
-                        parentTask.setProgress((double) total / size);
-                        parentTask.setStatusMessage("Download: " + remoteFile.getFilename() + " (" + total + "/" + size + ")");
+                    task.addTransferredBytes(read);
+                    if (currentSubItem != null) {
+                        currentSubItem.setTransferredBytes(currentSubItem.getTransferredBytes() + read);
+                    }
+                    TransferManager.getInstance().reportTaskProgress(task);
+                    if (parentTask != null) {
+                        parentTask.setProgress(task.getProgress());
+                        parentTask.setStatusMessage("Download: " + localFile.getName() + " (" + task.getPercent() + "%)");
                     }
                 }
+                if (currentSubItem != null && !task.isCancelRequested()) {
+                    currentSubItem.setCompleted(true);
+                }
+            } catch (IOException e) {
+                if (currentSubItem != null) {
+                    currentSubItem.setFailed(true);
+                    currentSubItem.setErrorMessage(e.getMessage());
+                }
+                throw e;
             }
         }
     }
@@ -278,14 +441,23 @@ public class SftpServiceImpl implements SftpService {
     }
 
     private long calculateSizeRecursive(SftpClient client, String path) throws IOException {
-        SftpClient.Attributes attrs = client.stat(path);
-        if (!attrs.isDirectory()) {
-            return attrs.getSize();
+        SftpClient.Attributes attrs;
+        try {
+            attrs = client.stat(path);
+        } catch (IOException e) {
+            return 0;
+        }
+        if (attrs == null || !attrs.isDirectory()) {
+            return attrs != null ? attrs.getSize() : 0;
         }
         long total = 0;
         Iterable<SftpClient.DirEntry> entries = client.readDir(path);
         for (SftpClient.DirEntry entry : entries) {
-            String fullPath = path + "/" + entry.getFilename();
+            String childName = entry.getFilename();
+            if (".".equals(childName) || "..".equals(childName)) {
+                continue;
+            }
+            String fullPath = path.endsWith("/") ? path + childName : path + "/" + childName;
             total += calculateSizeRecursive(client, fullPath);
         }
         return total;

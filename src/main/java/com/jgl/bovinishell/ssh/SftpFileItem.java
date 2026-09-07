@@ -2,13 +2,17 @@ package com.jgl.bovinishell.ssh;
 
 import org.apache.sshd.sftp.client.SftpClient;
 
+import java.io.Serializable;
+
 /**
  * SFTP 文件系统条目的数据模型 (DTO)。
  * <p>
  * 用于解耦底层 SftpClient 的原生数据结构，防止 UI 层和网络传输层强耦合。
  */
 
-public class SftpFileItem {
+public class SftpFileItem implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String filename;
     private String longFilename;
     private boolean directory;
@@ -17,7 +21,7 @@ public class SftpFileItem {
     private int permissions;
     private String owner;
     private String group;
-    private SftpClient.Attributes rawAttributes;
+    private transient SftpClient.Attributes rawAttributes;
 
     public SftpFileItem() {
     }

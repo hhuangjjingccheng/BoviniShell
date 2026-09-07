@@ -67,7 +67,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         JButton uploadBtn = createHeaderBtn(AppIcons.UPLOAD, I18nUtils.getString(I18nKeys.COMMON_UPLOAD));
         uploadBtn.addActionListener(e -> {
             if (currentWidget != null) {
-                currentWidget.upload();
+                currentWidget.showUploadMenu(uploadBtn);
             } else {
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
             }

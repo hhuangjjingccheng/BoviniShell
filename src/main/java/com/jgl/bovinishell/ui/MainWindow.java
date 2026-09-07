@@ -241,6 +241,14 @@ public class MainWindow extends JFrame {
         return topBarPanel;
     }
 
+    public FarRightBarPanel getFarRightBarPanel() {
+        return farRightBarPanel;
+    }
+
+    public JPanel getCenterWrapper() {
+        return centerWrapper;
+    }
+
     private void subscribeEvents() {
         EventBusManager.subscribe(OpenNewSessionDialogEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {

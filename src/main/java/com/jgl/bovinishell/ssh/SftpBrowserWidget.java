@@ -56,6 +56,7 @@ public class SftpBrowserWidget extends JPanel {
     private JButton backBtn;
     private JTable fileTable;
     private DefaultTableModel tableModel;
+    private JScrollPane scrollPane;
 
     public SftpBrowserWidget(SshService sshService) {
         this.sshService = sshService;
@@ -379,7 +380,7 @@ public class SftpBrowserWidget extends JPanel {
         topBar.add(pathField, BorderLayout.CENTER);
 
         // 中心全属性文件列表 (透出统一卡片灰背景，应用 IDEA 悬浮滚动条)
-        JScrollPane scrollPane = new JScrollPane(fileTable);
+        scrollPane = new JScrollPane(fileTable);
         scrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
         scrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
         scrollPane.setOpaque(false);
@@ -444,7 +445,7 @@ public class SftpBrowserWidget extends JPanel {
                             if (item.isDirectory()) {
                                 navigateTo(item.getFilename());
                             } else {
-                                downloadFile(item.getFilename());
+                                downloadFile(item);
                             }
                         }
                     }
@@ -465,6 +466,16 @@ public class SftpBrowserWidget extends JPanel {
                 }
             }
         });
+
+        // 配置拖拽传输处理器 (DnD：支持外部拖入上传、向外拖出下载、内部拖拽移动)
+        SftpTransferHandler transferHandler = new SftpTransferHandler(this, fileTable);
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            fileTable.setDragEnabled(true);
+            fileTable.setDropMode(DropMode.ON);
+        }
+        fileTable.setTransferHandler(transferHandler);
+        scrollPane.setTransferHandler(transferHandler);
+        scrollPane.getViewport().setTransferHandler(transferHandler);
 
         // 返回上级目录
         backBtn.addActionListener(e -> goBack());
@@ -506,7 +517,7 @@ public class SftpBrowserWidget extends JPanel {
     private void showFolderContextMenu(MouseEvent e, SftpFileItem item) {
         JPopupMenu menu = new JPopupMenu();
         String folderName = item.getFilename();
-        String targetDirPath = currentPath.endsWith("/") ? currentPath + folderName : currentPath + "/" + folderName;
+        String targetDirPath = resolveRemotePath(currentPath, folderName);
         boolean isSpecialDot = folderName.equals(".") || folderName.equals("..");
 
         // 打开
@@ -559,7 +570,7 @@ public class SftpBrowserWidget extends JPanel {
     private void showFileContextMenu(MouseEvent e, SftpFileItem item) {
         JPopupMenu menu = new JPopupMenu();
         String fileName = item.getFilename();
-        String targetFilePath = currentPath.endsWith("/") ? currentPath + fileName : currentPath + "/" + fileName;
+        String targetFilePath = resolveRemotePath(currentPath, fileName);
 
         // 下载
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD), AppIcons.DOWNLOAD, evt -> downloadSelected()));
@@ -690,8 +701,22 @@ public class SftpBrowserWidget extends JPanel {
         ProgressManager.getInstance().registerTask(task);
     }
 
+    public SftpFileItem getFileItem(int modelRow) {
+        if (modelRow >= 0 && modelRow < currentFileList.size()) {
+            return currentFileList.get(modelRow);
+        }
+        return null;
+    }
+
+    public String resolveRemotePath(String parent, String name) {
+        if (parent == null || parent.isEmpty() || ".".equals(parent)) {
+            return name;
+        }
+        return parent.endsWith("/") ? parent + name : parent + "/" + name;
+    }
+
     private void navigateTo(String name) {
-        String newPath = currentPath.endsWith("/") ? currentPath + name : currentPath + "/" + name;
+        String newPath = resolveRemotePath(currentPath, name);
         loadDirectory(newPath);
     }
 
@@ -703,82 +728,147 @@ public class SftpBrowserWidget extends JPanel {
         }
     }
 
+    public static File getDefaultDownloadDir() {
+        File desktopDir = new File(System.getProperty("user.home"), "Desktop");
+        if (!desktopDir.exists()) {
+            desktopDir = new File(System.getProperty("user.home"));
+        }
+        File downloadDir = new File(desktopDir, "BoviniShellDownload");
+        if (!downloadDir.exists()) {
+            downloadDir.mkdirs();
+        }
+        return downloadDir;
+    }
+
     private void downloadSelected() {
         int[] selectedRows = fileTable.getSelectedRows();
-        if (selectedRows.length == 0) return;
+        if (selectedRows.length == 0) {
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+            return;
+        }
         List<SftpFileItem> items = new ArrayList<>();
         for (int row : selectedRows) {
             int modelRow = fileTable.convertRowIndexToModel(row);
             if (modelRow >= 0 && modelRow < currentFileList.size()) {
-                items.add(currentFileList.get(modelRow));
+                SftpFileItem item = currentFileList.get(modelRow);
+                if (!".".equals(item.getFilename()) && !"..".equals(item.getFilename())) {
+                    items.add(item);
+                }
             }
         }
+        if (items.isEmpty()) return;
         downloadFiles(items);
     }
 
-    private void downloadFile(String name) {
-        SftpFileItem item = new SftpFileItem();
-        item.setFilename(name);
-        item.setDirectory(false);
+    private void downloadFile(SftpFileItem item) {
+        if (item == null || ".".equals(item.getFilename()) || "..".equals(item.getFilename())) return;
         downloadFiles(List.of(item));
     }
 
-    private void downloadFiles(List<SftpFileItem> items) {
-        File desktopDir = new File(System.getProperty("user.home"), "Desktop");
-        File downloadDir = new File(desktopDir, "BoviniDownload");
-        if (!downloadDir.exists()) downloadDir.mkdirs();
-        long totalSize = items.stream().mapToLong(SftpFileItem::getSize).sum();
-        ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOADING), totalSize) {
-            @Override
-            public void execute() throws Exception {
-                sftpService.downloadFiles(items, currentPath, downloadDir, this);
-                complete();
-            }
-        };
-        ProgressManager.getInstance().registerTask(task);
+    public void downloadFiles(List<SftpFileItem> items) {
+        File downloadDir = getDefaultDownloadDir();
+        sftpService.downloadFiles(items, currentPath, downloadDir);
+        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOADING));
     }
 
-    private void uploadFiles() {
+    public void showUploadMenu(JComponent invoker) {
+        if (invoker != null && PopupMenuUtils.shouldBlockPopupReopen(invoker)) {
+            return;
+        }
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(PopupMenuUtils.createMenuItem(
+                I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FILE),
+                AppIcons.UPLOAD,
+                e -> uploadFiles()
+        ));
+        menu.add(PopupMenuUtils.createMenuItem(
+                I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER),
+                AppIcons.FOLDER,
+                e -> uploadFolder()
+        ));
+        if (invoker != null && invoker.isShowing()) {
+            PopupMenuUtils.installToggleListener(menu, invoker);
+            menu.show(invoker, 0, invoker.getHeight() + 2);
+        } else {
+            uploadFiles();
+        }
+    }
+
+    public void uploadFiles() {
         uploadFilesTo(currentPath);
     }
 
-    private void uploadFolder() {
+    public void uploadFolder() {
         uploadFolderTo(currentPath);
     }
 
-    private void uploadFilesTo(String targetDirPath) {
+    public void uploadFilesTo(String targetDirPath) {
         JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FILE));
         fc.setMultiSelectionEnabled(true);
-        fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File[] files = fc.getSelectedFiles();
-            uploadFiles(List.of(files), targetDirPath);
+            if (files == null || files.length == 0) {
+                File f = fc.getSelectedFile();
+                if (f != null) {
+                    files = new File[]{f};
+                }
+            }
+            if (files != null && files.length > 0) {
+                uploadFiles(List.of(files), targetDirPath);
+            }
         }
     }
 
-    private void uploadFolderTo(String targetDirPath) {
+    public void uploadFolderTo(String targetDirPath) {
         JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER));
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        fc.setMultiSelectionEnabled(true);
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File dir = fc.getSelectedFile();
-            uploadFiles(List.of(dir), targetDirPath);
+            File[] dirs = fc.getSelectedFiles();
+            if (dirs == null || dirs.length == 0) {
+                File dir = fc.getSelectedFile();
+                if (dir != null) {
+                    dirs = new File[]{dir};
+                }
+            }
+            if (dirs != null && dirs.length > 0) {
+                uploadFiles(List.of(dirs), targetDirPath);
+            }
         }
     }
 
-    private void uploadFiles(List<File> files) {
+    public void uploadFiles(List<File> files) {
         uploadFiles(files, currentPath);
     }
 
-    private void uploadFiles(List<File> files, String targetDirPath) {
-        long totalSize = files.stream().mapToLong(File::length).sum();
-        ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOADING), totalSize) {
-            @Override
-            public void execute() throws Exception {
-                sftpService.uploadFiles(files, targetDirPath, this);
-                complete();
-            }
-        };
-        ProgressManager.getInstance().registerTask(task);
+    public void uploadFiles(List<File> files, String targetDirPath) {
+        sftpService.uploadFiles(files, targetDirPath).thenRun(() -> {
+            // 上传完成后，静默刷新当前视图，展示新上传的文件
+            SwingUtilities.invokeLater(() -> {
+                if (currentPath.equals(targetDirPath)) {
+                    refresh();
+                }
+            });
+        });
+        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_UPLOADING));
+    }
+
+    public CompletableFuture<Void> moveRemoteItem(String oldPath, String newPath) {
+        return sftpService.rename(oldPath, newPath).thenRun(() -> {
+            SwingUtilities.invokeLater(() -> {
+                loadDirectory(currentPath);
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+            });
+        }).exceptionally(ex -> {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.error("Failed to move remote item: {} -> {}", oldPath, newPath, cause);
+            SwingUtilities.invokeLater(() ->
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
+            return null;
+        });
     }
 
     private void createFolder() {
@@ -790,14 +880,17 @@ public class SftpBrowserWidget extends JPanel {
         if (name != null && !name.trim().isEmpty()) {
             CompletableFuture.runAsync(() -> {
                 try {
-                    sftpService.mkdir(targetDirPath + "/" + name.trim());
+                    String targetPath = resolveRemotePath(targetDirPath, name.trim());
+                    sftpService.mkdir(targetPath).join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
-                        log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     });
                 } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    log.error("Failed to create folder: {}", name, cause);
                     SwingUtilities.invokeLater(() ->
-                            log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
                 }
             });
         }
@@ -812,14 +905,17 @@ public class SftpBrowserWidget extends JPanel {
         if (name != null && !name.trim().isEmpty()) {
             CompletableFuture.runAsync(() -> {
                 try {
-                    sftpService.writeTextFile(targetDirPath + "/" + name.trim(), "");
+                    String targetPath = resolveRemotePath(targetDirPath, name.trim());
+                    sftpService.writeTextFile(targetPath, "").join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
-                        log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     });
                 } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    log.error("Failed to create file: {}", name, cause);
                     SwingUtilities.invokeLater(() ->
-                            log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
                 }
             });
         }
@@ -842,14 +938,18 @@ public class SftpBrowserWidget extends JPanel {
         if (newName != null && !newName.trim().isEmpty() && !newName.equals(oldName)) {
             CompletableFuture.runAsync(() -> {
                 try {
-                    sftpService.rename(currentPath + "/" + oldName, currentPath + "/" + newName.trim());
+                    String oldPath = resolveRemotePath(currentPath, oldName);
+                    String newPath = resolveRemotePath(currentPath, newName.trim());
+                    sftpService.rename(oldPath, newPath).join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
-                        log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     });
                 } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    log.error("Failed to rename: {} -> {}", oldName, newName, cause);
                     SwingUtilities.invokeLater(() ->
-                            log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
                 }
             });
         }
@@ -870,15 +970,20 @@ public class SftpBrowserWidget extends JPanel {
         CompletableFuture.runAsync(() -> {
             try {
                 for (String name : names) {
-                    sftpService.delete(currentPath + "/" + name);
+                    String targetPath = resolveRemotePath(currentPath, name);
+                    sftpService.delete(targetPath).join();
                 }
                 SwingUtilities.invokeLater(() -> {
                     loadDirectory(currentPath);
-                    log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                 });
             } catch (Exception e) {
-                SwingUtilities.invokeLater(() ->
-                        log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + e.getMessage()));
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                log.error("Failed to delete files: {}", names, cause);
+                SwingUtilities.invokeLater(() -> {
+                    loadDirectory(currentPath);
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                });
             }
         });
     }
@@ -903,14 +1008,17 @@ public class SftpBrowserWidget extends JPanel {
         if (result != null) {
             CompletableFuture.runAsync(() -> {
                 try {
-                    sftpService.chmod(currentPath + "/" + name, result.getPermissions(), result.isRecursive(), result.getTargetFlag());
+                    String targetPath = resolveRemotePath(currentPath, name);
+                    sftpService.chmod(targetPath, result.getPermissions(), result.isRecursive(), result.getTargetFlag()).join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
-                        log.info(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
                     });
                 } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    log.error("Failed to chmod: {}", name, cause);
                     SwingUtilities.invokeLater(() ->
-                            log.error(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED) + ": {}", e.getMessage()));
+                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
                 }
             });
         }

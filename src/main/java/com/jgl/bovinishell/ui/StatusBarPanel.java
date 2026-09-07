@@ -19,6 +19,7 @@ public class StatusBarPanel extends JPanel {
     private JLabel statusTextLabel;
     private JProgressBar progressBar;
     private JPanel rightBox;
+    private com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget transferStatusBarWidget;
 
     /**
      * @wbp.parser.constructor
@@ -44,13 +45,13 @@ public class StatusBarPanel extends JPanel {
         setOpaque(true);
         setBackground(ThemeUtils.getMainBackgroundColor());
         setPreferredSize(new Dimension(0, 24));
-        setBorder(new EmptyBorder(2, 6, 2, 6));
+        setBorder(new EmptyBorder(2, 6, 2, 0));
 
         statusTextLabel = new JLabel("");
         statusTextLabel.setFont(statusTextLabel.getFont().deriveFont(11f));
         add(statusTextLabel, BorderLayout.WEST);
 
-        rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         rightBox.setOpaque(false);
 
         progressBar = new JProgressBar();
@@ -58,7 +59,53 @@ public class StatusBarPanel extends JPanel {
         progressBar.setVisible(false);
         rightBox.add(progressBar);
 
+        transferStatusBarWidget = new com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget();
+        rightBox.add(transferStatusBarWidget);
+
         add(rightBox, BorderLayout.EAST);
+        updateRightAlignment();
+    }
+
+    /**
+     * 动态计算并更新右侧外边距，使传输胶囊的最右侧与 SFTP / 主工作区卡片的右边框严格对齐
+     */
+    public void updateRightAlignment() {
+        int rightMargin = 44; // 默认备用值：farRightBarPanel (40) + centerWrapper 边距 (4)
+        if (mainWindow != null && mainWindow.getFarRightBarPanel() != null) {
+            int farRightW = mainWindow.getFarRightBarPanel().getWidth();
+            if (farRightW <= 0) {
+                farRightW = mainWindow.getFarRightBarPanel().getPreferredSize().width;
+                if (mainWindow.getFarRightBarPanel().getBorder() != null) {
+                    Insets insets = mainWindow.getFarRightBarPanel().getBorder().getBorderInsets(mainWindow.getFarRightBarPanel());
+                    if (insets != null) {
+                        farRightW += insets.left + insets.right;
+                    }
+                }
+            }
+            int centerWrapperRight = 4;
+            if (mainWindow.getCenterWrapper() != null && mainWindow.getCenterWrapper().getBorder() != null) {
+                Insets insets = mainWindow.getCenterWrapper().getBorder().getBorderInsets(mainWindow.getCenterWrapper());
+                if (insets != null) {
+                    centerWrapperRight = insets.right;
+                }
+            }
+            rightMargin = farRightW + centerWrapperRight;
+        }
+        if (rightBox != null) {
+            rightBox.setBorder(new EmptyBorder(0, 0, 0, rightMargin));
+        }
+    }
+
+    @Override
+    public void doLayout() {
+        updateRightAlignment();
+        super.doLayout();
+    }
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        updateRightAlignment();
     }
 
     /**
@@ -84,5 +131,9 @@ public class StatusBarPanel extends JPanel {
             progressBar.setVisible(true);
             progressBar.setValue(percent);
         });
+    }
+
+    public com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget getTransferStatusBarWidget() {
+        return transferStatusBarWidget;
     }
 }

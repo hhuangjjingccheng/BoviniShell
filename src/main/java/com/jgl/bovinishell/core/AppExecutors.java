@@ -35,6 +35,13 @@ public final class AppExecutors {
             new NamedThreadFactory("bovini-scheduler")
     );
 
+    /**
+     * JDK 21 虚拟线程执行器（SFTP 文件并发上传/下载网络 IO 专用）
+     */
+    private static final ExecutorService VIRTUAL_EXECUTOR = Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("bovini-vt-transfer-", 0).factory()
+    );
+
     private AppExecutors() {
     }
 
@@ -53,6 +60,13 @@ public final class AppExecutors {
     }
 
     /**
+     * 获取 JDK 21 虚拟线程调度器
+     */
+    public static ExecutorService virtualExecutor() {
+        return VIRTUAL_EXECUTOR;
+    }
+
+    /**
      * 应用退出时的优雅停机
      */
     public static void shutdown() {
@@ -60,15 +74,20 @@ public final class AppExecutors {
         try {
             SCHEDULER.shutdown();
             IO_EXECUTOR.shutdown();
+            VIRTUAL_EXECUTOR.shutdown();
             if (!IO_EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
                 IO_EXECUTOR.shutdownNow();
             }
             if (!SCHEDULER.awaitTermination(2, TimeUnit.SECONDS)) {
                 SCHEDULER.shutdownNow();
             }
+            if (!VIRTUAL_EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
+                VIRTUAL_EXECUTOR.shutdownNow();
+            }
         } catch (InterruptedException e) {
             IO_EXECUTOR.shutdownNow();
             SCHEDULER.shutdownNow();
+            VIRTUAL_EXECUTOR.shutdownNow();
             Thread.currentThread().interrupt();
         }
     }

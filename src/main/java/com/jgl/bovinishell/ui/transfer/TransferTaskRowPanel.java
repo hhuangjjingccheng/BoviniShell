@@ -1,0 +1,401 @@
+package com.jgl.bovinishell.ui.transfer;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.transfer.TransferManager;
+import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.util.List;
+
+/**
+ * 传输任务条目渲染行卡片 (TransferTaskRowPanel)
+ * <p>
+ * 遵循 IntelliJ IDEA 极简卡片视觉规范，支持鼠标悬浮、进度平滑渐变、瞬时速率展示与即时取消。
+ */
+public class TransferTaskRowPanel extends JPanel {
+    public static final int ROW_HEIGHT = 54;
+
+    private final TransferTask task;
+    private final TransferProgressPopup popup;
+    private JLabel iconLabel;
+    private JLabel nameLabel;
+    private JLabel arrowLabel;
+    private JLabel sizeLabel;
+    private JProgressBar progressBar;
+    private JLabel statusLabel;
+    private JButton cancelBtn;
+    private JPanel subItemsPanel;
+    private boolean hovered = false;
+    private boolean expanded = false;
+
+    public TransferTaskRowPanel(TransferTask task) {
+        this(task, null);
+    }
+
+    public TransferTaskRowPanel(TransferTask task, TransferProgressPopup popup) {
+        this.task = task;
+        this.popup = popup;
+        initComponents();
+        updateView();
+    }
+
+    private void initComponents() {
+        setLayout(new BorderLayout(8, 0));
+        setOpaque(false);
+        setBorder(new EmptyBorder(5, 8, 5, 8));
+        setPreferredSize(new Dimension(360, ROW_HEIGHT));
+        setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        setMinimumSize(new Dimension(280, ROW_HEIGHT));
+
+        if (task.isDirectory()) {
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setToolTipText("点击展开/查看目标文件夹内子项 (双击打开完整详情)");
+        }
+
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (task.isDirectory()) {
+                    if (e.getClickCount() == 2) {
+                        openDetailDialog();
+                    } else if (SwingUtilities.isLeftMouseButton(e)) {
+                        toggleExpanded();
+                    }
+                }
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                hovered = true;
+                repaint();
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                hovered = false;
+                repaint();
+            }
+        });
+
+        // 1. 左侧图标 (普通文件显示上传/下载，文件夹显示专门的文件夹图标)
+        iconLabel = new JLabel();
+        iconLabel.setVerticalAlignment(SwingConstants.CENTER);
+        iconLabel.setPreferredSize(new Dimension(22, 22));
+        add(iconLabel, BorderLayout.WEST);
+
+        // 2. 中间主体区 (主信息行、进度条、状态行、折叠子文件树)
+        JPanel centerPanel = new JPanel();
+        centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
+        centerPanel.setOpaque(false);
+
+        // 行 1: [展开指示器] 文件名 (左) + 总大小 (右)
+        JPanel topRow = new JPanel(new BorderLayout(6, 0));
+        topRow.setOpaque(false);
+
+        JPanel nameBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        nameBox.setOpaque(false);
+
+        if (task.isDirectory()) {
+            arrowLabel = new JLabel("▶");
+            arrowLabel.setFont(FontUtils.getUIFont(Font.BOLD, 10f));
+            arrowLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+            nameBox.add(arrowLabel);
+        }
+
+        nameLabel = new JLabel(task.getFileName());
+        nameLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        nameLabel.setForeground(UIManager.getColor("Label.foreground"));
+        nameLabel.setToolTipText(task.getFileName() + " (" + (task.getType() == TransferTask.Type.UPLOAD ? "上传至 " : "下载至 ") + task.getLocalPath() + ")");
+        nameBox.add(nameLabel);
+
+        if (task.isDirectory()) {
+            JLabel badge = new JLabel("[文件夹]");
+            badge.setFont(FontUtils.getUIFont(Font.PLAIN, 10f));
+            badge.setForeground(ThemeUtils.getInfoColor());
+            nameBox.add(badge);
+        }
+
+        sizeLabel = new JLabel(task.getFormattedTotalSize());
+        sizeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        sizeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        sizeLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        topRow.add(nameBox, BorderLayout.CENTER);
+        topRow.add(sizeLabel, BorderLayout.EAST);
+        centerPanel.add(topRow);
+
+        centerPanel.add(Box.createVerticalStrut(3));
+
+        // 行 2: 纤细进度条
+        progressBar = new JProgressBar(0, 100);
+        progressBar.setPreferredSize(new Dimension(-1, 4));
+        progressBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 4));
+        progressBar.putClientProperty(FlatClientProperties.STYLE, "arc: 4;");
+        centerPanel.add(progressBar);
+
+        centerPanel.add(Box.createVerticalStrut(3));
+
+        // 行 3: 状态与传输速率信息
+        statusLabel = new JLabel();
+        statusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        statusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        centerPanel.add(statusLabel);
+
+        // 行 4: 文件夹子文件折叠面板
+        subItemsPanel = new JPanel();
+        subItemsPanel.setLayout(new BoxLayout(subItemsPanel, BoxLayout.Y_AXIS));
+        subItemsPanel.setOpaque(false);
+        subItemsPanel.setVisible(false);
+        centerPanel.add(subItemsPanel);
+
+        add(centerPanel, BorderLayout.CENTER);
+
+        // 3. 右侧取消按钮
+        cancelBtn = new JButton();
+        cancelBtn.setIcon(AppIcons.CLOSE_SMALL.get(AppIcons.SIZE_TINY, UIManager.getColor("Label.disabledForeground")));
+        cancelBtn.setToolTipText(I18nUtils.getString(I18nKeys.COMMON_CANCEL));
+        cancelBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        cancelBtn.setFocusable(false);
+        cancelBtn.setPreferredSize(new Dimension(20, 20));
+        cancelBtn.setMaximumSize(new Dimension(20, 20));
+        cancelBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        cancelBtn.addActionListener(e -> TransferManager.getInstance().cancelTask(task));
+
+        JPanel rightWrapper = new JPanel(new GridBagLayout());
+        rightWrapper.setOpaque(false);
+        rightWrapper.add(cancelBtn);
+        add(rightWrapper, BorderLayout.EAST);
+    }
+
+    public void toggleExpanded() {
+        if (!task.isDirectory()) return;
+        expanded = !expanded;
+        if (arrowLabel != null) {
+            arrowLabel.setText(expanded ? "▼" : "▶");
+        }
+        task.ensureSubItemsDiscovered();
+        buildSubItemsView();
+        updateRowSize();
+    }
+
+    private void updateRowSize() {
+        if (expanded) {
+            subItemsPanel.setVisible(true);
+            int prefH = 54 + subItemsPanel.getPreferredSize().height + 6;
+            setPreferredSize(new Dimension(360, prefH));
+        } else {
+            subItemsPanel.setVisible(false);
+            setPreferredSize(new Dimension(360, ROW_HEIGHT));
+        }
+        revalidate();
+        repaint();
+        if (popup != null) {
+            popup.updatePopupSizeAndLayout();
+        }
+    }
+
+    private void buildSubItemsView() {
+        subItemsPanel.removeAll();
+        if (!expanded) return;
+
+        subItemsPanel.add(Box.createVerticalStrut(4));
+
+        // 子视图工具栏
+        JPanel toolbar = new JPanel(new BorderLayout(4, 0));
+        toolbar.setOpaque(false);
+        toolbar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(3, 2, 3, 2)
+        ));
+
+        int totalCount = task.getSubItemCount();
+        JLabel countLbl = new JLabel("目录内部清单 (共 " + totalCount + " 项):");
+        countLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+        countLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+        toolbar.add(countLbl, BorderLayout.WEST);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        actions.setOpaque(false);
+
+        JButton detailBtn = new JButton("详情...");
+        detailBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        detailBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+        detailBtn.setForeground(ThemeUtils.getInfoColor());
+        detailBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        detailBtn.addActionListener(e -> openDetailDialog());
+        actions.add(detailBtn);
+
+        toolbar.add(actions, BorderLayout.EAST);
+        subItemsPanel.add(toolbar);
+
+        // 渲染前 6 个子项
+        List<TransferTask.TransferSubItem> subItems = task.getSubItems();
+        int displayLimit = Math.min(6, subItems.size());
+        for (int i = 0; i < displayLimit; i++) {
+            TransferTask.TransferSubItem item = subItems.get(i);
+            JPanel itemRow = new JPanel(new BorderLayout(6, 0));
+            itemRow.setOpaque(false);
+            itemRow.setPreferredSize(new Dimension(-1, 19));
+            itemRow.setBorder(new EmptyBorder(1, 4, 1, 2));
+
+            JLabel nameLbl = new JLabel(item.getName());
+            nameLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+            if (item.isDirectory()) {
+                nameLbl.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY, ThemeUtils.getInfoColor()));
+            } else {
+                nameLbl.setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY, UIManager.getColor("Label.disabledForeground")));
+            }
+            nameLbl.setToolTipText(item.getRelativePath());
+
+            JPanel itemRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+            itemRight.setOpaque(false);
+
+            JLabel itemSize = new JLabel(item.getFormattedSize());
+            itemSize.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+            itemSize.setForeground(UIManager.getColor("Label.disabledForeground"));
+            itemRight.add(itemSize);
+
+            JLabel statusIcon = new JLabel();
+            if (item.isCompleted() || task.getStatus() == TransferTask.Status.COMPLETED) {
+                statusIcon.setText("✓");
+                statusIcon.setForeground(ThemeUtils.getSuccessColor());
+            } else if (item.isFailed()) {
+                statusIcon.setText("✕");
+                statusIcon.setForeground(ThemeUtils.getDangerColor());
+            } else {
+                statusIcon.setText("⏳");
+                statusIcon.setForeground(ThemeUtils.getInfoColor());
+            }
+            itemRight.add(statusIcon);
+
+            itemRow.add(nameLbl, BorderLayout.CENTER);
+            itemRow.add(itemRight, BorderLayout.EAST);
+            subItemsPanel.add(itemRow);
+        }
+
+        if (subItems.size() > 6) {
+            JButton moreBtn = new JButton("查看全部 " + subItems.size() + " 项...");
+            moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+            moreBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+            moreBtn.setForeground(ThemeUtils.getInfoColor());
+            moreBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            moreBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
+            moreBtn.addActionListener(e -> openDetailDialog());
+            subItemsPanel.add(moreBtn);
+        }
+
+        subItemsPanel.revalidate();
+    }
+
+    public void openDetailDialog() {
+        task.ensureSubItemsDiscovered();
+        FolderTransferDetailDialog.showDialog(SwingUtilities.getWindowAncestor(this), task);
+    }
+
+    public void updateView() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::updateView);
+            return;
+        }
+
+        TransferTask.Status st = task.getStatus();
+        Color iconColor;
+        switch (st) {
+            case RUNNING:
+                iconColor = ThemeUtils.getInfoColor();
+                break;
+            case COMPLETED:
+                iconColor = ThemeUtils.getSuccessColor();
+                break;
+            case FAILED:
+                iconColor = ThemeUtils.getDangerColor();
+                break;
+            case WAITING:
+            case CANCELLED:
+            default:
+                iconColor = UIManager.getColor("Label.disabledForeground");
+                break;
+        }
+
+        if (task.getType() == TransferTask.Type.UPLOAD) {
+            iconLabel.setIcon(AppIcons.UPLOAD.get(AppIcons.SIZE_MEDIUM, iconColor));
+        } else {
+            iconLabel.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_MEDIUM, iconColor));
+        }
+
+        sizeLabel.setText(task.getFormattedTotalSize());
+
+        // 进度与状态文本
+        switch (st) {
+            case RUNNING:
+                progressBar.setValue(task.getPercent());
+                progressBar.setForeground(ThemeUtils.getInfoColor());
+                String speed = task.getFormattedSpeed();
+                statusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+                statusLabel.setText(task.getFormattedTransferredSize() + " / " + task.getFormattedTotalSize() + "  •  " + speed + "  •  " + task.getPercent() + "%");
+                cancelBtn.setVisible(true);
+                break;
+            case WAITING:
+                progressBar.setValue(0);
+                progressBar.setForeground(ThemeUtils.getInfoColor());
+                statusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+                statusLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_WAITING) + "...");
+                cancelBtn.setVisible(true);
+                break;
+            case COMPLETED:
+                progressBar.setValue(100);
+                progressBar.setForeground(ThemeUtils.getSuccessColor());
+                statusLabel.setForeground(ThemeUtils.getSuccessColor());
+                statusLabel.setText(I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS) + " (" + task.getFormattedTotalSize() + ")");
+                cancelBtn.setVisible(false);
+                break;
+            case FAILED:
+                progressBar.setValue(100);
+                progressBar.setForeground(ThemeUtils.getDangerColor());
+                statusLabel.setForeground(ThemeUtils.getDangerColor());
+                String err = task.getErrorMessage();
+                statusLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_FAILED) + (err.isEmpty() ? "" : ": " + err));
+                cancelBtn.setVisible(false);
+                break;
+            case CANCELLED:
+                progressBar.setValue(task.getPercent());
+                progressBar.setForeground(UIManager.getColor("Label.disabledForeground"));
+                statusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+                statusLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_CANCELLED));
+                cancelBtn.setVisible(false);
+                break;
+        }
+
+        revalidate();
+        repaint();
+    }
+
+    public TransferTask getTask() {
+        return task;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (hovered) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(ThemeUtils.getToolButtonHoverBackground());
+                g2.fill(new RoundRectangle2D.Float(2, 2, getWidth() - 4, getHeight() - 4, 6, 6));
+            } finally {
+                g2.dispose();
+            }
+        }
+        super.paintComponent(g);
+    }
+}

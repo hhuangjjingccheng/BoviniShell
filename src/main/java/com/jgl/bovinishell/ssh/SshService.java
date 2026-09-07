@@ -80,6 +80,10 @@ public class SshService {
             try {
                 session.auth().verify(Duration.ofSeconds(15));
             } catch (Exception e) {
+                if (e.getMessage() != null && (e.getMessage().contains("Session is being closed") || e.getMessage().contains("closed"))) {
+                    log.error("远程服务器主动断开连接 (Session closed by remote host): {}:{}", config.getHost(), config.getPort(), e);
+                    throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "远程服务器主动断开连接 (Connection closed by remote host)，可能触发了服务器安全防护（如 fail2ban/云安全中心/MaxStartups）或 SSH 服务异常。", e);
+                }
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_AUTH));
                 throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
             }

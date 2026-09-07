@@ -33,9 +33,24 @@ public class I18nUtils {
 
     /**
      * 格式化多语言字符串，支持带参数。
+     * 优先使用标准 MessageFormat 处理 '{0}' 占位符，兼顾 String.format。
      */
     public static String getString(String key, Object... args) {
         String format = getString(key);
-        return String.format(format, args);
+        if (args == null || args.length == 0) {
+            return format;
+        }
+        try {
+            if (format.contains("{0}") || format.contains("{1}") || format.contains("{2}")) {
+                return java.text.MessageFormat.format(format, args);
+            }
+            return String.format(format, args);
+        } catch (Exception e) {
+            try {
+                return java.text.MessageFormat.format(format, args);
+            } catch (Exception ex) {
+                return format;
+            }
+        }
     }
 }
