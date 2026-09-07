@@ -41,7 +41,7 @@ class CommandEditorPanelTest {
     @DisplayName("验证命令编辑器底栏各操作按钮均采用统一的 toolBarButton 风格，无生硬实心灰底")
     void testBottomBarButtonStylingConsistency() throws Exception {
         JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.setBackground(new Color(0x2B, 0x2D, 0x30));
+        bottomPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         bottomPanel.setOpaque(true);
         bottomPanel.setBorder(new EmptyBorder(4, 8, 4, 8));
 

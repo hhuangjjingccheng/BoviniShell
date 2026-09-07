@@ -6,6 +6,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -73,6 +74,7 @@ public class FarLeftBarPanel extends JPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(true);
+        setBackground(ThemeUtils.getMainBackgroundColor());
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));

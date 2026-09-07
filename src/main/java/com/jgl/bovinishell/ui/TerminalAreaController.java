@@ -119,7 +119,7 @@ public class TerminalAreaController {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     int headerH = ThemeUtils.getHeaderHeight();
-                    Color cardBg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+                    Color cardBg = ThemeUtils.getCardBackgroundColor();
                     g2.setColor(cardBg);
                     g2.fillRect(0, 0, getWidth(), headerH);
                 } finally {
@@ -152,7 +152,7 @@ public class TerminalAreaController {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color bg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xF2, 0xF3, 0xF5);
+                    Color bg = ThemeUtils.getCardBackgroundColor();
                     Color border = ThemeUtils.isDark() ? new Color(0x4E, 0x51, 0x57) : new Color(0xD0, 0xD4, 0xDC);
                     g2.setColor(bg);
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);

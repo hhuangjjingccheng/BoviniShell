@@ -98,7 +98,7 @@ public class SwingTerminalPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder());
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-        Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
+        Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
         setBackground(bg);
         setOpaque(true);
         // 创建 JediTerm JediTermWidget
@@ -181,7 +181,7 @@ public class SwingTerminalPanel extends JPanel {
 
             @Override
             public TextStyle getDefaultStyle() {
-                Color panelBg = isDarkTheme ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+                Color panelBg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
                 com.jediterm.core.Color bgColor = new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
                 if (isDarkTheme) {
                     return new TextStyle(
@@ -208,7 +208,7 @@ public class SwingTerminalPanel extends JPanel {
                     SettingsProvider settingsProvider,
                     StyleState styleState,
                     TerminalTextBuffer textBuffer) {
-                Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
+                Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
                 TerminalPanel panel = new TerminalPanel(settingsProvider, textBuffer, styleState) {
                     @Override
                     public InputMethodRequests getInputMethodRequests() {
@@ -288,7 +288,7 @@ public class SwingTerminalPanel extends JPanel {
     public void applyTheme() {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
-        Color bg = isDarkTheme ? new Color(43, 45, 48) : Color.WHITE;
+        Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
         Color fg = isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
         setBackground(bg);
         if (jediTermWidget != null) {

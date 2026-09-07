@@ -27,10 +27,17 @@ public class ThemeUtils {
     }
 
     /**
-     * 获取悬浮卡片主体背景色 (深色模式下为精致卡片灰 #2B2D30，浅色模式下为纯白)。
+     * 获取悬浮卡片主体背景色 (深色模式下为深黑 #1E1E1E，浅色模式下为纯白)。
      */
     public static Color getCardBackgroundColor() {
-        return isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+        return isDark() ? new Color(0x1E, 0x1E, 0x1E) : Color.WHITE;
+    }
+
+    /**
+     * 获取主工作台与外层主体背景色 (深色模式下为质感卡片灰 #2B2D30，浅色模式下为 #EBECF0)。
+     */
+    public static Color getMainBackgroundColor() {
+        return isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0);
     }
 
     /**
@@ -93,7 +100,7 @@ public class ThemeUtils {
      * 获取深浅模式下的输入框与搜索栏底色。
      */
     public static Color getInputFieldBackground() {
-        return isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5);
+        return isDark() ? new Color(0x25, 0x27, 0x2A) : new Color(0xF2, 0xF3, 0xF5);
     }
 
     /**
@@ -123,6 +130,13 @@ public class ThemeUtils {
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(theme);
         if (isDark) {
             FlatMacDarkLaf.setup();
+            Color mainBg = getMainBackgroundColor();
+            UIManager.put("Panel.background", mainBg);
+            UIManager.put("window", mainBg);
+            UIManager.put("control", mainBg);
+            UIManager.put("RootPane.background", mainBg);
+            UIManager.put("SplitPane.background", mainBg);
+            UIManager.put("SplitPaneDivider.draggingColor", mainBg);
             UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
             UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
             UIManager.put("Tree.selectionForeground", Color.WHITE);
@@ -252,9 +266,9 @@ public class ThemeUtils {
 
         // 1. 绘制底层柔和环境阴影 (Elevation Drop Shadow)
         if (isDark) {
-            g2.setColor(new Color(0, 0, 0, 35));
+            g2.setColor(new Color(0, 0, 0, 45));
             g2.fillRoundRect(0, 2, w, h - 2, arc, arc);
-            g2.setColor(new Color(0, 0, 0, 50));
+            g2.setColor(new Color(0, 0, 0, 60));
             g2.fillRoundRect(0, 1, w, h - 1, arc, arc);
         } else {
             g2.setColor(new Color(0, 0, 0, 15));
@@ -264,13 +278,13 @@ public class ThemeUtils {
         }
 
         // 2. 绘制卡片抬升主体表面 (Elevated Surface)
-        Color cardBg = isDark ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+        Color cardBg = getCardBackgroundColor();
         g2.setColor(cardBg);
         g2.fillRoundRect(0, 0, w, h, arc, arc);
 
         // 3. 顶部极微弱物理高光（暗色模式呈现物理折射感，无死板灰线）
         if (isDark) {
-            g2.setColor(new Color(255, 255, 255, 10));
+            g2.setColor(new Color(255, 255, 255, 12));
             g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
         }
     }

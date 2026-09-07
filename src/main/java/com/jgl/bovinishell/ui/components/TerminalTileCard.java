@@ -76,7 +76,7 @@ public class TerminalTileCard extends RoundedCardPanel {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     // 与平铺前的 SSH 标签栏及下方主区域严格保持一致的底色，消除任何色差
-                    Color bg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE;
+                    Color bg = ThemeUtils.getCardBackgroundColor();
                     g2.setColor(bg);
                     g2.fillRect(0, 0, getWidth(), getHeight());
 
@@ -182,7 +182,7 @@ public class TerminalTileCard extends RoundedCardPanel {
         } else {
             // 测试环境或尚未绑定真实终端时，以与真实终端完全相同的底色占位填充
             JPanel placeholderTerminal = new JPanel();
-            placeholderTerminal.setBackground(ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : Color.WHITE);
+            placeholderTerminal.setBackground(ThemeUtils.getCardBackgroundColor());
             add(placeholderTerminal, BorderLayout.CENTER);
         }
 

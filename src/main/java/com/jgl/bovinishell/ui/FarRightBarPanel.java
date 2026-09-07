@@ -8,6 +8,7 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.*;
@@ -81,6 +82,7 @@ public class FarRightBarPanel extends JPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(true);
+        setBackground(ThemeUtils.getMainBackgroundColor());
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));

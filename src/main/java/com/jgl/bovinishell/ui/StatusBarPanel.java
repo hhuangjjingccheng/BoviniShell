@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ClearStatusBarEvent;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -41,6 +42,7 @@ public class StatusBarPanel extends JPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(true);
+        setBackground(ThemeUtils.getMainBackgroundColor());
         setPreferredSize(new Dimension(0, 24));
         setBorder(new EmptyBorder(2, 6, 2, 6));
 

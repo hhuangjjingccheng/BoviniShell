@@ -88,8 +88,8 @@ public class MainWindow extends JFrame {
             ThemeUtils.initLookAndFeel();
             AppConfig config = AppConfigManager.loadConfig();
             if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
-                UIManager.put("SplitPane.background", new Color(0x1E, 0x1F, 0x22));
-                UIManager.put("SplitPaneDivider.draggingColor", new Color(0x1E, 0x1F, 0x22));
+                UIManager.put("SplitPane.background", ThemeUtils.getMainBackgroundColor());
+                UIManager.put("SplitPaneDivider.draggingColor", ThemeUtils.getMainBackgroundColor());
             } else {
                 UIManager.put("Tree.selectionBackground", Color.decode("#3574F0"));
                 UIManager.put("Tree.selectionInactiveBackground", Color.decode("#3574F0"));
@@ -118,14 +118,14 @@ public class MainWindow extends JFrame {
     private void initComponents() {
         getContentPane().setLayout(new BorderLayout());
 
-        AppConfig config = AppConfigManager.loadConfig();
-        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme());
-        Color gapColor = isDark ? new Color(0x1E, 0x1F, 0x22) : new Color(0xEB, 0xEC, 0xF0);
+        Color gapColor = ThemeUtils.getMainBackgroundColor();
         getContentPane().setBackground(gapColor);
 
         // 1. 顶栏
         topBarPanel = new TopBarPanel(this);
         northPanel = new JPanel();
+        northPanel.setBackground(gapColor);
+        northPanel.setOpaque(true);
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
         northPanel.add(topBarPanel);
         getContentPane().add(northPanel, BorderLayout.NORTH);
@@ -225,6 +225,7 @@ public class MainWindow extends JFrame {
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
             MacWindowUtils.applyTrafficLightsOffset(this, 2);
         }
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, ThemeUtils.getMainBackgroundColor());
 
         getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
             boolean isFullScreen = Boolean.TRUE.equals(e.getNewValue());
