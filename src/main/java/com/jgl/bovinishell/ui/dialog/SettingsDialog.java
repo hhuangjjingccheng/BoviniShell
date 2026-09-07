@@ -11,6 +11,7 @@ import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -19,6 +20,9 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -67,7 +71,12 @@ public class SettingsDialog extends JDialog {
     private static final String CARD_SCRIPT_EDITOR = "card_script_editor";
     private static final String CARD_ABOUT = "card_about";
 
-    // 左侧导航
+    // 顶部标题栏
+    private JPanel titleBarPanel;
+    private JLabel titleLabel;
+
+    // 左侧侧边栏导航
+    private JPanel leftSidebarPanel;
     private JTextField searchField;
     private JTree navTree;
     private DefaultMutableTreeNode rootNode;
@@ -250,11 +259,58 @@ public class SettingsDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
-        // 1. 左侧侧边栏面板 (搜索框 + 分类导航树)
-        JPanel leftSidebarPanel = new JPanel(new BorderLayout());
+        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
+        if (MacWindowUtils.isMac()) {
+            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
+            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+        }
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, getContentPane().getBackground());
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
+
+        // 顶部标题栏区域（与主体深色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐，底部添加与底栏一致的水平分割灰线）
+        titleBarPanel = new JPanel(new BorderLayout());
+        titleBarPanel.setOpaque(false);
+        titleBarPanel.setPreferredSize(new Dimension(-1, MacWindowUtils.isMac() ? 34 : 34));
+        int leftPad = MacWindowUtils.isMac() ? 86 : 20;
+        int topPad = MacWindowUtils.isMac() ? 4 : 8;
+        int bottomPad = MacWindowUtils.isMac() ? 3 : 0;
+        titleBarPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(topPad, leftPad, bottomPad, 20)
+        ));
+
+        titleLabel = new JLabel(getTitle());
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 13.5f));
+        titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+        titleLabel.setHorizontalAlignment(SwingConstants.LEFT);
+        titleBarPanel.add(titleLabel, BorderLayout.WEST);
+
+        // 支持通过顶部标题区域拖拽移动对话框
+        Point[] dragPoint = new Point[1];
+        titleBarPanel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                dragPoint[0] = e.getPoint();
+            }
+        });
+        titleBarPanel.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (dragPoint[0] != null) {
+                    Point loc = getLocation();
+                    setLocation(loc.x + e.getX() - dragPoint[0].x, loc.y + e.getY() - dragPoint[0].y);
+                }
+            }
+        });
+        getContentPane().add(titleBarPanel, BorderLayout.NORTH);
+
+        // 1. 左侧侧边栏面板 (搜索框 + 分类导航树，改为主体深色保持 100% 视觉统合)
+        leftSidebarPanel = new JPanel(new BorderLayout());
         leftSidebarPanel.setPreferredSize(new Dimension(SIDEBAR_WIDTH, -1));
         leftSidebarPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()));
-        leftSidebarPanel.setBackground(ThemeUtils.getInputFieldBackground());
+        leftSidebarPanel.setOpaque(false);
+        leftSidebarPanel.setBackground(getContentPane().getBackground());
 
         // 搜索框容器
         JPanel searchBox = new JPanel(new BorderLayout());
@@ -264,7 +320,7 @@ public class SettingsDialog extends JDialog {
         searchField = new JTextField();
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.SETTINGS_SEARCH_HINT));
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
+        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getComponentArc() + "; margin: 3,6,3,6;");
         searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         searchBox.add(searchField, BorderLayout.CENTER);
         leftSidebarPanel.add(searchBox, BorderLayout.NORTH);
@@ -1535,5 +1591,27 @@ public class SettingsDialog extends JDialog {
     public static void showDialog(Window owner) {
         SettingsDialog dialog = new SettingsDialog(owner);
         dialog.setVisible(true);
+    }
+
+    // ==================== UI Component Getters (供测试与外部访问) ====================
+
+    public JPanel getTitleBarPanel() {
+        return titleBarPanel;
+    }
+
+    public JLabel getTitleLabel() {
+        return titleLabel;
+    }
+
+    public JPanel getLeftSidebarPanel() {
+        return leftSidebarPanel;
+    }
+
+    public JTextField getSearchField() {
+        return searchField;
+    }
+
+    public JTree getNavTree() {
+        return navTree;
     }
 }
