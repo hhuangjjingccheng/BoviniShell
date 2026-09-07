@@ -14,6 +14,7 @@ import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
@@ -26,6 +27,9 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import java.beans.Beans;
 import java.io.File;
 import java.io.IOException;
@@ -50,6 +54,7 @@ public class KeyManagerDialog extends JDialog {
     private static final String PLACEHOLDER_NO_SELECTION = "Please select a key from the list to view its public key...";
     private static final String PLACEHOLDER_EMPTY_LIST = "No keys imported. Click 'Import Private Key' or 'Generate New Key' below.";
 
+    private JPanel titleBarPanel;
     private JLabel titleIconLabel;
     private JLabel titleLabel;
     private JLabel countBadgeLabel;
@@ -101,20 +106,33 @@ public class KeyManagerDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
-        JPanel mainPanel = new JPanel(new BorderLayout(0, 10));
-        mainPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        mainPanel.setBorder(new EmptyBorder(16, 18, 14, 18));
+        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
+        if (MacWindowUtils.isMac()) {
+            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
+            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+        }
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, getContentPane().getBackground());
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
-        // 1. 顶部 Header 与 搜索过滤栏
-        JPanel topPanel = new JPanel(new BorderLayout(12, 0));
-        topPanel.setOpaque(false);
+        // 顶部标题栏区域（与主体黑色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐，右上角集成搜索框）
+        titleBarPanel = new JPanel(new BorderLayout());
+        titleBarPanel.setOpaque(false);
+        titleBarPanel.setPreferredSize(new Dimension(-1, MacWindowUtils.isMac() ? 34 : 34));
+        int leftPad = MacWindowUtils.isMac() ? 86 : 20;
+        int topPad = MacWindowUtils.isMac() ? 4 : 8;
+        int bottomPad = MacWindowUtils.isMac() ? 4 : 0;
+        titleBarPanel.setBorder(new EmptyBorder(topPad, leftPad, bottomPad, 20));
 
         JPanel titleBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         titleBox.setOpaque(false);
+        if (MacWindowUtils.isMac()) {
+            titleBox.setBorder(new EmptyBorder(2, 0, 0, 0));
+        }
 
-        titleIconLabel = new JLabel(AppIcons.KEY.get(18));
+        titleIconLabel = new JLabel(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
-        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 15f));
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 13.5f));
 
         countBadgeLabel = new JLabel("(0)");
         countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
@@ -123,16 +141,42 @@ public class KeyManagerDialog extends JDialog {
         titleBox.add(titleIconLabel);
         titleBox.add(titleLabel);
         titleBox.add(countBadgeLabel);
-        topPanel.add(titleBox, BorderLayout.WEST);
+        titleBarPanel.add(titleBox, BorderLayout.WEST);
 
         searchField = new JTextField(16);
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.KEYMANAGER_SEARCH));
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
+        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getCardArc() + "; margin: 2,8,2,8;");
         searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        topPanel.add(searchField, BorderLayout.EAST);
+        searchField.setPreferredSize(new Dimension(185, 26));
 
-        mainPanel.add(topPanel, BorderLayout.NORTH);
+        JPanel searchBox = new JPanel(new BorderLayout());
+        searchBox.setOpaque(false);
+        searchBox.add(searchField, BorderLayout.CENTER);
+        titleBarPanel.add(searchBox, BorderLayout.EAST);
+
+        // 支持通过顶部标题区域拖拽移动对话框
+        Point[] dragPoint = new Point[1];
+        titleBarPanel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                dragPoint[0] = e.getPoint();
+            }
+        });
+        titleBarPanel.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (dragPoint[0] != null) {
+                    Point loc = getLocation();
+                    setLocation(loc.x + e.getX() - dragPoint[0].x, loc.y + e.getY() - dragPoint[0].y);
+                }
+            }
+        });
+        getContentPane().add(titleBarPanel, BorderLayout.NORTH);
+
+        JPanel mainPanel = new JPanel(new BorderLayout(0, 10));
+        mainPanel.setOpaque(false);
+        mainPanel.setBorder(new EmptyBorder(14, 20, 14, 20));
 
         // 2. 中间内容容器：密钥表格 + 公钥预览卡片
         JPanel centerPanel = new JPanel(new BorderLayout(0, 10));
@@ -181,13 +225,15 @@ public class KeyManagerDialog extends JDialog {
             }
         });
 
+        keyTable.setBackground(getContentPane().getBackground());
+        keyTable.setFillsViewportHeight(true);
         tableScrollPane = new JScrollPane(keyTable);
         tableScrollPane.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
                 new EmptyBorder(0, 0, 0, 0)
         ));
-        tableScrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
-        tableScrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
+        tableScrollPane.setBackground(getContentPane().getBackground());
+        tableScrollPane.getViewport().setBackground(getContentPane().getBackground());
         ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
         centerPanel.add(tableScrollPane, BorderLayout.CENTER);
 
@@ -223,26 +269,34 @@ public class KeyManagerDialog extends JDialog {
         // 3. 底部操作按钮栏
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
-        bottomBar.setBorder(new EmptyBorder(6, 0, 0, 0));
+        bottomBar.setBorder(new EmptyBorder(8, 0, 0, 0));
 
         JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftActions.setOpaque(false);
 
         importBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_IMPORT), AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL));
+        importBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         importBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         importBtn.setFocusable(false);
+        importBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         generateBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_GENERATE), AppIcons.KEY.get(AppIcons.SIZE_SMALL));
+        generateBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         generateBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         generateBtn.setFocusable(false);
+        generateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         copyPubBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_COPY_PUB), AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        copyPubBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         copyPubBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         copyPubBtn.setFocusable(false);
+        copyPubBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         removeBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_REMOVE), AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
+        removeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         removeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         removeBtn.setFocusable(false);
+        removeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         leftActions.add(importBtn);
         leftActions.add(generateBtn);
@@ -253,9 +307,11 @@ public class KeyManagerDialog extends JDialog {
         rightActions.setOpaque(false);
 
         closeBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE));
+        closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         closeBtn.setPreferredSize(new Dimension(80, 30));
         closeBtn.setFocusable(false);
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         rightActions.add(closeBtn);
 
         bottomBar.add(leftActions, BorderLayout.WEST);
@@ -463,4 +519,55 @@ public class KeyManagerDialog extends JDialog {
             filterTable();
         }
     }
+
+    // ==================== UI Component Getters (供测试与外部访问) ====================
+
+    public JPanel getTitleBarPanel() {
+        return titleBarPanel;
+    }
+
+    public JLabel getTitleIconLabel() {
+        return titleIconLabel;
+    }
+
+    public JLabel getTitleLabel() {
+        return titleLabel;
+    }
+
+    public JLabel getCountBadgeLabel() {
+        return countBadgeLabel;
+    }
+
+    public JTextField getSearchField() {
+        return searchField;
+    }
+
+    public JTable getKeyTable() {
+        return keyTable;
+    }
+
+    public JTextArea getPublicKeyArea() {
+        return publicKeyArea;
+    }
+
+    public JButton getImportBtn() {
+        return importBtn;
+    }
+
+    public JButton getGenerateBtn() {
+        return generateBtn;
+    }
+
+    public JButton getCopyPubBtn() {
+        return copyPubBtn;
+    }
+
+    public JButton getRemoveBtn() {
+        return removeBtn;
+    }
+
+    public JButton getCloseBtn() {
+        return closeBtn;
+    }
 }
+
