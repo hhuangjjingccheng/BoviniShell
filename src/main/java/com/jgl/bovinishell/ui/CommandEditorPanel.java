@@ -353,7 +353,7 @@ public class CommandEditorPanel extends JPanel {
         leftBtns.add(formatBtn);
         leftBtns.add(optionsBtn);
 
-        JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         rightBtns.setOpaque(false);
 
         sendToLabel = new JLabel(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND_TO));
@@ -365,12 +365,15 @@ public class CommandEditorPanel extends JPanel {
                 I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
         });
         targetSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.UP);
+        targetSelectBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        targetSelectBtn.putClientProperty(FlatClientProperties.STYLE, null);
+        targetSelectBtn.setIconTextGap(4);
 
         sendBtn = new JButton(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND));
-        sendBtn.putClientProperty("JButton.buttonType", "default");
+        sendBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         sendBtn.setFocusable(false);
-        sendBtn.setFont(sendBtn.getFont().deriveFont(Font.BOLD, 12f));
         sendBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        sendBtn.setToolTipText(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND));
 
         rightBtns.add(sendToLabel);
         rightBtns.add(targetSelectBtn);

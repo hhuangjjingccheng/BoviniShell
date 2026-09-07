@@ -61,9 +61,22 @@ public class DropdownSelectButton<T> extends JButton {
         setFont(FontUtils.getUIFont(Font.PLAIN, BUTTON_FONT_SIZE));
         setFocusable(false);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
+        applyInputFieldStyle();
 
         addActionListener(e -> showDropdownMenu());
+    }
+
+    /**
+     * 应用与标准文本输入框 (JTextField) 完全一致的底色、边框与圆角质感，消除生硬实心灰底。
+     */
+    public void applyInputFieldStyle() {
+        putClientProperty(FlatClientProperties.STYLE,
+                "background: $TextField.background;" +
+                "borderColor: $Component.borderColor;" +
+                "hoverBackground: $TextField.background;" +
+                "hoverBorderColor: $Component.focusedBorderColor;" +
+                "borderWidth: 1;" +
+                "arc: 6; margin: 2,8,2,8;");
     }
 
     public DropdownSelectButton() {

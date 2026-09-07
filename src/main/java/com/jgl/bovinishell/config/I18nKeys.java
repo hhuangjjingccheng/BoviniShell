@@ -109,6 +109,10 @@ public interface I18nKeys {
     String INDEX_DIALOG_AUTH_PUBLIC_KEY = "index.dialog.auth_public_key";
     String INDEX_DIALOG_BTN_BROWSE = "index.dialog.btn_browse";
     String INDEX_DIALOG_BTN_SAVE = "index.dialog.btn_save";
+    String INDEX_DIALOG_BTN_TEST = "index.dialog.btn_test";
+    String INDEX_DIALOG_BTN_TESTING = "index.dialog.btn_testing";
+    String INDEX_DIALOG_TEST_SUCCESS = "index.dialog.test_success";
+    String INDEX_DIALOG_TEST_FAILED = "index.dialog.test_failed";
     String INDEX_DIALOG_EDIT_TITLE = "index.dialog.edit_title";
     String INDEX_DIALOG_ERR_HOST = "index.dialog.err_host";
     String INDEX_DIALOG_ERR_PORT = "index.dialog.err_port";
