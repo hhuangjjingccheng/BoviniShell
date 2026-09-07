@@ -106,13 +106,16 @@ public class KeyManagerDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+
         // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
         if (MacWindowUtils.isMac()) {
             getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
         }
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, getContentPane().getBackground());
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
         // 顶部标题栏区域（与主体黑色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐，右上角集成搜索框）
@@ -176,7 +179,7 @@ public class KeyManagerDialog extends JDialog {
 
         JPanel mainPanel = new JPanel(new BorderLayout(0, 10));
         mainPanel.setOpaque(false);
-        mainPanel.setBorder(new EmptyBorder(14, 20, 14, 20));
+        mainPanel.setBorder(new EmptyBorder(14, 20, 10, 20));
 
         // 2. 中间内容容器：密钥表格 + 公钥预览卡片
         JPanel centerPanel = new JPanel(new BorderLayout(0, 10));
@@ -266,10 +269,13 @@ public class KeyManagerDialog extends JDialog {
         centerPanel.add(pubPanel, BorderLayout.SOUTH);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // 3. 底部操作按钮栏
+        // 3. 底部操作按钮栏 (对齐 Settings 按钮规范与全宽分割线)
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
-        bottomBar.setBorder(new EmptyBorder(8, 0, 0, 0));
+        bottomBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(10, 20, 10, 20)
+        ));
 
         JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftActions.setOpaque(false);
@@ -307,18 +313,15 @@ public class KeyManagerDialog extends JDialog {
         rightActions.setOpaque(false);
 
         closeBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE));
-        closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        closeBtn.setPreferredSize(new Dimension(80, 30));
         closeBtn.setFocusable(false);
-        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         rightActions.add(closeBtn);
 
         bottomBar.add(leftActions, BorderLayout.WEST);
         bottomBar.add(rightActions, BorderLayout.EAST);
 
-        mainPanel.add(bottomBar, BorderLayout.SOUTH);
         getContentPane().add(mainPanel, BorderLayout.CENTER);
+        getContentPane().add(bottomBar, BorderLayout.SOUTH);
     }
 
     /**

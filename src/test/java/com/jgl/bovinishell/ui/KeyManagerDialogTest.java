@@ -97,7 +97,7 @@ public class KeyManagerDialogTest {
         assertEquals("toolBarButton", generateBtn.getClientProperty("JButton.buttonType"), "生成新密钥按钮应为 toolBarButton");
         assertEquals("toolBarButton", copyPubBtn.getClientProperty("JButton.buttonType"), "复制公钥按钮应为 toolBarButton");
         assertEquals("toolBarButton", removeBtn.getClientProperty("JButton.buttonType"), "移除按钮应为 toolBarButton");
-        assertEquals("toolBarButton", closeBtn.getClientProperty("JButton.buttonType"), "关闭按钮应为 toolBarButton");
+        assertNull(closeBtn.getClientProperty("JButton.buttonType"), "关闭按钮对标设置按钮风格，应为标准实体圆角按键");
 
         assertEquals(Cursor.HAND_CURSOR, importBtn.getCursor().getType());
         assertEquals(Cursor.HAND_CURSOR, generateBtn.getCursor().getType());

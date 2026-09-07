@@ -43,7 +43,7 @@ public class NewSessionDialogTest {
     void testNewSessionDialogStylingAndComponents() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         NewSessionDialog dialog = new NewSessionDialog();
-        dialog.setSize(480, 395);
+        dialog.setSize(480, 410);
 
         // 1. 验证 macOS / 顶层窗口无缝沉浸与透明标题栏设置
         JRootPane rootPane = dialog.getRootPane();
@@ -66,13 +66,13 @@ public class NewSessionDialogTest {
         assertEquals(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST), testBtn.getText());
         assertEquals("toolBarButton", testBtn.getClientProperty("JButton.buttonType"), "测试连接按钮应为 toolBarButton 风格，无实心灰底");
 
-        // 4. 验证取消与保存按钮也为 toolBarButton 风格，无实心灰底
+        // 4. 验证取消与保存按钮对齐设置按钮样式：取消为标准实体圆角按钮，保存为主操作 default 高亮按键
         JButton cancelBtn = dialog.getCancelBtn();
         JButton saveBtn = dialog.getSaveBtn();
         assertNotNull(cancelBtn);
         assertNotNull(saveBtn);
-        assertEquals("toolBarButton", cancelBtn.getClientProperty("JButton.buttonType"), "取消按钮应为 toolBarButton 风格");
-        assertEquals("toolBarButton", saveBtn.getClientProperty("JButton.buttonType"), "保存按钮应为 toolBarButton 风格");
+        assertNull(cancelBtn.getClientProperty("JButton.buttonType"), "取消按钮应为标准实体圆角按键风格");
+        assertEquals("default", saveBtn.getClientProperty("JButton.buttonType"), "保存按钮应为 default 主要按键风格");
 
         // 5. 验证浏览按钮也为 toolBarButton 风格
         JButton browseBtn = dialog.getBrowseBtn();
@@ -92,7 +92,7 @@ public class NewSessionDialogTest {
 
         // 7. 执行布局与渲染并输出快照验证
         Container contentPane = dialog.getContentPane();
-        contentPane.setSize(480, 395);
+        contentPane.setSize(480, 410);
         layoutRecursively(contentPane);
 
         for (Component c : contentPane.getComponents()) {
@@ -104,7 +104,7 @@ public class NewSessionDialogTest {
             }
         }
 
-        BufferedImage img = new BufferedImage(480, 395, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage img = new BufferedImage(480, 410, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);

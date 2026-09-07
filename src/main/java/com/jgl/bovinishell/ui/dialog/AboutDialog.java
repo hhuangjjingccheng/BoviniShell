@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui.dialog;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -56,8 +57,12 @@ public class AboutDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+
         JPanel mainPanel = new JPanel(new BorderLayout());
-        mainPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        mainPanel.setBackground(cardBg);
         mainPanel.setBorder(new EmptyBorder(24, 28, 20, 28));
 
         // 顶部与中部内容容器

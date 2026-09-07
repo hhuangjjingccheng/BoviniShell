@@ -131,10 +131,17 @@ public class ThemeUtils {
         if (isDark) {
             FlatMacDarkLaf.setup();
             Color mainBg = getMainBackgroundColor();
-            UIManager.put("Panel.background", mainBg);
-            UIManager.put("window", mainBg);
-            UIManager.put("control", mainBg);
-            UIManager.put("RootPane.background", mainBg);
+            Color cardBg = getCardBackgroundColor();
+            UIManager.put("Panel.background", cardBg);
+            UIManager.put("window", cardBg);
+            UIManager.put("control", cardBg);
+            UIManager.put("RootPane.background", cardBg);
+            UIManager.put("Dialog.background", cardBg);
+            UIManager.put("OptionPane.background", cardBg);
+            UIManager.put("OptionPane.messageArea.background", cardBg);
+            UIManager.put("OptionPane.buttonArea.background", cardBg);
+            UIManager.put("TitlePane.background", cardBg);
+            UIManager.put("TitlePane.inactiveBackground", cardBg);
             UIManager.put("SplitPane.background", mainBg);
             UIManager.put("SplitPaneDivider.draggingColor", mainBg);
             UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));

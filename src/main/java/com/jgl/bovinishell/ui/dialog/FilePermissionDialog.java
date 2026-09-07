@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui.dialog;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
@@ -113,8 +114,12 @@ public class FilePermissionDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+
         JPanel rootPanel = new JPanel(new BorderLayout());
-        rootPanel.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF7, 0xF8, 0xFA));
+        rootPanel.setBackground(cardBg);
         rootPanel.setBorder(new EmptyBorder(12, 16, 12, 16));
 
         // 1. 顶部文件名标题栏

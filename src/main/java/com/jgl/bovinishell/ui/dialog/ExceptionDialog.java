@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui.dialog;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.ColorFunctions;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
@@ -10,6 +11,7 @@ import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -86,7 +88,12 @@ public class ExceptionDialog extends JDialog {
         setResizable(true);
         setLocationRelativeTo(getOwner());
 
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+
         JPanel root = new JPanel(new BorderLayout(0, 16));
+        root.setOpaque(false);
         root.setBorder(new EmptyBorder(20, 24, 20, 24));
 
         // 1. 上半部分内容面板 (topSection)

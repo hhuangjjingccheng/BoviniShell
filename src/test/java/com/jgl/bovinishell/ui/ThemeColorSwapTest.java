@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.awt.*;
+import javax.swing.UIManager;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -59,6 +60,75 @@ public class ThemeColorSwapTest {
                     "底部状态栏背景色应与主体背景色 #2B2D30 一致");
         } finally {
             window.dispose();
+        }
+    }
+
+    @Test
+    @DisplayName("验证所有对话框（设置、密钥管理、新建会话、关于、文件权限、异常）及全局弹框配置底色统一为深黑 #1E1E1E")
+    void testDialogDarkColors() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        assertEquals(cardBg, UIManager.getColor("Panel.background"), "Panel.background 应为深黑 #1E1E1E");
+        assertEquals(cardBg, UIManager.getColor("Dialog.background"), "Dialog.background 应为深黑 #1E1E1E");
+        assertEquals(cardBg, UIManager.getColor("OptionPane.background"), "OptionPane.background 应为深黑 #1E1E1E");
+        assertEquals(cardBg, UIManager.getColor("OptionPane.messageArea.background"), "OptionPane.messageArea.background 应为深黑 #1E1E1E");
+        assertEquals(cardBg, UIManager.getColor("OptionPane.buttonArea.background"), "OptionPane.buttonArea.background 应为深黑 #1E1E1E");
+
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        // 1. SettingsDialog
+        com.jgl.bovinishell.ui.dialog.SettingsDialog settings = new com.jgl.bovinishell.ui.dialog.SettingsDialog(null);
+        try {
+            assertEquals(cardBg, settings.getContentPane().getBackground(), "SettingsDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, settings.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "SettingsDialog 标题栏底色应为深黑 #1E1E1E");
+        } finally {
+            settings.dispose();
+        }
+
+        // 2. KeyManagerDialog
+        com.jgl.bovinishell.ui.dialog.KeyManagerDialog keyMgr = new com.jgl.bovinishell.ui.dialog.KeyManagerDialog(null);
+        try {
+            assertEquals(cardBg, keyMgr.getContentPane().getBackground(), "KeyManagerDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, keyMgr.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "KeyManagerDialog 标题栏底色应为深黑 #1E1E1E");
+        } finally {
+            keyMgr.dispose();
+        }
+
+        // 3. NewSessionDialog
+        com.jgl.bovinishell.ui.dialog.NewSessionDialog newSession = new com.jgl.bovinishell.ui.dialog.NewSessionDialog(null, null, null);
+        try {
+            assertEquals(cardBg, newSession.getContentPane().getBackground(), "NewSessionDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, newSession.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "NewSessionDialog 标题栏底色应为深黑 #1E1E1E");
+        } finally {
+            newSession.dispose();
+        }
+
+        // 4. AboutDialog
+        com.jgl.bovinishell.ui.dialog.AboutDialog about = new com.jgl.bovinishell.ui.dialog.AboutDialog(null);
+        try {
+            assertEquals(cardBg, about.getContentPane().getBackground(), "AboutDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, about.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "AboutDialog 标题栏底色应为深黑 #1E1E1E");
+        } finally {
+            about.dispose();
+        }
+
+        // 5. FilePermissionDialog
+        com.jgl.bovinishell.ui.dialog.FilePermissionDialog filePerm = new com.jgl.bovinishell.ui.dialog.FilePermissionDialog(null, "test.txt", 0755, false);
+        try {
+            assertEquals(cardBg, filePerm.getContentPane().getBackground(), "FilePermissionDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, filePerm.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "FilePermissionDialog 标题栏底色应为深黑 #1E1E1E");
+        } finally {
+            filePerm.dispose();
+        }
+
+        // 6. ExceptionDialog
+        com.jgl.bovinishell.ui.dialog.ExceptionDialog exDialog = new com.jgl.bovinishell.ui.dialog.ExceptionDialog(null, new com.jgl.bovinishell.exception.ProgramException(com.jgl.bovinishell.exception.ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "test"));
+        try {
+            assertEquals(cardBg, exDialog.getContentPane().getBackground(), "ExceptionDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, exDialog.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "ExceptionDialog 标题栏底色应为深黑 #1E1E1E");
+        } finally {
+            exDialog.dispose();
         }
     }
 }

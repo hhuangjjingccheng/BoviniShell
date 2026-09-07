@@ -17,6 +17,7 @@ import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.*;
@@ -74,9 +75,12 @@ public class NewSessionDialog extends JDialog {
      * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
      */
     private void initComponents() {
-        setSize(480, 395);
+        setSize(480, 410);
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
+
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
 
         // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
         if (MacWindowUtils.isMac()) {
@@ -84,7 +88,7 @@ public class NewSessionDialog extends JDialog {
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
         }
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, getContentPane().getBackground());
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
         // 顶部标题栏区域（与主体黑色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐）
@@ -284,10 +288,13 @@ public class NewSessionDialog extends JDialog {
         gbc_spacer.fill = GridBagConstraints.VERTICAL;
         formPanel.add(Box.createVerticalGlue(), gbc_spacer);
 
-        // 底部按钮栏：对称布局（左侧测试连接，右侧取消与连接&保存）
+        // 底部按钮栏：对齐 Settings 按钮规范（左侧辅助操作，右侧次要/主要实体圆角按钮，全宽水平分割线）
         JPanel buttonPanel = new JPanel(new BorderLayout());
         buttonPanel.setOpaque(false);
-        buttonPanel.setBorder(new EmptyBorder(6, 20, 14, 20));
+        buttonPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(10, 20, 10, 20)
+        ));
 
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         leftBtns.setOpaque(false);
@@ -304,16 +311,13 @@ public class NewSessionDialog extends JDialog {
         rightBtns.setOpaque(false);
 
         cancelBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_CANCEL));
-        cancelBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        cancelBtn.setFocusable(false);
-        cancelBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         cancelBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        cancelBtn.setFocusable(false);
 
         saveBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_OK));
-        saveBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        saveBtn.putClientProperty("JButton.buttonType", "default");
+        saveBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         saveBtn.setFocusable(false);
-        saveBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        saveBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
 
         rightBtns.add(cancelBtn);
         rightBtns.add(saveBtn);

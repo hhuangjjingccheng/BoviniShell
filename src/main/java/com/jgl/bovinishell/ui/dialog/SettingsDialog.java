@@ -259,13 +259,16 @@ public class SettingsDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+
         // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
         if (MacWindowUtils.isMac()) {
             getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
         }
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, getContentPane().getBackground());
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
         // 顶部标题栏区域（与主体深色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐，底部添加与底栏一致的水平分割灰线）
@@ -309,8 +312,8 @@ public class SettingsDialog extends JDialog {
         leftSidebarPanel = new JPanel(new BorderLayout());
         leftSidebarPanel.setPreferredSize(new Dimension(SIDEBAR_WIDTH, -1));
         leftSidebarPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()));
-        leftSidebarPanel.setOpaque(false);
-        leftSidebarPanel.setBackground(getContentPane().getBackground());
+        leftSidebarPanel.setOpaque(true);
+        leftSidebarPanel.setBackground(cardBg);
 
         // 搜索框容器
         JPanel searchBox = new JPanel(new BorderLayout());
