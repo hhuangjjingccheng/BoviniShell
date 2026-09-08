@@ -68,16 +68,20 @@ class RepositoryTest {
 
         config.setTheme("Light");
         config.setUiFontSize(15);
+        config.setJavaHome("/test/path/java21");
         repo.saveConfig(config);
 
         AppConfig reloaded = repo.loadConfig();
         assertEquals("Light", reloaded.getTheme());
         assertEquals(15, reloaded.getUiFontSize());
+        assertEquals("/test/path/java21", reloaded.getJavaHome());
 
-        // 验证持久化 JSON 文件精炼纯净，不包含已独立拆分的冗余领域字段
+        // 验证持久化 JSON 文件精炼纯净，使用 javaHome 且不包含冗余领域字段
         File configFile = new File(tempDir.toFile(), "app_config.json");
         assertTrue(configFile.exists());
         String content = java.nio.file.Files.readString(configFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(content.contains("\"javaHome\""), "持久化 JSON 应包含 javaHome 字段");
+        assertFalse(content.contains("\"customJavaHome\""), "持久化 JSON 不应包含旧版 customJavaHome 字段");
         assertFalse(content.contains("activeSessions"), "不应包含冗余的 activeSessions 字段");
         assertFalse(content.contains("importedKeys"), "不应包含冗余的 importedKeys 字段");
         assertFalse(content.contains("commandCategories"), "不应包含冗余的 commandCategories 字段");

@@ -8,10 +8,11 @@ if not exist "%JAR_PATH%" set "JAR_PATH=%DIR%..\..\target\BoviniShell-1.0.0-fat.
 
 set "TARGET_JAVA="
 
-:: 1. 检查 customJavaHome
-set "CONFIG_FILE=%USERPROFILE%\.bovinishell\app_config.json"
+:: 1. 检查 javaHome
+set "CONFIG_FILE=%APPDATA%\BoviniShell\app_config.json"
+if not exist "%CONFIG_FILE%" set "CONFIG_FILE=%USERPROFILE%\.bovinishell\app_config.json"
 if exist "%CONFIG_FILE%" (
-    for /f "tokens=2 delims=:, " %%a in ('findstr /i "customJavaHome" "%CONFIG_FILE%" 2^>nul') do (
+    for /f "tokens=2 delims=:, " %%a in ('findstr /i "javaHome" "%CONFIG_FILE%" 2^>nul') do (
         set "CUST_PATH=%%~a"
         set "CUST_PATH=!CUST_PATH:"=!"
         if exist "!CUST_PATH!\bin\javaw.exe" set "TARGET_JAVA=!CUST_PATH!\bin\javaw.exe"

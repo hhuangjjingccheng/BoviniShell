@@ -1206,9 +1206,9 @@ public class SettingsDialog extends JDialog {
         keepAliveSelectBtn.setSelectedItem(config.getSshKeepAliveInterval());
 
         // 5. Java 环境
-        javaHomeField.setText(config.getCustomJavaHome());
-        updateJavaValidationStatus(config.getCustomJavaHome());
-        loadDetectedJavaEnvironments(config.getCustomJavaHome());
+        javaHomeField.setText(config.getJavaHome());
+        updateJavaValidationStatus(config.getJavaHome());
+        loadDetectedJavaEnvironments(config.getJavaHome());
 
         // 6. 脚本编辑器
         clearAfterSendCheckBox.setSelected(config.isClearAfterSend());
@@ -1572,7 +1572,7 @@ public class SettingsDialog extends JDialog {
 
         // Java 路径
         String customJava = javaHomeField.getText().trim();
-        config.setCustomJavaHome(customJava);
+        config.setJavaHome(customJava);
 
         // 脚本
         config.setClearAfterSend(clearAfterSendCheckBox.isSelected());

@@ -29,7 +29,7 @@ public class AppConfig {
      * 用户自定义的 Java 运行环境路径 (JAVA_HOME)。
      * 留空时自动检测系统环境。
      */
-    private String customJavaHome = "";
+    private String javaHome = "";
     /**
      * 用户自定义的界面字体名称（留空表示使用系统原生默认字体）。
      */
@@ -161,15 +161,15 @@ public class AppConfig {
     /**
      * 获取用户自定义的 Java 运行环境路径。
      */
-    public String getCustomJavaHome() {
-        return customJavaHome != null ? customJavaHome : "";
+    public String getJavaHome() {
+        return javaHome != null ? javaHome : "";
     }
 
     /**
      * 设置用户自定义的 Java 运行环境路径。
      */
-    public void setCustomJavaHome(String customJavaHome) {
-        this.customJavaHome = customJavaHome != null ? customJavaHome : "";
+    public void setJavaHome(String javaHome) {
+        this.javaHome = javaHome != null ? javaHome : "";
     }
 
     public String getUiFontFamily() {

@@ -1,10 +1,10 @@
 ' ==============================================================================
 ' BoviniShell Windows 静默启动器 (无黑框控制台)
-' 自动识别 customJavaHome、JAVA_HOME 或 Windows 系统安装的 Java 21+
+' 自动识别 javaHome、JAVA_HOME 或 Windows 系统安装的 Java 21+
 ' ==============================================================================
 Option Explicit
 
-Dim fso, shell, userProfile, configPath, jarPath, currentDir, targetJava
+Dim fso, shell, appData, userProfile, configPath, jarPath, currentDir, targetJava
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = CreateObject("WScript.Shell")
 
@@ -14,11 +14,15 @@ If Not fso.FileExists(jarPath) Then
     jarPath = currentDir & "\..\..\target\BoviniShell-1.0.0-fat.jar"
 End If
 
-userProfile = shell.ExpandEnvironmentStrings("%USERPROFILE%")
-configPath = userProfile & "\.bovinishell\app_config.json"
+appData = shell.ExpandEnvironmentStrings("%APPDATA%")
+configPath = appData & "\BoviniShell\app_config.json"
+If Not fso.FileExists(configPath) Then
+    userProfile = shell.ExpandEnvironmentStrings("%USERPROFILE%")
+    configPath = userProfile & "\.bovinishell\app_config.json"
+End If
 targetJava = ""
 
-' 1. 读取 customJavaHome
+' 1. 读取 javaHome
 If fso.FileExists(configPath) Then
     Dim ts, content, re, matches
     Set ts = fso.OpenTextFile(configPath, 1)
@@ -26,7 +30,7 @@ If fso.FileExists(configPath) Then
     ts.Close
     
     Set re = New RegExp
-    re.Pattern = """customJavaHome""\s*:\s*""([^""]+)"""
+    re.Pattern = """javaHome""\s*:\s*""([^""]+)"""
     re.IgnoreCase = True
     Set matches = re.Execute(content)
     If matches.Count > 0 Then

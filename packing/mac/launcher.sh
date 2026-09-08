@@ -36,9 +36,12 @@ is_valid_java21() {
 TARGET_JAVA=""
 
 # 2. 读取用户在应用“系统设置”中配置的自定义 JAVA_HOME
-CONFIG_FILE="$HOME/.bovinishell/app_config.json"
+CONFIG_FILE="$HOME/Library/Application Support/BoviniShell/app_config.json"
+if [ ! -f "$CONFIG_FILE" ]; then
+    CONFIG_FILE="$HOME/.bovinishell/app_config.json"
+fi
 if [ -f "$CONFIG_FILE" ]; then
-    CUSTOM_HOME=$(grep -o '"customJavaHome"[[:space:]]*:[[:space:]]*"[^"]*"' "$CONFIG_FILE" | sed -E 's/.*"customJavaHome"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/')
+    CUSTOM_HOME=$(grep -o '"javaHome"[[:space:]]*:[[:space:]]*"[^"]*"' "$CONFIG_FILE" | sed -E 's/.*"javaHome"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/')
     if [ -n "$CUSTOM_HOME" ]; then
         # 展开 ~ 路径
         CUSTOM_HOME="${CUSTOM_HOME/#\~/$HOME}"
