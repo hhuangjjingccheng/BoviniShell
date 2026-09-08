@@ -22,6 +22,9 @@ import java.util.UUID;
  * 深度参考 IntelliJ IDEA New UI 标签页标准设计，支持序号置于图标前方、微圆角胶囊背景、聚焦高亮、悬浮动画、右键菜单与中键快速关闭。
  */
 public class TerminalTab {
+    public static final Color STATUS_CONNECTED_GREEN = new Color(0x10, 0xB9, 0x81);
+    public static final Color STATUS_DISCONNECTED_RED = new Color(0xFF, 0x00, 0x00);
+
     private final String id = UUID.randomUUID().toString();
     private int sessionIndex;
     private String title;
@@ -106,11 +109,28 @@ public class TerminalTab {
     }
 
     public boolean isConnected() {
+        if (!connected) {
+            return false;
+        }
+        if (terminalPanel != null) {
+            return terminalPanel.isConnected();
+        }
         return connected;
     }
 
     public void setConnected(boolean connected) {
         this.connected = connected;
+        if (tabComponent != null) {
+            tabComponent.updateStatus();
+        }
+    }
+
+    public Color getStatusDotColor() {
+        return isConnected() ? STATUS_CONNECTED_GREEN : STATUS_DISCONNECTED_RED;
+    }
+
+    public JComponent getStatusDot() {
+        return tabComponent != null ? tabComponent.getStatusDot() : null;
     }
 
     /**
@@ -120,17 +140,18 @@ public class TerminalTab {
         private boolean isHovered = false;
         private boolean isCloseHovered = false;
         private final JLabel indexLabel;
-        private final JLabel iconLabel;
+        private final Component indexStrut;
+        private final JComponent statusDot;
         private final JLabel textLabel;
         private final JLabel closeLabel;
         private final JPanel leftBox;
 
         public TabComponentPanel() {
-            super(new BorderLayout(6, 0));
+            super(new BorderLayout(3, 0));
             setOpaque(false);
             setBorder(new EmptyBorder(3, 8, 3, 6));
 
-            // 1. 左侧区域：会话序号 + Ubuntu 矢量 SVG 图标（序号在图标前面）
+            // 1. 左侧区域：会话序号 + 状态指示圆点（序号在圆点前面；正常连接为闪电同款绿，未连接为纯红）
             leftBox = new JPanel();
             leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
             leftBox.setOpaque(false);
@@ -138,12 +159,51 @@ public class TerminalTab {
             indexLabel = new JLabel(sessionIndex > 0 ? String.valueOf(sessionIndex) : "");
             indexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
             indexLabel.setVisible(sessionIndex > 0);
+            indexLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-            iconLabel = new JLabel(AppIcons.UBUNTU.get(AppIcons.SIZE_TAB));
+            // 间隙缩小为原先的 1/2 (原为 5px/6px -> 现左右各对称 3px)
+            indexStrut = Box.createHorizontalStrut(3);
+            indexStrut.setVisible(sessionIndex > 0);
+
+            statusDot = new JComponent() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(getStatusDotColor());
+                        // 点的大小缩小为原先的 1/2 (原为 7px -> 现为 3.5px ~ 4px)
+                        float dotSize = 4.0f;
+                        float x = (getWidth() - dotSize) / 2f;
+                        float y = (getHeight() - dotSize) / 2f;
+                        g2.fill(new java.awt.geom.Ellipse2D.Float(x, y, dotSize, dotSize));
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+
+                @Override
+                public Dimension getPreferredSize() {
+                    return new Dimension(4, 8);
+                }
+
+                @Override
+                public Dimension getMinimumSize() {
+                    return getPreferredSize();
+                }
+
+                @Override
+                public Dimension getMaximumSize() {
+                    return getPreferredSize();
+                }
+            };
+            statusDot.setOpaque(false);
+            statusDot.setAlignmentY(Component.CENTER_ALIGNMENT);
 
             leftBox.add(indexLabel);
-            leftBox.add(Box.createHorizontalStrut(5));
-            leftBox.add(iconLabel);
+            leftBox.add(indexStrut);
+            leftBox.add(statusDot);
 
             // 2. 中间会话标题
             textLabel = new JLabel(title);
@@ -242,7 +302,7 @@ public class TerminalTab {
             addMouseListener(tabMouseAdapter);
             leftBox.addMouseListener(tabMouseAdapter);
             indexLabel.addMouseListener(tabMouseAdapter);
-            iconLabel.addMouseListener(tabMouseAdapter);
+            statusDot.addMouseListener(tabMouseAdapter);
             textLabel.addMouseListener(tabMouseAdapter);
         }
 
@@ -250,9 +310,23 @@ public class TerminalTab {
             if (indexLabel != null) {
                 indexLabel.setText(newIndex > 0 ? String.valueOf(newIndex) : "");
                 indexLabel.setVisible(newIndex > 0);
+                if (indexStrut != null) {
+                    indexStrut.setVisible(newIndex > 0);
+                }
                 revalidate();
                 repaint();
             }
+        }
+
+        public void updateStatus() {
+            if (statusDot != null) {
+                statusDot.repaint();
+            }
+            repaint();
+        }
+
+        public JComponent getStatusDot() {
+            return statusDot;
         }
 
         public void updateTitle(String newTitle) {

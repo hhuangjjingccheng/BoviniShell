@@ -565,14 +565,12 @@ public class TerminalSessionManager {
     }
 
     private void onSshSessionStatus(SshSessionStatusEvent event) {
-        if (event.getStatus() == SshSessionStatusEvent.Status.DISCONNECTED) {
-            String folderName = model.getCurrentFolder();
-            List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+        boolean isConnected = (event.getStatus() == SshSessionStatusEvent.Status.CONNECTED);
+        for (List<TerminalTab> folderTabs : model.getFolderTabsMap().values()) {
             if (folderTabs != null) {
                 for (TerminalTab tab : folderTabs) {
                     if (tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() == event.getSshService()) {
-                        tab.setConnected(false);
-                        break;
+                        tab.setConnected(isConnected);
                     }
                 }
             }
