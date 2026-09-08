@@ -69,16 +69,16 @@ public class TransferStatusBarWidget extends JPanel {
         // 3. 上传指示图标（左侧，翻转向上）
         uploadIconLabel = new StatusIconButton(
                 AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")),
-                I18nUtils.getString(I18nKeys.COMMON_UPLOAD) + " (点击查看传输详情)",
-                this::togglePopup
+                I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE),
+                () -> togglePopupMode(TransferProgressPopup.Mode.UPLOAD)
         );
         add(uploadIconLabel);
 
         // 4. 下载指示图标（右侧，正常向下）
         downloadIconLabel = new StatusIconButton(
                 AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")),
-                I18nUtils.getString(I18nKeys.COMMON_DOWNLOAD) + " (点击查看传输详情)",
-                this::togglePopup
+                I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_TITLE),
+                () -> togglePopupMode(TransferProgressPopup.Mode.DOWNLOAD)
         );
         iconLabel = downloadIconLabel;
         add(downloadIconLabel);
@@ -213,16 +213,25 @@ public class TransferStatusBarWidget extends JPanel {
             miniProgressBar.setVisible(false);
         }
 
+        uploadIconLabel.setToolTipText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE));
+        downloadIconLabel.setToolTipText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_TITLE));
+
         revalidate();
         repaint();
     }
 
     public void togglePopup() {
+        TransferManager.OverallProgress progress = TransferManager.getInstance().calculateOverallProgress();
+        TransferProgressPopup.Mode targetMode = progress.isUpload() ? TransferProgressPopup.Mode.UPLOAD : TransferProgressPopup.Mode.DOWNLOAD;
+        togglePopupMode(targetMode);
+    }
+
+    public void togglePopupMode(TransferProgressPopup.Mode targetMode) {
         if (popup == null) {
             Window window = SwingUtilities.getWindowAncestor(this);
             popup = new TransferProgressPopup(window, this);
         }
-        popup.togglePopup();
+        popup.toggleMode(targetMode);
     }
 
     public StatusIconButton getUploadIconLabel() {

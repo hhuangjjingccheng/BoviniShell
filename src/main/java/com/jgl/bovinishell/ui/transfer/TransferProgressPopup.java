@@ -14,6 +14,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,19 +29,27 @@ import java.util.Map;
  * 4. 浮动圆角卡片质感，自动检测窗口外点击与 ESC 键关闭。
  */
 public class TransferProgressPopup extends JWindow {
+    public enum Mode {
+        UPLOAD,
+        DOWNLOAD
+    }
+
     private static final int POPUP_WIDTH = 380;
     private static final int HEADER_HEIGHT = 38;
     private static final int VISIBLE_ROW_THRESHOLD = 8;
 
     private final JComponent invoker;
+    private Mode mode = Mode.UPLOAD;
     private JPanel contentCard;
+    private JPanel headerPanel;
     private JLabel titleLabel;
     private JLabel countBadgeLabel;
     private JButton clearCompletedBtn;
-    private JButton closeBtn;
+    private TabCloseButton closeBtn;
     private JPanel listContainer;
     private JScrollPane scrollPane;
     private JPanel emptyStatePanel;
+    private JLabel emptyLabel;
 
     private final Map<String, TransferTaskRowPanel> rowPanelMap = new HashMap<>();
     private AWTEventListener globalClickListener;
@@ -104,35 +113,80 @@ public class TransferProgressPopup extends JWindow {
             }
         };
         contentCard.setOpaque(false);
-        contentCard.setBorder(new EmptyBorder(4, 6, 6, 6));
+        contentCard.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
-        // 1. 顶部 Header 标题与操作栏
-        JPanel headerPanel = new JPanel(new BorderLayout(6, 0));
+        // 1. 顶部 Header 标题与操作栏（全宽铺满，分割线紧贴卡片左右边缘）
+        headerPanel = new JPanel(null) {
+            @Override
+            public void doLayout() {
+                int w = getWidth();
+                int h = getHeight();
+                int contentH = h - 1; // 扣除底部 1px 分割线高度
+
+                // 1. 右侧操作按钮区域：从右往左排布，并在 contentH 高度内严格垂直居中
+                int rightX = w - 10;
+                if (closeBtn != null && closeBtn.isVisible()) {
+                    Dimension d = closeBtn.getPreferredSize();
+                    int y = (contentH - d.height) / 2;
+                    closeBtn.setBounds(rightX - d.width, y, d.width, d.height);
+                    rightX -= d.width + 6;
+                }
+                if (clearCompletedBtn != null && clearCompletedBtn.isVisible()) {
+                    Dimension d = clearCompletedBtn.getPreferredSize();
+                    int y = (contentH - d.height) / 2;
+                    clearCompletedBtn.setBounds(rightX - d.width, y, d.width, d.height);
+                    rightX -= d.width + 6;
+                }
+
+                // 2. 左侧标题区域：从左往右排布，并在 contentH 高度内严格垂直居中
+                int leftX = 14;
+                if (titleLabel != null && titleLabel.isVisible()) {
+                    Dimension d = titleLabel.getPreferredSize();
+                    int maxW = Math.max(0, rightX - leftX);
+                    int tw = Math.min(d.width, maxW);
+                    int y = (contentH - d.height) / 2;
+                    titleLabel.setBounds(leftX, y, tw, d.height);
+                    leftX += tw + 6;
+                }
+                if (countBadgeLabel != null && countBadgeLabel.isVisible() && !countBadgeLabel.getText().isEmpty()) {
+                    Dimension d = countBadgeLabel.getPreferredSize();
+                    int maxW = Math.max(0, rightX - leftX);
+                    int bw = Math.min(d.width, maxW);
+                    int y = (contentH - d.height) / 2;
+                    countBadgeLabel.setBounds(leftX, y, bw, d.height);
+                }
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    // 灰色的分割线和左右紧贴：从 x = 0 到 x = getWidth() 完整贯穿无留白
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.fillRect(0, getHeight() - 1, getWidth(), 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
         headerPanel.setOpaque(false);
-        headerPanel.setPreferredSize(new Dimension(-1, HEADER_HEIGHT));
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
-                new EmptyBorder(0, 4, 4, 4)
-        ));
+        headerPanel.setPreferredSize(new Dimension(POPUP_WIDTH, HEADER_HEIGHT));
 
-        JPanel titleBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        titleBox.setOpaque(false);
-
-        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_TITLE));
-        titleLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE));
+        titleLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
-        titleBox.add(titleLabel);
+        titleLabel.setVerticalAlignment(SwingConstants.CENTER);
+        titleLabel.setVerticalTextPosition(SwingConstants.CENTER);
+        titleLabel.setIconTextGap(6);
+        headerPanel.add(titleLabel);
 
         countBadgeLabel = new JLabel();
         countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        titleBox.add(countBadgeLabel);
-
-        headerPanel.add(titleBox, BorderLayout.WEST);
-
-        JPanel actionsBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 4));
-        actionsBox.setOpaque(false);
+        countBadgeLabel.setVerticalAlignment(SwingConstants.CENTER);
+        headerPanel.add(countBadgeLabel);
 
         clearCompletedBtn = new JButton(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_CLEAR_COMPLETED));
         clearCompletedBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -141,19 +195,16 @@ public class TransferProgressPopup extends JWindow {
         clearCompletedBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         clearCompletedBtn.setForeground(ThemeUtils.getInfoColor());
         clearCompletedBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        clearCompletedBtn.addActionListener(e -> TransferManager.getInstance().clearCompleted());
-        actionsBox.add(clearCompletedBtn);
+        clearCompletedBtn.addActionListener(e -> {
+            TransferTask.Type targetType = (mode == Mode.UPLOAD) ? TransferTask.Type.UPLOAD : TransferTask.Type.DOWNLOAD;
+            TransferManager.getInstance().clearCompleted(targetType);
+        });
+        headerPanel.add(clearCompletedBtn);
 
-        closeBtn = new JButton();
-        closeBtn.setIcon(AppIcons.CLOSE_SMALL.get(AppIcons.SIZE_TINY, UIManager.getColor("Label.disabledForeground")));
-        closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        closeBtn.setFocusable(false);
-        closeBtn.setPreferredSize(new Dimension(20, 20));
-        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        closeBtn.addActionListener(e -> hidePopup());
-        actionsBox.add(closeBtn);
+        // 参考 SSH 终端标签关闭 UI 规范的圆角悬停关闭按钮
+        closeBtn = new TabCloseButton(this::hidePopup);
+        headerPanel.add(closeBtn);
 
-        headerPanel.add(actionsBox, BorderLayout.EAST);
         contentCard.add(headerPanel, BorderLayout.NORTH);
 
         // 2. 列表内容容器
@@ -163,7 +214,7 @@ public class TransferProgressPopup extends JWindow {
         listContainer.setBorder(new EmptyBorder(4, 0, 4, 0));
 
         scrollPane = new JScrollPane(listContainer);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(4, 6, 6, 6));
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -175,8 +226,8 @@ public class TransferProgressPopup extends JWindow {
         // 3. 空状态占位视图
         emptyStatePanel = new JPanel(new GridBagLayout());
         emptyStatePanel.setOpaque(false);
-        emptyStatePanel.setPreferredSize(new Dimension(POPUP_WIDTH, 80));
-        JLabel emptyLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_EMPTY));
+        emptyStatePanel.setPreferredSize(new Dimension(POPUP_WIDTH - 12, 80));
+        emptyLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_EMPTY));
         emptyLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         emptyLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         emptyStatePanel.add(emptyLabel);
@@ -276,6 +327,7 @@ public class TransferProgressPopup extends JWindow {
     }
 
     public void showPopup() {
+        updateHeaderMode();
         rebuildTaskList();
         updatePosition();
         setVisible(true);
@@ -298,14 +350,67 @@ public class TransferProgressPopup extends JWindow {
         }
     }
 
+    public Mode getMode() {
+        return mode;
+    }
+
+    public void setMode(Mode mode) {
+        this.mode = mode;
+        updateHeaderMode();
+        rebuildTaskList();
+    }
+
+    public void toggleMode(Mode targetMode) {
+        if (isVisible()) {
+            if (this.mode == targetMode) {
+                hidePopup();
+            } else {
+                setMode(targetMode);
+            }
+        } else {
+            this.mode = targetMode;
+            showPopup();
+        }
+    }
+
+    public void updateHeaderMode() {
+        if (titleLabel != null) {
+            if (mode == Mode.UPLOAD) {
+                titleLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE));
+                titleLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+            } else {
+                titleLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_TITLE));
+                titleLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+            }
+        }
+        if (emptyLabel != null) {
+            if (mode == Mode.UPLOAD) {
+                emptyLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_EMPTY));
+            } else {
+                emptyLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_EMPTY));
+            }
+        }
+        if (headerPanel != null) {
+            headerPanel.revalidate();
+            headerPanel.repaint();
+        }
+    }
+
     /**
-     * 重建任务卡片列表并自适应高度
+     * 重建任务卡片列表并自适应高度（按当前模式分别展示“上传记录”或“下载记录”）
      */
     public void rebuildTaskList() {
         listContainer.removeAll();
         rowPanelMap.clear();
 
-        List<TransferTask> tasks = TransferManager.getInstance().getTasks();
+        List<TransferTask> allTasks = TransferManager.getInstance().getTasks();
+        TransferTask.Type targetType = (mode == Mode.UPLOAD) ? TransferTask.Type.UPLOAD : TransferTask.Type.DOWNLOAD;
+        List<TransferTask> tasks = new ArrayList<>();
+        for (TransferTask t : allTasks) {
+            if (t.getType() == targetType) {
+                tasks.add(t);
+            }
+        }
         int taskCount = tasks.size();
 
         if (taskCount == 0) {
@@ -335,13 +440,29 @@ public class TransferProgressPopup extends JWindow {
     }
 
     private void updateHeaderStats() {
-        TransferManager.OverallProgress overall = TransferManager.getInstance().calculateOverallProgress();
-        if (overall.getRunningCount() > 0) {
-            countBadgeLabel.setText("(" + overall.getRunningCount() + " 进行中 / 共 " + overall.getTotalCount() + " 项)");
-        } else if (overall.getTotalCount() > 0) {
-            countBadgeLabel.setText("(共 " + overall.getTotalCount() + " 项已就绪)");
+        TransferTask.Type targetType = (mode == Mode.UPLOAD) ? TransferTask.Type.UPLOAD : TransferTask.Type.DOWNLOAD;
+        List<TransferTask> tasks = TransferManager.getInstance().getTasks();
+        int runningCount = 0;
+        int totalCount = 0;
+        for (TransferTask t : tasks) {
+            if (t.getType() == targetType) {
+                totalCount++;
+                if (t.getStatus() == TransferTask.Status.RUNNING) {
+                    runningCount++;
+                }
+            }
+        }
+
+        if (runningCount > 0) {
+            countBadgeLabel.setText("(" + runningCount + " 进行中 / 共 " + totalCount + " 项)");
+        } else if (totalCount > 0) {
+            countBadgeLabel.setText("(共 " + totalCount + " 项已就绪)");
         } else {
             countBadgeLabel.setText("");
+        }
+        if (headerPanel != null) {
+            headerPanel.revalidate();
+            headerPanel.repaint();
         }
     }
 
@@ -369,8 +490,8 @@ public class TransferProgressPopup extends JWindow {
             }
         }
 
-        scrollPane.setPreferredSize(new Dimension(POPUP_WIDTH - 12, listHeight));
-        int totalHeight = HEADER_HEIGHT + listHeight + 14;
+        scrollPane.setPreferredSize(new Dimension(POPUP_WIDTH, listHeight + 10));
+        int totalHeight = HEADER_HEIGHT + listHeight + 10;
 
         setSize(POPUP_WIDTH, totalHeight);
         try {
@@ -391,9 +512,9 @@ public class TransferProgressPopup extends JWindow {
         if (invoker == null || !invoker.isShowing()) return;
         Point loc = invoker.getLocationOnScreen();
         // invoker 的右边界在屏幕上的位置是 loc.x + invoker.getWidth()。
-        // 由于 invoker (transferStatusBarWidget) 的右边缘设置在 cardRightX + 3 (使得内部 14px 图标右对齐至 cardRightX)，
-        // 弹窗卡片的最右侧应与 SFTP / 工作区卡片严格对齐，因此减去 3px 偏移
-        int x = loc.x + invoker.getWidth() - getWidth() - 3;
+        // 由于 invoker (transferStatusBarWidget) 最右侧下载图标的正方形悬停阴影已严格对齐上方卡片右边界，
+        // 弹窗卡片的最右侧同样以右边界贴合
+        int x = loc.x + invoker.getWidth() - getWidth();
         int y = loc.y - getHeight() - 4;
 
         // 边界安全校验：防止超出屏幕左边界或顶边界
@@ -402,6 +523,85 @@ public class TransferProgressPopup extends JWindow {
         y = Math.max(25, y);
 
         setLocation(x, y);
+    }
+
+    public JPanel getHeaderPanel() {
+        return headerPanel;
+    }
+
+    public JLabel getTitleLabel() {
+        return titleLabel;
+    }
+
+    public TabCloseButton getCloseBtn() {
+        return closeBtn;
+    }
+
+    /**
+     * 优雅的卡片/标签关闭按钮 (参考 SSH 终端标签关闭 UI 规范)
+     */
+    public static class TabCloseButton extends JLabel {
+        private boolean hovered = false;
+
+        public TabCloseButton(Runnable onClick) {
+            super(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE, UIManager.getColor("Label.disabledForeground")));
+            setHorizontalAlignment(SwingConstants.CENTER);
+            setVerticalAlignment(SwingConstants.CENTER);
+            setPreferredSize(new Dimension(16, 16));
+            setMinimumSize(new Dimension(16, 16));
+            setMaximumSize(new Dimension(16, 16));
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setToolTipText(I18nUtils.getString(I18nKeys.COMMON_CLOSE));
+
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hovered = true;
+                    setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE, UIManager.getColor("Label.foreground")));
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hovered = false;
+                    setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE, UIManager.getColor("Label.disabledForeground")));
+                    repaint();
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e) && onClick != null) {
+                        onClick.run();
+                    }
+                }
+            });
+        }
+
+        public boolean isHovered() {
+            return hovered;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (hovered) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color hoverBg = ThemeUtils.isDark()
+                            ? new Color(255, 255, 255, 36)
+                            : new Color(0, 0, 0, 24);
+                    g2.setColor(hoverBg);
+                    int size = Math.min(getWidth(), getHeight());
+                    int x = (getWidth() - size) / 2;
+                    int y = (getHeight() - size) / 2;
+                    g2.fillRoundRect(x, y, size, size, 4, 4);
+                } finally {
+                    g2.dispose();
+                }
+            }
+            super.paintComponent(g);
+        }
     }
 
     @Override

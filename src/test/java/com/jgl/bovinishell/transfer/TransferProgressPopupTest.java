@@ -11,7 +11,10 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.lang.reflect.Field;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -256,4 +259,150 @@ public class TransferProgressPopupTest {
             }
         });
     }
+
+    @Test
+    @DisplayName("验证传输详情弹框顶部 Header 全宽铺满（分割线左右紧贴）与标题/图标绝对垂直居中")
+    void testPopupHeaderFullWidthAndTitleVerticalCentering() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JFrame frame = new JFrame();
+                JPanel invoker = new JPanel();
+                frame.add(invoker);
+                frame.setSize(800, 600);
+
+                TransferProgressPopup popup = new TransferProgressPopup(frame, invoker);
+                popup.rebuildTaskList();
+
+                JPanel headerPanel = popup.getHeaderPanel();
+                JLabel titleLabel = popup.getTitleLabel();
+                assertNotNull(headerPanel, "Header 容器不得为空");
+                assertNotNull(titleLabel, "TitleLabel 不得为空");
+
+                // 1. 验证 HeaderPanel 宽度与弹窗卡片宽度 100% 一致，起始 x 坐标为 0（分割线从 0 贯穿到 w，左右紧贴无间隙）
+                assertEquals(popup.getWidth(), headerPanel.getWidth(), "HeaderPanel 宽度必须与弹窗卡片宽度完全一致 (左右紧贴)");
+                assertEquals(0, headerPanel.getX(), "HeaderPanel 必须从 x=0 起始，确保底部分割线紧贴卡片左边缘与右边缘");
+
+                // 2. 验证标题组件（包含图标与“文件传输”文案）在标题区域中 100% 严格垂直居中
+                int contentH = headerPanel.getHeight() - 1; // 扣除底部 1px 分割线
+                int titleY = titleLabel.getY();
+                int titleH = titleLabel.getHeight();
+                int topMargin = titleY;
+                int bottomMargin = contentH - (titleY + titleH);
+                assertTrue(Math.abs(topMargin - bottomMargin) <= 1,
+                        "标题图标与文案在标题区域必须严格垂直居中！topMargin=" + topMargin + ", bottomMargin=" + bottomMargin);
+
+                // 3. 验证图标与文本对齐配置
+                assertEquals(SwingConstants.CENTER, titleLabel.getVerticalAlignment(), "标题标签垂直对齐方式应为 CENTER");
+                assertEquals(SwingConstants.CENTER, titleLabel.getVerticalTextPosition(), "标题标签文本垂直位置应为 CENTER");
+
+                frame.dispose();
+                popup.dispose();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("验证将文件传输分别改为上传记录和下载记录，分别展示对应任务与文案")
+    void testUploadAndDownloadRecordsModeSwitching() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        TransferManager tm = TransferManager.getInstance();
+        tm.clearCompleted();
+        tm.cancelAll();
+        tm.clearCompleted();
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JFrame frame = new JFrame();
+                JPanel invoker = new JPanel();
+                frame.add(invoker);
+                frame.setSize(800, 600);
+
+                // 提交 1 个上传任务和 1 个下载任务
+                TransferTask uploadTask = new TransferTask("upload.txt", TransferTask.Type.UPLOAD, "/l/upload.txt", "/r/upload.txt", 1024, false);
+                TransferTask downloadTask = new TransferTask("download.txt", TransferTask.Type.DOWNLOAD, "/l/download.txt", "/r/download.txt", 2048, false);
+                tm.submitTask(uploadTask, t -> {});
+                tm.submitTask(downloadTask, t -> {});
+
+                TransferProgressPopup popup = new TransferProgressPopup(frame, invoker);
+
+                // 1. 测试“上传记录”模式
+                popup.setMode(TransferProgressPopup.Mode.UPLOAD);
+                assertEquals("上传记录", popup.getTitleLabel().getText(), "上传模式下标题应为“上传记录”");
+
+                Field rowMapField = TransferProgressPopup.class.getDeclaredField("rowPanelMap");
+                rowMapField.setAccessible(true);
+                Map<?, ?> rowMap = (Map<?, ?>) rowMapField.get(popup);
+
+                assertEquals(1, rowMap.size(), "上传记录模式下仅应展示上传任务");
+                assertTrue(rowMap.containsKey(uploadTask.getId()), "列表中必须包含上传任务");
+                assertFalse(rowMap.containsKey(downloadTask.getId()), "列表中不得包含下载任务");
+
+                // 2. 测试“下载记录”模式
+                popup.setMode(TransferProgressPopup.Mode.DOWNLOAD);
+                assertEquals("下载记录", popup.getTitleLabel().getText(), "下载模式下标题应为“下载记录”");
+
+                assertEquals(1, rowMap.size(), "下载记录模式下仅应展示下载任务");
+                assertTrue(rowMap.containsKey(downloadTask.getId()), "列表中必须包含下载任务");
+                assertFalse(rowMap.containsKey(uploadTask.getId()), "列表中不得包含上传任务");
+
+                frame.dispose();
+                popup.dispose();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("验证关闭按钮符合 SSH 终端标签的关闭 UI 样式规范 (16x16, 手型光标, 悬停圆角背景)")
+    void testCloseButtonSshTabStyle() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JFrame frame = new JFrame();
+                JPanel invoker = new JPanel();
+                frame.add(invoker);
+                frame.setSize(800, 600);
+
+                TransferProgressPopup popup = new TransferProgressPopup(frame, invoker);
+                TransferProgressPopup.TabCloseButton closeBtn = popup.getCloseBtn();
+
+                assertNotNull(closeBtn, "必须包含 TabCloseButton 实例");
+                assertEquals(16, closeBtn.getPreferredSize().width, "关闭按钮宽度应为 16px (对齐 SSH 标签关闭按钮规范)");
+                assertEquals(16, closeBtn.getPreferredSize().height, "关闭按钮高度应为 16px (对齐 SSH 标签关闭按钮规范)");
+                assertEquals(Cursor.HAND_CURSOR, closeBtn.getCursor().getType(), "鼠标悬停光标应为手型光标");
+
+                // 验证点击关闭功能
+                popup.setVisible(true);
+                assertTrue(popup.isVisible(), "弹窗应处于显示状态");
+
+                // 模拟点击关闭按钮
+                MouseEvent clickEvent = new MouseEvent(closeBtn, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+                        0, 8, 8, 1, false, MouseEvent.BUTTON1);
+                for (MouseListener l : closeBtn.getMouseListeners()) {
+                    l.mouseClicked(clickEvent);
+                }
+                assertFalse(popup.isVisible(), "点击关闭按钮后浮窗应隐藏关闭");
+
+                frame.dispose();
+                popup.dispose();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
 }
+
+

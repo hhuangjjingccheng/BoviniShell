@@ -166,10 +166,19 @@ public class TransferManager {
      * 清空所有已完成/已失败/已取消的任务
      */
     public void clearCompleted() {
+        clearCompleted(null);
+    }
+
+    /**
+     * 清空指定类型（上传或下载）所有已完成/已失败/已取消的任务
+     *
+     * @param type 任务类型，若为 null 则清空所有
+     */
+    public void clearCompleted(TransferTask.Type type) {
         synchronized (taskList) {
             List<TransferTask> toRemove = new ArrayList<>();
             for (TransferTask t : taskList) {
-                if (t.isDone()) {
+                if (t.isDone() && (type == null || t.getType() == type)) {
                     toRemove.add(t);
                 }
             }

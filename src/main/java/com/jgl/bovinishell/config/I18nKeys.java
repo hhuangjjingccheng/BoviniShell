@@ -282,10 +282,14 @@ public interface I18nKeys {
     String SFTP_TYPE_DIR = "sftp.type.dir";
     String SFTP_TYPE_FILE = "sftp.type.file";
     String SFTP_TRANSFER_TITLE = "sftp.transfer.title";
+    String SFTP_TRANSFER_UPLOAD_TITLE = "sftp.transfer.upload_title";
+    String SFTP_TRANSFER_DOWNLOAD_TITLE = "sftp.transfer.download_title";
     String SFTP_TRANSFER_ACTIVE_HINT = "sftp.transfer.active_hint";
     String SFTP_TRANSFER_COMPLETED_HINT = "sftp.transfer.completed_hint";
     String SFTP_TRANSFER_CLEAR_COMPLETED = "sftp.transfer.clear_completed";
     String SFTP_TRANSFER_EMPTY = "sftp.transfer.empty";
+    String SFTP_TRANSFER_UPLOAD_EMPTY = "sftp.transfer.upload_empty";
+    String SFTP_TRANSFER_DOWNLOAD_EMPTY = "sftp.transfer.download_empty";
     String SFTP_TRANSFER_WAITING = "sftp.transfer.waiting";
     String SFTP_TRANSFER_CANCELLED = "sftp.transfer.cancelled";
     String SFTP_TRANSFER_FAILED = "sftp.transfer.failed";
