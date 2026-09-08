@@ -41,6 +41,7 @@ class RepositoryTest {
                 bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
                 bind(ConfigRepository.class).to(JsonConfigRepository.class).asEagerSingleton();
                 bind(SessionRepository.class).to(JsonSessionRepository.class).asEagerSingleton();
+                bind(CommandRepository.class).to(JsonCommandRepository.class).asEagerSingleton();
                 bind(ScriptRepository.class).to(JsonScriptRepository.class).asEagerSingleton();
                 bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
                 bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();

@@ -74,4 +74,22 @@ public class CommandItem {
     public void setAppendCr(boolean appendCr) {
         this.appendCr = appendCr;
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        CommandItem that = (CommandItem) o;
+        return java.util.Objects.equals(name, that.name);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(name);
+    }
+
+    @Override
+    public String toString() {
+        return name != null ? name : "";
+    }
 }

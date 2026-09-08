@@ -4,11 +4,13 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
-import com.jgl.bovinishell.config.ScriptManager;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
-import com.jgl.bovinishell.model.ScriptItem;
+import com.jgl.bovinishell.model.CommandCategory;
+import com.jgl.bovinishell.model.CommandItem;
+import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -76,14 +78,70 @@ public class CommandEditorPanel extends JPanel {
     private DropdownSelectButton<String> targetSelectBtn;
     private JButton sendBtn;
 
+    private CommandRepository repository;
+
     // 运行状态与配置数据
-    private String currentCategory = ScriptManager.DEFAULT_CATEGORY;
-    private ScriptItem selectedScript = null;
-    private List<ScriptItem> displayedScripts = new ArrayList<>();
+    private String currentCategory = AppConstants.DEFAULT_SCRIPT_CATEGORY;
+    private CommandItem selectedCommand = null;
+    private List<CommandItem> displayedCommands = new ArrayList<>();
     private final List<JButton> badgeButtonList = new ArrayList<>();
     private boolean clearAfterSend = false;
     private boolean appendCR = true;
     private boolean isSearchVisible = false;
+
+    public CommandRepository getRepository() {
+        if (repository == null && !Beans.isDesignTime()) {
+            repository = AppContext.getService(CommandRepository.class);
+        }
+        return repository;
+    }
+
+    public void setRepository(CommandRepository repository) {
+        this.repository = repository;
+    }
+
+    public String getCurrentCategory() {
+        return currentCategory;
+    }
+
+    public void setCurrentCategory(String currentCategory) {
+        this.currentCategory = currentCategory;
+        refreshCategories();
+        refreshScriptBadges();
+    }
+
+    public CommandItem getSelectedCommand() {
+        return selectedCommand;
+    }
+
+    public List<CommandItem> getDisplayedCommands() {
+        return new ArrayList<>(displayedCommands);
+    }
+
+    public List<JButton> getBadgeButtonList() {
+        return new ArrayList<>(badgeButtonList);
+    }
+
+    public JLabel getEditorTitleLabel() {
+        return editorTitleLabel;
+    }
+
+    public JTextArea getCommandTextArea() {
+        return commandTextArea;
+    }
+
+    public void selectCommandItem(CommandItem item) {
+        selectCommand(item);
+    }
+
+    public void filterCommandsByKeyword(String keyword) {
+        filterCommands(keyword);
+    }
+
+    public void reloadData() {
+        refreshCategories();
+        refreshScriptBadges();
+    }
 
     /**
      * @wbp.parser.constructor
@@ -404,7 +462,7 @@ public class CommandEditorPanel extends JPanel {
                 searchField.requestFocusInWindow();
             } else {
                 searchField.setText("");
-                filterScripts("");
+                filterCommands("");
             }
             leftCard.revalidate();
             leftCard.repaint();
@@ -413,12 +471,12 @@ public class CommandEditorPanel extends JPanel {
         searchField.addKeyListener(new KeyAdapter() {
             @Override
             public void keyReleased(KeyEvent e) {
-                filterScripts(searchField.getText().trim());
+                filterCommands(searchField.getText().trim());
             }
         });
 
         // 4. 新建脚本按钮
-        addScriptBtn.addActionListener(e -> createNewScriptDialog());
+        addScriptBtn.addActionListener(e -> createNewCommandDialog());
 
         // 5. 编辑器快捷键绑定
         commandTextArea.getInputMap().put(KeyStroke.getKeyStroke("meta ENTER"), "sendCmd");
@@ -435,7 +493,7 @@ public class CommandEditorPanel extends JPanel {
         commandTextArea.getActionMap().put("saveScript", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                saveCurrentScript();
+                saveCurrentCommand();
             }
         });
 
@@ -450,7 +508,7 @@ public class CommandEditorPanel extends JPanel {
         });
 
         // 6. 保存按钮
-        saveBtn.addActionListener(e -> saveCurrentScript());
+        saveBtn.addActionListener(e -> saveCurrentCommand());
 
         // 7. 格式化按钮
         formatBtn.addActionListener(e -> formatScriptContent());
@@ -472,27 +530,33 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 刷新左侧脚本胶囊徽标
+     * 刷新左侧命令胶囊徽标
      */
     private void refreshScriptBadges() {
-        displayedScripts = ScriptManager.getScriptsByCategory(currentCategory);
+        CommandRepository repo = getRepository();
+        displayedCommands = repo != null ? repo.findCommandsByCategory(currentCategory) : new ArrayList<>();
         renderBadges();
     }
 
     /**
-     * 关键字过滤渲染脚本
+     * 关键字过滤渲染命令
      */
-    private void filterScripts(String keyword) {
-        List<ScriptItem> all = ScriptManager.loadScripts();
+    private void filterCommands(String keyword) {
+        CommandRepository repo = getRepository();
+        if (repo == null) return;
         if (keyword.isEmpty()) {
-            displayedScripts = ScriptManager.getScriptsByCategory(currentCategory);
+            displayedCommands = repo.findCommandsByCategory(currentCategory);
         } else {
-            displayedScripts = new ArrayList<>();
+            displayedCommands = new ArrayList<>();
             String lower = keyword.toLowerCase();
-            for (ScriptItem item : all) {
-                if ((item.getName() != null && item.getName().toLowerCase().contains(lower))
-                        || (item.getContent() != null && item.getContent().toLowerCase().contains(lower))) {
-                    displayedScripts.add(item);
+            for (CommandCategory cat : repo.findAll()) {
+                if (cat.getCommands() != null) {
+                    for (CommandItem item : cat.getCommands()) {
+                        if ((item.getName() != null && item.getName().toLowerCase().contains(lower))
+                                || (item.getCommandText() != null && item.getCommandText().toLowerCase().contains(lower))) {
+                            displayedCommands.add(item);
+                        }
+                    }
                 }
             }
         }
@@ -500,28 +564,28 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 渲染流式脚本胶囊组件
+     * 渲染流式命令胶囊组件
      */
     private void renderBadges() {
         badgesPanel.removeAll();
         badgeButtonList.clear();
 
-        if (displayedScripts.isEmpty()) {
+        if (displayedCommands.isEmpty()) {
             JLabel emptyLabel = new JLabel(I18nUtils.getString(I18nKeys.CMDEDITOR_EMPTY_HINT));
             emptyLabel.setFont(emptyLabel.getFont().deriveFont(11.5f));
             emptyLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
             emptyLabel.setBorder(new EmptyBorder(16, 8, 16, 8));
             badgesPanel.add(emptyLabel);
         } else {
-            for (ScriptItem item : displayedScripts) {
-                JButton badgeBtn = createScriptBadgeButton(item);
+            for (CommandItem item : displayedCommands) {
+                JButton badgeBtn = createCommandBadgeButton(item);
                 badgeButtonList.add(badgeBtn);
                 badgesPanel.add(badgeBtn);
             }
 
-            // 若当前未选中脚本或选中项已不在列表中，默认选中第一项
-            if (selectedScript == null || !displayedScripts.contains(selectedScript)) {
-                selectScript(displayedScripts.get(0));
+            // 若当前未选中命令或选中项已不在列表中，默认选中第一项
+            if (selectedCommand == null || !displayedCommands.contains(selectedCommand)) {
+                selectCommand(displayedCommands.get(0));
             } else {
                 updateBadgeSelectionStyles();
             }
@@ -532,29 +596,29 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 创建单个 Shell 脚本胶囊徽标按钮
+     * 创建单个 Shell 命令胶囊徽标按钮
      */
-    private JButton createScriptBadgeButton(ScriptItem item) {
+    private JButton createCommandBadgeButton(CommandItem item) {
         JButton btn = new JButton(item.getName());
         btn.setIcon(AppIcons.FILE_SHELL.get(AppIcons.SIZE_SMALL));
         btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setToolTipText("<html><b>" + item.getName() + "</b><br><pre>" + escapeHtml(item.getContent()) + "</pre></html>");
+        btn.setToolTipText("<html><b>" + item.getName() + "</b><br><pre>" + escapeHtml(item.getCommandText()) + "</pre></html>");
 
-        updateSingleBadgeStyle(btn, item.equals(selectedScript));
+        updateSingleBadgeStyle(btn, item.equals(selectedCommand));
 
         // 单击选中、双击执行
         btn.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
-                    selectScript(item);
+                    selectCommand(item);
                     if (e.getClickCount() == 2) {
                         sendCommands();
                     }
                 } else if (SwingUtilities.isRightMouseButton(e)) {
-                    selectScript(item);
+                    selectCommand(item);
                     showBadgeContextMenu(btn, item, e.getX(), e.getY());
                 }
             }
@@ -595,16 +659,18 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 选中指定脚本并载入右侧代码编辑器
+     * 选中指定命令并载入右侧代码编辑器
      */
-    private void selectScript(ScriptItem item) {
-        selectedScript = item;
+    private void selectCommand(CommandItem item) {
+        selectedCommand = item;
         if (item != null) {
             editorTitleLabel.setText(I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE) + " - " + item.getName());
-            commandTextArea.setText(item.getContent() != null ? item.getContent() : "");
+            commandTextArea.setText(item.getCommandText() != null ? item.getCommandText() : "");
             commandTextArea.setCaretPosition(0);
+            appendCR = item.isAppendCr();
         } else {
             editorTitleLabel.setText(I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
+            commandTextArea.setText("");
         }
         updateBadgeSelectionStyles();
     }
@@ -613,10 +679,10 @@ public class CommandEditorPanel extends JPanel {
      * 批量更新所有徽标的高亮选中状态
      */
     private void updateBadgeSelectionStyles() {
-        for (int i = 0; i < displayedScripts.size() && i < badgeButtonList.size(); i++) {
-            ScriptItem item = displayedScripts.get(i);
+        for (int i = 0; i < displayedCommands.size() && i < badgeButtonList.size(); i++) {
+            CommandItem item = displayedCommands.get(i);
             JButton btn = badgeButtonList.get(i);
-            updateSingleBadgeStyle(btn, item.equals(selectedScript));
+            updateSingleBadgeStyle(btn, item.equals(selectedCommand));
         }
     }
 
@@ -628,7 +694,8 @@ public class CommandEditorPanel extends JPanel {
             return;
         }
         JPopupMenu menu = new JPopupMenu();
-        List<String> categories = ScriptManager.getCategories();
+        CommandRepository repo = getRepository();
+        List<String> categories = repo != null ? repo.getCategoryNames() : List.of(AppConstants.DEFAULT_SCRIPT_CATEGORY);
 
         for (String cat : categories) {
             boolean isCurrent = cat.equals(currentCategory);
@@ -648,7 +715,7 @@ public class CommandEditorPanel extends JPanel {
 
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_CATEGORY), AppIcons.ADD_ROUNDED, e -> createNewCategoryDialog()));
 
-        if (!ScriptManager.DEFAULT_CATEGORY.equals(currentCategory)) {
+        if (!AppConstants.DEFAULT_SCRIPT_CATEGORY.equals(currentCategory)) {
             menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY), AppIcons.EDIT, e -> renameCurrentCategoryDialog()));
             menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE_CATEGORY), AppIcons.MINUS, e -> deleteCurrentCategoryDialog()));
         }
@@ -658,9 +725,9 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 弹出脚本胶囊徽标右键管理菜单
+     * 弹出命令胶囊徽标右键管理菜单
      */
-    private void showBadgeContextMenu(Component invoker, ScriptItem item, int x, int y) {
+    private void showBadgeContextMenu(Component invoker, CommandItem item, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
 
         JMenuItem runItem = new JMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND));
@@ -675,10 +742,14 @@ public class CommandEditorPanel extends JPanel {
         renameItem.addActionListener(e -> {
             String newName = JOptionPane.showInputDialog(mainWindow,
                     I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME), item.getName());
-            if (newName != null && !newName.trim().isEmpty()) {
-                item.setName(newName.trim());
-                ScriptManager.saveOrUpdateScript(item);
-                selectScript(item);
+            if (newName != null && !newName.trim().isEmpty() && !newName.trim().equals(item.getName())) {
+                CommandRepository repo = getRepository();
+                if (repo != null) {
+                    repo.deleteCommand(currentCategory, item.getName());
+                    item.setName(newName.trim());
+                    repo.saveOrUpdateCommand(currentCategory, item);
+                }
+                selectCommand(item);
                 renderBadges();
             }
         });
@@ -687,14 +758,16 @@ public class CommandEditorPanel extends JPanel {
         JMenuItem moveCatItem = new JMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY) + "...");
         moveCatItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         moveCatItem.addActionListener(e -> {
-            List<String> categories = ScriptManager.getCategories();
+            CommandRepository repo = getRepository();
+            if (repo == null) return;
+            List<String> categories = repo.getCategoryNames();
             String chosen = (String) JOptionPane.showInputDialog(mainWindow,
                     I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY),
                     I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY_TITLE),
-                    JOptionPane.QUESTION_MESSAGE, null, categories.toArray(), item.getCategory());
-            if (chosen != null && !chosen.trim().isEmpty()) {
-                item.setCategory(chosen.trim());
-                ScriptManager.saveOrUpdateScript(item);
+                    JOptionPane.QUESTION_MESSAGE, null, categories.toArray(), currentCategory);
+            if (chosen != null && !chosen.trim().isEmpty() && !chosen.trim().equals(currentCategory)) {
+                repo.deleteCommand(currentCategory, item.getName());
+                repo.saveOrUpdateCommand(chosen.trim(), item);
                 refreshScriptBadges();
             }
         });
@@ -703,8 +776,8 @@ public class CommandEditorPanel extends JPanel {
         JMenuItem copyItem = new JMenuItem(I18nUtils.getString(I18nKeys.SYSINFO_COPY));
         copyItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         copyItem.addActionListener(e -> {
-            if (item.getContent() != null) {
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(item.getContent()), null);
+            if (item.getCommandText() != null) {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(item.getCommandText()), null);
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
             }
         });
@@ -719,9 +792,12 @@ public class CommandEditorPanel extends JPanel {
                     I18nUtils.getString(I18nKeys.CMDEDITOR_CONFIRM_DELETE_SCRIPT, item.getName()),
                     I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE), JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
-                ScriptManager.deleteScript(item.getId());
-                if (item.equals(selectedScript)) {
-                    selectedScript = null;
+                CommandRepository repo = getRepository();
+                if (repo != null) {
+                    repo.deleteCommand(currentCategory, item.getName());
+                }
+                if (item.equals(selectedCommand)) {
+                    selectedCommand = null;
                 }
                 refreshScriptBadges();
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE));
@@ -751,7 +827,16 @@ public class CommandEditorPanel extends JPanel {
         optionsMenu.add(clearItem);
 
         JCheckBoxMenuItem appendCRItem = new JCheckBoxMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR), appendCR);
-        appendCRItem.addActionListener(e -> appendCR = appendCRItem.isSelected());
+        appendCRItem.addActionListener(e -> {
+            appendCR = appendCRItem.isSelected();
+            if (selectedCommand != null) {
+                selectedCommand.setAppendCr(appendCR);
+                CommandRepository repo = getRepository();
+                if (repo != null) {
+                    repo.saveOrUpdateCommand(currentCategory, selectedCommand);
+                }
+            }
+        });
         optionsMenu.add(appendCRItem);
 
         PopupMenuUtils.installToggleListener(optionsMenu, optionsBtn);
@@ -762,18 +847,21 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 新建脚本对话框
+     * 新建命令对话框
      */
-    private void createNewScriptDialog() {
+    private void createNewCommandDialog() {
         String name = JOptionPane.showInputDialog(mainWindow,
                 I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
                 I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_SCRIPT_TITLE),
                 JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
-            ScriptItem newItem = new ScriptItem(name.trim(), currentCategory, "#!/bin/bash\n# " + name.trim() + "\n");
-            ScriptManager.saveOrUpdateScript(newItem);
+            CommandItem newItem = new CommandItem(name.trim(), "", true);
+            CommandRepository repo = getRepository();
+            if (repo != null) {
+                repo.saveOrUpdateCommand(currentCategory, newItem);
+            }
             refreshScriptBadges();
-            selectScript(newItem);
+            selectCommand(newItem);
             commandTextArea.requestFocusInWindow();
         }
     }
@@ -787,6 +875,10 @@ public class CommandEditorPanel extends JPanel {
                 I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY),
                 JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
+            CommandRepository repo = getRepository();
+            if (repo != null) {
+                repo.addCategory(name.trim());
+            }
             currentCategory = name.trim();
             refreshCategories();
             refreshScriptBadges();
@@ -801,13 +893,10 @@ public class CommandEditorPanel extends JPanel {
         String newName = JOptionPane.showInputDialog(mainWindow,
                 I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), currentCategory);
         if (newName != null && !newName.trim().isEmpty() && !newName.trim().equals(currentCategory)) {
-            List<ScriptItem> all = ScriptManager.loadScripts();
-            for (ScriptItem item : all) {
-                if (currentCategory.equals(item.getCategory())) {
-                    item.setCategory(newName.trim());
-                }
+            CommandRepository repo = getRepository();
+            if (repo != null) {
+                repo.renameCategory(currentCategory, newName.trim());
             }
-            ScriptManager.saveScripts(all);
             currentCategory = newName.trim();
             refreshCategories();
             refreshScriptBadges();
@@ -823,10 +912,11 @@ public class CommandEditorPanel extends JPanel {
                 I18nUtils.getString(I18nKeys.CMDEDITOR_CONFIRM_DELETE_CATEGORY, currentCategory),
                 I18nUtils.getString(I18nKeys.CMDEDITOR_DELETE_CATEGORY_TITLE), JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION) {
-            List<ScriptItem> all = ScriptManager.loadScripts();
-            all.removeIf(item -> currentCategory.equals(item.getCategory()));
-            ScriptManager.saveScripts(all);
-            currentCategory = ScriptManager.DEFAULT_CATEGORY;
+            CommandRepository repo = getRepository();
+            if (repo != null) {
+                repo.deleteCategory(currentCategory);
+            }
+            currentCategory = AppConstants.DEFAULT_SCRIPT_CATEGORY;
             refreshCategories();
             refreshScriptBadges();
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_DELETE));
@@ -834,23 +924,32 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 保存当前编辑器中的脚本内容
+     * 保存当前编辑器中的命令内容
      */
-    private void saveCurrentScript() {
+    private void saveCurrentCommand() {
         String content = commandTextArea.getText();
-        if (selectedScript != null) {
-            selectedScript.setContent(content);
-            ScriptManager.saveOrUpdateScript(selectedScript);
+        CommandRepository repo = getRepository();
+        if (selectedCommand != null) {
+            selectedCommand.setCommandText(content);
+            selectedCommand.setAppendCr(appendCR);
+            if (repo != null) {
+                repo.saveOrUpdateCommand(currentCategory, selectedCommand);
+            }
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_SAVE));
+            renderBadges();
         } else {
             String name = JOptionPane.showInputDialog(mainWindow,
                     I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
                     I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_SCRIPT_TITLE),
                     JOptionPane.PLAIN_MESSAGE);
             if (name != null && !name.trim().isEmpty()) {
-                ScriptItem newItem = new ScriptItem(name.trim(), currentCategory, content);
-                ScriptManager.saveOrUpdateScript(newItem);
+                CommandItem newItem = new CommandItem(name.trim(), content, appendCR);
+                if (repo != null) {
+                    repo.saveOrUpdateCommand(currentCategory, newItem);
+                }
                 refreshScriptBadges();
-                selectScript(newItem);
+                selectCommand(newItem);
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_SAVE));
             }
         }
     }

@@ -31,6 +31,14 @@ public class CommandCategory {
     }
 
     /**
+     * 构造一个新的 CommandCategory 实例。
+     */
+    public CommandCategory(String name, List<CommandItem> commands) {
+        this.name = name;
+        this.commands = commands != null ? new ArrayList<>(commands) : new ArrayList<>();
+    }
+
+    /**
      * 获取 Name 的值。
      */
     public String getName() {
@@ -48,6 +56,9 @@ public class CommandCategory {
      * 获取 Commands 的值。
      */
     public List<CommandItem> getCommands() {
+        if (commands == null) {
+            commands = new ArrayList<>();
+        }
         return commands;
     }
 
@@ -56,5 +67,59 @@ public class CommandCategory {
      */
     public void setCommands(List<CommandItem> commands) {
         this.commands = commands != null ? new ArrayList<>(commands) : new ArrayList<>();
+    }
+
+    /**
+     * 添加或更新命令项。
+     */
+    public void addOrUpdateCommand(CommandItem item) {
+        if (item == null || item.getName() == null) return;
+        if (commands == null) commands = new ArrayList<>();
+        for (int i = 0; i < commands.size(); i++) {
+            if (item.getName().equalsIgnoreCase(commands.get(i).getName())) {
+                commands.set(i, item);
+                return;
+            }
+        }
+        commands.add(item);
+    }
+
+    /**
+     * 移除指定名称的命令项。
+     */
+    public boolean removeCommand(String commandName) {
+        if (commands == null || commandName == null) return false;
+        return commands.removeIf(c -> commandName.equalsIgnoreCase(c.getName()));
+    }
+
+    /**
+     * 根据名称查找命令项。
+     */
+    public CommandItem findCommand(String commandName) {
+        if (commands == null || commandName == null) return null;
+        for (CommandItem c : commands) {
+            if (commandName.equalsIgnoreCase(c.getName())) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        CommandCategory that = (CommandCategory) o;
+        return java.util.Objects.equals(name, that.name);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(name);
+    }
+
+    @Override
+    public String toString() {
+        return name != null ? name : "";
     }
 }

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "默认分类",
+    "commands": [
+      {
+        "name": "清屏1",
+        "commandText": "clear",
+        "appendCr": true
+      },
+      {
+        "name": "清屏2",
+        "commandText": "clear -x",
+        "appendCr": true
+      },
+      {
+        "name": "清屏3",
+        "commandText": "print(\"\\033c\", end\u003d\"\")",
+        "appendCr": true
+      }
+    ]
+  },
+  {
+    "name": "常用运维",
+    "commands": []
+  }
+]

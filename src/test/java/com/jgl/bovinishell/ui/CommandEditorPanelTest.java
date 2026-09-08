@@ -1,12 +1,25 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.name.Names;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
+import com.jgl.bovinishell.model.CommandItem;
+import com.jgl.bovinishell.repository.CommandRepository;
+import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -14,18 +27,44 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CommandEditorPanelTest {
 
+    @TempDir
+    Path tempDir;
+
+    private CommandRepository repository;
+    private CommandEditorPanel panel;
+
     @BeforeAll
-    static void setUp() {
+    static void setUpAll() {
         System.setProperty("java.awt.headless", "true");
         try {
             FlatDarkLaf.setup();
         } catch (Throwable ignored) {
         }
+    }
+
+    @BeforeEach
+    void setUp() {
+        Injector injector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bindConstant().annotatedWith(Names.named("app.data.dir")).to(tempDir.toString());
+                bind(EventBusManager.class).asEagerSingleton();
+                bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
+                bind(CommandRepository.class).to(JsonCommandRepository.class).asEagerSingleton();
+            }
+        });
+
+        repository = injector.getInstance(CommandRepository.class);
+        panel = new CommandEditorPanel();
+        panel.setRepository(repository);
+        panel.reloadData();
     }
 
     private void layoutRecursively(Container container) {
@@ -35,6 +74,68 @@ class CommandEditorPanelTest {
                 layoutRecursively((Container) child);
             }
         }
+    }
+
+    @Test
+    @DisplayName("验证命令编辑器能正确从 JSON 仓储加载默认分类与命令徽标，且自动选中首项")
+    void testCommandEditorPanelLoadsFromJsonRepository() {
+        assertEquals(AppConstants.DEFAULT_SCRIPT_CATEGORY, panel.getCurrentCategory());
+
+        List<CommandItem> commands = panel.getDisplayedCommands();
+        assertNotNull(commands);
+        assertEquals(3, commands.size(), "默认分类应包含3个初始命令 (清屏1, 清屏2, 清屏3)");
+        assertEquals("清屏1", commands.get(0).getName());
+        assertEquals("清屏2", commands.get(1).getName());
+        assertEquals("清屏3", commands.get(2).getName());
+
+        CommandItem selected = panel.getSelectedCommand();
+        assertNotNull(selected, "默认应选中首个命令");
+        assertEquals("清屏1", selected.getName());
+        assertTrue(panel.getEditorTitleLabel().getText().contains("清屏1"), "编辑器标题应展示选中的命令名称");
+        assertEquals("clear", panel.getCommandTextArea().getText(), "编辑器应显示选中的命令内容");
+    }
+
+    @Test
+    @DisplayName("验证点击选中不同命令徽标时，右侧编辑器标题与文本内容实时同步联动")
+    void testSelectCommandUpdatesEditor() {
+        List<CommandItem> commands = panel.getDisplayedCommands();
+        assertTrue(commands.size() >= 2);
+
+        CommandItem item2 = commands.get(1); // 清屏2
+        panel.selectCommandItem(item2);
+
+        assertEquals("清屏2", panel.getSelectedCommand().getName());
+        assertTrue(panel.getEditorTitleLabel().getText().contains("清屏2"));
+        assertEquals("clear -x", panel.getCommandTextArea().getText());
+    }
+
+    @Test
+    @DisplayName("验证关键字过滤命令徽标功能")
+    void testFilterCommands() {
+        panel.filterCommandsByKeyword("clear -x");
+        List<CommandItem> filtered = panel.getDisplayedCommands();
+        assertEquals(1, filtered.size());
+        assertEquals("清屏2", filtered.get(0).getName());
+
+        // 清空关键字，恢复全部命令
+        panel.filterCommandsByKeyword("");
+        assertEquals(3, panel.getDisplayedCommands().size());
+    }
+
+    @Test
+    @DisplayName("验证切换分类时徽标列表与选中状态正确响应")
+    void testSwitchCategory() {
+        repository.addCategory("常用运维");
+        repository.saveOrUpdateCommand("常用运维", new CommandItem("查看内存", "free -m\r", true));
+
+        panel.setCurrentCategory("常用运维");
+        assertEquals("常用运维", panel.getCurrentCategory());
+
+        List<CommandItem> opsCommands = panel.getDisplayedCommands();
+        assertEquals(1, opsCommands.size());
+        assertEquals("查看内存", opsCommands.get(0).getName());
+        assertEquals("查看内存", panel.getSelectedCommand().getName());
+        assertEquals("free -m\r", panel.getCommandTextArea().getText());
     }
 
     @Test
@@ -108,8 +209,26 @@ class CommandEditorPanelTest {
         bottomPanel.paint(g2);
         g2.dispose();
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200/bottom_bar_preview.png");
+        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/scratch/bottom_bar_preview.png");
         ImageIO.write(img, "png", out);
         assertTrue(out.exists() && out.length() > 0, "应生成底栏效果快照预览图");
+    }
+
+    @Test
+    @DisplayName("渲染 CommandEditorPanel 完整外观快照，验证布局与样式")
+    void testRenderCommandEditorPanelVisualSnapshot() throws Exception {
+        panel.setSize(850, 220);
+        layoutRecursively(panel);
+
+        BufferedImage img = new BufferedImage(850, 220, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = img.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        panel.paint(g2);
+        g2.dispose();
+
+        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/command_editor_panel_preview.png");
+        ImageIO.write(img, "png", out);
+        assertTrue(out.exists() && out.length() > 0, "应生成 CommandEditorPanel 完整外观快照");
     }
 }
