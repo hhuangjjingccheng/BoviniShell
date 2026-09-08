@@ -16,7 +16,7 @@ import java.util.List;
 @Singleton
 public class JsonKeyRepository implements KeyRepository {
     private static final String KEYS_FILE = "keys.json";
-    private static final String KEYS_TEMPLATE = "/json/default_keys.json";
+    private static final String KEYS_TEMPLATE = "/json/keys.json";
 
     private final DataStorageService storageService;
 

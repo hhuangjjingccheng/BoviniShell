@@ -228,7 +228,7 @@ BoviniShell/
 ├── src/main/java/com/jgl/bovinishell/   # 核心源码
 └── src/main/resources/
     ├── icon/               # FlatSVGIcon 矢量图标与应用图标
-    ├── json/               # 默认数据模板 (default_app_config.json 等)
+    ├── json/               # 默认数据模板 (app_config.json 等)
     ├── scripts/            # fetch_system_info.sh 远端性能采集脚本
     ├── messages.properties # 国际化多语言资源 (英文)
     ├── messages_zh_CN.properties # 国际化多语言资源 (中文)

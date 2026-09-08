@@ -44,6 +44,7 @@ class RepositoryTest {
                 bind(ScriptRepository.class).to(JsonScriptRepository.class).asEagerSingleton();
                 bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
                 bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
+                bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
             }
         });
         AppContext.setInjectorForTesting(testInjector);
@@ -151,6 +152,39 @@ class RepositoryTest {
 
         repo.removeKey(key);
         assertFalse(repo.findAll().stream().anyMatch(k -> "my-prod-key".equals(k.getName())));
+    }
+
+    @Test
+    void testNotificationRepository() {
+        NotificationRepository repo = testInjector.getInstance(NotificationRepository.class);
+        assertNotNull(repo);
+
+        // 1. 验证初始或重置状态
+        repo.clearAll();
+        assertEquals(0, repo.findAll().size(), "清空后通知数应为 0");
+
+        // 2. 添加通知并持久化
+        com.jgl.bovinishell.model.NotificationItem item1 = new com.jgl.bovinishell.model.NotificationItem(
+                "测试通知1", "内容1", "12:00", null, null, com.jgl.bovinishell.model.NotificationItem.NotificationType.INFO
+        );
+        repo.add(item1);
+
+        com.jgl.bovinishell.model.NotificationItem item2 = new com.jgl.bovinishell.model.NotificationItem(
+                "测试通知2", "内容2", "12:01", null, null, com.jgl.bovinishell.model.NotificationItem.NotificationType.ERROR
+        );
+        repo.add(item2);
+
+        List<com.jgl.bovinishell.model.NotificationItem> list = repo.findAll();
+        assertEquals(2, list.size(), "应包含2条通知");
+        assertEquals("测试通知2", list.get(0).getTitle(), "最新通知应在最前");
+
+        // 3. 验证清除所有并删除 JSON 存放的数据
+        repo.clearAll();
+        assertTrue(repo.findAll().isEmpty(), "清除所有后列表必须为空");
+
+        // 验证物理持久化文件存在且数据已清空
+        File file = new File(tempDir.toFile(), "notifications.json");
+        assertTrue(file.exists(), "notifications.json 文件必须存在");
     }
 
     @Test

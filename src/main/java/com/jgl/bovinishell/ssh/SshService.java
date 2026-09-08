@@ -6,6 +6,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
@@ -94,6 +95,15 @@ public class SshService {
                 public void sessionClosed(org.apache.sshd.common.session.Session s) {
                     if (!manualDisconnect) {
                         EventBusManager.post(new SshSessionStatusEvent(currentConfig, SshSessionStatusEvent.Status.DISCONNECTED, SshService.this));
+                        String target = currentConfig != null ? (currentConfig.getName() != null ? currentConfig.getName() : currentConfig.getHost()) : "SSH";
+                        NotificationItem item = new NotificationItem(
+                                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED),
+                                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED_SUBTITLE, target),
+                                java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d HH:mm")),
+                                null, null,
+                                NotificationItem.NotificationType.ERROR
+                        );
+                        EventBusManager.post(new com.jgl.bovinishell.core.event.NewNotificationEvent(item));
                     }
                 }
 

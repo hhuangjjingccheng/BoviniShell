@@ -123,6 +123,6 @@ public class NotificationItem {
     }
 
     public enum NotificationType {
-        INFO, ERROR, WARNING
+        INFO, ERROR, WARNING, SUCCESS
     }
 }

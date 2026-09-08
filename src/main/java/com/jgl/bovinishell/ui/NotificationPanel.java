@@ -4,9 +4,12 @@ import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.repository.NotificationRepository;
+import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -21,6 +24,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.ScrollPaneLayout;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -35,14 +39,17 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
-import java.time.LocalTime;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -51,7 +58,7 @@ import java.util.List;
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class NotificationPanel extends RoundedCardPanel {
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
 
     private JLabel titleLabel;
     private JLabel timelineLabel;
@@ -60,6 +67,7 @@ public class NotificationPanel extends RoundedCardPanel {
     private JScrollPane scroll;
     private JPanel emptyPanel;
     private final List<NotificationItem> items = new ArrayList<>();
+    private NotificationRepository repository;
 
     /**
      * @wbp.parser.constructor
@@ -124,9 +132,15 @@ public class NotificationPanel extends RoundedCardPanel {
         listPanel.setOpaque(false);
         listPanel.setBorder(new EmptyBorder(2, 10, 10, 10));
 
-        scroll = new JScrollPane(listPanel);
+        scroll = new JScrollPane(listPanel) {
+            @Override
+            public boolean isOptimizedDrawingEnabled() {
+                return false;
+            }
+        };
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setLayout(new OverlayScrollPaneLayout());
         ScrollBarUtils.applyIdeaScrollBar(scroll);
         
         // 监听视口拉伸，动态重新排版自适应换行
@@ -143,12 +157,37 @@ public class NotificationPanel extends RoundedCardPanel {
         emptyPanel = createEmptyPanel();
     }
 
+    private NotificationRepository getRepository() {
+        if (repository == null && !Beans.isDesignTime()) {
+            try {
+                repository = AppContext.getService(NotificationRepository.class);
+            } catch (Throwable ignored) {
+            }
+        }
+        return repository;
+    }
+
     /**
-     * 初始演示数据
+     * 初始化数据（从持久化仓储加载；若为空则展示“暂无通知”空状态；仅在 GUI 可视化设计器中注入占位演示数据）
      */
     private void initData() {
-        addNotification(new NotificationItem(I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_TITLE_1), I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_SUBTITLE_1), "10:34", null, null, NotificationItem.NotificationType.INFO));
-        addNotification(new NotificationItem(I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_TITLE_2), I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_SUBTITLE_2), "10:31", null, null, NotificationItem.NotificationType.ERROR));
+        if (Beans.isDesignTime()) {
+            addNotificationInternal(new NotificationItem(I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_TITLE_1), I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_SUBTITLE_1), "2026/9/8 10:34", null, null, NotificationItem.NotificationType.INFO), false);
+            addNotificationInternal(new NotificationItem(I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_TITLE_2), I18nUtils.getString(I18nKeys.NOTIFICATION_DEMO_SUBTITLE_2), "2026/9/8 10:31", null, null, NotificationItem.NotificationType.ERROR), false);
+            return;
+        }
+
+        NotificationRepository repo = getRepository();
+        if (repo != null) {
+            List<NotificationItem> saved = repo.findAll();
+            if (saved != null && !saved.isEmpty()) {
+                for (int i = saved.size() - 1; i >= 0; i--) {
+                    addNotificationInternal(saved.get(i), false);
+                }
+                return;
+            }
+        }
+        rebuildList();
     }
 
     /**
@@ -165,26 +204,41 @@ public class NotificationPanel extends RoundedCardPanel {
     }
 
     /**
-     * 添加一条新通知
+     * 添加一条新通知并同步持久化
      *
      * @param item 通知数据模型
      */
     public void addNotification(NotificationItem item) {
+        addNotificationInternal(item, true);
+    }
+
+    private void addNotificationInternal(NotificationItem item, boolean persist) {
         if (item == null) return;
         if (item.getTime() == null || item.getTime().isEmpty()) {
-            item.setTime(LocalTime.now().format(TIME_FMT));
-        } else if (item.getTime().length() > 5 && item.getTime().contains(":")) {
-            // 将 HH:mm:ss 紧凑转换为 HH:mm
-            String[] parts = item.getTime().split(":");
-            if (parts.length >= 2) {
-                item.setTime(parts[0] + ":" + parts[1]);
+            item.setTime(LocalDateTime.now().format(TIME_FMT));
+        } else if (!item.getTime().contains("/")) {
+            // 将历史纯时间（如 15:53 或 15:53:20）转换为 yyyy/M/d HH:mm 格式
+            String timeStr = item.getTime().trim();
+            if (timeStr.contains(":")) {
+                String[] parts = timeStr.split(":");
+                if (parts.length >= 2) {
+                    timeStr = parts[0] + ":" + parts[1];
+                }
             }
+            item.setTime(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/M/d")) + " " + timeStr);
         }
         if (listPanel.isAncestorOf(emptyPanel)) {
             listPanel.remove(emptyPanel);
         }
         items.add(0, item);
         rebuildList();
+
+        if (persist) {
+            NotificationRepository repo = getRepository();
+            if (repo != null) {
+                repo.add(item);
+            }
+        }
     }
 
     /**
@@ -376,6 +430,8 @@ public class NotificationPanel extends RoundedCardPanel {
             setEditable(false);
             setFocusable(false);
             setOpaque(false);
+            setMargin(new Insets(0, 0, 0, 0));
+            setBorder(BorderFactory.createEmptyBorder());
         }
 
         @Override
@@ -416,8 +472,18 @@ public class NotificationPanel extends RoundedCardPanel {
             Container ancestor = p;
             while (ancestor != null) {
                 if (ancestor.getWidth() > 0) {
-                    // 扣除卡片外层内边距(20) + 图标与间距(24) + 余量
-                    return Math.max(80, ancestor.getWidth() - 56);
+                    int w = ancestor.getWidth();
+                    if (ancestor instanceof ScrollableListPanel) {
+                        w -= 20; // listPanel 左右内边距
+                    }
+                    w -= 44; // card 左右内边距(20) + 图标与间距(24)
+                    if (p != null && p.getLayout() instanceof BorderLayout) {
+                        BorderLayout bl = (BorderLayout) p.getLayout();
+                        Component east = bl.getLayoutComponent(BorderLayout.EAST);
+                        int eastW = (east != null && east.isVisible()) ? east.getPreferredSize().width + bl.getHgap() : 0;
+                        w -= eastW;
+                    }
+                    return Math.max(50, w);
                 }
                 ancestor = ancestor.getParent();
             }
@@ -437,12 +503,14 @@ public class NotificationPanel extends RoundedCardPanel {
 
         if (type == NotificationItem.NotificationType.ERROR
                 || title.toLowerCase().contains("fail") || title.toLowerCase().contains("error") || title.toLowerCase().contains("disconnect")
-                || sub.toLowerCase().contains("error") || sub.toLowerCase().contains("disconnect")) {
+                || title.contains("失败") || title.contains("断开")
+                || sub.toLowerCase().contains("error") || sub.toLowerCase().contains("disconnect") || sub.contains("失败") || sub.contains("断开")) {
             statusType = CircularStatusIcon.StatusType.ERROR;
         } else if (type == NotificationItem.NotificationType.WARNING
-                || title.toLowerCase().contains("warn") || sub.toLowerCase().contains("warn")) {
+                || title.toLowerCase().contains("warn") || sub.toLowerCase().contains("warn") || title.contains("警告") || sub.contains("警告")) {
             statusType = CircularStatusIcon.StatusType.WARNING;
-        } else if (title.toLowerCase().contains("success") || sub.toLowerCase().contains("success")) {
+        } else if (type == NotificationItem.NotificationType.SUCCESS
+                || title.toLowerCase().contains("success") || sub.toLowerCase().contains("success") || title.contains("成功") || sub.contains("完成")) {
             statusType = CircularStatusIcon.StatusType.SUCCESS;
         } else {
             statusType = CircularStatusIcon.StatusType.INFO;
@@ -475,11 +543,22 @@ public class NotificationPanel extends RoundedCardPanel {
     }
 
     /**
-     * 清空所有通知并展示空状态
+     * 清空所有通知并展示空状态，同时彻底清空/删除 JSON 文件中保存的数据
      */
-    private void clearAll() {
+    public void clearAll() {
         items.clear();
         rebuildList();
+        NotificationRepository repo = getRepository();
+        if (repo != null) {
+            repo.clearAll();
+        }
+    }
+
+    /**
+     * 获取当前内存中通知列表视图
+     */
+    public List<NotificationItem> getItems() {
+        return Collections.unmodifiableList(items);
     }
 
     /**
@@ -557,4 +636,38 @@ public class NotificationPanel extends RoundedCardPanel {
             return size;
         }
     }
+
+    /**
+     * 悬浮式滚动面板布局 (OverlayScrollPaneLayout)
+     * 保持视口 (Viewport) 始终占据容器全部可用区域，不被滚动条挤压。
+     * 当垂直滚动条 (vsb) 出现时，将其悬浮定位于右侧 10px 间隙内，
+     * 避免破坏卡片的宽度与文本换行排版。
+     */
+    private static class OverlayScrollPaneLayout extends ScrollPaneLayout {
+        @Override
+        public void layoutContainer(Container parent) {
+            super.layoutContainer(parent);
+            Insets insets = parent.getInsets();
+            int availW = parent.getWidth() - insets.left - insets.right;
+            int availH = parent.getHeight() - insets.top - insets.bottom;
+            if (viewport != null) {
+                viewport.setBounds(insets.left, insets.top, availW, availH);
+            }
+            if (vsb != null && vsb.isVisible()) {
+                int sbW = vsb.getPreferredSize().width;
+                if (sbW <= 0) {
+                    sbW = 8;
+                }
+                // 悬浮定位于右侧间隙内（右贴边留 1px）
+                vsb.setBounds(parent.getWidth() - insets.right - sbW - 1, insets.top, sbW, availH);
+                try {
+                    if (parent.getComponentZOrder(vsb) != 0) {
+                        parent.setComponentZOrder(vsb, 0);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
 }
+

@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import java.awt.*;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.concurrent.CompletableFuture;
  */
 
 public class TerminalSessionManager {
+    private static final DateTimeFormatter NOTIFICATION_TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
     private static final Logger log = LoggerFactory.getLogger(TerminalSessionManager.class);
     private final TerminalModel model;
     private final JTabbedPane terminalTabbedPane;
@@ -106,6 +108,7 @@ public class TerminalSessionManager {
                     EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
                     if (connection.getNativeHandle() instanceof SshService sshSvc) {
                         EventBusManager.post(new SessionSwitchedEvent(sshSvc, config.getHost()));
+                        sendSshConnectSuccessNotification(config);
                     }
                 } catch (Exception e) {
                     handleConnectFailure(placeholderTab, config, e);
@@ -137,8 +140,8 @@ public class TerminalSessionManager {
         String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Unknown error");
         NotificationItem item = new NotificationItem(
                 I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + errorMsg,
-                LocalDateTime.now().toString(),
+                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED, errorMsg),
+                LocalDateTime.now().format(NOTIFICATION_TIME_FMT),
                 null, null,
                 NotificationItem.NotificationType.ERROR
         );
@@ -524,6 +527,7 @@ public class TerminalSessionManager {
                     if (connection.getNativeHandle() instanceof SshService sshService) {
                         EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, sshService));
                         EventBusManager.post(new SessionSwitchedEvent(sshService, config.getHost()));
+                        sendSshConnectSuccessNotification(config);
                     }
                 } catch (Exception e) {
                     log.error("Failed to apply reconnected session to tab", e);
@@ -535,8 +539,8 @@ public class TerminalSessionManager {
                 String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Reconnect failed");
                 NotificationItem item = new NotificationItem(
                         I18nUtils.getString(I18nKeys.NOTIFICATION_ERROR),
-                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED) + errorMsg,
-                        LocalDateTime.now().toString(),
+                        I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED, errorMsg),
+                        LocalDateTime.now().format(NOTIFICATION_TIME_FMT),
                         null, null,
                         NotificationItem.NotificationType.ERROR
                 );
@@ -544,6 +548,24 @@ public class TerminalSessionManager {
             });
             return null;
         });
+    }
+
+    private void sendSshConnectSuccessNotification(SessionConfig config) {
+        if (config == null) return;
+        String host = config.getHost() != null ? config.getHost() : config.getName();
+        String user = config.getUsername() != null && !config.getUsername().isEmpty()
+                ? config.getUsername() + "@" : "";
+        String portSuffix = (config.getPort() > 0 && config.getPort() != 22) ? ":" + config.getPort() : "";
+        String target = user + host + portSuffix;
+
+        NotificationItem item = new NotificationItem(
+                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_SUCCESS),
+                I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_CONNECT_SUCCESS_SUBTITLE, target),
+                LocalDateTime.now().format(NOTIFICATION_TIME_FMT),
+                null, null,
+                NotificationItem.NotificationType.SUCCESS
+        );
+        EventBusManager.post(new NewNotificationEvent(item));
     }
 
     /**

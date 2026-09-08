@@ -12,7 +12,7 @@ import com.jgl.bovinishell.repository.ConfigRepository;
 @Singleton
 public class JsonConfigRepository implements ConfigRepository {
     private static final String CONFIG_FILE_NAME = "app_config.json";
-    private static final String CONFIG_TEMPLATE_PATH = "/json/default_app_config.json";
+    private static final String CONFIG_TEMPLATE_PATH = "/json/app_config.json";
 
     private final DataStorageService storageService;
 

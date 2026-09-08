@@ -64,7 +64,7 @@ public class EventBusManager {
     }
 
     @SuppressWarnings("unchecked")
-    private <T> Subscription doSubscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
+    public <T> Subscription doSubscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
         EventSubscription<T> subscription = new EventSubscription<>(listener, threadMode);
         listeners.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>())
                 .add((EventSubscription<Object>) subscription);
@@ -80,7 +80,7 @@ public class EventBusManager {
         };
     }
 
-    private void doPost(Object event) {
+    public void doPost(Object event) {
         Class<?> eventType = event.getClass();
         CopyOnWriteArrayList<EventSubscription<?>> subscriptions = listeners.get(eventType);
         if (subscriptions != null) {

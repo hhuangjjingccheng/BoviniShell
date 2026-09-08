@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.repository.NotificationRepository;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.*;
@@ -16,16 +18,21 @@ public class NotificationPanelTest {
     void testCardLayoutAndSizing() {
         JFrame frame = new JFrame();
         NotificationPanel panel = new NotificationPanel();
+        panel.addNotification(new NotificationItem("日志发送", "日志发送成功！感谢您的反馈。", "2026/9/8 10:34", null, null, NotificationItem.NotificationType.INFO));
+        panel.addNotification(new NotificationItem("SSH 连接成功", "已成功建立与 root@192.168.20.230 的安全终端连接", "2026/9/8 15:53", null, null, NotificationItem.NotificationType.SUCCESS));
         frame.getContentPane().add(panel);
         frame.addNotify();
-        frame.setBounds(0, 0, 210, 600);
+        frame.setBounds(0, 0, 260, 600);
         frame.validate();
 
-        System.out.println("=== DUMPING NOTIFICATION PANEL (210px) ===");
+        System.out.println("=== DUMPING NOTIFICATION PANEL (260px) ===");
         dump(panel, 0);
         assertNotNull(panel);
 
-        // 验证卡片内文本区域宽度已优化，占满可用空间（210 - 20列表边距 - 20卡片边距 - 24图标与间距 = 146px）
+        // 验证通知数据项时间格式
+        assertEquals("2026/9/8 15:53", panel.getItems().get(0).getTime());
+
+        // 验证卡片内文本区域宽度已优化
         JScrollPane scroll = (JScrollPane) panel.getComponent(1);
         JPanel listPanel = (JPanel) scroll.getViewport().getView();
         JPanel firstCard = (JPanel) listPanel.getComponent(0);
@@ -35,27 +42,115 @@ public class NotificationPanelTest {
         assertNull(cardLayout.getLayoutComponent(BorderLayout.EAST), "Card EAST should be null so subtitle gets full width");
 
         JPanel content = (JPanel) cardLayout.getLayoutComponent(BorderLayout.CENTER);
-        assertEquals(146, content.getWidth(), "Content width should be 146px at 210px panel width");
-
-        // 验证 subtitle 宽度等于 content 宽度 146px，而不是之前的 106px
         Component subArea = content.getComponent(2); // 0=titleRow, 1=filler, 2=subArea
-        assertEquals(146, subArea.getWidth(), "Subtitle text area should occupy full content width (146px)");
+        JPanel titleRow = (JPanel) content.getComponent(0);
+        Component timeLbl = ((BorderLayout) titleRow.getLayout()).getLayoutComponent(BorderLayout.EAST);
 
-        // 验证拉伸至 300px 时，subtitle 文本区域随之自适应拉伸
-        frame.setBounds(0, 0, 300, 600);
-        frame.validate();
-        assertEquals(236, content.getWidth(), "Content width should expand to 236px at 300px panel width");
-        assertEquals(236, subArea.getWidth(), "Subtitle text area should expand to 236px at 300px panel width");
+        int timeRight = timeLbl.getX() + timeLbl.getWidth();
+        int subRight = subArea.getX() + subArea.getWidth();
+        System.out.println("=== COMPONENT ALIGNMENT DEBUG ===");
+        System.out.println("TitleRow bounds: " + titleRow.getBounds());
+        System.out.println("TimeLbl bounds: " + timeLbl.getBounds() + ", right edge = " + timeRight);
+        System.out.println("SubArea bounds: " + subArea.getBounds() + ", right edge = " + subRight);
+        JTextArea ta = (JTextArea) subArea;
+        System.out.println("SubArea insets: " + ta.getInsets() + ", margin: " + ta.getMargin() + ", border: " + ta.getBorder());
 
-        // 渲染生成当前通知面板的实际渲染快照
-        frame.setBounds(0, 0, 240, 320);
-        frame.validate();
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(240, 320, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        // 验证通知正文右边缘与时间的右边缘完美对齐
+        assertEquals(content.getWidth(), timeRight, "Time label right edge must align to content right edge");
+        assertEquals(content.getWidth(), subRight, "SubArea right edge must align to content right edge (matching timeLbl right edge)");
+        assertEquals(new Insets(0, 0, 0, 0), ta.getInsets(), "SubArea must have 0 insets to allow text to extend right up to the edge");
+        assertEquals(new Insets(0, 0, 0, 0), ta.getMargin(), "SubArea must have 0 margin");
+
+        // 渲染测试快照
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(260, 200, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();
         panel.paint(g2);
         g2.dispose();
         try {
             javax.imageio.ImageIO.write(img, "png", new java.io.File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/notification_optimized.png"));
+        } catch (Exception ignored) {
+        }
+
+        // 验证拉伸至 300px 时，subtitle 文本区域随之自适应拉伸且保持右对齐
+        // 由于采用了 Overlay 悬浮滚动条布局，即使出现滚动条也不会挤压卡片宽度
+        frame.setBounds(0, 0, 300, 600);
+        frame.validate();
+        int expectedContentW = 300 - 20 - 20 - 24;
+        assertEquals(expectedContentW, content.getWidth(), "Content width should expand at 300px panel width without being shrunk by scrollbar");
+        assertEquals(content.getWidth(), subArea.getWidth(), "Subtitle text area should match content width at 300px panel width");
+    }
+
+    @Test
+    void testOverlayScrollBarLayout() {
+        JFrame frame = new JFrame();
+        NotificationPanel panel = new NotificationPanel();
+        // 添加 10 条通知以撑满高度并触发垂直滚动条
+        for (int i = 0; i < 10; i++) {
+            panel.addNotification(new NotificationItem(
+                    "SSH 连接成功",
+                    "已成功建立与 root@192.168.20.230 的安全终端连接",
+                    "2026/9/8 16:26",
+                    null, null,
+                    NotificationItem.NotificationType.SUCCESS
+            ));
+        }
+        frame.getContentPane().add(panel);
+        frame.addNotify();
+        frame.setBounds(0, 0, 260, 500);
+        frame.validate();
+
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        JScrollBar vsb = scroll.getVerticalScrollBar();
+        JPanel listPanel = (JPanel) scroll.getViewport().getView();
+        JPanel firstCard = (JPanel) listPanel.getComponent(0);
+
+        // 1. 验证垂直滚动条已触发并显示
+        org.junit.jupiter.api.Assertions.assertTrue(vsb.isVisible(), "Vertical scrollbar should be visible when content overflows");
+
+        // 2. 验证视口未被滚动条挤压，视口宽度始终等于容器宽度 (260px)
+        assertEquals(260, scroll.getViewport().getWidth(), "Viewport should take full width without shrinking");
+
+        // 3. 验证卡片宽度保持为 240px (260 - 左右边距各10px)
+        assertEquals(240, firstCard.getWidth(), "Card width must remain 240px even when scrollbar is visible");
+
+        // 4. 验证正文区域宽度保持为 196px (240 - 20内边距 - 24图标区)
+        JPanel content = (JPanel) ((BorderLayout) firstCard.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        assertEquals(196, content.getWidth(), "Content width must remain 196px");
+
+        // 5. 验证滚动条位置悬浮在右侧 10px 间隙内 (x >= 240, 不与 0~240 的卡片冲突)
+        org.junit.jupiter.api.Assertions.assertTrue(vsb.getX() >= 240, "Scrollbar should be positioned within the 10px right margin");
+
+        // 6. 验证长连接文本的高度对应 2 行（而不是被挤压成 3 行）
+        JTextArea subArea = (JTextArea) content.getComponent(2);
+        System.out.println("SubArea bounds: " + subArea.getBounds() + ", prefSize: " + subArea.getPreferredSize() + ", font: " + subArea.getFont());
+        FontMetrics fm = subArea.getFontMetrics(subArea.getFont());
+        System.out.println("Font lineHeight: " + fm.getHeight());
+        int estimatedLines = (int) Math.round((double) subArea.getPreferredSize().height / fm.getHeight());
+        System.out.println("Estimated wrapped lines: " + estimatedLines);
+        org.junit.jupiter.api.Assertions.assertTrue(estimatedLines <= 2, "Subtitle text should wrap in 2 lines, not 3");
+    }
+
+    @Test
+    void testEmptyStateRendering() {
+        NotificationRepository repo = AppContext.getService(NotificationRepository.class);
+        if (repo != null) {
+            repo.clearAll();
+        }
+        JFrame frame = new JFrame();
+        NotificationPanel panel = new NotificationPanel();
+        frame.getContentPane().add(panel);
+        frame.addNotify();
+        frame.setBounds(0, 0, 240, 320);
+        frame.validate();
+
+        assertEquals(0, panel.getItems().size(), "当 notifications.json 为空时，通知列表应严格为 0 条，不展示任何硬编码演示通知");
+
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(240, 320, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        panel.paint(g2);
+        g2.dispose();
+        try {
+            javax.imageio.ImageIO.write(img, "png", new java.io.File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/notification_empty_state.png"));
         } catch (Exception ignored) {
         }
     }

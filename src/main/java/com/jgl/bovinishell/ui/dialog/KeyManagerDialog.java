@@ -46,7 +46,7 @@ import java.util.List;
 public class KeyManagerDialog extends JDialog {
 
     private static final String KEYS_FILE = "keys.json";
-    private static final String KEYS_TEMPLATE = "/json/default_keys.json";
+    private static final String KEYS_TEMPLATE = "/json/keys.json";
     private static final int DIALOG_WIDTH = 660;
     private static final int DIALOG_HEIGHT = 500;
     private static final int TABLE_ROW_HEIGHT = 32;

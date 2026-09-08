@@ -167,6 +167,10 @@ public interface I18nKeys {
     String NOTIFICATION_EMPTY = "notification.empty";
     String NOTIFICATION_ERROR = "notification.error";
     String NOTIFICATION_SSH_CONNECT_FAILED = "notification.ssh_connect_failed";
+    String NOTIFICATION_SSH_CONNECT_SUCCESS = "notification.ssh_connect_success";
+    String NOTIFICATION_SSH_CONNECT_SUCCESS_SUBTITLE = "notification.ssh_connect_success_subtitle";
+    String NOTIFICATION_SSH_DISCONNECTED = "notification.ssh_disconnected";
+    String NOTIFICATION_SSH_DISCONNECTED_SUBTITLE = "notification.ssh_disconnected_subtitle";
     String NOTIFICATION_TERMINAL_CREATE_FAILED = "notification.terminal_create_failed";
     String NOTIFICATION_TIMELINE = "notification.timeline";
     String NOTIFICATION_TITLE = "notification.title";

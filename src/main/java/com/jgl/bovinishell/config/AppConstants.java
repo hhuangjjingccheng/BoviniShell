@@ -80,7 +80,7 @@ public class AppConstants {
     /**
      * 右侧工具面板（通知 / 同步状态）默认宽度
      */
-    public static final int DEFAULT_RIGHT_PANEL_WIDTH = 210;
+    public static final int DEFAULT_RIGHT_PANEL_WIDTH = 260;
     /**
      * 底部工具窗口（命令编辑器）默认高度
      */

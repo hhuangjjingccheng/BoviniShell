@@ -31,7 +31,7 @@ import java.util.Optional;
 public class JsonSessionRepository implements SessionRepository {
     private static final Logger log = LoggerFactory.getLogger(JsonSessionRepository.class);
     private static final String SESSIONS_FILE = "sessions.json";
-    private static final String SESSIONS_TEMPLATE = "/json/default_sessions.json";
+    private static final String SESSIONS_TEMPLATE = "/json/sessions.json";
 
     private final DataStorageService storageService;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();

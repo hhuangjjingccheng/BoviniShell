@@ -5,7 +5,7 @@ import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.model.NotificationItem;
 
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -16,7 +16,7 @@ import java.util.List;
  * 全量规范化构建为 NotificationItem 并发布至应用事件总线。
  */
 public final class SftpNotificationUtils {
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
 
     private SftpNotificationUtils() {
     }
@@ -25,7 +25,7 @@ public final class SftpNotificationUtils {
         NotificationItem item = new NotificationItem(
                 title,
                 subtitle,
-                LocalTime.now().format(TIME_FMT),
+                LocalDateTime.now().format(TIME_FMT),
                 null,
                 null,
                 type

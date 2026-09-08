@@ -25,7 +25,8 @@ public class AppModule extends AbstractModule {
         // 常量绑定
         bindConstant().annotatedWith(Names.named("app.data.dir")).to(AppConstants.APP_DATA_DIR);
 
-        // 基础设施层：存储服务
+        // 基础设施层：事件总线与存储服务
+        bind(EventBusManager.class).asEagerSingleton();
         bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
 
         // 仓储层接口绑定
@@ -34,6 +35,7 @@ public class AppModule extends AbstractModule {
         bind(ScriptRepository.class).to(JsonScriptRepository.class).asEagerSingleton();
         bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
         bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
+        bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
 
         // 连接引擎策略多重绑定 (Strategy SPI)
         Multibinder<ConnectionProvider> providerBinder = Multibinder.newSetBinder(binder(), ConnectionProvider.class);
