@@ -47,6 +47,10 @@ public class JsonFileDataStorageService implements DataStorageService {
         this(AppConstants.APP_DATA_DIR);
     }
 
+    public String getBaseDir() {
+        return baseDir;
+    }
+
     @Override
     public <T> T loadData(String fileName, String templatePath, TypeToken<T> typeToken, Supplier<T> defaultVal) {
         File file = initAndGetFile(fileName, templatePath);

@@ -8,6 +8,7 @@ import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.repository.CommandRepository;
@@ -63,7 +64,7 @@ public class JsonCommandRepository implements CommandRepository {
     }
 
     public JsonCommandRepository(DataStorageService storageService) {
-        this(storageService, AppConstants.APP_DATA_DIR);
+        this(storageService, (storageService instanceof JsonFileDataStorageService s) ? s.getBaseDir() : AppConstants.APP_DATA_DIR);
     }
 
     @Override

@@ -1,14 +1,26 @@
 package com.jgl.bovinishell.repository.impl;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.google.inject.name.Named;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.repository.HistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -16,22 +28,51 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * 基于 JSON 文件与内存缓存的命令历史仓储实现。
+ * <p>
+ * 特性：
+ * 1. 自动从 Classpath 释放默认 history.json 模板 (/json/history.json)；
+ * 2. 运行时持久化到系统用户数据目录 (AppConstants.APP_DATA_DIR / history.json)；
+ * 3. 开发态智能双向同步：处于工程源码开发环境时，自动将最新命令历史（及清空状态）同步回写至 src/main/resources/json/history.json；
+ * 4. 清空操作强一致性保证：点击清空列表后，立即同步刷盘清空文件，写回 "[]\n"；
+ * 5. 线程安全的读写锁与高并发访问支持。
  */
 @Singleton
 public class JsonHistoryRepository implements HistoryRepository {
     private static final Logger log = LoggerFactory.getLogger(JsonHistoryRepository.class);
     private static final String HISTORY_FILE = "history.json";
+    private static final String HISTORY_TEMPLATE = "/json/history.json";
     private static final int MAX_HISTORY_SIZE = 500;
 
     private final DataStorageService storageService;
+    private final String baseDir;
+    private final Gson gson;
     private final List<String> historyList = new CopyOnWriteArrayList<>();
     private final Object saveLock = new Object();
+    private final java.util.concurrent.atomic.AtomicLong version = new java.util.concurrent.atomic.AtomicLong(0);
+    private long lastPersistedVersion = 0;
     private volatile boolean loaded = false;
+    private volatile File devFileOverride = null;
 
     @Inject
-    public JsonHistoryRepository(DataStorageService storageService) {
+    public JsonHistoryRepository(DataStorageService storageService,
+                                 @Named("app.data.dir") String baseDir) {
         this.storageService = storageService;
-        ensureLoaded();
+        this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
+        this.gson = new GsonBuilder()
+                .setPrettyPrinting()
+                .disableHtmlEscaping()
+                .create();
+    }
+
+    public JsonHistoryRepository(DataStorageService storageService) {
+        this(storageService, (storageService instanceof JsonFileDataStorageService s) ? s.getBaseDir() : AppConstants.APP_DATA_DIR);
+    }
+
+    /**
+     * 设置自定义开发环境同步文件（主要供单元测试精确验证同步与清空行为）。
+     */
+    public void setDevFileForTesting(File devFile) {
+        this.devFileOverride = devFile;
     }
 
     private synchronized void ensureLoaded() {
@@ -39,12 +80,22 @@ public class JsonHistoryRepository implements HistoryRepository {
             return;
         }
         try {
-            List<String> list = storageService.loadData(
-                    HISTORY_FILE,
-                    null,
-                    new TypeToken<List<String>>() {},
-                    ArrayList::new
-            );
+            List<String> list = null;
+            File devFile = getDevWorkspaceFile();
+            if (devFile != null && devFile.exists() && (AppConstants.APP_DATA_DIR.equals(baseDir) || devFileOverride != null)) {
+                try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
+                    list = gson.fromJson(isr, new TypeToken<List<String>>() {}.getType());
+                } catch (Exception ignored) {
+                }
+            }
+            if (list == null) {
+                list = storageService.loadData(
+                        HISTORY_FILE,
+                        HISTORY_TEMPLATE,
+                        new TypeToken<List<String>>() {},
+                        ArrayList::new
+                );
+            }
             historyList.clear();
             if (list != null) {
                 for (String cmd : list) {
@@ -78,14 +129,18 @@ public class JsonHistoryRepository implements HistoryRepository {
         }
 
         ensureLoaded();
+        List<String> snapshot;
+        long v;
         synchronized (saveLock) {
             historyList.remove(trimmed);
             historyList.add(0, trimmed);
             while (historyList.size() > MAX_HISTORY_SIZE) {
                 historyList.remove(historyList.size() - 1);
             }
+            snapshot = new ArrayList<>(historyList);
+            v = version.incrementAndGet();
         }
-        saveHistoryAsync();
+        persistAsync(snapshot, v);
     }
 
     @Override
@@ -95,40 +150,149 @@ public class JsonHistoryRepository implements HistoryRepository {
         }
         String trimmed = command.trim();
         ensureLoaded();
+        List<String> snapshot = null;
+        long v = 0;
         synchronized (saveLock) {
             boolean removed = historyList.remove(trimmed);
             if (removed) {
-                saveHistoryAsync();
+                snapshot = new ArrayList<>(historyList);
+                v = version.incrementAndGet();
             }
+        }
+        if (snapshot != null) {
+            persistAsync(snapshot, v);
         }
     }
 
     @Override
     public void clearHistory() {
         ensureLoaded();
+        List<String> emptySnapshot;
+        long v;
         synchronized (saveLock) {
             historyList.clear();
+            emptySnapshot = new ArrayList<>();
+            v = version.incrementAndGet();
         }
-        saveHistoryAsync();
+        // 清空列表时执行同步强一致性持久化，确保文件立即变为空数组 []
+        persistSync(emptySnapshot, v);
     }
 
     @Override
     public void saveHistory() {
         ensureLoaded();
         List<String> snapshot;
+        long v;
         synchronized (saveLock) {
             snapshot = new ArrayList<>(historyList);
+            v = version.incrementAndGet();
         }
-        storageService.saveData(HISTORY_FILE, snapshot);
+        persistSync(snapshot, v);
     }
 
-    private void saveHistoryAsync() {
-        AppExecutors.io().execute(() -> {
-            try {
-                saveHistory();
-            } catch (Exception e) {
-                log.warn("Failed to asynchronously persist command history", e);
+    private void persistAsync(List<String> list, long v) {
+        try {
+            AppExecutors.io().execute(() -> persistSync(list, v));
+        } catch (Throwable t) {
+            persistSync(list, v);
+        }
+    }
+
+    private void persistSync(List<String> list, long v) {
+        synchronized (saveLock) {
+            if (v < lastPersistedVersion) {
+                log.debug("Skipping stale persist task (version {} < {})", v, lastPersistedVersion);
+                return;
             }
-        });
+            lastPersistedVersion = v;
+            try {
+                // 1. 标准持久化到运行时数据目录
+                storageService.saveData(HISTORY_FILE, list);
+
+                // 2. 开发态智能同步到工程源码中的 src/main/resources/json/history.json
+                syncToDevWorkspace(list);
+            } catch (Exception e) {
+                log.error("Failed to persist command history: {}", e.getMessage(), e);
+            }
+        }
+    }
+
+    private void syncToDevWorkspace(List<String> list) {
+        // 如果未处于标准运行时目录且未显式指定测试覆盖文件，则避免污染源码
+        if (!AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+            return;
+        }
+        try {
+            File devFile = getDevWorkspaceFile();
+            if (devFile != null) {
+                writeJsonToFile(devFile, list);
+                log.info("Successfully synced {} history commands to dev workspace: {}", list.size(), devFile.getAbsolutePath());
+            }
+
+            // 仅在真实应用开发环境同步 targetClassFile，测试模式杜绝污染 classpath
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+                File targetClassFile = findTargetClassJsonFile();
+                if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
+                    writeJsonToFile(targetClassFile, list);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to sync history to dev workspace json: {}", e.getMessage());
+        }
+    }
+
+    private void writeJsonToFile(File file, List<String> list) throws Exception {
+        if (file.getParentFile() != null && !file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            if (list == null || list.isEmpty()) {
+                writer.write("[]\n");
+            } else {
+                gson.toJson(list, writer);
+                writer.write("\n");
+            }
+            writer.flush();
+        }
+    }
+
+    private File getDevWorkspaceFile() {
+        if (devFileOverride != null) {
+            return devFileOverride;
+        }
+        File direct = new File("src/main/resources/json/history.json");
+        if (direct.exists() && direct.isFile()) {
+            return direct;
+        }
+        try {
+            URL url = getClass().getResource(HISTORY_TEMPLATE);
+            if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
+                File classFile = new File(url.toURI());
+                File dir = classFile.getParentFile(); // json
+                if (dir != null) dir = dir.getParentFile(); // classes
+                if (dir != null) dir = dir.getParentFile(); // target
+                if (dir != null) dir = dir.getParentFile(); // project root
+                if (dir != null) {
+                    File candidate = new File(dir, "src/main/resources/json/history.json");
+                    if (candidate.exists()) {
+                        return candidate;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private File findTargetClassJsonFile() {
+        try {
+            URL url = getClass().getResource(HISTORY_TEMPLATE);
+            if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
+                return new File(url.toURI());
+            }
+        } catch (Exception ignored) {
+        }
+        File targetFile = new File("target/classes/json/history.json");
+        return targetFile.exists() ? targetFile : null;
     }
 }

@@ -124,6 +124,7 @@ class RepositoryTest {
         HistoryRepository repo = testInjector.getInstance(HistoryRepository.class);
         assertNotNull(repo);
 
+        repo.clearHistory();
         repo.addHistory("ls -la");
         repo.addHistory("pwd");
         repo.addHistory("ls -la"); // 重复项，应该被提升到最顶端并去重

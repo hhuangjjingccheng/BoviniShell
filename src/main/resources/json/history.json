@@ -1,0 +1,21 @@
+[
+  "docker ps",
+  "echo \"测试\"",
+  "clear",
+  "echo \u0027hello Bovini\u0027",
+  "clear -x",
+  "free -m",
+  "ls -l",
+  "docker images",
+  "for i in $(seq 1 20); do nc -vz 192.168.20.67 22 \u003e/dev/null 2\u003e\u00261 \u0026\u0026 echo \"OK $i\" || echo \"FAIL $i\"; done ssh -o ServerAliveInterval\u003d30 root@192.168.20.67 \"sleep 300; echo still alive\"",
+  "ps",
+  "docker",
+  "vim op",
+  ":wq",
+  "vim ins",
+  "vim my-rey",
+  "cd ../",
+  "cd",
+  "htop",
+  "top"
+]
