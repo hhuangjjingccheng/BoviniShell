@@ -315,6 +315,7 @@ public class KeyManagerDialog extends JDialog {
         closeBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE));
         closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         closeBtn.setFocusable(false);
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         rightActions.add(closeBtn);
 
         bottomBar.add(leftActions, BorderLayout.WEST);

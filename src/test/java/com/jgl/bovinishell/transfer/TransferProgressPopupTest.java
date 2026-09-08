@@ -276,6 +276,7 @@ public class TransferProgressPopupTest {
 
                 TransferProgressPopup popup = new TransferProgressPopup(frame, invoker);
                 popup.rebuildTaskList();
+                popup.pack();
 
                 JPanel headerPanel = popup.getHeaderPanel();
                 JLabel titleLabel = popup.getTitleLabel();

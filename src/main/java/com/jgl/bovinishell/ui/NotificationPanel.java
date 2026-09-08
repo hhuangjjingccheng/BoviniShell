@@ -29,6 +29,7 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -263,21 +264,22 @@ public class NotificationPanel extends RoundedCardPanel {
         iconLabel.setBorder(new EmptyBorder(2, 0, 0, 0));
         card.add(iconLabel, BorderLayout.WEST);
 
-        // 2. 右侧：时间戳 (HH:mm) - 靠右上角固定
-        if (item.getTime() != null && !item.getTime().isEmpty()) {
-            JLabel timeLbl = new JLabel(item.getTime());
-            timeLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
-            timeLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-            timeLbl.setVerticalAlignment(SwingConstants.TOP);
-            timeLbl.setBorder(new EmptyBorder(2, 4, 0, 0));
-            card.add(timeLbl, BorderLayout.EAST);
-        }
-
-        // 3. 中间：通知主体内容 (支持拉伸动态自适应宽度与自动折行)
+        // 2. 中间：通知主体内容 (占据卡片右侧全部可用宽度)
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
         content.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        // 标题与时间行 (标题在左，时间戳靠最右，时间戳仅占用第一行，不向下挤压正文宽度)
+        JPanel titleRow = new JPanel(new BorderLayout(6, 0)) {
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref.height);
+            }
+        };
+        titleRow.setOpaque(false);
+        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         // 主信息标题 (IDEA 采用蓝色强调色显示通知操作与核心状态)
         String mainText = item.getTitle() != null ? item.getTitle() : "";
@@ -285,11 +287,22 @@ public class NotificationPanel extends RoundedCardPanel {
         titleArea.setAlignmentX(Component.LEFT_ALIGNMENT);
         titleArea.setForeground(ThemeUtils.getInfoColor());
         titleArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        content.add(titleArea);
+        titleRow.add(titleArea, BorderLayout.CENTER);
 
-        // 详细描述内容 (次级文本颜色，自适应宽度自动换行)
+        // 时间戳 (HH:mm) - 仅在标题行靠右展示
+        if (item.getTime() != null && !item.getTime().isEmpty()) {
+            JLabel timeLbl = new JLabel(item.getTime());
+            timeLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+            timeLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+            timeLbl.setVerticalAlignment(SwingConstants.TOP);
+            timeLbl.setBorder(new EmptyBorder(1, 4, 0, 0));
+            titleRow.add(timeLbl, BorderLayout.EAST);
+        }
+        content.add(titleRow);
+
+        // 详细描述内容 (次级文本颜色，自适应卡片右侧全宽自动换行，不再被时间戳挤压)
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
-            content.add(Box.createVerticalStrut(2));
+            content.add(Box.createVerticalStrut(3));
             WrappingTextArea subArea = new WrappingTextArea(item.getSubtitle());
             subArea.setAlignmentX(Component.LEFT_ALIGNMENT);
             Color subColor = ThemeUtils.isDark() ? new Color(0xAA, 0xAC, 0xB3) : new Color(0x60, 0x63, 0x68);
@@ -368,15 +381,47 @@ public class NotificationPanel extends RoundedCardPanel {
         @Override
         public Dimension getPreferredSize() {
             Dimension d = super.getPreferredSize();
-            java.awt.Container parent = getParent();
-            if (parent != null) {
-                int w = parent.getWidth();
-                if (w > 0) {
-                    setSize(w, Short.MAX_VALUE);
-                    return super.getPreferredSize();
-                }
+            int w = getTargetWidth();
+            if (w > 0) {
+                setSize(w, Short.MAX_VALUE);
+                return super.getPreferredSize();
             }
             return d;
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            Dimension pref = getPreferredSize();
+            return new Dimension(Integer.MAX_VALUE, pref.height);
+        }
+
+        private int getTargetWidth() {
+            if (getWidth() > 0) {
+                return getWidth();
+            }
+            Container p = getParent();
+            if (p != null && p.getWidth() > 0) {
+                if (p.getLayout() instanceof BorderLayout) {
+                    // 若在 BorderLayout.CENTER 中，需扣除 EAST/WEST 宽度
+                    BorderLayout bl = (BorderLayout) p.getLayout();
+                    Component east = bl.getLayoutComponent(BorderLayout.EAST);
+                    int eastW = (east != null && east.isVisible()) ? east.getPreferredSize().width + bl.getHgap() : 0;
+                    Component west = bl.getLayoutComponent(BorderLayout.WEST);
+                    int westW = (west != null && west.isVisible()) ? west.getPreferredSize().width + bl.getHgap() : 0;
+                    return Math.max(50, p.getWidth() - eastW - westW);
+                }
+                return p.getWidth();
+            }
+            // 回溯寻找有确定宽度的祖先容器（例如 card, listPanel 或 JViewport）估算可用宽度
+            Container ancestor = p;
+            while (ancestor != null) {
+                if (ancestor.getWidth() > 0) {
+                    // 扣除卡片外层内边距(20) + 图标与间距(24) + 余量
+                    return Math.max(80, ancestor.getWidth() - 56);
+                }
+                ancestor = ancestor.getParent();
+            }
+            return -1;
         }
     }
 
