@@ -328,9 +328,9 @@ public class TransferTaskRowPanel extends JPanel {
         }
 
         if (task.getType() == TransferTask.Type.UPLOAD) {
-            iconLabel.setIcon(AppIcons.UPLOAD.get(AppIcons.SIZE_MEDIUM, iconColor));
+            iconLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_MEDIUM, iconColor));
         } else {
-            iconLabel.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_MEDIUM, iconColor));
+            iconLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_MEDIUM, iconColor));
         }
 
         sizeLabel.setText(task.getFormattedTotalSize());

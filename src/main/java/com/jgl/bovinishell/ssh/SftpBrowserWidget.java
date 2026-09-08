@@ -857,16 +857,20 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     public CompletableFuture<Void> moveRemoteItem(String oldPath, String newPath) {
+        String itemName = new File(oldPath).getName();
         return sftpService.rename(oldPath, newPath).thenRun(() -> {
             SwingUtilities.invokeLater(() -> {
                 loadDirectory(currentPath);
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                SftpNotificationUtils.notifyMoveSuccess(itemName, newPath);
             });
         }).exceptionally(ex -> {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
             log.error("Failed to move remote item: {} -> {}", oldPath, newPath, cause);
-            SwingUtilities.invokeLater(() ->
-                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
+            SwingUtilities.invokeLater(() -> {
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                SftpNotificationUtils.notifyMoveFailed(itemName, cause.getMessage());
+            });
             return null;
         });
     }
@@ -878,19 +882,23 @@ public class SftpBrowserWidget extends JPanel {
     private void createFolderIn(String targetDirPath) {
         String name = JOptionPane.showInputDialog(this, I18nUtils.getString(I18nKeys.SFTP_PROMPT_FOLDER_NAME), I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER), JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
+            String folderName = name.trim();
             CompletableFuture.runAsync(() -> {
                 try {
-                    String targetPath = resolveRemotePath(targetDirPath, name.trim());
+                    String targetPath = resolveRemotePath(targetDirPath, folderName);
                     sftpService.mkdir(targetPath).join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
                         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        SftpNotificationUtils.notifyCreateFolderSuccess(folderName, targetDirPath);
                     });
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
-                    log.error("Failed to create folder: {}", name, cause);
-                    SwingUtilities.invokeLater(() ->
-                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
+                    log.error("Failed to create folder: {}", folderName, cause);
+                    SwingUtilities.invokeLater(() -> {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                        SftpNotificationUtils.notifyCreateFolderFailed(folderName, cause.getMessage());
+                    });
                 }
             });
         }
@@ -903,19 +911,23 @@ public class SftpBrowserWidget extends JPanel {
     private void createFileIn(String targetDirPath) {
         String name = JOptionPane.showInputDialog(this, I18nUtils.getString(I18nKeys.SFTP_PROMPT_FILE_NAME), I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE), JOptionPane.PLAIN_MESSAGE);
         if (name != null && !name.trim().isEmpty()) {
+            String fileName = name.trim();
             CompletableFuture.runAsync(() -> {
                 try {
-                    String targetPath = resolveRemotePath(targetDirPath, name.trim());
+                    String targetPath = resolveRemotePath(targetDirPath, fileName);
                     sftpService.writeTextFile(targetPath, "").join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
                         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        SftpNotificationUtils.notifyCreateFileSuccess(fileName, targetDirPath);
                     });
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
-                    log.error("Failed to create file: {}", name, cause);
-                    SwingUtilities.invokeLater(() ->
-                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
+                    log.error("Failed to create file: {}", fileName, cause);
+                    SwingUtilities.invokeLater(() -> {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                        SftpNotificationUtils.notifyCreateFileFailed(fileName, cause.getMessage());
+                    });
                 }
             });
         }
@@ -936,20 +948,24 @@ public class SftpBrowserWidget extends JPanel {
         String oldName = currentFileList.get(modelRow).getFilename();
         String newName = JOptionPane.showInputDialog(this, I18nUtils.getString(I18nKeys.SFTP_PROMPT_NEW_NAME), oldName);
         if (newName != null && !newName.trim().isEmpty() && !newName.equals(oldName)) {
+            String trimmedNewName = newName.trim();
             CompletableFuture.runAsync(() -> {
                 try {
                     String oldPath = resolveRemotePath(currentPath, oldName);
-                    String newPath = resolveRemotePath(currentPath, newName.trim());
+                    String newPath = resolveRemotePath(currentPath, trimmedNewName);
                     sftpService.rename(oldPath, newPath).join();
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
                         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        SftpNotificationUtils.notifyRenameSuccess(oldName, trimmedNewName);
                     });
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
-                    log.error("Failed to rename: {} -> {}", oldName, newName, cause);
-                    SwingUtilities.invokeLater(() ->
-                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
+                    log.error("Failed to rename: {} -> {}", oldName, trimmedNewName, cause);
+                    SwingUtilities.invokeLater(() -> {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                        SftpNotificationUtils.notifyRenameFailed(oldName, trimmedNewName, cause.getMessage());
+                    });
                 }
             });
         }
@@ -976,6 +992,7 @@ public class SftpBrowserWidget extends JPanel {
                 SwingUtilities.invokeLater(() -> {
                     loadDirectory(currentPath);
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    SftpNotificationUtils.notifyDeleteSuccess(names);
                 });
             } catch (Exception e) {
                 Throwable cause = e.getCause() != null ? e.getCause() : e;
@@ -983,6 +1000,7 @@ public class SftpBrowserWidget extends JPanel {
                 SwingUtilities.invokeLater(() -> {
                     loadDirectory(currentPath);
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                    SftpNotificationUtils.notifyDeleteFailed(names, cause.getMessage());
                 });
             }
         });
@@ -1013,12 +1031,15 @@ public class SftpBrowserWidget extends JPanel {
                     SwingUtilities.invokeLater(() -> {
                         loadDirectory(currentPath);
                         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        SftpNotificationUtils.notifyChmodSuccess(name, Integer.toOctalString(result.getPermissions()));
                     });
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     log.error("Failed to chmod: {}", name, cause);
-                    SwingUtilities.invokeLater(() ->
-                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
+                    SwingUtilities.invokeLater(() -> {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                        SftpNotificationUtils.notifyChmodFailed(name, cause.getMessage());
+                    });
                 }
             });
         }

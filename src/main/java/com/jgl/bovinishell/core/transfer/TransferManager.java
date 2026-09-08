@@ -95,8 +95,23 @@ public class TransferManager {
                 // 执行具体 SFTP 流读写
                 runnableIO.run(task);
 
-                if (!task.isCancelRequested() && task.getStatus() == TransferTask.Status.RUNNING) {
-                    task.complete();
+                if (!task.isCancelRequested()) {
+                    if (task.getStatus() == TransferTask.Status.RUNNING) {
+                        task.complete();
+                    }
+                    if (task.getStatus() == TransferTask.Status.COMPLETED) {
+                        if (task.getType() == TransferTask.Type.UPLOAD) {
+                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadSuccess(task);
+                        } else {
+                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadSuccess(task);
+                        }
+                    } else if (task.getStatus() == TransferTask.Status.FAILED) {
+                        if (task.getType() == TransferTask.Type.UPLOAD) {
+                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadFailed(task);
+                        } else {
+                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadFailed(task);
+                        }
+                    }
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -104,10 +119,20 @@ public class TransferManager {
                     task.cancel();
                 } else {
                     task.fail("Transfer interrupted");
+                    if (task.getType() == TransferTask.Type.UPLOAD) {
+                        com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadFailed(task);
+                    } else {
+                        com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadFailed(task);
+                    }
                 }
             } catch (Exception e) {
                 log.error("Transfer failed for task: {}", task.getFileName(), e);
                 task.fail(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+                if (task.getType() == TransferTask.Type.UPLOAD) {
+                    com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadFailed(task);
+                } else {
+                    com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadFailed(task);
+                }
             } finally {
                 if (acquired) {
                     channelSemaphore.release();
@@ -193,14 +218,28 @@ public class TransferManager {
         int totalCount = taskList.size();
         long totalBytes = 0;
         long transferredBytes = 0;
+        int activeUploadCount = 0;
+        int activeDownloadCount = 0;
+        int completedUploadCount = 0;
+        int completedDownloadCount = 0;
 
         for (TransferTask t : taskList) {
             if (t.getStatus() == TransferTask.Status.RUNNING || t.getStatus() == TransferTask.Status.WAITING) {
                 runningCount++;
+                if (t.getType() == TransferTask.Type.UPLOAD) {
+                    activeUploadCount++;
+                } else {
+                    activeDownloadCount++;
+                }
                 totalBytes += Math.max(0, t.getTotalBytes());
                 transferredBytes += Math.max(0, t.getTransferredBytes());
             } else if (t.getStatus() == TransferTask.Status.COMPLETED) {
                 completedCount++;
+                if (t.getType() == TransferTask.Type.UPLOAD) {
+                    completedUploadCount++;
+                } else {
+                    completedDownloadCount++;
+                }
             } else if (t.getStatus() == TransferTask.Status.FAILED || t.getStatus() == TransferTask.Status.CANCELLED) {
                 failedCount++;
             }
@@ -225,7 +264,8 @@ public class TransferManager {
         }
 
         boolean hasActive = runningCount > 0;
-        return new OverallProgress(percent, runningCount, completedCount, failedCount, totalCount, hasActive);
+        return new OverallProgress(percent, runningCount, completedCount, failedCount, totalCount, hasActive,
+                activeUploadCount, activeDownloadCount, completedUploadCount, completedDownloadCount);
     }
 
     public void addListener(TransferListener listener) {
@@ -280,14 +320,50 @@ public class TransferManager {
         private final int failedCount;
         private final int totalCount;
         private final boolean hasActive;
+        private final int activeUploadCount;
+        private final int activeDownloadCount;
+        private final int completedUploadCount;
+        private final int completedDownloadCount;
 
         public OverallProgress(int percent, int runningCount, int completedCount, int failedCount, int totalCount, boolean hasActive) {
+            this(percent, runningCount, completedCount, failedCount, totalCount, hasActive, 0, 0, 0, 0);
+        }
+
+        public OverallProgress(int percent, int runningCount, int completedCount, int failedCount, int totalCount, boolean hasActive,
+                               int activeUploadCount, int activeDownloadCount, int completedUploadCount, int completedDownloadCount) {
             this.percent = percent;
             this.runningCount = runningCount;
             this.completedCount = completedCount;
             this.failedCount = failedCount;
             this.totalCount = totalCount;
             this.hasActive = hasActive;
+            this.activeUploadCount = activeUploadCount;
+            this.activeDownloadCount = activeDownloadCount;
+            this.completedUploadCount = completedUploadCount;
+            this.completedDownloadCount = completedDownloadCount;
+        }
+
+        public boolean isUpload() {
+            if (hasActive) {
+                return activeUploadCount >= activeDownloadCount;
+            }
+            return completedUploadCount >= completedDownloadCount;
+        }
+
+        public int getActiveUploadCount() {
+            return activeUploadCount;
+        }
+
+        public int getActiveDownloadCount() {
+            return activeDownloadCount;
+        }
+
+        public int getCompletedUploadCount() {
+            return completedUploadCount;
+        }
+
+        public int getCompletedDownloadCount() {
+            return completedDownloadCount;
         }
 
         public int getPercent() {

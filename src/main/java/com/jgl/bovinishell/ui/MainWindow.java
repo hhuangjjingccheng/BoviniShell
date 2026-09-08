@@ -249,6 +249,10 @@ public class MainWindow extends JFrame {
         return centerWrapper;
     }
 
+    public SftpPanelWrapper getSftpPanelWrapper() {
+        return sftpPanelWrapper;
+    }
+
     private void subscribeEvents() {
         EventBusManager.subscribe(OpenNewSessionDialogEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {

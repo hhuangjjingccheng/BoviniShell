@@ -55,6 +55,8 @@ public enum AppIcons {
     SWITCH_LEFT("switch-left-rounded.svg"),
     SWITCH_RIGHT("switch-right-rounded.svg"),
     TERMINAL("terminal.svg"),
+    TRANSMISSION("transmission.svg"),
+    TRANSMISSION_UPLOAD("transmission-upload.svg"),
     UBUNTU("ubuntu.svg"),
     UPLOAD("upload.svg"),
     WINDOW("window.svg"),

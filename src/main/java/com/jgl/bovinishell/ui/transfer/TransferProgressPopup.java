@@ -119,6 +119,7 @@ public class TransferProgressPopup extends JWindow {
         titleBox.setOpaque(false);
 
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_TITLE));
+        titleLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
         titleBox.add(titleLabel);
@@ -389,7 +390,10 @@ public class TransferProgressPopup extends JWindow {
     private void updatePosition() {
         if (invoker == null || !invoker.isShowing()) return;
         Point loc = invoker.getLocationOnScreen();
-        int x = loc.x + invoker.getWidth() - getWidth();
+        // invoker 的右边界在屏幕上的位置是 loc.x + invoker.getWidth()。
+        // 由于 invoker (transferStatusBarWidget) 的右边缘设置在 cardRightX + 3 (使得内部 14px 图标右对齐至 cardRightX)，
+        // 弹窗卡片的最右侧应与 SFTP / 工作区卡片严格对齐，因此减去 3px 偏移
+        int x = loc.x + invoker.getWidth() - getWidth() - 3;
         int y = loc.y - getHeight() - 4;
 
         // 边界安全校验：防止超出屏幕左边界或顶边界
