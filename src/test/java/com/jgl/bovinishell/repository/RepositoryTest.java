@@ -46,6 +46,7 @@ class RepositoryTest {
                 bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
                 bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
                 bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
+                bind(ProjectRepository.class).to(JsonProjectRepository.class).asEagerSingleton();
             }
         });
         AppContext.setInjectorForTesting(testInjector);
@@ -58,7 +59,7 @@ class RepositoryTest {
     }
 
     @Test
-    void testConfigRepository() {
+    void testConfigRepository() throws Exception {
         ConfigRepository repo = testInjector.getInstance(ConfigRepository.class);
         assertNotNull(repo);
 
@@ -72,6 +73,35 @@ class RepositoryTest {
         AppConfig reloaded = repo.loadConfig();
         assertEquals("Light", reloaded.getTheme());
         assertEquals(15, reloaded.getUiFontSize());
+
+        // 验证持久化 JSON 文件精炼纯净，不包含已独立拆分的冗余领域字段
+        File configFile = new File(tempDir.toFile(), "app_config.json");
+        assertTrue(configFile.exists());
+        String content = java.nio.file.Files.readString(configFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(content.contains("activeSessions"), "不应包含冗余的 activeSessions 字段");
+        assertFalse(content.contains("importedKeys"), "不应包含冗余的 importedKeys 字段");
+        assertFalse(content.contains("commandCategories"), "不应包含冗余的 commandCategories 字段");
+        assertFalse(content.contains("\"folders\""), "不应包含已提取至独立 project_management.json 的 folders 字段");
+    }
+
+    @Test
+    void testProjectRepository() {
+        ProjectRepository repo = testInjector.getInstance(ProjectRepository.class);
+        assertNotNull(repo);
+
+        List<String> list = repo.findAll();
+        assertNotNull(list);
+        assertTrue(list.contains("default"));
+
+        repo.addProject("Test-Project");
+        assertTrue(repo.exists("Test-Project"));
+
+        repo.renameProject("Test-Project", "Renamed-Project");
+        assertFalse(repo.exists("Test-Project"));
+        assertTrue(repo.exists("Renamed-Project"));
+
+        repo.deleteProject("Renamed-Project", "default");
+        assertFalse(repo.exists("Renamed-Project"));
     }
 
     @Test
@@ -197,5 +227,6 @@ class RepositoryTest {
         assertNotNull(com.jgl.bovinishell.config.SessionManager.loadSessions());
         assertNotNull(com.jgl.bovinishell.config.ScriptManager.loadScripts());
         assertNotNull(com.jgl.bovinishell.config.HistoryManager.getHistory());
+        assertNotNull(com.jgl.bovinishell.config.ProjectManager.getProjects());
     }
 }

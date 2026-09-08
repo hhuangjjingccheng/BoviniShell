@@ -330,8 +330,8 @@ public class TopBarPanel extends JPanel {
 
     private void showProjectPopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
-        AppConfig config = AppConfigManager.loadConfig();
-        List<String> folders = config.getFolders();
+        SessionHierarchyService hierarchyService = AppContext.getService(SessionHierarchyService.class);
+        List<String> folders = hierarchyService.getFolderNames();
 
         JMenuItem newItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
         newItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
@@ -347,9 +347,8 @@ public class TopBarPanel extends JPanel {
                     JOptionPane.PLAIN_MESSAGE);
             if (name != null && !name.trim().isEmpty()) {
                 String cleanName = name.trim();
-                if (!config.getFolders().contains(cleanName)) {
-                    config.getFolders().add(cleanName);
-                    AppConfigManager.saveConfig(config);
+                if (!hierarchyService.getFolderNames().contains(cleanName)) {
+                    hierarchyService.addFolder(cleanName);
                     if (mainWindow != null) {
                         mainWindow.switchFolder(cleanName);
                         mainWindow.refreshData();
@@ -371,7 +370,7 @@ public class TopBarPanel extends JPanel {
         openedHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
         menu.add(openedHeader);
 
-        JMenuItem currentItem = buildFolderMenuItem(currentFolder, config, menu, invoker);
+        JMenuItem currentItem = buildFolderMenuItem(currentFolder, menu, invoker);
         menu.add(currentItem);
         menu.addSeparator();
 
@@ -383,7 +382,7 @@ public class TopBarPanel extends JPanel {
 
         for (String folder : folders) {
             if (!folder.equals(currentFolder)) {
-                menu.add(buildFolderMenuItem(folder, config, menu, invoker));
+                menu.add(buildFolderMenuItem(folder, menu, invoker));
             }
         }
         PopupMenuUtils.installToggleListener(menu, invoker);
@@ -392,7 +391,7 @@ public class TopBarPanel extends JPanel {
         menu.show(invoker, popupX, invoker.getHeight() + 4);
     }
 
-    private JMenuItem buildFolderMenuItem(String folder, AppConfig config, JPopupMenu menu, JComponent invoker) {
+    private JMenuItem buildFolderMenuItem(String folder, JPopupMenu menu, JComponent invoker) {
         String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
                 ? AppConstants.DEFAULT_PROJECT_CATEGORY : folder;
         String initial = PinyinUtils.getInitialLetters(displayName);

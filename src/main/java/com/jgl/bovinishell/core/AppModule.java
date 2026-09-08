@@ -37,6 +37,7 @@ public class AppModule extends AbstractModule {
         bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
         bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
         bind(CommandRepository.class).to(JsonCommandRepository.class).asEagerSingleton();
+        bind(ProjectRepository.class).to(JsonProjectRepository.class).asEagerSingleton();
 
         // 连接引擎策略多重绑定 (Strategy SPI)
         Multibinder<ConnectionProvider> providerBinder = Multibinder.newSetBinder(binder(), ConnectionProvider.class);

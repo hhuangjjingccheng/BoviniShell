@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.ProjectManager;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
@@ -330,8 +331,7 @@ public class NewSessionDialog extends JDialog {
      * 运行时数据加载
      */
     private void initData(SessionConfig existingConfig, String defaultFolder) {
-        AppConfig config = AppConfigManager.loadConfig();
-        for (String f : config.getFolders()) {
+        for (String f : ProjectManager.getProjects()) {
             folderSelectBtn.addItem(f);
         }
         if (defaultFolder != null) {

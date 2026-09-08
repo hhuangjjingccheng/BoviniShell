@@ -8,7 +8,9 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.model.domain.tree.FolderNode;
 import com.jgl.bovinishell.model.domain.tree.SessionLeafNode;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.service.SessionHierarchyService;
 import org.slf4j.Logger;
@@ -28,12 +30,16 @@ public class SessionHierarchyServiceImpl implements SessionHierarchyService {
     private static final Logger log = LoggerFactory.getLogger(SessionHierarchyServiceImpl.class);
 
     private final SessionRepository sessionRepository;
-    private final ConfigRepository configRepository;
+    private final ProjectRepository projectRepository;
 
     @Inject
-    public SessionHierarchyServiceImpl(SessionRepository sessionRepository, ConfigRepository configRepository) {
+    public SessionHierarchyServiceImpl(SessionRepository sessionRepository, ProjectRepository projectRepository) {
         this.sessionRepository = sessionRepository;
-        this.configRepository = configRepository;
+        this.projectRepository = projectRepository;
+    }
+
+    public SessionHierarchyServiceImpl(SessionRepository sessionRepository, ConfigRepository configRepository) {
+        this(sessionRepository, AppContext.getService(ProjectRepository.class));
     }
 
     @Override
@@ -72,8 +78,7 @@ public class SessionHierarchyServiceImpl implements SessionHierarchyService {
 
     @Override
     public List<String> getFolderNames() {
-        AppConfig config = configRepository.loadConfig();
-        List<String> folders = config.getFolders();
+        List<String> folders = projectRepository.findAll();
         if (folders == null || folders.isEmpty()) {
             folders = new ArrayList<>();
             folders.add(AppConstants.DEFAULT_FOLDER);
@@ -87,17 +92,8 @@ public class SessionHierarchyServiceImpl implements SessionHierarchyService {
             return;
         }
         String clean = folderName.trim();
-        AppConfig config = configRepository.loadConfig();
-        List<String> folders = config.getFolders();
-        if (folders == null) {
-            folders = new ArrayList<>();
-            config.setFolders(folders);
-        }
-        if (!folders.contains(clean)) {
-            folders.add(clean);
-            configRepository.saveConfig(config);
-            log.info("Added new session category: {}", clean);
-        }
+        projectRepository.addProject(clean);
+        log.info("Added new session category: {}", clean);
     }
 
     @Override
@@ -106,15 +102,7 @@ public class SessionHierarchyServiceImpl implements SessionHierarchyService {
             return;
         }
         String cleanNew = newName.trim();
-        AppConfig config = configRepository.loadConfig();
-        List<String> folders = config.getFolders();
-        if (folders != null) {
-            int idx = folders.indexOf(oldName);
-            if (idx >= 0) {
-                folders.set(idx, cleanNew);
-                configRepository.saveConfig(config);
-            }
-        }
+        projectRepository.renameProject(oldName, cleanNew);
 
         // 级联更新所有子会话的 folderName
         List<SessionConfig> sessions = sessionRepository.findAll();
@@ -140,15 +128,7 @@ public class SessionHierarchyServiceImpl implements SessionHierarchyService {
                 ? fallbackFolder.trim()
                 : AppConstants.DEFAULT_FOLDER;
 
-        AppConfig config = configRepository.loadConfig();
-        List<String> folders = config.getFolders();
-        if (folders != null) {
-            folders.remove(folderName);
-            if (!folders.contains(targetFallback)) {
-                folders.add(targetFallback);
-            }
-            configRepository.saveConfig(config);
-        }
+        projectRepository.deleteProject(folderName, targetFallback);
 
         // 级联平滑迁移所有属于该分类的会话
         List<SessionConfig> sessions = sessionRepository.findAll();

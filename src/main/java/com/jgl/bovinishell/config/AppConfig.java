@@ -1,14 +1,12 @@
 package com.jgl.bovinishell.config;
 
-import com.jgl.bovinishell.model.CommandCategory;
-
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 应用程序的全局配置实体类。
  * <p>
- * 用于存储语言设置、文件夹列表、以及用户导入的密钥等关键业务状态。
+ * 用于存储语言设置、界面主题、字体、终端偏好及会话分类等全局配置。
  */
 
 public class AppConfig {
@@ -32,22 +30,6 @@ public class AppConfig {
      * 留空时自动检测系统环境。
      */
     private String customJavaHome = "";
-    /**
-     * 会话所归属的文件夹列表。
-     */
-    private List<String> folders = new ArrayList<>();
-    /**
-     * 重启前保存的活跃 SSH 会话快照，用于恢复工作区。
-     */
-    private List<SessionConfig> activeSessions = new ArrayList<>();
-    /**
-     * 用户手动导入的 SSH 密钥列表。
-     */
-    private List<KeyConfig> importedKeys = new ArrayList<>();
-    /**
-     * 命令编辑器的自定义分类和命令。
-     */
-    private List<CommandCategory> commandCategories = new ArrayList<>();
     /**
      * 用户自定义的界面字体名称（留空表示使用系统原生默认字体）。
      */
@@ -146,70 +128,34 @@ public class AppConfig {
     }
 
     /**
-     * 获取文件夹列表。如果列表为空，则默认塞入一个默认文件夹标识符。
+     * 获取项目/分类列表。
      *
-     * @return 文件夹列表
+     * @deprecated 已迁移至独立的 {@link com.jgl.bovinishell.repository.ProjectRepository} 及 project_management.json
+     * @return 项目名称列表
      */
+    @Deprecated
     public List<String> getFolders() {
-        if (folders.isEmpty()) {
-            folders.add(AppConstants.DEFAULT_FOLDER);
+        try {
+            return ProjectManager.getProjects();
+        } catch (Exception ignored) {
+            List<String> fallback = new ArrayList<>();
+            fallback.add(AppConstants.DEFAULT_FOLDER);
+            return fallback;
         }
-        return folders;
     }
 
     /**
-     * 设置文件夹列表。
+     * 设置项目/分类列表。
      *
-     * @param folders 文件夹列表
+     * @deprecated 已迁移至独立的 {@link com.jgl.bovinishell.repository.ProjectRepository} 及 project_management.json
+     * @param folders 项目列表
      */
+    @Deprecated
     public void setFolders(List<String> folders) {
-        this.folders = folders;
-    }
-
-    /**
-     * 获取活跃会话快照。
-     */
-    public List<SessionConfig> getActiveSessions() {
-        return activeSessions;
-    }
-
-    /**
-     * 设置活跃会话快照。
-     */
-    public void setActiveSessions(List<SessionConfig> activeSessions) {
-        this.activeSessions = activeSessions;
-    }
-
-    /**
-     * 获取已导入的密钥列表。
-     *
-     * @return 密钥列表
-     */
-    public List<KeyConfig> getImportedKeys() {
-        return importedKeys;
-    }
-
-    /**
-     * 设置已导入的密钥列表。
-     *
-     * @param importedKeys 密钥列表
-     */
-    public void setImportedKeys(List<KeyConfig> importedKeys) {
-        this.importedKeys = importedKeys;
-    }
-
-    /**
-     * 获取 CommandCategories 的值。
-     */
-    public List<CommandCategory> getCommandCategories() {
-        return commandCategories;
-    }
-
-    /**
-     * 设置 CommandCategories 的值。
-     */
-    public void setCommandCategories(List<CommandCategory> commandCategories) {
-        this.commandCategories = commandCategories;
+        try {
+            ProjectManager.saveProjects(folders);
+        } catch (Exception ignored) {
+        }
     }
 
     /**

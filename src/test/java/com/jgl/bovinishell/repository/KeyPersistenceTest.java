@@ -50,6 +50,7 @@ public class KeyPersistenceTest {
         // 创建专供测试验证的 mockDevJsonFile，隔离真实的工程源码
         mockDevJsonFile = tempDir.resolve("mock_key_management.json").toFile();
         repository.setDevFileForTesting(mockDevJsonFile);
+        repository.clearAll();
     }
 
     @AfterEach

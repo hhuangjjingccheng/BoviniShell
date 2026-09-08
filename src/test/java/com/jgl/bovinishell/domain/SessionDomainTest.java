@@ -15,8 +15,10 @@ import com.jgl.bovinishell.model.domain.tree.FolderNode;
 import com.jgl.bovinishell.model.domain.tree.SessionLeafNode;
 import com.jgl.bovinishell.model.domain.tree.SessionNode;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.repository.impl.JsonConfigRepository;
+import com.jgl.bovinishell.repository.impl.JsonProjectRepository;
 import com.jgl.bovinishell.repository.impl.JsonSessionRepository;
 import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.service.impl.SessionHierarchyServiceImpl;
@@ -54,6 +56,7 @@ class SessionDomainTest {
                 bindConstant().annotatedWith(Names.named("app.data.dir")).to(testDataDir);
                 bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
                 bind(ConfigRepository.class).to(JsonConfigRepository.class).asEagerSingleton();
+                bind(ProjectRepository.class).to(JsonProjectRepository.class).asEagerSingleton();
                 bind(SessionRepository.class).to(JsonSessionRepository.class).asEagerSingleton();
                 bind(SessionHierarchyService.class).to(SessionHierarchyServiceImpl.class).asEagerSingleton();
             }
