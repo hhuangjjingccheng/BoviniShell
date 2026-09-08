@@ -2,6 +2,7 @@ package com.jgl.bovinishell.config;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
+import java.util.Objects;
 
 /**
  * 密钥配置类，用于存储 SSH 私钥的信息。
@@ -18,9 +19,9 @@ public class KeyConfig {
      */
     private String path;
     /**
-     * 是否被选中
+     * 是否被选中（UI 状态，非持久化字段）
      */
-    private boolean selected = false;
+    private transient boolean selected = false;
 
     /**
      * 构造一个新的 KeyConfig 实例。
@@ -87,7 +88,21 @@ public class KeyConfig {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        KeyConfig keyConfig = (KeyConfig) o;
+        return Objects.equals(name, keyConfig.name) && Objects.equals(path, keyConfig.path);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, path);
+    }
+
+    @Override
     public String toString() {
         return name;
     }
 }
+
