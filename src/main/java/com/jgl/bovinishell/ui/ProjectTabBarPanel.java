@@ -108,9 +108,6 @@ public class ProjectTabBarPanel extends JPanel {
 
         for (String folder : openedFolders) {
             String title = folder;
-            if (folder.equals(AppConstants.DEFAULT_FOLDER)) {
-                title = AppConstants.DEFAULT_PROJECT_CATEGORY;
-            }
             if (folder.equals(currentFolder)) {
                 int selectedIndex = terminalTabbedPane.getSelectedIndex();
                 if (selectedIndex >= 0 && selectedIndex < terminalTabbedPane.getTabCount()) {

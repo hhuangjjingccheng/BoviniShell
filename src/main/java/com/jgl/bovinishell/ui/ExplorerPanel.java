@@ -318,10 +318,7 @@ public class ExplorerPanel extends RoundedCardPanel {
 
     public void refreshTree() {
         rootNode.removeAllChildren();
-        String displayFolder = currentFolder;
-        if (AppConstants.DEFAULT_FOLDER.equals(currentFolder)) {
-            displayFolder = AppConstants.DEFAULT_PROJECT_CATEGORY;
-        }
+        String displayFolder = (currentFolder != null && !currentFolder.isBlank()) ? currentFolder : AppConstants.DEFAULT_FOLDER;
         titleLabel.setText(displayFolder);
         List<SessionConfig> sessions = sessionRepository != null ? sessionRepository.findAll() : SessionManager.loadSessions();
         for (SessionConfig session : sessions) {

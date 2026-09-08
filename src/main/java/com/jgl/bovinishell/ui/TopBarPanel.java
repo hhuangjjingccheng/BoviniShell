@@ -312,11 +312,10 @@ public class TopBarPanel extends JPanel {
 
     public void updateProjectDropdown(String folderName) {
         this.currentFolder = folderName;
-        String display = AppConstants.DEFAULT_FOLDER.equals(folderName) ?
-                AppConstants.DEFAULT_PROJECT_CATEGORY : folderName;
+        String display = (folderName != null && !folderName.isBlank()) ? folderName : AppConstants.DEFAULT_FOLDER;
         String initial = PinyinUtils.getInitialLetters(display);
         if (projectAvatarLabel != null) {
-            projectAvatarLabel.setIcon(new AvatarIcon(initial, getAvatarColor(folderName)));
+            projectAvatarLabel.setIcon(new AvatarIcon(initial, getAvatarColor(display)));
         }
         if (projectTitleLabel != null) {
             projectTitleLabel.setText(display);
@@ -392,12 +391,11 @@ public class TopBarPanel extends JPanel {
     }
 
     private JMenuItem buildFolderMenuItem(String folder, JPopupMenu menu, JComponent invoker) {
-        String displayName = AppConstants.DEFAULT_FOLDER.equals(folder)
-                ? AppConstants.DEFAULT_PROJECT_CATEGORY : folder;
+        String displayName = (folder != null && !folder.isBlank()) ? folder : AppConstants.DEFAULT_FOLDER;
         String initial = PinyinUtils.getInitialLetters(displayName);
         JMenuItem item = new JMenuItem(displayName);
         item.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        item.setIcon(new AvatarIcon(initial, getAvatarColor(folder)));
+        item.setIcon(new AvatarIcon(initial, getAvatarColor(displayName)));
         item.setIconTextGap(8);
         item.setBorder(new EmptyBorder(5, 12, 5, 16));
         item.addActionListener(e -> {

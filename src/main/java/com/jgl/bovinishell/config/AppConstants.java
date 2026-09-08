@@ -26,8 +26,11 @@ public class AppConstants {
      */
     public static final String DEFAULT_FOLDER = "default";
     /**
-     * 默认的项目分类名称
+     * 默认的项目分类名称。
+     *
+     * @deprecated 界面已全面统一采用所见即所得的实际项目名称（如 {@link #DEFAULT_FOLDER}）
      */
+    @Deprecated
     public static final String DEFAULT_PROJECT_CATEGORY = "默认";
     /**
      * 默认的 Shell 脚本分类名称
