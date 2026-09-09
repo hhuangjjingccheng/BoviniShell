@@ -72,9 +72,8 @@ public class TerminalSessionManager {
         int count = getNextSessionIndex(folderName, config.getName());
         String tabTitle = config.getName();
 
-        // 统一创建占位标签页，显示"连接中..."
-        String connectingTitle = tabTitle + I18nUtils.getString(I18nKeys.INDEX_TAB_CONNECTING);
-        TerminalTab placeholderTab = new TerminalTab(count, connectingTitle, config, null);
+        // 统一创建占位标签页（直接使用会话名称，状态由状态指示圆点动态呈现，杜绝“连接中...”污染）
+        TerminalTab placeholderTab = new TerminalTab(count, tabTitle, config, null);
         placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
 

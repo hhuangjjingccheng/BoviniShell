@@ -394,7 +394,7 @@ public class TerminalTab {
             boolean isSel = isTabSelected();
             Graphics2D g2 = (Graphics2D) g.create();
             try {
-                ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getSmallArc(), ThemeUtils.isDark(), isSel, isHovered);
+                ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.isDark(), isSel, isHovered);
             } finally {
                 g2.dispose();
             }

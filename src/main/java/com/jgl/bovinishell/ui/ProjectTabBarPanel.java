@@ -6,6 +6,8 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
+import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
+import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -89,6 +91,8 @@ public class ProjectTabBarPanel extends JPanel {
     private void initEvents() {
         EventBusManager.subscribe(FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         EventBusManager.subscribe(OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribe(TerminalTabSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribe(SessionSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         terminalTabbedPane.addChangeListener(e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
     }
 
@@ -117,7 +121,17 @@ public class ProjectTabBarPanel extends JPanel {
             if (folder.equals(currentFolder)) {
                 int selectedIndex = terminalTabbedPane.getSelectedIndex();
                 if (selectedIndex >= 0 && selectedIndex < terminalTabbedPane.getTabCount()) {
-                    title = title + " - " + terminalTabbedPane.getTitleAt(selectedIndex);
+                    String subTitle = terminalTabbedPane.getTitleAt(selectedIndex);
+                    if (subTitle != null) {
+                        String connectingSuffix = I18nUtils.getString(I18nKeys.INDEX_TAB_CONNECTING);
+                        if (connectingSuffix != null && !connectingSuffix.isEmpty() && subTitle.endsWith(connectingSuffix)) {
+                            subTitle = subTitle.substring(0, subTitle.length() - connectingSuffix.length()).trim();
+                        }
+                        subTitle = subTitle.replace("连接中...", "").replace("Connecting...", "").trim();
+                        if (!subTitle.isEmpty()) {
+                            title = title + " - " + subTitle;
+                        }
+                    }
                 }
             }
             boolean isSel = folder.equals(currentFolder);
@@ -128,7 +142,7 @@ public class ProjectTabBarPanel extends JPanel {
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
-                        ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getSmallArc(), ThemeUtils.isDark(), isSel, hoverState[0] || hoverState[1]);
+                        ThemeUtils.paintFloatingTab(g2, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.isDark(), isSel, hoverState[0] || hoverState[1]);
                     } finally {
                         g2.dispose();
                     }
