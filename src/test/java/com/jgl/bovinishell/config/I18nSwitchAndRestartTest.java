@@ -43,6 +43,12 @@ public class I18nSwitchAndRestartTest {
         assertEquals("Restart Now", I18nUtils.getString(I18nKeys.SETTINGS_RESTART_NOW));
         assertEquals("Later", I18nUtils.getString(I18nKeys.SETTINGS_RESTART_LATER));
         assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_DESC_LANGUAGE_RESTART).contains("Language settings"));
+
+        // 验证标准 Locale.ENGLISH 与变体 en_GB 在中文环境下均能准确匹配 messages_en.properties，不发生中文劫持
+        I18nUtils.setLocale(Locale.ENGLISH);
+        assertEquals("Cancel", I18nUtils.getString(I18nKeys.COMMON_CANCEL));
+        I18nUtils.setLocale(Locale.of("en", "GB"));
+        assertEquals("Cancel", I18nUtils.getString(I18nKeys.COMMON_CANCEL));
     }
 
     @Test
