@@ -89,6 +89,7 @@ public class SettingsFeatureVerificationTest {
         session1.setFolderName("default");
 
         TerminalTab tab1 = new TerminalTab(1, "Prod-Gateway", session1, null);
+        tab1.setConnected(true);
         model.addTabToFolder("default", tab1);
 
         List<ActiveSessionInfo> snapshots = manager.getActiveSessionSnapshots();
@@ -143,7 +144,17 @@ public class SettingsFeatureVerificationTest {
     @DisplayName("检查 MainWindow 左右侧边栏与主工作区的绝对坐标与垂直对齐")
     void testSidebarCoordinates() throws Exception {
         if (java.awt.GraphicsEnvironment.isHeadless()) return;
+        AppConfig origConfig = AppConfigManager.loadConfig();
+        boolean origRestore = origConfig != null && origConfig.isRestoreActiveSessions();
         try {
+            File snapshotFile = new File(TerminalSessionManager.ACTIVE_SESSIONS_FILE);
+            if (snapshotFile.exists()) {
+                snapshotFile.delete();
+            }
+            if (origConfig != null) {
+                origConfig.setRestoreActiveSessions(false);
+                AppConfigManager.saveConfig(origConfig);
+            }
             com.jgl.bovinishell.core.AppContext.init();
             com.jgl.bovinishell.ui.MainWindow mw = new com.jgl.bovinishell.ui.MainWindow();
             mw.setSize(1200, 800);
@@ -207,6 +218,10 @@ public class SettingsFeatureVerificationTest {
 
             mw.dispose();
         } finally {
+            if (origConfig != null) {
+                origConfig.setRestoreActiveSessions(origRestore);
+                AppConfigManager.saveConfig(origConfig);
+            }
             com.jgl.bovinishell.core.AppContext.shutdown();
         }
     }

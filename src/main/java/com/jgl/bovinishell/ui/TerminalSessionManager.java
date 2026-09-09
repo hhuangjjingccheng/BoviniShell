@@ -66,8 +66,9 @@ public class TerminalSessionManager {
      */
     public void openTerminalTab(SessionConfig config) {
         String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
-        // 确保文件夹存在
+        // 确保文件夹存在并在模型中标记为已打开项目
         model.getFolderTabsMap().computeIfAbsent(folderName, k -> new ArrayList<>());
+        model.openFolder(folderName);
         // 生成标签序号与会话名称（基于当前文件夹中该会话的存量动态计算）
         int count = getNextSessionIndex(folderName, config.getName());
         String tabTitle = config.getName();
@@ -81,33 +82,49 @@ public class TerminalSessionManager {
         connectionManager.connect(config).thenAcceptAsync(connection -> {
             SwingUtilities.invokeLater(() -> {
                 try {
-                    SwingTerminalPanel terminalPanel = new SwingTerminalPanel(config, connection);
-                    int index = placeholderTab.getTabComponent() != null
-                            ? terminalTabbedPane.indexOfTabComponent(placeholderTab.getTabComponent())
-                            : terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
-                    if (index >= 0) {
-                        // 原地无缝替换占位标签页，彻底杜绝标签页销毁重建与黑屏闪烁
-                        placeholderTab.setTitle(tabTitle);
-                        placeholderTab.setTerminalPanel(terminalPanel);
-                        placeholderTab.setConnected(true);
-                        terminalTabbedPane.setTitleAt(index, tabTitle);
-                        terminalTabbedPane.setComponentAt(index, terminalPanel);
-                        terminalTabbedPane.setTabComponentAt(index, placeholderTab.getTabComponent());
-                        terminalTabbedPane.setSelectedIndex(index);
-                        terminalPanel.requestFocusInTerminal();
-                        notifyTabsCountChanged();
-                    } else {
-                        // 如果占位标签页在连接过程中已被关闭或不存在
-                        int newCount = getNextSessionIndex(folderName, config.getName());
-                        TerminalTab newTab = new TerminalTab(newCount, tabTitle, config, terminalPanel);
-                        newTab.setConnected(true);
-                        newTab.setOnClose(() -> closeTab(newTab));
-                        addTabToUI(folderName, newTab);
+                    List<TerminalTab> tabs = model.getFolderTabsMap().get(folderName);
+                    if (tabs == null || !tabs.contains(placeholderTab)) {
+                        // 占位标签页在异步连接期间已被关闭或移除，安全释放新建的终端连接
+                        log.info("Placeholder tab was removed while connecting for session: {}", config.getName());
+                        if (connection.getNativeHandle() instanceof SshService sshSvc) {
+                            sshSvc.disconnect();
+                        }
+                        return;
                     }
-                    // 派发会话切换事件，确保右侧状态栏与 SFTP 管理器能监控新会话（不再默认强行自动弹出右侧同步状态卡片）
-                    EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
+
+                    SwingTerminalPanel terminalPanel = new SwingTerminalPanel(config, connection);
+                    // 原地就地绑定终端面板并标记连接成功，彻底杜绝新建 duplicate 幽灵标签
+                    placeholderTab.setTitle(tabTitle);
+                    placeholderTab.setTerminalPanel(terminalPanel);
+                    placeholderTab.setConnected(true);
+
+                    // 仅当该标签属于当前展示的文件夹时，才原地更新 JTabbedPane
+                    if (folderName.equals(model.getCurrentFolder())) {
+                        int index = placeholderTab.getTabComponent() != null
+                                ? terminalTabbedPane.indexOfTabComponent(placeholderTab.getTabComponent())
+                                : terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
+                        if (index >= 0) {
+                            terminalTabbedPane.setTitleAt(index, tabTitle);
+                            terminalTabbedPane.setComponentAt(index, model.isFolderTiled(folderName) ? new JPanel() : terminalPanel);
+                            terminalTabbedPane.setTabComponentAt(index, placeholderTab.getTabComponent());
+                            int currentIndex = terminalTabbedPane.getSelectedIndex();
+                            if (currentIndex < 0 || currentIndex == index) {
+                                terminalTabbedPane.setSelectedIndex(index);
+                                if (!model.isFolderTiled(folderName)) {
+                                    terminalPanel.requestFocusInTerminal();
+                                }
+                            }
+                            notifyTabsCountChanged();
+                        }
+                        EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
+                        if (connection.getNativeHandle() instanceof SshService sshSvc) {
+                            EventBusManager.post(new SessionSwitchedEvent(sshSvc, config.getHost()));
+                        }
+                    }
+
+                    // 派发连接状态与成功通知
                     if (connection.getNativeHandle() instanceof SshService sshSvc) {
-                        EventBusManager.post(new SessionSwitchedEvent(sshSvc, config.getHost()));
+                        EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, sshSvc));
                         sendSshConnectSuccessNotification(config);
                     }
                 } catch (Exception e) {
@@ -122,20 +139,30 @@ public class TerminalSessionManager {
 
     private void handleConnectFailure(TerminalTab placeholderTab, SessionConfig config, Throwable ex) {
         log.error("Failed to connect terminal session for {}", config != null ? config.getName() : "unknown", ex);
-        String folderName = config != null && config.getFolderName() != null ? config.getFolderName() : model.getCurrentFolder();
-        List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs != null) {
-            folderTabs.remove(placeholderTab);
-            if (folderTabs.isEmpty()) {
-                model.getFolderTabsMap().remove(folderName);
-            }
+        String folderName = getFolderForTab(placeholderTab);
+        if (folderName == null) {
+            folderName = config != null && config.getFolderName() != null ? config.getFolderName() : model.getCurrentFolder();
         }
+        model.removeTabFromFolder(folderName, placeholderTab);
         reindexTabs(folderName);
-        int index = placeholderTab.getTabComponent() != null
-                ? terminalTabbedPane.indexOfTabComponent(placeholderTab.getTabComponent())
-                : terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
-        if (index >= 0) {
-            terminalTabbedPane.removeTabAt(index);
+        if (folderName.equals(model.getCurrentFolder())) {
+            int index = placeholderTab.getTabComponent() != null
+                    ? terminalTabbedPane.indexOfTabComponent(placeholderTab.getTabComponent())
+                    : terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
+            if (index >= 0) {
+                terminalTabbedPane.removeTabAt(index);
+            }
+            if (terminalTabbedPane.getTabCount() == 0) {
+                if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                    mainWindow.getTerminalAreaController().showWelcomeView();
+                }
+                if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                    mainWindow.getToolWindowManager().hideRight();
+                }
+                EventBusManager.post(new TerminalTabSwitchedEvent(null));
+                EventBusManager.post(new SessionSwitchedEvent(null, null));
+            }
+            terminalTabbedPane.repaint();
         }
         String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Unknown error");
         NotificationItem item = new NotificationItem(
@@ -209,18 +236,39 @@ public class TerminalSessionManager {
         reindexTabs(folderName);
         // 只有当前文件夹的标签页才显示在 TabbedPane 中
         if (folderName.equals(model.getCurrentFolder())) {
-            Component content = tab.getTerminalPanel() != null ? tab.getTerminalPanel() : createPlaceholderPanel();
+            boolean isTiled = model.isFolderTiled(folderName);
+            Component content = (isTiled || tab.getTerminalPanel() == null)
+                    ? createPlaceholderPanel()
+                    : tab.getTerminalPanel();
             terminalTabbedPane.addTab(tab.getTitle(), content);
             terminalTabbedPane.setTabComponentAt(terminalTabbedPane.getTabCount() - 1, tab.getTabComponent());
             // 选中新标签页
             terminalTabbedPane.setSelectedIndex(terminalTabbedPane.getTabCount() - 1);
             // 请求焦点
-            if (tab.getTerminalPanel() != null) {
+            if (tab.getTerminalPanel() != null && !isTiled) {
                 tab.getTerminalPanel().requestFocusInTerminal();
             }
         }
         terminalTabbedPane.repaint();
         notifyTabsCountChanged();
+    }
+
+    /**
+     * 解析指定终端标签页所属的项目（文件夹）名称
+     */
+    public String getFolderForTab(TerminalTab tab) {
+        if (tab == null) {
+            return model.getCurrentFolder();
+        }
+        for (Map.Entry<String, List<TerminalTab>> entry : model.getFolderTabsMap().entrySet()) {
+            if (entry.getValue() != null && entry.getValue().contains(tab)) {
+                return entry.getKey();
+            }
+        }
+        if (tab.getConfig() != null && tab.getConfig().getFolderName() != null) {
+            return tab.getConfig().getFolderName();
+        }
+        return model.getCurrentFolder();
     }
 
     /**
@@ -240,31 +288,41 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 关闭指定的标签页
+     * 关闭指定的标签页（自适应识别标签所属的项目文件夹）
      */
     public void closeTab(TerminalTab tab) {
-        String folderName = model.getCurrentFolder();
-        List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs != null) {
-            folderTabs.remove(tab);
-            if (folderTabs.isEmpty()) {
-                model.getFolderTabsMap().remove(folderName);
-            }
-        }
+        if (tab == null) return;
+        String folderName = getFolderForTab(tab);
+        model.removeTabFromFolder(folderName, tab);
         reindexTabs(folderName);
-        // 从 UI 移除
-        int index = -1;
-        if (tab.getTabComponent() != null) {
-            index = terminalTabbedPane.indexOfTabComponent(tab.getTabComponent());
-        }
-        if (index < 0 && tab.getTerminalPanel() != null) {
-            index = terminalTabbedPane.indexOfComponent(tab.getTerminalPanel());
-        }
-        if (index < 0) {
-            index = terminalTabbedPane.indexOfTab(tab.getTitle());
-        }
-        if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
-            terminalTabbedPane.removeTabAt(index);
+        // 从 UI 移除（仅当关闭的是当前活动文件夹中的标签时）
+        if (folderName.equals(model.getCurrentFolder())) {
+            int index = -1;
+            if (tab.getTabComponent() != null) {
+                index = terminalTabbedPane.indexOfTabComponent(tab.getTabComponent());
+            }
+            if (index < 0 && tab.getTerminalPanel() != null) {
+                index = terminalTabbedPane.indexOfComponent(tab.getTerminalPanel());
+            }
+            if (index < 0) {
+                index = terminalTabbedPane.indexOfTab(tab.getTitle());
+            }
+            if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
+                terminalTabbedPane.removeTabAt(index);
+            }
+            // 如果关闭的是最后一个标签页，展示欢迎页面并隐藏右侧系统信息面板
+            if (terminalTabbedPane.getTabCount() == 0) {
+                if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                    mainWindow.getTerminalAreaController().showWelcomeView();
+                }
+                if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                    mainWindow.getToolWindowManager().hideRight();
+                }
+                EventBusManager.post(new TerminalTabSwitchedEvent(null));
+                EventBusManager.post(new SessionSwitchedEvent(null, null));
+            }
+            terminalTabbedPane.repaint();
+            notifyTabsCountChanged();
         }
         // 关闭终端面板与底层 SSH 服务
         if (tab.getTerminalPanel() != null) {
@@ -273,19 +331,6 @@ public class TerminalSessionManager {
                 tab.getTerminalPanel().getSshService().disconnect();
             }
         }
-        // 如果关闭的是最后一个标签页，展示欢迎页面并隐藏右侧系统信息面板
-        if (terminalTabbedPane.getTabCount() == 0) {
-            if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
-                mainWindow.getTerminalAreaController().showWelcomeView();
-            }
-            if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
-                mainWindow.getToolWindowManager().hideRight();
-            }
-            EventBusManager.post(new TerminalTabSwitchedEvent(null));
-            EventBusManager.post(new SessionSwitchedEvent(null, null));
-        }
-        terminalTabbedPane.repaint();
-        notifyTabsCountChanged();
     }
 
     /**
@@ -409,16 +454,19 @@ public class TerminalSessionManager {
             List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
             if (folderTabs != null && !folderTabs.isEmpty()) {
                 reindexTabs(folderName);
+                boolean isTiled = model.isFolderTiled(folderName);
                 for (TerminalTab tab : folderTabs) {
                     tab.setParentContext(terminalTabbedPane, this);
-                    Component content = tab.getTerminalPanel() != null ? tab.getTerminalPanel() : createPlaceholderPanel();
+                    Component content = (isTiled || tab.getTerminalPanel() == null)
+                            ? createPlaceholderPanel()
+                            : tab.getTerminalPanel();
                     terminalTabbedPane.addTab(tab.getTitle(), content);
                     terminalTabbedPane.setTabComponentAt(terminalTabbedPane.getTabCount() - 1, tab.getTabComponent());
                 }
                 terminalTabbedPane.setSelectedIndex(0);
                 // 请求焦点
                 TerminalTab firstTab = folderTabs.get(0);
-                if (firstTab.getTerminalPanel() != null) {
+                if (firstTab.getTerminalPanel() != null && !isTiled) {
                     firstTab.getTerminalPanel().requestFocusInTerminal();
                 }
             }
@@ -651,7 +699,8 @@ public class TerminalSessionManager {
                 }
             }
             if (tab != null) {
-                if (tab.getTerminalPanel() != null) {
+                boolean isTiled = model.isFolderTiled(folderName);
+                if (tab.getTerminalPanel() != null && !isTiled) {
                     tab.getTerminalPanel().requestFocusInTerminal();
                 }
                 EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
@@ -659,30 +708,53 @@ public class TerminalSessionManager {
                     SshService sshService = tab.getTerminalPanel().getSshService();
                     if (sshService.getSession() != null && !sshService.getSession().isClosed()) {
                         String host = tab.getConfig() != null ? tab.getConfig().getHost() : "";
-                        EventBusManager.post(new SessionSwitchedEvent(sshService, host));
+                        SessionSwitchedEvent last = SessionSwitchedEvent.getLastEvent();
+                        if (last == null || last.getSshService() != sshService || !java.util.Objects.equals(last.getIp(), host)) {
+                            EventBusManager.post(new SessionSwitchedEvent(sshService, host));
+                        }
                         return;
                     }
                 }
             }
         }
-        EventBusManager.post(new TerminalTabSwitchedEvent(null));
-        EventBusManager.post(new SessionSwitchedEvent(null, null));
+        SessionSwitchedEvent last = SessionSwitchedEvent.getLastEvent();
+        if (last == null || last.getSshService() != null || last.getIp() != null) {
+            EventBusManager.post(new TerminalTabSwitchedEvent(null));
+            EventBusManager.post(new SessionSwitchedEvent(null, null));
+        }
     }
 
     public static final String ACTIVE_SESSIONS_FILE = AppConstants.APP_DATA_DIR + java.io.File.separator + "active_sessions.json";
 
     /**
-     * 获取当前所有活跃打开的会话快照列表
+     * 获取当前所有活跃打开的会话快照列表（严格校验真实已连接状态）
      */
     public List<ActiveSessionInfo> getActiveSessionSnapshots() {
         List<ActiveSessionInfo> snapshots = new ArrayList<>();
+        String currentActiveFolder = model.getCurrentFolder();
         for (Map.Entry<String, List<TerminalTab>> entry : model.getFolderTabsMap().entrySet()) {
             String folder = entry.getKey();
             List<TerminalTab> tabs = entry.getValue();
             if (tabs != null) {
-                for (TerminalTab tab : tabs) {
-                    if (tab.getConfig() != null) {
-                        snapshots.add(new ActiveSessionInfo(tab.getConfig().getId(), folder, tab.getConfig().getName()));
+                for (int i = 0; i < tabs.size(); i++) {
+                    TerminalTab tab = tabs.get(i);
+                    // 仅当会话配置存在且当前处于活跃已连接状态时记录快照
+                    if (tab.getConfig() != null && tab.isConnected()) {
+                        ActiveSessionInfo info = new ActiveSessionInfo(
+                                tab.getConfig().getId(),
+                                folder,
+                                tab.getConfig().getName()
+                        );
+                        info.setSessionIndex(tab.getSessionIndex());
+                        if (folder.equals(currentActiveFolder)) {
+                            int selectedIdx = terminalTabbedPane.getSelectedIndex();
+                            info.setActiveFolder(true);
+                            info.setActiveTab(selectedIdx == i);
+                        } else {
+                            info.setActiveFolder(false);
+                            info.setActiveTab(i == 0);
+                        }
+                        snapshots.add(info);
                     }
                 }
             }
@@ -746,19 +818,70 @@ public class TerminalSessionManager {
             if (sessionRepo == null) {
                 return;
             }
+
+            // 1. 去重清洗：防止历史异常积累的完全重复快照条目导致无意义多连
+            List<ActiveSessionInfo> validSnapshots = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
             for (ActiveSessionInfo info : snapshots) {
+                if (info == null) continue;
+                String fName = info.getFolderName() != null ? info.getFolderName() : AppConstants.DEFAULT_FOLDER;
+                String sId = info.getSessionId() != null ? info.getSessionId() : (info.getSessionName() != null ? info.getSessionName() : "");
+                int sIdx = info.getSessionIndex() > 0 ? info.getSessionIndex() : 1;
+                String key = fName + "#" + sId + "#" + sIdx;
+                if (seen.add(key)) {
+                    validSnapshots.add(info);
+                }
+            }
+
+            // 2. 批量注册并打开所有快照涉及的项目（文件夹）
+            for (ActiveSessionInfo info : validSnapshots) {
+                String fName = info.getFolderName() != null && !info.getFolderName().isBlank()
+                        ? info.getFolderName() : AppConstants.DEFAULT_FOLDER;
+                model.openFolder(fName);
+            }
+
+            // 3. 确定并恢复上次关闭前所聚焦的项目（文件夹）
+            String targetActiveFolder = AppConstants.DEFAULT_FOLDER;
+            for (ActiveSessionInfo info : validSnapshots) {
+                if (info.isActiveFolder() && info.getFolderName() != null && !info.getFolderName().isBlank()) {
+                    targetActiveFolder = info.getFolderName();
+                    break;
+                }
+            }
+            if (AppConstants.DEFAULT_FOLDER.equals(targetActiveFolder) && !validSnapshots.isEmpty()) {
+                String firstFolder = validSnapshots.get(0).getFolderName();
+                if (firstFolder != null && !firstFolder.isBlank()) {
+                    targetActiveFolder = firstFolder;
+                }
+            }
+
+            if (mainWindow != null) {
+                mainWindow.switchFolder(targetActiveFolder);
+            } else {
+                model.setCurrentFolder(targetActiveFolder);
+            }
+
+            // 4. 按序恢复连接各会话
+            for (ActiveSessionInfo info : validSnapshots) {
                 java.util.Optional<SessionConfig> opt = sessionRepo.findById(info.getSessionId());
                 if (opt.isEmpty() && info.getSessionName() != null) {
                     opt = sessionRepo.findByName(info.getSessionName());
                 }
                 opt.ifPresent(cfg -> {
+                    SessionConfig restoreCfg = cfg.copy();
                     if (info.getFolderName() != null && !info.getFolderName().isBlank()) {
-                        cfg.setFolderName(info.getFolderName());
+                        restoreCfg.setFolderName(info.getFolderName());
                     }
-                    openTerminalTab(cfg);
+                    openTerminalTab(restoreCfg);
                 });
             }
-            log.info("Successfully restored {} active sessions on startup", snapshots.size());
+
+            // 5. 联动刷新主窗口 UI 状态（多项目标签栏、顶部项目下拉框、资源管理器）
+            if (mainWindow != null) {
+                mainWindow.refreshData();
+            }
+
+            log.info("Successfully restored {} active sessions on startup across opened folders", validSnapshots.size());
         } catch (Exception e) {
             log.error("Failed to restore active sessions", e);
         }

@@ -484,14 +484,32 @@ public class SystemInfoPanel extends RoundedCardPanel {
     }
 
     public void onSessionSwitched(SessionSwitchedEvent event) {
-        log.info("SystemInfoPanel.onSessionSwitched received: {}", event.getIp());
-        if (event.getSshService() != null && event.getSshService().getSession() != null && !event.getSshService().getSession().isClosed()) {
-            log.info("SystemInfoPanel starting monitoring for IP: {}", event.getIp());
-            ipLabel.setText(event.getIp() != null ? event.getIp() : " — ");
-            startMonitoring(event.getSshService());
+        if (event == null) {
+            if (currentSshService != null) {
+                log.info("SystemInfoPanel stopping monitoring, conditions not met");
+                stopMonitoring();
+            }
+            ipLabel.setText(" — ");
+            return;
+        }
+        SshService newSsh = event.getSshService();
+        String newIp = event.getIp();
+
+        // 幂等防护：若目标会话与当前监控会话一致且定时任务正常运行，直接返回，绝不重复打印日志或重复重启定时器
+        if (newSsh != null && this.currentSshService == newSsh && monitorFuture != null && !monitorFuture.isCancelled()) {
+            return;
+        }
+
+        if (newSsh != null && newSsh.getSession() != null && !newSsh.getSession().isClosed()) {
+            log.info("SystemInfoPanel.onSessionSwitched received: {}", newIp);
+            log.info("SystemInfoPanel starting monitoring for IP: {}", newIp);
+            ipLabel.setText(newIp != null ? newIp : " — ");
+            startMonitoring(newSsh);
         } else {
-            log.info("SystemInfoPanel stopping monitoring, conditions not met");
-            stopMonitoring();
+            if (currentSshService != null) {
+                log.info("SystemInfoPanel stopping monitoring, conditions not met");
+                stopMonitoring();
+            }
             ipLabel.setText(" — ");
         }
     }

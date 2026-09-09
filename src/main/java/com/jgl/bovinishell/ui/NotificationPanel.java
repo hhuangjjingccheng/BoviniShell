@@ -137,6 +137,11 @@ public class NotificationPanel extends RoundedCardPanel {
             public boolean isOptimizedDrawingEnabled() {
                 return false;
             }
+
+            @Override
+            public void setLayout(java.awt.LayoutManager layout) {
+                super.setLayout(new OverlayScrollPaneLayout());
+            }
         };
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);

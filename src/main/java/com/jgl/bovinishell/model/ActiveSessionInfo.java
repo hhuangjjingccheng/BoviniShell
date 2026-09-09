@@ -9,6 +9,9 @@ public class ActiveSessionInfo {
     private String sessionId;
     private String folderName;
     private String sessionName;
+    private boolean activeFolder = false;
+    private boolean activeTab = false;
+    private int sessionIndex = 1;
 
     public ActiveSessionInfo() {
     }
@@ -17,6 +20,15 @@ public class ActiveSessionInfo {
         this.sessionId = sessionId;
         this.folderName = folderName;
         this.sessionName = sessionName;
+    }
+
+    public ActiveSessionInfo(String sessionId, String folderName, String sessionName, boolean activeFolder, boolean activeTab, int sessionIndex) {
+        this.sessionId = sessionId;
+        this.folderName = folderName;
+        this.sessionName = sessionName;
+        this.activeFolder = activeFolder;
+        this.activeTab = activeTab;
+        this.sessionIndex = sessionIndex;
     }
 
     public String getSessionId() {
@@ -41,5 +53,29 @@ public class ActiveSessionInfo {
 
     public void setSessionName(String sessionName) {
         this.sessionName = sessionName;
+    }
+
+    public boolean isActiveFolder() {
+        return activeFolder;
+    }
+
+    public void setActiveFolder(boolean activeFolder) {
+        this.activeFolder = activeFolder;
+    }
+
+    public boolean isActiveTab() {
+        return activeTab;
+    }
+
+    public void setActiveTab(boolean activeTab) {
+        this.activeTab = activeTab;
+    }
+
+    public int getSessionIndex() {
+        return sessionIndex;
+    }
+
+    public void setSessionIndex(int sessionIndex) {
+        this.sessionIndex = sessionIndex;
     }
 }

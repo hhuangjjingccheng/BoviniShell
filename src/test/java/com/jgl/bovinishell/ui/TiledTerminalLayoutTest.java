@@ -930,4 +930,134 @@ class TiledTerminalLayoutTest {
         // 清理
         tiledPanel.clearCards();
     }
+
+    @Test
+    @DisplayName("测试多项目切换时平铺排版状态按项目隔离保持，切回时绝不被还原为单标签页")
+    void testProjectSwitchingPreservesTiledLayout() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionMgr = controller.getSessionManager();
+
+        String projectTest = "测试";
+        String projectDefault = "default";
+
+        SessionConfig cfg1 = new SessionConfig();
+        cfg1.setHost("192.168.20.230");
+        cfg1.setFolderName(projectTest);
+
+        SessionConfig cfg2 = new SessionConfig();
+        cfg2.setHost("192.168.20.230");
+        cfg2.setFolderName(projectTest);
+
+        SessionConfig cfgDefault = new SessionConfig();
+        cfgDefault.setHost("47.116.42.175");
+        cfgDefault.setFolderName(projectDefault);
+
+        TerminalTab tab1 = new TerminalTab(1, "192.168.20.230", cfg1, new SwingTerminalPanel(cfg1, null));
+        TerminalTab tab2 = new TerminalTab(2, "192.168.20.230", cfg2, new SwingTerminalPanel(cfg2, null));
+        TerminalTab tabDef = new TerminalTab(1, "47.116.42.175", cfgDefault, new SwingTerminalPanel(cfgDefault, null));
+
+        model.addTabToFolder(projectTest, tab1);
+        model.addTabToFolder(projectTest, tab2);
+        model.addTabToFolder(projectDefault, tabDef);
+
+        // 1. 切换到项目「测试」
+        controller.switchFolder(projectTest);
+        sessionMgr.switchFolder(projectTest);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertEquals(2, controller.getTerminalTabbedPane().getTabCount());
+        assertFalse(controller.isTiledMode(), "初始未点击平铺时应为普通标签模式");
+
+        // 2. 在项目「测试」开启平铺模式
+        controller.setTiledMode(true);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(controller.isTiledMode(), "项目「测试」开启平铺后应处于平铺模式");
+        assertEquals(2, controller.getTiledTerminalPanel().getTileCards().size(), "平铺容器应展示 2 张终端卡片");
+
+        // 3. 切换到项目「default」（仅 1 个会话）
+        controller.switchFolder(projectDefault);
+        sessionMgr.switchFolder(projectDefault);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(controller.isTiledMode(), "项目「default」只有 1 个会话，绝不处于平铺模式");
+        assertEquals(1, controller.getTerminalTabbedPane().getTabCount());
+
+        // 4. 核心断言：切回项目「测试」，平铺排版必须被完整保留，绝不得被还原为普通单标签模式！
+        controller.switchFolder(projectTest);
+        sessionMgr.switchFolder(projectTest);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(controller.isTiledMode(), "切回项目「测试」后，必须完美保持平铺排版模式！");
+        assertEquals(2, controller.getTiledTerminalPanel().getTileCards().size(), "切回后平铺容器依然应展示 2 张终端卡片");
+
+        // 5. 测试在平铺项目中关闭 1 个会话后，自动优雅降级为单标签模式
+        sessionMgr.closeTab(tab2);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(controller.isTiledMode(), "会话数不足 2 时应自动降级退出平铺模式");
+        assertEquals(1, controller.getTerminalTabbedPane().getTabCount());
+
+        // 清理释放
+        controller.getTiledTerminalPanel().clearCards();
+    }
+
+    @Test
+    @DisplayName("验证切换平铺排版与多卡片点击激活时事件派发的幂等性与防死循环")
+    void testTiledSessionSwitchIdempotencyAndNoEventLoop() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionMgr = controller.getSessionManager();
+
+        String folder = "loop-test-folder";
+        model.openFolder(folder);
+        model.setCurrentFolder(folder);
+
+        SessionConfig cfg1 = new SessionConfig();
+        cfg1.setHost("192.168.20.230");
+        cfg1.setFolderName(folder);
+
+        SessionConfig cfg2 = new SessionConfig();
+        cfg2.setHost("192.168.20.230");
+        cfg2.setFolderName(folder);
+
+        TerminalTab tab1 = new TerminalTab(1, "192.168.20.230", cfg1, new SwingTerminalPanel(cfg1, null));
+        TerminalTab tab2 = new TerminalTab(2, "192.168.20.230 (2)", cfg2, new SwingTerminalPanel(cfg2, null));
+
+        model.addTabToFolder(folder, tab1);
+        model.addTabToFolder(folder, tab2);
+
+        controller.switchFolder(folder);
+        sessionMgr.switchFolder(folder);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        // 切换到平铺模式
+        controller.setTiledMode(true);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(controller.isTiledMode());
+        assertEquals(2, controller.getTiledTerminalPanel().getTileCards().size());
+
+        TerminalTileCard card1 = controller.getTiledTerminalPanel().getTileCards().get(0);
+        TerminalTileCard card2 = controller.getTiledTerminalPanel().getTileCards().get(1);
+
+        // 验证卡片激活状态
+        assertTrue(card1.isActive() || card2.isActive(), "平铺模式下至少有 1 个卡片处于激活状态");
+
+        // 模拟点击非激活卡片，触发焦点切换
+        TerminalTileCard inactiveCard = card1.isActive() ? card2 : card1;
+        TerminalTileCard previouslyActive = card1.isActive() ? card1 : card2;
+
+        inactiveCard.requestCardFocus();
+        SwingUtilities.invokeAndWait(() -> {});
+
+        assertTrue(inactiveCard.isActive(), "点击卡片后该卡片应变为激活状态");
+        assertFalse(previouslyActive.isActive(), "原激活卡片应变为未激活状态");
+
+        // 模拟重复对已激活卡片调用 requestCardFocus，验证幂等防护（不应产生死循环或重新派发）
+        assertDoesNotThrow(() -> {
+            for (int i = 0; i < 50; i++) {
+                inactiveCard.requestCardFocus();
+            }
+        });
+        assertTrue(inactiveCard.isActive());
+
+        // 清理释放
+        controller.getTiledTerminalPanel().clearCards();
+    }
 }

@@ -119,6 +119,7 @@ public class NotificationPanelTest {
     @Test
     void testOverlayScrollBarLayout() {
         JFrame frame = new JFrame();
+        frame.setUndecorated(true);
         NotificationPanel panel = new NotificationPanel();
         // 添加 10 条通知以撑满高度并触发垂直滚动条
         for (int i = 0; i < 10; i++) {

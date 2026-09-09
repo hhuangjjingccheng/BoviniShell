@@ -71,7 +71,6 @@ public class TerminalAreaController {
     private final TiledTerminalPanel tiledTerminalPanel;
     private final JPanel tiledViewContainer;
     private final RoundedCardPanel tiledBottomBarCard;
-    private boolean tiledMode = false;
     // 搜索覆盖层
     private final JPanel searchOverlay;
     private final JTextField searchField;
@@ -284,7 +283,7 @@ public class TerminalAreaController {
         // 平铺容器交互回调绑定
         tiledTerminalPanel.setCallbacks(
                 tab -> {
-                    if (!tiledMode || tab == null) {
+                    if (!isTiledMode() || tab == null) {
                         return;
                     }
                     int idx = -1;
@@ -820,14 +819,16 @@ public class TerminalAreaController {
 
     // --- 公共方法 ---
     public String getCurrentFolder() {
-        return currentFolder;
+        return model != null ? model.getCurrentFolder() : currentFolder;
     }
 
     public void switchFolder(String folderName) {
-        if (!folderName.equals(this.currentFolder)) {
+        if (!folderName.equals(getCurrentFolder())) {
             this.currentFolder = folderName;
-            model.setCurrentFolder(folderName);
-            model.openFolder(folderName);
+            if (model != null) {
+                model.setCurrentFolder(folderName);
+                model.openFolder(folderName);
+            }
         }
     }
 
@@ -852,7 +853,7 @@ public class TerminalAreaController {
     }
 
     public void showWelcomeView() {
-        if (tiledMode) {
+        if (isTiledMode()) {
             setTiledMode(false);
         }
         CardLayout cl = (CardLayout) centerCardPanel.getLayout();
@@ -860,7 +861,7 @@ public class TerminalAreaController {
     }
 
     public void showTerminalView() {
-        if (tiledMode) {
+        if (isTiledMode()) {
             return;
         }
         CardLayout cl = (CardLayout) centerCardPanel.getLayout();
@@ -873,7 +874,7 @@ public class TerminalAreaController {
 
     // --- 事件处理 ---
     private void onOpenSession(OpenSessionEvent event) {
-        if (!tiledMode) {
+        if (!isTiledMode()) {
             showTerminalView();
         }
         updateConnectionStatus();
@@ -897,14 +898,11 @@ public class TerminalAreaController {
     private void onTabSelectionChanged() {
         int index = terminalTabbedPane.getSelectedIndex();
         if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
-            if (tiledMode) {
+            if (isTiledMode()) {
                 List<TerminalTab> tabs = getCurrentFolderTabs();
                 if (index < tabs.size()) {
                     TerminalTab tab = tabs.get(index);
                     tiledTerminalPanel.selectTab(tab);
-                    if (tab.getTerminalPanel() != null) {
-                        tab.getTerminalPanel().requestFocusInTerminal();
-                    }
                     EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 }
             } else {
@@ -942,25 +940,61 @@ public class TerminalAreaController {
     // --- 多终端平铺排版 (Tiled Arrangement) 控制 ---
 
     public void toggleArrangeMode() {
-        setTiledMode(!tiledMode);
+        setTiledMode(!isTiledMode());
     }
 
     public void setTiledMode(boolean enabled) {
-        List<TerminalTab> tabs = getCurrentFolderTabs();
+        setTiledMode(getCurrentFolder(), enabled);
+    }
+
+    public void setTiledMode(String folderName, boolean enabled) {
+        String targetFolder = folderName != null ? folderName : getCurrentFolder();
+        List<TerminalTab> tabs = model != null
+                ? model.getFolderTabsMap().getOrDefault(targetFolder, Collections.emptyList())
+                : getCurrentFolderTabs();
         if (enabled && tabs.size() < 2) {
             enabled = false;
         }
 
-        this.tiledMode = enabled;
-
-        if (tiledMode) {
-            // 1. 点击后将左右下已打开的卡片关闭
+        if (enabled) {
+            // 点击后将左右下已打开的卡片关闭
             if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
                 mainWindow.getToolWindowManager().hideLeft();
                 mainWindow.getToolWindowManager().hideRight();
                 mainWindow.getToolWindowManager().hideBottom();
             }
+        }
 
+        if (model != null) {
+            model.setFolderTiled(targetFolder, enabled);
+        }
+
+        applyCurrentLayout();
+    }
+
+    /**
+     * 统一幂等装配当前项目的终端区域视图（平铺多独立卡片 vs 单会话普通标签卡片 vs 欢迎页卡片）
+     */
+    public void applyCurrentLayout() {
+        List<TerminalTab> tabs = getCurrentFolderTabs();
+        int count = tabs.size();
+        boolean tiled = isTiledMode();
+        boolean canArrange = count >= 2;
+
+        // 1. 同步顶栏平铺按钮高亮与提示状态
+        if (mainWindow != null && mainWindow.getTopBarPanel() != null) {
+            mainWindow.getTopBarPanel().updateArrangeButton(canArrange, tiled);
+        }
+
+        if (count == 0) {
+            // 0 个会话：释放平铺卡片，全局底栏归位，显示欢迎页
+            tiledTerminalPanel.clearCards();
+            if (terminalBottomBar.getParent() != terminalAreaView) {
+                terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
+            }
+            CardLayout cl = (CardLayout) centerCardPanel.getLayout();
+            cl.show(centerCardPanel, "welcome");
+        } else if (tiled) {
             // 2. 先将 tabbedPane 中的组件替换为占位 JPanel，防止 Swing 级联删除 Tab 标签
             for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
                 terminalTabbedPane.setComponentAt(i, new JPanel());
@@ -974,7 +1008,9 @@ public class TerminalAreaController {
             }
 
             // 3. 将全局底栏挂载到底部独立的悬浮圆角卡片中
-            tiledBottomBarCard.add(terminalBottomBar, BorderLayout.CENTER);
+            if (terminalBottomBar.getParent() != tiledBottomBarCard) {
+                tiledBottomBarCard.add(terminalBottomBar, BorderLayout.CENTER);
+            }
 
             // 4. 组织多终端平铺排版（各个终端均为独立圆角卡片）
             TerminalTab activeTab = getActiveTabFromSelection();
@@ -993,7 +1029,9 @@ public class TerminalAreaController {
             restoreTabbedComponents();
 
             // 将全局底栏移回单会话终端卡片底部
-            terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
+            if (terminalBottomBar.getParent() != terminalAreaView) {
+                terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
+            }
 
             if (activeTab != null) {
                 int targetIdx = -1;
@@ -1008,12 +1046,7 @@ public class TerminalAreaController {
                 }
             }
             CardLayout cl = (CardLayout) centerCardPanel.getLayout();
-            cl.show(centerCardPanel, tabs.isEmpty() ? "welcome" : "terminal");
-        }
-
-        // 6. 同步顶栏平铺按钮高亮状态
-        if (mainWindow != null && mainWindow.getTopBarPanel() != null) {
-            mainWindow.getTopBarPanel().updateArrangeButton(tabs.size() >= 2, tiledMode);
+            cl.show(centerCardPanel, "terminal");
         }
 
         terminalAreaView.revalidate();
@@ -1029,44 +1062,19 @@ public class TerminalAreaController {
         SwingUtilities.invokeLater(() -> {
             List<TerminalTab> tabs = getCurrentFolderTabs();
             int count = tabs.size();
-            boolean canArrange = count >= 2;
-            if (mainWindow != null && mainWindow.getTopBarPanel() != null) {
-                mainWindow.getTopBarPanel().updateArrangeButton(canArrange, tiledMode);
+            if (count < 2 && model != null) {
+                model.setFolderTiled(getCurrentFolder(), false);
             }
-            centerCardPanel.revalidate();
-            centerCardPanel.repaint();
-
-            if (tiledMode) {
-                if (count < 2) {
-                    setTiledMode(false);
-                } else {
-                    for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
-                        terminalTabbedPane.setComponentAt(i, new JPanel());
-                    }
-                    for (TerminalTab tab : tabs) {
-                        if (tab.getTerminalPanel() != null) {
-                            tab.getTerminalPanel().setVisible(true);
-                        }
-                    }
-                    tiledBottomBarCard.add(terminalBottomBar, BorderLayout.CENTER);
-                    tiledTerminalPanel.arrangeTabs(tabs, tiledTerminalPanel.getActiveTab());
-                    CardLayout cl = (CardLayout) centerCardPanel.getLayout();
-                    cl.show(centerCardPanel, "tiled");
-                    tiledViewContainer.revalidate();
-                    tiledViewContainer.repaint();
-                    centerCardPanel.revalidate();
-                    centerCardPanel.repaint();
-                }
-            }
+            applyCurrentLayout();
         });
     }
 
     public boolean isTiledMode() {
-        return tiledMode;
+        return model != null && model.isFolderTiled(getCurrentFolder());
     }
 
     public SwingTerminalPanel getTiledActiveTerminalPanel() {
-        return tiledMode ? tiledTerminalPanel.getActiveTerminalPanel() : null;
+        return isTiledMode() ? tiledTerminalPanel.getActiveTerminalPanel() : null;
     }
 
     public TiledTerminalPanel getTiledTerminalPanel() {
@@ -1447,7 +1455,7 @@ public class TerminalAreaController {
      */
     public void updateConnectionStatus() {
         SwingUtilities.invokeLater(() -> {
-            if (tiledMode) {
+            if (isTiledMode()) {
                 tiledTerminalPanel.updateConnectionStatus();
             }
             SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();

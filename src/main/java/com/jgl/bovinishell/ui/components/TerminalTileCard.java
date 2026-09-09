@@ -215,16 +215,11 @@ public class TerminalTileCard extends RoundedCardPanel {
                             && (comp == this || SwingUtilities.isDescendingFrom(comp, this))) {
                         requestCardFocus();
                     }
-                } else if (event instanceof FocusEvent fe && fe.getID() == FocusEvent.FOCUS_GAINED) {
-                    Component comp = fe.getComponent();
-                    if (comp != null && (comp == this || SwingUtilities.isDescendingFrom(comp, this))) {
-                        requestCardFocus();
-                    }
                 }
             };
             Toolkit.getDefaultToolkit().addAWTEventListener(
                     awtEventListener,
-                    AWTEvent.MOUSE_EVENT_MASK | AWTEvent.FOCUS_EVENT_MASK
+                    AWTEvent.MOUSE_EVENT_MASK
             );
         } catch (Throwable ignored) {
         }
@@ -366,9 +361,9 @@ public class TerminalTileCard extends RoundedCardPanel {
         if (active) {
             return;
         }
+        setActive(true);
         if (onSelectListener != null) {
             onSelectListener.accept(tab);
         }
-        setActive(true);
     }
 }

@@ -62,12 +62,18 @@ public class SftpNotificationSyncTest {
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws Exception {
         if (subscription != null) {
             subscription.unsubscribe();
         }
         receivedNotifications.clear();
         AppContext.shutdown();
+        Thread.sleep(50);
+    }
+
+    @org.junit.jupiter.api.AfterAll
+    static void tearDownAll() throws Exception {
+        Thread.sleep(200);
     }
 
     @Test

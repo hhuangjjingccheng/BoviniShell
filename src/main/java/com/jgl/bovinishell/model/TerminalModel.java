@@ -4,8 +4,10 @@ import com.jgl.bovinishell.config.AppConstants;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 /**
@@ -25,6 +27,10 @@ public class TerminalModel {
      * 显式追踪已经打开的项目（文件夹）
      */
     private final List<String> openedFolders = new ArrayList<>();
+    /**
+     * 记录各项目（文件夹）是否处于多终端平铺排版模式
+     */
+    private final Set<String> tiledFolders = new HashSet<>();
     /**
      * 当前激活的文件夹
      */
@@ -47,6 +53,55 @@ public class TerminalModel {
 
     public void closeFolder(String folderName) {
         openedFolders.remove(folderName);
+        tiledFolders.remove(folderName);
+    }
+
+    public boolean isFolderTiled(String folderName) {
+        if (folderName == null) {
+            return false;
+        }
+        List<TerminalTab> tabs = folderTabsMap.get(folderName);
+        if (tabs == null || tabs.size() < 2) {
+            return false;
+        }
+        return tiledFolders.contains(folderName);
+    }
+
+    public void setFolderTiled(String folderName, boolean tiled) {
+        if (folderName == null) {
+            return;
+        }
+        if (tiled) {
+            List<TerminalTab> tabs = folderTabsMap.get(folderName);
+            if (tabs != null && tabs.size() >= 2) {
+                tiledFolders.add(folderName);
+            }
+        } else {
+            tiledFolders.remove(folderName);
+        }
+    }
+
+    public boolean isCurrentFolderTiled() {
+        return isFolderTiled(currentFolder);
+    }
+
+    public void renameFolder(String oldName, String newName) {
+        if (oldName == null || newName == null || oldName.equals(newName)) {
+            return;
+        }
+        int idx = openedFolders.indexOf(oldName);
+        if (idx >= 0) {
+            openedFolders.set(idx, newName);
+        }
+        if (folderTabsMap.containsKey(oldName)) {
+            folderTabsMap.put(newName, folderTabsMap.remove(oldName));
+        }
+        if (tiledFolders.remove(oldName)) {
+            tiledFolders.add(newName);
+        }
+        if (oldName.equals(currentFolder)) {
+            currentFolder = newName;
+        }
     }
 
     public boolean isSwitchingFolder() {
@@ -81,6 +136,9 @@ public class TerminalModel {
         List<TerminalTab> tabs = folderTabsMap.get(folderName);
         if (tabs != null) {
             tabs.remove(tab);
+            if (tabs.size() < 2) {
+                tiledFolders.remove(folderName);
+            }
             if (tabs.isEmpty()) {
                 folderTabsMap.remove(folderName);
             }
@@ -129,5 +187,6 @@ public class TerminalModel {
     public void clearAll() {
         folderTabsMap.clear();
         sessionCounts.clear();
+        tiledFolders.clear();
     }
 }
