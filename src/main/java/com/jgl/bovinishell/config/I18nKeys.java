@@ -333,4 +333,90 @@ public interface I18nKeys {
     String TOPBAR_TITLE_NEW_CATEGORY = "topbar.title_new_category";
     String WINDOW_EXIT_CONFIRM_MSG = "window.exit.confirm.msg";
     String WINDOW_EXIT_CONFIRM_TITLE = "window.exit.confirm.title";
+
+    // 设置中心树节点扩展
+    String SETTINGS_TREE_KEYMAP = "settings.tree.keymap";
+    String SETTINGS_TREE_IMPORT_EXPORT = "settings.tree.import_export";
+
+    // 快捷键中心 (Keymap)
+    String KEYMAP_SEARCH_HINT = "keymap.search.hint";
+    String KEYMAP_MATCH_COUNT = "keymap.match.count";
+    String KEYMAP_COL_ACTION = "keymap.col.action";
+    String KEYMAP_COL_SHORTCUT = "keymap.col.shortcut";
+    String KEYMAP_CAT_MAIN_WINDOW = "keymap.cat.main_window";
+    String KEYMAP_CAT_TERMINAL = "keymap.cat.terminal";
+    String KEYMAP_CAT_SCRIPT_EDITOR = "keymap.cat.script_editor";
+    String KEYMAP_CAT_QUICK_COMMAND = "keymap.cat.quick_command";
+    String KEYMAP_CAT_TRANSFER_DIALOG = "keymap.cat.transfer_dialog";
+
+    String KEYMAP_ACTION_NEW_SESSION = "keymap.action.new_session";
+    String KEYMAP_ACTION_CLOSE_TAB = "keymap.action.close_tab";
+    String KEYMAP_ACTION_NEXT_TAB = "keymap.action.next_tab";
+    String KEYMAP_ACTION_PREV_TAB = "keymap.action.prev_tab";
+    String KEYMAP_ACTION_SETTINGS = "keymap.action.settings";
+    String KEYMAP_ACTION_EXIT_APP = "keymap.action.exit_app";
+    String KEYMAP_ACTION_SEARCH_TERM = "keymap.action.search_term";
+    String KEYMAP_ACTION_CLOSE_SEARCH = "keymap.action.close_search";
+    String KEYMAP_ACTION_FIND_NEXT = "keymap.action.find_next";
+    String KEYMAP_ACTION_FIND_PREV = "keymap.action.find_prev";
+    String KEYMAP_ACTION_TERM_COPY = "keymap.action.term_copy";
+    String KEYMAP_ACTION_TERM_PASTE = "keymap.action.term_paste";
+    String KEYMAP_ACTION_FONT_ZOOM_IN = "keymap.action.font_zoom_in";
+    String KEYMAP_ACTION_FONT_ZOOM_OUT = "keymap.action.font_zoom_out";
+    String KEYMAP_ACTION_FONT_RESET = "keymap.action.font_reset";
+    String KEYMAP_ACTION_TERM_CLEAR = "keymap.action.term_clear";
+    String KEYMAP_ACTION_TERM_SIGINT = "keymap.action.term_sigint";
+    String KEYMAP_ACTION_SEND_COMMAND = "keymap.action.send_command";
+    String KEYMAP_ACTION_SAVE_SCRIPT = "keymap.action.save_script";
+    String KEYMAP_ACTION_FORMAT_SCRIPT = "keymap.action.format_script";
+    String KEYMAP_ACTION_EXECUTE_CMD = "keymap.action.execute_cmd";
+    String KEYMAP_ACTION_HISTORY_PREV = "keymap.action.history_prev";
+    String KEYMAP_ACTION_HISTORY_NEXT = "keymap.action.history_next";
+    String KEYMAP_ACTION_CANCEL_ESC = "keymap.action.cancel_esc";
+    String KEYMAP_ACTION_SFTP_REFRESH = "keymap.action.sftp_refresh";
+    String KEYMAP_ACTION_DIALOG_CLOSE = "keymap.action.dialog_close";
+
+    // 导入与导出 (Import & Export)
+    String IMPORT_EXPORT_SECTION_EXPORT = "import_export.section.export";
+    String IMPORT_EXPORT_DESC_EXPORT = "import_export.desc.export";
+    String IMPORT_EXPORT_SECTION_IMPORT = "import_export.section.import";
+    String IMPORT_EXPORT_DESC_IMPORT = "import_export.desc.import";
+
+    String IMPORT_EXPORT_TYPE_COMMANDS = "import_export.type.commands";
+    String IMPORT_EXPORT_TYPE_HISTORY = "import_export.type.history";
+    String IMPORT_EXPORT_TYPE_KEYS = "import_export.type.keys";
+    String IMPORT_EXPORT_TYPE_PROJECTS = "import_export.type.projects";
+    String IMPORT_EXPORT_TYPE_SESSIONS = "import_export.type.sessions";
+    String IMPORT_EXPORT_TYPE_COMMANDS_DESC = "import_export.type.commands.desc";
+    String IMPORT_EXPORT_TYPE_HISTORY_DESC = "import_export.type.history.desc";
+    String IMPORT_EXPORT_TYPE_KEYS_DESC = "import_export.type.keys.desc";
+    String IMPORT_EXPORT_TYPE_PROJECTS_DESC = "import_export.type.projects.desc";
+    String IMPORT_EXPORT_TYPE_SESSIONS_DESC = "import_export.type.sessions.desc";
+
+    String IMPORT_EXPORT_BTN_EXPORT_ALL_ZIP = "import_export.btn.export_all_zip";
+    String IMPORT_EXPORT_BTN_EXPORT_SELECTED_ZIP = "import_export.btn.export_selected_zip";
+    String IMPORT_EXPORT_BTN_EXPORT_JSON = "import_export.btn.export_json";
+    String IMPORT_EXPORT_BTN_IMPORT_ZIP = "import_export.btn.import_zip";
+    String IMPORT_EXPORT_BTN_IMPORT_JSON = "import_export.btn.import_json";
+    String IMPORT_EXPORT_BTN_SELECT_ALL = "import_export.btn.select_all";
+    String IMPORT_EXPORT_BTN_DESELECT_ALL = "import_export.btn.deselect_all";
+
+    String IMPORT_EXPORT_MODE_LABEL = "import_export.mode.label";
+    String IMPORT_EXPORT_MODE_OVERWRITE = "import_export.mode.overwrite";
+    String IMPORT_EXPORT_MODE_OVERWRITE_DESC = "import_export.mode.overwrite_desc";
+    String IMPORT_EXPORT_MODE_MERGE = "import_export.mode.merge";
+    String IMPORT_EXPORT_MODE_MERGE_DESC = "import_export.mode.merge_desc";
+
+    String IMPORT_EXPORT_CHOOSER_EXPORT_ZIP = "import_export.chooser.export_zip";
+    String IMPORT_EXPORT_CHOOSER_EXPORT_JSON = "import_export.chooser.export_json";
+    String IMPORT_EXPORT_CHOOSER_IMPORT_ZIP = "import_export.chooser.import_zip";
+    String IMPORT_EXPORT_CHOOSER_IMPORT_JSON = "import_export.chooser.import_json";
+    String IMPORT_EXPORT_CONFIRM_TITLE = "import_export.confirm.title";
+    String IMPORT_EXPORT_CONFIRM_MSG = "import_export.confirm.msg";
+    String IMPORT_EXPORT_SUCCESS_EXPORT = "import_export.success.export";
+    String IMPORT_EXPORT_SUCCESS_IMPORT = "import_export.success.import";
+    String IMPORT_EXPORT_ERR_NO_SELECTION = "import_export.err.no_selection";
+    String IMPORT_EXPORT_ERR_INVALID_FILE = "import_export.err.invalid_file";
+    String IMPORT_EXPORT_ERR_UNKNOWN_TYPE = "import_export.err.unknown_type";
+    String IMPORT_EXPORT_SUMMARY = "import_export.summary";
 }

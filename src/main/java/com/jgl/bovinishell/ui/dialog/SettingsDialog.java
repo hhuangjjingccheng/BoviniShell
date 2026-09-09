@@ -18,10 +18,23 @@ import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.service.ConfigImportExportService;
+import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
+import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableCellRenderer;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import javax.swing.border.EmptyBorder;
 import java.awt.event.MouseAdapter;
@@ -69,10 +82,12 @@ public class SettingsDialog extends JDialog {
     // 卡片面板键名
     private static final String CARD_APPEARANCE = "card_appearance";
     private static final String CARD_SYSTEM = "card_system";
+    private static final String CARD_KEYMAP = "card_keymap";
     private static final String CARD_TERMINAL_DISPLAY = "card_terminal_display";
     private static final String CARD_TERMINAL_CONN = "card_terminal_conn";
     private static final String CARD_JAVA_ENV = "card_java_env";
     private static final String CARD_SCRIPT_EDITOR = "card_script_editor";
+    private static final String CARD_IMPORT_EXPORT = "card_import_export";
     private static final String CARD_ABOUT = "card_about";
 
     // 顶部标题栏
@@ -408,10 +423,12 @@ public class SettingsDialog extends JDialog {
         // 构造各个分类的独立设置子面板
         cardsPanel.add(createScrollablePanel(createAppearancePanel()), CARD_APPEARANCE);
         cardsPanel.add(createScrollablePanel(createSystemSettingsPanel()), CARD_SYSTEM);
+        cardsPanel.add(createKeymapPanel(), CARD_KEYMAP);
         cardsPanel.add(createScrollablePanel(createTerminalDisplayPanel()), CARD_TERMINAL_DISPLAY);
         cardsPanel.add(createScrollablePanel(createTerminalConnectionPanel()), CARD_TERMINAL_CONN);
         cardsPanel.add(createScrollablePanel(createJavaRuntimePanel()), CARD_JAVA_ENV);
         cardsPanel.add(createScrollablePanel(createScriptEditorPanel()), CARD_SCRIPT_EDITOR);
+        cardsPanel.add(createScrollablePanel(createImportExportPanel()), CARD_IMPORT_EXPORT);
         cardsPanel.add(createScrollablePanel(createAboutPanel()), CARD_ABOUT);
 
         rightContentPanel.add(cardsPanel, BorderLayout.CENTER);
@@ -471,7 +488,12 @@ public class SettingsDialog extends JDialog {
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEM), I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), CARD_SYSTEM, "startup exit confirm restore session")));
         root.add(appearanceCategory);
 
-        // 2. 终端与连接
+        // 2. 快捷键（一级顶级分类，与外观与行为同级）
+        DefaultMutableTreeNode keymapCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_KEYMAP), null, CARD_KEYMAP, "keymap shortcut key hotkey hotkeys shortcut shortcuts binding command"));
+        root.add(keymapCategory);
+
+        // 3. 终端与连接
         DefaultMutableTreeNode terminalCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), null, CARD_TERMINAL_DISPLAY, "terminal font cursor ssh port timeout"));
         terminalCategory.add(new DefaultMutableTreeNode(
@@ -480,21 +502,26 @@ public class SettingsDialog extends JDialog {
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_CONNECTION), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_CONN, "port timeout keepalive")));
         root.add(terminalCategory);
 
-        // 3. Java 运行环境
+        // 4. Java 运行环境
         DefaultMutableTreeNode envCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_RUNTIME_ENV), null, CARD_JAVA_ENV, "java jvm jre jdk java_home runtime"));
         envCategory.add(new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_JAVA_ENV), I18nUtils.getString(I18nKeys.SETTINGS_TREE_RUNTIME_ENV), CARD_JAVA_ENV, "java_home jdk jre version detect")));
         root.add(envCategory);
 
-        // 4. 编辑器与脚本
+        // 5. 编辑器与脚本
         DefaultMutableTreeNode editorCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut format shfmt"));
         editorCategory.add(new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SCRIPT_OPTIONS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), CARD_SCRIPT_EDITOR, "script send cr clear format shfmt")));
         root.add(editorCategory);
 
-        // 5. 关于
+        // 6. 导入导出（一级顶级分类，与外观与行为同级）
+        DefaultMutableTreeNode importExportCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_IMPORT_EXPORT), null, CARD_IMPORT_EXPORT, "import export backup restore json zip configuration migration transfer"));
+        root.add(importExportCategory);
+
+        // 7. 关于（一级顶级分类）
         DefaultMutableTreeNode aboutCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT), null, CARD_ABOUT, "about version copyright author"));
         root.add(aboutCategory);
@@ -1133,6 +1160,648 @@ public class SettingsDialog extends JDialog {
         return createFormWrapper(form);
     }
 
+    /**
+     * 快捷键中心面板 (KeymapPanel) - 参考 IntelliJ IDEA Keymap 架构与排版
+     */
+    private JPanel createKeymapPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setOpaque(false);
+        panel.setBorder(new EmptyBorder(6, 4, 10, 4));
+
+        // 1. 顶部检索与统计栏
+        JPanel topBar = new JPanel(new BorderLayout(12, 0));
+        topBar.setOpaque(false);
+
+        JTextField keymapSearch = new JTextField();
+        keymapSearch.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.KEYMAP_SEARCH_HINT));
+        keymapSearch.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        keymapSearch.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
+        keymapSearch.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+
+        JLabel countLabel = new JLabel();
+        countLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        countLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+
+        topBar.add(keymapSearch, BorderLayout.CENTER);
+        topBar.add(countLabel, BorderLayout.EAST);
+        panel.add(topBar, BorderLayout.NORTH);
+
+        // 2. 快捷键清单与过滤
+        List<KeymapEntry> allEntries = buildAllKeymapEntries();
+        List<KeymapEntry> filtered = new ArrayList<>(allEntries);
+
+        // 3. 表格模型与渲染
+        KeymapTableModel tableModel = new KeymapTableModel(filtered);
+        JTable table = new JTable(tableModel);
+        table.setRowHeight(36);
+        table.setShowGrid(false);
+        table.setIntercellSpacing(new Dimension(0, 0));
+        table.setOpaque(false);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.putClientProperty(FlatClientProperties.STYLE, "selectionArc: 6;");
+
+        table.getColumnModel().getColumn(0).setHeaderValue(I18nUtils.getString(I18nKeys.KEYMAP_COL_ACTION));
+        table.getColumnModel().getColumn(1).setHeaderValue(I18nUtils.getString(I18nKeys.KEYMAP_COL_SHORTCUT));
+        table.getColumnModel().getColumn(0).setPreferredWidth(330);
+        table.getColumnModel().getColumn(1).setPreferredWidth(210);
+
+        table.getColumnModel().getColumn(0).setCellRenderer(new KeymapActionRenderer());
+        table.getColumnModel().getColumn(1).setCellRenderer(new KeymapBadgeRenderer());
+
+        countLabel.setText(I18nUtils.getMessage(I18nKeys.KEYMAP_MATCH_COUNT, filtered.size()));
+
+        // 搜索框过滤事件
+        keymapSearch.getDocument().addDocumentListener(new DocumentListener() {
+            private void updateFilter() {
+                String q = keymapSearch.getText().trim();
+                filtered.clear();
+                for (KeymapEntry entry : allEntries) {
+                    if (entry.matches(q)) {
+                        filtered.add(entry);
+                    }
+                }
+                tableModel.fireTableDataChanged();
+                countLabel.setText(I18nUtils.getMessage(I18nKeys.KEYMAP_MATCH_COUNT, filtered.size()));
+            }
+
+            @Override public void insertUpdate(DocumentEvent e) { updateFilter(); }
+            @Override public void removeUpdate(DocumentEvent e) { updateFilter(); }
+            @Override public void changedUpdate(DocumentEvent e) { updateFilter(); }
+        });
+
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                new EmptyBorder(1, 1, 1, 1)
+        ));
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        ScrollBarUtils.applyIdeaScrollBar(scroll);
+
+        panel.add(scroll, BorderLayout.CENTER);
+        return panel;
+    }
+
+    /**
+     * 导入导出设置面板 (ImportExportPanel)
+     */
+    private JPanel createImportExportPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+
+        ConfigImportExportService service = AppContext.getService(ConfigImportExportService.class);
+
+        // 1. 分区：配置导出与备份
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_EXPORT)), gbc);
+
+        gbc.gridy = 1;
+        gbc.insets = new Insets(0, 0, 8, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_DESC_EXPORT)), gbc);
+
+        // 5 个配置项复选框列表卡片
+        JPanel exportCard = new JPanel(new GridBagLayout());
+        exportCard.setOpaque(false);
+        exportCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                new EmptyBorder(8, 12, 8, 12)
+        ));
+
+        ConfigFileType[] allTypes = ConfigFileType.values();
+        Map<ConfigFileType, JCheckBox> checkBoxes = new java.util.EnumMap<>(ConfigFileType.class);
+
+        int row = 0;
+        for (ConfigFileType type : allTypes) {
+            GridBagConstraints rGbc = new GridBagConstraints();
+            rGbc.gridx = 0;
+            rGbc.gridy = row;
+            rGbc.anchor = GridBagConstraints.WEST;
+            rGbc.insets = new Insets(4, 0, 4, 8);
+
+            JCheckBox cb = new JCheckBox(I18nUtils.getString(type.getNameKey()), true);
+            cb.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+            cb.setOpaque(false);
+            cb.putClientProperty("configFileType", type);
+            checkBoxes.put(type, cb);
+            exportCard.add(cb, rGbc);
+
+            rGbc.gridx = 1;
+            rGbc.weightx = 1.0;
+            rGbc.fill = GridBagConstraints.HORIZONTAL;
+            JLabel desc = new JLabel(I18nUtils.getString(type.getDescKey()));
+            desc.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+            desc.setForeground(UIManager.getColor("Label.disabledForeground"));
+            exportCard.add(desc, rGbc);
+
+            rGbc.gridx = 2;
+            rGbc.weightx = 0;
+            rGbc.fill = GridBagConstraints.NONE;
+            rGbc.anchor = GridBagConstraints.EAST;
+            JButton exportSingleBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_EXPORT_JSON));
+            exportSingleBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+            exportSingleBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
+            exportSingleBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+            exportSingleBtn.setFocusable(false);
+            exportSingleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+            exportSingleBtn.addActionListener(e -> {
+                JFileChooser chooser = new JFileChooser();
+                chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_JSON));
+                chooser.setSelectedFile(new File(type.getFileName()));
+                chooser.setFileFilter(new FileNameExtensionFilter("JSON (*.json)", "json"));
+                if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+                    File selected = chooser.getSelectedFile();
+                    if (!selected.getName().toLowerCase().endsWith(".json")) {
+                        selected = new File(selected.getAbsolutePath() + ".json");
+                    }
+                    ConfigImportExportService.ExportResult res = service.exportSingle(type, selected);
+                    if (res.isSuccess()) {
+                        ToastUtils.showSuccess(this, I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUCCESS_EXPORT, selected.getName()));
+                    } else {
+                        ToastUtils.showError(this, res.getErrorMessage());
+                    }
+                }
+            });
+            exportCard.add(exportSingleBtn, rGbc);
+            row++;
+        }
+
+        gbc.gridy = 2;
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(exportCard, gbc);
+
+        // 导出操作按钮区（全选、全不选、导出全部 ZIP、导出所选 ZIP）
+        gbc.gridy = 3;
+        gbc.insets = new Insets(2, 0, 14, 12);
+        JPanel exportActionBox = new JPanel(new BorderLayout());
+        exportActionBox.setOpaque(false);
+
+        JPanel selectToggleBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        selectToggleBox.setOpaque(false);
+        JButton selectAllBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_SELECT_ALL));
+        selectAllBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        selectAllBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        selectAllBtn.setFocusable(false);
+        selectAllBtn.addActionListener(e -> checkBoxes.values().forEach(c -> c.setSelected(true)));
+
+        JButton deselectAllBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_DESELECT_ALL));
+        deselectAllBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        deselectAllBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        deselectAllBtn.setFocusable(false);
+        deselectAllBtn.addActionListener(e -> checkBoxes.values().forEach(c -> c.setSelected(false)));
+
+        selectToggleBox.add(selectAllBtn);
+        selectToggleBox.add(deselectAllBtn);
+        exportActionBox.add(selectToggleBox, BorderLayout.WEST);
+
+        JPanel zipButtonsBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        zipButtonsBox.setOpaque(false);
+
+        JButton exportSelectedZipBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_EXPORT_SELECTED_ZIP));
+        exportSelectedZipBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        exportSelectedZipBtn.setFocusable(false);
+        exportSelectedZipBtn.addActionListener(e -> {
+            Set<ConfigFileType> selected = EnumSet.noneOf(ConfigFileType.class);
+            for (Map.Entry<ConfigFileType, JCheckBox> entry : checkBoxes.entrySet()) {
+                if (entry.getValue().isSelected()) selected.add(entry.getKey());
+            }
+            if (selected.isEmpty()) {
+                ToastUtils.showWarning(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_ERR_NO_SELECTION));
+                return;
+            }
+            doExportZip(service, selected);
+        });
+
+        JButton exportAllZipBtn = new JButton("📦 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_EXPORT_ALL_ZIP));
+        exportAllZipBtn.putClientProperty("JButton.buttonType", "default");
+        exportAllZipBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        exportAllZipBtn.setFocusable(false);
+        exportAllZipBtn.addActionListener(e -> doExportZip(service, EnumSet.allOf(ConfigFileType.class)));
+
+        zipButtonsBox.add(exportSelectedZipBtn);
+        zipButtonsBox.add(exportAllZipBtn);
+        exportActionBox.add(zipButtonsBox, BorderLayout.EAST);
+        form.add(exportActionBox, gbc);
+
+        // 2. 分区：配置导入与恢复
+        gbc.gridy = 4;
+        gbc.insets = new Insets(10, 0, 4, 12);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_IMPORT)), gbc);
+
+        gbc.gridy = 5;
+        gbc.insets = new Insets(0, 0, 8, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_DESC_IMPORT)), gbc);
+
+        // 导入策略选择
+        gbc.gridy = 6;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        JPanel strategyPanel = new JPanel(new GridLayout(2, 1, 0, 4));
+        strategyPanel.setOpaque(false);
+
+        JRadioButton overwriteRadio = new JRadioButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE), true);
+        overwriteRadio.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        overwriteRadio.setOpaque(false);
+
+        JRadioButton mergeRadio = new JRadioButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE), false);
+        mergeRadio.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        mergeRadio.setOpaque(false);
+
+        ButtonGroup strategyGroup = new ButtonGroup();
+        strategyGroup.add(overwriteRadio);
+        strategyGroup.add(mergeRadio);
+
+        JPanel overwriteRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        overwriteRow.setOpaque(false);
+        overwriteRow.add(overwriteRadio);
+        overwriteRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE_DESC)));
+
+        JPanel mergeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        mergeRow.setOpaque(false);
+        mergeRow.add(mergeRadio);
+        mergeRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE_DESC)));
+
+        strategyPanel.add(overwriteRow);
+        strategyPanel.add(mergeRow);
+        form.add(strategyPanel, gbc);
+
+        // 导入按钮区
+        gbc.gridy = 7;
+        gbc.insets = new Insets(12, 0, 8, 12);
+        JPanel importButtonsBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        importButtonsBox.setOpaque(false);
+
+        JButton importZipBtn = new JButton("📦 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_IMPORT_ZIP));
+        importZipBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        importZipBtn.setPreferredSize(new Dimension(180, 32));
+        importZipBtn.setFocusable(false);
+        importZipBtn.addActionListener(e -> {
+            ImportStrategy strategy = overwriteRadio.isSelected() ? ImportStrategy.OVERWRITE : ImportStrategy.MERGE;
+            doImportZip(service, strategy);
+        });
+
+        JButton importJsonBtn = new JButton("📄 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_IMPORT_JSON));
+        importJsonBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        importJsonBtn.setPreferredSize(new Dimension(180, 32));
+        importJsonBtn.setFocusable(false);
+        importJsonBtn.addActionListener(e -> {
+            ImportStrategy strategy = overwriteRadio.isSelected() ? ImportStrategy.OVERWRITE : ImportStrategy.MERGE;
+            doImportJson(service, strategy);
+        });
+
+        importButtonsBox.add(importZipBtn);
+        importButtonsBox.add(importJsonBtn);
+        form.add(importButtonsBox, gbc);
+
+        return createFormWrapper(form);
+    }
+
+    private void doExportZip(ConfigImportExportService service, Set<ConfigFileType> types) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_ZIP));
+        String defaultName = "BoviniShell_Backup_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".zip";
+        chooser.setSelectedFile(new File(defaultName));
+        chooser.setFileFilter(new FileNameExtensionFilter("ZIP Archive (*.zip)", "zip"));
+
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File selected = chooser.getSelectedFile();
+            if (!selected.getName().toLowerCase().endsWith(".zip")) {
+                selected = new File(selected.getAbsolutePath() + ".zip");
+            }
+            ConfigImportExportService.ExportResult result = service.exportToZip(selected, types);
+            if (result.isSuccess()) {
+                ToastUtils.showSuccess(this, I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUCCESS_EXPORT, selected.getName()));
+            } else {
+                ToastUtils.showError(this, result.getErrorMessage());
+            }
+        }
+    }
+
+    private void doImportZip(ConfigImportExportService service, ImportStrategy strategy) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_ZIP));
+        chooser.setFileFilter(new FileNameExtensionFilter("ZIP Archive (*.zip)", "zip"));
+
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File selected = chooser.getSelectedFile();
+            Map<ConfigFileType, Integer> inspected = service.inspectZip(selected);
+            if (inspected.isEmpty()) {
+                ToastUtils.showError(this, I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_ERR_INVALID_FILE, selected.getName()));
+                return;
+            }
+
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<ConfigFileType, Integer> entry : inspected.entrySet()) {
+                sb.append("• ").append(I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUMMARY,
+                        I18nUtils.getString(entry.getKey().getNameKey()), entry.getValue())).append("\n");
+            }
+
+            String strategyText = strategy == ImportStrategy.OVERWRITE
+                    ? I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE)
+                    : I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE);
+
+            String confirmMsg = I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_CONFIRM_MSG, sb.toString(), strategyText);
+            int opt = JOptionPane.showConfirmDialog(this, confirmMsg,
+                    I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CONFIRM_TITLE), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (opt == JOptionPane.YES_OPTION) {
+                ConfigImportExportService.ImportResult result = service.importFromZip(selected, strategy);
+                if (result.isSuccess()) {
+                    ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SUCCESS_IMPORT));
+                } else {
+                    ToastUtils.showError(this, result.getErrorMessage());
+                }
+            }
+        }
+    }
+
+    private void doImportJson(ConfigImportExportService service, ImportStrategy strategy) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_JSON));
+        chooser.setFileFilter(new FileNameExtensionFilter("JSON (*.json)", "json"));
+
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File selected = chooser.getSelectedFile();
+            ConfigFileType detected = service.detectConfigFileType(selected);
+            if (detected == null) {
+                ToastUtils.showError(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_ERR_UNKNOWN_TYPE));
+                return;
+            }
+
+            int count = service.inspectSingleJson(detected, selected);
+            String summary = "• " + I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUMMARY,
+                    I18nUtils.getString(detected.getNameKey()), count);
+            String strategyText = strategy == ImportStrategy.OVERWRITE
+                    ? I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE)
+                    : I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE);
+
+            String confirmMsg = I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_CONFIRM_MSG, summary, strategyText);
+            int opt = JOptionPane.showConfirmDialog(this, confirmMsg,
+                    I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CONFIRM_TITLE), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (opt == JOptionPane.YES_OPTION) {
+                ConfigImportExportService.ImportResult result = service.importSingle(detected, selected, strategy);
+                if (result.isSuccess()) {
+                    ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SUCCESS_IMPORT));
+                } else {
+                    ToastUtils.showError(this, result.getErrorMessage());
+                }
+            }
+        }
+    }
+
+    // ================== 快捷键数据模型与定制单元格渲染器 ==================
+
+    public static class KeymapEntry {
+        private final String categoryKey;
+        private final String actionKey;
+        private final String macShortcut;
+        private final String winShortcut;
+        private final String keywords;
+
+        public KeymapEntry(String categoryKey, String actionKey, String macShortcut, String winShortcut, String keywords) {
+            this.categoryKey = categoryKey;
+            this.actionKey = actionKey;
+            this.macShortcut = macShortcut;
+            this.winShortcut = winShortcut;
+            this.keywords = keywords != null ? keywords.toLowerCase() : "";
+        }
+
+        public String getCategory() {
+            return I18nUtils.getString(categoryKey);
+        }
+
+        public String getAction() {
+            return I18nUtils.getString(actionKey);
+        }
+
+        public String getShortcut() {
+            return MacWindowUtils.isMac() ? macShortcut : winShortcut;
+        }
+
+        public boolean matches(String query) {
+            if (query == null || query.isBlank()) return true;
+            String q = query.toLowerCase().trim();
+            return getCategory().toLowerCase().contains(q)
+                    || getAction().toLowerCase().contains(q)
+                    || getShortcut().toLowerCase().contains(q)
+                    || keywords.contains(q);
+        }
+    }
+
+    private static List<KeymapEntry> buildAllKeymapEntries() {
+        List<KeymapEntry> list = new ArrayList<>();
+        // 1. 主菜单与窗口
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_NEW_SESSION, "⌘ N", "Ctrl + N", "new session connect ssh"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_CLOSE_TAB, "⌘ W", "Ctrl + W", "close tab terminal session"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_NEXT_TAB, "Ctrl + Tab / ⌘ ]", "Ctrl + Tab", "next switch tab forward"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_PREV_TAB, "Ctrl + Shift + Tab / ⌘ [", "Ctrl + Shift + Tab", "previous switch tab backward"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_SETTINGS, "⌘ ,", "Ctrl + Alt + S", "settings preference config"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_EXIT_APP, "⌘ Q", "Alt + F4", "quit exit app window"));
+
+        // 2. 终端交互与查找
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_SEARCH_TERM, "⌘ F", "Ctrl + F", "search find terminal grep"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_CLOSE_SEARCH, "Esc", "Esc", "close escape cancel overlay"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FIND_NEXT, "Enter / ↓", "Enter / ↓", "next match search down"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FIND_PREV, "Shift + Enter / ↑", "Shift + Enter / ↑", "previous match search up"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_COPY, "⌘ C", "Ctrl + Shift + C", "copy clipboard selection"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_PASTE, "⌘ V", "Ctrl + Shift + V", "paste insert terminal"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_ZOOM_IN, "⌘ + / ⌘ =", "Ctrl + + / Ctrl + =", "font size larger zoom in"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_ZOOM_OUT, "⌘ -", "Ctrl + -", "font size smaller zoom out"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_RESET, "⌘ 0", "Ctrl + 0", "font size reset default"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_CLEAR, "Ctrl + L", "Ctrl + L", "clear screen terminal cls"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_SIGINT, "Ctrl + C", "Ctrl + C", "interrupt stop process cancel sigint"));
+
+        // 3. 脚本与命令编辑器
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_SEND_COMMAND, "⌘ Enter", "Ctrl + Enter", "send execute run command editor"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_SAVE_SCRIPT, "⌘ S", "Ctrl + S", "save script command file"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_FORMAT_SCRIPT, "⌥ ⌘ L", "Ctrl + Alt + L", "format code shfmt beautify"));
+
+        // 4. 底部快速命令栏
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_EXECUTE_CMD, "Enter", "Enter", "execute send quick run"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_HISTORY_PREV, "↑", "↑", "history previous up arrow"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_HISTORY_NEXT, "↓", "↓", "history next down arrow"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_CANCEL_ESC, "Esc", "Esc", "cancel close defocus esc"));
+
+        // 5. 文件传输与弹窗
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_SFTP_REFRESH, "F5 / ⌘ R", "F5 / Ctrl + R", "sftp refresh reload remote files"));
+        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_DIALOG_CLOSE, "Esc", "Esc", "dialog popup close cancel esc"));
+
+        return list;
+    }
+
+    private static class KeymapTableModel extends AbstractTableModel {
+        private final List<KeymapEntry> entries;
+
+        public KeymapTableModel(List<KeymapEntry> entries) {
+            this.entries = entries;
+        }
+
+        @Override
+        public int getRowCount() {
+            return entries.size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return 2;
+        }
+
+        @Override
+        public Object getValueAt(int rowIndex, int columnIndex) {
+            return entries.get(rowIndex);
+        }
+    }
+
+    private static class KeymapActionRenderer extends DefaultTableCellRenderer {
+        private final JPanel panel = new JPanel(new BorderLayout(8, 0));
+        private final JLabel nameLabel = new JLabel();
+        private final JLabel catLabel = new JLabel();
+
+        public KeymapActionRenderer() {
+            panel.setOpaque(true);
+            panel.setBorder(new EmptyBorder(4, 10, 4, 10));
+            nameLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+            catLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+            catLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+            panel.add(nameLabel, BorderLayout.WEST);
+            panel.add(catLabel, BorderLayout.EAST);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            if (value instanceof KeymapEntry entry) {
+                nameLabel.setText(entry.getAction());
+                catLabel.setText(entry.getCategory());
+                if (isSelected) {
+                    panel.setBackground(table.getSelectionBackground());
+                    nameLabel.setForeground(table.getSelectionForeground());
+                    catLabel.setForeground(table.getSelectionForeground());
+                } else {
+                    panel.setBackground(row % 2 == 0 ? new Color(0, 0, 0, 0) : (ThemeUtils.isDark() ? new Color(0x28, 0x2A, 0x2D, 120) : new Color(0xF4, 0xF5, 0xF7, 180)));
+                    nameLabel.setForeground(table.getForeground());
+                    catLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+            }
+            return panel;
+        }
+    }
+
+    private static class KeymapBadgeRenderer extends DefaultTableCellRenderer {
+        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 6));
+
+        public KeymapBadgeRenderer() {
+            panel.setOpaque(true);
+            panel.setBorder(new EmptyBorder(0, 4, 0, 10));
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            panel.removeAll();
+            if (isSelected) {
+                panel.setBackground(table.getSelectionBackground());
+            } else {
+                panel.setBackground(row % 2 == 0 ? new Color(0, 0, 0, 0) : (ThemeUtils.isDark() ? new Color(0x28, 0x2A, 0x2D, 120) : new Color(0xF4, 0xF5, 0xF7, 180)));
+            }
+            if (value instanceof KeymapEntry entry) {
+                String shortcut = entry.getShortcut();
+                renderShortcutBadges(panel, shortcut, isSelected);
+            }
+            return panel;
+        }
+
+        private void renderShortcutBadges(JPanel target, String shortcut, boolean isSelected) {
+            if (shortcut == null || shortcut.isBlank()) return;
+            String[] tokens = shortcut.split(" ");
+            for (String token : tokens) {
+                if (token.isBlank()) continue;
+                if ("+".equals(token) || "/".equals(token)) {
+                    JLabel sep = new JLabel(token);
+                    sep.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+                    sep.setForeground(isSelected ? Color.WHITE : UIManager.getColor("Label.disabledForeground"));
+                    target.add(sep);
+                } else {
+                    KeycapBadge badge = new KeycapBadge(token, isSelected);
+                    target.add(badge);
+                }
+            }
+        }
+    }
+
+    /**
+     * 高拟真 IntelliJ IDEA 风格键盘按键微胶囊徽章组件
+     * 采用原生 Java2D 高性能抗锯齿绘制，杜绝每帧解析样式字符串与非法 Insets 解析报错
+     */
+    private static class KeycapBadge extends JComponent {
+        private final String text;
+        private final boolean isSelected;
+
+        public KeycapBadge(String text, boolean isSelected) {
+            this.text = text;
+            this.isSelected = isSelected;
+            setFont(FontUtils.getUIFont(Font.BOLD, 11f));
+            setOpaque(false);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(getFont());
+            int textWidth = fm.stringWidth(text);
+            int w = Math.max(20, textWidth + 12);
+            return new Dimension(w, 22);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                int w = getWidth();
+                int h = getHeight();
+                int arc = 6;
+
+                boolean dark = ThemeUtils.isDark();
+                Color bg;
+                Color border;
+                Color fg;
+
+                if (isSelected) {
+                    bg = dark ? new Color(0x4E, 0x52, 0x58) : new Color(0x35, 0x74, 0xF0);
+                    border = dark ? new Color(0x6A, 0x6E, 0x75) : new Color(0x28, 0x5E, 0xD4);
+                    fg = Color.WHITE;
+                } else {
+                    bg = dark ? new Color(0x38, 0x3B, 0x3D) : new Color(0xEB, 0xED, 0xF0);
+                    border = dark ? new Color(0x52, 0x55, 0x5A) : new Color(0xC4, 0xC8, 0xCE);
+                    fg = dark ? new Color(0xDF, 0xE1, 0xE5) : new Color(0x2E, 0x31, 0x36);
+                }
+
+                // 1. 填充圆角胶囊背景
+                g2.setColor(bg);
+                g2.fillRoundRect(0, 0, w, h, arc, arc);
+
+                // 2. 绘制微边框
+                g2.setColor(border);
+                g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+
+                // 3. 绘制文字居中
+                g2.setColor(fg);
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                int textX = (w - fm.stringWidth(text)) / 2;
+                int textY = (h - fm.getHeight()) / 2 + fm.getAscent();
+                g2.drawString(text, textX, textY);
+            } finally {
+                g2.dispose();
+            }
+        }
+    }
+
     private JLabel createFormLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
@@ -1694,5 +2363,13 @@ public class SettingsDialog extends JDialog {
 
     public JTree getNavTree() {
         return navTree;
+    }
+
+    public JPanel getCardsPanel() {
+        return cardsPanel;
+    }
+
+    public JLabel getBreadcrumbLabel() {
+        return breadcrumbLabel;
     }
 }

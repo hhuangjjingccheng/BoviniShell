@@ -35,4 +35,11 @@ public interface HistoryRepository {
      * 显式触发持久化刷盘。
      */
     void saveHistory();
+
+    /**
+     * 全量保存命令历史列表。
+     *
+     * @param history 历史命令列表
+     */
+    void saveAll(List<String> history);
 }

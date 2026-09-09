@@ -49,6 +49,9 @@ public class AppModule extends AbstractModule {
         bind(com.jgl.bovinishell.service.SessionHierarchyService.class)
                 .to(com.jgl.bovinishell.service.impl.SessionHierarchyServiceImpl.class)
                 .asEagerSingleton();
+        bind(com.jgl.bovinishell.service.ConfigImportExportService.class)
+                .to(com.jgl.bovinishell.service.impl.ConfigImportExportServiceImpl.class)
+                .asEagerSingleton();
 
         // 命令执行责任链管道与过滤器 (Pipeline / Chain of Responsibility)
         Multibinder<com.jgl.bovinishell.pipeline.CommandFilter> filterBinder =

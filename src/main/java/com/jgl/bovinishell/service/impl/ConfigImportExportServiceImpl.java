@@ -1,0 +1,621 @@
+package com.jgl.bovinishell.service.impl;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.reflect.TypeToken;
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+import com.google.inject.name.Named;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
+import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
+import com.jgl.bovinishell.model.CommandCategory;
+import com.jgl.bovinishell.model.CommandItem;
+import com.jgl.bovinishell.repository.CommandRepository;
+import com.jgl.bovinishell.repository.HistoryRepository;
+import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.repository.ProjectRepository;
+import com.jgl.bovinishell.repository.SessionRepository;
+import com.jgl.bovinishell.service.ConfigImportExportService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * 核心配置导入与导出服务实现。
+ */
+@Singleton
+public class ConfigImportExportServiceImpl implements ConfigImportExportService {
+    private static final Logger log = LoggerFactory.getLogger(ConfigImportExportServiceImpl.class);
+    private static final String MANIFEST_FILE = "manifest.json";
+
+    private final CommandRepository commandRepository;
+    private final HistoryRepository historyRepository;
+    private final KeyRepository keyRepository;
+    private final ProjectRepository projectRepository;
+    private final SessionRepository sessionRepository;
+    private final DataStorageService storageService;
+    private final String baseDir;
+    private final Gson gson;
+
+    @Inject
+    public ConfigImportExportServiceImpl(CommandRepository commandRepository,
+                                         HistoryRepository historyRepository,
+                                         KeyRepository keyRepository,
+                                         ProjectRepository projectRepository,
+                                         SessionRepository sessionRepository,
+                                         DataStorageService storageService,
+                                         @Named("app.data.dir") String baseDir) {
+        this.commandRepository = commandRepository;
+        this.historyRepository = historyRepository;
+        this.keyRepository = keyRepository;
+        this.projectRepository = projectRepository;
+        this.sessionRepository = sessionRepository;
+        this.storageService = storageService;
+        this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
+        this.gson = new GsonBuilder()
+                .setPrettyPrinting()
+                .disableHtmlEscaping()
+                .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
+                .create();
+    }
+
+    public ConfigImportExportServiceImpl(CommandRepository commandRepository,
+                                         HistoryRepository historyRepository,
+                                         KeyRepository keyRepository,
+                                         ProjectRepository projectRepository,
+                                         SessionRepository sessionRepository,
+                                         DataStorageService storageService) {
+        this(commandRepository, historyRepository, keyRepository, projectRepository, sessionRepository,
+                storageService, (storageService instanceof JsonFileDataStorageService s) ? s.getBaseDir() : AppConstants.APP_DATA_DIR);
+    }
+
+    @Override
+    public ExportResult exportToZip(File targetZipFile, Set<ConfigFileType> types) {
+        if (targetZipFile == null) {
+            return ExportResult.fail("Target zip file cannot be null");
+        }
+        if (types == null || types.isEmpty()) {
+            return ExportResult.fail("No configuration types selected for export");
+        }
+
+        try {
+            File parent = targetZipFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+
+            Map<ConfigFileType, Integer> recordCounts = new EnumMap<>(ConfigFileType.class);
+            Map<String, String> jsonContents = new LinkedHashMap<>();
+
+            for (ConfigFileType type : types) {
+                String json = serializeConfigData(type);
+                jsonContents.put(type.getFileName(), json);
+                recordCounts.put(type, countRecords(type, json));
+            }
+
+            // 构造 manifest.json 元数据
+            JsonObject manifest = new JsonObject();
+            manifest.addProperty("appName", "BoviniShell");
+            manifest.addProperty("appVersion", "1.0.0");
+            manifest.addProperty("exportedAt", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
+            JsonArray filesArr = new JsonArray();
+            for (ConfigFileType t : types) {
+                filesArr.add(t.getFileName());
+            }
+            manifest.add("exportedFiles", filesArr);
+            String manifestJson = gson.toJson(manifest);
+
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(targetZipFile), StandardCharsets.UTF_8)) {
+                // 写入 manifest.json
+                ZipEntry manifestEntry = new ZipEntry(MANIFEST_FILE);
+                zos.putNextEntry(manifestEntry);
+                zos.write(manifestJson.getBytes(StandardCharsets.UTF_8));
+                zos.closeEntry();
+
+                // 写入各配置文件
+                for (Map.Entry<String, String> entry : jsonContents.entrySet()) {
+                    ZipEntry zipEntry = new ZipEntry(entry.getKey());
+                    zos.putNextEntry(zipEntry);
+                    zos.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+                zos.finish();
+            }
+
+            log.info("Successfully exported {} config files to ZIP: {}", types.size(), targetZipFile.getAbsolutePath());
+            return ExportResult.ok(targetZipFile.getAbsolutePath(), types.size(), recordCounts);
+        } catch (Exception e) {
+            log.error("Failed to export configurations to ZIP: {}", e.getMessage(), e);
+            return ExportResult.fail(e.getMessage());
+        }
+    }
+
+    @Override
+    public ExportResult exportSingle(ConfigFileType type, File targetFile) {
+        if (type == null) {
+            return ExportResult.fail("Configuration type cannot be null");
+        }
+        if (targetFile == null) {
+            return ExportResult.fail("Target file cannot be null");
+        }
+
+        try {
+            File parent = targetFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            String json = serializeConfigData(type);
+            int count = countRecords(type, json);
+
+            try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(targetFile), StandardCharsets.UTF_8)) {
+                writer.write(json);
+                writer.write("\n");
+                writer.flush();
+            }
+
+            Map<ConfigFileType, Integer> counts = Collections.singletonMap(type, count);
+            log.info("Successfully exported {} to single file: {}", type, targetFile.getAbsolutePath());
+            return ExportResult.ok(targetFile.getAbsolutePath(), 1, counts);
+        } catch (Exception e) {
+            log.error("Failed to export single configuration {}: {}", type, e.getMessage(), e);
+            return ExportResult.fail(e.getMessage());
+        }
+    }
+
+    @Override
+    public ImportResult importFromZip(File zipFile, ImportStrategy strategy) {
+        if (zipFile == null || !zipFile.exists()) {
+            return ImportResult.fail("ZIP file does not exist: " + (zipFile != null ? zipFile.getAbsolutePath() : "null"));
+        }
+
+        ImportStrategy effStrategy = strategy != null ? strategy : ImportStrategy.OVERWRITE;
+        try {
+            Map<ConfigFileType, String> extracted = new EnumMap<>(ConfigFileType.class);
+            try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile), StandardCharsets.UTF_8)) {
+                ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    if (entry.isDirectory()) {
+                        continue;
+                    }
+                    String entryName = new File(entry.getName()).getName();
+                    ConfigFileType type = ConfigFileType.fromFileName(entryName);
+                    if (type != null) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        zis.transferTo(baos);
+                        String json = baos.toString(StandardCharsets.UTF_8);
+                        extracted.put(type, json);
+                    }
+                }
+            }
+
+            if (extracted.isEmpty()) {
+                return ImportResult.fail("No recognizable BoviniShell configuration files found in ZIP");
+            }
+
+            // 预校验所有提取的 JSON
+            for (Map.Entry<ConfigFileType, String> entry : extracted.entrySet()) {
+                validateJsonSchema(entry.getKey(), entry.getValue());
+            }
+
+            // 执行原子写盘与更新
+            Map<ConfigFileType, Integer> recordCounts = new EnumMap<>(ConfigFileType.class);
+            for (Map.Entry<ConfigFileType, String> entry : extracted.entrySet()) {
+                ConfigFileType type = entry.getKey();
+                String rawJson = entry.getValue();
+                int count = applyImportData(type, rawJson, effStrategy);
+                recordCounts.put(type, count);
+            }
+
+            // 触发 UI 全局热刷新
+            triggerPostImportEvents();
+
+            String summary = String.format("Imported %d configuration files (%s mode)", extracted.size(), effStrategy);
+            log.info("Successfully completed ZIP import from {}: {}", zipFile.getAbsolutePath(), recordCounts);
+            return ImportResult.ok(extracted.size(), recordCounts, summary);
+        } catch (Exception e) {
+            log.error("Failed to import configurations from ZIP {}: {}", zipFile.getAbsolutePath(), e.getMessage(), e);
+            return ImportResult.fail(e.getMessage());
+        }
+    }
+
+    @Override
+    public ImportResult importSingle(ConfigFileType type, File jsonFile, ImportStrategy strategy) {
+        if (jsonFile == null || !jsonFile.exists()) {
+            return ImportResult.fail("JSON file does not exist: " + (jsonFile != null ? jsonFile.getAbsolutePath() : "null"));
+        }
+
+        try {
+            String rawJson = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8);
+            ConfigFileType targetType = type != null ? type : detectConfigFileType(jsonFile);
+            if (targetType == null) {
+                return ImportResult.fail("Unable to automatically determine configuration type for: " + jsonFile.getName());
+            }
+
+            // 校验
+            validateJsonSchema(targetType, rawJson);
+
+            ImportStrategy effStrategy = strategy != null ? strategy : ImportStrategy.OVERWRITE;
+            int count = applyImportData(targetType, rawJson, effStrategy);
+
+            triggerPostImportEvents();
+
+            Map<ConfigFileType, Integer> counts = Collections.singletonMap(targetType, count);
+            String summary = String.format("Imported %s with %d records (%s mode)", targetType.getFileName(), count, effStrategy);
+            log.info("Successfully completed single file import: {}", summary);
+            return ImportResult.ok(1, counts, summary);
+        } catch (Exception e) {
+            log.error("Failed to import single configuration from {}: {}", jsonFile.getAbsolutePath(), e.getMessage(), e);
+            return ImportResult.fail(e.getMessage());
+        }
+    }
+
+    @Override
+    public ConfigFileType detectConfigFileType(File jsonFile) {
+        if (jsonFile == null || !jsonFile.exists()) return null;
+        ConfigFileType byName = ConfigFileType.fromFileName(jsonFile.getName());
+        if (byName != null) {
+            return byName;
+        }
+
+        try {
+            String content = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8).trim();
+            if (content.isEmpty()) return null;
+
+            JsonElement root = JsonParser.parseString(content);
+            if (!root.isJsonArray()) {
+                return null;
+            }
+            JsonArray arr = root.getAsJsonArray();
+            if (arr.isEmpty()) {
+                return null;
+            }
+            JsonElement first = arr.get(0);
+            if (first.isJsonPrimitive()) {
+                // 字符串数组：history.json 或 project_management.json
+                // 如果包含路径分隔符、命令符号、空格等，通常是 history；如果长度短、无空格或仅单个单词，检查是否包含 "default"
+                boolean hasSpaceOrCommandChar = false;
+                boolean hasDefaultProject = false;
+                for (JsonElement el : arr) {
+                    if (el.isJsonPrimitive()) {
+                        String s = el.getAsString();
+                        if ("default".equalsIgnoreCase(s)) {
+                            hasDefaultProject = true;
+                        }
+                        if (s.contains(" ") || s.contains("-") || s.contains("|") || s.contains(";")) {
+                            hasSpaceOrCommandChar = true;
+                        }
+                    }
+                }
+                if (hasDefaultProject && !hasSpaceOrCommandChar) {
+                    return ConfigFileType.PROJECTS;
+                }
+                return ConfigFileType.HISTORY;
+            }
+
+            if (first.isJsonObject()) {
+                JsonObject obj = first.getAsJsonObject();
+                if (obj.has("host") || obj.has("port") || obj.has("username")) {
+                    return ConfigFileType.SESSIONS;
+                }
+                if (obj.has("path") && obj.has("name") && !obj.has("commands")) {
+                    return ConfigFileType.KEYS;
+                }
+                if (obj.has("commands") || (obj.has("name") && obj.has("commandText"))) {
+                    return ConfigFileType.COMMANDS;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    @Override
+    public Map<ConfigFileType, Integer> inspectZip(File zipFile) {
+        Map<ConfigFileType, Integer> counts = new EnumMap<>(ConfigFileType.class);
+        if (zipFile == null || !zipFile.exists()) return counts;
+
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile), StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                String name = new File(entry.getName()).getName();
+                ConfigFileType type = ConfigFileType.fromFileName(name);
+                if (type != null) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    zis.transferTo(baos);
+                    String json = baos.toString(StandardCharsets.UTF_8);
+                    counts.put(type, countRecords(type, json));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to inspect ZIP {}: {}", zipFile.getAbsolutePath(), e.getMessage());
+        }
+        return counts;
+    }
+
+    @Override
+    public int inspectSingleJson(ConfigFileType type, File jsonFile) {
+        if (jsonFile == null || !jsonFile.exists()) return 0;
+        try {
+            String json = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8);
+            ConfigFileType t = type != null ? type : detectConfigFileType(jsonFile);
+            return t != null ? countRecords(t, json) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    // ================== 核心持久化与序列化 ==================
+
+    private String serializeConfigData(ConfigFileType type) {
+        return switch (type) {
+            case COMMANDS -> gson.toJson(commandRepository.findAll());
+            case HISTORY -> gson.toJson(historyRepository.loadHistory());
+            case KEYS -> gson.toJson(keyRepository.findAll());
+            case PROJECTS -> gson.toJson(projectRepository.findAll());
+            case SESSIONS -> gson.toJson(sessionRepository.findAll());
+        };
+    }
+
+    private int countRecords(ConfigFileType type, String json) {
+        if (json == null || json.isBlank()) return 0;
+        try {
+            JsonElement el = JsonParser.parseString(json);
+            if (!el.isJsonArray()) return 0;
+            JsonArray arr = el.getAsJsonArray();
+            if (type == ConfigFileType.COMMANDS) {
+                // 统计所有分类下的命令总数
+                int totalCmds = 0;
+                for (JsonElement item : arr) {
+                    if (item.isJsonObject()) {
+                        JsonObject obj = item.getAsJsonObject();
+                        if (obj.has("commands") && obj.get("commands").isJsonArray()) {
+                            totalCmds += obj.getAsJsonArray("commands").size();
+                        }
+                    }
+                }
+                return Math.max(totalCmds, arr.size());
+            }
+            return arr.size();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void validateJsonSchema(ConfigFileType type, String json) {
+        if (json == null || json.isBlank()) {
+            throw new IllegalArgumentException("JSON content is empty for " + type.getFileName());
+        }
+        JsonElement root;
+        try {
+            root = JsonParser.parseString(json);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid JSON syntax in " + type.getFileName() + ": " + e.getMessage(), e);
+        }
+        if (!root.isJsonArray()) {
+            throw new IllegalArgumentException("Root element must be a JSON array in " + type.getFileName());
+        }
+
+        JsonArray arr = root.getAsJsonArray();
+        for (JsonElement el : arr) {
+            switch (type) {
+                case COMMANDS -> {
+                    if (!el.isJsonObject()) {
+                        throw new IllegalArgumentException("Command category must be an object in " + type.getFileName());
+                    }
+                    JsonObject obj = el.getAsJsonObject();
+                    if (!obj.has("name") || obj.get("name").getAsString().isBlank()) {
+                        throw new IllegalArgumentException("Command category must have a non-empty name");
+                    }
+                }
+                case HISTORY -> {
+                    if (!el.isJsonPrimitive()) {
+                        throw new IllegalArgumentException("History entry must be a string");
+                    }
+                }
+                case KEYS -> {
+                    if (!el.isJsonObject()) {
+                        throw new IllegalArgumentException("Key entry must be an object");
+                    }
+                    JsonObject obj = el.getAsJsonObject();
+                    if (!obj.has("name") || !obj.has("path")) {
+                        throw new IllegalArgumentException("Key entry must contain 'name' and 'path'");
+                    }
+                }
+                case PROJECTS -> {
+                    if (!el.isJsonPrimitive() && !el.isJsonObject()) {
+                        throw new IllegalArgumentException("Project entry must be a valid name");
+                    }
+                }
+                case SESSIONS -> {
+                    if (!el.isJsonObject()) {
+                        throw new IllegalArgumentException("Session entry must be an object");
+                    }
+                    JsonObject obj = el.getAsJsonObject();
+                    if (!obj.has("name") && !obj.has("host")) {
+                        throw new IllegalArgumentException("Session entry must contain 'name' or 'host'");
+                    }
+                }
+            }
+        }
+    }
+
+    private int applyImportData(ConfigFileType type, String json, ImportStrategy strategy) {
+        int count = 0;
+        switch (type) {
+            case COMMANDS -> {
+                List<CommandCategory> imported = gson.fromJson(json, new TypeToken<List<CommandCategory>>() {}.getType());
+                if (imported == null) imported = new ArrayList<>();
+                if (strategy == ImportStrategy.OVERWRITE) {
+                    commandRepository.saveAll(imported);
+                    count = imported.size();
+                } else {
+                    List<CommandCategory> current = commandRepository.findAll();
+                    Map<String, CommandCategory> map = new LinkedHashMap<>();
+                    for (CommandCategory c : current) {
+                        map.put(c.getName(), c);
+                    }
+                    for (CommandCategory imp : imported) {
+                        if (map.containsKey(imp.getName())) {
+                            CommandCategory existing = map.get(imp.getName());
+                            List<CommandItem> items = new ArrayList<>(existing.getCommands() != null ? existing.getCommands() : Collections.emptyList());
+                            if (imp.getCommands() != null) {
+                                for (CommandItem cmd : imp.getCommands()) {
+                                    boolean exists = items.stream().anyMatch(i -> Objects.equals(i.getName(), cmd.getName()));
+                                    if (!exists) items.add(cmd);
+                                }
+                            }
+                            existing.setCommands(items);
+                        } else {
+                            map.put(imp.getName(), imp);
+                        }
+                    }
+                    List<CommandCategory> merged = new ArrayList<>(map.values());
+                    commandRepository.saveAll(merged);
+                    count = merged.size();
+                }
+                syncToDevWorkspaceJson(type.getFileName(), commandRepository.findAll());
+            }
+            case HISTORY -> {
+                List<String> imported = gson.fromJson(json, new TypeToken<List<String>>() {}.getType());
+                if (imported == null) imported = new ArrayList<>();
+                if (strategy == ImportStrategy.OVERWRITE) {
+                    historyRepository.saveAll(imported);
+                    count = imported.size();
+                } else {
+                    List<String> current = new ArrayList<>(historyRepository.loadHistory());
+                    for (String h : imported) {
+                        if (h != null && !h.isBlank() && !current.contains(h.trim())) {
+                            current.add(h.trim());
+                        }
+                    }
+                    historyRepository.saveAll(current);
+                    count = current.size();
+                }
+                syncToDevWorkspaceJson(type.getFileName(), historyRepository.loadHistory());
+            }
+            case KEYS -> {
+                List<KeyConfig> imported = gson.fromJson(json, new TypeToken<List<KeyConfig>>() {}.getType());
+                if (imported == null) imported = new ArrayList<>();
+                if (strategy == ImportStrategy.OVERWRITE) {
+                    keyRepository.saveAll(imported);
+                    count = imported.size();
+                } else {
+                    List<KeyConfig> current = new ArrayList<>(keyRepository.findAll());
+                    for (KeyConfig k : imported) {
+                        if (k != null && k.getName() != null) {
+                            current.removeIf(existing -> Objects.equals(existing.getName(), k.getName()));
+                            current.add(k);
+                        }
+                    }
+                    keyRepository.saveAll(current);
+                    count = current.size();
+                }
+                syncToDevWorkspaceJson(type.getFileName(), keyRepository.findAll());
+            }
+            case PROJECTS -> {
+                JsonArray arr = JsonParser.parseString(json).getAsJsonArray();
+                List<String> imported = new ArrayList<>();
+                for (JsonElement el : arr) {
+                    if (el.isJsonPrimitive()) {
+                        imported.add(el.getAsString().trim());
+                    } else if (el.isJsonObject() && el.getAsJsonObject().has("name")) {
+                        imported.add(el.getAsJsonObject().get("name").getAsString().trim());
+                    }
+                }
+                if (strategy == ImportStrategy.OVERWRITE) {
+                    projectRepository.saveAll(imported);
+                    count = imported.size();
+                } else {
+                    Set<String> set = new LinkedHashSet<>(projectRepository.findAll());
+                    set.addAll(imported);
+                    List<String> merged = new ArrayList<>(set);
+                    projectRepository.saveAll(merged);
+                    count = merged.size();
+                }
+                syncToDevWorkspaceJson(type.getFileName(), projectRepository.findAll());
+            }
+            case SESSIONS -> {
+                List<SessionConfig> imported = gson.fromJson(json, new TypeToken<List<SessionConfig>>() {}.getType());
+                if (imported == null) imported = new ArrayList<>();
+                if (strategy == ImportStrategy.OVERWRITE) {
+                    sessionRepository.saveAll(imported);
+                    count = imported.size();
+                } else {
+                    List<SessionConfig> current = new ArrayList<>(sessionRepository.findAll());
+                    for (SessionConfig imp : imported) {
+                        if (imp == null) continue;
+                        current.removeIf(s -> (imp.getId() != null && imp.getId().equals(s.getId()))
+                                || (imp.getName() != null && imp.getName().equals(s.getName())));
+                        current.add(imp);
+                    }
+                    sessionRepository.saveAll(current);
+                    count = current.size();
+                }
+                syncToDevWorkspaceJson(type.getFileName(), sessionRepository.findAll());
+            }
+        }
+        return count;
+    }
+
+    private void syncToDevWorkspaceJson(String fileName, Object data) {
+        if (!AppConstants.APP_DATA_DIR.equals(baseDir)) {
+            return; // 单元测试或沙箱环境杜绝污染源码模版
+        }
+        try {
+            File devFile = new File("src/main/resources/json/" + fileName);
+            if (devFile.exists() && devFile.isFile()) {
+                try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(devFile), StandardCharsets.UTF_8)) {
+                    gson.toJson(data, writer);
+                    writer.write("\n");
+                    writer.flush();
+                }
+                log.info("Synced imported data to dev workspace template: {}", devFile.getAbsolutePath());
+            }
+        } catch (Exception e) {
+            log.warn("Failed to sync dev workspace template {}: {}", fileName, e.getMessage());
+        }
+    }
+
+    private void triggerPostImportEvents() {
+        try {
+            EventBusManager.post(new FolderSwitchedEvent(AppConstants.DEFAULT_FOLDER));
+        } catch (Exception ignored) {
+        }
+    }
+}

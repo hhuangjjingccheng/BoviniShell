@@ -103,4 +103,16 @@ public final class ToastUtils {
             dismissTimer.start();
         });
     }
+
+    public static void showSuccess(Component parent, String message) {
+        showToast(parent, "✓  " + message);
+    }
+
+    public static void showWarning(Component parent, String message) {
+        showToast(parent, "⚠  " + message);
+    }
+
+    public static void showError(Component parent, String message) {
+        showToast(parent, "✕  " + message);
+    }
 }

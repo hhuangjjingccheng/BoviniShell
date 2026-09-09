@@ -190,6 +190,26 @@ public class JsonHistoryRepository implements HistoryRepository {
         persistSync(snapshot, v);
     }
 
+    @Override
+    public void saveAll(List<String> history) {
+        ensureLoaded();
+        List<String> snapshot;
+        long v;
+        synchronized (saveLock) {
+            historyList.clear();
+            if (history != null) {
+                for (String cmd : history) {
+                    if (cmd != null && !cmd.trim().isEmpty() && !historyList.contains(cmd.trim())) {
+                        historyList.add(cmd.trim());
+                    }
+                }
+            }
+            snapshot = new ArrayList<>(historyList);
+            v = version.incrementAndGet();
+        }
+        persistSync(snapshot, v);
+    }
+
     private void persistAsync(List<String> list, long v) {
         try {
             AppExecutors.io().execute(() -> persistSync(list, v));

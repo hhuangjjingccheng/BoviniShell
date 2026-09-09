@@ -93,4 +93,11 @@ public class I18nUtils {
             }
         }
     }
+
+    /**
+     * 别名方法，等价于 {@link #getString(String, Object...)}
+     */
+    public static String getMessage(String key, Object... args) {
+        return getString(key, args);
+    }
 }
