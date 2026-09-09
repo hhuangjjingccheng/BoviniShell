@@ -51,7 +51,7 @@
 - **实时远程系统仪表盘**：动态采集与展示远端服务器的 CPU、内存、交换分区、磁盘占用、负载与网络上行/下行速率。
 - **快捷命令编辑器**：多行命令草稿区、格式化、一键分发至指定活动终端。
 - **FlatLaf 现代双主题**：深色（FlatMacDarkLaf）/ 浅色（FlatMacLightLaf）无缝热切换，语义色板全局自适应。
-- **极简依赖与本地 JRE 原生打包**：支持通过 `build-mac-local-jre.sh` 组装仅 ~11MB 的 `BoviniShell-local.app`，开箱即用并支持自定义 `JAVA_HOME` 环境变量探测。
+- **极简依赖与本地 JRE 原生打包**：支持通过 `build-mac-local-jre.sh` 组装仅 ~11MB 的 `BoviniShell.app`，开箱即用并支持自定义 `JAVA_HOME` 环境变量探测。
 
 ---
 
@@ -91,8 +91,8 @@ java -jar target/BoviniShell-1.0.0.jar
 # 4. 构建 macOS 极简原生应用 (依赖本地 JRE，仅 ~11MB)
 bash packing/build-mac-local-jre.sh
 # 产物：
-#   App: target/dist/mac/BoviniShell-local.app
-#   DMG: target/dist/mac/BoviniShell-local-1.0.0-mac-arm64.dmg
+#   App: target/dist/mac/BoviniShell.app
+#   DMG: target/dist/mac/BoviniShell-1.0.0-mac-arm64.dmg
 ```
 
 ---
@@ -206,10 +206,10 @@ bash packing/build-mac-local-jre.sh
 
 ## 9. 构建、打包与分发
 
-### 9.1 依赖本地 JRE 的极简 macOS App (`BoviniShell-local.app`)
+### 9.1 依赖本地 JRE 的极简 macOS App (`BoviniShell.app`)
 
 项目提供了专门的轻量化打包脚本 [`packing/build-mac-local-jre.sh`](file:///Users/hhuangjjingccheng/Projects/BoviniShell/packing/build-mac-local-jre.sh)：
-- 组装标准 macOS Application Bundle（`BoviniShell-local.app`）；
+- 组装标准 macOS Application Bundle（`BoviniShell.app`）；
 - 启动脚本智能探测用户系统中的 `JAVA_HOME`、`PATH`、SDKMAN、Homebrew、ASDF 等环境，无需在安装包内携带 100MB+ 的冗余 JRE；
 - **分发体积仅 ~11MB**，兼顾便携性与极速启动体验。
 

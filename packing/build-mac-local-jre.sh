@@ -17,9 +17,9 @@ if [ ! -f "$FAT_JAR" ]; then
 fi
 
 echo ""
-echo "=== 2. 组装 macOS 原生应用包 (BoviniShell-local.app) ==="
+echo "=== 2. 组装 macOS 原生应用包 (BoviniShell.app) ==="
 DIST_DIR="target/dist/mac"
-APP_DIR="$DIST_DIR/BoviniShell-local.app"
+APP_DIR="$DIST_DIR/BoviniShell.app"
 
 rm -rf "$DIST_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS"
@@ -41,7 +41,7 @@ echo "  -> App 结构创建完成: $APP_DIR"
 echo ""
 echo "=== 3. 生成分发压缩包 (ZIP & DMG) ==="
 # 生成 ZIP
-(cd "$DIST_DIR" && zip -r -q "BoviniShell-local-1.0.0-mac-arm64.zip" "BoviniShell-local.app")
+(cd "$DIST_DIR" && zip -r -q "BoviniShell-1.0.0-mac-arm64.zip" "BoviniShell.app")
 
 # 若在 macOS 环境下，使用 hdiutil 生成漂亮的 DMG 镜像
 if command -v hdiutil >/dev/null 2>&1; then
@@ -51,9 +51,9 @@ if command -v hdiutil >/dev/null 2>&1; then
     cp -R "$APP_DIR" "$DMG_TMP/"
     ln -s /Applications "$DMG_TMP/Applications"
 
-    DMG_OUT="$DIST_DIR/BoviniShell-local-1.0.0-mac-arm64.dmg"
+    DMG_OUT="$DIST_DIR/BoviniShell-1.0.0-mac-arm64.dmg"
     rm -f "$DMG_OUT"
-    hdiutil create -volname "BoviniShell-local" -srcfolder "$DMG_TMP" -ov -format UDZO "$DMG_OUT" -quiet
+    hdiutil create -volname "BoviniShell" -srcfolder "$DMG_TMP" -ov -format UDZO "$DMG_OUT" -quiet
     rm -rf "$DMG_TMP"
     echo "  -> 生成 DMG: $DMG_OUT"
 fi
@@ -62,8 +62,8 @@ echo ""
 echo "=================================================="
 echo "🎉 macOS 极简应用打包完成！"
 echo "1. 原生 App 目录: $APP_DIR"
-echo "2. ZIP 分发包: $DIST_DIR/BoviniShell-local-1.0.0-mac-arm64.zip ($(du -sh "$DIST_DIR/BoviniShell-local-1.0.0-mac-arm64.zip" | cut -f1))"
-if [ -f "$DIST_DIR/BoviniShell-local-1.0.0-mac-arm64.dmg" ]; then
-    echo "3. DMG 安装镜像: $DIST_DIR/BoviniShell-local-1.0.0-mac-arm64.dmg ($(du -sh "$DIST_DIR/BoviniShell-local-1.0.0-mac-arm64.dmg" | cut -f1))"
+echo "2. ZIP 分发包: $DIST_DIR/BoviniShell-1.0.0-mac-arm64.zip ($(du -sh "$DIST_DIR/BoviniShell-1.0.0-mac-arm64.zip" | cut -f1))"
+if [ -f "$DIST_DIR/BoviniShell-1.0.0-mac-arm64.dmg" ]; then
+    echo "3. DMG 安装镜像: $DIST_DIR/BoviniShell-1.0.0-mac-arm64.dmg ($(du -sh "$DIST_DIR/BoviniShell-1.0.0-mac-arm64.dmg" | cut -f1))"
 fi
 echo "=================================================="

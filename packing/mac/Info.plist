@@ -9,11 +9,11 @@
     <key>CFBundleIconFile</key>
     <string>bovinishell.icns</string>
     <key>CFBundleIdentifier</key>
-    <string>com.jgl.bovinishell.local</string>
+    <string>com.jgl.bovinishell</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>BoviniShell-local</string>
+    <string>BoviniShell</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
