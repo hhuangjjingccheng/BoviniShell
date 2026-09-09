@@ -29,6 +29,8 @@ public class FarRightBarPanel extends JPanel {
     private RightToolIconButton notificationIcon;
     private RightToolIconButton keyManagerIcon;
     private boolean hasActiveSession = false;
+    private JPanel topGroup;
+    private GridBagConstraints gbc_sysInfo;
 
     public static class RightToolIconButton extends JButton {
         public RightToolIconButton() {
@@ -88,15 +90,15 @@ public class FarRightBarPanel extends JPanel {
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
         setBorder(new EmptyBorder(0, 0, 0, 4));
 
-        JPanel topGroup = new JPanel(new GridBagLayout());
+        topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
         sysInfoIcon = new RightToolIconButton(AppIcons.COMPUTER, I18nUtils.getString(I18nKeys.SYSINFO_TITLE));
-        GridBagConstraints gbc_sysInfo = new GridBagConstraints();
+        gbc_sysInfo = new GridBagConstraints();
         gbc_sysInfo.gridx = 0;
         gbc_sysInfo.gridy = 0;
         gbc_sysInfo.anchor = GridBagConstraints.CENTER;
-        gbc_sysInfo.insets = new Insets(32, 0, 4, 0);
+        gbc_sysInfo.insets = new Insets(28, 0, 4, 0);
         topGroup.add(sysInfoIcon, gbc_sysInfo);
 
         notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE, I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE));
@@ -152,5 +154,19 @@ public class FarRightBarPanel extends JPanel {
         setBorder(new EmptyBorder(0, 0, 0, compact ? 2 : 4));
         revalidate();
         repaint();
+    }
+
+    /**
+     * 动态更新顶部首个图标的外边距，确保与中间主工作区卡片顶部水平对齐
+     *
+     * @param topInset 顶部间距 (px)
+     */
+    public void updateTopOffset(int topInset) {
+        if (gbc_sysInfo != null && topGroup != null) {
+            gbc_sysInfo.insets = new Insets(topInset, 0, 4, 0);
+            ((GridBagLayout) topGroup.getLayout()).setConstraints(sysInfoIcon, gbc_sysInfo);
+            topGroup.revalidate();
+            topGroup.repaint();
+        }
     }
 }

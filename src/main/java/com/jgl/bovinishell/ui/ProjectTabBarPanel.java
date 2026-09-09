@@ -100,11 +100,17 @@ public class ProjectTabBarPanel extends JPanel {
 
         if (openedFolders.size() <= 1) {
             setVisible(false);
+            if (mainWindow != null) {
+                mainWindow.updateSidebarTopOffset(false);
+            }
             revalidate();
             repaint();
             return;
         }
         setVisible(true);
+        if (mainWindow != null) {
+            mainWindow.updateSidebarTopOffset(true);
+        }
 
         for (String folder : openedFolders) {
             String title = folder;

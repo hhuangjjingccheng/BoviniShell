@@ -373,4 +373,19 @@ public class MainWindow extends JFrame {
         revalidate();
         repaint();
     }
+
+    /**
+     * 联动更新左右侧边栏顶部图标的垂直外边距，确保始终与中间主工作区卡片顶部在同一水平线上
+     *
+     * @param hasProjectTabBar 是否显示项目标签栏 (高度 28px)
+     */
+    public void updateSidebarTopOffset(boolean hasProjectTabBar) {
+        int offset = hasProjectTabBar ? 28 : 0;
+        if (farLeftBarPanel != null) {
+            farLeftBarPanel.updateTopOffset(offset);
+        }
+        if (farRightBarPanel != null) {
+            farRightBarPanel.updateTopOffset(offset);
+        }
+    }
 }

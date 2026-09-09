@@ -24,6 +24,8 @@ public class FarLeftBarPanel extends JPanel {
     private ToolIconButton explorerIcon;
     private ToolIconButton sftpIcon;
     private ToolIconButton cmdIcon;
+    private JPanel topGroup;
+    private GridBagConstraints gbc_explorer;
 
     public static class ToolIconButton extends JButton {
         public ToolIconButton() {
@@ -80,15 +82,15 @@ public class FarLeftBarPanel extends JPanel {
         setMaximumSize(new Dimension(36, Integer.MAX_VALUE));
         setBorder(new EmptyBorder(0, 4, 0, 0));
 
-        JPanel topGroup = new JPanel(new GridBagLayout());
+        topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
         explorerIcon = new ToolIconButton(AppIcons.FOLDER, I18nUtils.getString(I18nKeys.FARLEFT_EXPLORER));
-        GridBagConstraints gbc_explorer = new GridBagConstraints();
+        gbc_explorer = new GridBagConstraints();
         gbc_explorer.gridx = 0;
         gbc_explorer.gridy = 0;
         gbc_explorer.anchor = GridBagConstraints.CENTER;
-        gbc_explorer.insets = new Insets(32, 0, 0, 0);
+        gbc_explorer.insets = new Insets(28, 0, 0, 0);
         topGroup.add(explorerIcon, gbc_explorer);
 
         sftpIcon = new ToolIconButton(AppIcons.SFTP, I18nUtils.getString(I18nKeys.FARLEFT_SFTP));
@@ -134,5 +136,19 @@ public class FarLeftBarPanel extends JPanel {
         setMaximumSize(new Dimension(width, Integer.MAX_VALUE));
         revalidate();
         repaint();
+    }
+
+    /**
+     * 动态更新顶部首个图标的外边距，确保与中间主工作区卡片顶部水平对齐
+     *
+     * @param topInset 顶部间距 (px)
+     */
+    public void updateTopOffset(int topInset) {
+        if (gbc_explorer != null && topGroup != null) {
+            gbc_explorer.insets = new Insets(topInset, 0, 0, 0);
+            ((GridBagLayout) topGroup.getLayout()).setConstraints(explorerIcon, gbc_explorer);
+            topGroup.revalidate();
+            topGroup.repaint();
+        }
     }
 }
