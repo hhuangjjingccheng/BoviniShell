@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.ssh;
 
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -48,14 +50,20 @@ public class SshService {
     public boolean connect(SessionConfig config) throws ServerException {
         this.manualDisconnect = false;
         SshClient client = SshClientManager.getClient();
+        AppConfig appConfig = AppConfigManager.loadConfig();
+        int timeoutSec = appConfig != null ? appConfig.getSshTimeoutSeconds() : 15;
+        int keepAliveSec = appConfig != null ? appConfig.getSshKeepAliveInterval() : 30;
+        Duration timeout = Duration.ofSeconds(timeoutSec > 0 ? timeoutSec : 15);
+        Duration keepAlive = Duration.ofSeconds(keepAliveSec > 0 ? keepAliveSec : 30);
+
         try {
-            // 第一步：建立 TCP/SSH 通道连接（超时时间15秒）
+            // 第一步：建立 TCP/SSH 通道连接（使用配置的超时时间）
             try {
                 session = client.connect(config.getUsername(), config.getHost(), config.getPort())
-                        .verify(Duration.ofSeconds(15))
+                        .verify(timeout)
                         .getSession();
-                // 设置心跳以感知网络断开 (每5秒发一次)
-                session.setSessionHeartbeat(org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.IGNORE, Duration.ofSeconds(5));
+                // 设置心跳以感知网络断开 (使用配置的心跳保活周期)
+                session.setSessionHeartbeat(org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.IGNORE, keepAlive);
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
@@ -77,9 +85,9 @@ public class SshService {
                 session.addPasswordIdentity(config.getPassword());
             }
 
-            // 第三步：向服务器发起认证请求并等待结果（超时时间15秒）
+            // 第三步：向服务器发起认证请求并等待结果（使用配置的超时时间）
             try {
-                session.auth().verify(Duration.ofSeconds(15));
+                session.auth().verify(timeout);
             } catch (Exception e) {
                 if (e.getMessage() != null && (e.getMessage().contains("Session is being closed") || e.getMessage().contains("closed"))) {
                     log.error("远程服务器主动断开连接: {}:{}", config.getHost(), config.getPort(), e);

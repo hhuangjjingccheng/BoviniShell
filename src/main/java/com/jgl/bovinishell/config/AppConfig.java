@@ -39,6 +39,10 @@ public class AppConfig {
      */
     private int uiFontSize = 13;
     /**
+     * 界面排版是否开启紧凑排版模式。
+     */
+    private boolean compactMode = false;
+    /**
      * 终端与连接偏好配置。
      */
     private TerminalConfig terminal = new TerminalConfig();
@@ -174,6 +178,14 @@ public class AppConfig {
 
     public void setUiFontSize(int uiFontSize) {
         this.uiFontSize = uiFontSize > 0 ? uiFontSize : 13;
+    }
+
+    public boolean isCompactMode() {
+        return compactMode;
+    }
+
+    public void setCompactMode(boolean compactMode) {
+        this.compactMode = compactMode;
     }
 
     public TerminalConfig getTerminal() {

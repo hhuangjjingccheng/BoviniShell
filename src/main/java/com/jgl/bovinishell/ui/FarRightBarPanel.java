@@ -140,4 +140,17 @@ public class FarRightBarPanel extends JPanel {
             });
         });
     }
+
+    /**
+     * 动态应用紧凑排版模式（缩小右侧导航栏宽度与外边距）
+     */
+    public void applyCompactMode(boolean compact) {
+        int width = compact ? 30 : 36;
+        setPreferredSize(new Dimension(width, 0));
+        setMinimumSize(new Dimension(width, 0));
+        setMaximumSize(new Dimension(width, Integer.MAX_VALUE));
+        setBorder(new EmptyBorder(0, 0, 0, compact ? 2 : 4));
+        revalidate();
+        repaint();
+    }
 }

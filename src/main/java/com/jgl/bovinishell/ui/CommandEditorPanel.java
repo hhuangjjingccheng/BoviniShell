@@ -1,11 +1,14 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.CommandCategory;
@@ -157,6 +160,12 @@ public class CommandEditorPanel extends JPanel {
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(0, DEFAULT_PANEL_HEIGHT));
         setMinimumSize(new Dimension(0, 120));
+
+        AppConfig appConfig = AppConfigManager.loadConfig();
+        if (appConfig != null) {
+            this.clearAfterSend = appConfig.isClearAfterSend();
+            this.appendCR = appConfig.isAppendCR();
+        }
 
         initComponents();
         if (!Beans.isDesignTime()) {
@@ -518,6 +527,16 @@ public class CommandEditorPanel extends JPanel {
 
         // 9. 发送按钮
         sendBtn.addActionListener(e -> sendCommands());
+
+        // 10. 监听全局配置热更新
+        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                if (event != null && event.getConfig() != null) {
+                    this.clearAfterSend = event.getConfig().isClearAfterSend();
+                    this.appendCR = event.getConfig().isAppendCR();
+                }
+            });
+        });
     }
 
     /**

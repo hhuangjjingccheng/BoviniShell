@@ -181,6 +181,14 @@ public final class FontUtils {
     }
 
     /**
+     * 重新加载并更新全局字体设置（在用户修改字体或字号后调用）。
+     */
+    public static synchronized void reloadFonts() {
+        initialized = false;
+        initGlobalFonts();
+    }
+
+    /**
      * 获取全局 UI 字体 (支持任意 Style 与 Size)
      */
     public static Font getUIFont(int style, float size) {

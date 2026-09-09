@@ -2,21 +2,61 @@ package com.jgl.bovinishell.utils;
 
 import com.jgl.bovinishell.config.AppConstants;
 
+import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
 public class I18nUtils {
-    private static ResourceBundle mergedBundle;
+    private static volatile ResourceBundle mergedBundle;
+    private static volatile Locale currentLocale;
 
     /**
      * 获取全局合并后的资源包（包含所有插件包的降级合并）
      */
     public static ResourceBundle getBundle() {
         if (mergedBundle == null) {
-            ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME);
-            mergedBundle = new MergedResourceBundle(defaultBundle);
+            synchronized (I18nUtils.class) {
+                if (mergedBundle == null) {
+                    Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
+                    ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
+                    mergedBundle = new MergedResourceBundle(defaultBundle);
+                }
+            }
         }
         return mergedBundle;
+    }
+
+    /**
+     * 动态设置并切换当前语言环境，立即清空缓存并重新加载资源包
+     *
+     * @param locale 目标语言环境（如 Locale.of("en", "US") 或 Locale.of("zh", "CN")）
+     */
+    public static synchronized void setLocale(Locale locale) {
+        if (locale == null) {
+            locale = Locale.getDefault();
+        }
+        currentLocale = locale;
+        Locale.setDefault(locale);
+        ResourceBundle.clearCache();
+        ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, locale);
+        mergedBundle = new MergedResourceBundle(defaultBundle);
+    }
+
+    /**
+     * 获取当前活动语言环境
+     */
+    public static Locale getCurrentLocale() {
+        return currentLocale != null ? currentLocale : Locale.getDefault();
+    }
+
+    /**
+     * 重新加载当前语言环境下的资源包
+     */
+    public static synchronized void reload() {
+        ResourceBundle.clearCache();
+        Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
+        ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
+        mergedBundle = new MergedResourceBundle(defaultBundle);
     }
 
     /**

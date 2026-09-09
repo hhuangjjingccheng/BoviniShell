@@ -123,4 +123,16 @@ public class FarLeftBarPanel extends JPanel {
         sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
     }
+
+    /**
+     * 动态应用紧凑排版模式（缩小左侧导航栏宽度）
+     */
+    public void applyCompactMode(boolean compact) {
+        int width = compact ? 30 : 36;
+        setPreferredSize(new Dimension(width, 0));
+        setMinimumSize(new Dimension(width, 0));
+        setMaximumSize(new Dimension(width, Integer.MAX_VALUE));
+        revalidate();
+        repaint();
+    }
 }

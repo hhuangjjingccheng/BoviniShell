@@ -9,6 +9,7 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
+import com.jgl.bovinishell.model.ActiveSessionInfo;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
@@ -667,5 +668,100 @@ public class TerminalSessionManager {
         }
         EventBusManager.post(new TerminalTabSwitchedEvent(null));
         EventBusManager.post(new SessionSwitchedEvent(null, null));
+    }
+
+    public static final String ACTIVE_SESSIONS_FILE = AppConstants.APP_DATA_DIR + java.io.File.separator + "active_sessions.json";
+
+    /**
+     * 获取当前所有活跃打开的会话快照列表
+     */
+    public List<ActiveSessionInfo> getActiveSessionSnapshots() {
+        List<ActiveSessionInfo> snapshots = new ArrayList<>();
+        for (Map.Entry<String, List<TerminalTab>> entry : model.getFolderTabsMap().entrySet()) {
+            String folder = entry.getKey();
+            List<TerminalTab> tabs = entry.getValue();
+            if (tabs != null) {
+                for (TerminalTab tab : tabs) {
+                    if (tab.getConfig() != null) {
+                        snapshots.add(new ActiveSessionInfo(tab.getConfig().getId(), folder, tab.getConfig().getName()));
+                    }
+                }
+            }
+        }
+        return snapshots;
+    }
+
+    /**
+     * 将当前打开的活跃会话快照持久化到本地文件
+     */
+    public void saveActiveSessionsSnapshot() {
+        List<ActiveSessionInfo> snapshots = getActiveSessionSnapshots();
+        java.io.File file = new java.io.File(ACTIVE_SESSIONS_FILE);
+        try {
+            if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                file.getParentFile().mkdirs();
+            }
+            com.google.gson.Gson gson = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
+            try (java.io.Writer writer = new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8)) {
+                gson.toJson(snapshots, writer);
+            }
+            log.info("Saved {} active sessions snapshot to {}", snapshots.size(), file.getAbsolutePath());
+        } catch (Exception e) {
+            log.error("Failed to save active sessions snapshot", e);
+        }
+    }
+
+    /**
+     * 清理活跃会话快照文件
+     */
+    public void clearActiveSessionsSnapshot() {
+        try {
+            java.io.File file = new java.io.File(ACTIVE_SESSIONS_FILE);
+            if (file.exists()) {
+                file.delete();
+            }
+        } catch (Exception e) {
+            log.warn("Failed to clear active sessions snapshot", e);
+        }
+    }
+
+    /**
+     * 从本地快照恢复上次打开的活跃会话
+     */
+    public void restoreActiveSessions() {
+        java.io.File file = new java.io.File(ACTIVE_SESSIONS_FILE);
+        if (!file.exists() || file.length() == 0) {
+            return;
+        }
+        try {
+            com.google.gson.Gson gson = new com.google.gson.Gson();
+            java.lang.reflect.Type listType = new com.google.gson.reflect.TypeToken<List<ActiveSessionInfo>>(){}.getType();
+            List<ActiveSessionInfo> snapshots;
+            try (java.io.Reader reader = new java.io.InputStreamReader(new java.io.FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8)) {
+                snapshots = gson.fromJson(reader, listType);
+            }
+            if (snapshots == null || snapshots.isEmpty()) {
+                return;
+            }
+            com.jgl.bovinishell.repository.SessionRepository sessionRepo = AppContext.getService(com.jgl.bovinishell.repository.SessionRepository.class);
+            if (sessionRepo == null) {
+                return;
+            }
+            for (ActiveSessionInfo info : snapshots) {
+                java.util.Optional<SessionConfig> opt = sessionRepo.findById(info.getSessionId());
+                if (opt.isEmpty() && info.getSessionName() != null) {
+                    opt = sessionRepo.findByName(info.getSessionName());
+                }
+                opt.ifPresent(cfg -> {
+                    if (info.getFolderName() != null && !info.getFolderName().isBlank()) {
+                        cfg.setFolderName(info.getFolderName());
+                    }
+                    openTerminalTab(cfg);
+                });
+            }
+            log.info("Successfully restored {} active sessions on startup", snapshots.size());
+        } catch (Exception e) {
+            log.error("Failed to restore active sessions", e);
+        }
     }
 }

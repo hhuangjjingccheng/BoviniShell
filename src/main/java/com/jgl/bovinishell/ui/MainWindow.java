@@ -5,14 +5,17 @@ import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -59,17 +62,24 @@ public class MainWindow extends JFrame {
      * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
      */
     public MainWindow() throws Exception {
+        loadConfigAndLocale();
         initLookAndFeel();
         initMacWindowStyle();
         initComponents();
         if (!Beans.isDesignTime()) {
             initToolWindows();
             subscribeEvents();
-            loadConfigAndLocale();
             toolWindowManager.showLeft("Explorer");
+            restoreActiveSessionsIfNeeded();
         }
         setTitle("BoviniShell");
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                handleWindowClosing();
+            }
+        });
         setSize(AppConstants.DEFAULT_WINDOW_WIDTH, AppConstants.DEFAULT_WINDOW_HEIGHT);
         setLocationRelativeTo(null);
     }
@@ -266,6 +276,13 @@ public class MainWindow extends JFrame {
                 if (result != null) refreshData();
             });
         });
+        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                if (event != null && event.getConfig() != null) {
+                    applyCompactMode(event.getConfig().isCompactMode());
+                }
+            });
+        });
     }
 
     public void switchFolder(String folderName) {
@@ -284,10 +301,76 @@ public class MainWindow extends JFrame {
 
     private void loadConfigAndLocale() {
         AppConfig config = AppConfigManager.loadConfig();
-        if (AppConstants.LANG_EN_US.equalsIgnoreCase(config.getLanguage())) {
-            Locale.setDefault(Locale.of("en", "US"));
-        } else {
-            Locale.setDefault(Locale.of("zh", "CN"));
+        Locale targetLocale = (config != null && AppConstants.LANG_EN_US.equalsIgnoreCase(config.getLanguage()))
+                ? Locale.of("en", "US") : Locale.of("zh", "CN");
+        I18nUtils.setLocale(targetLocale);
+        applyCompactMode(config != null && config.isCompactMode());
+    }
+
+    private void restoreActiveSessionsIfNeeded() {
+        AppConfig config = AppConfigManager.loadConfig();
+        if (config != null && config.isRestoreActiveSessions()
+                && terminalAreaController != null && terminalAreaController.getSessionManager() != null) {
+            SwingUtilities.invokeLater(() -> terminalAreaController.getSessionManager().restoreActiveSessions());
         }
+    }
+
+    public void handleWindowClosing() {
+        AppConfig config = AppConfigManager.loadConfig();
+        boolean hasConnectedSessions = false;
+        if (terminalAreaController != null && terminalAreaController.getModel() != null) {
+            java.util.Map<String, java.util.List<com.jgl.bovinishell.model.TerminalTab>> folderTabs =
+                    terminalAreaController.getModel().getFolderTabsMap();
+            for (java.util.List<com.jgl.bovinishell.model.TerminalTab> tabs : folderTabs.values()) {
+                if (tabs != null) {
+                    for (com.jgl.bovinishell.model.TerminalTab tab : tabs) {
+                        if (tab.isConnected()) {
+                            hasConnectedSessions = true;
+                            break;
+                        }
+                    }
+                }
+                if (hasConnectedSessions) break;
+            }
+        }
+
+        if (config != null && config.isConfirmExit() && hasConnectedSessions) {
+            int ret = JOptionPane.showConfirmDialog(
+                    this,
+                    I18nUtils.getString(I18nKeys.WINDOW_EXIT_CONFIRM_MSG),
+                    I18nUtils.getString(I18nKeys.WINDOW_EXIT_CONFIRM_TITLE),
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE
+            );
+            if (ret != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+
+        // 保存活跃会话快照（若开启）或清理快照文件
+        if (terminalAreaController != null && terminalAreaController.getSessionManager() != null) {
+            if (config != null && config.isRestoreActiveSessions()) {
+                terminalAreaController.getSessionManager().saveActiveSessionsSnapshot();
+            } else {
+                terminalAreaController.getSessionManager().clearActiveSessionsSnapshot();
+            }
+            terminalAreaController.getSessionManager().closeAllTerminals();
+        }
+
+        dispose();
+        System.exit(0);
+    }
+
+    public void applyCompactMode(boolean compact) {
+        if (topBarPanel != null) topBarPanel.applyCompactMode(compact);
+        if (farLeftBarPanel != null) farLeftBarPanel.applyCompactMode(compact);
+        if (farRightBarPanel != null) farRightBarPanel.applyCompactMode(compact);
+        if (statusBarPanel != null) statusBarPanel.applyCompactMode(compact);
+        if (centerWrapper != null) {
+            int gap = compact ? 2 : 4;
+            centerWrapper.setBorder(new EmptyBorder(0, gap, gap, gap));
+        }
+        revalidate();
+        repaint();
     }
 }

@@ -1,9 +1,11 @@
 package com.jgl.bovinishell.transfer;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.ui.transfer.TransferProgressPopup;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -337,7 +339,7 @@ public class TransferProgressPopupTest {
 
                 // 1. 测试“上传记录”模式
                 popup.setMode(TransferProgressPopup.Mode.UPLOAD);
-                assertEquals("上传记录", popup.getTitleLabel().getText(), "上传模式下标题应为“上传记录”");
+                assertEquals(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE), popup.getTitleLabel().getText(), "上传模式下标题应正确匹配国际化");
 
                 Field rowMapField = TransferProgressPopup.class.getDeclaredField("rowPanelMap");
                 rowMapField.setAccessible(true);
@@ -349,7 +351,7 @@ public class TransferProgressPopupTest {
 
                 // 2. 测试“下载记录”模式
                 popup.setMode(TransferProgressPopup.Mode.DOWNLOAD);
-                assertEquals("下载记录", popup.getTitleLabel().getText(), "下载模式下标题应为“下载记录”");
+                assertEquals(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_TITLE), popup.getTitleLabel().getText(), "下载模式下标题应正确匹配国际化");
 
                 assertEquals(1, rowMap.size(), "下载记录模式下仅应展示下载任务");
                 assertTrue(rowMap.containsKey(downloadTask.getId()), "列表中必须包含下载任务");

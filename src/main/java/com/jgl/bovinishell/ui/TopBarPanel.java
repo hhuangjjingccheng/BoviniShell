@@ -504,4 +504,15 @@ public class TopBarPanel extends JPanel {
     public JButton getArrangeBtn() {
         return arrangeBtn;
     }
+
+    /**
+     * 动态应用紧凑排版模式（缩小顶栏高度与留白）
+     */
+    public void applyCompactMode(boolean compact) {
+        int height = compact ? 34 : AppConstants.DEFAULT_TOP_BAR_HEIGHT;
+        setPreferredSize(new Dimension(-1, height));
+        setMinimumSize(new Dimension(-1, height));
+        revalidate();
+        repaint();
+    }
 }

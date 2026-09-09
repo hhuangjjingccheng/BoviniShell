@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.HistoryManager;
@@ -108,6 +110,10 @@ public class TerminalAreaController {
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         this.model = new TerminalModel();
+        AppConfig appConfig = AppConfigManager.loadConfig();
+        if (appConfig != null) {
+            this.clearAfterSend = appConfig.isClearAfterSend();
+        }
         // 初始化 UI 组件
         this.rootPanel = new JPanel(new BorderLayout());
         this.rootPanel.setOpaque(false);
@@ -798,6 +804,13 @@ public class TerminalAreaController {
         EventBusManager.subscribe(SshSessionStatusEvent.class, event -> updateConnectionStatus());
         EventBusManager.subscribe(SessionSwitchedEvent.class, event -> updateConnectionStatus());
         EventBusManager.subscribe(TerminalTabSwitchedEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                if (event != null && event.getConfig() != null) {
+                    this.clearAfterSend = event.getConfig().isClearAfterSend();
+                }
+            });
+        });
     }
 
     private void onFolderSwitched(FolderSwitchedEvent event) {

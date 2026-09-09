@@ -18,11 +18,13 @@ import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.io.File;
+import java.util.Locale;
 
 /**
  * 程序的独立启动器类。
@@ -41,14 +43,19 @@ public class BoviniShellLauncher {
         // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
 
+        // 立即从持久化配置中读取并初始化全局语言环境，确保在任何 UI、字体与组件加载之前生效
+        AppConfig startupConfig = AppConfigManager.loadConfig();
+        Locale startupLocale = (startupConfig != null && AppConstants.LANG_EN_US.equalsIgnoreCase(startupConfig.getLanguage()))
+                ? Locale.of("en", "US") : Locale.of("zh", "CN");
+        I18nUtils.setLocale(startupLocale);
+
         // macOS 原生外观适配：必须在 AWT/Swing 初始化之前设置（详见 https://www.formdev.com/flatlaf/macos/）。
         // FlatLaf 已内置 macOS 原生支持，窗口标题栏外观由系统驱动，无需 JNA / BouncyCastle 等额外依赖。
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
             System.setProperty("apple.laf.useScreenMenuBar", "true");
             System.setProperty("apple.awt.application.name", "BoviniShell");
             // 标题栏外观：按启动时的主题配置固定为 dark/light。
-            AppConfig startupConfig = AppConfigManager.loadConfig();
-            String appearance = AppConstants.THEME_DARK.equalsIgnoreCase(startupConfig.getTheme())
+            String appearance = (startupConfig != null && AppConstants.THEME_DARK.equalsIgnoreCase(startupConfig.getTheme()))
                     ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua";
             System.setProperty("apple.awt.application.appearance", appearance);
         }

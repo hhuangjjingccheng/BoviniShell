@@ -209,4 +209,15 @@ public class StatusBarPanel extends JPanel {
     public com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget getTransferStatusBarWidget() {
         return transferStatusBarWidget;
     }
+
+    /**
+     * 动态应用紧凑排版模式（调整状态栏高度）
+     */
+    public void applyCompactMode(boolean compact) {
+        int height = compact ? 20 : 24;
+        setPreferredSize(new Dimension(0, height));
+        setMinimumSize(new Dimension(0, height));
+        revalidate();
+        repaint();
+    }
 }

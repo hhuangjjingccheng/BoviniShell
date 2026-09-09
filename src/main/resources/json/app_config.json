@@ -1,10 +1,11 @@
 {
-  "language": "zh_CN",
+  "language": "en_US",
   "theme": "dark",
   "svgSize": 22,
   "javaHome": "",
   "uiFontFamily": "",
   "uiFontSize": 13,
+  "compactMode": false,
   "terminal": {
     "fontFamily": "Menlo",
     "fontSize": 13,

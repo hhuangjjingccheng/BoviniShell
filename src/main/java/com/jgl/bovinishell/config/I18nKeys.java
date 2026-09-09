@@ -187,10 +187,15 @@ public interface I18nKeys {
     String SETTINGS_DESC_DATA_STORAGE = "settings.desc.data_storage";
     String SETTINGS_DESC_JAVA_RESTART = "settings.desc.java_restart";
     String SETTINGS_DESC_KEEPALIVE = "settings.desc.keepalive";
+    String SETTINGS_DESC_LANGUAGE_RESTART = "settings.desc.language_restart";
     String SETTINGS_DESC_RESTORE_SESSIONS = "settings.desc.restore_sessions";
     String SETTINGS_DESC_SHFMT_ENGINE = "settings.desc.shfmt_engine";
     String SETTINGS_DESC_TERM_FONT_RESTART = "settings.desc.term_font_restart";
     String SETTINGS_DESC_UI_FONT_RESTART = "settings.desc.ui_font_restart";
+    String SETTINGS_RESTART_TITLE = "settings.restart.title";
+    String SETTINGS_RESTART_MSG = "settings.restart.msg";
+    String SETTINGS_RESTART_NOW = "settings.restart.now";
+    String SETTINGS_RESTART_LATER = "settings.restart.later";
     String SETTINGS_DIALOG_TITLE = "settings.dialog.title";
     String SETTINGS_JAVA_CHOOSE_DIR_TITLE = "settings.java.choose_dir_title";
     String SETTINGS_JAVA_EMPTY_HINT = "settings.java.empty_hint";
@@ -326,4 +331,6 @@ public interface I18nKeys {
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_NEW_CATEGORY = "topbar.prompt_new_category";
     String TOPBAR_TITLE_NEW_CATEGORY = "topbar.title_new_category";
+    String WINDOW_EXIT_CONFIRM_MSG = "window.exit.confirm.msg";
+    String WINDOW_EXIT_CONFIRM_TITLE = "window.exit.confirm.title";
 }

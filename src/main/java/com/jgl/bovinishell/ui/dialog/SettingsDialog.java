@@ -6,6 +6,9 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppLifecycleManager;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -19,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import java.util.Locale;
 import javax.swing.border.EmptyBorder;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -556,16 +560,22 @@ public class SettingsDialog extends JDialog {
         langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(langSelectBtn, gbc);
 
-        // 2. 界面字体
         gbc.gridx = 0;
         gbc.gridy = 3;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_LANGUAGE_RESTART)), gbc);
+
+        // 2. 界面字体
+        gbc.gridx = 0;
+        gbc.gridy = 4;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_FONT)), gbc);
 
-        gbc.gridy = 4;
+        gbc.gridy = 5;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -579,7 +589,7 @@ public class SettingsDialog extends JDialog {
         form.add(uiFontSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 6;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FONT_SIZE)), gbc);
 
         gbc.gridx = 1;
@@ -589,28 +599,28 @@ public class SettingsDialog extends JDialog {
         form.add(uiFontSizeSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 6;
+        gbc.gridy = 7;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(2, 0, 6, 12);
         form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_UI_FONT_RESTART)), gbc);
 
         // 3. 界面排版
         gbc.gridx = 0;
-        gbc.gridy = 7;
+        gbc.gridy = 8;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 12);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_OPTIONS)), gbc);
 
-        gbc.gridy = 8;
+        gbc.gridy = 9;
         gbc.insets = new Insets(4, 0, 2, 12);
         compactModeCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_COMPACT_MODE));
         compactModeCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         compactModeCheckBox.setOpaque(false);
         form.add(compactModeCheckBox, gbc);
 
-        gbc.gridy = 9;
+        gbc.gridy = 10;
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_COMPACT_MODE)), gbc);
 
@@ -669,11 +679,25 @@ public class SettingsDialog extends JDialog {
         pathRow.setOpaque(false);
         JLabel pLbl = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_DATA_PATH));
         pLbl.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        String userHome = System.getProperty("user.home", "");
-        File configDir = new File(userHome, ".bovinishell");
+        File configDir = new File(AppConstants.APP_DATA_DIR);
         dataPathValueLabel = new JLabel(configDir.getAbsolutePath());
         dataPathValueLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         dataPathValueLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        dataPathValueLabel.setToolTipText(configDir.getAbsolutePath() + " (点击在文件管理器中打开)");
+        dataPathValueLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        dataPathValueLabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                try {
+                    if (!configDir.exists()) {
+                        configDir.mkdirs();
+                    }
+                    Desktop.getDesktop().open(configDir);
+                } catch (Exception ex) {
+                    log.warn("Failed to open data directory: {}", ex.getMessage());
+                }
+            }
+        });
         pathRow.add(pLbl);
         pathRow.add(dataPathValueLabel);
         form.add(pathRow, gbc);
@@ -1169,7 +1193,7 @@ public class SettingsDialog extends JDialog {
         }
         uiFontSizeSelectBtn.setSelectedItem(config.getUiFontSize() > 0 ? config.getUiFontSize() : 13);
 
-        compactModeCheckBox.setSelected(false);
+        compactModeCheckBox.setSelected(config.isCompactMode());
 
         // 2. 系统
         restoreSessionsCheckBox.setSelected(config.isRestoreActiveSessions());
@@ -1376,12 +1400,19 @@ public class SettingsDialog extends JDialog {
         cancelBtn.addActionListener(e -> dispose());
 
         applyBtn.addActionListener(e -> {
-            saveSettings();
-            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
+            boolean langChanged = saveSettings();
+            if (langChanged) {
+                promptRestart();
+            } else {
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
+            }
         });
 
         okBtn.addActionListener(e -> {
-            saveSettings();
+            boolean langChanged = saveSettings();
+            if (langChanged) {
+                promptRestart();
+            }
             dispose();
         });
     }
@@ -1534,7 +1565,7 @@ public class SettingsDialog extends JDialog {
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_RESTORED));
     }
 
-    private void saveSettings() {
+    private boolean saveSettings() {
         AppConfig config = AppConfigManager.loadConfig();
 
         // 外观
@@ -1544,12 +1575,16 @@ public class SettingsDialog extends JDialog {
         config.setTheme(newTheme);
 
         boolean en = langSelectBtn.getSelectedIndex() == 1;
-        config.setLanguage(en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN);
+        String oldLang = config.getLanguage();
+        String newLang = en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
+        boolean langChanged = !newLang.equalsIgnoreCase(oldLang);
+        config.setLanguage(newLang);
 
         String selectedUiFont = uiFontSelectBtn.getSelectedItem();
         config.setUiFontFamily(selectedUiFont != null && !FontUtils.DEFAULT_FONT_OPTION.equals(selectedUiFont) ? selectedUiFont : "");
         Integer uiSize = uiFontSizeSelectBtn.getSelectedItem();
         config.setUiFontSize(uiSize != null ? uiSize : 13);
+        config.setCompactMode(compactModeCheckBox.isSelected());
 
         // 系统
         config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
@@ -1588,6 +1623,18 @@ public class SettingsDialog extends JDialog {
 
         AppConfigManager.saveConfig(config);
 
+        // 重新加载全局字体缓存（使新开会话即时生效）
+        FontUtils.reloadFonts();
+
+        // 派发全局配置更新事件（供主窗口、工具栏、脚本编辑器即时响应紧凑排版与发送选项等）
+        EventBusManager.post(new AppConfigChangedEvent(config));
+
+        // 若语言发生变更，更新运行时 Locale 与 I18nUtils 缓存
+        if (langChanged) {
+            Locale targetLocale = en ? Locale.of("en", "US") : Locale.of("zh", "CN");
+            I18nUtils.setLocale(targetLocale);
+        }
+
         // 若主题发生变更，触发全局即时热重载
         if (!newTheme.equalsIgnoreCase(oldTheme)) {
             try {
@@ -1595,6 +1642,30 @@ public class SettingsDialog extends JDialog {
             } catch (Exception ex) {
                 log.error("Failed to switch theme globally", ex);
             }
+        }
+
+        return langChanged;
+    }
+
+    private void promptRestart() {
+        Object[] options = new Object[]{
+                I18nUtils.getString(I18nKeys.SETTINGS_RESTART_NOW),
+                I18nUtils.getString(I18nKeys.SETTINGS_RESTART_LATER)
+        };
+        int choice = JOptionPane.showOptionDialog(
+                this,
+                I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG),
+                I18nUtils.getString(I18nKeys.SETTINGS_RESTART_TITLE),
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                options,
+                options[0]
+        );
+        if (choice == JOptionPane.YES_OPTION) {
+            AppLifecycleManager.restartApplication();
+        } else {
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
         }
     }
 
