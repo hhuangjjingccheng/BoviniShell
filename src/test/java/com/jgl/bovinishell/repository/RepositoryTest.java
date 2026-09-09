@@ -69,23 +69,117 @@ class RepositoryTest {
         config.setTheme("Light");
         config.setUiFontSize(15);
         config.setJavaHome("/test/path/java21");
+        config.setTerminalFontFamily("Menlo");
+        config.setTerminalFontSize(14);
+        config.setTerminalCursorShape("BLOCK");
+        config.setTerminalCursorBlink(true);
+        config.setDefaultPort(2222);
+        config.setSshTimeoutSeconds(20);
+        config.setSshKeepAliveInterval(45);
         repo.saveConfig(config);
 
         AppConfig reloaded = repo.loadConfig();
+        assertSame(config, reloaded, "连续 loadConfig 应直接命中内存缓存");
         assertEquals("Light", reloaded.getTheme());
         assertEquals(15, reloaded.getUiFontSize());
         assertEquals("/test/path/java21", reloaded.getJavaHome());
+        assertEquals("Menlo", reloaded.getTerminalFontFamily());
+        assertEquals(14, reloaded.getTerminalFontSize());
+        assertEquals("BLOCK", reloaded.getTerminalCursorShape());
+        assertTrue(reloaded.isTerminalCursorBlink());
+        assertEquals(2222, reloaded.getDefaultPort());
+        assertEquals(20, reloaded.getSshTimeoutSeconds());
+        assertEquals(45, reloaded.getSshKeepAliveInterval());
 
-        // 验证持久化 JSON 文件精炼纯净，使用 javaHome 且不包含冗余领域字段
+        // 验证强制 reloadConfig 从持久化磁盘重新载入
+        AppConfig reloadedFromDisk = repo.reloadConfig();
+        assertNotNull(reloadedFromDisk);
+        assertEquals("Light", reloadedFromDisk.getTheme());
+        assertEquals(15, reloadedFromDisk.getUiFontSize());
+        assertEquals("/test/path/java21", reloadedFromDisk.getJavaHome());
+        assertEquals("Menlo", reloadedFromDisk.getTerminalFontFamily());
+        assertEquals(14, reloadedFromDisk.getTerminalFontSize());
+        assertEquals("BLOCK", reloadedFromDisk.getTerminalCursorShape());
+        assertTrue(reloadedFromDisk.isTerminalCursorBlink());
+        assertEquals(2222, reloadedFromDisk.getDefaultPort());
+        assertEquals(20, reloadedFromDisk.getSshTimeoutSeconds());
+        assertEquals(45, reloadedFromDisk.getSshKeepAliveInterval());
+
+        // 验证持久化 JSON 文件精炼纯净，使用 javaHome 且包含结构化 terminal，不包含冗余/旧版字段
         File configFile = new File(tempDir.toFile(), "app_config.json");
         assertTrue(configFile.exists());
         String content = java.nio.file.Files.readString(configFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(content.contains("\"javaHome\""), "持久化 JSON 应包含 javaHome 字段");
+        assertTrue(content.contains("\"terminal\""), "持久化 JSON 应包含结构化 terminal 对象");
+        assertTrue(content.contains("\"fontFamily\": \"Menlo\""), "terminal 应包含 fontFamily");
+        assertTrue(content.contains("\"defaultPort\": 2222"), "terminal 应包含 defaultPort");
+        assertTrue(content.contains("\"sshTimeoutSeconds\": 20"), "持久化 JSON 应包含 sshTimeoutSeconds");
+        assertFalse(content.contains("\"terminalFontFamily\""), "持久化 JSON 不应包含旧版扁平 terminalFontFamily 字段");
+        assertFalse(content.contains("\"terminalFontSize\""), "持久化 JSON 不应包含旧版扁平 terminalFontSize 字段");
+        assertFalse(content.contains("\"terminalCursorShape\""), "持久化 JSON 不应包含旧版扁平 terminalCursorShape 字段");
+        assertFalse(content.contains("\"terminalCursorBlink\""), "持久化 JSON 不应包含旧版扁平 terminalCursorBlink 字段");
         assertFalse(content.contains("\"customJavaHome\""), "持久化 JSON 不应包含旧版 customJavaHome 字段");
         assertFalse(content.contains("activeSessions"), "不应包含冗余的 activeSessions 字段");
         assertFalse(content.contains("importedKeys"), "不应包含冗余的 importedKeys 字段");
         assertFalse(content.contains("commandCategories"), "不应包含冗余的 commandCategories 字段");
         assertFalse(content.contains("\"folders\""), "不应包含已提取至独立 project_management.json 的 folders 字段");
+
+        // 验证开发态双向同步与沙箱隔离能力 (Dev Workspace Dual-Sync)
+        if (repo instanceof JsonConfigRepository jsonRepo) {
+            File mockDevFile = new File(tempDir.toFile(), "mock_dev_app_config.json");
+            jsonRepo.setDevFileForTesting(mockDevFile);
+
+            reloadedFromDisk.setTheme("Dark");
+            reloadedFromDisk.setUiFontSize(16);
+            reloadedFromDisk.setDefaultPort(22);
+            jsonRepo.saveConfig(reloadedFromDisk);
+
+            assertTrue(mockDevFile.exists(), "开发态双向同步文件必须生成");
+            String devContent = java.nio.file.Files.readString(mockDevFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(devContent.contains("\"theme\": \"Dark\""));
+            assertTrue(devContent.contains("\"uiFontSize\": 16"));
+            assertTrue(devContent.contains("\"javaHome\": \"/test/path/java21\""));
+            assertTrue(devContent.contains("\"terminal\""));
+            assertTrue(devContent.contains("\"defaultPort\": 22"));
+            assertFalse(devContent.contains("\"terminalFontFamily\""));
+        }
+    }
+
+    @Test
+    void testLegacyTerminalConfigMigration() throws Exception {
+        // 创建一个模拟的旧版扁平 terminal 配置 JSON
+        File legacyFile = new File(tempDir.toFile(), "app_config.json");
+        String legacyJson = "{\n" +
+                "  \"language\": \"zh_CN\",\n" +
+                "  \"theme\": \"dark\",\n" +
+                "  \"javaHome\": \"/legacy/java\",\n" +
+                "  \"terminalFontFamily\": \"JetBrains Mono\",\n" +
+                "  \"terminalFontSize\": 16,\n" +
+                "  \"terminalCursorShape\": \"UNDERLINE\",\n" +
+                "  \"terminalCursorBlink\": false,\n" +
+                "  \"defaultPort\": 22022\n" +
+                "}\n";
+        java.nio.file.Files.writeString(legacyFile.toPath(), legacyJson, java.nio.charset.StandardCharsets.UTF_8);
+
+        ConfigRepository repo = testInjector.getInstance(ConfigRepository.class);
+        repo.reloadConfig();
+        AppConfig migrated = repo.loadConfig();
+
+        assertNotNull(migrated.getTerminal());
+        assertEquals("JetBrains Mono", migrated.getTerminal().getFontFamily());
+        assertEquals(16, migrated.getTerminal().getFontSize());
+        assertEquals("UNDERLINE", migrated.getTerminal().getCursorShape());
+        assertFalse(migrated.getTerminal().isCursorBlink());
+        assertEquals(22022, migrated.getTerminal().getDefaultPort());
+
+        // 验证物理文件已被自动升级重构为包含 terminal 嵌套对象且不含扁平字段
+        String updatedContent = java.nio.file.Files.readString(legacyFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(updatedContent.contains("\"terminal\""));
+        assertTrue(updatedContent.contains("\"fontFamily\": \"JetBrains Mono\""));
+        assertTrue(updatedContent.contains("\"fontSize\": 16"));
+        assertTrue(updatedContent.contains("\"cursorShape\": \"UNDERLINE\""));
+        assertFalse(updatedContent.contains("\"terminalFontFamily\""));
+        assertFalse(updatedContent.contains("\"terminalFontSize\""));
     }
 
     @Test

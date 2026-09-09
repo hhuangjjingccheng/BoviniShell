@@ -30,4 +30,13 @@ public class AppConfigManager {
     public static void saveConfig(AppConfig config) {
         getRepository().saveConfig(config);
     }
+
+    /**
+     * 强制刷新内存缓存并重新加载配置。
+     *
+     * @return 刷新后的应用配置对象
+     */
+    public static AppConfig reloadConfig() {
+        return getRepository().reloadConfig();
+    }
 }

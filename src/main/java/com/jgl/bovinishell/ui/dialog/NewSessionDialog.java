@@ -197,7 +197,9 @@ public class NewSessionDialog extends JDialog {
         gbc_portField.weightx = 1.0;
         gbc_portField.gridx = 1;
         gbc_portField.gridy = 3;
-        portField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT), 6);
+        AppConfig appConfig = AppConfigManager.loadConfig();
+        int defPort = appConfig != null && appConfig.getDefaultPort() > 0 ? appConfig.getDefaultPort() : AppConstants.DEFAULT_SSH_PORT;
+        portField = new JTextField(String.valueOf(defPort), 6);
         formPanel.add(portField, gbc_portField);
 
         // 5. 用户名

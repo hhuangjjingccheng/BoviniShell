@@ -54,8 +54,9 @@ public class KeyPersistenceTest {
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws Exception {
         AppContext.shutdown();
+        Thread.sleep(100);
     }
 
     @Test

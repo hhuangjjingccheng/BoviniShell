@@ -39,21 +39,9 @@ public class AppConfig {
      */
     private int uiFontSize = 13;
     /**
-     * 用户自定义的终端等宽字体名称（留空表示使用系统原生默认字体）。
+     * 终端与连接偏好配置。
      */
-    private String terminalFontFamily = "";
-    /**
-     * 终端字体大小。
-     */
-    private int terminalFontSize = 13;
-    /**
-     * 终端光标样式 (BLOCK, UNDERLINE, VERTICAL_BAR)。
-     */
-    private String terminalCursorShape = "BLOCK";
-    /**
-     * 终端光标是否闪烁。
-     */
-    private boolean terminalCursorBlink = true;
+    private TerminalConfig terminal = new TerminalConfig();
     /**
      * SSH 连接超时时间（秒）。
      */
@@ -188,36 +176,55 @@ public class AppConfig {
         this.uiFontSize = uiFontSize > 0 ? uiFontSize : 13;
     }
 
+    public TerminalConfig getTerminal() {
+        if (terminal == null) {
+            terminal = new TerminalConfig();
+        }
+        return terminal;
+    }
+
+    public void setTerminal(TerminalConfig terminal) {
+        this.terminal = terminal != null ? terminal : new TerminalConfig();
+    }
+
     public String getTerminalFontFamily() {
-        return terminalFontFamily != null ? terminalFontFamily : "";
+        return getTerminal().getFontFamily();
     }
 
     public void setTerminalFontFamily(String terminalFontFamily) {
-        this.terminalFontFamily = terminalFontFamily != null ? terminalFontFamily : "";
+        getTerminal().setFontFamily(terminalFontFamily);
     }
 
     public int getTerminalFontSize() {
-        return terminalFontSize > 0 ? terminalFontSize : 13;
+        return getTerminal().getFontSize();
     }
 
     public void setTerminalFontSize(int terminalFontSize) {
-        this.terminalFontSize = terminalFontSize > 0 ? terminalFontSize : 13;
+        getTerminal().setFontSize(terminalFontSize);
     }
 
     public String getTerminalCursorShape() {
-        return terminalCursorShape != null ? terminalCursorShape : "BLOCK";
+        return getTerminal().getCursorShape();
     }
 
     public void setTerminalCursorShape(String terminalCursorShape) {
-        this.terminalCursorShape = terminalCursorShape != null ? terminalCursorShape : "BLOCK";
+        getTerminal().setCursorShape(terminalCursorShape);
     }
 
     public boolean isTerminalCursorBlink() {
-        return terminalCursorBlink;
+        return getTerminal().isCursorBlink();
     }
 
     public void setTerminalCursorBlink(boolean terminalCursorBlink) {
-        this.terminalCursorBlink = terminalCursorBlink;
+        getTerminal().setCursorBlink(terminalCursorBlink);
+    }
+
+    public int getDefaultPort() {
+        return getTerminal().getDefaultPort();
+    }
+
+    public void setDefaultPort(int defaultPort) {
+        getTerminal().setDefaultPort(defaultPort);
     }
 
     public int getSshTimeoutSeconds() {

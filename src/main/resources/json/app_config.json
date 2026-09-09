@@ -1,5 +1,22 @@
 {
   "language": "zh_CN",
-  "theme": "light",
-  "javaHome": ""
+  "theme": "dark",
+  "svgSize": 22,
+  "javaHome": "",
+  "uiFontFamily": "",
+  "uiFontSize": 13,
+  "terminal": {
+    "fontFamily": "Menlo",
+    "fontSize": 13,
+    "cursorShape": "BLOCK",
+    "cursorBlink": true,
+    "defaultPort": 22
+  },
+  "sshTimeoutSeconds": 15,
+  "sshKeepAliveInterval": 30,
+  "restoreActiveSessions": true,
+  "confirmExit": true,
+  "clearAfterSend": false,
+  "appendCR": true,
+  "customShfmtPath": ""
 }

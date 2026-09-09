@@ -1201,7 +1201,7 @@ public class SettingsDialog extends JDialog {
         cursorBlinkCheckBox.setSelected(config.isTerminalCursorBlink());
 
         // 4. 终端连接
-        defaultPortField.setText("22");
+        defaultPortField.setText(String.valueOf(config.getDefaultPort()));
         timeoutSelectBtn.setSelectedItem(config.getSshTimeoutSeconds());
         keepAliveSelectBtn.setSelectedItem(config.getSshKeepAliveInterval());
 
@@ -1565,6 +1565,13 @@ public class SettingsDialog extends JDialog {
         config.setTerminalCursorBlink(cursorBlinkCheckBox.isSelected());
 
         // 连接
+        try {
+            int p = Integer.parseInt(defaultPortField.getText().trim());
+            if (p > 0 && p <= 65535) {
+                config.setDefaultPort(p);
+            }
+        } catch (Exception ignored) {
+        }
         Integer timeout = timeoutSelectBtn.getSelectedItem();
         config.setSshTimeoutSeconds(timeout != null ? timeout : 15);
         Integer keepAlive = keepAliveSelectBtn.getSelectedItem();

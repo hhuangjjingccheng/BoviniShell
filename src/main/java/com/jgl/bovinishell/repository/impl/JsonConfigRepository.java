@@ -1,38 +1,231 @@
 package com.jgl.bovinishell.repository.impl;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.google.inject.name.Named;
 import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.lang.reflect.Modifier;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 基于 JSON 文件的全局配置仓储实现。
+ * <p>
+ * 特性与架构优化：
+ * 1. **高性能内存缓存**：采用 volatile 引用与互斥锁，避免重复的磁盘 I/O 和 JSON 反序列化开销；
+ * 2. **开发态智能双向同步 (Dev Workspace Dual-Sync)**：在 IDE/源码开发环境运行时，保存配置除写入操作系统运行时目录外，
+ *    自动回写工程源码 {@code src/main/resources/json/app_config.json} 与 {@code target/classes}，提供极致的所见即所得开发体验；
+ * 3. **沙箱隔离与测试保障**：支持 {@link #setDevFileForTesting(File)}，确保单元测试沙箱环境下精准测试且不污染工程真实源码；
+ * 4. **领域纯净解耦**：仅负责全局应用基础偏好（主题、语言、Java路径、界面字体字号等），不混入已拆分的会话、项目、密钥领域数据。
  */
 @Singleton
 public class JsonConfigRepository implements ConfigRepository {
+    private static final Logger log = LoggerFactory.getLogger(JsonConfigRepository.class);
     private static final String CONFIG_FILE_NAME = "app_config.json";
     private static final String CONFIG_TEMPLATE_PATH = "/json/app_config.json";
 
     private final DataStorageService storageService;
+    private final String baseDir;
+    private final Gson gson;
+    private final Object ioLock = new Object();
+
+    private volatile AppConfig cachedConfig = null;
+    private volatile File devFileOverride = null;
 
     @Inject
-    public JsonConfigRepository(DataStorageService storageService) {
+    public JsonConfigRepository(DataStorageService storageService,
+                                @Named("app.data.dir") String baseDir) {
         this.storageService = storageService;
+        this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
+        this.gson = new GsonBuilder()
+                .setPrettyPrinting()
+                .disableHtmlEscaping()
+                .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
+                .create();
+    }
+
+    public JsonConfigRepository(DataStorageService storageService) {
+        this(storageService, (storageService instanceof JsonFileDataStorageService s) ? s.getBaseDir() : AppConstants.APP_DATA_DIR);
+    }
+
+    /**
+     * 设置自定义开发环境同步文件（主要供单元测试精确验证同步与沙箱隔离）。
+     */
+    public void setDevFileForTesting(File devFile) {
+        this.devFileOverride = devFile;
     }
 
     @Override
     public AppConfig loadConfig() {
-        return storageService.loadData(
-                CONFIG_FILE_NAME,
-                CONFIG_TEMPLATE_PATH,
-                AppConfig.class,
-                AppConfig::new
-        );
+        if (cachedConfig != null) {
+            return cachedConfig;
+        }
+        synchronized (ioLock) {
+            if (cachedConfig != null) {
+                return cachedConfig;
+            }
+            AppConfig config = null;
+            if (devFileOverride != null && devFileOverride.exists()) {
+                try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFileOverride), StandardCharsets.UTF_8)) {
+                    config = gson.fromJson(isr, AppConfig.class);
+                } catch (Exception ignored) {
+                }
+            }
+            if (config == null) {
+                config = storageService.loadData(
+                        CONFIG_FILE_NAME,
+                        CONFIG_TEMPLATE_PATH,
+                        AppConfig.class,
+                        AppConfig::new
+                );
+            }
+            if (config == null) {
+                config = new AppConfig();
+            }
+            migrateLegacyTerminalConfigIfNeeded(config);
+            cachedConfig = config;
+            return cachedConfig;
+        }
+    }
+
+    private void migrateLegacyTerminalConfigIfNeeded(AppConfig config) {
+        if (config == null) {
+            return;
+        }
+        if (config.getTerminal() == null) {
+            config.setTerminal(new TerminalConfig());
+        }
+        try {
+            File runtimeFile = new File(baseDir, CONFIG_FILE_NAME);
+            if (runtimeFile.exists()) {
+                String raw = java.nio.file.Files.readString(runtimeFile.toPath(), StandardCharsets.UTF_8);
+                if (raw.contains("\"terminalFontFamily\"") && !raw.contains("\"terminal\"")) {
+                    com.google.gson.JsonObject obj = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+                    TerminalConfig tc = config.getTerminal();
+                    if (obj.has("terminalFontFamily")) tc.setFontFamily(obj.get("terminalFontFamily").getAsString());
+                    if (obj.has("terminalFontSize")) tc.setFontSize(obj.get("terminalFontSize").getAsInt());
+                    if (obj.has("terminalCursorShape")) tc.setCursorShape(obj.get("terminalCursorShape").getAsString());
+                    if (obj.has("terminalCursorBlink")) tc.setCursorBlink(obj.get("terminalCursorBlink").getAsBoolean());
+                    if (obj.has("defaultPort")) tc.setDefaultPort(obj.get("defaultPort").getAsInt());
+                    storageService.saveData(CONFIG_FILE_NAME, config);
+                    log.info("Successfully migrated legacy flat terminal config to nested terminal object");
+                }
+            }
+        } catch (Exception e) {
+            log.debug("No legacy terminal migration needed or failed: {}", e.getMessage());
+        }
     }
 
     @Override
     public void saveConfig(AppConfig config) {
-        storageService.saveData(CONFIG_FILE_NAME, config != null ? config : new AppConfig());
+        AppConfig toSave = config != null ? config : new AppConfig();
+        synchronized (ioLock) {
+            cachedConfig = toSave;
+            try {
+                // 1. 标准运行时持久化到系统用户数据目录 (APP_DATA_DIR)
+                storageService.saveData(CONFIG_FILE_NAME, toSave);
+
+                // 2. 开发态智能双轨同步到工程源码 src/main/resources/json/app_config.json
+                syncToDevWorkspace(toSave);
+            } catch (Exception e) {
+                log.error("Failed to save config: {}", e.getMessage(), e);
+            }
+        }
+    }
+
+    @Override
+    public AppConfig reloadConfig() {
+        synchronized (ioLock) {
+            cachedConfig = null;
+            return loadConfig();
+        }
+    }
+
+    private void syncToDevWorkspace(AppConfig config) {
+        if (!AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+            return;
+        }
+        try {
+            File devFile = getDevWorkspaceFile();
+            if (devFile != null) {
+                writeJsonToFile(devFile, config);
+                log.info("Successfully synced app_config to dev workspace: {}", devFile.getAbsolutePath());
+            }
+
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+                File targetClassFile = findTargetClassJsonFile();
+                if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
+                    writeJsonToFile(targetClassFile, config);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to sync app_config to dev workspace json: {}", e.getMessage());
+        }
+    }
+
+    private void writeJsonToFile(File file, AppConfig config) throws Exception {
+        if (file.getParentFile() != null && !file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            gson.toJson(config != null ? config : new AppConfig(), writer);
+            writer.write("\n");
+            writer.flush();
+        }
+    }
+
+    private File getDevWorkspaceFile() {
+        if (devFileOverride != null) {
+            return devFileOverride;
+        }
+        File direct = new File("src/main/resources/json/app_config.json");
+        if (direct.exists() && direct.isFile()) {
+            return direct;
+        }
+        try {
+            URL url = getClass().getResource(CONFIG_TEMPLATE_PATH);
+            if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
+                File classFile = new File(url.toURI());
+                File dir = classFile.getParentFile(); // json
+                if (dir != null) dir = dir.getParentFile(); // classes
+                if (dir != null) dir = dir.getParentFile(); // target
+                if (dir != null) dir = dir.getParentFile(); // project root
+                if (dir != null) {
+                    File candidate = new File(dir, "src/main/resources/json/app_config.json");
+                    if (candidate.exists()) {
+                        return candidate;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private File findTargetClassJsonFile() {
+        try {
+            URL url = getClass().getResource(CONFIG_TEMPLATE_PATH);
+            if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
+                return new File(url.toURI());
+            }
+        } catch (Exception ignored) {
+        }
+        File targetFile = new File("target/classes/json/app_config.json");
+        return targetFile.exists() ? targetFile : null;
     }
 }

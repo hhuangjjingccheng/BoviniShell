@@ -18,4 +18,13 @@ public interface ConfigRepository {
      * @param config 应用配置对象
      */
     void saveConfig(AppConfig config);
+
+    /**
+     * 重新加载配置并强制刷新内存缓存。
+     *
+     * @return 刷新后的应用配置对象
+     */
+    default AppConfig reloadConfig() {
+        return loadConfig();
+    }
 }
