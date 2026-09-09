@@ -1,18 +1,54 @@
 package com.jgl.bovinishell.ui;
 
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.name.Names;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.NotificationRepository;
+import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.*;
 import java.awt.*;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class NotificationPanelTest {
+
+    @TempDir
+    static Path tempDir;
+
+    @BeforeEach
+    void setUp() {
+        String testDataDir = tempDir.toAbsolutePath().toString();
+        Injector testInjector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bindConstant().annotatedWith(Names.named("app.data.dir")).to(testDataDir);
+                bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
+                bind(com.jgl.bovinishell.repository.ConfigRepository.class).to(com.jgl.bovinishell.repository.impl.JsonConfigRepository.class).asEagerSingleton();
+                bind(EventBusManager.class).asEagerSingleton();
+                bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
+            }
+        });
+        AppContext.setInjectorForTesting(testInjector);
+    }
+
+    @AfterEach
+    void tearDown() {
+        AppContext.shutdown();
+    }
 
     @Test
     void testCardLayoutAndSizing() {

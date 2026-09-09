@@ -81,7 +81,7 @@ public class JsonProjectRepository implements ProjectRepository {
         try {
             List<String> list = null;
             File devFile = getDevWorkspaceFile();
-            if (devFile != null && devFile.exists() && (AppConstants.APP_DATA_DIR.equals(baseDir) || devFileOverride != null)) {
+            if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try {
                     String raw = Files.readString(devFile.toPath(), StandardCharsets.UTF_8);
                     list = parseJsonContent(raw);
@@ -317,7 +317,7 @@ public class JsonProjectRepository implements ProjectRepository {
     }
 
     private void syncToDevWorkspace(List<String> list) {
-        if (!AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+        if (devFileOverride == null && (!AppConstants.APP_DATA_DIR.equals(baseDir) || AppConstants.isUnitTestEnvironment())) {
             return;
         }
         try {
@@ -327,7 +327,7 @@ public class JsonProjectRepository implements ProjectRepository {
                 log.info("Successfully synced {} projects to dev workspace: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);

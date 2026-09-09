@@ -148,4 +148,29 @@ public class CommandRepositoryTest {
         repository.deleteCategory("默认分类");
         assertTrue(repository.getCategoryNames().contains("默认分类"));
     }
+
+    @Test
+    @DisplayName("测试开发态双轨同步与沙箱隔离机制")
+    void testDevWorkspaceDualSyncAndSandboxing() throws Exception {
+        if (repository instanceof JsonCommandRepository jsonRepo) {
+            File mockDevFile = new File(tempDir.toFile(), "mock_dev_command_management.json");
+            jsonRepo.setDevFileForTesting(mockDevFile);
+
+            repository.addCategory("运维工具集");
+            CommandItem cmd = new CommandItem("查看磁盘", "df -h", true);
+            repository.saveOrUpdateCommand("运维工具集", cmd);
+
+            assertTrue(mockDevFile.exists(), "开发态双向同步文件必须生成");
+            String devContent = java.nio.file.Files.readString(mockDevFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(devContent.contains("运维工具集"), "开发态同步文件应包含新增分类");
+            assertTrue(devContent.contains("查看磁盘"), "开发态同步文件应包含新增命令");
+
+            // 重载并验证
+            List<CommandCategory> reloaded = jsonRepo.findAll();
+            assertTrue(reloaded.stream().anyMatch(c -> "运维工具集".equals(c.getName())));
+
+            // 重置
+            jsonRepo.setDevFileForTesting(null);
+        }
+    }
 }

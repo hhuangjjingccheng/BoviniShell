@@ -1,42 +1,47 @@
 [
   {
-    "id": "28dfc373-3b99-4932-aa17-4d9b459cdd90",
-    "name": "47.98.179.188 ",
-    "host": "47.98.179.188 ",
+    "id": "6718f078-4b71-440c-bc69-566c1e178698",
+    "name": "192.168.20.230",
+    "host": "192.168.20.230",
     "port": 22,
     "username": "root",
-    "password": "Hyzn@85572000",
-    "privateKeyPath": null,
+    "password": "12345678",
+    "folderName": "测试"
+  },
+  {
+    "id": "a98d233b-1e00-438f-b35f-272c525953ce",
+    "name": "8.209.62.165",
+    "host": "8.209.62.165",
+    "port": 22,
+    "username": "root",
+    "password": "Fuji2026",
     "folderName": "default"
   },
   {
-    "id": "a4e22677-915a-4730-b00b-b28aeb5bc601",
-    "name": "192.168.20.101",
-    "host": "192.168.20.101",
-    "port": 22,
-    "username": "ubuntu",
-    "password": "",
-    "privateKeyPath": "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem",
-    "folderName": "ubuntu22"
-  },
-  {
-    "id": "83aea3f5-21ef-48a6-90ea-39b4e9936018",
-    "name": "192.168.20.102",
-    "host": "192.168.20.102",
-    "port": 22,
-    "username": "ubuntu",
-    "password": "",
-    "privateKeyPath": "/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem",
-    "folderName": "ubuntu22"
-  },
-  {
-    "id": "045031c2-a165-493e-8296-2017b9365187",
-    "name": "192.168.20.67",
-    "host": "192.168.20.67",
+    "id": "c1ed79df-bba4-4702-bc65-3b7c0984c8c6",
+    "name": "47.116.42.175",
+    "host": "47.116.42.175",
     "port": 22,
     "username": "root",
     "password": "17754119312Mf*",
-    "privateKeyPath": null,
-    "folderName": "ubuntu22"
+    "folderName": "default"
+  },
+  {
+    "id": "ad7bb3ec-c93c-4b3f-9400-89cd2a99e49f",
+    "name": "8.209.62.165",
+    "host": "8.209.62.165",
+    "port": 22,
+    "username": "root",
+    "password": "Fuji2026",
+    "folderName": "装潢2D"
+  },
+  {
+    "id": "2b00f1d9-41a6-4772-9a3e-425a35cd598c",
+    "name": "43.112.68.39",
+    "host": "43.112.68.39",
+    "port": 22,
+    "username": "root",
+    "password": "Fuji2026",
+    "folderName": "装潢2D"
   }
 ]

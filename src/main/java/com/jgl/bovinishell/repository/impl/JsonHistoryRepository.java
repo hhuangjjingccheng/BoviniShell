@@ -21,6 +21,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -82,7 +83,7 @@ public class JsonHistoryRepository implements HistoryRepository {
         try {
             List<String> list = null;
             File devFile = getDevWorkspaceFile();
-            if (devFile != null && devFile.exists() && (AppConstants.APP_DATA_DIR.equals(baseDir) || devFileOverride != null)) {
+            if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<String>>() {}.getType());
                 } catch (Exception ignored) {
@@ -95,6 +96,21 @@ public class JsonHistoryRepository implements HistoryRepository {
                         new TypeToken<List<String>>() {},
                         ArrayList::new
                 );
+            }
+            if ((list == null || list.isEmpty()) && AppConstants.APP_DATA_DIR.equals(baseDir)) {
+                File legacyFile = new File(baseDir, "command_history.json");
+                File standardFile = new File(baseDir, HISTORY_FILE);
+                if (!standardFile.exists() && legacyFile.exists()) {
+                    try {
+                        String raw = Files.readString(legacyFile.toPath(), StandardCharsets.UTF_8);
+                        List<String> legacyList = gson.fromJson(raw, new TypeToken<List<String>>() {}.getType());
+                        if (legacyList != null && !legacyList.isEmpty()) {
+                            list = legacyList;
+                            log.info("Migrated {} history records from legacy command_history.json", legacyList.size());
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
             }
             historyList.clear();
             if (list != null) {
@@ -238,8 +254,8 @@ public class JsonHistoryRepository implements HistoryRepository {
     }
 
     private void syncToDevWorkspace(List<String> list) {
-        // 如果未处于标准运行时目录且未显式指定测试覆盖文件，则避免污染源码
-        if (!AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+        // 如果未处于标准运行时目录且未显式指定测试覆盖文件，或处于单元测试环境，则避免污染源码
+        if (devFileOverride == null && (!AppConstants.APP_DATA_DIR.equals(baseDir) || AppConstants.isUnitTestEnvironment())) {
             return;
         }
         try {
@@ -250,7 +266,7 @@ public class JsonHistoryRepository implements HistoryRepository {
             }
 
             // 仅在真实应用开发环境同步 targetClassFile，测试模式杜绝污染 classpath
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);

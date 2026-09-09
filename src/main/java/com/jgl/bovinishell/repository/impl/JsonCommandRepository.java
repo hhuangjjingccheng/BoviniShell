@@ -6,7 +6,6 @@ import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConstants;
-import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.CommandCategory;
@@ -16,7 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.lang.reflect.Modifier;
 import java.net.URL;
@@ -31,13 +32,14 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 基于本地 JSON 文件的命令管理仓储实现。
+ * 基于本地 JSON 文件的快捷命令仓储实现。
  * <p>
  * 特性：
- * 1. 自动从 Classpath 释放默认 command_management.json 模板；
+ * 1. 自动从 Classpath 释放默认 command_management.json 模板 (/json/command_management.json)；
  * 2. 运行时持久化到系统用户数据目录 (AppConstants.APP_DATA_DIR / command_management.json)；
- * 3. 开发态智能同步：若处于工程源码开发环境，自动将最新命令与分类变更回写至 src/main/resources/json/command_management.json；
- * 4. 线程安全的读写锁与内存缓存，提供高效稳定的 CRUD 操作。
+ * 3. 开发态智能双向同步：处于工程源码开发环境时，自动将最新命令增删改同步回写至 src/main/resources/json/command_management.json；
+ * 4. 线程安全的读写锁与内存缓存，提供高效稳定的 CRUD 操作；
+ * 5. 单元测试沙箱隔离与 devFileOverride 支持。
  */
 @Singleton
 public class JsonCommandRepository implements CommandRepository {
@@ -52,6 +54,7 @@ public class JsonCommandRepository implements CommandRepository {
     private final List<CommandCategory> cache = new CopyOnWriteArrayList<>();
     private final Object ioLock = new Object();
     private volatile boolean loaded = false;
+    private volatile File devFileOverride = null;
 
     @Inject
     public JsonCommandRepository(DataStorageService storageService, @com.google.inject.name.Named("app.data.dir") String baseDir) {
@@ -65,6 +68,13 @@ public class JsonCommandRepository implements CommandRepository {
 
     public JsonCommandRepository(DataStorageService storageService) {
         this(storageService, (storageService instanceof JsonFileDataStorageService s) ? s.getBaseDir() : AppConstants.APP_DATA_DIR);
+    }
+
+    /**
+     * 设置自定义开发环境同步文件（主要供单元测试精确验证同步与沙箱隔离）。
+     */
+    public void setDevFileForTesting(File devFile) {
+        this.devFileOverride = devFile;
     }
 
     @Override
@@ -94,7 +104,7 @@ public class JsonCommandRepository implements CommandRepository {
             cache.addAll(newCache);
             ensureDefaultCategoryPresent();
             storageService.saveData(COMMANDS_FILE, new ArrayList<>(cache));
-            syncToDevelopmentWorkspaceAsync();
+            syncToDevelopmentWorkspace(new ArrayList<>(cache));
         }
     }
 
@@ -243,12 +253,22 @@ public class JsonCommandRepository implements CommandRepository {
         if (!loaded) {
             synchronized (ioLock) {
                 if (!loaded) {
-                    List<CommandCategory> data = storageService.loadData(
-                            COMMANDS_FILE,
-                            COMMANDS_TEMPLATE,
-                            new TypeToken<List<CommandCategory>>() {},
-                            ArrayList::new
-                    );
+                    List<CommandCategory> data = null;
+                    File devFile = findDevWorkspaceJsonFile();
+                    if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
+                        try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
+                            data = gson.fromJson(isr, new TypeToken<List<CommandCategory>>() {}.getType());
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (data == null) {
+                        data = storageService.loadData(
+                                COMMANDS_FILE,
+                                COMMANDS_TEMPLATE,
+                                new TypeToken<List<CommandCategory>>() {},
+                                ArrayList::new
+                        );
+                    }
                     cache.clear();
                     if (data != null && !data.isEmpty()) {
                         cache.addAll(data);
@@ -303,38 +323,33 @@ public class JsonCommandRepository implements CommandRepository {
         return new CommandCategory(cat.getName(), items);
     }
 
-    private void syncToDevelopmentWorkspaceAsync() {
-        if (!AppConstants.APP_DATA_DIR.equals(baseDir)) {
+    private void syncToDevelopmentWorkspace(List<CommandCategory> snapshot) {
+        if (devFileOverride == null && (!AppConstants.APP_DATA_DIR.equals(baseDir) || AppConstants.isUnitTestEnvironment())) {
             // 测试环境或非默认目录，不污染源码工程中的默认模版
             return;
         }
-        AppExecutors.io().execute(() -> {
-            try {
-                List<CommandCategory> snapshot;
-                synchronized (ioLock) {
-                    snapshot = new ArrayList<>();
-                    for (CommandCategory cat : cache) {
-                        snapshot.add(deepCopyCategory(cat));
-                    }
-                }
+        try {
+            File devFile = findDevWorkspaceJsonFile();
+            if (devFile != null) {
+                writeJsonToFile(devFile, snapshot);
+                log.info("Synced commands to development workspace: {}", devFile.getAbsolutePath());
+            }
 
-                File devFile = findDevWorkspaceJsonFile();
-                if (devFile != null) {
-                    writeJsonToFile(devFile, snapshot);
-                    log.info("Synced commands to development workspace: {}", devFile.getAbsolutePath());
-                }
-
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
                 File targetFile = findTargetClassJsonFile();
-                if (targetFile != null && targetFile.exists()) {
+                if (targetFile != null && targetFile.exists() && targetFile.canWrite()) {
                     writeJsonToFile(targetFile, snapshot);
                 }
-            } catch (Exception e) {
-                log.warn("Failed to sync commands to development workspace: {}", e.getMessage());
             }
-        });
+        } catch (Exception e) {
+            log.warn("Failed to sync commands to development workspace: {}", e.getMessage());
+        }
     }
 
     private void writeJsonToFile(File file, List<CommandCategory> list) throws Exception {
+        if (file.getParentFile() != null && !file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
         try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
@@ -347,6 +362,9 @@ public class JsonCommandRepository implements CommandRepository {
     }
 
     private File findDevWorkspaceJsonFile() {
+        if (devFileOverride != null) {
+            return devFileOverride;
+        }
         File direct = new File("src/main/resources/json/command_management.json");
         if (direct.exists() && direct.isFile()) {
             return direct;

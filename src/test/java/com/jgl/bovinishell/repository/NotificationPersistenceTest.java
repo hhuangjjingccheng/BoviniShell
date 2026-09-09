@@ -180,4 +180,27 @@ public class NotificationPersistenceTest {
         String clearedContent = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8).trim();
         assertEquals("[]", clearedContent);
     }
+
+    @Test
+    @DisplayName("验证通知开发态双轨同步与沙箱隔离机制")
+    void testDevWorkspaceDualSyncAndSandboxing() throws Exception {
+        NotificationRepository repo = testInjector.getInstance(NotificationRepository.class);
+        if (repo instanceof JsonNotificationRepository jsonRepo) {
+            File mockDevFile = new File(tempDir.toFile(), "mock_dev_notifications.json");
+            jsonRepo.setDevFileForTesting(mockDevFile);
+
+            NotificationItem item = new NotificationItem(
+                    "开发态双向同步测试", "用于测试沙箱隔离与双向回写", "14:30", null, null, NotificationItem.NotificationType.INFO
+            );
+            jsonRepo.add(item);
+            Thread.sleep(100);
+
+            assertTrue(mockDevFile.exists(), "开发态双向同步文件必须生成");
+            String devContent = Files.readString(mockDevFile.toPath(), StandardCharsets.UTF_8);
+            assertTrue(devContent.contains("开发态双向同步测试"), "开发态同步文件必须包含测试标题");
+
+            // 重置
+            jsonRepo.setDevFileForTesting(null);
+        }
+    }
 }

@@ -87,7 +87,7 @@ public class JsonKeyRepository implements KeyRepository {
         try {
             List<KeyConfig> list = null;
             File devFile = getDevWorkspaceFile();
-            if (devFile != null && devFile.exists() && (AppConstants.APP_DATA_DIR.equals(baseDir) || devFileOverride != null)) {
+            if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<KeyConfig>>() {}.getType());
                 } catch (Exception ignored) {
@@ -248,7 +248,7 @@ public class JsonKeyRepository implements KeyRepository {
     }
 
     private void syncToDevWorkspace(List<KeyConfig> list) {
-        if (!AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+        if (devFileOverride == null && (!AppConstants.APP_DATA_DIR.equals(baseDir) || AppConstants.isUnitTestEnvironment())) {
             return;
         }
         try {
@@ -258,7 +258,7 @@ public class JsonKeyRepository implements KeyRepository {
                 log.info("Successfully synced {} keys to dev workspace: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);

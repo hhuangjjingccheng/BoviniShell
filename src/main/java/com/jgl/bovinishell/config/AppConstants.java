@@ -166,4 +166,40 @@ public class AppConstants {
             return Paths.get(userHome, ".bovinishell").toString();
         }
     }
+
+    /**
+     * 判断当前 JVM 进程是否处于自动化测试环境（如 Maven Surefire 或 IDE JUnit 测试运行器）。
+     * <p>
+     * 判定策略：
+     * 1. 检查测试标志系统属性（如 bovinishell.test.mode）；
+     * 2. 检查 Maven Surefire 专属类路径属性（surefire.test.class.path / surefire.real.class.path）；
+     * 3. 检查主线程调用栈中是否存在 JUnit / Surefire 测试运行器。
+     * <p>
+     * 该机制用于支撑选项 B 的“单测沙箱绝对隔离”保障：在单测执行阶段杜绝向工程源码资源目录意外落盘。
+     */
+    public static boolean isUnitTestEnvironment() {
+        if ("true".equalsIgnoreCase(System.getProperty("bovinishell.test.mode"))) {
+            return true;
+        }
+        if (System.getProperty("surefire.test.class.path") != null || System.getProperty("surefire.real.class.path") != null) {
+            return true;
+        }
+        try {
+            for (Thread t : Thread.getAllStackTraces().keySet()) {
+                if ("main".equalsIgnoreCase(t.getName())) {
+                    for (StackTraceElement ste : t.getStackTrace()) {
+                        String cls = ste.getClassName();
+                        if (cls.startsWith("org.junit.") ||
+                                cls.startsWith("com.intellij.rt.junit.") ||
+                                cls.startsWith("org.apache.maven.surefire.") ||
+                                cls.startsWith("org.eclipse.jdt.internal.junit.")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
 }

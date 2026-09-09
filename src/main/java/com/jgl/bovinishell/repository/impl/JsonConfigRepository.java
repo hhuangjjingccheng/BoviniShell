@@ -80,8 +80,9 @@ public class JsonConfigRepository implements ConfigRepository {
                 return cachedConfig;
             }
             AppConfig config = null;
-            if (devFileOverride != null && devFileOverride.exists()) {
-                try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFileOverride), StandardCharsets.UTF_8)) {
+            File devFile = getDevWorkspaceFile();
+            if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
+                try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     config = gson.fromJson(isr, AppConfig.class);
                 } catch (Exception ignored) {
                 }
@@ -157,7 +158,7 @@ public class JsonConfigRepository implements ConfigRepository {
     }
 
     private void syncToDevWorkspace(AppConfig config) {
-        if (!AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+        if (devFileOverride == null && (!AppConstants.APP_DATA_DIR.equals(baseDir) || AppConstants.isUnitTestEnvironment())) {
             return;
         }
         try {
@@ -167,7 +168,7 @@ public class JsonConfigRepository implements ConfigRepository {
                 log.info("Successfully synced app_config to dev workspace: {}", devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null) {
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, config);

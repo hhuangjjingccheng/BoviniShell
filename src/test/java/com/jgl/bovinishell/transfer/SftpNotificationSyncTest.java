@@ -1,16 +1,29 @@
 package com.jgl.bovinishell.transfer;
 
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.name.Names;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.NotificationRepository;
+import com.jgl.bovinishell.repository.impl.JsonConfigRepository;
+import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
 import com.jgl.bovinishell.ssh.SftpNotificationUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -20,11 +33,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class SftpNotificationSyncTest {
 
+    @TempDir
+    static Path tempDir;
+
     private EventBusManager.Subscription subscription;
     private final List<NotificationItem> receivedNotifications = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() {
+        String testDataDir = tempDir.toAbsolutePath().toString();
+        Injector testInjector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bindConstant().annotatedWith(Names.named("app.data.dir")).to(testDataDir);
+                bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
+                bind(ConfigRepository.class).to(JsonConfigRepository.class).asEagerSingleton();
+                bind(EventBusManager.class).asEagerSingleton();
+                bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
+            }
+        });
+        AppContext.setInjectorForTesting(testInjector);
         receivedNotifications.clear();
         subscription = EventBusManager.subscribe(
                 NewNotificationEvent.class,
@@ -39,6 +67,7 @@ public class SftpNotificationSyncTest {
             subscription.unsubscribe();
         }
         receivedNotifications.clear();
+        AppContext.shutdown();
     }
 
     @Test

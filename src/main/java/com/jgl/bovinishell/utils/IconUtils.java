@@ -126,9 +126,12 @@ public final class IconUtils {
             }
         }
         String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + srcWidth + "x" + srcHeight + "_rot" + (int) angleDegrees;
-        int finalSrcWidth = srcWidth;
-        int finalSrcHeight = srcHeight;
-        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(getIcon(icon, finalSrcWidth, finalSrcHeight), angleDegrees));
+        Icon existing = ICON_CACHE.get(cacheKey);
+        if (existing != null) {
+            return existing;
+        }
+        Icon baseIcon = getIcon(icon, srcWidth, srcHeight);
+        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(baseIcon, angleDegrees));
     }
 
     /**

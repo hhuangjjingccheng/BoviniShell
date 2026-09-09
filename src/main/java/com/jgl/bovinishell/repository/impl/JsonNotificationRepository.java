@@ -5,10 +5,13 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.google.inject.name.Named;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
+import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.NotificationRepository;
 import org.slf4j.Logger;
@@ -33,10 +36,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <p>
  * 特性：
  * 1. 自动从 Classpath 释放默认 notifications.json 模板；
- * 2. 运行时持久化到系统用户数据目录 (AppConstants.APP_DATA_DIR)；
- * 3. 开发态智能同步：若处于工程源码开发环境，自动将最新通知（及清空状态）同步回写至 src/main/resources/json/notifications.json；
- * 4. 监听 NewNotificationEvent 事件总线，实现全局无死角自动捕获与异步落盘；
- * 5. 支持清空操作，清空时彻底删除 JSON 文件中存储的数据。
+ * 2. 运行时持久化到系统用户数据目录 (AppConstants.APP_DATA_DIR / notifications.json)；
+ * 3. 开发态智能双向同步：处于工程源码开发环境时，自动将最新通知（及清空状态）同步回写至 src/main/resources/json/notifications.json；
+ * 4. 监听 NewNotificationEvent 事件总线，实现全局自动捕获与落盘；
+ * 5. 单元测试沙箱隔离与 devFileOverride 支持，彻底避免测试环境污染源码工程。
  */
 @Singleton
 public class JsonNotificationRepository implements NotificationRepository {
@@ -46,15 +49,20 @@ public class JsonNotificationRepository implements NotificationRepository {
     private static final int MAX_NOTIFICATIONS = 200;
 
     private final DataStorageService storageService;
+    private final String baseDir;
     private final Gson gson;
     private final List<NotificationItem> cache = new CopyOnWriteArrayList<>();
     private final Object ioLock = new Object();
     private volatile boolean loaded = false;
     private volatile boolean wasExplicitlyCleared = false;
+    private volatile File devFileOverride = null;
 
     @Inject
-    public JsonNotificationRepository(DataStorageService storageService, EventBusManager eventBusManager) {
+    public JsonNotificationRepository(DataStorageService storageService,
+                                      EventBusManager eventBusManager,
+                                      @Named("app.data.dir") String baseDir) {
         this.storageService = storageService;
+        this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
         this.gson = new GsonBuilder()
                 .setPrettyPrinting()
                 .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
@@ -74,8 +82,20 @@ public class JsonNotificationRepository implements NotificationRepository {
         }
     }
 
+    public JsonNotificationRepository(DataStorageService storageService, EventBusManager eventBusManager) {
+        this(storageService, eventBusManager,
+                (storageService instanceof JsonFileDataStorageService s) ? s.getBaseDir() : AppConstants.APP_DATA_DIR);
+    }
+
     public JsonNotificationRepository(DataStorageService storageService) {
         this(storageService, null);
+    }
+
+    /**
+     * 设置自定义开发环境同步文件（主要供单元测试精确验证同步与沙箱隔离）。
+     */
+    public void setDevFileForTesting(File devFile) {
+        this.devFileOverride = devFile;
     }
 
     private synchronized void ensureLoaded() {
@@ -85,7 +105,7 @@ public class JsonNotificationRepository implements NotificationRepository {
         try {
             List<NotificationItem> list = null;
             File devFile = findDevWorkspaceJsonFile();
-            if (devFile != null && devFile.exists()) {
+            if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<NotificationItem>>() {}.getType());
                 } catch (Exception ignored) {
@@ -200,19 +220,24 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     /**
-     * 将通知集合格式化同步写入开发工作空间中的 JSON 文件（若存在且可写）。
+     * 将通知集合格式化同步写入开发工作空间中的 JSON 文件（若处于开发态或测试指定文件且可写）。
      */
     private void syncToDevWorkspace(List<NotificationItem> list) {
+        if (devFileOverride == null && (!AppConstants.APP_DATA_DIR.equals(baseDir) || AppConstants.isUnitTestEnvironment())) {
+            return;
+        }
         try {
             File devFile = findDevWorkspaceJsonFile();
-            if (devFile != null && devFile.exists() && devFile.canWrite()) {
+            if (devFile != null) {
                 writeJsonToFile(devFile, list);
                 log.debug("Successfully synced {} notifications to dev workspace file: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            File targetClassFile = findTargetClassJsonFile();
-            if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
-                writeJsonToFile(targetClassFile, list);
+            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+                File targetClassFile = findTargetClassJsonFile();
+                if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
+                    writeJsonToFile(targetClassFile, list);
+                }
             }
         } catch (Exception e) {
             log.warn("Failed to sync notifications to dev workspace json: {}", e.getMessage());
@@ -220,6 +245,9 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     private void writeJsonToFile(File file, List<NotificationItem> list) throws Exception {
+        if (file.getParentFile() != null && !file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
         try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
@@ -232,6 +260,9 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     private File findDevWorkspaceJsonFile() {
+        if (devFileOverride != null) {
+            return devFileOverride;
+        }
         // 1. 基于当前工作目录 (CWD) 探测相对路径
         File direct = new File("src/main/resources/json/notifications.json");
         if (direct.exists() && direct.isFile()) {

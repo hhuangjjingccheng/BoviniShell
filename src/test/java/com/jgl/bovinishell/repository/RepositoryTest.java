@@ -203,7 +203,7 @@ class RepositoryTest {
     }
 
     @Test
-    void testSessionRepository() {
+    void testSessionRepository() throws Exception {
         SessionRepository repo = testInjector.getInstance(SessionRepository.class);
         assertNotNull(repo);
 
@@ -221,6 +221,32 @@ class RepositoryTest {
         Optional<SessionConfig> byName = repo.findByName("Test-Ubuntu-Server");
         assertTrue(byName.isPresent());
         assertEquals("192.168.1.100", byName.get().getHost());
+
+        // 验证开发态双向同步与沙箱隔离机制 (Dev Workspace Dual-Sync)
+        if (repo instanceof JsonSessionRepository jsonRepo) {
+            File mockDevFile = new File(tempDir.toFile(), "mock_dev_sessions.json");
+            jsonRepo.setDevFileForTesting(mockDevFile);
+
+            SessionConfig devSession = new SessionConfig();
+            devSession.setName("192.168.20.230");
+            devSession.setHost("192.168.20.230");
+            devSession.setPort(22);
+            devSession.setUsername("root");
+            devSession.setFolderName("测试");
+            jsonRepo.save(devSession);
+
+            assertTrue(mockDevFile.exists(), "开发态双向同步文件必须生成");
+            String devContent = java.nio.file.Files.readString(mockDevFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(devContent.contains("192.168.20.230"), "开发态双向同步必须包含新会话");
+            assertTrue(devContent.contains("测试"), "开发态双向同步必须包含对应文件夹分类");
+
+            // 验证重载与查询优先命中
+            List<SessionConfig> devLoaded = jsonRepo.findAll();
+            assertTrue(devLoaded.stream().anyMatch(s -> "192.168.20.230".equals(s.getName())));
+
+            // 重置 devFileOverride，防止影响其他断言
+            jsonRepo.setDevFileForTesting(null);
+        }
 
         repo.deleteById(session.getId());
         Optional<SessionConfig> deleted = repo.findById(session.getId());
