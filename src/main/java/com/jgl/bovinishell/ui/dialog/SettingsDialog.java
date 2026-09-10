@@ -414,11 +414,11 @@ public class SettingsDialog extends JDialog {
         breadcrumbBar.add(breadcrumbLabel, BorderLayout.WEST);
         rightContentPanel.add(breadcrumbBar, BorderLayout.NORTH);
 
-        // 卡片容器
+        // 卡片容器（移除多余外边距，使内部卡片滚动条贴合右侧窗口边缘与底部分割线）
         cardLayout = new CardLayout();
         cardsPanel = new JPanel(cardLayout);
         cardsPanel.setOpaque(false);
-        cardsPanel.setBorder(new EmptyBorder(0, 16, 8, 16));
+        cardsPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
         // 构造各个分类的独立设置子面板
         cardsPanel.add(createScrollablePanel(createAppearancePanel()), CARD_APPEARANCE);
@@ -540,7 +540,7 @@ public class SettingsDialog extends JDialog {
     private JPanel createFormWrapper(JPanel formContent) {
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setOpaque(false);
-        wrapper.setBorder(new EmptyBorder(4, 8, 16, 8));
+        wrapper.setBorder(new EmptyBorder(4, 16, 16, 0));
         wrapper.add(formContent, BorderLayout.NORTH);
         return wrapper;
     }
@@ -561,7 +561,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_THEME_LANG)), gbc);
 
         gbc.gridy = 1;
@@ -599,7 +599,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(18, 0, 8, 12);
+        gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_FONT)), gbc);
 
         gbc.gridy = 5;
@@ -637,7 +637,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(18, 0, 8, 12);
+        gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_OPTIONS)), gbc);
 
         gbc.gridy = 9;
@@ -670,7 +670,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_STARTUP_EXIT)), gbc);
 
         gbc.gridy = 1;
@@ -697,7 +697,7 @@ public class SettingsDialog extends JDialog {
 
         // 2. 数据与工作区
         gbc.gridy = 5;
-        gbc.insets = new Insets(18, 0, 8, 12);
+        gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DATA_STORAGE)), gbc);
 
         gbc.gridy = 6;
@@ -752,7 +752,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_FONT)), gbc);
 
         gbc.gridy = 1;
@@ -790,7 +790,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(18, 0, 8, 12);
+        gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_CURSOR_STYLE)), gbc);
 
         gbc.gridy = 5;
@@ -842,7 +842,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SSH_CONNECTION)), gbc);
 
         gbc.gridy = 1;
@@ -904,10 +904,11 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JVM_RUNTIME)), gbc);
 
         gbc.gridy = 1;
+        gbc.insets = new Insets(6, 0, 6, 16);
         JPanel jvmInfoCard = new JPanel(new GridLayout(2, 1, 2, 4));
         jvmInfoCard.setOpaque(false);
         jvmInfoCard.setBorder(BorderFactory.createCompoundBorder(
@@ -929,11 +930,11 @@ public class SettingsDialog extends JDialog {
 
         // 2. 自定义 Java 路径
         gbc.gridy = 2;
-        gbc.insets = new Insets(18, 0, 8, 12);
+        gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JAVA_HOME)), gbc);
 
         gbc.gridy = 3;
-        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.insets = new Insets(6, 0, 6, 16);
         JPanel customHomePanel = new JPanel(new BorderLayout(8, 0));
         customHomePanel.setOpaque(false);
 
@@ -953,6 +954,7 @@ public class SettingsDialog extends JDialog {
 
         // 3. 快速选择与自动检测
         gbc.gridy = 4;
+        gbc.insets = new Insets(6, 0, 6, 16);
         JPanel quickSelectPanel = new JPanel(new BorderLayout(8, 0));
         quickSelectPanel.setOpaque(false);
 
@@ -998,7 +1000,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SCRIPT_EXEC)), gbc);
 
         gbc.gridy = 1;
@@ -1025,11 +1027,11 @@ public class SettingsDialog extends JDialog {
 
         // 2. Shell 格式化引擎配置 (shfmt)
         gbc.gridy = 5;
-        gbc.insets = new Insets(14, 0, 8, 12);
+        gbc.insets = new Insets(14, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FORMATTING_ENGINE)), gbc);
 
         gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 4, 12);
+        gbc.insets = new Insets(4, 0, 4, 16);
         JPanel shfmtInputPanel = new JPanel(new BorderLayout(8, 0));
         shfmtInputPanel.setOpaque(false);
 
@@ -1070,7 +1072,7 @@ public class SettingsDialog extends JDialog {
 
         // 3. 默认快捷键
         gbc.gridy = 9;
-        gbc.insets = new Insets(14, 0, 8, 12);
+        gbc.insets = new Insets(14, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SHORTCUTS)), gbc);
 
         gbc.gridy = 10;
@@ -1107,35 +1109,35 @@ public class SettingsDialog extends JDialog {
         // 1. 大标题 BoviniShell
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(10, 16, 6, 4);
+        gbc.insets = new Insets(10, 0, 6, 12);
         JLabel appTitle = new JLabel("BoviniShell");
         appTitle.setFont(FontUtils.getUIFont(Font.BOLD, 26f));
         form.add(appTitle, gbc);
 
         // 2. 版本号 Version: 1.0.0
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 16, 4, 4);
+        gbc.insets = new Insets(2, 0, 4, 12);
         JLabel versionLbl = new JLabel("Version: 1.0.0");
         versionLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(versionLbl, gbc);
 
         // 3. 版权信息 Copyright © 2026. All rights reserved.
         gbc.gridy = 2;
-        gbc.insets = new Insets(2, 16, 16, 4);
+        gbc.insets = new Insets(2, 0, 16, 12);
         JLabel copyrightLbl = new JLabel("Copyright © 2026. All rights reserved.");
         copyrightLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(copyrightLbl, gbc);
 
         // 4. 开源声明小标题 Third-Party Open Source Licenses:
         gbc.gridy = 3;
-        gbc.insets = new Insets(4, 16, 8, 4);
+        gbc.insets = new Insets(4, 0, 8, 12);
         JLabel licenseTitle = new JLabel("Third-Party Open Source Licenses:");
         licenseTitle.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(licenseTitle, gbc);
 
         // 5. 开源许可协议多行文本滚动框
         gbc.gridy = 4;
-        gbc.insets = new Insets(0, 4, 8, 4);
+        gbc.insets = new Insets(0, 0, 8, 16);
         JTextArea licenseArea = new JTextArea(AppConstants.THIRD_PARTY_LICENSES);
         licenseArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
         licenseArea.setEditable(false);
@@ -1166,7 +1168,7 @@ public class SettingsDialog extends JDialog {
     private JPanel createKeymapPanel() {
         JPanel panel = new JPanel(new BorderLayout(0, 10));
         panel.setOpaque(false);
-        panel.setBorder(new EmptyBorder(6, 4, 10, 4));
+        panel.setBorder(new EmptyBorder(6, 16, 12, 16));
 
         // 1. 顶部检索与统计栏
         JPanel topBar = new JPanel(new BorderLayout(12, 0));
@@ -1259,7 +1261,7 @@ public class SettingsDialog extends JDialog {
         // 1. 分区：配置导出与备份
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(4, 0, 4, 12);
+        gbc.insets = new Insets(4, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_EXPORT)), gbc);
 
         gbc.gridy = 1;
@@ -1334,12 +1336,12 @@ public class SettingsDialog extends JDialog {
         }
 
         gbc.gridy = 2;
-        gbc.insets = new Insets(2, 0, 8, 12);
+        gbc.insets = new Insets(2, 0, 8, 16);
         form.add(exportCard, gbc);
 
         // 导出操作按钮区（全选、全不选、导出全部 ZIP、导出所选 ZIP）
         gbc.gridy = 3;
-        gbc.insets = new Insets(2, 0, 14, 12);
+        gbc.insets = new Insets(2, 0, 14, 16);
         JPanel exportActionBox = new JPanel(new BorderLayout());
         exportActionBox.setOpaque(false);
 
@@ -1392,7 +1394,7 @@ public class SettingsDialog extends JDialog {
 
         // 2. 分区：配置导入与恢复
         gbc.gridy = 4;
-        gbc.insets = new Insets(10, 0, 4, 12);
+        gbc.insets = new Insets(10, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_IMPORT)), gbc);
 
         gbc.gridy = 5;
@@ -1401,7 +1403,7 @@ public class SettingsDialog extends JDialog {
 
         // 导入策略选择
         gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 4, 12);
+        gbc.insets = new Insets(4, 0, 4, 16);
         JPanel strategyPanel = new JPanel(new GridLayout(2, 1, 0, 4));
         strategyPanel.setOpaque(false);
 
@@ -1433,7 +1435,7 @@ public class SettingsDialog extends JDialog {
 
         // 导入按钮区
         gbc.gridy = 7;
-        gbc.insets = new Insets(12, 0, 8, 12);
+        gbc.insets = new Insets(12, 0, 8, 16);
         JPanel importButtonsBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         importButtonsBox.setOpaque(false);
 
