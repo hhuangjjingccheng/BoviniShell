@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.utils;
 
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.ui.MainWindow;
 import com.sun.jna.Callback;
 import com.sun.jna.Function;
 import com.sun.jna.Library;
@@ -13,18 +15,29 @@ import org.slf4j.LoggerFactory;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
+import java.awt.MouseInfo;
+import java.awt.Point;
 import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * macOS 原生窗口高阶控制器 (MacWindowUtils)
  * <p>
- * 基于 macOS AppKit / Objective-C Runtime (libobjc.A.dylib) 与 Method Swizzling 架构：
- * 1. 深度拦截 NSTitlebarView 的 -[NSTitlebarView layout] 原生布局生命周期；
- * 2. 在 AppKit 每一帧渲染前（包含双击顶栏铺满全屏、窗口缩放、最大化/恢复动画）同步锁定红绿灯的精确像素坐标；
- * 3. 彻底消除由于 Java 异步事件与系统渲染时间差导致的“红绿灯抖动后复位”问题；
- * 4. 严格基于父视图 NSTitlebarView 本地 28px 局部坐标系计算垂直位移；
- * 5. 自动适配系统深色外观 (NSAppearanceNameDarkAqua)，保障深色主题下图标的高清对比度。
+ * 全面实现与 IntelliJ IDEA 一致的 macOS 原生全屏极致体验：
+ * 1. 深度整合 AppKit / Objective-C Runtime 与 Method Swizzling 架构；
+ * 2. 普通窗口模式：拦截 NSTitlebarView 的 -[NSTitlebarView layout] 实现像素级红绿灯精准定位与零抖动；
+ * 3. 原生 Space 全屏模式 (IDEA 架构模式)：
+ *    - 深度 Swizzling 彻底抑制系统全屏下拉黑条窗口 (NSToolbarFullScreenWindow)，鼠标悬停屏幕顶部时仅有系统原生全局菜单栏滑出，彻底消除遮挡 TopBarPanel；
+ *    - 在主窗口 contentView 精准嵌入高保真矢量红绿灯控制器 (BoviniFSButtonsView, x=13, y 对齐顶栏中心线 21px, zPosition=1000)；
+ *    - 悬停交互：关闭按钮渲染精细深红「X」标识，缩放按钮渲染原生「⤢」双内向三角退出全屏标识；
+ *    - 点击全屏绿灯按钮平滑退出全屏返回普通窗口，点击红灯安全触发窗口关闭流程；
+ * 4. 原生 NSNotificationCenter 全屏生命周期闭环监听，杜绝任何状态丢失；
+ * 5. 自动适配系统深色外观 (NSAppearanceNameDarkAqua)。
  */
 public final class MacWindowUtils {
     private static final Logger log = LoggerFactory.getLogger(MacWindowUtils.class);
@@ -49,13 +62,31 @@ public final class MacWindowUtils {
     private static Function class_getInstanceMethod;
     private static Function method_getImplementation;
     private static Function method_setImplementation;
+    private static Function objc_allocateClassPair;
+    private static Function class_addMethod;
+    private static Function method_getTypeEncoding;
+    private static Function objc_registerClassPair;
     private static Pointer mainQueue;
     private static boolean nativeInitialized = false;
 
     private static volatile double currentOffsetY = 2.0;
     private static volatile boolean swizzleInstalled = false;
+    private static volatile boolean toolbarSuppressionInstalled = false;
+    private static volatile boolean fsObserverInstalled = false;
     private static Pointer originalLayoutImp = null;
     private static LayoutCallback swizzledLayoutCallback = null;
+
+    private static volatile Pointer cachedMainWindowPtr = null;
+    private static volatile Window activeJavaWindow = null;
+    private static volatile Pointer fullScreenButtonsView = null;
+    private static volatile boolean fsButtonsHovered = false;
+    private static volatile Pointer fsObserverInstance = null;
+
+    private static final ScheduledExecutorService fsScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "mac-fs-controller");
+        t.setDaemon(true);
+        return t;
+    });
 
     /**
      * NSTitlebarView layout 方法的回调签名。
@@ -63,6 +94,247 @@ public final class MacWindowUtils {
     public interface LayoutCallback extends Callback {
         void callback(Pointer self, Pointer op);
     }
+
+    /**
+     * NSToolbarFullScreenWindow 方法抑制拦截回调签名。
+     */
+    public interface OrderWindowCallback extends Callback {
+        void callback(Pointer self, Pointer op, long place, long otherWin);
+    }
+
+    public interface OrderCallback extends Callback {
+        void callback(Pointer self, Pointer op, Pointer sender);
+    }
+
+    public interface AlphaReturnCallback extends Callback {
+        double callback(Pointer self, Pointer op);
+    }
+
+    public interface SetAlphaCallback extends Callback {
+        void callback(Pointer self, Pointer op, double alpha);
+    }
+
+    /**
+     * NSView drawRect: 绘制回调签名。
+     */
+    public interface DrawRectCallback extends Callback {
+        void callback(Pointer self, Pointer op, NSRectStruct dirtyRect);
+    }
+
+    /**
+     * NSView 鼠标悬停追踪事件回调签名 (mouseEntered: / mouseExited:)。
+     */
+    public interface MouseTrackingCallback extends Callback {
+        void callback(Pointer self, Pointer op, Pointer event);
+    }
+
+    /**
+     * NSView 鼠标点击事件回调签名 (mouseDown:)。
+     */
+    public interface MouseDownCallback extends Callback {
+        void callback(Pointer self, Pointer op, Pointer event);
+    }
+
+    /**
+     * NSNotification 回调签名。
+     */
+    public interface NotificationCallback extends Callback {
+        void callback(Pointer self, Pointer op, Pointer notification);
+    }
+
+    // --- 彻底抑制 NSToolbarFullScreenWindow 的 Swizzle 回调实现 ---
+
+    private static final OrderWindowCallback swizzledOrderWindow = (self, op, place, otherWin) -> {
+        // 空实现：完全阻断全屏下拉黑条加入窗口层级
+    };
+
+    private static final OrderCallback swizzledOrder = (self, op, sender) -> {
+        // 空实现：完全阻断全屏下拉黑条置前显示
+    };
+
+    private static final AlphaReturnCallback swizzledEffectiveAlpha = (self, op) -> 0.0;
+
+    private static final SetAlphaCallback swizzledSetAlpha = (self, op, alpha) -> {
+        // 空实现：永久锁定透明度为 0
+    };
+
+    // --- 全屏原生通知观察者回调实现 ---
+
+    private static final NotificationCallback enterFullScreenNotificationCallback = (self, op, notif) -> {
+        log.info("收到 macOS 原生 NSWindowDidEnterFullScreenNotification 全屏就绪通知");
+        SwingUtilities.invokeLater(() -> {
+            if (activeJavaWindow instanceof MainWindow mw) {
+                mw.getTopBarPanel().updateMacPadding(true);
+            }
+        });
+        if (mainQueue != null) {
+            LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
+                if (cachedMainWindowPtr != null && activeJavaWindow != null) {
+                    installFullScreenButtons(cachedMainWindowPtr, activeJavaWindow);
+                    hideToolbarFullScreenWindows();
+                }
+            });
+        }
+    };
+
+    private static final NotificationCallback willExitFullScreenNotificationCallback = (self, op, notif) -> {
+        log.info("收到 macOS 原生 NSWindowWillExitFullScreenNotification 开始退出全屏通知");
+        SwingUtilities.invokeLater(() -> {
+            if (activeJavaWindow instanceof MainWindow mw) {
+                mw.getTopBarPanel().updateMacPadding(false);
+            }
+        });
+        // 核心同步调用：AppKit 通知本身已在 Thread 0 (主线程) 运行，立即同步清除全屏红绿灯，杜绝任何异步队列滞后
+        removeFullScreenButtons(cachedMainWindowPtr);
+        if (cachedMainWindowPtr != null) {
+            adjustWindowButtonsDirectly(cachedMainWindowPtr);
+        }
+    };
+
+    private static final NotificationCallback exitFullScreenNotificationCallback = (self, op, notif) -> {
+        log.info("收到 macOS 原生 NSWindowDidExitFullScreenNotification 退出全屏通知");
+        SwingUtilities.invokeLater(() -> {
+            if (activeJavaWindow instanceof MainWindow mw) {
+                mw.getTopBarPanel().updateMacPadding(false);
+            }
+        });
+        // 核心同步调用：退出动画结束时执行二次幂等清除与原生红绿灯直接微调校准
+        removeFullScreenButtons(cachedMainWindowPtr);
+        if (cachedMainWindowPtr != null) {
+            adjustWindowButtonsDirectly(cachedMainWindowPtr);
+        }
+    };
+
+    // --- 高保真矢量红绿灯绘制与交互回调实现 ---
+
+    private static final DrawRectCallback fsDrawRectCallback = (self, op, dirtyRect) -> {
+        try {
+            Pointer clsNSColor = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSColor"});
+            Pointer clsNSBezierPath = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSBezierPath"});
+            Pointer sel_colorWithSRGB = getSelector("colorWithSRGBRed:green:blue:alpha:");
+            Pointer sel_bezierPathWithOvalInRect = getSelector("bezierPathWithOvalInRect:");
+            Pointer sel_fill = getSelector("fill");
+            Pointer sel_stroke = getSelector("stroke");
+            Pointer sel_set = getSelector("set");
+            Pointer sel_setLineWidth = getSelector("setLineWidth:");
+            Pointer sel_bezierPath = getSelector("bezierPath");
+            Pointer sel_moveToPoint = getSelector("moveToPoint:");
+            Pointer sel_lineToPoint = getSelector("lineToPoint:");
+            Pointer sel_closePath = getSelector("closePath");
+
+            double size = 12.0;
+            double y = 5.0;
+            double xClose = 4.0;
+            double xMin = 24.0;
+            double xZoom = 44.0;
+
+            // 1. 关闭按钮 (#FF5F57)
+            Pointer redColor = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 255.0 / 255.0, 95.0 / 255.0, 87.0 / 255.0, 1.0});
+            objc_msgSend.invoke(void.class, new Object[]{redColor, sel_set});
+            Pointer redOval = MacAppKitBridge.INSTANCE.objc_msgSend(clsNSBezierPath, sel_bezierPathWithOvalInRect,
+                    new NSRectStruct(xClose, y, size, size));
+            objc_msgSend.invoke(void.class, new Object[]{redOval, sel_fill});
+
+            // 2. 最小化按钮 (全屏下不可用，暗灰色 #4E5052)
+            Pointer grayColor = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 78.0 / 255.0, 80.0 / 255.0, 82.0 / 255.0, 1.0});
+            objc_msgSend.invoke(void.class, new Object[]{grayColor, sel_set});
+            Pointer grayOval = MacAppKitBridge.INSTANCE.objc_msgSend(clsNSBezierPath, sel_bezierPathWithOvalInRect,
+                    new NSRectStruct(xMin, y, size, size));
+            objc_msgSend.invoke(void.class, new Object[]{grayOval, sel_fill});
+
+            // 3. 缩放按钮 (#28C840)
+            Pointer greenColor = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 40.0 / 255.0, 200.0 / 255.0, 64.0 / 255.0, 1.0});
+            objc_msgSend.invoke(void.class, new Object[]{greenColor, sel_set});
+            Pointer greenOval = MacAppKitBridge.INSTANCE.objc_msgSend(clsNSBezierPath, sel_bezierPathWithOvalInRect,
+                    new NSRectStruct(xZoom, y, size, size));
+            objc_msgSend.invoke(void.class, new Object[]{greenOval, sel_fill});
+
+            // 精细描边 (0.5px Borders)
+            Pointer borderRed = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 224.0 / 255.0, 68.0 / 255.0, 62.0 / 255.0, 0.6});
+            objc_msgSend.invoke(void.class, new Object[]{borderRed, sel_set});
+            objc_msgSend.invoke(void.class, new Object[]{redOval, sel_setLineWidth, 0.5});
+            objc_msgSend.invoke(void.class, new Object[]{redOval, sel_stroke});
+
+            Pointer borderGreen = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 27.0 / 255.0, 172.0 / 255.0, 44.0 / 255.0, 0.6});
+            objc_msgSend.invoke(void.class, new Object[]{borderGreen, sel_set});
+            objc_msgSend.invoke(void.class, new Object[]{greenOval, sel_setLineWidth, 0.5});
+            objc_msgSend.invoke(void.class, new Object[]{greenOval, sel_stroke});
+
+            // 悬停态绘制内部标识 (Hover Glyphs: X 和 ⤢)
+            if (fsButtonsHovered) {
+                // 红色按钮上的 "x" 标识 (#4D0000)
+                Pointer darkRed = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 77.0 / 255.0, 0.0, 0.0, 0.7});
+                objc_msgSend.invoke(void.class, new Object[]{darkRed, sel_set});
+                Pointer xPath = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSBezierPath, sel_bezierPath});
+                objc_msgSend.invoke(void.class, new Object[]{xPath, sel_setLineWidth, 1.2});
+
+                MacAppKitBridge.INSTANCE.objc_msgSend(xPath, sel_moveToPoint, new NSPointStruct(xClose + 3.5, y + 3.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(xPath, sel_lineToPoint, new NSPointStruct(xClose + 8.5, y + 8.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(xPath, sel_moveToPoint, new NSPointStruct(xClose + 8.5, y + 3.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(xPath, sel_lineToPoint, new NSPointStruct(xClose + 3.5, y + 8.5));
+                objc_msgSend.invoke(void.class, new Object[]{xPath, sel_stroke});
+
+                // 绿色按钮上的 "⤢" 退出全屏双内向三角标识 (#004500)
+                Pointer darkGreen = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_colorWithSRGB, 0.0, 69.0 / 255.0, 0.0, 0.75});
+                objc_msgSend.invoke(void.class, new Object[]{darkGreen, sel_set});
+
+                Pointer tri1 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSBezierPath, sel_bezierPath});
+                MacAppKitBridge.INSTANCE.objc_msgSend(tri1, sel_moveToPoint, new NSPointStruct(xZoom + 2.5, y + 9.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(tri1, sel_lineToPoint, new NSPointStruct(xZoom + 6.5, y + 9.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(tri1, sel_lineToPoint, new NSPointStruct(xZoom + 2.5, y + 5.5));
+                objc_msgSend.invoke(void.class, new Object[]{tri1, sel_closePath});
+                objc_msgSend.invoke(void.class, new Object[]{tri1, sel_fill});
+
+                Pointer tri2 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSBezierPath, sel_bezierPath});
+                MacAppKitBridge.INSTANCE.objc_msgSend(tri2, sel_moveToPoint, new NSPointStruct(xZoom + 9.5, y + 2.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(tri2, sel_lineToPoint, new NSPointStruct(xZoom + 5.5, y + 2.5));
+                MacAppKitBridge.INSTANCE.objc_msgSend(tri2, sel_lineToPoint, new NSPointStruct(xZoom + 9.5, y + 6.5));
+                objc_msgSend.invoke(void.class, new Object[]{tri2, sel_closePath});
+                objc_msgSend.invoke(void.class, new Object[]{tri2, sel_fill});
+            }
+        } catch (Throwable t) {
+            log.debug("绘制全屏红绿灯异常: {}", t.getMessage());
+        }
+    };
+
+    private static final MouseTrackingCallback fsMouseEnteredCallback = (self, op, event) -> {
+        fsButtonsHovered = true;
+        Pointer sel_setNeedsDisplay = getSelector("setNeedsDisplay:");
+        objc_msgSend.invoke(void.class, new Object[]{self, sel_setNeedsDisplay, (byte) 1});
+    };
+
+    private static final MouseTrackingCallback fsMouseExitedCallback = (self, op, event) -> {
+        fsButtonsHovered = false;
+        Pointer sel_setNeedsDisplay = getSelector("setNeedsDisplay:");
+        objc_msgSend.invoke(void.class, new Object[]{self, sel_setNeedsDisplay, (byte) 1});
+    };
+
+    private static final MouseDownCallback fsMouseDownCallback = (self, op, event) -> {
+        try {
+            Point mouseLoc = MouseInfo.getPointerInfo().getLocation();
+            int screenX = mouseLoc.x;
+
+            if (screenX < 30) {
+                // 点击关闭按钮
+                SwingUtilities.invokeLater(() -> {
+                    if (activeJavaWindow instanceof MainWindow mw) {
+                        mw.handleWindowClosing();
+                    } else if (activeJavaWindow != null) {
+                        activeJavaWindow.dispose();
+                    }
+                });
+            } else if (screenX >= 46) {
+                // 点击退出全屏：在向 AppKit 发起 toggleFullScreen 前，立即同步隐藏并移除全屏按钮，实现 0ms 视觉消除
+                if (cachedMainWindowPtr != null) {
+                    removeFullScreenButtons(cachedMainWindowPtr);
+                    Pointer sel_toggleFullScreen = getSelector("toggleFullScreen:");
+                    objc_msgSend.invoke(void.class, new Object[]{cachedMainWindowPtr, sel_toggleFullScreen, null});
+                }
+            }
+        } catch (Throwable t) {
+            log.debug("全屏红绿灯点击处理异常: {}", t.getMessage());
+        }
+    };
 
     static {
         if (IS_MAC) {
@@ -73,8 +345,15 @@ public final class MacWindowUtils {
                 class_getInstanceMethod = Function.getFunction("objc", "class_getInstanceMethod");
                 method_getImplementation = Function.getFunction("objc", "method_getImplementation");
                 method_setImplementation = Function.getFunction("objc", "method_setImplementation");
+                method_getTypeEncoding = Function.getFunction("objc", "method_getTypeEncoding");
+                objc_allocateClassPair = Function.getFunction("objc", "objc_allocateClassPair");
+                class_addMethod = Function.getFunction("objc", "class_addMethod");
+                objc_registerClassPair = Function.getFunction("objc", "objc_registerClassPair");
                 mainQueue = NativeLibrary.getInstance("System").getGlobalVariableAddress("_dispatch_main_q");
                 nativeInitialized = true;
+
+                // 启动时立即安装全屏工具栏黑条深度抑制
+                installToolbarSuppression();
             } catch (Throwable t) {
                 log.warn("初始化 macOS Objective-C Runtime 失败，将采用标准窗口布局: {}", t.getMessage());
             }
@@ -92,7 +371,7 @@ public final class MacWindowUtils {
     }
 
     /**
-     * 为指定的 Swing 顶层窗口配置 macOS 原生深色模式与红绿灯零抖动微移对齐。
+     * 为指定的 Swing 顶层窗口配置 macOS 原生深色模式、红绿灯对齐与 IDEA 全屏控制引擎。
      *
      * @param window  Swing 窗口对象 (如 MainWindow / JFrame)
      * @param offsetY 向下垂直偏移像素量 (推荐 2 像素)
@@ -102,20 +381,29 @@ public final class MacWindowUtils {
             return;
         }
 
+        activeJavaWindow = window;
         currentOffsetY = offsetY;
 
-        // 窗口就绪时一次性注入原生 Swizzle 拦截与外观同步
+        // 1. 窗口就绪时一次性注入原生 Swizzle 拦截与外观同步
         window.addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && window.isShowing()) {
                 SwingUtilities.invokeLater(() -> triggerInitialAdjustment(window));
             }
         });
 
-        if (window instanceof JFrame frame) {
-            frame.getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
-                SwingUtilities.invokeLater(() -> triggerInitialAdjustment(window));
-            });
-        }
+        // 2. 物理尺寸事件：普通窗口尺寸变化时在主线程微调原生红绿灯位置
+        window.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (mainQueue != null && cachedMainWindowPtr != null) {
+                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
+                        if (!isWindowFullScreen(cachedMainWindowPtr)) {
+                            adjustWindowButtonsDirectly(cachedMainWindowPtr);
+                        }
+                    });
+                }
+            }
+        });
 
         if (window.isShowing()) {
             SwingUtilities.invokeLater(() -> triggerInitialAdjustment(window));
@@ -133,7 +421,7 @@ public final class MacWindowUtils {
     }
 
     /**
-     * 运行在 macOS 主线程上的底层初始化与 Swizzle 安装逻辑。
+     * 运行在 macOS 主线程上的底层初始化逻辑。
      */
     private static void doInitOnMainThread(Window window) {
         try {
@@ -141,18 +429,498 @@ public final class MacWindowUtils {
             if (windowPtr == null) {
                 return;
             }
+            cachedMainWindowPtr = windowPtr;
+            activeJavaWindow = window;
 
             // 1. 同步 macOS 原生深色/浅色外观模式 (NSAppearance)
             syncWindowAppearance(windowPtr);
 
-            // 2. 安装 NSTitlebarView 的全局 layout 拦截钩子 (确保每一帧 0 延迟同步对齐)
+            // 2. 确保支持 macOS 原生 Spaces 全屏模式 (NSWindowCollectionBehaviorFullScreenPrimary)
+            enableNativeFullScreenSpace(windowPtr);
+
+            // 3. 注册全屏进出原生通知观察者 (生命周期无延时精准同步)
+            registerFSNotificationObserver(windowPtr);
+
+            // 4. 安装 NSTitlebarView 的全局 layout 拦截钩子 (窗口模式下 0 延迟同步对齐)
             installTitlebarLayoutSwizzle();
 
-            // 3. 执行一次直接定位
+            // 5. 执行一次直接定位
             adjustWindowButtonsDirectly(windowPtr);
 
         } catch (Throwable t) {
             log.debug("macOS 窗口控制器初始化跳过: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 深度拦截并抑制 NSToolbarFullScreenWindow 的所有显示途径。
+     * <p>
+     * 架构关键：
+     * NSToolbarFullScreenWindow 继承自 NSWindow，其本身并未直接实现 orderWindow:relativeTo:、
+     * makeKeyAndOrderFront:、orderFront: 等基础显示方法。
+     * 若直接调用 method_setImplementation 会顺着继承链篡改全局根类 NSWindow 的核心实现，
+     * 导致包括主窗口在内的所有窗口调用 setVisible(true) / orderFront 时被误杀变成空操作，
+     * 表现为应用启动假死/窗口无法显示。
+     * 因此必须使用 class_addMethod 将空实现方法安全附加到 NSToolbarFullScreenWindow 本类上，
+     * 绝不波及任何普通窗口与父类 NSWindow！
+     */
+    private static synchronized void installToolbarSuppression() {
+        if (toolbarSuppressionInstalled || !nativeInitialized) {
+            return;
+        }
+        try {
+            Pointer cls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSToolbarFullScreenWindow"});
+            if (cls == null) {
+                return;
+            }
+
+            addOrOverrideToolbarMethod(cls, "orderWindow:relativeTo:", swizzledOrderWindow, "v32@0:8q16q24");
+            addOrOverrideToolbarMethod(cls, "makeKeyAndOrderFront:", swizzledOrder, "v24@0:8@16");
+            addOrOverrideToolbarMethod(cls, "orderFront:", swizzledOrder, "v24@0:8@16");
+            addOrOverrideToolbarMethod(cls, "_effectiveTitlebarAlphaValue", swizzledEffectiveAlpha, "d16@0:8");
+            addOrOverrideToolbarMethod(cls, "setAlphaValue:", swizzledSetAlpha, "v24@0:8d16");
+
+            toolbarSuppressionInstalled = true;
+            log.info("已成功启用 macOS NSToolbarFullScreenWindow 深度抑制引擎 (class_addMethod 子类隔离模式)");
+        } catch (Throwable t) {
+            log.debug("安装 NSToolbarFullScreenWindow 抑制引擎跳过: {}", t.getMessage());
+        }
+    }
+
+    private static void addOrOverrideToolbarMethod(Pointer cls, String selName, Callback callback, String fallbackEncoding) {
+        Pointer sel = getSelector(selName);
+        Pointer origMethod = (Pointer) class_getInstanceMethod.invoke(Pointer.class, new Object[]{cls, sel});
+        String encoding = fallbackEncoding;
+        if (origMethod != null && method_getTypeEncoding != null) {
+            Pointer encPtr = (Pointer) method_getTypeEncoding.invoke(Pointer.class, new Object[]{origMethod});
+            if (encPtr != null) {
+                encoding = encPtr.getString(0);
+            }
+        }
+        boolean added = ((Boolean) class_addMethod.invoke(boolean.class, new Object[]{cls, sel, callback, encoding})).booleanValue();
+        if (!added && origMethod != null) {
+            // 仅当 cls 本身已直接声明该方法（而非继承自父类）导致 class_addMethod 返回 false 时，才在此类自身方法上替换实现
+            method_setImplementation.invoke(Pointer.class, new Object[]{origMethod, callback});
+        }
+    }
+
+    /**
+     * 向 NSNotificationCenter 注册全屏状态变更观察者。
+     */
+    private static synchronized void registerFSNotificationObserver(Pointer winPtr) {
+        if (fsObserverInstalled || !nativeInitialized || winPtr == null) {
+            return;
+        }
+        try {
+            Pointer superCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSObject"});
+            Pointer obsCls = (Pointer) objc_allocateClassPair.invoke(Pointer.class, new Object[]{superCls, "BoviniFSObserver", 0L});
+            if (obsCls != null) {
+                Pointer sel_enter = getSelector("windowDidEnterFullScreen:");
+                Pointer sel_willExit = getSelector("windowWillExitFullScreen:");
+                Pointer sel_exit = getSelector("windowDidExitFullScreen:");
+                class_addMethod.invoke(boolean.class, new Object[]{obsCls, sel_enter, enterFullScreenNotificationCallback, "v@:@"});
+                class_addMethod.invoke(boolean.class, new Object[]{obsCls, sel_willExit, willExitFullScreenNotificationCallback, "v@:@"});
+                class_addMethod.invoke(boolean.class, new Object[]{obsCls, sel_exit, exitFullScreenNotificationCallback, "v@:@"});
+                objc_registerClassPair.invoke(void.class, new Object[]{obsCls});
+
+                Pointer sel_alloc = getSelector("alloc");
+                Pointer sel_init = getSelector("init");
+                Pointer observer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{obsCls, sel_alloc});
+                observer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{observer, sel_init});
+                fsObserverInstance = observer;
+
+                Pointer clsNotifCenter = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSNotificationCenter"});
+                Pointer sel_defaultCenter = getSelector("defaultCenter");
+                Pointer notifCenter = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNotifCenter, sel_defaultCenter});
+
+                Pointer clsNSString = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSString"});
+                Pointer sel_stringWithUTF8 = getSelector("stringWithUTF8String:");
+                Pointer enterStr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSString, sel_stringWithUTF8, "NSWindowDidEnterFullScreenNotification"});
+                Pointer willExitStr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSString, sel_stringWithUTF8, "NSWindowWillExitFullScreenNotification"});
+                Pointer exitStr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSString, sel_stringWithUTF8, "NSWindowDidExitFullScreenNotification"});
+
+                Pointer sel_addObserver = getSelector("addObserver:selector:name:object:");
+                objc_msgSend.invoke(void.class, new Object[]{notifCenter, sel_addObserver, observer, sel_enter, enterStr, winPtr});
+                objc_msgSend.invoke(void.class, new Object[]{notifCenter, sel_addObserver, observer, sel_willExit, willExitStr, winPtr});
+                objc_msgSend.invoke(void.class, new Object[]{notifCenter, sel_addObserver, observer, sel_exit, exitStr, winPtr});
+
+                fsObserverInstalled = true;
+                log.info("已成功挂载 macOS 原生全屏生命周期监听器 (NSNotificationCenter)");
+            }
+        } catch (Throwable t) {
+            log.debug("注册全屏通知观察者失败: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 确保窗口支持 macOS 原生 Space 全屏 (NSWindowCollectionBehaviorFullScreenPrimary = 128L)。
+     */
+    public static void enableNativeFullScreenSpace(Pointer windowPtr) {
+        if (windowPtr == null) {
+            return;
+        }
+        try {
+            Pointer sel_collectionBehavior = getSelector("collectionBehavior");
+            Pointer sel_setCollectionBehavior = getSelector("setCollectionBehavior:");
+            long behavior = ((Number) objc_msgSend.invoke(long.class, new Object[]{windowPtr, sel_collectionBehavior})).longValue();
+            // 清除 NSWindowCollectionBehaviorFullScreenNone (512L)
+            // 确保设置 NSWindowCollectionBehaviorFullScreenPrimary (128L)
+            behavior = (behavior & ~512L) | 128L;
+            objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_setCollectionBehavior, behavior});
+            log.info("已配置 macOS 窗口支持原生 Spaces 全屏模式 (collectionBehavior: {})", behavior);
+        } catch (Throwable t) {
+            log.debug("配置 NSWindow collectionBehavior 跳过: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 兼容性保留方法：禁用原生 Space 全屏（向后兼容）。
+     */
+    public static void disableNativeFullScreenSpace(Pointer windowPtr) {
+    }
+
+    /**
+     * 检查目标底层 NSWindow 是否处于全屏模式。
+     */
+    public static boolean isWindowFullScreen(Pointer windowPtr) {
+        if (windowPtr == null) {
+            return false;
+        }
+        try {
+            Pointer sel_styleMask = getSelector("styleMask");
+            long mask = ((Number) objc_msgSend.invoke(long.class, new Object[]{windowPtr, sel_styleMask})).longValue();
+            // NSWindowStyleMaskFullScreen = 1 << 14 = 16384L
+            return (mask & (1L << 14)) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * 当窗口全屏状态变更时的原生架构处理核心（IDEA 全屏模式实现引擎）。
+     *
+     * @param window       目标 Swing 窗口
+     * @param isFullScreen true: 进入全屏; false: 退出全屏返回普通窗口
+     */
+    public static void onFullScreenChanged(Window window, boolean isFullScreen) {
+        if (!IS_MAC || !nativeInitialized || window == null || mainQueue == null) {
+            return;
+        }
+        activeJavaWindow = window;
+        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+            try {
+                Pointer windowPtr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
+                if (windowPtr == null) {
+                    return;
+                }
+                cachedMainWindowPtr = windowPtr;
+
+                if (isFullScreen) {
+                    // 1. 抑制 macOS 系统全屏下拉黑条窗口
+                    hideToolbarFullScreenWindows();
+
+                    // 2. 在主窗口 contentView 内嵌挂载高保真矢量红绿灯视图
+                    installFullScreenButtons(windowPtr, window);
+
+                    // 3. Space 切换过渡动画延迟巡检
+                    scheduleDelayedToolbarSuppression();
+                } else {
+                    // 退出全屏：移除 contentView 上的全屏嵌入控件，交还原生 NSTitlebarView 接管渲染
+                    removeFullScreenButtons(windowPtr);
+                    adjustWindowButtonsDirectly(windowPtr);
+                }
+            } catch (Throwable t) {
+                log.debug("macOS 全屏状态切换处理异常: {}", t.getMessage());
+            }
+        });
+    }
+
+    /**
+     * 抑制并隐藏已存在的系统全屏下拉黑条窗口 (NSToolbarFullScreenWindow)。
+     */
+    public static void hideToolbarFullScreenWindows() {
+        try {
+            Pointer nsAppClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSApplication"});
+            Pointer sel_sharedApp = getSelector("sharedApplication");
+            Pointer sharedApp = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsAppClass, sel_sharedApp});
+
+            Pointer sel_windows = getSelector("windows");
+            Pointer windowsArray = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{sharedApp, sel_windows});
+
+            Pointer sel_count = getSelector("count");
+            long count = ((Number) objc_msgSend.invoke(long.class, new Object[]{windowsArray, sel_count})).longValue();
+
+            Pointer toolbarClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSToolbarFullScreenWindow"});
+            Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+            Pointer sel_isKindOfClass = getSelector("isKindOfClass:");
+            Pointer sel_contentView = getSelector("contentView");
+            Pointer sel_setHidden = getSelector("setHidden:");
+            Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
+            Pointer sel_setIgnoresMouseEvents = getSelector("setIgnoresMouseEvents:");
+
+            for (long i = 0; i < count; i++) {
+                Pointer w = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowsArray, sel_objectAtIndex, i});
+                if (w != null && toolbarClass != null) {
+                    Number isKind = (Number) objc_msgSend.invoke(byte.class, new Object[]{w, sel_isKindOfClass, toolbarClass});
+                    if (isKind != null && isKind.byteValue() != 0) {
+                        Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{w, sel_contentView});
+                        if (contentView != null) {
+                            objc_msgSend.invoke(void.class, new Object[]{contentView, sel_setHidden, (byte) 1});
+                        }
+                        objc_msgSend.invoke(void.class, new Object[]{w, sel_setAlphaValue, 0.0});
+                        objc_msgSend.invoke(void.class, new Object[]{w, sel_setIgnoresMouseEvents, (byte) 1});
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            log.debug("隐藏全屏工具栏窗口失败: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 在全屏 Space 切换动画期间调度延迟巡检抑制。
+     */
+    private static void scheduleDelayedToolbarSuppression() {
+        int[] delays = {150, 400, 800};
+        for (int delay : delays) {
+            fsScheduler.schedule(() -> {
+                if (mainQueue != null) {
+                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> hideToolbarFullScreenWindows());
+                }
+            }, delay, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /**
+     * 动态注册高保真全屏红绿灯矢量视图类 BoviniFSButtonsView。
+     */
+    private static Pointer getOrCreateFSButtonsViewClass() {
+        if (!nativeInitialized) {
+            return null;
+        }
+        Pointer existingCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"BoviniFSButtonsView"});
+        if (existingCls != null) {
+            return existingCls;
+        }
+        synchronized (MacWindowUtils.class) {
+            existingCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"BoviniFSButtonsView"});
+            if (existingCls != null) {
+                return existingCls;
+            }
+            try {
+                Pointer superCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSView"});
+                Pointer newCls = (Pointer) objc_allocateClassPair.invoke(Pointer.class, new Object[]{superCls, "BoviniFSButtonsView", 0L});
+                if (newCls != null) {
+                    Pointer sel_drawRect = getSelector("drawRect:");
+                    Pointer sel_mouseEntered = getSelector("mouseEntered:");
+                    Pointer sel_mouseExited = getSelector("mouseExited:");
+                    Pointer sel_mouseDown = getSelector("mouseDown:");
+
+                    class_addMethod.invoke(boolean.class, new Object[]{newCls, sel_drawRect, fsDrawRectCallback, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"});
+                    class_addMethod.invoke(boolean.class, new Object[]{newCls, sel_mouseEntered, fsMouseEnteredCallback, "v@:@"});
+                    class_addMethod.invoke(boolean.class, new Object[]{newCls, sel_mouseExited, fsMouseExitedCallback, "v@:@"});
+                    class_addMethod.invoke(boolean.class, new Object[]{newCls, sel_mouseDown, fsMouseDownCallback, "v@:@"});
+
+                    objc_registerClassPair.invoke(void.class, new Object[]{newCls});
+                    log.info("已成功注册 macOS 原生全屏高保真红绿灯视图类 BoviniFSButtonsView");
+                    return newCls;
+                }
+            } catch (Throwable t) {
+                log.warn("动态注册 BoviniFSButtonsView 失败，降级采用标准 NSView: {}", t.getMessage());
+            }
+            return (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSView"});
+        }
+    }
+
+    /**
+     * 在主窗口 contentView 内嵌挂载高保真红绿灯控制器（完全复刻 IntelliJ IDEA 全屏实现）。
+     */
+    private static void installFullScreenButtons(Pointer win, Window javaWindow) {
+        if (win == null) {
+            return;
+        }
+        // 核心安全前置校验：若窗口当前并未真正处于 macOS 原生 Spaces 全屏模式，严禁挂载全屏红绿灯，并彻底清理残留
+        if (!isWindowFullScreen(win)) {
+            removeFullScreenButtons(win);
+            return;
+        }
+        try {
+            removeFullScreenButtons(win);
+
+            Pointer sel_contentView = getSelector("contentView");
+            Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{win, sel_contentView});
+            if (contentView == null) {
+                return;
+            }
+
+            Pointer sel_frame = getSelector("frame");
+            NSRectStruct contentFrame = MacAppKitBridge.INSTANCE.objc_msgSend(contentView, sel_frame);
+            double contentHeight = (contentFrame != null && contentFrame.height > 0) ? contentFrame.height : javaWindow.getHeight();
+
+            // 容器高度 22px，顶栏高 42px，垂直中心为 21px
+            // 视图放置于 y = contentHeight - 32.0，其内部 12px 按钮垂直居中在 21px 中心线
+            // 视图放置于 x = 9.0，其内部 12px 按钮位于 x=4.0，首个按钮物理原点严格在 13.0px
+            double viewX = 9.0;
+            double viewY = contentHeight - 32.0;
+            double viewWidth = 62.0;
+            double viewHeight = 22.0;
+
+            Pointer clsFSView = getOrCreateFSButtonsViewClass();
+            Pointer sel_alloc = getSelector("alloc");
+            Pointer sel_initWithFrame = getSelector("initWithFrame:");
+            Pointer allocated = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsFSView, sel_alloc});
+
+            fullScreenButtonsView = MacAppKitBridge.INSTANCE.objc_msgSend(allocated, sel_initWithFrame,
+                    new NSRectStruct(viewX, viewY, viewWidth, viewHeight));
+
+            // autoresizingMask = NSViewMinYMargin | NSViewMaxXMargin = 8 | 4 = 12
+            Pointer sel_setAutoresizingMask = getSelector("setAutoresizingMask:");
+            objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_setAutoresizingMask, 12L});
+
+            // 启用图层并设置最顶层 zPosition = 1000.0，杜绝 Swing 绘制图层遮蔽
+            Pointer sel_setWantsLayer = getSelector("setWantsLayer:");
+            objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_setWantsLayer, (byte) 1});
+            Pointer sel_layer = getSelector("layer");
+            Pointer layer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_layer});
+            if (layer != null) {
+                Pointer sel_setZPosition = getSelector("setZPosition:");
+                objc_msgSend.invoke(void.class, new Object[]{layer, sel_setZPosition, 1000.0});
+            }
+
+            // 挂载 NSTrackingArea 侦听鼠标进入/离开
+            Pointer clsNSTrackingArea = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSTrackingArea"});
+            Pointer trackingAreaAlloc = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSTrackingArea, sel_alloc});
+            Pointer sel_initWithRect = getSelector("initWithRect:options:owner:userInfo:");
+
+            // NSTrackingMouseEnteredAndExited (0x01) | NSTrackingMouseMoved (0x02) | NSTrackingActiveAlways (0x80) | NSTrackingInVisibleRect (0x200)
+            long trackingOptions = 0x01L | 0x02L | 0x80L | 0x200L;
+            Pointer trackingArea = MacAppKitBridge.INSTANCE.objc_msgSend(
+                    trackingAreaAlloc,
+                    sel_initWithRect,
+                    new NSRectStruct(0, 0, viewWidth, viewHeight),
+                    trackingOptions,
+                    fullScreenButtonsView,
+                    null);
+
+            if (trackingArea != null) {
+                Pointer sel_addTrackingArea = getSelector("addTrackingArea:");
+                objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_addTrackingArea, trackingArea});
+            }
+
+            fsButtonsHovered = false;
+
+            Pointer sel_addSubview = getSelector("addSubview:");
+            objc_msgSend.invoke(void.class, new Object[]{contentView, sel_addSubview, fullScreenButtonsView});
+            log.info("已在全屏工作区内成功挂载高保真红绿灯控制器 (x={}, y={})", viewX, viewY);
+        } catch (Throwable t) {
+            log.debug("挂载全屏红绿灯控制器失败: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 移除全屏嵌入式红绿灯控制器。
+     */
+    private static void removeFullScreenButtons() {
+        removeFullScreenButtons(cachedMainWindowPtr);
+    }
+
+    private static synchronized void removeFullScreenButtons(Pointer win) {
+        if (fullScreenButtonsView != null) {
+            try {
+                // 1. 立即设置 setHidden:YES，切断当前渲染管线
+                Pointer sel_setHidden = getSelector("setHidden:");
+                objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_setHidden, (byte) 1});
+
+                // 2. 切断 CoreAnimation 图层关联
+                Pointer sel_layer = getSelector("layer");
+                Pointer layer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_layer});
+                if (layer != null) {
+                    Pointer sel_removeFromSuperlayer = getSelector("removeFromSuperlayer");
+                    objc_msgSend.invoke(void.class, new Object[]{layer, sel_removeFromSuperlayer});
+                }
+
+                // 3. 移除绑定的所有 NSTrackingArea，杜绝事件追踪残留
+                Pointer sel_trackingAreas = getSelector("trackingAreas");
+                Pointer trackingAreas = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_trackingAreas});
+                if (trackingAreas != null) {
+                    Pointer sel_count = getSelector("count");
+                    long tCount = ((Number) objc_msgSend.invoke(long.class, new Object[]{trackingAreas, sel_count})).longValue();
+                    Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+                    Pointer sel_removeTrackingArea = getSelector("removeTrackingArea:");
+                    for (long t = tCount - 1; t >= 0; t--) {
+                        Pointer ta = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{trackingAreas, sel_objectAtIndex, t});
+                        if (ta != null) {
+                            objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_removeTrackingArea, ta});
+                        }
+                    }
+                }
+
+                // 4. 从父视图移除
+                Pointer sel_removeFromSuperview = getSelector("removeFromSuperview");
+                objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_removeFromSuperview});
+                log.info("已彻底移除全屏嵌入式红绿灯控制器");
+            } catch (Throwable t) {
+                log.debug("移除全屏红绿灯控制器失败: {}", t.getMessage());
+            } finally {
+                fullScreenButtonsView = null;
+                fsButtonsHovered = false;
+            }
+        }
+        // 5. 彻底清空 contentView 中所有的 BoviniFSButtonsView 实例，杜绝任何孤儿残留
+        if (win != null) {
+            try {
+                Pointer sel_contentView = getSelector("contentView");
+                Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{win, sel_contentView});
+                if (contentView != null) {
+                    Pointer sel_subviews = getSelector("subviews");
+                    Pointer subviews = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_subviews});
+                    if (subviews != null) {
+                        Pointer sel_count = getSelector("count");
+                        long count = ((Number) objc_msgSend.invoke(long.class, new Object[]{subviews, sel_count})).longValue();
+                        Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+                        Pointer sel_className = getSelector("className");
+                        Pointer sel_UTF8String = getSelector("UTF8String");
+                        Pointer sel_removeFromSuperview = getSelector("removeFromSuperview");
+                        Pointer sel_setHidden = getSelector("setHidden:");
+
+                        for (long i = count - 1; i >= 0; i--) {
+                            Pointer sv = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{subviews, sel_objectAtIndex, i});
+                            if (sv != null) {
+                                Pointer cNameObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{sv, sel_className});
+                                Pointer utf8 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{cNameObj, sel_UTF8String});
+                                String cName = (utf8 != null) ? utf8.getString(0) : "";
+                                if (cName.contains("BoviniFSButtonsView")) {
+                                    objc_msgSend.invoke(void.class, new Object[]{sv, sel_setHidden, (byte) 1});
+                                    Pointer sel_layer = getSelector("layer");
+                                    Pointer svLayer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{sv, sel_layer});
+                                    if (svLayer != null) {
+                                        Pointer sel_removeFromSuperlayer = getSelector("removeFromSuperlayer");
+                                        objc_msgSend.invoke(void.class, new Object[]{svLayer, sel_removeFromSuperlayer});
+                                    }
+                                    objc_msgSend.invoke(void.class, new Object[]{sv, sel_removeFromSuperview});
+                                    log.info("已从 contentView 中深度清除残留全屏红绿灯控制器: {}", sv);
+                                }
+                            }
+                        }
+                    }
+
+                    // 6. 刷新重绘
+                    Pointer sel_setNeedsDisplay = getSelector("setNeedsDisplay:");
+                    objc_msgSend.invoke(void.class, new Object[]{contentView, sel_setNeedsDisplay, (byte) 1});
+                }
+            } catch (Throwable t) {
+                log.debug("深度清理全屏红绿灯残留失败: {}", t.getMessage());
+            }
+        }
+
+        // 7. 强制刷新 CATransaction，立即将图层树提交至 WindowServer
+        try {
+            Pointer clsCATransaction = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"CATransaction"});
+            if (clsCATransaction != null) {
+                Pointer sel_flush = getSelector("flush");
+                objc_msgSend.invoke(void.class, new Object[]{clsCATransaction, sel_flush});
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -212,6 +980,10 @@ public final class MacWindowUtils {
                 return;
             }
 
+            // 当系统回调 NSTitlebarView layout 时，说明当前处于普通窗口模式
+            // 无条件确保主窗口 contentView 内没有任何全屏红绿灯残留，杜绝重叠显示
+            removeFullScreenButtons(windowPtr);
+
             Pointer sel_standardWindowButton = getSelector("standardWindowButton:");
             Pointer sel_setTranslates = getSelector("setTranslatesAutoresizingMaskIntoConstraints:");
 
@@ -233,7 +1005,7 @@ public final class MacWindowUtils {
             Number flippedNum = (Number) objc_msgSend.invoke(byte.class, new Object[]{titlebarView, sel_isFlipped});
             boolean isFlipped = flippedNum != null && flippedNum.byteValue() != 0;
 
-            // 3. 在 28px 标题栏空间内微调 Y 坐标
+            // 3. 在 28px 标题栏空间内微调 Y 坐标（精准保持 Image 1 原生居中对齐）
             double targetY = isFlipped
                     ? (DEFAULT_TITLEBAR_BASE_Y + currentOffsetY)
                     : (DEFAULT_TITLEBAR_BASE_Y - currentOffsetY);
@@ -253,6 +1025,9 @@ public final class MacWindowUtils {
      */
     private static void adjustWindowButtonsDirectly(Pointer windowPtr) {
         try {
+            if (windowPtr != null) {
+                removeFullScreenButtons(windowPtr);
+            }
             Pointer sel_standardWindowButton = getSelector("standardWindowButton:");
             Pointer sel_superview = getSelector("superview");
 
@@ -332,10 +1107,21 @@ public final class MacWindowUtils {
 
             Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
             Pointer sel_isVisible = getSelector("isVisible");
+            Pointer sel_className = getSelector("className");
+            Pointer sel_UTF8String = getSelector("UTF8String");
 
             for (long i = 0; i < count; i++) {
                 Pointer win = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowsArray, sel_objectAtIndex, i});
                 if (win != null) {
+                    Pointer classNameObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{win, sel_className});
+                    Pointer utf8Ptr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{classNameObj, sel_UTF8String});
+                    String className = utf8Ptr != null ? utf8Ptr.getString(0) : "";
+
+                    // 严格跳过全屏下拉黑条与鼠标探测虚拟窗口
+                    if (className.contains("FullScreen") || className.contains("Detection")) {
+                        continue;
+                    }
+
                     boolean visible = ((Number) objc_msgSend.invoke(byte.class, new Object[]{win, sel_isVisible})).byteValue() != 0;
                     if (visible || count == 1) {
                         return win;
@@ -368,6 +1154,12 @@ public final class MacWindowUtils {
         MacAppKitBridge INSTANCE = Native.load("objc", MacAppKitBridge.class);
 
         void objc_msgSend(Pointer receiver, Pointer selector, NSPointStruct point);
+
+        Pointer objc_msgSend(Pointer receiver, Pointer selector, NSRectStruct rect);
+
+        Pointer objc_msgSend(Pointer receiver, Pointer selector, NSRectStruct rect, long options, Pointer owner, Pointer userInfo);
+
+        NSRectStruct objc_msgSend(Pointer receiver, Pointer selector);
     }
 
     /**
@@ -384,6 +1176,27 @@ public final class MacWindowUtils {
         public NSPointStruct(double x, double y) {
             this.x = x;
             this.y = y;
+        }
+    }
+
+    /**
+     * macOS NSRect 结构体定义 (按值传递给 AppKit)。
+     */
+    @Structure.FieldOrder({"x", "y", "width", "height"})
+    public static class NSRectStruct extends Structure implements Structure.ByValue {
+        public double x;
+        public double y;
+        public double width;
+        public double height;
+
+        public NSRectStruct() {
+        }
+
+        public NSRectStruct(double x, double y, double width, double height) {
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
         }
     }
 }

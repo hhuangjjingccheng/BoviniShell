@@ -107,9 +107,15 @@ public class TopBarPanel extends JPanel {
         String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("mac")) {
             nativeTrafficLightsPlaceholder = Box.createHorizontalStrut(TRAFFIC_LIGHTS_WIDTH);
+            if (nativeTrafficLightsPlaceholder instanceof JComponent comp) {
+                comp.setAlignmentY(Component.CENTER_ALIGNMENT);
+            }
             leftBox.add(nativeTrafficLightsPlaceholder);
 
             avatarGapStrut = Box.createHorizontalStrut(AVATAR_GAP_WIDTH);
+            if (avatarGapStrut instanceof JComponent comp) {
+                comp.setAlignmentY(Component.CENTER_ALIGNMENT);
+            }
             leftBox.add(avatarGapStrut);
         } else {
             leftBox.add(Box.createHorizontalStrut(8));
@@ -143,13 +149,16 @@ public class TopBarPanel extends JPanel {
 
         projectAvatarLabel = new JLabel();
         projectAvatarLabel.setOpaque(false);
+        projectAvatarLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         projectTitleLabel = new JLabel();
         projectTitleLabel.setFont(projectTitleLabel.getFont().deriveFont(Font.BOLD, 13f));
         projectTitleLabel.setOpaque(false);
+        projectTitleLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         JLabel projectArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 14));
         projectArrowLabel.setOpaque(false);
+        projectArrowLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         projectDropdownBtn.add(projectAvatarLabel);
         projectDropdownBtn.add(Box.createHorizontalStrut(6));
@@ -300,11 +309,12 @@ public class TopBarPanel extends JPanel {
     }
 
     public void updateMacPadding(boolean isFullScreen) {
+        // macOS 下红绿灯占位与项目按钮间距始终保持可见，保障任何状态下红绿灯安全间距与顶栏布局零跳变
         if (nativeTrafficLightsPlaceholder != null) {
-            nativeTrafficLightsPlaceholder.setVisible(!isFullScreen);
+            nativeTrafficLightsPlaceholder.setVisible(true);
         }
         if (avatarGapStrut != null) {
-            avatarGapStrut.setVisible(!isFullScreen);
+            avatarGapStrut.setVisible(true);
         }
         revalidate();
         repaint();
