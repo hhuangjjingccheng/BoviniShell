@@ -50,7 +50,7 @@ public class TitledSeparator extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int textWidth = titleLabel.getPreferredSize().width;
             int startX = textWidth + TITLE_GAP;
-            int endX = getWidth() - 4;
+            int endX = getWidth();
             int y = getHeight() / 2;
 
             if (endX > startX) {
