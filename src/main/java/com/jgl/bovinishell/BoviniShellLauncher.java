@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 程序的独立启动器类。
@@ -91,7 +92,15 @@ public class BoviniShellLauncher {
         // 启动 Swing 应用程序（在 EDT 中）
         SwingUtilities.invokeLater(() -> {
             try {
-                new MainWindow().setVisible(true);
+                MainWindow mainWindow = new MainWindow();
+                mainWindow.setVisible(true);
+
+                // 启动 2.5 秒后（主窗口与所有组件完成首帧渲染、事件循环与主题就绪），在后台线程触发一次显式 Full GC 与物理堆收缩
+                // 及时回收启动阶段类加载、字体解析、FlatLaf 预热与 Guice 容器初始化产生的近百兆临时对象，促使 JVM 将物理内存返还给操作系统
+                AppExecutors.scheduler().schedule(() -> {
+                    log.info("Triggering post-startup cleanup GC to reclaim initialization memory...");
+                    System.gc();
+                }, 2500, TimeUnit.MILLISECONDS);
             } catch (Exception e) {
                 BaseException ex = new ProgramException(
                         ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Launch error: " + e.getMessage(), e);

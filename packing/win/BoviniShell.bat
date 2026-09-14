@@ -48,7 +48,7 @@ if not defined TARGET_JAVA (
 
 :found
 if defined TARGET_JAVA (
-    start "" "%TARGET_JAVA%" -XX:+UseSerialGC -Xms24m -Xmx512m -Xss384k -XX:CICompilerCount=2 -jar "%JAR_PATH%" %*
+    start "" "%TARGET_JAVA%" -XX:+UseSerialGC -Xms24m -Xmx256m -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=40 -XX:-ShrinkHeapInSteps -Xss384k -XX:CICompilerCount=2 -jar "%JAR_PATH%" %*
 ) else (
     echo =======================================================
     echo [错误] 未在系统中检测到 Java 21+ 运行环境！

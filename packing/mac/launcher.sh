@@ -119,7 +119,10 @@ if [ -n "$TARGET_JAVA" ]; then
     exec "$TARGET_JAVA" \
         -XX:+UseSerialGC \
         -Xms24m \
-        -Xmx512m \
+        -Xmx256m \
+        -XX:MinHeapFreeRatio=15 \
+        -XX:MaxHeapFreeRatio=40 \
+        -XX:-ShrinkHeapInSteps \
         -Xss384k \
         -XX:CICompilerCount=2 \
         -Xdock:name="BoviniShell" \

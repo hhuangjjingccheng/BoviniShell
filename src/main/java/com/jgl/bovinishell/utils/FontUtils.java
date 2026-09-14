@@ -10,8 +10,10 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 字体管理器 (FontUtils)
@@ -33,9 +35,10 @@ public final class FontUtils {
     private static Font terminalFont;
     private static volatile boolean initialized = false;
 
-    // 缓存系统所有已安装字体名称
-    private static final Set<String> AVAILABLE_FONT_SET = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-    private static final List<String> ALL_FONT_FAMILIES = new ArrayList<>();
+    // 缓存已探测字体的可用性状态（按需懒加载，避免应用启动时全量扫描系统字体造成几十兆内存和延迟开销）
+    private static final Map<String, Boolean> FONT_AVAILABILITY_CACHE = new ConcurrentHashMap<>();
+    // 缓存系统所有字体名称（仅在显式调用 getAllSystemFontFamilies 时懒加载）
+    private static volatile List<String> cachedAllFontFamilies = null;
 
     // macOS 候选字体
     private static final String[] MAC_UI_FONTS = {
@@ -63,49 +66,64 @@ public final class FontUtils {
             "Monospace", Font.MONOSPACED
     };
 
-    static {
-        refreshAvailableFonts();
-    }
-
     private FontUtils() {
     }
 
     /**
-     * 刷新/预热本机可用字体集合
+     * 刷新/清理字体可用性缓存
      */
     public static synchronized void refreshAvailableFonts() {
-        try {
-            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-            String[] fonts = ge.getAvailableFontFamilyNames();
-            AVAILABLE_FONT_SET.clear();
-            ALL_FONT_FAMILIES.clear();
-            if (fonts != null) {
-                for (String font : fonts) {
-                    AVAILABLE_FONT_SET.add(font);
-                    ALL_FONT_FAMILIES.add(font);
-                }
-            }
-            Collections.sort(ALL_FONT_FAMILIES);
-        } catch (Exception e) {
-            log.warn("Failed to query system available fonts", e);
-        }
+        FONT_AVAILABILITY_CACHE.clear();
+        cachedAllFontFamilies = null;
     }
 
     /**
-     * 检查某个字体家族在本机是否可用
+     * 检查某个字体家族在本机是否可用（轻量级按需探测并缓存，无需枚举全系统字体）
      */
     public static boolean isFontAvailable(String family) {
         if (family == null || family.isBlank()) {
             return false;
         }
-        return AVAILABLE_FONT_SET.contains(family.trim());
+        String trimmed = family.trim();
+        // 标准逻辑字体在所有平台均天然可用
+        if (Font.DIALOG.equalsIgnoreCase(trimmed)
+                || Font.SANS_SERIF.equalsIgnoreCase(trimmed)
+                || Font.MONOSPACED.equalsIgnoreCase(trimmed)
+                || Font.SERIF.equalsIgnoreCase(trimmed)
+                || "Monospace".equalsIgnoreCase(trimmed)) {
+            return true;
+        }
+        return FONT_AVAILABILITY_CACHE.computeIfAbsent(trimmed, name -> {
+            try {
+                Font font = new Font(name, Font.PLAIN, 12);
+                // Java AWT 下，若物理字体未安装，font.getFamily() 将自动回退为 "Dialog"
+                return !Font.DIALOG.equalsIgnoreCase(font.getFamily());
+            } catch (Exception e) {
+                return false;
+            }
+        });
     }
 
     /**
-     * 获取本机所有已安装字体名称列表 (按字母升序排列)
+     * 获取本机所有已安装字体名称列表 (按字母升序排列，按需懒加载)
      */
-    public static List<String> getAllSystemFontFamilies() {
-        return new ArrayList<>(ALL_FONT_FAMILIES);
+    public static synchronized List<String> getAllSystemFontFamilies() {
+        if (cachedAllFontFamilies == null) {
+            try {
+                GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+                String[] fonts = ge.getAvailableFontFamilyNames();
+                List<String> list = new ArrayList<>();
+                if (fonts != null) {
+                    Collections.addAll(list, fonts);
+                }
+                Collections.sort(list);
+                cachedAllFontFamilies = Collections.unmodifiableList(list);
+            } catch (Exception e) {
+                log.warn("Failed to query system available fonts", e);
+                return Collections.emptyList();
+            }
+        }
+        return new ArrayList<>(cachedAllFontFamilies);
     }
 
     /**
