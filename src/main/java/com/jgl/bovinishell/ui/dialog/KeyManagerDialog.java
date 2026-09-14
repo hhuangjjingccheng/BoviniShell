@@ -17,6 +17,7 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -88,7 +89,7 @@ public class KeyManagerDialog extends JDialog {
     }
 
     public KeyManagerDialog(Window owner, KeyRepository keyRepository) {
-        super(owner, I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE), ModalityType.APPLICATION_MODAL);
+        super(WindowUtils.resolveDialogOwner(owner), I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE), ModalityType.APPLICATION_MODAL);
         this.keyRepository = keyRepository != null ? keyRepository : AppContext.getService(KeyRepository.class);
         initComponents();
         if (!Beans.isDesignTime()) {

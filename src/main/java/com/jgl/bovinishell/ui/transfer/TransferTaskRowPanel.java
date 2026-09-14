@@ -8,6 +8,7 @@ import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -299,7 +300,7 @@ public class TransferTaskRowPanel extends JPanel {
 
     public void openDetailDialog() {
         task.ensureSubItemsDiscovered();
-        FolderTransferDetailDialog.showDialog(SwingUtilities.getWindowAncestor(this), task);
+        FolderTransferDetailDialog.showDialog(WindowUtils.findDialogOwner(this), task);
     }
 
     public void updateView() {

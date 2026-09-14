@@ -17,23 +17,35 @@ public final class AppExecutors {
 
     /**
      * 后台 IO 专用线程池（SSH 握手、SFTP 传输、文件读写等）
+     * 优化策略：核心线程数收敛至 2，最大 16，并启用 allowCoreThreadTimeOut(true)，
+     * 在空闲期将所有非活跃线程自动回收销毁，避免空闲期无故常驻 8~16 个线程。
      */
-    private static final ExecutorService IO_EXECUTOR = new ThreadPoolExecutor(
-            Math.max(4, Runtime.getRuntime().availableProcessors()),
-            32,
-            60L, TimeUnit.SECONDS,
-            new LinkedBlockingQueue<>(256),
-            new NamedThreadFactory("bovini-io"),
-            new ThreadPoolExecutor.CallerRunsPolicy()
-    );
+    private static final ThreadPoolExecutor IO_EXECUTOR;
+    static {
+        IO_EXECUTOR = new ThreadPoolExecutor(
+                2,
+                16,
+                30L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(256),
+                new NamedThreadFactory("bovini-io"),
+                new ThreadPoolExecutor.CallerRunsPolicy()
+        );
+        IO_EXECUTOR.allowCoreThreadTimeOut(true);
+    }
 
     /**
      * 定时轮询与调度专用线程池（系统指标监控、会话心跳等）
+     * 优化策略：收敛至 1 个核心调度线程（定时任务仅负责微秒级心跳与指标探活，单线程足矣），
+     * 并启用 setRemoveOnCancelPolicy(true) 避免取消的任务在队列中持有滞留引用。
      */
-    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(
-            Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
-            new NamedThreadFactory("bovini-scheduler")
-    );
+    private static final ScheduledThreadPoolExecutor SCHEDULER;
+    static {
+        SCHEDULER = new ScheduledThreadPoolExecutor(
+                1,
+                new NamedThreadFactory("bovini-scheduler")
+        );
+        SCHEDULER.setRemoveOnCancelPolicy(true);
+    }
 
     /**
      * JDK 21 虚拟线程执行器（SFTP 文件并发上传/下载网络 IO 专用）

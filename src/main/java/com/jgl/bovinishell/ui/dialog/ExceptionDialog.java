@@ -12,6 +12,7 @@ import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -61,7 +62,7 @@ public class ExceptionDialog extends JDialog {
     }
 
     public ExceptionDialog(Window owner, BaseException exception) {
-        super(owner, I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_TITLE), ModalityType.APPLICATION_MODAL);
+        super(WindowUtils.resolveDialogOwner(owner), I18nUtils.getString(I18nKeys.EXCEPTION_DIALOG_TITLE), ModalityType.APPLICATION_MODAL);
         this.exception = exception != null ? exception : new ProgramException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Unknown error");
         initComponents();
         if (!Beans.isDesignTime()) {

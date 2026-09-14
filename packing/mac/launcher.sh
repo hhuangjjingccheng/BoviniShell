@@ -118,13 +118,15 @@ if [ -n "$TARGET_JAVA" ]; then
     # 启动应用，注入客户端专项目标调优参数（Serial GC、动态伸缩堆、紧凑线程栈）与 macOS 专属系统参数
     exec "$TARGET_JAVA" \
         -XX:+UseSerialGC \
-        -Xms24m \
-        -Xmx256m \
+        -Xms16m \
+        -Xmx192m \
         -XX:MinHeapFreeRatio=15 \
         -XX:MaxHeapFreeRatio=40 \
         -XX:-ShrinkHeapInSteps \
+        -XX:ReservedCodeCacheSize=48m \
         -Xss384k \
         -XX:CICompilerCount=2 \
+        -Dsun.java2d.metal.cacheSize=16m \
         -Xdock:name="BoviniShell" \
         -Xdock:icon="$RESOURCES_DIR/bovinishell.icns" \
         -Dapple.laf.useScreenMenuBar=true \

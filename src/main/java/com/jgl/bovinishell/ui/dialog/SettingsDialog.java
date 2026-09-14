@@ -18,6 +18,7 @@ import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.service.ConfigImportExportService;
 import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
@@ -260,7 +261,7 @@ public class SettingsDialog extends JDialog {
     }
 
     public SettingsDialog(Window owner) {
-        super(owner, I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE), ModalityType.APPLICATION_MODAL);
+        super(WindowUtils.resolveDialogOwner(owner), I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE), ModalityType.APPLICATION_MODAL);
         this.ownerWindow = owner;
         initComponents();
         if (!Beans.isDesignTime()) {

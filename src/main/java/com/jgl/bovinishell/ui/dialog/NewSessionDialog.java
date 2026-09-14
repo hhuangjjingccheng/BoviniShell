@@ -20,6 +20,7 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -62,7 +63,7 @@ public class NewSessionDialog extends JDialog {
     }
 
     public NewSessionDialog(Window owner, SessionConfig existingConfig, String defaultFolder) {
-        super(owner, existingConfig == null ?
+        super(WindowUtils.resolveDialogOwner(owner), existingConfig == null ?
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_TITLE) :
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_EDIT_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents();

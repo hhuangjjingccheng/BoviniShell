@@ -8,6 +8,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -40,7 +41,7 @@ public class AboutDialog extends JDialog {
     }
 
     public AboutDialog(Window owner) {
-        super(owner, I18nUtils.getString(I18nKeys.ABOUT_TITLE), ModalityType.APPLICATION_MODAL);
+        super(WindowUtils.resolveDialogOwner(owner), I18nUtils.getString(I18nKeys.ABOUT_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents();
         if (!Beans.isDesignTime()) {
             initData();

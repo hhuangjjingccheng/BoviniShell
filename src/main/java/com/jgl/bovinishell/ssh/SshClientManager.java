@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ssh;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.config.hosts.HostConfigEntryResolver;
 import org.apache.sshd.common.keyprovider.KeyIdentityProvider;
+import org.apache.sshd.core.CoreModuleProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,8 +38,10 @@ public final class SshClientManager {
     }
 
     private static SshClient createAndStartClient() {
-        log.info("Initializing global shared SshClient instance...");
+        log.info("Initializing global shared SshClient instance (NIO workers=2)...");
         SshClient client = SshClient.setUpDefaultClient();
+        // 限制 Apache MINA SSHD 底层 NIO 工作线程数为 2（默认按 CPU 核数+1 分配，在 8~16 核 Mac 上会常驻 9~17 个线程）
+        CoreModuleProperties.NIO_WORKERS.set(client, 2);
         client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
         client.setKeyIdentityProvider(KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
         client.setHostConfigEntryResolver(HostConfigEntryResolver.EMPTY);

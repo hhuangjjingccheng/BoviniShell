@@ -8,6 +8,7 @@ import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -44,7 +45,7 @@ public class FolderTransferDetailDialog extends JDialog {
     }
 
     public FolderTransferDetailDialog(Window owner, TransferTask task) {
-        super(owner, "文件夹传输详情 - " + task.getFileName(), ModalityType.MODELESS);
+        super(WindowUtils.resolveDialogOwner(owner), "文件夹传输详情 - " + task.getFileName(), ModalityType.MODELESS);
         this.task = task;
         task.ensureSubItemsDiscovered();
         initComponents();

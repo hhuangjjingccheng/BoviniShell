@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 程序的独立启动器类。
@@ -93,6 +94,21 @@ public class BoviniShellLauncher {
             try {
                 MainWindow mainWindow = new MainWindow();
                 mainWindow.setVisible(true);
+
+                // 启动完成后延迟 3 秒触发内存优化周期：
+                // 回收引导加载阶段产生的大量临时对象，配合 JVM 堆收缩参数促使物理内存及时退还给操作系统
+                AppExecutors.scheduler().schedule(() -> {
+                    try {
+                        long beforeUsed = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024);
+                        System.gc();
+                        long afterUsed = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024);
+                        long afterTotal = Runtime.getRuntime().totalMemory() / (1024 * 1024);
+                        log.info("Post-startup memory trim complete: used reduced from {}MB to {}MB (heap committed: {}MB)",
+                                beforeUsed, afterUsed, afterTotal);
+                    } catch (Throwable t) {
+                        log.debug("Post-startup memory trim warning: {}", t.getMessage());
+                    }
+                }, 3, TimeUnit.SECONDS);
             } catch (Exception e) {
                 BaseException ex = new ProgramException(
                         ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Launch error: " + e.getMessage(), e);

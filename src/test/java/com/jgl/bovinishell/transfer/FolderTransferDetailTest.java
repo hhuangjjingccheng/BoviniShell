@@ -2,10 +2,17 @@ package com.jgl.bovinishell.transfer;
 
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.ui.StatusBarPanel;
+import com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog;
 import com.jgl.bovinishell.ui.transfer.TransferTaskRowPanel;
+import com.jgl.bovinishell.utils.WindowUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.JWindow;
+import java.awt.Frame;
 
 import java.io.File;
 import java.io.IOException;
@@ -106,5 +113,50 @@ public class FolderTransferDetailTest {
         row.toggleExpanded();
         assertEquals(TransferTaskRowPanel.ROW_HEIGHT, row.getPreferredSize().height,
                 "收起后 preferredHeight 应恢复为默认行高 54px");
+    }
+
+    @Test
+    @DisplayName("测试 WindowUtils.resolveDialogOwner 避免 Wrong parent window 异常")
+    void testResolveDialogOwnerHierarchy() {
+        assertNull(WindowUtils.resolveDialogOwner(null));
+        assertNull(WindowUtils.findDialogOwner(null));
+
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        JFrame mainFrame = new JFrame("Main");
+        try {
+            assertSame(mainFrame, WindowUtils.resolveDialogOwner(mainFrame));
+
+            // 模拟类似 TransferProgressPopup 的 JWindow 嵌套结构
+            JWindow popupWindow = new JWindow(mainFrame);
+            assertSame(mainFrame, WindowUtils.resolveDialogOwner(popupWindow),
+                    "JWindow 的 owner 应被回溯解析为它的 owner JFrame");
+
+            // 组件在 JWindow 内部时
+            JPanel innerPanel = new JPanel();
+            popupWindow.getContentPane().add(innerPanel);
+            assertSame(mainFrame, WindowUtils.findDialogOwner(innerPanel),
+                    "JWindow 内部组件应被解析为顶层的 JFrame");
+
+            // 无显式 owner 的 JWindow 会由 Swing 分配 SharedOwnerFrame 作为 owner
+            JWindow orphanWindow = new JWindow();
+            assertTrue(WindowUtils.resolveDialogOwner(orphanWindow) instanceof Frame,
+                    "无显式 owner 的 JWindow 应回溯至 Swing SharedOwnerFrame");
+
+            // 验证 FolderTransferDetailDialog 接收 JWindow 不再抛出 Wrong parent window
+            TransferTask task = new TransferTask("testDir", TransferTask.Type.UPLOAD, "/tmp/testDir", "/remote/testDir", 100, true);
+            assertDoesNotThrow(() -> {
+                FolderTransferDetailDialog dialog = new FolderTransferDetailDialog(popupWindow, task);
+                assertEquals(mainFrame, dialog.getOwner(), "Dialog 的实际 owner 应为解析后的 JFrame");
+                dialog.dispose();
+            });
+
+            popupWindow.dispose();
+            orphanWindow.dispose();
+        } finally {
+            mainFrame.dispose();
+        }
     }
 }

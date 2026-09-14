@@ -5,6 +5,7 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -97,7 +98,7 @@ public class FilePermissionDialog extends JDialog {
      * @param isDirectory        当前目标是否为目录
      */
     public FilePermissionDialog(Window owner, String fileName, int currentPermissions, boolean isDirectory) {
-        super(owner, I18nUtils.getString(I18nKeys.FILEPERM_TITLE), ModalityType.APPLICATION_MODAL);
+        super(WindowUtils.resolveDialogOwner(owner), I18nUtils.getString(I18nKeys.FILEPERM_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents();
         if (!Beans.isDesignTime()) {
             initData(fileName, currentPermissions, isDirectory);
