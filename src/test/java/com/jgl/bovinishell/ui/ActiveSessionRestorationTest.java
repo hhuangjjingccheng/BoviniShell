@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
+import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionManager;
@@ -14,6 +15,7 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.ActiveSessionInfo;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -204,10 +206,18 @@ class ActiveSessionRestorationTest {
             @Override public void deleteById(String id) {}
         };
 
+        ConfigRepository mockConfigRepo = new ConfigRepository() {
+            private AppConfig cfg = new AppConfig();
+            @Override public AppConfig loadConfig() { return cfg; }
+            @Override public void saveConfig(AppConfig config) { this.cfg = config; }
+            @Override public AppConfig reloadConfig() { return cfg; }
+        };
+
         Injector testInjector = Guice.createInjector(new AbstractModule() {
             @Override
             protected void configure() {
                 bind(SessionRepository.class).toInstance(mockRepo);
+                bind(ConfigRepository.class).toInstance(mockConfigRepo);
             }
         });
         AppContext.setInjectorForTesting(testInjector);

@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
+import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.TerminalTab;
@@ -130,6 +131,9 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(this::refreshCurrentSession);
         });
+        EventBusManager.subscribe(SshSessionStatusEvent.class, event -> {
+            SwingUtilities.invokeLater(this::refreshCurrentSession);
+        });
     }
 
     private void refreshCurrentSession() {
@@ -157,12 +161,17 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         } else {
             TerminalTab tab = terminalAreaController.getModel().getTab(tabId);
             if (tab != null && tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() != null
-                    && tab.getTerminalPanel().getSshService().getSession() != null
-                    && !tab.getTerminalPanel().getSshService().getSession().isClosed()) {
+                    && tab.getTerminalPanel().getSshService().isConnected()) {
                 String name = tab.getConfig() != null && tab.getConfig().getName() != null && !tab.getConfig().getName().isEmpty()
                         ? tab.getConfig().getName() : (tab.getConfig() != null ? tab.getConfig().getHost() : "");
                 titleLabel.setText(name.isEmpty() ? baseTitle : baseTitle + " - [" + name + "]");
                 titleLabel.setToolTipText(name.isEmpty() ? baseTitle : baseTitle + " - " + name);
+
+                SftpBrowserWidget existing = widgetCache.get(tabId);
+                if (existing != null && existing.getSshService() != tab.getTerminalPanel().getSshService()) {
+                    widgetCache.remove(tabId);
+                }
+
                 SftpBrowserWidget widget = widgetCache.computeIfAbsent(tabId, id -> new SftpBrowserWidget(tab.getTerminalPanel().getSshService()));
                 currentWidget = widget;
                 contentPanel.add(widget, BorderLayout.CENTER);
@@ -171,6 +180,9 @@ public class SftpPanelWrapper extends RoundedCardPanel {
                 titleLabel.setToolTipText(baseTitle);
                 contentPanel.add(noSessionLabel, BorderLayout.CENTER);
             }
+        }
+        if (terminalAreaController != null && terminalAreaController.getModel() != null) {
+            widgetCache.keySet().removeIf(id -> terminalAreaController.getModel().getTab(id) == null);
         }
         contentPanel.revalidate();
         contentPanel.repaint();

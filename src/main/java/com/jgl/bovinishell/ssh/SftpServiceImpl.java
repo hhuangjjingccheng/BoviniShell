@@ -41,7 +41,7 @@ public class SftpServiceImpl implements SftpService {
             try (SftpClient client = createClient()) {
                 return client.canonicalPath(path);
             } catch (IOException e) {
-                log.error("Failed to get canonical path: {}", path, e);
+                logSftpError("get canonical path", path, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -58,7 +58,7 @@ public class SftpServiceImpl implements SftpService {
                 }
                 return items;
             } catch (IOException e) {
-                log.error("Failed to list directory: {}", path, e);
+                logSftpError("list directory", path, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -70,7 +70,7 @@ public class SftpServiceImpl implements SftpService {
             try (SftpClient client = createClient()) {
                 client.mkdir(path);
             } catch (IOException e) {
-                log.error("Failed to create directory: {}", path, e);
+                logSftpError("create directory", path, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -82,7 +82,7 @@ public class SftpServiceImpl implements SftpService {
             try (SftpClient client = createClient()) {
                 deletePath(client, path);
             } catch (IOException e) {
-                log.error("Failed to delete: {}", path, e);
+                logSftpError("delete", path, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -124,7 +124,7 @@ public class SftpServiceImpl implements SftpService {
             try (SftpClient client = createClient()) {
                 client.rename(oldPath, newPath);
             } catch (IOException e) {
-                log.error("Failed to rename: {} -> {}", oldPath, newPath, e);
+                logSftpError("rename", oldPath + " -> " + newPath, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -141,7 +141,7 @@ public class SftpServiceImpl implements SftpService {
                     chmodRecursive(client, path, permissions, targetFlag);
                 }
             } catch (IOException e) {
-                log.error("Failed to chmod: {}", path, e);
+                logSftpError("chmod", path, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -198,7 +198,7 @@ public class SftpServiceImpl implements SftpService {
                     try (SftpClient client = createClient()) {
                         uploadFileRecursive(client, localFile, remoteDir, t, parentTask, localFile.getAbsolutePath());
                     } catch (IOException e) {
-                        log.error("SFTP 上传失败: {}", localFile.getName(), e);
+                        logSftpError("upload", localFile.getName(), e);
                         throw new RuntimeException(e);
                     } finally {
                         t.ensureSubItemsDiscovered();
@@ -328,7 +328,7 @@ public class SftpServiceImpl implements SftpService {
                     try (SftpClient client = createClient()) {
                         downloadFileRecursive(client, remotePath, localFile, remoteFile.isDirectory(), t, parentTask, remotePath);
                     } catch (IOException e) {
-                        log.error("SFTP 下载失败: {}", remoteFile.getFilename(), e);
+                        logSftpError("download", remoteFile.getFilename(), e);
                         throw new RuntimeException(e);
                     } finally {
                         t.ensureSubItemsDiscovered();
@@ -409,7 +409,7 @@ public class SftpServiceImpl implements SftpService {
                  InputStream in = client.read(remotePath)) {
                 return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             } catch (IOException e) {
-                log.error("Failed to read text file: {}", remotePath, e);
+                logSftpError("read text file", remotePath, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -422,7 +422,7 @@ public class SftpServiceImpl implements SftpService {
                  OutputStream out = client.write(remotePath)) {
                 out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             } catch (IOException e) {
-                log.error("Failed to write text file: {}", remotePath, e);
+                logSftpError("write text file", remotePath, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -434,7 +434,7 @@ public class SftpServiceImpl implements SftpService {
             try (SftpClient client = createClient()) {
                 return calculateSizeRecursive(client, remotePath);
             } catch (IOException e) {
-                log.error("Failed to calculate size: {}", remotePath, e);
+                logSftpError("calculate size", remotePath, e);
                 throw new RuntimeException(e);
             }
         }, executor);
@@ -468,8 +468,16 @@ public class SftpServiceImpl implements SftpService {
         executor.shutdown();
     }
 
+    private void logSftpError(String action, String target, IOException e) {
+        if ("SSH session is not active".equals(e.getMessage())) {
+            log.warn("Failed to {}: {} (SSH session is not active)", action, target);
+        } else {
+            log.error("Failed to {}: {}", action, target, e);
+        }
+    }
+
     private SftpClient createClient() throws IOException {
-        ClientSession session = sshService.getSession();
+        ClientSession session = sshService != null ? sshService.getSession() : null;
         if (session == null || session.isClosed()) {
             throw new IOException("SSH session is not active");
         }

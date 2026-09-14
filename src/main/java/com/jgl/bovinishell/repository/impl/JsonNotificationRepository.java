@@ -138,7 +138,7 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     @Override
-    public void saveAll(List<NotificationItem> items) {
+    public synchronized void saveAll(List<NotificationItem> items) {
         ensureLoaded();
         cache.clear();
         if (items != null) {
@@ -149,7 +149,7 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     @Override
-    public void add(NotificationItem item) {
+    public synchronized void add(NotificationItem item) {
         if (item == null) {
             return;
         }
@@ -165,14 +165,18 @@ public class JsonNotificationRepository implements NotificationRepository {
 
         // 淘汰超额条目，防止无限制累积膨胀
         while (cache.size() > MAX_NOTIFICATIONS) {
-            cache.remove(cache.size() - 1);
+            try {
+                cache.remove(cache.size() - 1);
+            } catch (IndexOutOfBoundsException ignored) {
+                break;
+            }
         }
 
         persistAsync(new ArrayList<>(cache));
     }
 
     @Override
-    public void clearAll() {
+    public synchronized void clearAll() {
         ensureLoaded();
         cache.clear();
         wasExplicitlyCleared = true;

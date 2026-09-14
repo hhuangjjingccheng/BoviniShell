@@ -67,7 +67,9 @@ public class SftpBrowserWidget extends JPanel {
         initComponents();
         initLayout();
         initEventHandlers();
-        loadDirectory(currentPath);
+        if (sshService != null && sshService.isConnected()) {
+            loadDirectory(currentPath);
+        }
     }
 
     private void initComponents() {
@@ -626,11 +628,32 @@ public class SftpBrowserWidget extends JPanel {
      * 加载远程目录内容
      */
     public void loadDirectory(String path) {
+        if (sshService == null || !sshService.isConnected()) {
+            log.warn("Cannot load directory '{}': SSH session is not active", path);
+            SwingUtilities.invokeLater(() -> {
+                currentFileList.clear();
+                tableModel.setRowCount(0);
+            });
+            return;
+        }
+
         ProgressTask task = new ProgressTask(I18nUtils.getString(I18nKeys.SFTP_MSG_LOADING_DIR, path)) {
             @Override
             public void execute() throws Exception {
-                String resolvedPath = sftpService.canonicalPath(path).join();
-                List<SftpFileItem> files = sftpService.listDir(resolvedPath).join();
+                String resolvedPath;
+                List<SftpFileItem> files;
+                try {
+                    resolvedPath = sftpService.canonicalPath(path).join();
+                    files = sftpService.listDir(resolvedPath).join();
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    log.warn("Failed to load remote directory '{}': {}", path, cause.getMessage());
+                    SwingUtilities.invokeLater(() -> {
+                        ToastUtils.showToast(SftpBrowserWidget.this,
+                                I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                    });
+                    return;
+                }
 
                 // 排序与过滤规则：
                 // 1. 过滤无意义的当前目录 "."；若在根目录下同时过滤 ".."

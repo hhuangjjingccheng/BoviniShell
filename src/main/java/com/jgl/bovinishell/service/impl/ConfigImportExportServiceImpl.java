@@ -248,7 +248,11 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             log.info("Successfully completed ZIP import from {}: {}", zipFile.getAbsolutePath(), recordCounts);
             return ImportResult.ok(extracted.size(), recordCounts, summary);
         } catch (Exception e) {
-            log.error("Failed to import configurations from ZIP {}: {}", zipFile.getAbsolutePath(), e.getMessage(), e);
+            if (e instanceof IllegalArgumentException) {
+                log.warn("Failed to import configurations from ZIP {}: {}", zipFile.getAbsolutePath(), e.getMessage());
+            } else {
+                log.error("Failed to import configurations from ZIP {}: {}", zipFile.getAbsolutePath(), e.getMessage(), e);
+            }
             return ImportResult.fail(e.getMessage());
         }
     }
@@ -279,7 +283,11 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             log.info("Successfully completed single file import: {}", summary);
             return ImportResult.ok(1, counts, summary);
         } catch (Exception e) {
-            log.error("Failed to import single configuration from {}: {}", jsonFile.getAbsolutePath(), e.getMessage(), e);
+            if (e instanceof IllegalArgumentException) {
+                log.warn("Failed to import single configuration from {}: {}", jsonFile.getAbsolutePath(), e.getMessage());
+            } else {
+                log.error("Failed to import single configuration from {}: {}", jsonFile.getAbsolutePath(), e.getMessage(), e);
+            }
             return ImportResult.fail(e.getMessage());
         }
     }
