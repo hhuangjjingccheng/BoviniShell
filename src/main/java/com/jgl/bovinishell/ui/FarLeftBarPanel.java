@@ -93,23 +93,23 @@ public class FarLeftBarPanel extends JPanel {
         gbc_explorer.insets = new Insets(28, 0, 0, 0);
         topGroup.add(explorerIcon, gbc_explorer);
 
-        sftpIcon = new ToolIconButton(AppIcons.SFTP, I18nUtils.getString(I18nKeys.FARLEFT_SFTP));
-        GridBagConstraints gbc_sftp = new GridBagConstraints();
-        gbc_sftp.gridx = 0;
-        gbc_sftp.gridy = 1;
-        gbc_sftp.anchor = GridBagConstraints.CENTER;
-        gbc_sftp.insets = new Insets(4, 0, 0, 0);
-        topGroup.add(sftpIcon, gbc_sftp);
-
         add(topGroup, BorderLayout.NORTH);
 
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
 
+        sftpIcon = new ToolIconButton(AppIcons.SFTP, I18nUtils.getString(I18nKeys.FARLEFT_SFTP));
+        GridBagConstraints gbc_sftp = new GridBagConstraints();
+        gbc_sftp.gridx = 0;
+        gbc_sftp.gridy = 0;
+        gbc_sftp.anchor = GridBagConstraints.CENTER;
+        gbc_sftp.insets = new Insets(0, 0, 4, 0);
+        bottomGroup.add(sftpIcon, gbc_sftp);
+
         cmdIcon = new ToolIconButton(AppIcons.TERMINAL, I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
         GridBagConstraints bottomGbc = new GridBagConstraints();
         bottomGbc.gridx = 0;
-        bottomGbc.gridy = 0;
+        bottomGbc.gridy = 1;
         bottomGbc.anchor = GridBagConstraints.CENTER;
         bottomGbc.insets = new Insets(0, 0, 4, 0);
         bottomGroup.add(cmdIcon, bottomGbc);
