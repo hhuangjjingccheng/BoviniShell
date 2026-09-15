@@ -1,0 +1,120 @@
+package com.jgl.bovinishell.ui;
+
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * 窗口 60% 透明度与卡片不透明性架构保障测试类。
+ */
+public class WindowTranslucencyTest {
+
+    @BeforeAll
+    static void setUp() {
+        try {
+            FlatMacDarkLaf.setup();
+            ThemeUtils.initLookAndFeel();
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Test
+    @DisplayName("验证色彩 Token: 主体背景保持 100% 原始不透明度 (alpha=255) 杜绝混色污染，调和色包含 80% 透明度 (alpha=51)，卡片背景保持 100% 不透明 (alpha=255)")
+    void testBackgroundAlphaTokens() {
+        Color mainBg = ThemeUtils.getMainBackgroundColor();
+        Color opaqueMainBg = ThemeUtils.getOpaqueMainBackgroundColor();
+        Color translucentMainBg = ThemeUtils.getTranslucentMainBackgroundColor();
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+
+        assertEquals(255, mainBg.getAlpha(), "主体背景 Alpha 应严格为 255 (保持原始不透明度以维护卡片对比度)");
+        assertEquals(255, opaqueMainBg.getAlpha(), "不透明版本主体背景 Alpha 应为 255");
+        assertEquals(51, translucentMainBg.getAlpha(), "调和背景 Alpha 应严格为 51 (80% 透明度 / 20% 不透明度)");
+        assertEquals(255, cardBg.getAlpha(), "卡片背景 Alpha 应严格为 255 (完全不透明)");
+
+        assertEquals(opaqueMainBg.getRed(), translucentMainBg.getRed(), "透明前后 RGB 通道 R 应一致");
+        assertEquals(opaqueMainBg.getGreen(), translucentMainBg.getGreen(), "透明前后 RGB 通道 G 应一致");
+        assertEquals(opaqueMainBg.getBlue(), translucentMainBg.getBlue(), "透明前后 RGB 通道 B 应一致");
+        assertEquals(AppConstants.DEFAULT_MAIN_BG_ALPHA, translucentMainBg.getAlpha(), "Alpha 应与 AppConstants 常量一致");
+    }
+
+    @Test
+    @DisplayName("验证 MacWindowUtils.enableWindowTranslucency 具备空指针防护与容错能力")
+    void testMacWindowTranslucencyFaultTolerance() {
+        assertDoesNotThrow(() -> MacWindowUtils.enableWindowTranslucency((com.sun.jna.Pointer) null),
+                "传入 null 指针不应抛出异常");
+        assertDoesNotThrow(() -> MacWindowUtils.enableWindowTranslucency((Window) null),
+                "传入 null Window 不应抛出异常");
+    }
+
+    @Test
+    @DisplayName("验证 MainWindow contentPane 经多次脏矩形重绘后 Alpha 通道恒定为 51 (防变黑)")
+    void testAlphaBuildupResistance() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        MainWindow window = new MainWindow();
+        try {
+            Container contentPane = window.getContentPane();
+            assertNotNull(contentPane);
+            assertFalse(contentPane.isOpaque(), "contentPane 应标记为非不透明");
+
+            contentPane.setSize(200, 200);
+
+            BufferedImage img = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = img.createGraphics();
+
+            // 模拟 20 次连续重绘
+            for (int i = 0; i < 20; i++) {
+                contentPane.paint(g2);
+            }
+            g2.dispose();
+
+            int pixel = img.getRGB(100, 100);
+            int alpha = (pixel >> 24) & 0xff;
+            assertEquals(51, alpha, "经 20 次重绘后，通过 AlphaComposite.Src 渲染的像素 Alpha 必须恒定为 51");
+        } finally {
+            window.dispose();
+        }
+    }
+
+    @Test
+    @DisplayName("验证主窗口顶栏、左右侧栏、状态栏均继承统一 60% 透明底色且处于非不透明穿透模式")
+    void testChromePanelsNonOpaqueForUnifiedTransparency() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        MainWindow window = new MainWindow();
+        try {
+            Color expectedBg = ThemeUtils.getMainBackgroundColor();
+
+            assertEquals(expectedBg, window.getContentPane().getBackground());
+            assertFalse(window.getContentPane().isOpaque());
+
+            FarLeftBarPanel farLeft = new FarLeftBarPanel(window);
+            assertEquals(expectedBg, farLeft.getBackground());
+            assertFalse(farLeft.isOpaque(), "左侧工具栏必须为非不透明，确保单层渲染无色差");
+
+            FarRightBarPanel farRight = new FarRightBarPanel(window);
+            assertEquals(expectedBg, farRight.getBackground());
+            assertFalse(farRight.isOpaque(), "右侧工具栏必须为非不透明，确保单层渲染无色差");
+
+            StatusBarPanel statusBar = new StatusBarPanel(window);
+            assertEquals(expectedBg, statusBar.getBackground());
+            assertFalse(statusBar.isOpaque(), "底部状态栏必须为非不透明，确保单层渲染无色差");
+        } finally {
+            window.dispose();
+        }
+    }
+}

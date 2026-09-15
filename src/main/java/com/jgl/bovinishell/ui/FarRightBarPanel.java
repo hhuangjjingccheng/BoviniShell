@@ -83,7 +83,7 @@ public class FarRightBarPanel extends JPanel {
      */
     private void initComponents() {
         setLayout(new BorderLayout());
-        setOpaque(true);
+        setOpaque(false);
         setBackground(ThemeUtils.getMainBackgroundColor());
         setPreferredSize(new Dimension(36, 0));
         setMinimumSize(new Dimension(36, 0));

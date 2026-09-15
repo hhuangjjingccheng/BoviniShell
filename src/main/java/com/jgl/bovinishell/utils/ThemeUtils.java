@@ -35,8 +35,25 @@ public class ThemeUtils {
 
     /**
      * 获取主工作台与外层主体背景色 (深色模式下为质感卡片灰 #2B2D30，浅色模式下为 #EBECF0)。
+     * 严格保持 100% 原始不透明度，确保卡片内外层级与对比度精准呈现，杜绝黑底反向混色。
      */
     public static Color getMainBackgroundColor() {
+        return getOpaqueMainBackgroundColor();
+    }
+
+    /**
+     * 获取主工作台与卡片外区域的半透明调和色 (带 80% 透明度 / 20% 遮光蒙层，alpha = 51)，
+     * 专供主窗口 contentPane 作为底板轻量质感调和蒙层与底层毛玻璃原生融合。
+     */
+    public static Color getTranslucentMainBackgroundColor() {
+        Color base = getOpaqueMainBackgroundColor();
+        return new Color(base.getRed(), base.getGreen(), base.getBlue(), AppConstants.DEFAULT_MAIN_BG_ALPHA);
+    }
+
+    /**
+     * 获取主工作台与外层主体背景色的纯不透明版本 (深色 #2B2D30，浅色 #EBECF0)。
+     */
+    public static Color getOpaqueMainBackgroundColor() {
         return isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0);
     }
 

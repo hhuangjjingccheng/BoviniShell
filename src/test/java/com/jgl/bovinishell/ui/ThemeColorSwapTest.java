@@ -23,7 +23,7 @@ public class ThemeColorSwapTest {
     }
 
     @Test
-    @DisplayName("验证深色模式下卡片背景已更新为深黑 #1E1E1E，主体背景已更新为质感灰 #2B2D30")
+    @DisplayName("验证深色模式下卡片背景已更新为深黑 #1E1E1E，主体背景已更新为纯正质感灰 #2B2D30 杜绝混色污染")
     void testThemeColorSwapTokens() {
         Color cardBg = ThemeUtils.getCardBackgroundColor();
         Color mainBg = ThemeUtils.getMainBackgroundColor();
@@ -32,11 +32,16 @@ public class ThemeColorSwapTest {
         assertNotNull(mainBg, "主体背景色不能为空");
 
         assertEquals(new Color(0x1E, 0x1E, 0x1E), cardBg, "深色模式下所有卡片背景色应为深黑 #1E1E1E");
-        assertEquals(new Color(0x2B, 0x2D, 0x30), mainBg, "深色模式下主工作台主体背景色应为质感灰 #2B2D30");
+        assertEquals(new Color(0x2B, 0x2D, 0x30), mainBg,
+                "深色模式下主工作台主体背景色应为纯正质感灰 #2B2D30 (alpha = 255)");
+        assertEquals(255, mainBg.getAlpha(), "主体背景色 Alpha 通道应严格为 255 (保持原始不透明度以维护卡片对比度)");
+        assertEquals(255, cardBg.getAlpha(), "卡片背景色 Alpha 通道应严格为 255 (完全不透明)");
+        assertEquals(51, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
+                "调和底色 Alpha 通道应严格为 51 (80% 透明度 / 20% 不透明度)");
     }
 
     @Test
-    @DisplayName("验证主窗口及其外层侧边栏组件底色与主体背景色一致")
+    @DisplayName("验证主窗口及其外层侧边栏组件底色与主体背景色一致且启用透通模式杜绝色差")
     void testMainWindowAndChromeColors() throws Exception {
         if (GraphicsEnvironment.isHeadless()) {
             return;
@@ -46,18 +51,22 @@ public class ThemeColorSwapTest {
         try {
             assertEquals(ThemeUtils.getMainBackgroundColor(), window.getContentPane().getBackground(),
                     "MainWindow contentPane 底色应与主体背景色 #2B2D30 一致");
+            assertFalse(window.getContentPane().isOpaque(), "MainWindow contentPane 应标记为非不透明以配合透明渲染");
 
             FarLeftBarPanel farLeft = new FarLeftBarPanel(window);
             assertEquals(ThemeUtils.getMainBackgroundColor(), farLeft.getBackground(),
                     "最左侧导航栏背景色应与主体背景色 #2B2D30 一致");
+            assertFalse(farLeft.isOpaque(), "最左侧导航栏应标记为非不透明以穿透底色避免二次叠加变暗");
 
             FarRightBarPanel farRight = new FarRightBarPanel(window);
             assertEquals(ThemeUtils.getMainBackgroundColor(), farRight.getBackground(),
                     "最右侧工具栏背景色应与主体背景色 #2B2D30 一致");
+            assertFalse(farRight.isOpaque(), "最右侧工具栏应标记为非不透明以穿透底色避免二次叠加变暗");
 
             StatusBarPanel statusBar = new StatusBarPanel(window);
             assertEquals(ThemeUtils.getMainBackgroundColor(), statusBar.getBackground(),
                     "底部状态栏背景色应与主体背景色 #2B2D30 一致");
+            assertFalse(statusBar.isOpaque(), "底部状态栏应标记为非不透明以穿透底色避免二次叠加变暗");
         } finally {
             window.dispose();
         }

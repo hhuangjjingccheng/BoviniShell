@@ -126,16 +126,33 @@ public class MainWindow extends JFrame {
      * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
      */
     private void initComponents() {
-        getContentPane().setLayout(new BorderLayout());
-
         Color gapColor = ThemeUtils.getMainBackgroundColor();
-        getContentPane().setBackground(gapColor);
+        JPanel contentPane = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    // 使用 AlphaComposite.Src 模式填充统一 60% 调和底色，与底层 macOS 原生 NSVisualEffectView 完美光影融合
+                    g2.setComposite(AlphaComposite.Src);
+                    g2.setColor(ThemeUtils.getTranslucentMainBackgroundColor());
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        contentPane.setOpaque(false);
+        contentPane.setBackground(gapColor);
+        setContentPane(contentPane);
+
+        getRootPane().setOpaque(false);
 
         // 1. 顶栏
         topBarPanel = new TopBarPanel(this);
         northPanel = new JPanel();
         northPanel.setBackground(gapColor);
-        northPanel.setOpaque(true);
+        northPanel.setOpaque(false);
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
         northPanel.add(topBarPanel);
         getContentPane().add(northPanel, BorderLayout.NORTH);

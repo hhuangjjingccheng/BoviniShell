@@ -209,7 +209,8 @@ class CommandEditorPanelTest {
         bottomPanel.paint(g2);
         g2.dispose();
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/scratch/bottom_bar_preview.png");
+        File out = File.createTempFile("bottom_bar_preview_", ".png");
+        out.deleteOnExit();
         ImageIO.write(img, "png", out);
         assertTrue(out.exists() && out.length() > 0, "应生成底栏效果快照预览图");
     }
@@ -227,7 +228,8 @@ class CommandEditorPanelTest {
         panel.paint(g2);
         g2.dispose();
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/command_editor_panel_preview.png");
+        File out = File.createTempFile("command_editor_preview_", ".png");
+        out.deleteOnExit();
         ImageIO.write(img, "png", out);
         assertTrue(out.exists() && out.length() > 0, "应生成 CommandEditorPanel 完整外观快照");
     }

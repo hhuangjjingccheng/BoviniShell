@@ -109,6 +109,18 @@ public class AppConstants {
      */
     public static final int DEFAULT_TOP_BAR_HEIGHT = 42;
     /**
+     * 卡片区域外及卡片间隙的主体背景统一透明度比例 (默认 80% 透明度/透光率，即 0.80f)
+     */
+    public static final float DEFAULT_MAIN_BG_TRANSPARENCY = 0.80f;
+    /**
+     * 卡片区域外及卡片间隙的主体背景调和蒙层不透明度比例 (1 - 80% = 20% 不透明度，确保桌面毛玻璃高保真透出)
+     */
+    public static final float DEFAULT_MAIN_BG_OPACITY = 1.0f - DEFAULT_MAIN_BG_TRANSPARENCY;
+    /**
+     * 卡片区域外及卡片间隙的主体背景统一 Alpha 通道值 (255 * 20% = 51)
+     */
+    public static final int DEFAULT_MAIN_BG_ALPHA = Math.round(255 * DEFAULT_MAIN_BG_OPACITY);
+    /**
      * 参考 IDEA 规范的纤细滚动条宽度
      */
     public static final int DEFAULT_SCROLLBAR_WIDTH = 8;

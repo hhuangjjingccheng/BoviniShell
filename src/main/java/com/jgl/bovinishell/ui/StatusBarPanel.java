@@ -42,7 +42,7 @@ public class StatusBarPanel extends JPanel {
      */
     private void initComponents() {
         setLayout(null);
-        setOpaque(true);
+        setOpaque(false);
         setBackground(ThemeUtils.getMainBackgroundColor());
         setPreferredSize(new Dimension(0, 24));
         setMinimumSize(new Dimension(0, 24));

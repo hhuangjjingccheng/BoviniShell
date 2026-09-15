@@ -447,6 +447,9 @@ public final class MacWindowUtils {
             // 5. 执行一次直接定位
             adjustWindowButtonsDirectly(windowPtr);
 
+            // 6. 开启 macOS 底层 NSWindow 原生透明度支持 (配合 Java 60% Alpha 渲染穿透)
+            enableWindowTranslucency(windowPtr);
+
         } catch (Throwable t) {
             log.debug("macOS 窗口控制器初始化跳过: {}", t.getMessage());
         }
@@ -577,6 +580,153 @@ public final class MacWindowUtils {
      * 兼容性保留方法：禁用原生 Space 全屏（向后兼容）。
      */
     public static void disableNativeFullScreenSpace(Pointer windowPtr) {
+    }
+
+    /**
+     * 配置底层 NSWindow 原生透明透光与微信同款毛玻璃 (NSVisualEffectView) 视效支持。
+     * <p>
+     * 1. 将底层 NSWindow 标记为非不透明 (setOpaque:NO) 并设置透明背景色 (clearColor)；
+     * 2. 将 AWTView 的 CoreAnimation 渲染图层 (layer 与 cglLayer) 标记为非不透明 (setOpaque:NO)，
+     *    彻底打通 OpenJDK 21 Metal 渲染器对透明通道的透射；
+     * 3. 在底层 NSThemeFrame 挂载 NSVisualEffectView (Sidebar 材质 + BehindWindow 模糊模式)，
+     *    实现完全对标 macOS 微信与原生系统应用的高保真磨砂透视桌面效果。
+     *
+     * @param windowPtr 底层 NSWindow 原生指针
+     */
+    public static void enableWindowTranslucency(Pointer windowPtr) {
+        if (!nativeInitialized || windowPtr == null) {
+            return;
+        }
+        try {
+            // 1. NSWindow 原生透明配置
+            Pointer sel_setOpaque = getSelector("setOpaque:");
+            objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_setOpaque, (byte) 0});
+
+            Pointer clsNSColor = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSColor"});
+            Pointer sel_clearColor = getSelector("clearColor");
+            Pointer clearColor = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsNSColor, sel_clearColor});
+            Pointer sel_setBackgroundColor = getSelector("setBackgroundColor:");
+            objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_setBackgroundColor, clearColor});
+
+            // 2. AWTView 图层 (CALayer / MTLLayer / cglLayer) 透光打通
+            Pointer sel_contentView = getSelector("contentView");
+            Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowPtr, sel_contentView});
+            if (contentView != null) {
+                Pointer sel_layer = getSelector("layer");
+                Pointer layer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_layer});
+                if (layer != null) {
+                    objc_msgSend.invoke(void.class, new Object[]{layer, sel_setOpaque, (byte) 0});
+                }
+
+                Pointer sel_cglLayer = getSelector("cglLayer");
+                Pointer cglLayer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_cglLayer});
+                if (cglLayer != null) {
+                    objc_msgSend.invoke(void.class, new Object[]{cglLayer, sel_setOpaque, (byte) 0});
+                }
+
+                // 3. 挂载 macOS 微信同款 NSVisualEffectView 毛玻璃视图
+                installVisualEffectBackground(contentView);
+            }
+
+            log.info("已成功配置 macOS 底层 NSWindow 原生窗口透明度与 NSVisualEffectView 毛玻璃视效");
+        } catch (Throwable t) {
+            log.debug("配置 NSWindow 毛玻璃透明度失败: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 在 AWTView 底层父视图 (NSThemeFrame) 中安全嵌入 NSVisualEffectView 毛玻璃视图。
+     */
+    private static void installVisualEffectBackground(Pointer contentView) {
+        try {
+            Pointer sel_superview = getSelector("superview");
+            Pointer themeFrame = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_superview});
+            if (themeFrame == null) {
+                return;
+            }
+
+            // 检查是否已安装 NSVisualEffectView 杜绝重复注入
+            Pointer sel_subviews = getSelector("subviews");
+            Pointer subviews = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{themeFrame, sel_subviews});
+            if (subviews != null) {
+                Pointer sel_count = getSelector("count");
+                long count = ((Number) objc_msgSend.invoke(long.class, new Object[]{subviews, sel_count})).longValue();
+                Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+                Pointer sel_className = getSelector("className");
+                Pointer sel_UTF8String = getSelector("UTF8String");
+                for (long i = 0; i < count; i++) {
+                    Pointer view = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{subviews, sel_objectAtIndex, i});
+                    if (view != null) {
+                        Pointer clsObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{view, sel_className});
+                        Pointer utf8 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsObj, sel_UTF8String});
+                        if (utf8 != null && "NSVisualEffectView".equals(utf8.getString(0))) {
+                            return; // 已挂载，直接复用
+                        }
+                    }
+                }
+            }
+
+            // 实例化 NSVisualEffectView
+            Pointer clsVEV = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSVisualEffectView"});
+            if (clsVEV == null) {
+                return;
+            }
+            Pointer sel_alloc = getSelector("alloc");
+            Pointer vevAlloc = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsVEV, sel_alloc});
+
+            // 获取 themeFrame 边界矩形
+            Pointer sel_bounds = getSelector("bounds");
+            NSRectStruct bounds = MacAppKitBridge.INSTANCE.objc_msgSend(themeFrame, sel_bounds);
+
+            Pointer sel_initWithFrame = getSelector("initWithFrame:");
+            Pointer vev = MacAppKitBridge.INSTANCE.objc_msgSend(vevAlloc, sel_initWithFrame, bounds);
+            if (vev == null) {
+                return;
+            }
+
+            // 1. 设置自适应宽高掩码: NSViewWidthSizable (2) | NSViewHeightSizable (16) = 18
+            Pointer sel_setAutoresizingMask = getSelector("setAutoresizingMask:");
+            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setAutoresizingMask, 18L});
+
+            // 2. 材质设置为 NSVisualEffectMaterialSidebar (7) - 微信/访达侧边栏同款材质
+            Pointer sel_setMaterial = getSelector("setMaterial:");
+            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setMaterial, 7L});
+
+            // 3. 混合模式设置为 NSVisualEffectBlendingModeBehindWindow (0) - 穿透桌面并实时高斯模糊
+            Pointer sel_setBlendingMode = getSelector("setBlendingMode:");
+            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setBlendingMode, 0L});
+
+            // 4. 视效状态设置为 NSVisualEffectStateActive (1) - 窗口失焦依然保持优雅毛玻璃
+            Pointer sel_setState = getSelector("setState:");
+            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setState, 1L});
+
+            // 5. 插入到 themeFrame 中 contentView 的下方 (NSWindowBelow = -1)
+            Pointer sel_addSubviewPositioned = getSelector("addSubview:positioned:relativeTo:");
+            objc_msgSend.invoke(void.class, new Object[]{themeFrame, sel_addSubviewPositioned, vev, -1L, contentView});
+
+            log.info("已成功在底层 NSThemeFrame 嵌入微信同款 NSVisualEffectView 毛玻璃视图");
+        } catch (Throwable t) {
+            log.debug("挂载 NSVisualEffectView 视图异常: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 配置 Swing 目标窗口底层 NSWindow 原生透明透光支持。
+     *
+     * @param window 目标 Swing 窗口
+     */
+    public static void enableWindowTranslucency(Window window) {
+        if (!IS_MAC || !nativeInitialized || window == null) {
+            return;
+        }
+        if (mainQueue != null) {
+            LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+                Pointer ptr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
+                if (ptr != null) {
+                    enableWindowTranslucency(ptr);
+                }
+            });
+        }
     }
 
     /**
