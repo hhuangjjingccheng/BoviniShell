@@ -29,7 +29,7 @@ public class WindowTranslucencyTest {
     }
 
     @Test
-    @DisplayName("验证色彩 Token: 主体背景保持 100% 原始不透明度 (alpha=255) 杜绝混色污染，调和色包含 80% 透明度 (alpha=51)，卡片背景保持 100% 不透明 (alpha=255)")
+    @DisplayName("验证色彩 Token: 主体背景保持 100% 原始不透明度 (alpha=255) 杜绝混色污染，调和色包含方案 A 纯净透通 (alpha=0)，卡片背景保持 100% 不透明 (alpha=255)")
     void testBackgroundAlphaTokens() {
         Color mainBg = ThemeUtils.getMainBackgroundColor();
         Color opaqueMainBg = ThemeUtils.getOpaqueMainBackgroundColor();
@@ -38,7 +38,7 @@ public class WindowTranslucencyTest {
 
         assertEquals(255, mainBg.getAlpha(), "主体背景 Alpha 应严格为 255 (保持原始不透明度以维护卡片对比度)");
         assertEquals(255, opaqueMainBg.getAlpha(), "不透明版本主体背景 Alpha 应为 255");
-        assertEquals(51, translucentMainBg.getAlpha(), "调和背景 Alpha 应严格为 51 (80% 透明度 / 20% 不透明度)");
+        assertEquals(0, translucentMainBg.getAlpha(), "调和背景 Alpha 应为 0 (方案 A 微信同款 100% 纯净透通)");
         assertEquals(255, cardBg.getAlpha(), "卡片背景 Alpha 应严格为 255 (完全不透明)");
 
         assertEquals(opaqueMainBg.getRed(), translucentMainBg.getRed(), "透明前后 RGB 通道 R 应一致");
@@ -57,7 +57,7 @@ public class WindowTranslucencyTest {
     }
 
     @Test
-    @DisplayName("验证 MainWindow contentPane 经多次脏矩形重绘后 Alpha 通道恒定为 51 (防变黑)")
+    @DisplayName("验证 MainWindow contentPane 经多次脏矩形重绘后 Alpha 通道恒定为 0 (纯净透通防变黑)")
     void testAlphaBuildupResistance() throws Exception {
         if (GraphicsEnvironment.isHeadless()) {
             return;
@@ -82,7 +82,7 @@ public class WindowTranslucencyTest {
 
             int pixel = img.getRGB(100, 100);
             int alpha = (pixel >> 24) & 0xff;
-            assertEquals(51, alpha, "经 20 次重绘后，通过 AlphaComposite.Src 渲染的像素 Alpha 必须恒定为 51");
+            assertEquals(0, alpha, "经 20 次重绘后，通过 AlphaComposite.Clear 渲染的像素 Alpha 必须恒定为 0");
         } finally {
             window.dispose();
         }
@@ -116,5 +116,17 @@ public class WindowTranslucencyTest {
         } finally {
             window.dispose();
         }
+    }
+
+    @Test
+    @DisplayName("验证 macOS 底层毛玻璃参数常量定义规范且具备容错能力")
+    void testMacVisualEffectSettings() {
+        assertEquals(0.65, AppConstants.DEFAULT_MAC_EFFECT_VIEW_ALPHA, 0.001, "底层毛玻璃 Alpha 默认应为 0.65 强化透光感");
+        assertEquals(7L, AppConstants.DEFAULT_MAC_EFFECT_VIEW_MATERIAL, "底层毛玻璃材质默认应为 Sidebar (7)");
+
+        assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectAlpha(0.65), "动态设置 Alpha 不应抛出异常");
+        assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectAlpha(-1.0), "越界负数 Alpha 不应抛出异常");
+        assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectAlpha(2.0), "越界正数 Alpha 不应抛出异常");
+        assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectMaterial(7L), "动态设置 Material 不应抛出异常");
     }
 }

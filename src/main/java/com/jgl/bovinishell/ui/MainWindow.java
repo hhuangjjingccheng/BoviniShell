@@ -132,9 +132,8 @@ public class MainWindow extends JFrame {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
-                    // 使用 AlphaComposite.Src 模式填充统一 60% 调和底色，与底层 macOS 原生 NSVisualEffectView 完美光影融合
-                    g2.setComposite(AlphaComposite.Src);
-                    g2.setColor(ThemeUtils.getTranslucentMainBackgroundColor());
+                    // 纯净毛玻璃：完全透通至底层 NSVisualEffectView，彻底释放桌面壁纸原生物理高斯模糊与鲜亮光感
+                    g2.setComposite(AlphaComposite.Clear);
                     g2.fillRect(0, 0, getWidth(), getHeight());
                 } finally {
                     g2.dispose();
@@ -192,32 +191,32 @@ public class MainWindow extends JFrame {
         mainSplit.setContinuousLayout(true);
         mainSplit.setResizeWeight(0.0);
         mainSplit.setDividerLocation(AppConstants.DEFAULT_LEFT_PANEL_WIDTH);
-        mainSplit.setOpaque(false);
         mainSplit.setMinimumSize(new Dimension(0, 0));
         mainSplit.putClientProperty("JSplitPane.style", "plain");
         mainSplit.putClientProperty("JSplitPane.gripDotCount", 0);
         mainSplit.putClientProperty("SplitPane.style", "plain");
+        makeSplitPaneTransparent(mainSplit);
 
         horizSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainSplit, rightAnchor);
         horizSplit.setDividerSize(4);
         horizSplit.setContinuousLayout(true);
         horizSplit.setResizeWeight(1.0);
         horizSplit.setDividerLocation(0.85);
-        horizSplit.setOpaque(false);
         // 顶部工作区设置 80px 防护下限，确保分割条向上拖拽不受子网格级联累加限制，底栏可自由大范围拉伸
         horizSplit.setMinimumSize(new Dimension(0, 80));
         horizSplit.putClientProperty("JSplitPane.style", "plain");
         horizSplit.putClientProperty("JSplitPane.gripDotCount", 0);
         horizSplit.putClientProperty("SplitPane.style", "plain");
+        makeSplitPaneTransparent(horizSplit);
 
         verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, horizSplit, bottomAnchor);
         verticalSplit.setDividerSize(4);
         verticalSplit.setContinuousLayout(true);
         verticalSplit.setResizeWeight(0.85);
-        verticalSplit.setOpaque(false);
         verticalSplit.putClientProperty("JSplitPane.style", "plain");
         verticalSplit.putClientProperty("JSplitPane.gripDotCount", 0);
         verticalSplit.putClientProperty("SplitPane.style", "plain");
+        makeSplitPaneTransparent(verticalSplit);
 
         centerWrapper = new JPanel(new BorderLayout());
         centerWrapper.setOpaque(false);
@@ -403,6 +402,21 @@ public class MainWindow extends JFrame {
         }
         if (farRightBarPanel != null) {
             farRightBarPanel.updateTopOffset(offset);
+        }
+    }
+
+    /**
+     * 将 JSplitPane 分割面板及其内部拖拽条设置为完全透明，确保卡片间的 4px 间隙能够完整透射底层毛玻璃背景。
+     */
+    private static void makeSplitPaneTransparent(JSplitPane splitPane) {
+        splitPane.setOpaque(false);
+        splitPane.setBorder(null);
+        splitPane.setBackground(new Color(0, 0, 0, 0));
+        for (Component c : splitPane.getComponents()) {
+            if (c instanceof JComponent jc) {
+                jc.setOpaque(false);
+                jc.setBackground(new Color(0, 0, 0, 0));
+            }
         }
     }
 }

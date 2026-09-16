@@ -42,8 +42,8 @@ public class ThemeUtils {
     }
 
     /**
-     * 获取主工作台与卡片外区域的半透明调和色 (带 80% 透明度 / 20% 遮光蒙层，alpha = 51)，
-     * 专供主窗口 contentPane 作为底板轻量质感调和蒙层与底层毛玻璃原生融合。
+     * 获取主工作台与卡片外区域的半透明调和色 (纯净毛玻璃：完全透通，alpha = 0)，
+     * 专供主窗口 contentPane 作为纯净透通底色与底层 NSVisualEffectView 原生融合。
      */
     public static Color getTranslucentMainBackgroundColor() {
         Color base = getOpaqueMainBackgroundColor();

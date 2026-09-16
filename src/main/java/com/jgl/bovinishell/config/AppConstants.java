@@ -109,17 +109,30 @@ public class AppConstants {
      */
     public static final int DEFAULT_TOP_BAR_HEIGHT = 42;
     /**
-     * 卡片区域外及卡片间隙的主体背景统一透明度比例 (默认 80% 透明度/透光率，即 0.80f)
+     * 卡片区域外及卡片间隙的主体背景统一透明度比例 (纯净毛玻璃：100% 纯净透通，0% 额外暗色遮罩)
      */
-    public static final float DEFAULT_MAIN_BG_TRANSPARENCY = 0.80f;
+    public static final float DEFAULT_MAIN_BG_TRANSPARENCY = 1.0f;
     /**
-     * 卡片区域外及卡片间隙的主体背景调和蒙层不透明度比例 (1 - 80% = 20% 不透明度，确保桌面毛玻璃高保真透出)
+     * 卡片区域外及卡片间隙的主体背景调和蒙层不透明度比例 (0.0f，彻底释放底层 NSVisualEffectView 原始透光感)
      */
     public static final float DEFAULT_MAIN_BG_OPACITY = 1.0f - DEFAULT_MAIN_BG_TRANSPARENCY;
     /**
-     * 卡片区域外及卡片间隙的主体背景统一 Alpha 通道值 (255 * 20% = 51)
+     * 卡片区域外及卡片间隙的主体背景统一 Alpha 通道值 (0)
      */
     public static final int DEFAULT_MAIN_BG_ALPHA = Math.round(255 * DEFAULT_MAIN_BG_OPACITY);
+    /**
+     * macOS 底层 NSVisualEffectView 毛玻璃视图的不透明度比例 (AlphaValue)。
+     * 设为 0.65d 时，既能保留高品质的物理高斯模糊磨砂质感，
+     * 又能让底层桌面壁纸的鲜亮光泽、图案与高光大幅穿透出来，显著增大整体通透感。
+     * 设为 1.0d 则为 macOS 默认的全密度深色磨砂遮罩。
+     */
+    public static final double DEFAULT_MAC_EFFECT_VIEW_ALPHA = 0.65;
+    /**
+     * macOS 底层毛玻璃材质代码：
+     * 7 = NSVisualEffectMaterialSidebar (微信/访达侧边栏材质)
+     * 2 = NSVisualEffectMaterialUnderWindowBackground (高透光窗口底层背景材质)
+     */
+    public static final long DEFAULT_MAC_EFFECT_VIEW_MATERIAL = 7L;
     /**
      * 参考 IDEA 规范的纤细滚动条宽度
      */

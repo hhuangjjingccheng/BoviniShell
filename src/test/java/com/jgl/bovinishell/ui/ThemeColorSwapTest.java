@@ -36,8 +36,8 @@ public class ThemeColorSwapTest {
                 "深色模式下主工作台主体背景色应为纯正质感灰 #2B2D30 (alpha = 255)");
         assertEquals(255, mainBg.getAlpha(), "主体背景色 Alpha 通道应严格为 255 (保持原始不透明度以维护卡片对比度)");
         assertEquals(255, cardBg.getAlpha(), "卡片背景色 Alpha 通道应严格为 255 (完全不透明)");
-        assertEquals(51, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
-                "调和底色 Alpha 通道应严格为 51 (80% 透明度 / 20% 不透明度)");
+        assertEquals(0, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
+                "调和底色 Alpha 通道应为 0 (方案 A 微信同款 100% 纯净透通)");
     }
 
     @Test

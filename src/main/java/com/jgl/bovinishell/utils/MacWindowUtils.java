@@ -77,6 +77,7 @@ public final class MacWindowUtils {
     private static LayoutCallback swizzledLayoutCallback = null;
 
     private static volatile Pointer cachedMainWindowPtr = null;
+    private static volatile Pointer cachedVisualEffectView = null;
     private static volatile Window activeJavaWindow = null;
     private static volatile Pointer fullScreenButtonsView = null;
     private static volatile boolean fsButtonsHovered = false;
@@ -660,7 +661,13 @@ public final class MacWindowUtils {
                         Pointer clsObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{view, sel_className});
                         Pointer utf8 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsObj, sel_UTF8String});
                         if (utf8 != null && "NSVisualEffectView".equals(utf8.getString(0))) {
-                            return; // 已挂载，直接复用
+                            cachedVisualEffectView = view;
+                            // 动态更新已挂载视图的材质与透光度
+                            Pointer sel_setMaterial = getSelector("setMaterial:");
+                            objc_msgSend.invoke(void.class, new Object[]{view, sel_setMaterial, AppConstants.DEFAULT_MAC_EFFECT_VIEW_MATERIAL});
+                            Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
+                            objc_msgSend.invoke(void.class, new Object[]{view, sel_setAlphaValue, AppConstants.DEFAULT_MAC_EFFECT_VIEW_ALPHA});
+                            return; // 已挂载，直接复用并更新
                         }
                     }
                 }
@@ -688,9 +695,9 @@ public final class MacWindowUtils {
             Pointer sel_setAutoresizingMask = getSelector("setAutoresizingMask:");
             objc_msgSend.invoke(void.class, new Object[]{vev, sel_setAutoresizingMask, 18L});
 
-            // 2. 材质设置为 NSVisualEffectMaterialSidebar (7) - 微信/访达侧边栏同款材质
+            // 2. 材质设置为 NSVisualEffectMaterialSidebar (7) 或 UnderWindowBackground (2)
             Pointer sel_setMaterial = getSelector("setMaterial:");
-            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setMaterial, 7L});
+            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setMaterial, AppConstants.DEFAULT_MAC_EFFECT_VIEW_MATERIAL});
 
             // 3. 混合模式设置为 NSVisualEffectBlendingModeBehindWindow (0) - 穿透桌面并实时高斯模糊
             Pointer sel_setBlendingMode = getSelector("setBlendingMode:");
@@ -700,14 +707,72 @@ public final class MacWindowUtils {
             Pointer sel_setState = getSelector("setState:");
             objc_msgSend.invoke(void.class, new Object[]{vev, sel_setState, 1L});
 
-            // 5. 插入到 themeFrame 中 contentView 的下方 (NSWindowBelow = -1)
+            // 5. 设置毛玻璃视图的 Alpha 通道 (减薄深色磨砂遮罩，让桌面壁纸高光与色彩充分透出)
+            Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
+            objc_msgSend.invoke(void.class, new Object[]{vev, sel_setAlphaValue, AppConstants.DEFAULT_MAC_EFFECT_VIEW_ALPHA});
+
+            // 6. 插入到 themeFrame 中 contentView 的下方 (NSWindowBelow = -1)
             Pointer sel_addSubviewPositioned = getSelector("addSubview:positioned:relativeTo:");
             objc_msgSend.invoke(void.class, new Object[]{themeFrame, sel_addSubviewPositioned, vev, -1L, contentView});
 
-            log.info("已成功在底层 NSThemeFrame 嵌入微信同款 NSVisualEffectView 毛玻璃视图");
+            cachedVisualEffectView = vev;
+            log.info("已成功在底层 NSThemeFrame 嵌入高透毛玻璃 NSVisualEffectView (material={}, alpha={})",
+                    AppConstants.DEFAULT_MAC_EFFECT_VIEW_MATERIAL, AppConstants.DEFAULT_MAC_EFFECT_VIEW_ALPHA);
         } catch (Throwable t) {
             log.debug("挂载 NSVisualEffectView 视图异常: {}", t.getMessage());
         }
+    }
+
+    /**
+     * 动态设置底层 NSVisualEffectView 毛玻璃视图的不透明度 (AlphaValue)。
+     *
+     * @param alpha 不透明度 (0.0 ~ 1.0)，值越小穿透壁纸越亮、透明度越高
+     */
+    public static void setVisualEffectAlpha(double alpha) {
+        if (!IS_MAC || !nativeInitialized || mainQueue == null) {
+            return;
+        }
+        final double clampedAlpha = Math.max(0.0, Math.min(1.0, alpha));
+        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+            try {
+                if (cachedVisualEffectView != null) {
+                    Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
+                    objc_msgSend.invoke(void.class, new Object[]{cachedVisualEffectView, sel_setAlphaValue, clampedAlpha});
+                    log.info("动态调整 NSVisualEffectView Alpha 为: {}", clampedAlpha);
+                }
+            } catch (Throwable t) {
+                log.debug("动态调整 NSVisualEffectView Alpha 失败: {}", t.getMessage());
+            }
+        });
+    }
+
+    /**
+     * 动态设置底层 NSVisualEffectView 毛玻璃材质 (Material)。
+     *
+     * @param material 材质代号 (例如 7 = Sidebar, 2 = UnderWindowBackground)
+     */
+    public static void setVisualEffectMaterial(long material) {
+        if (!IS_MAC || !nativeInitialized || mainQueue == null) {
+            return;
+        }
+        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+            try {
+                if (cachedVisualEffectView != null) {
+                    Pointer sel_setMaterial = getSelector("setMaterial:");
+                    objc_msgSend.invoke(void.class, new Object[]{cachedVisualEffectView, sel_setMaterial, material});
+                    log.info("动态调整 NSVisualEffectView Material 为: {}", material);
+                }
+            } catch (Throwable t) {
+                log.debug("动态调整 NSVisualEffectView Material 失败: {}", t.getMessage());
+            }
+        });
+    }
+
+    /**
+     * 获取当前底层 NSVisualEffectView 原生视图指针引用。
+     */
+    public static Pointer getCachedVisualEffectView() {
+        return cachedVisualEffectView;
     }
 
     /**
