@@ -14,6 +14,8 @@
     <string>6.0</string>
     <key>CFBundleName</key>
     <string>BoviniShell</string>
+    <key>CFBundleDisplayName</key>
+    <string>BoviniShell</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -28,5 +30,11 @@
     <string>NSApplication</string>
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>BoviniShell 需要访问“桌面”文件夹以读取、保存或打开文件。</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>BoviniShell 需要访问“下载”文件夹以保存或打开下载的文件。</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>BoviniShell 需要访问“文稿”文件夹以读取或保存配置文件。</string>
 </dict>
 </plist>

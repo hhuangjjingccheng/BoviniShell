@@ -174,7 +174,7 @@ public class TransferProgressPopup extends JWindow {
         headerPanel.setPreferredSize(new Dimension(POPUP_WIDTH, HEADER_HEIGHT));
 
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE));
-        titleLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+        titleLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_MEDIUM, ThemeUtils.getInfoColor()));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
         titleLabel.setVerticalAlignment(SwingConstants.CENTER);
@@ -377,10 +377,10 @@ public class TransferProgressPopup extends JWindow {
         if (titleLabel != null) {
             if (mode == Mode.UPLOAD) {
                 titleLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE));
-                titleLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+                titleLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_MEDIUM, ThemeUtils.getInfoColor()));
             } else {
                 titleLabel.setText(I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_TITLE));
-                titleLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+                titleLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_MEDIUM, ThemeUtils.getInfoColor()));
             }
         }
         if (emptyLabel != null) {

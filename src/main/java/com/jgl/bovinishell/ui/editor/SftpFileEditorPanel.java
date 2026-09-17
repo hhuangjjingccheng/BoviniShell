@@ -101,38 +101,44 @@ public class SftpFileEditorPanel extends JPanel {
         headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         headerPanel.setOpaque(true);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
-                new EmptyBorder(0, 10, 0, 10)
-        ));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        // 顶栏左侧：图标 + 文件名 + 远程路径 + [未保存] 徽标
-        JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        // 顶栏左侧：图标 + 文件名 + 远程路径 + [未保存] 徽标 (垂直居中对齐)
+        JPanel leftHeader = new JPanel(new GridBagLayout());
         leftHeader.setOpaque(false);
 
         JLabel fileIcon = new JLabel(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        fileIcon.setVerticalAlignment(SwingConstants.CENTER);
+
         JLabel nameLabel = new JLabel(fileName);
         nameLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         nameLabel.setForeground(UIManager.getColor("Label.foreground"));
-
-        JLabel pathLabel = new JLabel(remotePath);
-        pathLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-        pathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        pathLabel.setToolTipText("远程路径: " + remotePath);
+        nameLabel.setVerticalAlignment(SwingConstants.CENTER);
 
         dirtyBadgeLabel = new JLabel("● 未保存");
         dirtyBadgeLabel.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
         dirtyBadgeLabel.setForeground(ThemeUtils.getDangerColor());
         dirtyBadgeLabel.setVisible(false);
+        dirtyBadgeLabel.setVerticalAlignment(SwingConstants.CENTER);
 
-        leftHeader.add(fileIcon);
-        leftHeader.add(nameLabel);
-        leftHeader.add(dirtyBadgeLabel);
-        leftHeader.add(Box.createHorizontalStrut(6));
-        leftHeader.add(pathLabel);
+        JLabel pathLabel = new JLabel(remotePath);
+        pathLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        pathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        pathLabel.setToolTipText("远程路径: " + remotePath);
+        pathLabel.setVerticalAlignment(SwingConstants.CENTER);
 
-        // 顶栏右侧操作按钮组：保存、刷新重载、查找
-        JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        GridBagConstraints gbcLeft = new GridBagConstraints();
+        gbcLeft.gridy = 0;
+        gbcLeft.anchor = GridBagConstraints.CENTER;
+        gbcLeft.insets = new Insets(0, 0, 0, 6);
+        leftHeader.add(fileIcon, gbcLeft);
+        leftHeader.add(nameLabel, gbcLeft);
+        leftHeader.add(dirtyBadgeLabel, gbcLeft);
+        gbcLeft.insets = new Insets(0, 2, 0, 0);
+        leftHeader.add(pathLabel, gbcLeft);
+
+        // 顶栏右侧操作按钮组：保存、刷新重载、查找 (与整个系统工具栏规范严格统一，垂直居中对齐)
+        JPanel rightHeader = new JPanel(new GridBagLayout());
         rightHeader.setOpaque(false);
 
         saveBtn = createHeaderBtn(AppIcons.UPLOAD, "保存文件到服务器 (Ctrl+S / ⌘+S)");
@@ -144,9 +150,14 @@ public class SftpFileEditorPanel extends JPanel {
         findBtn = createHeaderBtn(AppIcons.SEARCH, "快速查找 (Ctrl+F / ⌘+F)");
         findBtn.addActionListener(e -> toggleSearchBar());
 
-        rightHeader.add(saveBtn);
-        rightHeader.add(reloadBtn);
-        rightHeader.add(findBtn);
+        GridBagConstraints gbcRight = new GridBagConstraints();
+        gbcRight.gridy = 0;
+        gbcRight.anchor = GridBagConstraints.CENTER;
+        gbcRight.insets = new Insets(0, 0, 0, 4);
+        rightHeader.add(saveBtn, gbcRight);
+        rightHeader.add(reloadBtn, gbcRight);
+        gbcRight.insets = new Insets(0, 0, 0, 0);
+        rightHeader.add(findBtn, gbcRight);
 
         headerPanel.add(leftHeader, BorderLayout.WEST);
         headerPanel.add(rightHeader, BorderLayout.EAST);
@@ -629,13 +640,19 @@ public class SftpFileEditorPanel extends JPanel {
     }
 
     private JButton createHeaderBtn(AppIcons icon, String tooltip) {
-        JButton btn = new JButton(icon.get(AppIcons.SIZE_SMALL));
+        JButton btn = new JButton();
+        btn.setIcon(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
         btn.setFocusable(false);
         btn.setToolTipText(tooltip);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setPreferredSize(new Dimension(26, 24));
-        btn.setMinimumSize(new Dimension(26, 24));
+        btn.setPreferredSize(new Dimension(24, 24));
+        btn.setMinimumSize(new Dimension(24, 24));
+        btn.setMaximumSize(new Dimension(24, 24));
+        btn.setMargin(new Insets(0, 0, 0, 0));
+        btn.setHorizontalAlignment(SwingConstants.CENTER);
+        btn.setVerticalAlignment(SwingConstants.CENTER);
         return btn;
     }
 

@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.ui.transfer.TransferProgressPopup;
+import com.jgl.bovinishell.ui.transfer.TransferTaskRowPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
@@ -404,6 +405,50 @@ public class TransferProgressPopupTest {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
+        });
+    }
+
+    @Test
+    @DisplayName("验证下载/上传浮窗的标题图标与列表条目左侧图标严格在 14px 水平轴对齐")
+    void testTitleIconAndRowIconAlignment() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = new JFrame();
+            JPanel invoker = new JPanel();
+            frame.add(invoker);
+            frame.setSize(800, 600);
+
+            TransferProgressPopup popup = new TransferProgressPopup(frame, invoker);
+            JLabel titleLabel = popup.getTitleLabel();
+            assertNotNull(titleLabel, "标题 JLabel 必须存在");
+
+            // 验证标题图标尺寸为 SIZE_MEDIUM (16px)
+            assertNotNull(titleLabel.getIcon(), "标题图标必须存在");
+            assertEquals(16, titleLabel.getIcon().getIconWidth(), "标题栏图标宽度应为 16px");
+
+            // 触发 doLayout 验证 titleLabel 在 headerPanel 内的 x 坐标为 14
+            JPanel headerPanel = popup.getHeaderPanel();
+            headerPanel.setSize(360, 34);
+            headerPanel.doLayout();
+            assertEquals(14, titleLabel.getX(), "标题图标左侧起始 x 坐标必须为 14px");
+
+            // 验证任务条目 TransferTaskRowPanel
+            TransferTask task = new TransferTask("Macbook Air.png", TransferTask.Type.DOWNLOAD, "/loc", "/rem", 1024, false);
+            TransferTaskRowPanel row = new TransferTaskRowPanel(task, popup);
+
+            // 验证行卡片左内边距为 14px，使 WEST 的 iconLabel 起始 x 绝对等于 14px
+            assertEquals(14, row.getInsets().left, "行卡片左内边距必须为 14px，与标题图标严格对齐");
+
+            // 验证行图标宽度与图标尺寸一致均为 16px
+            Component westComp = ((BorderLayout) row.getLayout()).getLayoutComponent(BorderLayout.WEST);
+            assertNotNull(westComp, "行卡片 WEST 区域必须为图标组件");
+            assertEquals(16, westComp.getPreferredSize().width, "行图标组件宽度必须规范为 16px");
+
+            frame.dispose();
+            popup.dispose();
         });
     }
 }

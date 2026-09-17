@@ -59,7 +59,8 @@ public class TransferTaskRowPanel extends JPanel {
     private void initComponents() {
         setLayout(new BorderLayout(8, 0));
         setOpaque(false);
-        setBorder(new EmptyBorder(5, 8, 5, 8));
+        // 左内边距设为 14px，与上方的 headerPanel 标题图标 (leftX = 14) 严格垂直对齐
+        setBorder(new EmptyBorder(5, 14, 5, 10));
         setPreferredSize(new Dimension(360, ROW_HEIGHT));
         setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         setMinimumSize(new Dimension(280, ROW_HEIGHT));
@@ -113,9 +114,11 @@ public class TransferTaskRowPanel extends JPanel {
         addMouseListener(rowMouseListener);
 
         // 1. 左侧图标 (普通文件显示上传/下载，文件夹显示专门的文件夹图标)
+        // 宽度规格为 16px，与 16x16 图标无间隙贴合，使图标起点严格对齐 x = 14
         iconLabel = new JLabel();
+        iconLabel.setHorizontalAlignment(SwingConstants.CENTER);
         iconLabel.setVerticalAlignment(SwingConstants.CENTER);
-        iconLabel.setPreferredSize(new Dimension(22, 22));
+        iconLabel.setPreferredSize(new Dimension(16, 22));
         iconLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         iconLabel.addMouseListener(rowMouseListener);
         add(iconLabel, BorderLayout.WEST);
