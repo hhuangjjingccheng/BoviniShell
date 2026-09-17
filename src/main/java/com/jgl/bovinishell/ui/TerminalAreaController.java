@@ -21,6 +21,7 @@ import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
@@ -852,6 +853,10 @@ public class TerminalAreaController {
         return model;
     }
 
+    public JPanel getTerminalBottomBar() {
+        return terminalBottomBar;
+    }
+
     public void showWelcomeView() {
         if (isTiledMode()) {
             setTiledMode(false);
@@ -920,14 +925,26 @@ public class TerminalAreaController {
                 if (tab == null && index < tabs.size()) {
                     tab = tabs.get(index);
                 }
+                for (int i = 0; i < terminalTabbedPane.getTabCount(); i++) {
+                    Component c = terminalTabbedPane.getComponentAt(i);
+                    if (c != null) {
+                        c.setVisible(i == index);
+                    }
+                }
+                updateBottomBarVisibilityForTab(tab);
                 if (tab != null && tab.getTerminalPanel() != null) {
                     tab.getTerminalPanel().requestFocusInTerminal();
+                } else if (tab != null && tab.getContentComponent() instanceof SftpFileEditorPanel editorPanel) {
+                    editorPanel.focusEditor();
+                } else if (tab != null && tab.getContentComponent() != null) {
+                    tab.getContentComponent().requestFocusInWindow();
                 }
                 if (tab != null) {
                     EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                 }
             }
         } else {
+            updateBottomBarVisibilityForTab(null);
             EventBusManager.post(new TerminalTabSwitchedEvent(null));
         }
         if (searchOverlayVisible && searchOverlay.isVisible()) {
@@ -1026,24 +1043,35 @@ public class TerminalAreaController {
             // 还原为普通单会话标签页模式
             TerminalTab activeTab = tiledTerminalPanel.getActiveTab();
             tiledTerminalPanel.clearCards();
-            restoreTabbedComponents();
 
-            // 将全局底栏移回单会话终端卡片底部
-            if (terminalBottomBar.getParent() != terminalAreaView) {
-                terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
-            }
-
+            int targetIdx = -1;
             if (activeTab != null) {
-                int targetIdx = -1;
                 if (activeTab.getTabComponent() != null) {
                     targetIdx = terminalTabbedPane.indexOfTabComponent(activeTab.getTabComponent());
                 }
                 if (targetIdx < 0) {
                     targetIdx = tabs.indexOf(activeTab);
                 }
-                if (targetIdx >= 0 && targetIdx < terminalTabbedPane.getTabCount()) {
-                    terminalTabbedPane.setSelectedIndex(targetIdx);
-                }
+            }
+            if (targetIdx < 0 || targetIdx >= terminalTabbedPane.getTabCount()) {
+                targetIdx = terminalTabbedPane.getSelectedIndex();
+            }
+            if (targetIdx < 0 && terminalTabbedPane.getTabCount() > 0) {
+                targetIdx = 0;
+            }
+
+            restoreTabbedComponents(targetIdx);
+
+            // 将全局底栏移回单会话终端卡片底部
+            if (terminalBottomBar.getParent() != terminalAreaView) {
+                terminalAreaView.add(terminalBottomBar, BorderLayout.SOUTH);
+            }
+
+            TerminalTab currentTab = (targetIdx >= 0 && targetIdx < tabs.size()) ? tabs.get(targetIdx) : null;
+            updateBottomBarVisibilityForTab(currentTab);
+
+            if (targetIdx >= 0 && targetIdx < terminalTabbedPane.getTabCount()) {
+                terminalTabbedPane.setSelectedIndex(targetIdx);
             }
             CardLayout cl = (CardLayout) centerCardPanel.getLayout();
             cl.show(centerCardPanel, "terminal");
@@ -1056,6 +1084,15 @@ public class TerminalAreaController {
         centerCardPanel.revalidate();
         centerCardPanel.repaint();
         updateConnectionStatus();
+    }
+
+    public void updateBottomBarVisibilityForTab(TerminalTab tab) {
+        boolean show = (tab != null && !tab.isFileTab());
+        if (terminalBottomBar.isVisible() != show) {
+            terminalBottomBar.setVisible(show);
+            terminalAreaView.revalidate();
+            terminalAreaView.repaint();
+        }
     }
 
     public void onTabsCountChanged() {
@@ -1105,27 +1142,43 @@ public class TerminalAreaController {
     }
 
     private void restoreTabbedComponents() {
+        restoreTabbedComponents(terminalTabbedPane.getSelectedIndex());
+    }
+
+    private void restoreTabbedComponents(int selectedIdx) {
         List<TerminalTab> tabs = getCurrentFolderTabs();
         for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
             TerminalTab tab = tabs.get(i);
-            Component expected = tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel();
+            Component expected = tab.getContentComponent() != null ? tab.getContentComponent() : (tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel());
             if (terminalTabbedPane.getComponentAt(i) != expected) {
                 terminalTabbedPane.setComponentAt(i, expected);
             }
             if (tab.getTabComponent() != null && terminalTabbedPane.getTabComponentAt(i) != tab.getTabComponent()) {
                 terminalTabbedPane.setTabComponentAt(i, tab.getTabComponent());
             }
-            if (tab.getTerminalPanel() != null) {
-                tab.getTerminalPanel().setVisible(true);
+            if (expected != null) {
+                expected.setVisible(i == selectedIdx);
             }
             tab.setParentContext(terminalTabbedPane, sessionManager);
         }
-        int idx = terminalTabbedPane.getSelectedIndex();
-        if (idx >= 0 && idx < tabs.size()) {
-            TerminalTab tab = tabs.get(idx);
+        for (int i = 0; i < terminalTabbedPane.getTabCount(); i++) {
+            Component c = terminalTabbedPane.getComponentAt(i);
+            if (c != null) {
+                c.setVisible(i == selectedIdx);
+            }
+        }
+        if (selectedIdx >= 0 && selectedIdx < tabs.size()) {
+            TerminalTab tab = tabs.get(selectedIdx);
+            updateBottomBarVisibilityForTab(tab);
             if (tab != null && tab.getTerminalPanel() != null) {
                 tab.getTerminalPanel().requestFocusInTerminal();
+            } else if (tab != null && tab.getContentComponent() instanceof SftpFileEditorPanel editorPanel) {
+                editorPanel.focusEditor();
+            } else if (tab != null && tab.getContentComponent() != null) {
+                tab.getContentComponent().requestFocusInWindow();
             }
+        } else {
+            updateBottomBarVisibilityForTab(null);
         }
     }
 

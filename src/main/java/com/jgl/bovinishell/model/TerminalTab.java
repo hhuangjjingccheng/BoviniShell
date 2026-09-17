@@ -3,8 +3,10 @@ package com.jgl.bovinishell.model;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.TerminalSessionManager;
+import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -30,6 +32,10 @@ public class TerminalTab {
     private String title;
     private final SessionConfig config;
     private SwingTerminalPanel terminalPanel;
+    private Component customContent;
+    private boolean fileTab = false;
+    private String remoteFilePath;
+    private SshService sshService;
     private final TabComponentPanel tabComponent;
     private JTabbedPane parentTabbedPane;
     private TerminalSessionManager sessionManager;
@@ -45,8 +51,21 @@ public class TerminalTab {
         this.tabComponent = new TabComponentPanel();
     }
 
+    public TerminalTab(String title, SessionConfig config, Component customContent, boolean fileTab) {
+        this.sessionIndex = 0;
+        this.title = title;
+        this.config = config;
+        this.customContent = customContent;
+        this.fileTab = fileTab;
+        this.tabComponent = new TabComponentPanel();
+    }
+
     public TerminalTab(String title, SessionConfig config, SwingTerminalPanel terminalPanel) {
         this(1, title, config, terminalPanel);
+    }
+
+    public TerminalTab(String title, SessionConfig config) {
+        this(1, title, config, (SwingTerminalPanel) null);
     }
 
     public void setParentContext(JTabbedPane parentTabbedPane, TerminalSessionManager sessionManager) {
@@ -96,16 +115,67 @@ public class TerminalTab {
         this.terminalPanel = terminalPanel;
     }
 
+    public Component getCustomContent() {
+        return customContent;
+    }
+
+    public void setCustomContent(Component customContent) {
+        this.customContent = customContent;
+    }
+
+    public Component getContentComponent() {
+        if (customContent != null) {
+            return customContent;
+        }
+        return terminalPanel;
+    }
+
+    public boolean isFileTab() {
+        return fileTab;
+    }
+
+    public void setFileTab(boolean fileTab) {
+        this.fileTab = fileTab;
+    }
+
+    public String getRemoteFilePath() {
+        return remoteFilePath;
+    }
+
+    public void setRemoteFilePath(String remoteFilePath) {
+        this.remoteFilePath = remoteFilePath;
+    }
+
+    public SshService getSshService() {
+        if (sshService != null) {
+            return sshService;
+        }
+        if (terminalPanel != null) {
+            return terminalPanel.getSshService();
+        }
+        return null;
+    }
+
+    public void setSshService(SshService sshService) {
+        this.sshService = sshService;
+    }
+
     public JComponent getTabComponent() {
         return tabComponent;
     }
 
     public boolean isDirty() {
+        if (customContent instanceof SftpFileEditorPanel editorPanel) {
+            return editorPanel.isDirty();
+        }
         return dirty;
     }
 
     public void setDirty(boolean dirty) {
         this.dirty = dirty;
+        if (tabComponent != null) {
+            tabComponent.updateStatus();
+        }
     }
 
     public boolean isConnected() {
@@ -141,6 +211,7 @@ public class TerminalTab {
         private boolean isCloseHovered = false;
         private final JLabel indexLabel;
         private final Component indexStrut;
+        private final JLabel fileIconLabel;
         private final JComponent statusDot;
         private final JLabel textLabel;
         private final JLabel closeLabel;
@@ -158,12 +229,15 @@ public class TerminalTab {
 
             indexLabel = new JLabel(sessionIndex > 0 ? String.valueOf(sessionIndex) : "");
             indexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-            indexLabel.setVisible(sessionIndex > 0);
+            indexLabel.setVisible(sessionIndex > 0 && !fileTab);
             indexLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-            // 间隙缩小为原先的 1/2 (原为 5px/6px -> 现左右各对称 3px)
             indexStrut = Box.createHorizontalStrut(3);
-            indexStrut.setVisible(sessionIndex > 0);
+            indexStrut.setVisible(sessionIndex > 0 && !fileTab);
+
+            fileIconLabel = new JLabel(AppIcons.FILE.get(AppIcons.SIZE_TINY));
+            fileIconLabel.setVisible(fileTab);
+            fileIconLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
             statusDot = new JComponent() {
                 @Override
@@ -172,8 +246,17 @@ public class TerminalTab {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
                         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        if (fileTab) {
+                            if (isDirty()) {
+                                g2.setColor(ThemeUtils.getDangerColor());
+                                float dotSize = 5.0f;
+                                float x = (getWidth() - dotSize) / 2f;
+                                float y = (getHeight() - dotSize) / 2f;
+                                g2.fill(new java.awt.geom.Ellipse2D.Float(x, y, dotSize, dotSize));
+                            }
+                            return;
+                        }
                         g2.setColor(getStatusDotColor());
-                        // 点的大小缩小为原先的 1/2 (原为 7px -> 现为 3.5px ~ 4px)
                         float dotSize = 4.0f;
                         float x = (getWidth() - dotSize) / 2f;
                         float y = (getHeight() - dotSize) / 2f;
@@ -185,7 +268,7 @@ public class TerminalTab {
 
                 @Override
                 public Dimension getPreferredSize() {
-                    return new Dimension(4, 8);
+                    return new Dimension(fileTab && !isDirty() ? 0 : 4, 8);
                 }
 
                 @Override
@@ -203,6 +286,10 @@ public class TerminalTab {
 
             leftBox.add(indexLabel);
             leftBox.add(indexStrut);
+            leftBox.add(fileIconLabel);
+            if (fileTab) {
+                leftBox.add(Box.createHorizontalStrut(3));
+            }
             leftBox.add(statusDot);
 
             // 2. 中间会话标题
@@ -254,9 +341,20 @@ public class TerminalTab {
                 }
 
                 @Override
-                public void mouseClicked(MouseEvent e) {
+                public void mousePressed(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e)) {
-                        closeThisTab();
+                        e.consume();
+                    }
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        Point p = e.getPoint();
+                        if (p.x >= 0 && p.x < closeLabel.getWidth() && p.y >= 0 && p.y < closeLabel.getHeight()) {
+                            e.consume();
+                            closeThisTab();
+                        }
                     }
                 }
             });
@@ -309,9 +407,12 @@ public class TerminalTab {
         public void updateIndex(int newIndex) {
             if (indexLabel != null) {
                 indexLabel.setText(newIndex > 0 ? String.valueOf(newIndex) : "");
-                indexLabel.setVisible(newIndex > 0);
+                indexLabel.setVisible(newIndex > 0 && !fileTab);
                 if (indexStrut != null) {
-                    indexStrut.setVisible(newIndex > 0);
+                    indexStrut.setVisible(newIndex > 0 && !fileTab);
+                }
+                if (fileIconLabel != null) {
+                    fileIconLabel.setVisible(fileTab);
                 }
                 revalidate();
                 repaint();
@@ -355,8 +456,15 @@ public class TerminalTab {
                 onClose.run();
             } else if (sessionManager != null) {
                 sessionManager.closeTab(TerminalTab.this);
-            } else if (terminalPanel != null) {
-                terminalPanel.close();
+            } else {
+                if (customContent instanceof SftpFileEditorPanel editorPanel) {
+                    if (!editorPanel.confirmClose()) {
+                        return;
+                    }
+                }
+                if (terminalPanel != null) {
+                    terminalPanel.close();
+                }
             }
         }
 

@@ -5,17 +5,23 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.utils.FileUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
+import java.io.File;
 import java.util.List;
 
 /**
@@ -58,20 +64,36 @@ public class TransferTaskRowPanel extends JPanel {
         setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         setMinimumSize(new Dimension(280, ROW_HEIGHT));
 
-        if (task.isDirectory()) {
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setToolTipText("点击展开/查看目标文件夹内子项 (双击打开完整详情)");
-        }
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        String defaultTip = (task.isDirectory() ? "点击打开本地文件夹: " : "点击打开本地文件: ")
+                + task.getLocalPath() + " (右键更多操作)";
+        setToolTipText(defaultTip);
 
-        addMouseListener(new MouseAdapter() {
+        MouseAdapter rowMouseListener = new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (task.isDirectory()) {
-                    if (e.getClickCount() == 2) {
+                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                    showContextMenu(e);
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    if (e.getClickCount() == 2 && task.isDirectory()) {
                         openDetailDialog();
-                    } else if (SwingUtilities.isLeftMouseButton(e)) {
-                        toggleExpanded();
+                    } else {
+                        handleOpenLocal();
                     }
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                    showContextMenu(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    showContextMenu(e);
                 }
             }
 
@@ -86,12 +108,16 @@ public class TransferTaskRowPanel extends JPanel {
                 hovered = false;
                 repaint();
             }
-        });
+        };
+
+        addMouseListener(rowMouseListener);
 
         // 1. 左侧图标 (普通文件显示上传/下载，文件夹显示专门的文件夹图标)
         iconLabel = new JLabel();
         iconLabel.setVerticalAlignment(SwingConstants.CENTER);
         iconLabel.setPreferredSize(new Dimension(22, 22));
+        iconLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        iconLabel.addMouseListener(rowMouseListener);
         add(iconLabel, BorderLayout.WEST);
 
         // 2. 中间主体区 (主信息行、进度条、状态行、折叠子文件树)
@@ -110,19 +136,33 @@ public class TransferTaskRowPanel extends JPanel {
             arrowLabel = new JLabel("▶");
             arrowLabel.setFont(FontUtils.getUIFont(Font.BOLD, 10f));
             arrowLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+            arrowLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            arrowLabel.setToolTipText("点击展开/折叠内部清单");
+            arrowLabel.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        toggleExpanded();
+                    }
+                }
+            });
             nameBox.add(arrowLabel);
         }
 
         nameLabel = new JLabel(task.getFileName());
         nameLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         nameLabel.setForeground(UIManager.getColor("Label.foreground"));
-        nameLabel.setToolTipText(task.getFileName() + " (" + (task.getType() == TransferTask.Type.UPLOAD ? "上传至 " : "下载至 ") + task.getLocalPath() + ")");
+        nameLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        nameLabel.setToolTipText(defaultTip);
+        nameLabel.addMouseListener(rowMouseListener);
         nameBox.add(nameLabel);
 
         if (task.isDirectory()) {
             JLabel badge = new JLabel("[文件夹]");
             badge.setFont(FontUtils.getUIFont(Font.PLAIN, 10f));
             badge.setForeground(ThemeUtils.getInfoColor());
+            badge.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            badge.addMouseListener(rowMouseListener);
             nameBox.add(badge);
         }
 
@@ -244,10 +284,14 @@ public class TransferTaskRowPanel extends JPanel {
         int displayLimit = Math.min(6, subItems.size());
         for (int i = 0; i < displayLimit; i++) {
             TransferTask.TransferSubItem item = subItems.get(i);
+            File subLocalFile = new File(task.getLocalPath(), item.getRelativePath());
             JPanel itemRow = new JPanel(new BorderLayout(6, 0));
             itemRow.setOpaque(false);
-            itemRow.setPreferredSize(new Dimension(-1, 19));
+            itemRow.setPreferredSize(new Dimension(-1, 20));
             itemRow.setBorder(new EmptyBorder(1, 4, 1, 2));
+            itemRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            String subTip = "点击打开本地项: " + subLocalFile.getAbsolutePath() + " (右键更多操作)";
+            itemRow.setToolTipText(subTip);
 
             JLabel nameLbl = new JLabel(item.getName());
             nameLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
@@ -256,7 +300,35 @@ public class TransferTaskRowPanel extends JPanel {
             } else {
                 nameLbl.setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY, UIManager.getColor("Label.disabledForeground")));
             }
-            nameLbl.setToolTipText(item.getRelativePath());
+            nameLbl.setToolTipText(subTip);
+            nameLbl.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+            MouseAdapter subAdapter = new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                        showSubItemContextMenu(e, subLocalFile, item);
+                    } else if (SwingUtilities.isLeftMouseButton(e)) {
+                        FileUtils.openFileOrDirectory(TransferTaskRowPanel.this, subLocalFile);
+                    }
+                }
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                        showSubItemContextMenu(e, subLocalFile, item);
+                    }
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    if (e.isPopupTrigger()) {
+                        showSubItemContextMenu(e, subLocalFile, item);
+                    }
+                }
+            };
+            itemRow.addMouseListener(subAdapter);
+            nameLbl.addMouseListener(subAdapter);
 
             JPanel itemRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
             itemRight.setOpaque(false);
@@ -296,6 +368,68 @@ public class TransferTaskRowPanel extends JPanel {
         }
 
         subItemsPanel.revalidate();
+    }
+
+    private void handleOpenLocal() {
+        String path = task.getLocalPath();
+        if (path == null || path.isEmpty()) {
+            ToastUtils.showToast(this, "本地路径为空");
+            return;
+        }
+        File localFile = new File(path);
+        if (!localFile.exists()) {
+            if (task.getStatus() == TransferTask.Status.RUNNING || task.getStatus() == TransferTask.Status.WAITING) {
+                ToastUtils.showToast(this, "文件正在传输中，请稍候...");
+                return;
+            } else {
+                ToastUtils.showToast(this, "本地文件不存在: " + localFile.getName());
+                return;
+            }
+        }
+        FileUtils.openFileOrDirectory(this, localFile);
+    }
+
+    private void showContextMenu(MouseEvent e) {
+        JPopupMenu menu = new JPopupMenu();
+        File localFile = new File(task.getLocalPath());
+
+        // 1. 打开文件/文件夹
+        String openText = task.isDirectory() ? "打开文件夹" : "打开文件";
+        menu.add(PopupMenuUtils.createMenuItem(openText, AppIcons.FILE, evt -> handleOpenLocal()));
+
+        // 2. 在访达/资源管理器中显示
+        String revealText = MacWindowUtils.isMac() ? "在访达中显示" : "在资源管理器中显示";
+        menu.add(PopupMenuUtils.createMenuItem(revealText, AppIcons.FOLDER, evt -> FileUtils.revealInFileManager(this, localFile)));
+        menu.addSeparator();
+
+        // 3. 复制本地路径
+        menu.add(PopupMenuUtils.createMenuItem("复制本地路径", AppIcons.CASE, evt -> {
+            StringSelection sel = new StringSelection(localFile.getAbsolutePath());
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
+        }));
+
+        if (task.isDirectory()) {
+            menu.addSeparator();
+            menu.add(PopupMenuUtils.createMenuItem("查看传输清单详情...", AppIcons.EDIT, evt -> openDetailDialog()));
+        }
+
+        menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    private void showSubItemContextMenu(MouseEvent e, File subFile, TransferTask.TransferSubItem item) {
+        JPopupMenu menu = new JPopupMenu();
+        String openText = item.isDirectory() ? "打开文件夹" : "打开文件";
+        menu.add(PopupMenuUtils.createMenuItem(openText, AppIcons.FILE, evt -> FileUtils.openFileOrDirectory(this, subFile)));
+        String revealText = MacWindowUtils.isMac() ? "在访达中显示" : "在资源管理器中显示";
+        menu.add(PopupMenuUtils.createMenuItem(revealText, AppIcons.FOLDER, evt -> FileUtils.revealInFileManager(this, subFile)));
+        menu.addSeparator();
+        menu.add(PopupMenuUtils.createMenuItem("复制本地路径", AppIcons.CASE, evt -> {
+            StringSelection sel = new StringSelection(subFile.getAbsolutePath());
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
+        }));
+        menu.show(e.getComponent(), e.getX(), e.getY());
     }
 
     public void openDetailDialog() {

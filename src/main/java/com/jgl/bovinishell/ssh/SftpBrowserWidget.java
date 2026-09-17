@@ -2,6 +2,9 @@ package com.jgl.bovinishell.ssh;
 
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
@@ -48,6 +51,7 @@ public class SftpBrowserWidget extends JPanel {
 
     private final SshService sshService;
     private final SftpService sftpService;
+    private SessionConfig sessionConfig;
     private final List<SftpFileItem> currentFileList = new ArrayList<>();
     private String currentPath = ".";
 
@@ -59,7 +63,12 @@ public class SftpBrowserWidget extends JPanel {
     private JScrollPane scrollPane;
 
     public SftpBrowserWidget(SshService sshService) {
+        this(sshService, null);
+    }
+
+    public SftpBrowserWidget(SshService sshService, SessionConfig sessionConfig) {
         this.sshService = sshService;
+        this.sessionConfig = sessionConfig;
         this.sftpService = new SftpServiceImpl(sshService);
         setLayout(new BorderLayout());
         setBackground(ThemeUtils.getCardBackgroundColor());
@@ -70,6 +79,14 @@ public class SftpBrowserWidget extends JPanel {
         if (sshService != null && sshService.isConnected()) {
             loadDirectory(currentPath);
         }
+    }
+
+    public SessionConfig getSessionConfig() {
+        return sessionConfig;
+    }
+
+    public void setSessionConfig(SessionConfig sessionConfig) {
+        this.sessionConfig = sessionConfig;
     }
 
     private void initComponents() {
@@ -446,6 +463,8 @@ public class SftpBrowserWidget extends JPanel {
                             SftpFileItem item = currentFileList.get(modelRow);
                             if (item.isDirectory()) {
                                 navigateTo(item.getFilename());
+                            } else if (isConfigFile(item.getFilename())) {
+                                openRemoteFileForEdit(item);
                             } else {
                                 downloadFile(item);
                             }
@@ -574,6 +593,10 @@ public class SftpBrowserWidget extends JPanel {
         String fileName = item.getFilename();
         String targetFilePath = resolveRemotePath(currentPath, fileName);
 
+        // 编辑文件
+        menu.add(PopupMenuUtils.createMenuItem("编辑文件", AppIcons.EDIT, evt -> openRemoteFileForEdit(item)));
+        menu.addSeparator();
+
         // 下载
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_DOWNLOAD), AppIcons.DOWNLOAD, evt -> downloadSelected()));
         menu.addSeparator();
@@ -596,6 +619,59 @@ public class SftpBrowserWidget extends JPanel {
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH), AppIcons.REFRESH, evt -> refresh()));
 
         menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /**
+     * 判断是否为配置文件或文本脚本类型文件（双击支持在线编辑）
+     */
+    public static boolean isConfigFile(String fileName) {
+        if (fileName == null || fileName.isEmpty()) {
+            return false;
+        }
+        String lower = fileName.toLowerCase();
+        // 常见配置文件与代码/脚本文件扩展名
+        if (lower.endsWith(".conf") || lower.endsWith(".cfg") || lower.endsWith(".cnf")
+                || lower.endsWith(".ini") || lower.endsWith(".properties")
+                || lower.endsWith(".yaml") || lower.endsWith(".yml")
+                || lower.endsWith(".json") || lower.endsWith(".xml")
+                || lower.endsWith(".toml") || lower.endsWith(".env")
+                || lower.endsWith(".config") || lower.endsWith(".sh")
+                || lower.endsWith(".bash") || lower.endsWith(".zsh")
+                || lower.endsWith(".sql") || lower.endsWith(".txt")
+                || lower.endsWith(".log") || lower.endsWith(".md")
+                || lower.endsWith(".service") || lower.endsWith(".rc")
+                || lower.endsWith(".repo") || lower.endsWith(".desktop")
+                || lower.endsWith(".py") || lower.endsWith(".lua")
+                || lower.endsWith(".php") || lower.endsWith(".js")
+                || lower.endsWith(".ts") || lower.endsWith(".html")
+                || lower.endsWith(".css") || lower.endsWith(".java")
+                || lower.endsWith(".go") || lower.endsWith(".c")
+                || lower.endsWith(".h") || lower.endsWith(".cpp")
+                || lower.endsWith(".gradle") || lower.endsWith(".lock")) {
+            return true;
+        }
+        // 常见无后缀或固定命名的配置文件
+        if (lower.equals("dockerfile") || lower.equals("makefile") || lower.equals("hosts")
+                || lower.equals("environment") || lower.equals("resolv.conf")
+                || lower.equals("profile") || lower.equals("crontab")
+                || lower.equals("redis.conf") || lower.equals("nginx.conf")
+                || lower.equals("my.cnf") || lower.equals(".env")
+                || lower.equals(".gitignore") || lower.equals(".bashrc")
+                || lower.equals(".zshrc") || lower.equals(".profile")) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 打开远程文件进行在线编辑
+     */
+    public void openRemoteFileForEdit(SftpFileItem item) {
+        if (item == null || sshService == null || !sshService.isConnected()) {
+            return;
+        }
+        String fullPath = resolveRemotePath(currentPath, item.getFilename());
+        EventBusManager.post(new OpenRemoteFileEvent(sshService, sessionConfig, fullPath, item.getFilename(), item.getSize()));
     }
 
     /**

@@ -1,0 +1,663 @@
+package com.jgl.bovinishell.ui.editor;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.ssh.SftpService;
+import com.jgl.bovinishell.ssh.SftpServiceImpl;
+import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.CaretEvent;
+import javax.swing.event.CaretListener;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.undo.UndoManager;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+/**
+ * 远程 SFTP 配置文件在线编辑器面板 (SftpFileEditorPanel)
+ * <p>
+ * 提供 IDEA 规范的代码编辑体验：
+ * <ul>
+ *   <li>专业行号边栏 (LineNumberGutter)</li>
+ *   <li>高保真配置与脚本语法着色 (FallbackTextAreaUI)</li>
+ *   <li>实时修改与脏数据状态追踪 (Dirty Tracker)</li>
+ *   <li>快捷键保存 (Ctrl+S / ⌘+S) 与异步 SFTP 上传覆写</li>
+ *   <li>内置快捷文本搜索工具栏 (Ctrl+F / ⌘+F)</li>
+ *   <li>撤销/重做支持 (UndoManager: Ctrl+Z / ⌘+Z)</li>
+ * </ul>
+ */
+public class SftpFileEditorPanel extends JPanel {
+    private static final Logger log = LoggerFactory.getLogger(SftpFileEditorPanel.class);
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    private final SshService sshService;
+    private final SftpService sftpService;
+    private final SessionConfig sessionConfig;
+    private final String remotePath;
+    private final String fileName;
+    private final long fileSize;
+
+    private JTextArea textArea;
+    private JScrollPane scrollPane;
+    private LineNumberGutter gutter;
+    private UndoManager undoManager;
+
+    private JButton saveBtn;
+    private JButton reloadBtn;
+    private JButton findBtn;
+    private JLabel dirtyBadgeLabel;
+    private JLabel statusLabel;
+    private JLabel lineColLabel;
+
+    private JPanel searchBar;
+    private JTextField searchField;
+    private JCheckBox matchCaseCheck;
+
+    private boolean dirty = false;
+    private boolean isLoading = false;
+    private Consumer<Boolean> onDirtyStateChanged;
+    private Runnable onRequestClose;
+
+    public SftpFileEditorPanel(SshService sshService, SessionConfig sessionConfig, String remotePath, String fileName, long fileSize) {
+        this.sshService = sshService;
+        this.sftpService = new SftpServiceImpl(sshService);
+        this.sessionConfig = sessionConfig;
+        this.remotePath = remotePath;
+        this.fileName = fileName;
+        this.fileSize = fileSize;
+
+        setLayout(new BorderLayout());
+        setBackground(ThemeUtils.getCardBackgroundColor());
+        setOpaque(true);
+
+        initComponents();
+        setupShortcuts();
+        loadFile();
+    }
+
+    private void initComponents() {
+        // 1. 顶栏操作区
+        JPanel headerPanel = new JPanel(new BorderLayout(8, 0));
+        headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        headerPanel.setOpaque(true);
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(0, 10, 0, 10)
+        ));
+
+        // 顶栏左侧：图标 + 文件名 + 远程路径 + [未保存] 徽标
+        JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        leftHeader.setOpaque(false);
+
+        JLabel fileIcon = new JLabel(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        JLabel nameLabel = new JLabel(fileName);
+        nameLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+        nameLabel.setForeground(UIManager.getColor("Label.foreground"));
+
+        JLabel pathLabel = new JLabel(remotePath);
+        pathLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        pathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        pathLabel.setToolTipText("远程路径: " + remotePath);
+
+        dirtyBadgeLabel = new JLabel("● 未保存");
+        dirtyBadgeLabel.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
+        dirtyBadgeLabel.setForeground(ThemeUtils.getDangerColor());
+        dirtyBadgeLabel.setVisible(false);
+
+        leftHeader.add(fileIcon);
+        leftHeader.add(nameLabel);
+        leftHeader.add(dirtyBadgeLabel);
+        leftHeader.add(Box.createHorizontalStrut(6));
+        leftHeader.add(pathLabel);
+
+        // 顶栏右侧操作按钮组：保存、刷新重载、查找
+        JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        rightHeader.setOpaque(false);
+
+        saveBtn = createHeaderBtn(AppIcons.UPLOAD, "保存文件到服务器 (Ctrl+S / ⌘+S)");
+        saveBtn.addActionListener(e -> saveFile());
+
+        reloadBtn = createHeaderBtn(AppIcons.REFRESH, "从远程服务器重新载入最新文件内容");
+        reloadBtn.addActionListener(e -> reloadFile());
+
+        findBtn = createHeaderBtn(AppIcons.SEARCH, "快速查找 (Ctrl+F / ⌘+F)");
+        findBtn.addActionListener(e -> toggleSearchBar());
+
+        rightHeader.add(saveBtn);
+        rightHeader.add(reloadBtn);
+        rightHeader.add(findBtn);
+
+        headerPanel.add(leftHeader, BorderLayout.WEST);
+        headerPanel.add(rightHeader, BorderLayout.EAST);
+        add(headerPanel, BorderLayout.NORTH);
+
+        // 2. 中央编辑区
+        textArea = new JTextArea();
+        FallbackTextAreaUI.applyShellSyntax(textArea);
+        textArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
+        textArea.setTabSize(4);
+        textArea.setBackground(ThemeUtils.getCardBackgroundColor());
+        textArea.setForeground(UIManager.getColor("Label.foreground"));
+        textArea.setCaretColor(UIManager.getColor("Label.foreground"));
+        textArea.setBorder(new EmptyBorder(4, 6, 4, 6));
+
+        undoManager = new UndoManager();
+        textArea.getDocument().addUndoableEditListener(e -> undoManager.addEdit(e.getEdit()));
+
+        scrollPane = new JScrollPane(textArea);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
+        scrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        ScrollBarUtils.applyIdeaScrollBar(scrollPane);
+
+        gutter = new LineNumberGutter(textArea);
+        scrollPane.setRowHeaderView(gutter);
+
+        // 搜索工具条
+        initSearchBar();
+
+        JPanel centerPanel = new JPanel(new BorderLayout());
+        centerPanel.setOpaque(false);
+        centerPanel.add(searchBar, BorderLayout.NORTH);
+        centerPanel.add(scrollPane, BorderLayout.CENTER);
+        add(centerPanel, BorderLayout.CENTER);
+
+        // 3. 底栏状态区
+        JPanel bottomBar = new JPanel(new BorderLayout(8, 0));
+        bottomBar.setBackground(ThemeUtils.getCardBackgroundColor());
+        bottomBar.setOpaque(true);
+        bottomBar.setPreferredSize(new Dimension(-1, 24));
+        bottomBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(0, 10, 0, 10)
+        ));
+
+        statusLabel = new JLabel("准备就绪");
+        statusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        statusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+
+        lineColLabel = new JLabel("行: 1, 列: 1 | UTF-8 | " + formatSize(fileSize));
+        lineColLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        lineColLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+
+        bottomBar.add(statusLabel, BorderLayout.WEST);
+        bottomBar.add(lineColLabel, BorderLayout.EAST);
+        add(bottomBar, BorderLayout.SOUTH);
+
+        // 监听输入以更新光标行列与脏状态
+        textArea.addCaretListener(new CaretListener() {
+            @Override
+            public void caretUpdate(CaretEvent e) {
+                updateCaretPosition();
+            }
+        });
+
+        textArea.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                onTextChanged();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                onTextChanged();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                onTextChanged();
+            }
+        });
+    }
+
+    private void initSearchBar() {
+        searchBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        searchBar.setBackground(ThemeUtils.getCardBackgroundColor());
+        searchBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
+        searchBar.setVisible(false);
+
+        JLabel searchIcon = new JLabel(AppIcons.SEARCH.get(AppIcons.SIZE_TINY));
+        searchField = new JTextField(18);
+        searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        searchField.putClientProperty("JTextField.placeholderText", "查找关键字...");
+        searchField.addActionListener(e -> findNext(true));
+
+        JButton prevBtn = new JButton("上一个");
+        prevBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        prevBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        prevBtn.addActionListener(e -> findNext(false));
+
+        JButton nextBtn = new JButton("下一个");
+        nextBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        nextBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        nextBtn.addActionListener(e -> findNext(true));
+
+        matchCaseCheck = new JCheckBox("区分大小写");
+        matchCaseCheck.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        matchCaseCheck.setOpaque(false);
+
+        JButton closeSearchBtn = new JButton(AppIcons.CLOSE_SMALL.get(AppIcons.SIZE_TINY));
+        closeSearchBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        closeSearchBtn.addActionListener(e -> {
+            searchBar.setVisible(false);
+            textArea.requestFocusInWindow();
+        });
+
+        searchBar.add(searchIcon);
+        searchBar.add(searchField);
+        searchBar.add(prevBtn);
+        searchBar.add(nextBtn);
+        searchBar.add(matchCaseCheck);
+        searchBar.add(closeSearchBtn);
+    }
+
+    private void setupShortcuts() {
+        // 保存快捷键 (Ctrl+S / ⌘+S)
+        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        KeyStroke saveKey = KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcutMask);
+        KeyStroke saveCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.META_DOWN_MASK);
+        KeyStroke saveCtrlKey = KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
+
+        Action saveAction = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                saveFile();
+            }
+        };
+
+        // 绑定在整个面板及其所有祖先与全局窗口焦点中
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(saveKey, "saveAction");
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(saveCmdKey, "saveAction");
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(saveCtrlKey, "saveAction");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(saveKey, "saveAction");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(saveCmdKey, "saveAction");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(saveCtrlKey, "saveAction");
+        getActionMap().put("saveAction", saveAction);
+
+        // 直接绑定在文本编辑框上 (WHEN_FOCUSED)
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(saveKey, "saveAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(saveCmdKey, "saveAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(saveCtrlKey, "saveAction");
+        textArea.getActionMap().put("saveAction", saveAction);
+
+        // 查找快捷键 (Ctrl+F / ⌘+F)
+        KeyStroke findKey = KeyStroke.getKeyStroke(KeyEvent.VK_F, shortcutMask);
+        KeyStroke findCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.META_DOWN_MASK);
+        KeyStroke findCtrlKey = KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK);
+
+        Action findAction = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                toggleSearchBar();
+            }
+        };
+
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(findKey, "findAction");
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(findCmdKey, "findAction");
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(findCtrlKey, "findAction");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(findKey, "findAction");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(findCmdKey, "findAction");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(findCtrlKey, "findAction");
+        getActionMap().put("findAction", findAction);
+
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(findKey, "findAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(findCmdKey, "findAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(findCtrlKey, "findAction");
+        textArea.getActionMap().put("findAction", findAction);
+
+        // 底层 KeyListener 拦截，作为全局零死角保障（确保在 macOS 下 Command+S / Command+F 立即响应）
+        textArea.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_S && (e.isMetaDown() || e.isControlDown())) {
+                    e.consume();
+                    saveFile();
+                } else if (e.getKeyCode() == KeyEvent.VK_F && (e.isMetaDown() || e.isControlDown())) {
+                    e.consume();
+                    toggleSearchBar();
+                }
+            }
+        });
+
+        // 撤销 / 重做 (Ctrl+Z / Ctrl+Y / ⌘+Shift+Z)
+        KeyStroke undoKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcutMask);
+        KeyStroke undoCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK);
+        Action undoAction = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (undoManager.canUndo()) undoManager.undo();
+            }
+        };
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(undoKey, "undoAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(undoCmdKey, "undoAction");
+        textArea.getActionMap().put("undoAction", undoAction);
+
+        KeyStroke redoKey = KeyStroke.getKeyStroke(KeyEvent.VK_Y, shortcutMask);
+        KeyStroke redoCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_Y, InputEvent.META_DOWN_MASK);
+        KeyStroke redoShiftCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK);
+        Action redoAction = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (undoManager.canRedo()) undoManager.redo();
+            }
+        };
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoKey, "redoAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoCmdKey, "redoAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoShiftCmdKey, "redoAction");
+        textArea.getActionMap().put("redoAction", redoAction);
+
+        // ESC 关闭搜索栏
+        KeyStroke escKey = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(escKey, "closeSearch");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(escKey, "closeSearch");
+        getActionMap().put("closeSearch", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (searchBar.isVisible()) {
+                    searchBar.setVisible(false);
+                    textArea.requestFocusInWindow();
+                }
+            }
+        });
+    }
+
+    public void loadFile() {
+        if (isLoading) return;
+        if (sshService == null || !sshService.isConnected()) {
+            statusLabel.setText("未连接远程会话");
+            return;
+        }
+        isLoading = true;
+        statusLabel.setText("正在从远程服务器加载文件: " + fileName + "...");
+        saveBtn.setEnabled(false);
+        reloadBtn.setEnabled(false);
+
+        sftpService.readTextFile(remotePath).thenAccept(content -> {
+            SwingUtilities.invokeLater(() -> {
+                isLoading = false;
+                textArea.setText(content);
+                textArea.setCaretPosition(0);
+                undoManager.discardAllEdits();
+                setDirty(false);
+                saveBtn.setEnabled(true);
+                reloadBtn.setEnabled(true);
+                statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
+                updateCaretPosition();
+            });
+        }).exceptionally(ex -> {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.error("Failed to load remote file {}: {}", remotePath, cause.getMessage(), cause);
+            SwingUtilities.invokeLater(() -> {
+                isLoading = false;
+                saveBtn.setEnabled(true);
+                reloadBtn.setEnabled(true);
+                statusLabel.setText("加载文件失败: " + cause.getMessage());
+                ToastUtils.showToast(this, "无法读取远程文件: " + cause.getMessage());
+            });
+            return null;
+        });
+    }
+
+    public void saveFile() {
+        if (isLoading) return;
+        if (sshService == null || !sshService.isConnected()) {
+            ToastUtils.showToast(this, "未连接远程会话，无法保存");
+            return;
+        }
+        String content = textArea.getText();
+        statusLabel.setText("正在保存至远程服务器...");
+        saveBtn.setEnabled(false);
+
+        sftpService.writeTextFile(remotePath, content).thenRun(() -> {
+            SwingUtilities.invokeLater(() -> {
+                setDirty(false);
+                saveBtn.setEnabled(true);
+                String timeStr = LocalTime.now().format(TIME_FMT);
+                statusLabel.setText("保存成功 (" + timeStr + ")");
+                ToastUtils.showToast(this, "文件已保存至服务器: " + fileName);
+            });
+        }).exceptionally(ex -> {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.error("Failed to save remote file {}: {}", remotePath, cause.getMessage(), cause);
+            SwingUtilities.invokeLater(() -> {
+                saveBtn.setEnabled(true);
+                statusLabel.setText("保存失败: " + cause.getMessage());
+                JOptionPane.showMessageDialog(this,
+                        "保存文件失败:\n" + cause.getMessage(),
+                        "保存错误",
+                        JOptionPane.ERROR_MESSAGE);
+            });
+            return null;
+        });
+    }
+
+    public void reloadFile() {
+        if (dirty) {
+            int option = JOptionPane.showConfirmDialog(this,
+                    "当前文件已被修改，重新加载将丢失所有未保存更改。\n是否继续？",
+                    "确认重新加载",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE);
+            if (option != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+        loadFile();
+    }
+
+    /**
+     * 校验关闭：若有未保存更改，弹出确认对话框
+     *
+     * @return true 允许关闭；false 取消关闭
+     */
+    public boolean confirmClose() {
+        if (!dirty) {
+            return true;
+        }
+        Object[] options = new Object[]{"保存", "不保存", "取消"};
+        int option = JOptionPane.showOptionDialog(
+                this,
+                "文件 \"" + fileName + "\" 已被修改，是否在关闭前保存？",
+                "未保存的更改",
+                JOptionPane.YES_NO_CANCEL_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                options,
+                options[0]
+        );
+
+        if (option == 0) { // 保存
+            return saveFileSync();
+        } else if (option == 1) { // 不保存
+            return true;
+        } else { // 取消
+            return false;
+        }
+    }
+
+    /**
+     * 同步保存文件（用于关闭标签页前需要阻塞确认保存结果的场景）
+     *
+     * @return true 保存成功；false 保存失败
+     */
+    public boolean saveFileSync() {
+        if (sshService == null || !sshService.isConnected()) {
+            ToastUtils.showToast(this, "未连接远程会话，无法保存");
+            return false;
+        }
+        try {
+            statusLabel.setText("正在保存至远程服务器...");
+            String content = textArea.getText();
+            sftpService.writeTextFile(remotePath, content).get(10, TimeUnit.SECONDS);
+            setDirty(false);
+            String timeStr = LocalTime.now().format(TIME_FMT);
+            statusLabel.setText("保存成功 (" + timeStr + ")");
+            ToastUtils.showToast(this, "文件已保存至服务器: " + fileName);
+            return true;
+        } catch (Exception ex) {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.error("Failed to save remote file synchronously {}: {}", remotePath, cause.getMessage(), cause);
+            JOptionPane.showMessageDialog(this,
+                    "保存文件失败:\n" + cause.getMessage(),
+                    "保存错误",
+                    JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    private void toggleSearchBar() {
+        boolean visible = !searchBar.isVisible();
+        searchBar.setVisible(visible);
+        if (visible) {
+            String sel = textArea.getSelectedText();
+            if (sel != null && !sel.isEmpty()) {
+                searchField.setText(sel);
+            }
+            searchField.requestFocusInWindow();
+            searchField.selectAll();
+        } else {
+            textArea.requestFocusInWindow();
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void findNext(boolean forward) {
+        String query = searchField.getText();
+        if (query == null || query.isEmpty()) return;
+
+        String text = textArea.getText();
+        boolean matchCase = matchCaseCheck.isSelected();
+        if (!matchCase) {
+            query = query.toLowerCase();
+            text = text.toLowerCase();
+        }
+
+        int caret = textArea.getCaretPosition();
+        int idx = -1;
+        if (forward) {
+            idx = text.indexOf(query, caret);
+            if (idx == -1) {
+                idx = text.indexOf(query, 0); // 回绕
+            }
+        } else {
+            int searchEnd = Math.max(0, caret - query.length() - 1);
+            idx = text.lastIndexOf(query, searchEnd);
+            if (idx == -1) {
+                idx = text.lastIndexOf(query); // 回绕
+            }
+        }
+
+        if (idx != -1) {
+            textArea.setSelectionStart(idx);
+            textArea.setSelectionEnd(idx + query.length());
+            statusLabel.setText("已匹配到关键词: " + query);
+        } else {
+            statusLabel.setText("未找到关键词: " + query);
+        }
+    }
+
+    private void onTextChanged() {
+        if (isLoading) return;
+        if (!dirty) {
+            setDirty(true);
+        }
+    }
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public JTextArea getTextArea() {
+        return textArea;
+    }
+
+    public void setDirty(boolean dirty) {
+        this.dirty = dirty;
+        dirtyBadgeLabel.setVisible(dirty);
+        if (onDirtyStateChanged != null) {
+            onDirtyStateChanged.accept(dirty);
+        }
+    }
+
+    public void setOnDirtyStateChanged(Consumer<Boolean> onDirtyStateChanged) {
+        this.onDirtyStateChanged = onDirtyStateChanged;
+    }
+
+    public void setOnRequestClose(Runnable onRequestClose) {
+        this.onRequestClose = onRequestClose;
+    }
+
+    private void updateCaretPosition() {
+        try {
+            int pos = textArea.getCaretPosition();
+            int line = textArea.getLineOfOffset(pos) + 1;
+            int col = pos - textArea.getLineStartOffset(line - 1) + 1;
+            lineColLabel.setText("行: " + line + ", 列: " + col + " | UTF-8 | " + formatSize(textArea.getText().length()));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String formatSize(long size) {
+        if (size <= 0) return "0 B";
+        if (size < 1024) return size + " B";
+        if (size < 1024 * 1024) return String.format("%.1f KB", size / 1024.0);
+        return String.format("%.1f MB", size / (1024.0 * 1024));
+    }
+
+    private JButton createHeaderBtn(AppIcons icon, String tooltip) {
+        JButton btn = new JButton(icon.get(AppIcons.SIZE_SMALL));
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.setFocusable(false);
+        btn.setToolTipText(tooltip);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setPreferredSize(new Dimension(26, 24));
+        btn.setMinimumSize(new Dimension(26, 24));
+        return btn;
+    }
+
+    public String getRemotePath() {
+        return remotePath;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public SessionConfig getSessionConfig() {
+        return sessionConfig;
+    }
+
+    public SshService getSshService() {
+        return sshService;
+    }
+
+    public void focusEditor() {
+        if (textArea != null) {
+            SwingUtilities.invokeLater(() -> textArea.requestFocusInWindow());
+        }
+    }
+}

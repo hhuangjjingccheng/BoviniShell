@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.model;
 
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.SessionConfig;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -130,6 +131,29 @@ public class TerminalModel {
 
     public void addTabToFolder(String folderName, TerminalTab tab) {
         folderTabsMap.computeIfAbsent(folderName, k -> new ArrayList<>()).add(tab);
+    }
+
+    public void insertTabToFolder(String folderName, TerminalTab tab, int targetIndex) {
+        List<TerminalTab> tabs = folderTabsMap.computeIfAbsent(folderName, k -> new ArrayList<>());
+        if (targetIndex >= 0 && targetIndex <= tabs.size()) {
+            tabs.add(targetIndex, tab);
+        } else {
+            tabs.add(tab);
+        }
+    }
+
+    public TerminalTab findFileTab(String folderName, String remotePath, SessionConfig config) {
+        List<TerminalTab> tabs = folderTabsMap.get(folderName);
+        if (tabs == null || remotePath == null) return null;
+        for (TerminalTab tab : tabs) {
+            if (tab.isFileTab() && remotePath.equals(tab.getRemoteFilePath())) {
+                if (config == null || tab.getConfig() == null ||
+                        (config.getHost() != null && config.getHost().equals(tab.getConfig().getHost()))) {
+                    return tab;
+                }
+            }
+        }
+        return null;
     }
 
     public void removeTabFromFolder(String folderName, TerminalTab tab) {

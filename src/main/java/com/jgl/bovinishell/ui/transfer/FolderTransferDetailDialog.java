@@ -3,8 +3,10 @@ package com.jgl.bovinishell.ui.transfer;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.utils.FileUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -18,7 +20,10 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.List;
 
@@ -138,6 +143,31 @@ public class FolderTransferDetailDialog extends JDialog {
 
         sorter = new TableRowSorter<>(tableModel);
         contentTable.setRowSorter(sorter);
+
+        contentTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                    showTableContextMenu(e);
+                } else if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                    openSelectedSubItem();
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                    showTableContextMenu(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    showTableContextMenu(e);
+                }
+            }
+        });
 
         // 自定义单元格渲染器
         contentTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
@@ -282,10 +312,48 @@ public class FolderTransferDetailDialog extends JDialog {
             ToastUtils.showToast(this, "本地文件夹尚未创建: " + f.getName());
             return;
         }
-        try {
-            Desktop.getDesktop().open(f);
-        } catch (Exception e) {
-            ToastUtils.showToast(this, "打开本地文件夹失败: " + e.getMessage());
+        FileUtils.openFileOrDirectory(this, f);
+    }
+
+    private void openSelectedSubItem() {
+        int row = contentTable.getSelectedRow();
+        if (row < 0) return;
+        int modelRow = contentTable.convertRowIndexToModel(row);
+        List<TransferTask.TransferSubItem> items = task.getSubItems();
+        if (modelRow >= 0 && modelRow < items.size()) {
+            TransferTask.TransferSubItem item = items.get(modelRow);
+            File base = new File(task.getLocalPath());
+            File target = new File(base, item.getRelativePath());
+            FileUtils.openFileOrDirectory(this, target);
+        }
+    }
+
+    private void showTableContextMenu(MouseEvent e) {
+        int row = contentTable.rowAtPoint(e.getPoint());
+        if (row >= 0 && row < contentTable.getRowCount()) {
+            if (!contentTable.isRowSelected(row)) {
+                contentTable.setRowSelectionInterval(row, row);
+            }
+            int modelRow = contentTable.convertRowIndexToModel(row);
+            List<TransferTask.TransferSubItem> items = task.getSubItems();
+            if (modelRow >= 0 && modelRow < items.size()) {
+                TransferTask.TransferSubItem item = items.get(modelRow);
+                File base = new File(task.getLocalPath());
+                File target = new File(base, item.getRelativePath());
+
+                JPopupMenu menu = new JPopupMenu();
+                String openText = item.isDirectory() ? "打开文件夹" : "打开文件";
+                menu.add(PopupMenuUtils.createMenuItem(openText, AppIcons.FILE, evt -> FileUtils.openFileOrDirectory(this, target)));
+                String revealText = MacWindowUtils.isMac() ? "在访达中显示" : "在资源管理器中显示";
+                menu.add(PopupMenuUtils.createMenuItem(revealText, AppIcons.FOLDER, evt -> FileUtils.revealInFileManager(this, target)));
+                menu.addSeparator();
+                menu.add(PopupMenuUtils.createMenuItem("复制本地路径", AppIcons.CASE, evt -> {
+                    StringSelection sel = new StringSelection(target.getAbsolutePath());
+                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+                    ToastUtils.showToast(this, "已复制路径到剪贴板");
+                }));
+                menu.show(contentTable, e.getX(), e.getY());
+            }
         }
     }
 }

@@ -160,21 +160,36 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             contentPanel.add(noSessionLabel, BorderLayout.CENTER);
         } else {
             TerminalTab tab = terminalAreaController.getModel().getTab(tabId);
-            if (tab != null && tab.getTerminalPanel() != null && tab.getTerminalPanel().getSshService() != null
-                    && tab.getTerminalPanel().getSshService().isConnected()) {
+            com.jgl.bovinishell.ssh.SshService sshService = tab != null ? tab.getSshService() : null;
+            if (tab != null && sshService != null && sshService.isConnected()) {
                 String name = tab.getConfig() != null && tab.getConfig().getName() != null && !tab.getConfig().getName().isEmpty()
                         ? tab.getConfig().getName() : (tab.getConfig() != null ? tab.getConfig().getHost() : "");
                 titleLabel.setText(name.isEmpty() ? baseTitle : baseTitle + " - [" + name + "]");
                 titleLabel.setToolTipText(name.isEmpty() ? baseTitle : baseTitle + " - " + name);
 
                 SftpBrowserWidget existing = widgetCache.get(tabId);
-                if (existing != null && existing.getSshService() != tab.getTerminalPanel().getSshService()) {
+                if (existing != null && existing.getSshService() != sshService) {
                     widgetCache.remove(tabId);
+                    existing = null;
                 }
 
-                SftpBrowserWidget widget = widgetCache.computeIfAbsent(tabId, id -> new SftpBrowserWidget(tab.getTerminalPanel().getSshService()));
-                currentWidget = widget;
-                contentPanel.add(widget, BorderLayout.CENTER);
+                // If file tab, attempt to reuse widget matching same sshService
+                if (existing == null) {
+                    for (SftpBrowserWidget w : widgetCache.values()) {
+                        if (w.getSshService() == sshService) {
+                            existing = w;
+                            break;
+                        }
+                    }
+                }
+
+                if (existing == null) {
+                    existing = new SftpBrowserWidget(sshService, tab.getConfig());
+                }
+                widgetCache.put(tabId, existing);
+                existing.setSessionConfig(tab.getConfig());
+                currentWidget = existing;
+                contentPanel.add(existing, BorderLayout.CENTER);
             } else {
                 titleLabel.setText(baseTitle);
                 titleLabel.setToolTipText(baseTitle);

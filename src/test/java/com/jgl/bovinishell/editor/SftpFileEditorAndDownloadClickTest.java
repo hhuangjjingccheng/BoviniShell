@@ -1,0 +1,385 @@
+package com.jgl.bovinishell.editor;
+
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
+import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.model.TerminalModel;
+import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.ui.TerminalAreaController;
+import com.jgl.bovinishell.ui.TerminalSessionManager;
+import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
+import com.jgl.bovinishell.ui.transfer.TransferTaskRowPanel;
+import com.jgl.bovinishell.utils.FileUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class SftpFileEditorAndDownloadClickTest {
+
+    @BeforeAll
+    static void initLaf() {
+        try {
+            FlatMacDarkLaf.setup();
+            ThemeUtils.initLookAndFeel();
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Test
+    @DisplayName("验证 isConfigFile 能够准确识别各类常用配置文件和脚本文件")
+    void testIsConfigFile() {
+        // 典型配置文件
+        assertTrue(SftpBrowserWidget.isConfigFile("redis.conf"), "redis.conf 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("nginx.conf"), "nginx.conf 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("my.cnf"), "my.cnf 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("application.properties"), ".properties 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("config.yaml"), ".yaml 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("settings.yml"), ".yml 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("package.json"), ".json 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("pom.xml"), ".xml 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("config.toml"), ".toml 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("app.ini"), ".ini 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile(".env"), ".env 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("deploy.sh"), ".sh 应被识别为脚本文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("schema.sql"), ".sql 应被识别为脚本文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("Dockerfile"), "Dockerfile 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("Makefile"), "Makefile 应被识别为配置文件");
+        assertTrue(SftpBrowserWidget.isConfigFile("hosts"), "hosts 应被识别为配置文件");
+
+        // 二进制/多媒体文件不属于配置文件
+        assertFalse(SftpBrowserWidget.isConfigFile("photo.png"), "png 不应被识别为配置文件");
+        assertFalse(SftpBrowserWidget.isConfigFile("archive.tar.gz"), "tar.gz 不应被识别为配置文件");
+        assertFalse(SftpBrowserWidget.isConfigFile("app.zip"), "zip 不应被识别为配置文件");
+        assertFalse(SftpBrowserWidget.isConfigFile("binary.bin"), "bin 不应被识别为配置文件");
+        assertFalse(SftpBrowserWidget.isConfigFile(null), "null 应返回 false");
+        assertFalse(SftpBrowserWidget.isConfigFile(""), "空文件名应返回 false");
+    }
+
+    @Test
+    @DisplayName("验证双击打开SFTP远程文件时，在当前会话右侧插入同级文件编辑标签")
+    void testPeerFileTabCreationNextToActiveSession() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        TerminalModel model = new TerminalModel();
+        JTabbedPane tabbedPane = new JTabbedPane();
+        TerminalSessionManager sessionManager = new TerminalSessionManager(model, tabbedPane, null);
+
+        SessionConfig config = new SessionConfig();
+        config.setHost("192.168.20.230");
+        config.setName("192.168.20.230");
+
+        // 创建第一个终端标签 192.168.20.230
+        TerminalTab sshTab = new TerminalTab("192.168.20.230", config);
+        sessionManager.insertTabToUI("default", sshTab, 0);
+
+        assertEquals(1, tabbedPane.getTabCount());
+        assertEquals("192.168.20.230", tabbedPane.getTitleAt(0));
+
+        // 模拟 SFTP 双击 redis.conf 派发 OpenRemoteFileEvent
+        OpenRemoteFileEvent event = new OpenRemoteFileEvent(
+                null,
+                config,
+                "/etc/redis/redis.conf",
+                "redis.conf",
+                4096
+        );
+
+        sessionManager.onOpenRemoteFile(event);
+
+        // 等待 EDT 执行
+        SwingUtilities.invokeAndWait(() -> {});
+
+        // 验证标签页增至 2 个
+        assertEquals(2, tabbedPane.getTabCount(), "应成功插入新标签页");
+
+        // 验证插入在 index 1（即当前 192.168.20.230 的右侧）
+        TerminalTab fileTab = model.getFolderTabsMap().get("default").get(1);
+        assertNotNull(fileTab, "新文件标签应位于当前标签右侧");
+        assertTrue(fileTab.isFileTab(), "标签页应标记为 isFileTab = true");
+        assertEquals("/etc/redis/redis.conf", fileTab.getRemoteFilePath());
+        assertEquals("192.168.20.230-redis.conf", fileTab.getTitle(), "标签标题应为 [服务器名称/IP]-[文件名]");
+        assertEquals("192.168.20.230-redis.conf", tabbedPane.getTitleAt(1));
+
+        // 验证当前选中的就是新插入的文件标签
+        assertEquals(1, tabbedPane.getSelectedIndex(), "新建标签页应自动处于激活选中状态");
+
+        // 再次打开同一个文件，验证直接复用激活而不是重复创建
+        sessionManager.onOpenRemoteFile(event);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertEquals(2, tabbedPane.getTabCount(), "再次打开相同文件不应产生重复标签");
+        assertEquals(1, tabbedPane.getSelectedIndex(), "已存在的文件标签应直接被选中激活");
+    }
+
+    @Test
+    @DisplayName("验证首次双击SFTP文件立即呈现编辑器面板，且旧终端面板立刻隐藏不出现遮挡")
+    void testFirstDoubleClickImmediatelyDisplaysFileEditorAndHidesTerminal() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalSessionManager sessionManager = controller.getSessionManager();
+        JTabbedPane tabbedPane = controller.getTerminalTabbedPane();
+
+        SessionConfig config = new SessionConfig();
+        config.setHost("192.168.20.230");
+        config.setName("192.168.20.230");
+
+        // 1. 创建第一个终端标签 192.168.20.230
+        JPanel mockTerminalPanel = new JPanel();
+        TerminalTab sshTab = new TerminalTab("192.168.20.230", config, mockTerminalPanel, false);
+        sessionManager.insertTabToUI("default", sshTab, 0);
+
+        assertEquals(1, tabbedPane.getTabCount());
+        assertTrue(mockTerminalPanel.isVisible(), "当前选中的终端面板必须可见");
+
+        // 2. 模拟首次双击远程文件打开编辑标签
+        OpenRemoteFileEvent event = new OpenRemoteFileEvent(
+                null,
+                config,
+                "/etc/redis/redis.conf",
+                "redis.conf",
+                4096
+        );
+        sessionManager.onOpenRemoteFile(event);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        assertEquals(2, tabbedPane.getTabCount(), "标签总数应为 2");
+        assertEquals(1, tabbedPane.getSelectedIndex(), "文件标签必须立刻处于选中状态");
+
+        Component tab0Comp = tabbedPane.getComponentAt(0);
+        Component tab1Comp = tabbedPane.getComponentAt(1);
+
+        // 3. 验证首次双击打开后：原终端面板必须不可见，文件编辑器必须可见
+        assertFalse(tab0Comp.isVisible(), "首次双击后，前一个终端面板必须立即隐藏 (visible=false)");
+        assertTrue(tab1Comp.isVisible(), "首次双击后，文件编辑器面板必须立即显示 (visible=true)");
+
+        // 4. 模拟 tabs count 变更回调 applyCurrentLayout 后的状态
+        controller.onTabsCountChanged();
+        SwingUtilities.invokeAndWait(() -> {});
+
+        assertFalse(tab0Comp.isVisible(), "applyCurrentLayout 后非当前选中的终端面板依然保持隐藏");
+        assertTrue(tab1Comp.isVisible(), "applyCurrentLayout 后当前选中的编辑器面板依然保持可见");
+
+        // 5. 切换回终端标签，验证终端可见，编辑器隐藏
+        tabbedPane.setSelectedIndex(0);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(tab0Comp.isVisible(), "切换回终端标签后，终端面板必须可见");
+        assertFalse(tab1Comp.isVisible(), "切换回终端标签后，编辑器面板必须隐藏");
+
+        // 6. 再次切回编辑器标签，验证编辑器可见，终端隐藏
+        tabbedPane.setSelectedIndex(1);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(tab0Comp.isVisible(), "切回编辑器标签后，终端面板必须隐藏");
+        assertTrue(tab1Comp.isVisible(), "切回编辑器标签后，编辑器面板必须可见");
+    }
+
+    @Test
+    @DisplayName("验证文件类型标签不污染终端编号 1, 2, 3...")
+    void testReindexTabsSkipsFileTabs() {
+        TerminalModel model = new TerminalModel();
+        TerminalSessionManager sessionManager = new TerminalSessionManager(model, new JTabbedPane(), null);
+
+        SessionConfig config = new SessionConfig();
+        config.setName("WebCluster");
+
+        TerminalTab tab1 = new TerminalTab("WebCluster", config);
+        TerminalTab fileTab = new TerminalTab("WebCluster-redis.conf", config, new JPanel(), true);
+        TerminalTab tab2 = new TerminalTab("WebCluster", config);
+
+        model.getFolderTabsMap().put("default", new java.util.ArrayList<>(List.of(tab1, fileTab, tab2)));
+
+        sessionManager.reindexTabs("default");
+
+        assertEquals(1, tab1.getSessionIndex(), "第一个终端会话序号应为 1");
+        assertEquals(0, fileTab.getSessionIndex(), "文件标签序号应为 0（不占用会话编号）");
+        assertEquals(2, tab2.getSessionIndex(), "第二个终端会话序号应连续为 2");
+    }
+
+    @Test
+    @DisplayName("验证 TransferTaskRowPanel 点击支持打开本地文件及文件夹")
+    void testTransferTaskRowPanelClickOpensLocal() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        // 创建临时测试文件
+        File tempFile = File.createTempFile("test-download-", ".conf");
+        tempFile.deleteOnExit();
+        Files.writeString(tempFile.toPath(), "port 6379\n");
+
+        TransferTask task = new TransferTask(
+                tempFile.getName(),
+                TransferTask.Type.DOWNLOAD,
+                tempFile.getAbsolutePath(),
+                "/remote/" + tempFile.getName(),
+                100,
+                false
+        );
+        task.setStatus(TransferTask.Status.COMPLETED);
+
+        TransferTaskRowPanel rowPanel = new TransferTaskRowPanel(task);
+
+        // 验证光标为手型光标
+        assertEquals(Cursor.HAND_CURSOR, rowPanel.getCursor().getType(), "下载记录行应为手型光标");
+        assertTrue(rowPanel.getToolTipText().contains(tempFile.getAbsolutePath()), "提示文本中应包含本地路径");
+
+        // 测试双击或单击
+        boolean hasMouseListener = false;
+        for (MouseListener l : rowPanel.getMouseListeners()) {
+            hasMouseListener = true;
+            // 模拟左键单击
+            MouseEvent clickEvent = new MouseEvent(
+                    rowPanel,
+                    MouseEvent.MOUSE_CLICKED,
+                    System.currentTimeMillis(),
+                    0,
+                    10, 10,
+                    1,
+                    false,
+                    MouseEvent.BUTTON1
+            );
+            l.mouseClicked(clickEvent);
+            break;
+        }
+        assertTrue(hasMouseListener, "TransferTaskRowPanel 应安装 MouseListener 处理点击");
+
+        // 验证文件夹任务
+        File tempDir = Files.createTempDirectory("test-download-dir").toFile();
+        tempDir.deleteOnExit();
+
+        TransferTask dirTask = new TransferTask(
+                tempDir.getName(),
+                TransferTask.Type.DOWNLOAD,
+                tempDir.getAbsolutePath(),
+                "/remote/" + tempDir.getName(),
+                1024,
+                true
+        );
+        dirTask.setStatus(TransferTask.Status.COMPLETED);
+
+        TransferTaskRowPanel dirRowPanel = new TransferTaskRowPanel(dirTask);
+        assertEquals(Cursor.HAND_CURSOR, dirRowPanel.getCursor().getType(), "下载目录记录行应为手型光标");
+        assertTrue(dirRowPanel.getToolTipText().contains(tempDir.getAbsolutePath()));
+    }
+
+    @Test
+    @DisplayName("验证 FileUtils.openFileOrDirectory 安全处理不存在的文件")
+    void testFileUtilsSafeHandling() {
+        // 不存在的文件不应崩溃
+        File notExist = new File("/path/to/non_existent_bovini_file.txt");
+        assertDoesNotThrow(() -> FileUtils.openFileOrDirectory(null, notExist));
+        assertDoesNotThrow(() -> FileUtils.revealInFileManager(null, notExist));
+        assertDoesNotThrow(() -> FileUtils.openFileOrDirectory(null, null));
+    }
+
+    @Test
+    @DisplayName("验证文件编辑标签下方不显示命令输入底栏，切换回终端标签时恢复显示")
+    void testBottomBarHiddenForFileTabAndVisibleForTerminalTab() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalSessionManager sessionManager = controller.getSessionManager();
+        JTabbedPane tabbedPane = controller.getTerminalTabbedPane();
+
+        SessionConfig config = new SessionConfig();
+        config.setHost("192.168.20.230");
+        config.setName("192.168.20.230");
+
+        // 1. 创建第一个终端标签
+        JPanel mockTerminalPanel = new JPanel();
+        TerminalTab sshTab = new TerminalTab("192.168.20.230", config, mockTerminalPanel, false);
+        sessionManager.insertTabToUI("default", sshTab, 0);
+
+        // 验证初始状态终端标签选中，底栏可见
+        assertTrue(controller.getTerminalBottomBar().isVisible(), "终端标签处于激活状态时，底部命令输入栏必须可见");
+
+        // 2. 双击打开远程配置文件
+        OpenRemoteFileEvent event = new OpenRemoteFileEvent(
+                null,
+                config,
+                "/etc/redis/redis.conf",
+                "redis.conf",
+                4096
+        );
+        sessionManager.onOpenRemoteFile(event);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        // 验证文件标签处于激活状态时，底栏必须被隐藏
+        assertEquals(1, tabbedPane.getSelectedIndex(), "文件编辑标签应被选中");
+        assertFalse(controller.getTerminalBottomBar().isVisible(), "文件编辑标签处于激活状态时，底部命令输入栏必须隐藏");
+
+        // 3. 切换回终端标签，底栏应恢复可见
+        tabbedPane.setSelectedIndex(0);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(controller.getTerminalBottomBar().isVisible(), "切换回终端标签后，底部命令输入栏必须恢复显示");
+
+        // 4. 切回文件编辑标签，底栏应再次隐藏
+        tabbedPane.setSelectedIndex(1);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(controller.getTerminalBottomBar().isVisible(), "再次切回文件编辑标签后，底部命令输入栏必须保持隐藏");
+    }
+
+    @Test
+    @DisplayName("验证 SftpFileEditorPanel 脏状态追踪、无修改直接关闭及 Command+S / Ctrl+S 快捷键注册")
+    void testSftpFileEditorDirtyTrackingAndShortcuts() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SessionConfig config = new SessionConfig();
+        config.setName("192.168.20.230");
+
+        SftpFileEditorPanel editor = new SftpFileEditorPanel(null, config, "/etc/redis/redis.conf", "redis.conf", 1024);
+
+        // 初始未修改，confirmClose 应直接返回 true 允许关闭，不弹窗
+        assertFalse(editor.isDirty(), "初始加载状态下 dirty 应为 false");
+        assertTrue(editor.confirmClose(), "未修改时 confirmClose() 应直接返回 true");
+
+        // 监听 dirty 状态变化
+        boolean[] dirtyChanged = new boolean[]{false};
+        editor.setOnDirtyStateChanged(d -> dirtyChanged[0] = d);
+
+        editor.setDirty(true);
+        assertTrue(editor.isDirty(), "setDirty(true) 后 isDirty 应为 true");
+        assertTrue(dirtyChanged[0], "修改状态监听器应被触发并接收到 true");
+
+        editor.setDirty(false);
+        assertFalse(editor.isDirty(), "setDirty(false) 后 isDirty 应恢复为 false");
+        assertFalse(dirtyChanged[0], "修改状态监听器应被触发并接收到 false");
+
+        // 验证快捷键绑定 (Command+S 以及 Ctrl+S)
+        JTextArea textArea = editor.getTextArea();
+        assertNotNull(textArea, "编辑器 JTextArea 必须不为空");
+
+        KeyStroke metaS = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.META_DOWN_MASK);
+        KeyStroke ctrlS = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+
+        // 验证 textArea 焦点快捷键
+        assertEquals("saveAction", textArea.getInputMap(JComponent.WHEN_FOCUSED).get(metaS), "textArea 必须绑定 Command+S 保存动作");
+        assertEquals("saveAction", textArea.getInputMap(JComponent.WHEN_FOCUSED).get(ctrlS), "textArea 必须绑定 Ctrl+S 保存动作");
+
+        // 验证 panel 全局窗口快捷键
+        assertEquals("saveAction", editor.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(metaS), "祖先组件必须绑定 Command+S");
+        assertEquals("saveAction", editor.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(metaS), "焦点窗口必须绑定 Command+S");
+        assertNotNull(editor.getActionMap().get("saveAction"), "必须存在已注册的 saveAction");
+    }
+}
