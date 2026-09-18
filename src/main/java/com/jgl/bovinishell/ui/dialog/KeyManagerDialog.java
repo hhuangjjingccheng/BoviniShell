@@ -55,7 +55,7 @@ public class KeyManagerDialog extends JDialog {
     private static final String PLACEHOLDER_NO_SELECTION = "Please select a key from the list to view its public key...";
     private static final String PLACEHOLDER_EMPTY_LIST = "No keys imported. Click 'Import Private Key' or 'Generate New Key' below.";
 
-    private JPanel titleBarPanel;
+    private DialogTitleBarPanel titleBarPanel;
     private JLabel titleIconLabel;
     private JLabel titleLabel;
     private JLabel countBadgeLabel;
@@ -110,42 +110,17 @@ public class KeyManagerDialog extends JDialog {
         Color cardBg = ThemeUtils.getCardBackgroundColor();
         getContentPane().setBackground(cardBg);
 
-        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
-        if (MacWindowUtils.isMac()) {
-            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
-            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
-            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
-        }
+        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，红绿灯 34px 严格垂直居中
+        MacWindowUtils.applyDialogTrafficLights(this, DialogTitleBarPanel.DEFAULT_HEIGHT);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
-        // 顶部标题栏区域（与主体黑色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐，右上角集成搜索框）
-        titleBarPanel = new JPanel(new BorderLayout());
-        titleBarPanel.setOpaque(false);
-        titleBarPanel.setPreferredSize(new Dimension(-1, MacWindowUtils.isMac() ? 34 : 34));
-        int leftPad = MacWindowUtils.isMac() ? 86 : 20;
-        int topPad = MacWindowUtils.isMac() ? 4 : 8;
-        int bottomPad = MacWindowUtils.isMac() ? 4 : 0;
-        titleBarPanel.setBorder(new EmptyBorder(topPad, leftPad, bottomPad, 20));
-
-        JPanel titleBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        titleBox.setOpaque(false);
-        if (MacWindowUtils.isMac()) {
-            titleBox.setBorder(new EmptyBorder(2, 0, 0, 0));
-        }
-
-        titleIconLabel = new JLabel(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
-        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
-        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 13.5f));
-
-        countBadgeLabel = new JLabel("(0)");
-        countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-
-        titleBox.add(titleIconLabel);
-        titleBox.add(titleLabel);
-        titleBox.add(countBadgeLabel);
-        titleBarPanel.add(titleBox, BorderLayout.WEST);
+        // 顶部标题栏区域（采用统一 DialogTitleBarPanel 规范，消除不对称 padding）
+        titleBarPanel = new DialogTitleBarPanel(this, I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE), AppIcons.KEY.get(AppIcons.SIZE_SMALL));
+        titleLabel = titleBarPanel.getTitleLabel();
+        titleIconLabel = titleBarPanel.getTitleIconLabel();
+        countBadgeLabel = titleBarPanel.getBadgeLabel();
+        countBadgeLabel.setText("(0)");
+        countBadgeLabel.setVisible(true);
 
         searchField = new JTextField(16);
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.KEYMANAGER_SEARCH));
@@ -154,28 +129,7 @@ public class KeyManagerDialog extends JDialog {
         searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         searchField.setPreferredSize(new Dimension(185, 26));
 
-        JPanel searchBox = new JPanel(new BorderLayout());
-        searchBox.setOpaque(false);
-        searchBox.add(searchField, BorderLayout.CENTER);
-        titleBarPanel.add(searchBox, BorderLayout.EAST);
-
-        // 支持通过顶部标题区域拖拽移动对话框
-        Point[] dragPoint = new Point[1];
-        titleBarPanel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                dragPoint[0] = e.getPoint();
-            }
-        });
-        titleBarPanel.addMouseMotionListener(new MouseMotionAdapter() {
-            @Override
-            public void mouseDragged(MouseEvent e) {
-                if (dragPoint[0] != null) {
-                    Point loc = getLocation();
-                    setLocation(loc.x + e.getX() - dragPoint[0].x, loc.y + e.getY() - dragPoint[0].y);
-                }
-            }
-        });
+        titleBarPanel.setTrailingComponent(searchField);
         getContentPane().add(titleBarPanel, BorderLayout.NORTH);
 
         JPanel mainPanel = new JPanel(new BorderLayout(0, 10));

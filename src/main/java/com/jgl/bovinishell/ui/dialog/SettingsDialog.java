@@ -282,50 +282,13 @@ public class SettingsDialog extends JDialog {
         Color cardBg = ThemeUtils.getCardBackgroundColor();
         getContentPane().setBackground(cardBg);
 
-        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，其他平台统一深色背景
-        if (MacWindowUtils.isMac()) {
-            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
-            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
-            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
-        }
+        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，红绿灯 34px 严格垂直居中
+        MacWindowUtils.applyDialogTrafficLights(this, DialogTitleBarPanel.DEFAULT_HEIGHT);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
-        // 顶部标题栏区域（与主体深色 100% 融合保持一致，标题左对齐并与红绿灯垂直居中对齐，底部添加与底栏一致的水平分割灰线）
-        titleBarPanel = new JPanel(new BorderLayout());
-        titleBarPanel.setOpaque(false);
-        titleBarPanel.setPreferredSize(new Dimension(-1, MacWindowUtils.isMac() ? 34 : 34));
-        int leftPad = MacWindowUtils.isMac() ? 86 : 20;
-        int topPad = MacWindowUtils.isMac() ? 4 : 8;
-        int bottomPad = MacWindowUtils.isMac() ? 3 : 0;
-        titleBarPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
-                new EmptyBorder(topPad, leftPad, bottomPad, 20)
-        ));
-
-        titleLabel = new JLabel(getTitle());
-        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 13.5f));
-        titleLabel.setForeground(UIManager.getColor("Label.foreground"));
-        titleLabel.setHorizontalAlignment(SwingConstants.LEFT);
-        titleBarPanel.add(titleLabel, BorderLayout.WEST);
-
-        // 支持通过顶部标题区域拖拽移动对话框
-        Point[] dragPoint = new Point[1];
-        titleBarPanel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                dragPoint[0] = e.getPoint();
-            }
-        });
-        titleBarPanel.addMouseMotionListener(new MouseMotionAdapter() {
-            @Override
-            public void mouseDragged(MouseEvent e) {
-                if (dragPoint[0] != null) {
-                    Point loc = getLocation();
-                    setLocation(loc.x + e.getX() - dragPoint[0].x, loc.y + e.getY() - dragPoint[0].y);
-                }
-            }
-        });
+        // 顶部标题栏区域（采用统一 DialogTitleBarPanel 规范，消除不对称 padding）
+        titleBarPanel = new DialogTitleBarPanel(this, getTitle());
+        titleLabel = ((DialogTitleBarPanel) titleBarPanel).getTitleLabel();
         getContentPane().add(titleBarPanel, BorderLayout.NORTH);
 
         // 1. 左侧侧边栏面板 (搜索框 + 分类导航树，改为主体深色保持 100% 视觉统合)

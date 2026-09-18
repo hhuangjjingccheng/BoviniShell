@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui.transfer;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.ui.dialog.DialogTitleBarPanel;
 import com.jgl.bovinishell.utils.FileUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -66,42 +67,31 @@ public class FolderTransferDetailDialog extends JDialog {
         Color cardBg = ThemeUtils.getCardBackgroundColor();
         getContentPane().setBackground(cardBg);
 
-        if (MacWindowUtils.isMac()) {
-            getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
-            getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
-            getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
-        }
+        // 统一顶层窗口样式：macOS 原生全窗口内容与透明标题栏集成，红绿灯 34px 严格垂直居中
+        MacWindowUtils.applyDialogTrafficLights(this, DialogTitleBarPanel.DEFAULT_HEIGHT);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
 
-        // 1. 顶部 Header 区域
+        JPanel northWrapper = new JPanel(new BorderLayout());
+        northWrapper.setOpaque(false);
+
+        // 顶部统一标题栏 (DialogTitleBarPanel)
+        DialogTitleBarPanel titleBarPanel = new DialogTitleBarPanel(this, task.getFileName(),
+                AppIcons.FOLDER.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+        summaryCountLabel = titleBarPanel.getBadgeLabel();
+        summaryCountLabel.setText("加载中...");
+        summaryCountLabel.setVisible(true);
+        northWrapper.add(titleBarPanel, BorderLayout.NORTH);
+
+        // 次级信息与搜索过滤栏 (移除了原 32px 避让 padding)
         JPanel topPanel = new JPanel(new BorderLayout(8, 6));
         topPanel.setOpaque(false);
-        int topPad = MacWindowUtils.isMac() ? 32 : 12;
-        topPanel.setBorder(new EmptyBorder(topPad, 16, 10, 16));
-
-        JPanel headerInfoBox = new JPanel(new BorderLayout(6, 4));
-        headerInfoBox.setOpaque(false);
-
-        JLabel titleLabel = new JLabel(task.getFileName());
-        titleLabel.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM, ThemeUtils.getInfoColor()));
-        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 14f));
-        titleLabel.setForeground(UIManager.getColor("Label.foreground"));
-
-        summaryCountLabel = new JLabel("加载中...");
-        summaryCountLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        summaryCountLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-
-        headerInfoBox.add(titleLabel, BorderLayout.WEST);
-        headerInfoBox.add(summaryCountLabel, BorderLayout.EAST);
+        topPanel.setBorder(new EmptyBorder(8, 16, 10, 16));
 
         JLabel pathHintLabel = new JLabel((task.getType() == TransferTask.Type.UPLOAD ? "本地源路径: " : "保存路径: ")
                 + task.getLocalPath() + "  →  远程目标: " + task.getRemotePath());
         pathHintLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         pathHintLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        headerInfoBox.add(pathHintLabel, BorderLayout.SOUTH);
-
-        topPanel.add(headerInfoBox, BorderLayout.NORTH);
+        topPanel.add(pathHintLabel, BorderLayout.NORTH);
 
         // 搜索过滤栏
         JPanel searchBar = new JPanel(new BorderLayout());
@@ -121,7 +111,8 @@ public class FolderTransferDetailDialog extends JDialog {
         searchBar.add(searchField, BorderLayout.CENTER);
         topPanel.add(searchBar, BorderLayout.SOUTH);
 
-        getContentPane().add(topPanel, BorderLayout.NORTH);
+        northWrapper.add(topPanel, BorderLayout.CENTER);
+        getContentPane().add(northWrapper, BorderLayout.NORTH);
 
         // 2. 中间表格
         String[] columnNames = {"文件/目录名称", "相对路径", "类型", "大小", "状态"};

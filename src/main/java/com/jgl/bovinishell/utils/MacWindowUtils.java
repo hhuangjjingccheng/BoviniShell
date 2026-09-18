@@ -12,9 +12,13 @@ import com.sun.jna.Structure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
+import java.awt.Dialog;
+import java.awt.Frame;
 import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.Window;
@@ -75,6 +79,9 @@ public final class MacWindowUtils {
     private static volatile boolean fsObserverInstalled = false;
     private static Pointer originalLayoutImp = null;
     private static LayoutCallback swizzledLayoutCallback = null;
+
+    private static final java.util.Map<Pointer, Double> windowTargetYMap = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Window, Double> javaWindowTargetYMap = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static volatile Pointer cachedMainWindowPtr = null;
     private static volatile Pointer cachedVisualEffectView = null;
@@ -409,6 +416,81 @@ public final class MacWindowUtils {
         if (window.isShowing()) {
             SwingUtilities.invokeLater(() -> triggerInitialAdjustment(window));
         }
+    }
+
+    /**
+     * 为 macOS 对话框统一配置沉浸式全窗口内容、透明标题栏，并实现红绿灯在指定标题栏高度内数学级垂直居中。
+     *
+     * @param dialog         目标 Swing 对话框
+     * @param titleBarHeight 标题栏高度（标准为 34px）
+     */
+    public static void applyDialogTrafficLights(JDialog dialog, int titleBarHeight) {
+        if (!IS_MAC || dialog == null) {
+            return;
+        }
+
+        // 1. 设置 macOS 窗口沉浸属性
+        JRootPane rootPane = dialog.getRootPane();
+        if (rootPane != null) {
+            rootPane.putClientProperty("apple.awt.fullWindowContent", true);
+            rootPane.putClientProperty("apple.awt.transparentTitleBar", true);
+            rootPane.putClientProperty("apple.awt.windowTitleVisible", false);
+            rootPane.putClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
+        }
+
+        if (!nativeInitialized) {
+            return;
+        }
+
+        // 计算目标 Y 坐标：标准红绿灯物理直径为 14px，居中目标 Y = (titleBarHeight - 14.0) / 2.0
+        double targetY = Math.max(0.0, (titleBarHeight - 14.0) / 2.0);
+        javaWindowTargetYMap.put(dialog, targetY);
+
+        // 确保 NSTitlebarView layout 拦截器已安装
+        installTitlebarLayoutSwizzle();
+
+        dialog.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && dialog.isShowing()) {
+                SwingUtilities.invokeLater(() -> triggerDialogAdjustment(dialog, targetY));
+            }
+        });
+
+        dialog.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (mainQueue != null && dialog.isShowing()) {
+                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
+                        Pointer winPtr = findNSWindowPointer(dialog);
+                        if (winPtr != null) {
+                            windowTargetYMap.put(winPtr, targetY);
+                            adjustWindowButtonsDirectly(winPtr);
+                        }
+                    });
+                }
+            }
+        });
+
+        if (dialog.isShowing()) {
+            SwingUtilities.invokeLater(() -> triggerDialogAdjustment(dialog, targetY));
+        }
+    }
+
+    private static void triggerDialogAdjustment(JDialog dialog, double targetY) {
+        if (mainQueue == null) {
+            return;
+        }
+        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+            try {
+                Pointer winPtr = findNSWindowPointer(dialog);
+                if (winPtr != null) {
+                    windowTargetYMap.put(winPtr, targetY);
+                    syncWindowAppearance(winPtr);
+                    adjustWindowButtonsDirectly(winPtr);
+                }
+            } catch (Throwable t) {
+                log.debug("对话框红绿灯初始化微调跳过: {}", t.getMessage());
+            }
+        });
     }
 
     /**
@@ -1206,30 +1288,67 @@ public final class MacWindowUtils {
             Pointer minBtn = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowPtr, sel_standardWindowButton, (long) BUTTON_MINIATURIZE_INDEX});
             Pointer zoomBtn = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowPtr, sel_standardWindowButton, (long) BUTTON_ZOOM_INDEX});
 
-            if (closeBtn == null || minBtn == null || zoomBtn == null) {
+            if (closeBtn == null && minBtn == null && zoomBtn == null) {
                 return;
             }
 
-            // 1. 解除单体约束
-            objc_msgSend.invoke(void.class, new Object[]{closeBtn, sel_setTranslates, (byte) 1});
-            objc_msgSend.invoke(void.class, new Object[]{minBtn, sel_setTranslates, (byte) 1});
-            objc_msgSend.invoke(void.class, new Object[]{zoomBtn, sel_setTranslates, (byte) 1});
-
-            // 2. 检查本地坐标系朝向
+            // 1. 检查本地坐标系朝向
             Pointer sel_isFlipped = getSelector("isFlipped");
             Number flippedNum = (Number) objc_msgSend.invoke(byte.class, new Object[]{titlebarView, sel_isFlipped});
             boolean isFlipped = flippedNum != null && flippedNum.byteValue() != 0;
 
-            // 3. 在 28px 标题栏空间内微调 Y 坐标（精准保持 Image 1 原生居中对齐）
-            double targetY = isFlipped
-                    ? (DEFAULT_TITLEBAR_BASE_Y + currentOffsetY)
-                    : (DEFAULT_TITLEBAR_BASE_Y - currentOffsetY);
+            Pointer sel_frame = getSelector("frame");
+            NSRectStruct tbFrame = MacAppKitBridge.INSTANCE.objc_msgSend(titlebarView, sel_frame);
+            double tbHeight = (tbFrame != null && tbFrame.height > 0) ? tbFrame.height : 32.0;
 
-            // 4. 精确设定三颗按钮的物理像素原点
+            // 2. 动态计算 Y 坐标：区分主窗口与对话框窗口
+            double targetY;
+            if (cachedMainWindowPtr != null && windowPtr.equals(cachedMainWindowPtr)) {
+                // 主窗口保持基于 42px 顶栏的微调坐标
+                targetY = isFlipped
+                        ? (DEFAULT_TITLEBAR_BASE_Y + currentOffsetY)
+                        : (DEFAULT_TITLEBAR_BASE_Y - currentOffsetY);
+            } else {
+                // 对话框窗口：目标是将红绿灯垂直居中于 34px (或指定的 titleBarHeight) 的自定义标题栏区域内
+                // 标准红绿灯高度为 14px，其理论目标上边距 targetTopMargin = (titleBarHeight - 14.0) / 2.0 (34px 时为 10.0px)
+                Double registeredTopMargin = windowTargetYMap.get(windowPtr);
+                double targetTopMargin = (registeredTopMargin != null) ? registeredTopMargin : 10.0;
+                // AppKit 坐标系统转换并加入 1.0pt 视觉中线光学修正：
+                // 1. macOS 原生按钮 Frame 为 14x14pt，但内部色彩圆形直径为 12x12pt (带 1pt 上下留白)；
+                // 2. 标题文字（如中文字符“设置”）基于字体基线排版，视觉重心较理论 Frame 略高约 1.0pt；
+                // 3. 标题栏底边含有 1px 分割线，使得实际标题栏内容区高度为 33px。
+                // 向上平移 1.0pt 使红绿灯色彩圆形中线与文字视觉中线达到绝对齐平。
+                double opticalOffset = 1.0;
+                targetY = isFlipped
+                        ? Math.max(0.0, targetTopMargin - opticalOffset)
+                        : Math.max(0.0, tbHeight - targetTopMargin - 14.0 + opticalOffset);
+            }
+
+            // 3. 精确设定按钮物理像素原点（单个按钮独立安全设定，防止对话框缺失部分按钮导致全部失效）
             Pointer sel_setFrameOrigin = getSelector("setFrameOrigin:");
-            callSetFrameOrigin(closeBtn, sel_setFrameOrigin, DEFAULT_FIRST_BUTTON_X, targetY);
-            callSetFrameOrigin(minBtn, sel_setFrameOrigin, DEFAULT_FIRST_BUTTON_X + DEFAULT_BUTTON_SPACING, targetY);
-            callSetFrameOrigin(zoomBtn, sel_setFrameOrigin, DEFAULT_FIRST_BUTTON_X + (DEFAULT_BUTTON_SPACING * 2), targetY);
+            if (closeBtn != null) {
+                objc_msgSend.invoke(void.class, new Object[]{closeBtn, sel_setTranslates, (byte) 1});
+                callSetFrameOrigin(closeBtn, sel_setFrameOrigin, DEFAULT_FIRST_BUTTON_X, targetY);
+            }
+            if (minBtn != null) {
+                objc_msgSend.invoke(void.class, new Object[]{minBtn, sel_setTranslates, (byte) 1});
+                callSetFrameOrigin(minBtn, sel_setFrameOrigin, DEFAULT_FIRST_BUTTON_X + DEFAULT_BUTTON_SPACING, targetY);
+            }
+            if (zoomBtn != null) {
+                objc_msgSend.invoke(void.class, new Object[]{zoomBtn, sel_setTranslates, (byte) 1});
+                callSetFrameOrigin(zoomBtn, sel_setFrameOrigin, DEFAULT_FIRST_BUTTON_X + (DEFAULT_BUTTON_SPACING * 2), targetY);
+            }
+
+            if (log.isDebugEnabled() && closeBtn != null) {
+                NSRectStruct finalBtnFrame = MacAppKitBridge.INSTANCE.objc_msgSend(closeBtn, sel_frame);
+                log.debug("微调红绿灯完成: windowPtr={}, isMain={}, tbHeight={}, targetY={}, closeBtnFrame=[{}, {}, {}, {}]",
+                        windowPtr, (cachedMainWindowPtr != null && windowPtr.equals(cachedMainWindowPtr)),
+                        tbHeight, targetY,
+                        (finalBtnFrame != null ? finalBtnFrame.x : -1),
+                        (finalBtnFrame != null ? finalBtnFrame.y : -1),
+                        (finalBtnFrame != null ? finalBtnFrame.width : -1),
+                        (finalBtnFrame != null ? finalBtnFrame.height : -1));
+            }
 
         } catch (Throwable ignored) {
         }
@@ -1324,6 +1443,17 @@ public final class MacWindowUtils {
             Pointer sel_isVisible = getSelector("isVisible");
             Pointer sel_className = getSelector("className");
             Pointer sel_UTF8String = getSelector("UTF8String");
+            Pointer sel_title = getSelector("title");
+
+            String expectedTitle = null;
+            if (window instanceof Frame) {
+                expectedTitle = ((Frame) window).getTitle();
+            } else if (window instanceof Dialog) {
+                expectedTitle = ((Dialog) window).getTitle();
+            }
+
+            Pointer firstVisible = null;
+            Pointer nonMainCandidate = null;
 
             for (long i = 0; i < count; i++) {
                 Pointer win = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowsArray, sel_objectAtIndex, i});
@@ -1338,11 +1468,36 @@ public final class MacWindowUtils {
                     }
 
                     boolean visible = ((Number) objc_msgSend.invoke(byte.class, new Object[]{win, sel_isVisible})).byteValue() != 0;
-                    if (visible || count == 1) {
-                        return win;
+                    if (!visible && count > 1) {
+                        continue;
+                    }
+
+                    // 若设置了标题且匹配，则为最精确目标
+                    if (expectedTitle != null && !expectedTitle.isEmpty()) {
+                        Pointer titleObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{win, sel_title});
+                        if (titleObj != null) {
+                            Pointer titleUtf8 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{titleObj, sel_UTF8String});
+                            if (titleUtf8 != null && expectedTitle.equals(titleUtf8.getString(0))) {
+                                return win;
+                            }
+                        }
+                    }
+
+                    if (firstVisible == null) {
+                        firstVisible = win;
+                    }
+
+                    // 如果当前查找的是非主窗口（例如对话框），记录非主窗口指针备选
+                    if (cachedMainWindowPtr != null && !win.equals(cachedMainWindowPtr)) {
+                        nonMainCandidate = win;
                     }
                 }
             }
+
+            if (window != null && !window.equals(activeJavaWindow) && nonMainCandidate != null) {
+                return nonMainCandidate;
+            }
+            return firstVisible;
         } catch (Throwable t) {
             log.debug("查找 NSWindow 指针失败: {}", t.getMessage());
         }
