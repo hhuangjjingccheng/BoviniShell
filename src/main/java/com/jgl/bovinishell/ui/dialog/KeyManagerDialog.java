@@ -114,13 +114,10 @@ public class KeyManagerDialog extends JDialog {
         MacWindowUtils.applyDialogTrafficLights(this, DialogTitleBarPanel.DEFAULT_HEIGHT);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
 
-        // 顶部标题栏区域（采用统一 DialogTitleBarPanel 规范，消除不对称 padding）
+        // 顶部标题栏区域（采用统一 DialogTitleBarPanel 规范，保持顶栏纯净无多余角标）
         titleBarPanel = new DialogTitleBarPanel(this, I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE), AppIcons.KEY.get(AppIcons.SIZE_SMALL));
         titleLabel = titleBarPanel.getTitleLabel();
         titleIconLabel = titleBarPanel.getTitleIconLabel();
-        countBadgeLabel = titleBarPanel.getBadgeLabel();
-        countBadgeLabel.setText("(0)");
-        countBadgeLabel.setVisible(true);
 
         searchField = new JTextField(16);
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.KEYMANAGER_SEARCH));
@@ -264,8 +261,13 @@ public class KeyManagerDialog extends JDialog {
         leftActions.add(copyPubBtn);
         leftActions.add(removeBtn);
 
-        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
         rightActions.setOpaque(false);
+
+        countBadgeLabel = new JLabel();
+        countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        rightActions.add(countBadgeLabel);
 
         closeBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE));
         closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
@@ -389,7 +391,8 @@ public class KeyManagerDialog extends JDialog {
         for (KeyConfig k : list) {
             tableModel.addRow(new Object[]{k.getName(), k.getPath()});
         }
-        countBadgeLabel.setText("(" + keyList.size() + ")");
+        int total = (keyList != null) ? keyList.size() : list.size();
+        countBadgeLabel.setText(I18nUtils.getString(I18nKeys.KEYMANAGER_COUNT, total));
         if (!list.isEmpty()) {
             keyTable.setRowSelectionInterval(0, 0);
         } else {
