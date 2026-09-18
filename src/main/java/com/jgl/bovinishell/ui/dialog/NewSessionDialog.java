@@ -39,17 +39,28 @@ import java.util.List;
 public class NewSessionDialog extends JDialog {
     private DialogTitleBarPanel titleBarPanel;
     private JLabel titleLabel;
+    private DropdownSelectButton<String> protocolSelectBtn;
+    private JLabel lblProtocol;
     private JTextField nameField;
     private DropdownSelectButton<String> folderSelectBtn;
+    private JLabel lblHost;
     private JTextField hostField;
+    private JLabel lblPort;
     private JTextField portField;
+    private JLabel lblUser;
     private JTextField usernameField;
+    private JLabel lblAuth;
     private DropdownSelectButton<String> authTypeSelectBtn;
+    private JLabel lblCred;
     private JPasswordField passwordField;
     private JTextField keyFilePathField;
     private JButton browseBtn;
     private JPanel authCardPanel;
     private CardLayout authCardLayout;
+    private JLabel lblWorkingDir;
+    private JPanel workingDirPanel;
+    private JTextField workingDirField;
+    private JButton workingDirBrowseBtn;
     private JButton testBtn;
     private JButton cancelBtn;
     private JButton saveBtn;
@@ -78,7 +89,7 @@ public class NewSessionDialog extends JDialog {
      * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
      */
     private void initComponents() {
-        setSize(480, 410);
+        setSize(480, 440);
         setLocationRelativeTo(getOwner());
         getContentPane().setLayout(new BorderLayout());
 
@@ -98,11 +109,34 @@ public class NewSessionDialog extends JDialog {
         formPanel.setBorder(new EmptyBorder(18, 20, 2, 20));
         getContentPane().add(formPanel, BorderLayout.CENTER);
 
+        // 0. 连接协议
+        GridBagConstraints gbc_lblProtocol = new GridBagConstraints();
+        gbc_lblProtocol.insets = new Insets(4, 6, 4, 6);
+        gbc_lblProtocol.gridx = 0;
+        gbc_lblProtocol.gridy = 0;
+        gbc_lblProtocol.anchor = GridBagConstraints.WEST;
+        lblProtocol = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PROTOCOL));
+        formPanel.add(lblProtocol, gbc_lblProtocol);
+
+        GridBagConstraints gbc_protocolBox = new GridBagConstraints();
+        gbc_protocolBox.insets = new Insets(4, 6, 4, 6);
+        gbc_protocolBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_protocolBox.weightx = 1.0;
+        gbc_protocolBox.gridx = 1;
+        gbc_protocolBox.gridy = 0;
+        protocolSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_SSH),
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_LOCAL)
+        });
+        protocolSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        protocolSelectBtn.applyInputFieldStyle();
+        formPanel.add(protocolSelectBtn, gbc_protocolBox);
+
         // 1. 会话名称
         GridBagConstraints gbc_lblName = new GridBagConstraints();
         gbc_lblName.insets = new Insets(4, 6, 4, 6);
         gbc_lblName.gridx = 0;
-        gbc_lblName.gridy = 0;
+        gbc_lblName.gridy = 1;
         gbc_lblName.anchor = GridBagConstraints.WEST;
         formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_SESSION_NAME)), gbc_lblName);
 
@@ -111,7 +145,7 @@ public class NewSessionDialog extends JDialog {
         gbc_nameField.fill = GridBagConstraints.HORIZONTAL;
         gbc_nameField.weightx = 1.0;
         gbc_nameField.gridx = 1;
-        gbc_nameField.gridy = 0;
+        gbc_nameField.gridy = 1;
         nameField = new JTextField(15);
         formPanel.add(nameField, gbc_nameField);
 
@@ -119,7 +153,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblFolder = new GridBagConstraints();
         gbc_lblFolder.insets = new Insets(4, 6, 4, 6);
         gbc_lblFolder.gridx = 0;
-        gbc_lblFolder.gridy = 1;
+        gbc_lblFolder.gridy = 2;
         gbc_lblFolder.anchor = GridBagConstraints.WEST;
         formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_CATEGORY)), gbc_lblFolder);
 
@@ -128,79 +162,110 @@ public class NewSessionDialog extends JDialog {
         gbc_folderComboBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_folderComboBox.weightx = 1.0;
         gbc_folderComboBox.gridx = 1;
-        gbc_folderComboBox.gridy = 1;
+        gbc_folderComboBox.gridy = 2;
         folderSelectBtn = new DropdownSelectButton<>();
         folderSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         folderSelectBtn.applyInputFieldStyle();
         formPanel.add(folderSelectBtn, gbc_folderComboBox);
 
-        // 3. 主机地址
+        // 3. 初始工作目录 (本地终端)
+        GridBagConstraints gbc_lblWorkingDir = new GridBagConstraints();
+        gbc_lblWorkingDir.insets = new Insets(4, 6, 4, 6);
+        gbc_lblWorkingDir.gridx = 0;
+        gbc_lblWorkingDir.gridy = 3;
+        gbc_lblWorkingDir.anchor = GridBagConstraints.WEST;
+        lblWorkingDir = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_WORKING_DIR));
+        formPanel.add(lblWorkingDir, gbc_lblWorkingDir);
+
+        GridBagConstraints gbc_workingDirPanel = new GridBagConstraints();
+        gbc_workingDirPanel.insets = new Insets(4, 6, 4, 6);
+        gbc_workingDirPanel.fill = GridBagConstraints.HORIZONTAL;
+        gbc_workingDirPanel.weightx = 1.0;
+        gbc_workingDirPanel.gridx = 1;
+        gbc_workingDirPanel.gridy = 3;
+        workingDirPanel = new JPanel(new BorderLayout(4, 0));
+        workingDirPanel.setOpaque(false);
+        workingDirField = new JTextField(System.getProperty("user.home"));
+        workingDirBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_BROWSE));
+        workingDirBrowseBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+        workingDirBrowseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        workingDirBrowseBtn.setFocusable(false);
+        workingDirBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        workingDirPanel.add(workingDirField, BorderLayout.CENTER);
+        workingDirPanel.add(workingDirBrowseBtn, BorderLayout.EAST);
+        formPanel.add(workingDirPanel, gbc_workingDirPanel);
+
+        // 4. 主机地址
         GridBagConstraints gbc_lblHost = new GridBagConstraints();
         gbc_lblHost.insets = new Insets(4, 6, 4, 6);
         gbc_lblHost.gridx = 0;
-        gbc_lblHost.gridy = 2;
+        gbc_lblHost.gridy = 4;
         gbc_lblHost.anchor = GridBagConstraints.WEST;
-        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_HOST)), gbc_lblHost);
+        lblHost = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_HOST));
+        formPanel.add(lblHost, gbc_lblHost);
 
         GridBagConstraints gbc_hostField = new GridBagConstraints();
         gbc_hostField.insets = new Insets(4, 6, 4, 6);
         gbc_hostField.fill = GridBagConstraints.HORIZONTAL;
         gbc_hostField.weightx = 1.0;
         gbc_hostField.gridx = 1;
-        gbc_hostField.gridy = 2;
+        gbc_hostField.gridy = 4;
         hostField = new JTextField(15);
         formPanel.add(hostField, gbc_hostField);
 
-        // 4. 端口
+        // 5. 端口
         GridBagConstraints gbc_lblPort = new GridBagConstraints();
         gbc_lblPort.insets = new Insets(4, 6, 4, 6);
         gbc_lblPort.gridx = 0;
-        gbc_lblPort.gridy = 3;
+        gbc_lblPort.gridy = 5;
         gbc_lblPort.anchor = GridBagConstraints.WEST;
-        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PORT)), gbc_lblPort);
+        lblPort = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PORT));
+        formPanel.add(lblPort, gbc_lblPort);
 
         GridBagConstraints gbc_portField = new GridBagConstraints();
         gbc_portField.insets = new Insets(4, 6, 4, 6);
         gbc_portField.fill = GridBagConstraints.HORIZONTAL;
         gbc_portField.weightx = 1.0;
         gbc_portField.gridx = 1;
-        gbc_portField.gridy = 3;
+        gbc_portField.gridy = 5;
         AppConfig appConfig = AppConfigManager.loadConfig();
         int defPort = appConfig != null && appConfig.getDefaultPort() > 0 ? appConfig.getDefaultPort() : AppConstants.DEFAULT_SSH_PORT;
         portField = new JTextField(String.valueOf(defPort), 6);
         formPanel.add(portField, gbc_portField);
 
-        // 5. 用户名
+        // 6. 用户名
         GridBagConstraints gbc_lblUser = new GridBagConstraints();
         gbc_lblUser.insets = new Insets(4, 6, 4, 6);
         gbc_lblUser.gridx = 0;
-        gbc_lblUser.gridy = 4;
+        gbc_lblUser.gridy = 6;
         gbc_lblUser.anchor = GridBagConstraints.WEST;
-        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_USERNAME)), gbc_lblUser);
+        lblUser = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_USERNAME));
+        formPanel.add(lblUser, gbc_lblUser);
 
         GridBagConstraints gbc_usernameField = new GridBagConstraints();
         gbc_usernameField.insets = new Insets(4, 6, 4, 6);
         gbc_usernameField.fill = GridBagConstraints.HORIZONTAL;
         gbc_usernameField.weightx = 1.0;
         gbc_usernameField.gridx = 1;
-        gbc_usernameField.gridy = 4;
+        gbc_usernameField.gridy = 6;
         usernameField = new JTextField("root", 15);
         formPanel.add(usernameField, gbc_usernameField);
 
-        // 6. 认证方式
+        // 7. 认证方式
         GridBagConstraints gbc_lblAuth = new GridBagConstraints();
         gbc_lblAuth.insets = new Insets(4, 6, 4, 6);
         gbc_lblAuth.gridx = 0;
-        gbc_lblAuth.gridy = 5;
+        gbc_lblAuth.gridy = 7;
         gbc_lblAuth.anchor = GridBagConstraints.WEST;
-        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_AUTH_METHOD)), gbc_lblAuth);
+        lblAuth = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_AUTH_METHOD));
+        formPanel.add(lblAuth, gbc_lblAuth);
 
         GridBagConstraints gbc_authTypeComboBox = new GridBagConstraints();
         gbc_authTypeComboBox.insets = new Insets(4, 6, 4, 6);
         gbc_authTypeComboBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_authTypeComboBox.weightx = 1.0;
         gbc_authTypeComboBox.gridx = 1;
-        gbc_authTypeComboBox.gridy = 5;
+        gbc_authTypeComboBox.gridy = 7;
         authTypeSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_AUTH_PASSWORD),
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_AUTH_PUBLIC_KEY)
@@ -209,7 +274,7 @@ public class NewSessionDialog extends JDialog {
         authTypeSelectBtn.applyInputFieldStyle();
         formPanel.add(authTypeSelectBtn, gbc_authTypeComboBox);
 
-        // 7. 认证卡片布局
+        // 8. 认证卡片布局
         authCardLayout = new CardLayout();
         authCardPanel = new JPanel(authCardLayout);
 
@@ -238,22 +303,23 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblCred = new GridBagConstraints();
         gbc_lblCred.insets = new Insets(4, 6, 4, 6);
         gbc_lblCred.gridx = 0;
-        gbc_lblCred.gridy = 6;
+        gbc_lblCred.gridy = 8;
         gbc_lblCred.anchor = GridBagConstraints.WEST;
-        formPanel.add(new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PASSWORD)), gbc_lblCred);
+        lblCred = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PASSWORD));
+        formPanel.add(lblCred, gbc_lblCred);
 
         GridBagConstraints gbc_authCardPanel = new GridBagConstraints();
         gbc_authCardPanel.insets = new Insets(4, 6, 4, 6);
         gbc_authCardPanel.fill = GridBagConstraints.HORIZONTAL;
         gbc_authCardPanel.weightx = 1.0;
         gbc_authCardPanel.gridx = 1;
-        gbc_authCardPanel.gridy = 6;
+        gbc_authCardPanel.gridy = 8;
         formPanel.add(authCardPanel, gbc_authCardPanel);
 
-        // 8. 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
+        // 9. 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
         GridBagConstraints gbc_spacer = new GridBagConstraints();
         gbc_spacer.gridx = 0;
-        gbc_spacer.gridy = 7;
+        gbc_spacer.gridy = 9;
         gbc_spacer.gridwidth = 2;
         gbc_spacer.weighty = 1.0;
         gbc_spacer.fill = GridBagConstraints.VERTICAL;
@@ -321,25 +387,70 @@ public class NewSessionDialog extends JDialog {
             if (existingConfig.getFolderName() != null) {
                 folderSelectBtn.setSelectedItem(existingConfig.getFolderName());
             }
-            hostField.setText(existingConfig.getHost());
-            portField.setText(String.valueOf(existingConfig.getPort()));
-            usernameField.setText(existingConfig.getUsername());
-            if (existingConfig.getPrivateKeyPath() != null && !existingConfig.getPrivateKeyPath().isEmpty()) {
-                authTypeSelectBtn.setSelectedIndex(1);
-                authCardLayout.show(authCardPanel, "Key");
-                keyFilePathField.setText(existingConfig.getPrivateKeyPath());
+            if (existingConfig.isLocal()) {
+                protocolSelectBtn.setSelectedIndex(1);
+                workingDirField.setText(existingConfig.getWorkingDirectory() != null && !existingConfig.getWorkingDirectory().isBlank()
+                        ? existingConfig.getWorkingDirectory() : System.getProperty("user.home"));
             } else {
-                authTypeSelectBtn.setSelectedIndex(0);
-                authCardLayout.show(authCardPanel, "Password");
-                passwordField.setText(existingConfig.getPassword());
+                protocolSelectBtn.setSelectedIndex(0);
+                hostField.setText(existingConfig.getHost());
+                portField.setText(String.valueOf(existingConfig.getPort()));
+                usernameField.setText(existingConfig.getUsername());
+                if (existingConfig.getPrivateKeyPath() != null && !existingConfig.getPrivateKeyPath().isEmpty()) {
+                    authTypeSelectBtn.setSelectedIndex(1);
+                    authCardLayout.show(authCardPanel, "Key");
+                    keyFilePathField.setText(existingConfig.getPrivateKeyPath());
+                } else {
+                    authTypeSelectBtn.setSelectedIndex(0);
+                    authCardLayout.show(authCardPanel, "Password");
+                    passwordField.setText(existingConfig.getPassword());
+                }
             }
+        } else {
+            protocolSelectBtn.setSelectedIndex(0);
+            workingDirField.setText(System.getProperty("user.home"));
         }
+        updateProtocolVisibility();
+    }
+
+    private void updateProtocolVisibility() {
+        boolean isLocal = protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 1;
+        if (lblWorkingDir != null) lblWorkingDir.setVisible(isLocal);
+        if (workingDirPanel != null) workingDirPanel.setVisible(isLocal);
+
+        if (lblHost != null) lblHost.setVisible(!isLocal);
+        if (hostField != null) hostField.setVisible(!isLocal);
+        if (lblPort != null) lblPort.setVisible(!isLocal);
+        if (portField != null) portField.setVisible(!isLocal);
+        if (lblUser != null) lblUser.setVisible(!isLocal);
+        if (usernameField != null) usernameField.setVisible(!isLocal);
+        if (lblAuth != null) lblAuth.setVisible(!isLocal);
+        if (authTypeSelectBtn != null) authTypeSelectBtn.setVisible(!isLocal);
+        if (lblCred != null) lblCred.setVisible(!isLocal);
+        if (authCardPanel != null) authCardPanel.setVisible(!isLocal);
+        if (testBtn != null) testBtn.setVisible(!isLocal);
+
+        if (isLocal && nameField != null && nameField.getText().trim().isEmpty()) {
+            nameField.setText("Local Terminal");
+        }
+        getContentPane().revalidate();
+        getContentPane().repaint();
     }
 
     /**
      * 运行时事件绑定
      */
     private void initEvents(SessionConfig existingConfig) {
+        protocolSelectBtn.addActionListener(e -> updateProtocolVisibility());
+
+        workingDirBrowseBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser(workingDirField.getText().trim());
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                workingDirField.setText(chooser.getSelectedFile().getAbsolutePath());
+            }
+        });
+
         browseBtn.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser();
             if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
@@ -445,30 +556,47 @@ public class NewSessionDialog extends JDialog {
     }
 
     private boolean saveSession(SessionConfig existingConfig) {
-        String host = hostField.getText().trim();
-        int port = 22;
-        try {
-            port = Integer.parseInt(portField.getText().trim());
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
-            return false;
-        }
+        boolean isLocal = protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 1;
         String name = nameField.getText().trim();
-        if (name.isEmpty()) {
-            name = host;
-        }
+        String folder = folderSelectBtn.getSelectedItem();
+
         SessionConfig config = existingConfig != null ? existingConfig : new SessionConfig();
-        config.setName(name);
-        config.setHost(host);
-        config.setPort(port);
-        config.setUsername(usernameField.getText().trim());
-        config.setFolderName(folderSelectBtn.getSelectedItem());
-        if (authTypeSelectBtn.getSelectedIndex() == 0) {
-            config.setPassword(new String(passwordField.getPassword()));
+        config.setName(name.isEmpty() ? (isLocal ? "Local Terminal" : "Unnamed Session") : name);
+        config.setFolderName(folder);
+
+        if (isLocal) {
+            config.setProtocol(SessionConfig.PROTOCOL_LOCAL);
+            String workDir = workingDirField.getText().trim();
+            config.setWorkingDirectory(workDir.isEmpty() ? System.getProperty("user.home") : workDir);
+            config.setHost(null);
+            config.setPort(0);
+            config.setUsername(null);
+            config.setPassword(null);
             config.setPrivateKeyPath(null);
         } else {
-            config.setPrivateKeyPath(keyFilePathField.getText().trim());
-            config.setPassword(null);
+            String host = hostField.getText().trim();
+            if (host.isEmpty()) {
+                JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_HOST), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            int port = 22;
+            try {
+                port = Integer.parseInt(portField.getText().trim());
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT), I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            config.setProtocol(SessionConfig.PROTOCOL_SSH);
+            config.setHost(host);
+            config.setPort(port);
+            config.setUsername(usernameField.getText().trim());
+            if (authTypeSelectBtn.getSelectedIndex() == 0) {
+                config.setPassword(new String(passwordField.getPassword()));
+                config.setPrivateKeyPath(null);
+            } else {
+                config.setPrivateKeyPath(keyFilePathField.getText().trim());
+                config.setPassword(null);
+            }
         }
 
         ValidationResult validation = config.validate();
@@ -516,6 +644,14 @@ public class NewSessionDialog extends JDialog {
 
     public DropdownSelectButton<String> getAuthTypeSelectBtn() {
         return authTypeSelectBtn;
+    }
+
+    public DropdownSelectButton<String> getProtocolSelectBtn() {
+        return protocolSelectBtn;
+    }
+
+    public JTextField getWorkingDirField() {
+        return workingDirField;
     }
 
     public JTextField getNameField() {

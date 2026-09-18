@@ -90,6 +90,8 @@ public class TerminalSessionManager {
                         log.info("Placeholder tab was removed while connecting for session: {}", config.getName());
                         if (connection.getNativeHandle() instanceof SshService sshSvc) {
                             sshSvc.disconnect();
+                        } else {
+                            connection.disconnect();
                         }
                         return;
                     }
@@ -121,6 +123,8 @@ public class TerminalSessionManager {
                         EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
                         if (connection.getNativeHandle() instanceof SshService sshSvc) {
                             EventBusManager.post(new SessionSwitchedEvent(sshSvc, config.getHost()));
+                        } else {
+                            EventBusManager.post(new SessionSwitchedEvent(null, null));
                         }
                     }
 
@@ -852,8 +856,13 @@ public class TerminalSessionManager {
                     if (last == null || last.getSshService() != sshService || !java.util.Objects.equals(last.getIp(), host)) {
                         EventBusManager.post(new SessionSwitchedEvent(sshService, host));
                     }
-                    return;
+                } else {
+                    SessionSwitchedEvent last = SessionSwitchedEvent.getLastEvent();
+                    if (last != null && (last.getSshService() != null || last.getIp() != null)) {
+                        EventBusManager.post(new SessionSwitchedEvent(null, null));
+                    }
                 }
+                return;
             }
         }
         SessionSwitchedEvent last = SessionSwitchedEvent.getLastEvent();

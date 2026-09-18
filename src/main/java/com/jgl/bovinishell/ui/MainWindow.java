@@ -13,6 +13,7 @@ import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
+import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -69,6 +70,7 @@ public class MainWindow extends JFrame {
         if (!Beans.isDesignTime()) {
             initToolWindows();
             subscribeEvents();
+            initGlobalShortcuts();
             toolWindowManager.showLeft("Explorer");
             restoreActiveSessionsIfNeeded();
         }
@@ -299,6 +301,17 @@ public class MainWindow extends JFrame {
                 }
             });
         });
+    }
+
+    private void initGlobalShortcuts() {
+        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        KeyStroke newTabKey = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, shortcutMask);
+        getRootPane().registerKeyboardAction(e -> {
+            String folder = terminalAreaController != null ? terminalAreaController.getCurrentFolder() : AppConstants.DEFAULT_FOLDER;
+            SessionConfig localConfig = SessionConfig.createLocalSession();
+            localConfig.setFolderName(folder);
+            EventBusManager.post(new OpenSessionEvent(localConfig));
+        }, newTabKey, JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     public void switchFolder(String folderName) {

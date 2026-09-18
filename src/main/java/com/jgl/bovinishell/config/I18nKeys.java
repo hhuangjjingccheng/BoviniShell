@@ -81,6 +81,7 @@ public interface I18nKeys {
     String EXPLORER_MENU_DUPLICATE = "explorer.menu.duplicate";
     String EXPLORER_MENU_EDIT = "explorer.menu.edit";
     String EXPLORER_NEW_SESSION = "explorer.new_session";
+    String EXPLORER_NEW_LOCAL_TERMINAL = "explorer.new_local_terminal";
     String EXPLORER_TITLE = "explorer.title";
     String FARLEFT_EXPLORER = "farleft.explorer";
     String FARLEFT_SFTP = "farleft.sftp";
@@ -121,8 +122,12 @@ public interface I18nKeys {
     String INDEX_DIALOG_LABEL_HOST = "index.dialog.label_host";
     String INDEX_DIALOG_LABEL_PASSWORD = "index.dialog.label_password";
     String INDEX_DIALOG_LABEL_PORT = "index.dialog.label_port";
+    String INDEX_DIALOG_LABEL_PROTOCOL = "index.dialog.label_protocol";
     String INDEX_DIALOG_LABEL_SESSION_NAME = "index.dialog.label_session_name";
     String INDEX_DIALOG_LABEL_USERNAME = "index.dialog.label_username";
+    String INDEX_DIALOG_LABEL_WORKING_DIR = "index.dialog.label_working_dir";
+    String INDEX_DIALOG_PROTOCOL_LOCAL = "index.dialog.protocol_local";
+    String INDEX_DIALOG_PROTOCOL_SSH = "index.dialog.protocol_ssh";
     String INDEX_DIALOG_TITLE = "index.dialog.title";
     String INDEX_FOLDER_DEFAULT = "index.folder.default";
     String INDEX_HISTORY_CLEAR = "index.history.clear";
@@ -328,6 +333,7 @@ public interface I18nKeys {
     String TOPBAR_MORE = "topbar.more";
     String TOPBAR_MSG_CATEGORY_EXISTS = "topbar.msg_category_exists";
     String TOPBAR_NEW_CATEGORY = "topbar.new_category";
+    String TOPBAR_NEW_LOCAL_TERMINAL = "topbar.new_local_terminal";
     String TOPBAR_NEW_SESSION = "topbar.new_session";
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_NEW_CATEGORY = "topbar.prompt_new_category";

@@ -37,6 +37,9 @@ public class SessionConfig {
      * 私钥文件路径（如为空则使用密码登录）
      */
     private String privateKeyPath;
+    public static final String PROTOCOL_LOCAL = "LOCAL";
+    public static final String PROTOCOL_SSH = "SSH";
+
     /**
      * 会话所属的文件夹名称，默认值为 AppConstants.DEFAULT_FOLDER
      */
@@ -45,6 +48,10 @@ public class SessionConfig {
      * 终端协议类型（如 SSH, LOCAL, SERIAL 等，为空时根据 host 自动判定）
      */
     private String protocol;
+    /**
+     * 初始工作目录（可选，本地终端或远程终端默认目录）
+     */
+    private String workingDirectory;
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -151,6 +158,22 @@ public class SessionConfig {
         this.protocol = protocol;
     }
 
+    public String getWorkingDirectory() {
+        return workingDirectory;
+    }
+
+    public void setWorkingDirectory(String workingDirectory) {
+        this.workingDirectory = workingDirectory;
+    }
+
+    public static SessionConfig createLocalSession() {
+        SessionConfig config = new SessionConfig();
+        config.setName("Local Terminal");
+        config.setProtocol(PROTOCOL_LOCAL);
+        config.setWorkingDirectory(System.getProperty("user.home"));
+        return config;
+    }
+
     /**
      * 重写 toString 方法。
      * JavaFX/Swing 树组件默认会调用对象的 toString() 方法来显示文本。
@@ -232,6 +255,7 @@ public class SessionConfig {
         clone.privateKeyPath = this.privateKeyPath;
         clone.folderName = this.folderName;
         clone.protocol = this.protocol;
+        clone.workingDirectory = this.workingDirectory;
         return clone;
     }
 
@@ -260,6 +284,7 @@ public class SessionConfig {
         this.privateKeyPath = source.privateKeyPath;
         this.folderName = source.folderName;
         this.protocol = source.protocol;
+        this.workingDirectory = source.workingDirectory;
     }
 
     /**

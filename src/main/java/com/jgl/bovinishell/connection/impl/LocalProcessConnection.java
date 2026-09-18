@@ -1,45 +1,40 @@
 package com.jgl.bovinishell.connection.impl;
 
-import com.jediterm.terminal.ProcessTtyConnector;
 import com.jediterm.terminal.TtyConnector;
+import com.pty4j.PtyProcess;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionStateListener;
 import com.jgl.bovinishell.connection.ConnectionStatus;
 import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.connection.TerminalStateMachine;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * 基于本地子进程 (ProcessBuilder) 的终端连接实现。
+ * 基于 JetBrains Pty4J 原生 PTY 伪终端的本地终端连接实现。
  */
 public class LocalProcessConnection implements TerminalConnection {
     private final String id;
     private final SessionConfig config;
-    private final Process process;
-    private final ProcessTtyConnector ttyConnector;
+    private final PtyProcess ptyProcess;
+    private final PtyProcessTtyConnector ttyConnector;
     private final TerminalStateMachine stateMachine;
 
-    public LocalProcessConnection(SessionConfig config, Process process) {
+    public LocalProcessConnection(SessionConfig config, PtyProcess ptyProcess) {
         this.id = UUID.randomUUID().toString();
         if (config != null) {
             this.config = config;
         } else {
             SessionConfig defaultConfig = new SessionConfig();
             defaultConfig.setName("Local Terminal");
+            defaultConfig.setProtocol(LocalConnectionProvider.PROTOCOL_LOCAL);
             this.config = defaultConfig;
         }
-        this.process = process;
-        this.ttyConnector = new ProcessTtyConnector(process, StandardCharsets.UTF_8) {
-            @Override
-            public String getName() {
-                return "Local Shell";
-            }
-        };
+        this.ptyProcess = ptyProcess;
+        this.ttyConnector = new PtyProcessTtyConnector(this.config.getName(), ptyProcess);
         this.stateMachine = new TerminalStateMachine(this.id, this.config);
-        this.stateMachine.transitionTo(ConnectionStatus.CONNECTING, "Starting local process shell");
-        this.stateMachine.transitionTo(ConnectionStatus.CONNECTED, "Local process shell started successfully");
+        this.stateMachine.transitionTo(ConnectionStatus.CONNECTING, "Starting local PTY shell process");
+        this.stateMachine.transitionTo(ConnectionStatus.CONNECTED, "Local PTY shell process started successfully");
     }
 
     @Override
@@ -64,14 +59,14 @@ public class LocalProcessConnection implements TerminalConnection {
 
     @Override
     public boolean isConnected() {
-        return process != null && process.isAlive() && stateMachine.isConnected();
+        return ptyProcess != null && ptyProcess.isAlive() && stateMachine.isConnected();
     }
 
     @Override
     public void disconnect() {
         stateMachine.transitionTo(ConnectionStatus.DISCONNECTED, "Local shell terminated");
-        if (process != null && process.isAlive()) {
-            process.destroy();
+        if (ttyConnector != null) {
+            ttyConnector.close();
         }
     }
 
@@ -87,11 +82,15 @@ public class LocalProcessConnection implements TerminalConnection {
 
     @Override
     public Object getNativeHandle() {
-        return process;
+        return ptyProcess;
+    }
+
+    public PtyProcess getPtyProcess() {
+        return ptyProcess;
     }
 
     public Process getProcess() {
-        return process;
+        return ptyProcess;
     }
 
     public TerminalStateMachine getStateMachine() {

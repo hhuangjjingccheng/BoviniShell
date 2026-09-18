@@ -2,7 +2,9 @@ package com.jgl.bovinishell.ui;
 
 import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.CursorShape;
-import com.jediterm.terminal.ProcessTtyConnector;
+import com.pty4j.PtyProcess;
+import com.pty4j.PtyProcessBuilder;
+import com.jgl.bovinishell.connection.impl.PtyProcessTtyConnector;
 import com.jediterm.terminal.StyledTextConsumer;
 import com.jediterm.terminal.SubstringFinder;
 import com.jediterm.terminal.TerminalColor;
@@ -255,30 +257,35 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     private void startLocalTerminal() throws IOException {
-        ProcessBuilder pb = new ProcessBuilder(getShellCommand());
-        pb.directory(new File(System.getProperty("user.home")));
-        Process process = pb.start();
-        // 使用匿名内部类实现 ProcessTtyConnector（它是抽象类）
-        ttyConnector = new ProcessTtyConnector(process, StandardCharsets.UTF_8) {
-            @Override
-            public String getName() {
-                return "Local Shell";
-            }
-        };
+        String[] cmd = getShellCommand();
+        java.util.Map<String, String> env = new java.util.HashMap<>(System.getenv());
+        env.put("TERM", "xterm-256color");
+        env.put("COLORTERM", "truecolor");
+        if (!env.containsKey("LANG") || env.get("LANG").isBlank()) {
+            env.put("LANG", "zh_CN.UTF-8");
+        }
+        PtyProcess ptyProcess = new PtyProcessBuilder(cmd)
+                .setEnvironment(env)
+                .setDirectory(System.getProperty("user.home"))
+                .setConsole(false)
+                .setInitialColumns(120)
+                .setInitialRows(40)
+                .start();
+        ttyConnector = new PtyProcessTtyConnector("Local Terminal", ptyProcess);
         jediTermWidget.setTtyConnector(ttyConnector);
         jediTermWidget.start();
     }
 
-    private List<String> getShellCommand() {
+    private String[] getShellCommand() {
         String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("win")) {
-            return List.of("powershell.exe");
+            return new String[]{"powershell.exe"};
         } else {
             String shell = System.getenv("SHELL");
             if (shell != null && !shell.isBlank() && new File(shell).canExecute()) {
-                return List.of(shell, "-l");
+                return new String[]{shell, "-l"};
             }
-            return List.of(os.contains("mac") ? "/bin/zsh" : "/bin/bash", "-l");
+            return new String[]{os.contains("mac") ? "/bin/zsh" : "/bin/bash", "-l"};
         }
     }
 

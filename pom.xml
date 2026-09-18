@@ -19,6 +19,7 @@
         <guice.version>7.0.0</guice.version>
         <guava.version>33.4.0-jre</guava.version>
         <jna.version>5.14.0</jna.version>
+        <pty4j.version>0.13.13</pty4j.version>
         <junit.version>5.12.1</junit.version>
     </properties>
     <repositories>
@@ -43,6 +44,12 @@
             <groupId>org.jetbrains.jediterm</groupId>
             <artifactId>jediterm-ui</artifactId>
             <version>${jediterm.version}</version>
+        </dependency>
+        <!-- JetBrains Pty4J: 跨平台原生伪终端驱动 (macOS/Linux /dev/ptmx, Windows ConPTY) -->
+        <dependency>
+            <groupId>org.jetbrains.pty4j</groupId>
+            <artifactId>pty4j</artifactId>
+            <version>${pty4j.version}</version>
         </dependency>
         <!-- FlatLaf - 现代跨平台 Swing Look & Feel -->
         <dependency>

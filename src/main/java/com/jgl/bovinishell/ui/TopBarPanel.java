@@ -13,6 +13,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
+import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
 import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
@@ -465,6 +466,18 @@ public class TopBarPanel extends JPanel {
 
     private void showMorePopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem localTermItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_LOCAL_TERMINAL));
+        localTermItem.setIcon(AppIcons.TERMINAL.get(AppIcons.SIZE_SMALL));
+        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        localTermItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, shortcutMask));
+        localTermItem.addActionListener(e -> {
+            SessionConfig localConfig = SessionConfig.createLocalSession();
+            localConfig.setFolderName(currentFolder);
+            EventBusManager.post(new OpenSessionEvent(localConfig));
+        });
+        menu.add(localTermItem);
+        menu.addSeparator();
 
         JMenuItem settingsItem = new JMenuItem(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE));
         settingsItem.setIcon(AppIcons.SETTING.get(AppIcons.SIZE_SMALL));
