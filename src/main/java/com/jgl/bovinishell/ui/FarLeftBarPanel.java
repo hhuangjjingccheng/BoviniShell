@@ -106,7 +106,7 @@ public class FarLeftBarPanel extends JPanel {
         gbc_sftp.insets = new Insets(0, 0, 4, 0);
         bottomGroup.add(sftpIcon, gbc_sftp);
 
-        cmdIcon = new ToolIconButton(AppIcons.TERMINAL, I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
+        cmdIcon = new ToolIconButton(AppIcons.SHELL_SOLID, I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
         GridBagConstraints bottomGbc = new GridBagConstraints();
         bottomGbc.gridx = 0;
         bottomGbc.gridy = 1;

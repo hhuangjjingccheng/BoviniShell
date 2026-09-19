@@ -65,7 +65,6 @@ import java.util.List;
 public class ExplorerPanel extends RoundedCardPanel {
     private MainWindow mainWindow;
     private JLabel titleLabel;
-    private JButton localTerminalBtn;
     private JButton addBtn;
     private JTree sessionTree;
     private DefaultTreeModel treeModel;
@@ -123,25 +122,6 @@ public class ExplorerPanel extends RoundedCardPanel {
         JPanel rightActions = new JPanel(new GridBagLayout());
         rightActions.setOpaque(false);
 
-        localTerminalBtn = new JButton();
-        localTerminalBtn.setIcon(AppIcons.TERMINAL.get(AppIcons.SIZE_SMALL));
-        localTerminalBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        localTerminalBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
-        localTerminalBtn.setToolTipText(I18nUtils.getString(I18nKeys.EXPLORER_NEW_LOCAL_TERMINAL));
-        localTerminalBtn.setFocusable(false);
-        localTerminalBtn.setPreferredSize(new Dimension(22, 22));
-        localTerminalBtn.setMinimumSize(new Dimension(22, 22));
-        localTerminalBtn.setMaximumSize(new Dimension(22, 22));
-        localTerminalBtn.setMargin(new Insets(0, 0, 0, 0));
-        localTerminalBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        GridBagConstraints gbcLocal = new GridBagConstraints();
-        gbcLocal.gridx = 0;
-        gbcLocal.gridy = 0;
-        gbcLocal.anchor = GridBagConstraints.CENTER;
-        gbcLocal.insets = new Insets(0, 0, 0, 4);
-        rightActions.add(localTerminalBtn, gbcLocal);
-
         addBtn = new JButton();
         addBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
         addBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -155,7 +135,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         addBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridx = 1;
+        gbc.gridx = 0;
         gbc.gridy = 0;
         gbc.anchor = GridBagConstraints.CENTER;
         gbc.insets = new Insets(0, 0, 0, 0); // 与左侧标题 8px 内边距对称
@@ -219,12 +199,6 @@ public class ExplorerPanel extends RoundedCardPanel {
      * 运行时事件绑定
      */
     private void initEvents() {
-        localTerminalBtn.addActionListener(e -> {
-            SessionConfig localConfig = SessionConfig.createLocalSession();
-            localConfig.setFolderName(currentFolder);
-            EventBusManager.post(new OpenSessionEvent(localConfig));
-        });
-
         addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
 
         sessionTree.addTreeSelectionListener(e -> {

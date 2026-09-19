@@ -64,6 +64,7 @@ public class TopBarPanel extends JPanel {
     private JLabel projectTitleLabel;
     private JButton arrangeBtn;
     private JButton moreBtn;
+    private JButton localTerminalBtn;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
     private JPanel leftBox;
@@ -168,6 +169,16 @@ public class TopBarPanel extends JPanel {
         projectDropdownBtn.add(projectArrowLabel);
 
         leftBox.add(projectDropdownBtn);
+
+        // 新建本地终端按钮 (位于项目胶囊选择器右侧，与右侧工具栏按钮中心保持严格水平对齐)
+        Component btnGap = Box.createHorizontalStrut(6);
+        if (btnGap instanceof JComponent comp) {
+            comp.setAlignmentY(Component.CENTER_ALIGNMENT);
+        }
+        leftBox.add(btnGap);
+
+        localTerminalBtn = createToolbarButton(AppIcons.TERMINAL, I18nUtils.getString(I18nKeys.TOPBAR_NEW_LOCAL_TERMINAL));
+        leftBox.add(localTerminalBtn);
 
         // 2. 中间：沉浸式标题栏拖拽与双击缩放区域
         centerBox = new JPanel();
@@ -277,6 +288,12 @@ public class TopBarPanel extends JPanel {
                 return;
             }
             showProjectPopupMenu(projectDropdownBtn);
+        });
+
+        localTerminalBtn.addActionListener(e -> {
+            SessionConfig localConfig = SessionConfig.createLocalSession();
+            localConfig.setFolderName(currentFolder);
+            EventBusManager.post(new OpenSessionEvent(localConfig));
         });
 
         moreBtn.addActionListener(e -> {
@@ -526,6 +543,10 @@ public class TopBarPanel extends JPanel {
 
     public JButton getArrangeBtn() {
         return arrangeBtn;
+    }
+
+    public JButton getLocalTerminalBtn() {
+        return localTerminalBtn;
     }
 
     /**

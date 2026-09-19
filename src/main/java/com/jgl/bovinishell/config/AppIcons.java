@@ -52,6 +52,7 @@ public enum AppIcons {
     SEARCH("search.svg"),
     SETTING("setting.svg"),
     SFTP("sftp.svg"),
+    SHELL_SOLID("shell-solid.svg"),
     SWITCH_LEFT("switch-left-rounded.svg"),
     SWITCH_RIGHT("switch-right-rounded.svg"),
     TERMINAL("terminal.svg"),
