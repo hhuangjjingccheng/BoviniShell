@@ -257,17 +257,6 @@ class TiledTerminalLayoutTest {
         gActive.fillRect(0, 0, 800, 36);
         topBar.paint(gActive);
         gActive.dispose();
-
-        File outputDir = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200/.tempmediaStorage");
-        if (outputDir.exists()) {
-            ImageIO.write(imgNormal, "png", new File(outputDir, "topbar_arrange_visible.png"));
-            ImageIO.write(imgActive, "png", new File(outputDir, "topbar_arrange_active.png"));
-            // 截取右侧操作区域 (x: 700 to 800, y: 0 to 36)
-            BufferedImage cropNormal = imgNormal.getSubimage(700, 0, 100, 36);
-            BufferedImage cropActive = imgActive.getSubimage(700, 0, 100, 36);
-            ImageIO.write(cropNormal, "png", new File(outputDir, "topbar_crop_normal.png"));
-            ImageIO.write(cropActive, "png", new File(outputDir, "topbar_crop_active.png"));
-        }
     }
 
     @Test
@@ -430,17 +419,6 @@ class TiledTerminalLayoutTest {
             g2.fillRect(0, 0, 960, 600);
             container.paint(g2);
             g2.dispose();
-
-            File outputDir = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200/.tempmediaStorage");
-            if (outputDir.exists()) {
-                ImageIO.write(snapshot2, "png", new File(outputDir, "tiled_terminal_2tabs_snapshot.png"));
-                ImageIO.write(snapshot2, "png", new File(outputDir, "unified_tiled_view_2tabs.png"));
-            }
-            File artifactRoot = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200");
-            if (artifactRoot.exists()) {
-                ImageIO.write(snapshot2, "png", new File(artifactRoot, "tiled_terminal_2tabs_snapshot.png"));
-                ImageIO.write(snapshot2, "png", new File(artifactRoot, "unified_tiled_view_2tabs.png"));
-            }
         }
 
         // 2. 渲染 3 个终端平铺快照 (2x2 网格，三张独立悬浮卡片 + 1个透底空白格 + 底部独立命令卡片)
@@ -460,17 +438,6 @@ class TiledTerminalLayoutTest {
             g2.fillRect(0, 0, 960, 600);
             container.paint(g2);
             g2.dispose();
-
-            File outputDir = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200/.tempmediaStorage");
-            if (outputDir.exists()) {
-                ImageIO.write(snapshot, "png", new File(outputDir, "tiled_terminal_3tabs_snapshot.png"));
-                ImageIO.write(snapshot, "png", new File(outputDir, "unified_tiled_view_3tabs.png"));
-            }
-            File artifactRoot = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200");
-            if (artifactRoot.exists()) {
-                ImageIO.write(snapshot, "png", new File(artifactRoot, "tiled_terminal_3tabs_snapshot.png"));
-                ImageIO.write(snapshot, "png", new File(artifactRoot, "unified_tiled_view_3tabs.png"));
-            }
         }
     }
 

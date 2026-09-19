@@ -111,7 +111,8 @@ public class NewSessionDialogTest {
         contentPane.paint(g2);
         g2.dispose();
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/14769294-e0a9-4ea3-a358-74d8682f0200/new_session_dialog_snapshot.png");
+        File out = File.createTempFile("new_session_dialog_snapshot", ".png");
+        out.deleteOnExit();
         ImageIO.write(img, "png", out);
         assertTrue(out.exists() && out.length() > 0, "应生成新对话框渲染快照");
     }

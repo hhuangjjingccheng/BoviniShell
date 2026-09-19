@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -67,13 +68,20 @@ public class TerminalSessionManager {
      * 打开新的终端标签页（统一通过策略模式路由 SSH 或本地终端）
      */
     public void openTerminalTab(SessionConfig config) {
+        if (config == null) {
+            log.warn("Cannot open terminal tab: config is null");
+            return;
+        }
         String folderName = config.getFolderName() != null ? config.getFolderName() : AppConstants.DEFAULT_FOLDER;
         // 确保文件夹存在并在模型中标记为已打开项目
         model.getFolderTabsMap().computeIfAbsent(folderName, k -> new ArrayList<>());
         model.openFolder(folderName);
         // 生成标签序号与会话名称（基于当前文件夹中该会话的存量动态计算）
-        int count = getNextSessionIndex(folderName, config.getName());
-        String tabTitle = config.getName();
+        String sessionName = (config.getName() != null && !config.getName().trim().isEmpty())
+                ? config.getName().trim()
+                : config.getDisplayName();
+        int count = getNextSessionIndex(folderName, sessionName);
+        String tabTitle = sessionName;
 
         // 统一创建占位标签页（直接使用会话名称，状态由状态指示圆点动态呈现，杜绝“连接中...”污染）
         TerminalTab placeholderTab = new TerminalTab(count, tabTitle, config, null);
@@ -183,6 +191,21 @@ public class TerminalSessionManager {
     }
 
     /**
+     * 获取标签页对应会话的标准匹配名称（安全防御 null 值）
+     */
+    private String getTabSessionName(TerminalTab t) {
+        if (t == null) return "";
+        if (t.getConfig() != null) {
+            String name = t.getConfig().getName();
+            if (name != null && !name.trim().isEmpty()) {
+                return name.trim();
+            }
+            return t.getConfig().getDisplayName();
+        }
+        return t.getTitle() != null ? t.getTitle().trim() : "";
+    }
+
+    /**
      * 计算指定文件夹下特定会话的下一个可用自然序号
      */
     private int getNextSessionIndex(String folderName, String configName) {
@@ -190,10 +213,11 @@ public class TerminalSessionManager {
         if (tabs == null || tabs.isEmpty()) {
             return 1;
         }
+        String target = configName != null ? configName.trim() : "";
         int count = 0;
         for (TerminalTab t : tabs) {
-            String name = t.getConfig() != null ? t.getConfig().getName() : "";
-            if (name.equals(configName)) {
+            String name = getTabSessionName(t);
+            if (Objects.equals(target, name)) {
                 count++;
             }
         }
@@ -217,7 +241,7 @@ public class TerminalSessionManager {
                 t.setSessionIndex(0);
                 continue;
             }
-            String configName = t.getConfig() != null ? t.getConfig().getName() : "";
+            String configName = getTabSessionName(t);
             int nextIdx = counter.getOrDefault(configName, 0) + 1;
             counter.put(configName, nextIdx);
             t.setSessionIndex(nextIdx);
@@ -735,7 +759,9 @@ public class TerminalSessionManager {
 
     private void sendSshConnectSuccessNotification(SessionConfig config) {
         if (config == null) return;
-        String host = config.getHost() != null ? config.getHost() : config.getName();
+        String host = config.getHost() != null && !config.getHost().isBlank()
+                ? config.getHost()
+                : (config.getName() != null && !config.getName().isBlank() ? config.getName() : "localhost");
         String user = config.getUsername() != null && !config.getUsername().isEmpty()
                 ? config.getUsername() + "@" : "";
         String portSuffix = (config.getPort() > 0 && config.getPort() != 22) ? ":" + config.getPort() : "";
@@ -794,10 +820,14 @@ public class TerminalSessionManager {
      * 关闭指定会话名称的所有终端
      */
     public void closeSessionTerminals(String sessionName) {
+        if (sessionName == null) return;
+        String target = sessionName.trim();
         List<TerminalTab> tabsToClose = new ArrayList<>();
         for (List<TerminalTab> folderTabs : model.getFolderTabsMap().values()) {
+            if (folderTabs == null) continue;
             for (TerminalTab tab : folderTabs) {
-                if (sessionName.equals(tab.getConfig().getName())) {
+                String name = getTabSessionName(tab);
+                if (target.equals(name)) {
                     tabsToClose.add(tab);
                 }
             }
@@ -888,10 +918,11 @@ public class TerminalSessionManager {
                     TerminalTab tab = tabs.get(i);
                     // 仅当会话配置存在且当前处于活跃已连接状态时记录快照
                     if (tab.getConfig() != null && tab.isConnected()) {
+                        String sessionName = getTabSessionName(tab);
                         ActiveSessionInfo info = new ActiveSessionInfo(
                                 tab.getConfig().getId(),
                                 folder,
-                                tab.getConfig().getName()
+                                sessionName
                         );
                         info.setSessionIndex(tab.getSessionIndex());
                         if (folder.equals(currentActiveFolder)) {

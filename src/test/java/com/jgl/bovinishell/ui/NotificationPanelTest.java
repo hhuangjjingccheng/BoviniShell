@@ -102,10 +102,6 @@ public class NotificationPanelTest {
         Graphics2D g2 = img.createGraphics();
         panel.paint(g2);
         g2.dispose();
-        try {
-            javax.imageio.ImageIO.write(img, "png", new java.io.File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/notification_optimized.png"));
-        } catch (Exception ignored) {
-        }
 
         // 验证拉伸至 300px 时，subtitle 文本区域随之自适应拉伸且保持右对齐
         // 由于采用了 Overlay 悬浮滚动条布局，即使出现滚动条也不会挤压卡片宽度
@@ -186,10 +182,6 @@ public class NotificationPanelTest {
         Graphics2D g2 = img.createGraphics();
         panel.paint(g2);
         g2.dispose();
-        try {
-            javax.imageio.ImageIO.write(img, "png", new java.io.File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/notification_empty_state.png"));
-        } catch (Exception ignored) {
-        }
     }
 
     private void dump(Component c, int indent) {

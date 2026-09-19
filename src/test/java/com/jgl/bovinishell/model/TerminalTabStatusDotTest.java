@@ -118,7 +118,6 @@ public class TerminalTabStatusDotTest {
             g2.dispose();
 
             gComp.dispose();
-            ImageIO.write(comparison, "png", new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/eaa48f90-88f3-412d-af6b-daecf2575f78/ssh_tab_status_dot.png"));
             frame.dispose();
         } catch (Exception ignored) {
         }

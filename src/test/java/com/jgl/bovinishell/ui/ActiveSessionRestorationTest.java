@@ -45,7 +45,25 @@ class ActiveSessionRestorationTest {
     void setUp() {
         model = new TerminalModel();
         tabbedPane = new JTabbedPane();
-        manager = new TerminalSessionManager(model, tabbedPane, null);
+        ConnectionManager mockConnManager = new ConnectionManager();
+        mockConnManager.registerProvider(new ConnectionProvider() {
+            @Override public String getProtocol() { return "MOCK"; }
+            @Override public boolean supports(SessionConfig config) { return true; }
+            @Override public CompletableFuture<TerminalConnection> openConnection(SessionConfig config) {
+                return CompletableFuture.completedFuture(new TerminalConnection() {
+                    @Override public String getId() { return "mock"; }
+                    @Override public SessionConfig getConfig() { return config; }
+                    @Override public Object getNativeHandle() { return null; }
+                    @Override public com.jediterm.terminal.TtyConnector getTtyConnector() { return null; }
+                    @Override public void disconnect() {}
+                    @Override public boolean isConnected() { return false; }
+                    @Override public void addStateListener(ConnectionStateListener l) {}
+                    @Override public void removeStateListener(ConnectionStateListener l) {}
+                    @Override public ConnectionStatus getStatus() { return ConnectionStatus.DISCONNECTED; }
+                });
+            }
+        });
+        manager = new TerminalSessionManager(model, tabbedPane, null, mockConnManager);
         snapshotFile = new File(TerminalSessionManager.ACTIVE_SESSIONS_FILE);
         if (snapshotFile.exists()) {
             snapshotFile.delete();
@@ -247,5 +265,31 @@ class ActiveSessionRestorationTest {
         List<TerminalTab> tabs = model.getFolderTabsMap().get("集群A");
         assertNotNull(tabs, "集群A 下的会话标签列表不应为空");
         assertEquals(1, tabs.size(), "去重清洗机制应将相同的重复历史记录过滤，仅恢复 1 个标签");
+    }
+
+    @Test
+    @DisplayName("验证 SessionConfig 未设置名称或名称为 null 时 openTerminalTab 和 reindexTabs 的空指针防御")
+    void testOpenTerminalTabWithNullSessionNameSafety() {
+        // 预置包含 name 为 null 的 SessionConfig 标签页
+        SessionConfig existingConfigWithoutName = new SessionConfig();
+        existingConfigWithoutName.setHost("192.168.1.100");
+        TerminalTab existingTab = new TerminalTab(1, "192.168.1.100", existingConfigWithoutName, null);
+        model.addTabToFolder("default", existingTab);
+
+        // 打开另一个 name 为 null 的会话，验证 getNextSessionIndex 不再抛出 NullPointerException
+        SessionConfig newConfigWithoutName = new SessionConfig();
+        newConfigWithoutName.setHost("192.168.1.100");
+        assertDoesNotThrow(() -> manager.openTerminalTab(newConfigWithoutName));
+
+        // 验证序号正确递增且标签正常加入
+        List<TerminalTab> tabs = model.getFolderTabsMap().get("default");
+        assertEquals(2, tabs.size());
+        assertEquals(2, tabs.get(1).getSessionIndex());
+        assertEquals("192.168.1.100", tabs.get(1).getTitle());
+
+        // 验证 reindexTabs 也能平稳执行
+        assertDoesNotThrow(() -> manager.reindexTabs("default"));
+        assertEquals(1, tabs.get(0).getSessionIndex());
+        assertEquals(2, tabs.get(1).getSessionIndex());
     }
 }
