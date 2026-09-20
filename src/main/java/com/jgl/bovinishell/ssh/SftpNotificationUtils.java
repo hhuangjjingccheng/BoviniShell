@@ -8,6 +8,7 @@ import com.jgl.bovinishell.model.NotificationItem;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 /**
  * SFTP 动作与通知中心联动工具类 (SftpNotificationUtils)
@@ -109,6 +110,29 @@ public final class SftpNotificationUtils {
         postNotification("SFTP 删除失败",
                 String.format("删除项目 [%s] 失败: %s", summary, err),
                 NotificationItem.NotificationType.ERROR);
+    }
+
+    public static void notifyDeleteBatch(BatchDeleteResult result) {
+        if (result == null || result.getTotalCount() == 0) return;
+
+        if (result.isAllSuccess()) {
+            notifyDeleteSuccess(result.getSucceededPaths());
+        } else if (result.isAllFailed()) {
+            String firstError = result.getFailedPaths().values().stream().findFirst().orElse("操作失败");
+            notifyDeleteFailed(new java.util.ArrayList<>(result.getFailedPaths().keySet()), firstError);
+        } else {
+            List<String> success = result.getSucceededPaths();
+            Map<String, String> failed = result.getFailedPaths();
+            int failedCount = failed.size() + result.getProtectedCount();
+            String subtitle = String.format("已成功删除 %d 项，%d 项失败", success.size(), failedCount);
+            if (!failed.isEmpty()) {
+                Map.Entry<String, String> firstFail = failed.entrySet().iterator().next();
+                subtitle += String.format(" (如 %s: %s)", firstFail.getKey(), firstFail.getValue());
+            } else if (result.getProtectedCount() > 0) {
+                subtitle += " (系统保护路径已被跳过)";
+            }
+            postNotification("SFTP 部分删除完成", subtitle, NotificationItem.NotificationType.WARNING);
+        }
     }
 
     public static void notifyCreateFolderSuccess(String folderName, String parentDir) {

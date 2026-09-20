@@ -17,7 +17,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 
@@ -76,15 +80,103 @@ public class SftpServiceImpl implements SftpService {
         }, executor);
     }
 
+    private static final Set<String> PROTECTED_SYSTEM_PATHS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/sys", "/usr", "/var"
+    )));
+
+    public static boolean isProtectedSystemPath(String rawPath) {
+        if (rawPath == null) return true;
+        String trimmed = rawPath.trim();
+        if (trimmed.isEmpty() || ".".equals(trimmed) || "..".equals(trimmed)) {
+            return true;
+        }
+        while (trimmed.length() > 1 && trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return PROTECTED_SYSTEM_PATHS.contains(trimmed);
+    }
+
     @Override
     public CompletableFuture<Void> delete(String path) {
         return CompletableFuture.runAsync(() -> {
+            if (isProtectedSystemPath(path)) {
+                throw new IllegalArgumentException("Cannot delete protected system path: " + path);
+            }
             try (SftpClient client = createClient()) {
                 deletePath(client, path);
             } catch (IOException e) {
                 logSftpError("delete", path, e);
                 throw new RuntimeException(e);
             }
+        }, executor);
+    }
+
+    @Override
+    public CompletableFuture<BatchDeleteResult> deleteBatch(List<String> paths) {
+        return deleteBatch(paths, null);
+    }
+
+    @Override
+    public CompletableFuture<BatchDeleteResult> deleteBatch(List<String> paths, BatchDeleteListener listener) {
+        return CompletableFuture.supplyAsync(() -> {
+            BatchDeleteResult result = new BatchDeleteResult();
+            if (paths == null || paths.isEmpty()) {
+                return result;
+            }
+
+            int total = paths.size();
+            List<String> validPaths = new ArrayList<>();
+
+            for (int i = 0; i < total; i++) {
+                if (listener != null && listener.isCancelled()) {
+                    result.setCancelled(true);
+                    log.info("Batch delete cancelled by user at item {}/{}", i + 1, total);
+                    break;
+                }
+
+                String path = paths.get(i);
+                if (listener != null) {
+                    listener.onProgress(i + 1, total, path);
+                }
+
+                if (isProtectedSystemPath(path)) {
+                    log.warn("Skipping protected system path from deletion: {}", path);
+                    result.addProtected(path);
+                } else {
+                    validPaths.add(path);
+                }
+            }
+
+            if (result.isCancelled() || validPaths.isEmpty()) {
+                return result;
+            }
+
+            try (SftpClient client = createClient()) {
+                for (String path : validPaths) {
+                    if (listener != null && listener.isCancelled()) {
+                        result.setCancelled(true);
+                        log.info("Batch delete cancelled by user during execution");
+                        break;
+                    }
+                    try {
+                        deletePath(client, path);
+                        result.addSuccess(path);
+                    } catch (Exception e) {
+                        String errMsg = e.getMessage() != null ? e.getMessage() : e.toString();
+                        log.error("Failed to delete item: {}", path, e);
+                        result.addFailure(path, errMsg);
+                    }
+                }
+            } catch (Exception e) {
+                logSftpError("deleteBatch", String.join(", ", validPaths), e);
+                for (String path : validPaths) {
+                    if (!result.getSucceededPaths().contains(path)
+                            && !result.getFailedPaths().containsKey(path)) {
+                        result.addFailure(path, e.getMessage() != null ? e.getMessage() : e.toString());
+                    }
+                }
+            }
+            return result;
         }, executor);
     }
 
@@ -468,7 +560,7 @@ public class SftpServiceImpl implements SftpService {
         executor.shutdown();
     }
 
-    private void logSftpError(String action, String target, IOException e) {
+    private void logSftpError(String action, String target, Exception e) {
         if ("SSH session is not active".equals(e.getMessage())) {
             log.warn("Failed to {}: {} (SSH session is not active)", action, target);
         } else {

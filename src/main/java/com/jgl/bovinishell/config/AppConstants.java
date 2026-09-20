@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.config;
 
+import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
@@ -145,6 +146,10 @@ public class AppConstants {
      * 应用数据存放的根目录
      */
     public static final String APP_DATA_DIR = determineAppDataDir();
+    /**
+     * 应用运行日志存放目录 (真机上的 APP_DATA_DIR/logs)
+     */
+    public static final String LOG_DIR = APP_DATA_DIR + File.separator + "logs";
     /**
      * SSH 配置相关
      */

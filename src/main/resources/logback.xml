@@ -1,21 +1,24 @@
 <configuration>
+    <!-- 动态日志目录解析器：自动将日志重定向至真机用户数据目录 (如 macOS 下 ~/Library/Application Support/BoviniShell/logs) -->
+    <define name="bovinishell.log.dir" class="com.jgl.bovinishell.config.LogDirPropertyDefiner"/>
+
     <!-- 控制台输出策略，供 IDE 调试 -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>
-    <!-- 文件滚动输出策略，供打包后的独立运行环境使用 -->
+
+    <!-- 文件滚动输出策略，将运行日志持久化到真机 logs 目录 -->
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <!-- 过滤日志级别：仅允许 WARN 及 ERROR 级别的日志写入文件，避免日志文件体积过大 -->
+        <!-- 过滤日志级别：记录 INFO、WARN 及 ERROR 级别运行日志，过滤 DEBUG 避免体积过大 -->
         <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
-            <level>WARN</level>
+            <level>INFO</level>
         </filter>
-        <!-- 读取 Launcher 中动态注入的路径，如果未注入（比如在单元测试中），则默认回退到当前目录的 logs 文件夹 -->
-        <file>${bovinishell.log.dir:-logs}/bovinishell.log</file>
+        <file>${bovinishell.log.dir}/bovinishell.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <!-- 每天产生一个日志文件，并在文件名中附带日期和索引号 -->
-            <fileNamePattern>${bovinishell.log.dir:-logs}/bovinishell-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <fileNamePattern>${bovinishell.log.dir}/bovinishell-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- 每个文件最大 10MB -->
             <maxFileSize>10MB</maxFileSize>
             <!-- 保留 30 天的历史记录 -->
@@ -27,6 +30,7 @@
             <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>
+
     <!-- 默认的根日志级别设为 INFO，并同时向控制台和文件输出 -->
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

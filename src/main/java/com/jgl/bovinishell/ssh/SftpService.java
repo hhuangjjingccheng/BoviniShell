@@ -36,6 +36,16 @@ public interface SftpService {
     CompletableFuture<Void> delete(String path);
 
     /**
+     * 批量递归删除远程文件或目录 (自动复用单一 SFTP 通道，内置容错与系统保护路径校验)
+     */
+    CompletableFuture<BatchDeleteResult> deleteBatch(List<String> paths);
+
+    /**
+     * 批量递归删除远程文件或目录 (带进度监听与中断能力)
+     */
+    CompletableFuture<BatchDeleteResult> deleteBatch(List<String> paths, BatchDeleteListener listener);
+
+    /**
      * 重命名文件或目录
      */
     CompletableFuture<Void> rename(String oldPath, String newPath);

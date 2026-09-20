@@ -33,6 +33,18 @@ import java.util.concurrent.TimeUnit;
  * 直接启动 Swing 主窗口，完成环境预热与依赖注入容器初始化。
  */
 public class BoviniShellLauncher {
+    static {
+        // 在任何 Logger 加载前，向系统属性中注入真机的应用数据日志路径，并确保目录存在
+        if (System.getProperty("bovinishell.log.dir") == null && !AppConstants.isUnitTestEnvironment()) {
+            String logDir = AppConstants.LOG_DIR;
+            File dir = new File(logDir);
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            System.setProperty("bovinishell.log.dir", logDir);
+        }
+    }
+
     private static final Logger log = LoggerFactory.getLogger(BoviniShellLauncher.class);
 
     /**
@@ -62,8 +74,6 @@ public class BoviniShellLauncher {
         }
         // 注册全局未捕获异常处理器
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
-        // 在任何类（特别是 Logger）加载前，向 System Property 中注入跨平台的应用数据日志路径
-        System.setProperty("bovinishell.log.dir", AppConstants.APP_DATA_DIR + File.separator + "logs");
         // 注册 Ed25519（EdDSA）支持：Apache SSHD 的 Ed25519 依赖 net.i2p.crypto:eddsa，
         // 必须在任何 sshd 密钥写入/加载（含 SSH 连接时的主机密钥校验）之前完成注册。
         KeyManagerService.ensureEdDSASupport();

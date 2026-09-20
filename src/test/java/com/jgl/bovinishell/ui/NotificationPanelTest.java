@@ -12,9 +12,11 @@ import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.NotificationRepository;
 import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import java.awt.*;
@@ -28,6 +30,13 @@ public class NotificationPanelTest {
 
     @TempDir
     static Path tempDir;
+
+    @BeforeAll
+    static void initAll() {
+        if (!GraphicsEnvironment.isHeadless()) {
+            ThemeUtils.initLookAndFeel();
+        }
+    }
 
     @BeforeEach
     void setUp() {
@@ -161,6 +170,7 @@ public class NotificationPanelTest {
         int estimatedLines = (int) Math.round((double) subArea.getPreferredSize().height / fm.getHeight());
         System.out.println("Estimated wrapped lines: " + estimatedLines);
         org.junit.jupiter.api.Assertions.assertTrue(estimatedLines <= 2, "Subtitle text should wrap in 2 lines, not 3");
+        frame.dispose();
     }
 
     @Test

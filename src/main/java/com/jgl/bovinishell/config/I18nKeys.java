@@ -261,6 +261,17 @@ public interface I18nKeys {
     String SETTINGS_TREE_TERMINAL_DISPLAY = "settings.tree.terminal_display";
     String SFTP_BACK = "sftp.back";
     String SFTP_CONFIRM_DELETE_ITEMS = "sftp.confirm_delete_items";
+    String SFTP_DELETE_DIALOG_TITLE = "sftp.delete_dialog.title";
+    String SFTP_DELETE_DIALOG_HEADER = "sftp.delete_dialog.header";
+    String SFTP_DELETE_DIALOG_SUBTITLE = "sftp.delete_dialog.subtitle";
+    String SFTP_DELETE_DIALOG_FOLDERS = "sftp.delete_dialog.folders";
+    String SFTP_DELETE_DIALOG_FILES = "sftp.delete_dialog.files";
+    String SFTP_DELETE_DIALOG_TOTAL_SIZE = "sftp.delete_dialog.total_size";
+    String SFTP_DELETE_DIALOG_MORE_ITEMS = "sftp.delete_dialog.more_items";
+    String SFTP_DELETE_DIALOG_CONFIRM_BTN = "sftp.delete_dialog.confirm_btn";
+    String SFTP_DELETE_DIALOG_CANCEL_BTN = "sftp.delete_dialog.cancel_btn";
+    String SFTP_DELETE_NO_VALID_ITEMS = "sftp.delete.no_valid_items";
+    String SFTP_DELETE_PARTIAL_SUCCESS = "sftp.delete.partial_success";
     String SFTP_MENU_COPY_CURRENT_PATH = "sftp.menu.copy_current_path";
     String SFTP_MENU_COPY_NAME = "sftp.menu.copy_name";
     String SFTP_MENU_COPY_PATH = "sftp.menu.copy_path";

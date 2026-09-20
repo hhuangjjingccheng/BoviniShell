@@ -91,7 +91,7 @@ java -jar target/BoviniShell-1.0.0.jar
 # 4. 构建 macOS 极简原生应用 (依赖本地 JRE，仅 ~11MB)
 bash packing/build-mac-local-jre.sh
 # 产物：
-#   App: target/dist/mac/BoviniShell.app
+#   ZIP: target/dist/mac/BoviniShell-1.0.0-mac-arm64.zip
 #   DMG: target/dist/mac/BoviniShell-1.0.0-mac-arm64.dmg
 ```
 

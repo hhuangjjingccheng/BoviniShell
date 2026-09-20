@@ -8,6 +8,7 @@ import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
+import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
@@ -24,6 +25,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -32,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * Swing 版本的 SFTP 文件浏览器组件。
@@ -497,6 +501,18 @@ public class SftpBrowserWidget extends JPanel {
         fileTable.setTransferHandler(transferHandler);
         scrollPane.setTransferHandler(transferHandler);
         scrollPane.getViewport().setTransferHandler(transferHandler);
+
+        // 键盘快捷键支持：Delete / Backspace 触发批量删除
+        KeyStroke delKey = KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0);
+        KeyStroke backspaceKey = KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0);
+        fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(delKey, "deleteSelected");
+        fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(backspaceKey, "deleteSelected");
+        fileTable.getActionMap().put("deleteSelected", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                deleteSelected();
+            }
+        });
 
         // 返回上级目录
         backBtn.addActionListener(e -> goBack());
@@ -1073,35 +1089,70 @@ public class SftpBrowserWidget extends JPanel {
     private void deleteSelected() {
         int[] selectedRows = fileTable.getSelectedRows();
         if (selectedRows.length == 0) return;
-        int confirm = JOptionPane.showConfirmDialog(this, I18nUtils.getString(I18nKeys.SFTP_CONFIRM_DELETE_ITEMS, selectedRows.length), I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (confirm != JOptionPane.YES_OPTION) return;
-        List<String> names = new ArrayList<>();
+
+        List<SftpFileItem> validItems = new ArrayList<>();
+        List<String> targetPaths = new ArrayList<>();
+
         for (int row : selectedRows) {
             int modelRow = fileTable.convertRowIndexToModel(row);
             if (modelRow >= 0 && modelRow < currentFileList.size()) {
-                names.add(currentFileList.get(modelRow).getFilename());
+                SftpFileItem item = currentFileList.get(modelRow);
+                String name = item.getFilename();
+                // 严格过滤导航条目 "." 与 ".."，防止误删除父级目录
+                if (".".equals(name) || "..".equals(name)) {
+                    continue;
+                }
+                validItems.add(item);
+                targetPaths.add(resolveRemotePath(currentPath, name));
             }
         }
-        CompletableFuture.runAsync(() -> {
-            try {
-                for (String name : names) {
-                    String targetPath = resolveRemotePath(currentPath, name);
-                    sftpService.delete(targetPath).join();
+
+        if (validItems.isEmpty()) {
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_DELETE_NO_VALID_ITEMS));
+            return;
+        }
+
+        // 唤起现代高质感批量删除确认弹窗
+        boolean confirmed = SftpBatchDeleteDialog.showConfirm(
+                SwingUtilities.getWindowAncestor(this),
+                validItems
+        );
+        if (!confirmed) return;
+
+        // 异步执行批量删除（自动复用单一 SFTP 通道，内置容错与安全保护路径拦截）
+        sftpService.deleteBatch(targetPaths).thenAccept(result -> {
+            SwingUtilities.invokeLater(() -> {
+                // 只要有任何文件成功删除，立即刷新目录
+                if (result.getSuccessCount() > 0) {
+                    loadDirectory(currentPath);
                 }
-                SwingUtilities.invokeLater(() -> {
-                    loadDirectory(currentPath);
+
+                // 综合反馈通知与 Toast
+                if (result.isAllSuccess()) {
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
-                    SftpNotificationUtils.notifyDeleteSuccess(names);
-                });
-            } catch (Exception e) {
-                Throwable cause = e.getCause() != null ? e.getCause() : e;
-                log.error("Failed to delete files: {}", names, cause);
-                SwingUtilities.invokeLater(() -> {
-                    loadDirectory(currentPath);
-                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
-                    SftpNotificationUtils.notifyDeleteFailed(names, cause.getMessage());
-                });
-            }
+                } else if (result.isPartialSuccess()) {
+                    ToastUtils.showToast(this, I18nUtils.getString(
+                            I18nKeys.SFTP_DELETE_PARTIAL_SUCCESS,
+                            result.getSuccessCount(),
+                            result.getFailureCount() + result.getProtectedCount()
+                    ));
+                } else {
+                    String firstError = result.getFailedPaths().values().stream().findFirst().orElse("Unknown error");
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, firstError));
+                }
+
+                SftpNotificationUtils.notifyDeleteBatch(result);
+            });
+        }).exceptionally(ex -> {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.error("Failed to delete files: {}", targetPaths, cause);
+            SwingUtilities.invokeLater(() -> {
+                loadDirectory(currentPath);
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
+                List<String> names = validItems.stream().map(SftpFileItem::getFilename).collect(Collectors.toList());
+                SftpNotificationUtils.notifyDeleteFailed(names, cause.getMessage());
+            });
+            return null;
         });
     }
 
