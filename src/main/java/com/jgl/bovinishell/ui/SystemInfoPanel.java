@@ -535,7 +535,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
 
     private void stopMonitoring() {
         if (monitorFuture != null) {
-            monitorFuture.cancel(false);
+            monitorFuture.cancel(true);
             monitorFuture = null;
         }
         this.currentSshService = null;

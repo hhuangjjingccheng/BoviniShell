@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
@@ -208,18 +209,20 @@ public class SshService {
     }
 
     /**
-     * 安全断开当前会话连接并释放关联的通道资源。
+     * 安全断开当前会话连接并释放关联的通道资源（异步非阻塞执行，保障 UI 线程流畅响应）。
      */
     public void disconnect() {
         manualDisconnect = true;
-        if (session != null && !session.isClosed()) {
-            try {
-                session.close();
-            } catch (IOException e) {
-                log.error("Failed to close session: " + e.getMessage());
-            } finally {
-                session = null;
-            }
+        ClientSession currentSession = this.session;
+        this.session = null;
+        if (currentSession != null && !currentSession.isClosed()) {
+            AppExecutors.io().execute(() -> {
+                try {
+                    currentSession.close(true);
+                } catch (Exception e) {
+                    log.error("Failed to close SSH session: {}", e.getMessage(), e);
+                }
+            });
         }
     }
 }

@@ -581,6 +581,7 @@ public class TerminalSessionManager {
         for (TerminalTab tab : folderTabs) {
             closeTab(tab);
         }
+        model.getFolderTabsMap().remove(folderName);
     }
 
     /**
@@ -604,6 +605,10 @@ public class TerminalSessionManager {
                     terminalTabbedPane.setTabComponentAt(terminalTabbedPane.getTabCount() - 1, tab.getTabComponent());
                 }
                 terminalTabbedPane.setSelectedIndex(0);
+                // 确保视图从欢迎界面切回终端主视窗
+                if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                    mainWindow.getTerminalAreaController().showTerminalView();
+                }
                 // 请求焦点
                 TerminalTab firstTab = folderTabs.get(0);
                 if (!isTiled) {
@@ -612,6 +617,11 @@ public class TerminalSessionManager {
                     } else if (firstTab.getContentComponent() instanceof SftpFileEditorPanel editorPanel) {
                         editorPanel.focusEditor();
                     }
+                }
+            } else {
+                // 如果切换到的文件夹没有任何打开的标签页，展示欢迎界面
+                if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                    mainWindow.getTerminalAreaController().showWelcomeView();
                 }
             }
         } finally {

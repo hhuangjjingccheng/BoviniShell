@@ -322,16 +322,21 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
-     * 关闭终端并释放资源
+     * 关闭终端并释放资源（按正确依赖倒序释放：JediTerm模拟器 -> TTY管道与通道 -> 底层连接/SSH服务）。
      */
     public void close() {
-        if (terminalConnection != null) {
+        // 1. 先优雅停止 JediTerm 运行会话，停止终端调度器，防止后续从流中继续读取或渲染
+        if (jediTermWidget != null) {
             try {
-                terminalConnection.disconnect();
-            } catch (Exception e) {
-                log.warn("Error disconnecting terminalConnection", e);
+                jediTermWidget.stop();
+            } catch (Exception ignored) {
+            }
+            try {
+                jediTermWidget.close();
+            } catch (Exception ignored) {
             }
         }
+        // 2. 释放 TTY 管道流与通道，立即打破管道流，解除任何阻塞在 reader.read() 的线程
         if (ttyConnector != null) {
             try {
                 ttyConnector.close();
@@ -339,8 +344,20 @@ public class SwingTerminalPanel extends JPanel {
                 log.warn("Error closing ttyConnector", e);
             }
         }
-        if (jediTermWidget != null) {
-            jediTermWidget.close();
+        // 3. 断开底层连接与 SSH 服务（内部均为异步安全断开，零阻塞 EDT）
+        if (terminalConnection != null) {
+            try {
+                terminalConnection.disconnect();
+            } catch (Exception e) {
+                log.warn("Error disconnecting terminalConnection", e);
+            }
+        }
+        if (sshService != null) {
+            try {
+                sshService.disconnect();
+            } catch (Exception e) {
+                log.warn("Error disconnecting sshService", e);
+            }
         }
     }
 

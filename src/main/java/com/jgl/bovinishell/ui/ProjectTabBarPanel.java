@@ -269,7 +269,11 @@ public class ProjectTabBarPanel extends JPanel {
             if (!model.getOpenedFolders().contains(nextFolder)) {
                 model.openFolder(nextFolder);
             }
-            EventBusManager.post(new FolderSwitchedEvent(nextFolder));
+            if (mainWindow != null) {
+                mainWindow.switchFolder(nextFolder);
+            } else {
+                EventBusManager.post(new FolderSwitchedEvent(nextFolder));
+            }
         } else {
             refreshProjectTabs();
         }

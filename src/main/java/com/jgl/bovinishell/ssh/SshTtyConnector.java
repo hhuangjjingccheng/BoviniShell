@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ssh;
 import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.event.CommandExecutedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
@@ -20,6 +21,7 @@ import java.io.OutputStream;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @SuppressWarnings("deprecation")
 
@@ -44,6 +46,7 @@ public class SshTtyConnector implements TtyConnector {
     private InputStreamReader reader;
     private OutputStream writer;
     private volatile boolean isConnected = false;
+    private final AtomicBoolean isClosing = new AtomicBoolean(false);
 
     public SshTtyConnector(SessionConfig config, SshService sshService) {
         this(config, sshService, DEFAULT_COLUMNS, DEFAULT_ROWS);
@@ -87,23 +90,42 @@ public class SshTtyConnector implements TtyConnector {
 
     @Override
     public void close() {
+        if (!isClosing.compareAndSet(false, true)) {
+            return;
+        }
         log.info("SshTtyConnector.close() called for {}", name);
         isConnected = false;
-        if (channel != null) {
-            try {
-                channel.close();
-            } catch (Exception ignored) {
-            }
-        }
-        // 释放管道流资源，解除阻塞中的 reader 线程
+
+        // 1. 优先关闭管道流与字符流，打破管道阻塞，唤醒正在等待输入数据的 JediTerm reader 线程
         try {
             if (writer != null) writer.close();
+        } catch (Exception ignored) {}
+        try {
             if (reader != null) reader.close();
+        } catch (Exception ignored) {}
+        try {
             if (out != null) out.close();
+        } catch (Exception ignored) {}
+        try {
             if (in != null) in.close();
+        } catch (Exception ignored) {}
+        try {
             if (inWrite != null) inWrite.close();
+        } catch (Exception ignored) {}
+        try {
             if (inRead != null) inRead.close();
-        } catch (Exception ignored) {
+        } catch (Exception ignored) {}
+
+        // 2. 异步释放底层 ChannelShell，绝不阻塞当前调用线程（规避在 SSHD 回调线程中重入等待自身的死锁，及在 EDT 上造成卡死）
+        ChannelShell ch = this.channel;
+        this.channel = null;
+        if (ch != null && !ch.isClosed()) {
+            AppExecutors.io().execute(() -> {
+                try {
+                    ch.close(true);
+                } catch (Exception ignored) {
+                }
+            });
         }
     }
 
