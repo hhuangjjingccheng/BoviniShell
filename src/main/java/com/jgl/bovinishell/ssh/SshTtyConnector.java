@@ -8,6 +8,8 @@ import com.jgl.bovinishell.event.CommandExecutedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import org.apache.sshd.client.channel.ChannelShell;
+import org.apache.sshd.common.channel.Channel;
+import org.apache.sshd.common.channel.ChannelListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -69,6 +71,12 @@ public class SshTtyConnector implements TtyConnector {
 
                 reader = new InputStreamReader(in, StandardCharsets.UTF_8);
                 writer = inWrite;
+                channel.addChannelListener(new ChannelListener() {
+                    @Override
+                    public void channelClosed(Channel closedChannel, Throwable reason) {
+                        close();
+                    }
+                });
                 channel.open();
                 isConnected = true;
             } catch (Exception e) {

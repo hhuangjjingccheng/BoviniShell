@@ -12,13 +12,17 @@ import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
+import org.apache.sshd.common.SshConstants;
 import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
+import org.apache.sshd.common.util.buffer.Buffer;
+import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.nio.file.Paths;
 import java.time.Duration;
 
@@ -31,6 +35,8 @@ import java.time.Duration;
  */
 public class SshService {
     private static final Logger log = LoggerFactory.getLogger(SshService.class);
+    private static final String LIVENESS_REQUEST_NAME = "keepalive@openssh.com";
+    private static final long LIVENESS_PROBE_TIMEOUT_MS = 2_000;
 
     /**
      * 与目标服务器建立的会话连接上下文
@@ -62,8 +68,11 @@ public class SshService {
                 session = client.connect(config.getUsername(), config.getHost(), config.getPort())
                         .verify(timeout)
                         .getSession();
-                // 设置心跳以感知网络断开 (使用配置的心跳保活周期)
-                session.setSessionHeartbeat(org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.IGNORE, keepAlive);
+                session.setSessionHeartbeat(
+                        org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.NONE, keepAlive);
+                CoreModuleProperties.HEARTBEAT_INTERVAL.set(session, keepAlive);
+                CoreModuleProperties.HEARTBEAT_REQUEST.set(session, "keepalive@openssh.com");
+                CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(session, 3);
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
@@ -143,6 +152,38 @@ public class SshService {
      */
     public boolean isConnected() {
         return session != null && session.isOpen();
+    }
+
+    public boolean probeConnection() {
+        ClientSession currentSession = session;
+        if (currentSession == null || !currentSession.isOpen()) {
+            return false;
+        }
+        try {
+            Buffer request = currentSession.createBuffer(SshConstants.SSH_MSG_GLOBAL_REQUEST);
+            request.putString(LIVENESS_REQUEST_NAME);
+            request.putBoolean(true);
+            currentSession.request(LIVENESS_REQUEST_NAME, request, LIVENESS_PROBE_TIMEOUT_MS);
+            return true;
+        } catch (SocketTimeoutException e) {
+            log.debug("SSH liveness probe timed out for session {}", currentSession);
+            return false;
+        } catch (IOException | RuntimeException e) {
+            log.debug("SSH liveness probe failed for session {}: {}", currentSession, e.getMessage());
+            return false;
+        }
+    }
+
+    public void markUnreachable() {
+        manualDisconnect = false;
+        ClientSession currentSession = session;
+        if (currentSession != null && !currentSession.isClosed()) {
+            try {
+                currentSession.close(false);
+            } finally {
+                session = null;
+            }
+        }
     }
 
     /**

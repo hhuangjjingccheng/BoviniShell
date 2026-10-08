@@ -43,6 +43,7 @@ public class SshConnection implements TerminalConnection {
 
     @Override
     public ConnectionStatus getStatus() {
+        reconcileRemoteState();
         return stateMachine.getStatus();
     }
 
@@ -53,7 +54,7 @@ public class SshConnection implements TerminalConnection {
 
     @Override
     public boolean isConnected() {
-        return sshService != null && sshService.isConnected() && stateMachine.isConnected();
+        return reconcileRemoteState() && stateMachine.isConnected();
     }
 
     @Override
@@ -85,5 +86,24 @@ public class SshConnection implements TerminalConnection {
 
     public TerminalStateMachine getStateMachine() {
         return stateMachine;
+    }
+
+    public boolean probe() {
+        boolean alive = sshService != null && sshService.probeConnection();
+        if (!alive && stateMachine.isConnected()) {
+            stateMachine.transitionTo(ConnectionStatus.DISCONNECTED, "SSH liveness probe failed");
+            if (sshService != null) {
+                sshService.markUnreachable();
+            }
+        }
+        return alive;
+    }
+
+    private boolean reconcileRemoteState() {
+        boolean remoteConnected = sshService != null && sshService.isConnected();
+        if (!remoteConnected && stateMachine.isConnected()) {
+            stateMachine.transitionTo(ConnectionStatus.DISCONNECTED, "Remote SSH session closed");
+        }
+        return remoteConnected;
     }
 }

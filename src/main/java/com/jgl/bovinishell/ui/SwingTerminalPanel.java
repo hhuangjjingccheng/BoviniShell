@@ -393,7 +393,8 @@ public class SwingTerminalPanel extends JPanel {
             if (jediTermWidget != null) {
                 TerminalPanel tp = jediTermWidget.getTerminalPanel();
                 if (tp != null) {
-                    tp.setCursorVisible(true);
+                    boolean connected = isConnected();
+                    tp.setCursorVisible(connected);
                     applyCursorConfig(tp);
                     tp.requestFocusInWindow();
                     tp.repaint();

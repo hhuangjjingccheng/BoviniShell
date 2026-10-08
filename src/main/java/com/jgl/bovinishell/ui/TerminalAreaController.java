@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jediterm.terminal.ui.TerminalPanel;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
@@ -9,7 +10,9 @@ import com.jgl.bovinishell.config.HistoryManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionStatus;
+import com.jgl.bovinishell.connection.impl.SshConnection;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
 import com.jgl.bovinishell.core.event.ConnectionStateChangedEvent;
@@ -35,6 +38,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.AWTEvent;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseEvent;
 import java.awt.event.KeyEvent;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
 import com.jgl.bovinishell.ui.components.TiledTerminalPanel;
@@ -43,6 +47,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Swing 版本的终端区域控制器。
@@ -106,6 +112,8 @@ public class TerminalAreaController {
     private MainWindow mainWindow;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
     private final Timer connectionStatusTimer = new Timer(5000, e -> updateConnectionStatus());
+    private final AtomicBoolean connectionProbeRunning = new AtomicBoolean(false);
+    private final AtomicLong lastConnectionProbeRequest = new AtomicLong();
 
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -551,6 +559,8 @@ public class TerminalAreaController {
         });
         // 全局按键监听（双击 Ctrl 聚焦输入框、Ctrl+F/Cmd+F 打开搜索、Esc 关闭搜索）
         if (!GraphicsEnvironment.isHeadless()) {
+            Toolkit.getDefaultToolkit().addAWTEventListener(
+                    this::onUserActivity, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
             Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
                 if (event instanceof KeyEvent ke) {
                     if (ke.getID() == KeyEvent.KEY_PRESSED) {
@@ -738,6 +748,46 @@ public class TerminalAreaController {
         });
         // 快捷键绑定
         setupKeyBindings();
+    }
+
+    private void onUserActivity(AWTEvent event) {
+        boolean isActivity = (event instanceof MouseEvent mouseEvent && mouseEvent.getID() == MouseEvent.MOUSE_PRESSED)
+                || (event instanceof KeyEvent keyEvent && keyEvent.getID() == KeyEvent.KEY_PRESSED);
+        if (isActivity) {
+            requestConnectionProbe();
+        }
+    }
+
+    private void requestConnectionProbe() {
+        if (connectionProbeRunning.get()) {
+            return;
+        }
+        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+        if (!(currentPanel != null && currentPanel.getTerminalConnection() instanceof SshConnection connection)
+                || !connection.getStateMachine().isConnected()) {
+            return;
+        }
+        long currentTime = System.currentTimeMillis();
+        long lastRequestTime = lastConnectionProbeRequest.get();
+        if (lastRequestTime > 0 && currentTime - lastRequestTime < 1_000) {
+            return;
+        }
+        if (!connectionProbeRunning.compareAndSet(false, true)) {
+            return;
+        }
+        lastConnectionProbeRequest.set(currentTime);
+        try {
+            AppExecutors.io().execute(() -> {
+                try {
+                    connection.probe();
+                } finally {
+                    connectionProbeRunning.set(false);
+                }
+            });
+        } catch (RuntimeException e) {
+            connectionProbeRunning.set(false);
+            log.warn("Failed to schedule SSH connection probe", e);
+        }
     }
 
     private void setupKeyBindings() {
@@ -1194,6 +1244,10 @@ public class TerminalAreaController {
 
     // --- 底部栏功能 ---
     private void sendCurrentCommand() {
+        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+        if (currentPanel == null || !currentPanel.isConnected()) {
+            return;
+        }
         String cmd = commandInputField.getText().trim();
         if (!cmd.isEmpty()) {
             CommandExecutionContext ctx = executePipeline(cmd, SendCommandEvent.Target.CURRENT_SESSION);
@@ -1513,6 +1567,7 @@ public class TerminalAreaController {
             }
             SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
             if (currentPanel == null) {
+                commandInputField.setEnabled(false);
                 connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
                 connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
                 connectionStatusBtn.revalidate();
@@ -1522,6 +1577,7 @@ public class TerminalAreaController {
 
             if (currentPanel.getTerminalConnection() != null) {
                 ConnectionStatus status = currentPanel.getTerminalConnection().getStatus();
+                boolean connected = status == ConnectionStatus.CONNECTED;
                 if (status == ConnectionStatus.CONNECTED) {
                     connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTED_GREEN));
                     connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
@@ -1532,13 +1588,31 @@ public class TerminalAreaController {
                     connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_DISCONNECTED_RED));
                     connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
                 }
+                if (!connected || !currentPanel.isConnected()) {
+                    commandInputField.setEnabled(false);
+                    TerminalPanel terminalPanel = currentPanel.getTerminalPanel();
+                    if (terminalPanel != null) {
+                        terminalPanel.setCursorVisible(false);
+                    }
+                } else {
+                    commandInputField.setEnabled(true);
+                }
             } else {
                 boolean connected = currentPanel.isConnected();
+                commandInputField.setEnabled(connected);
                 connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, connected ? STATUS_CONNECTED_GREEN : STATUS_DISCONNECTED_RED));
                 connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
+                if (!connected) {
+                    TerminalPanel terminalPanel = currentPanel.getTerminalPanel();
+                    if (terminalPanel != null) {
+                        terminalPanel.setCursorVisible(false);
+                    }
+                }
             }
             connectionStatusBtn.revalidate();
             connectionStatusBtn.repaint();
+            commandInputField.revalidate();
+            commandInputField.repaint();
         });
     }
 
