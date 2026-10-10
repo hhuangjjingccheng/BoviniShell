@@ -5,7 +5,7 @@
     "host": "192.168.20.230",
     "port": 22,
     "username": "root",
-    "password": "12345678",
+    "password": "ENC(k2M7N++ithJaAr1s5g1Ew5ODxXmQ+QkaKWUrxHCwRz9BZ546)",
     "folderName": "测试"
   },
   {
@@ -14,7 +14,7 @@
     "host": "8.209.62.165",
     "port": 22,
     "username": "root",
-    "password": "Fuji2026",
+    "password": "ENC(uid3eNRMjoItOCc494zY9W/PZfSx1AJHPCtekfX7vuBOsXVY)",
     "folderName": "default"
   },
   {
@@ -23,7 +23,7 @@
     "host": "47.116.42.175",
     "port": 22,
     "username": "root",
-    "password": "17754119312Mf*",
+    "password": "ENC(GdFpag6w8XB2aAH3S4lbq7zXKWIWyL1J2JTXaEQPUk8Nqm/pPbbFLSFE)",
     "folderName": "default"
   },
   {
@@ -32,7 +32,7 @@
     "host": "8.209.62.165",
     "port": 22,
     "username": "root",
-    "password": "Fuji2026",
+    "password": "ENC(xKefLakE4oQUD2DF8MkuJmNkxWnIuXTeXdzpPpoCutUyeITx)",
     "folderName": "装潢2D"
   },
   {
@@ -41,7 +41,47 @@
     "host": "43.112.68.39",
     "port": 22,
     "username": "root",
-    "password": "Fuji2026",
+    "password": "ENC(d+HyG6OSlenOalB9F8oJljtYJlQQQxoo/xSieRzZuHbuRi+/)",
     "folderName": "装潢2D"
+  },
+  {
+    "id": "61b90afc-08f1-48e9-973d-1e99a0912b5e",
+    "name": "47.99.33.228",
+    "host": "47.99.33.228",
+    "port": 22,
+    "username": "root",
+    "password": "ENC(QVIqlUK6EdexoJEUVL3CgN40jxhg1nXKE16f8htyoyiL37TdsJgx)",
+    "folderName": "和亿",
+    "protocol": "SSH"
+  },
+  {
+    "id": "3fa34b84-cbd2-43dd-9d8d-379b17ddf11e",
+    "name": "47.98.179.188",
+    "host": "47.98.179.188",
+    "port": 22,
+    "username": "root",
+    "password": "ENC(eCJ+Jy0lzn+eCmIcxE/o+1uNEUWTCK0pfoympqQlR0ij4LvSROxakyo=)",
+    "folderName": "和亿",
+    "protocol": "SSH"
+  },
+  {
+    "id": "22064ce4-5f45-4943-8cea-8d74bfd14e1b",
+    "name": "121.40.219.143",
+    "host": "121.40.219.143",
+    "port": 22,
+    "username": "root",
+    "password": "ENC(xddWwcIYYJQcAVMiy0sjcznXrwZPuznU0DqXnopWrayst9hdPA==)",
+    "folderName": "和亿",
+    "protocol": "SSH"
+  },
+  {
+    "id": "42a1a158-2d10-4a4c-9777-e072b1d9188b",
+    "name": "120.27.236.184",
+    "host": "120.27.236.184",
+    "port": 22,
+    "username": "root",
+    "password": "ENC(NyzNU0nHAZtVmQCLHkh/ZPpsdEDHMl5T/V9djvsWD97voTIYIQta)",
+    "folderName": "和亿",
+    "protocol": "SSH"
   }
 ]

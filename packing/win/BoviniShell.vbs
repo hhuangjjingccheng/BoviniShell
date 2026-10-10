@@ -94,7 +94,7 @@ End If
 ' 5. 执行启动或弹窗提示
 If targetJava <> "" Then
     Dim cmdLine
-    cmdLine = """" & targetJava & """ -XX:+UseSerialGC -Xms24m -Xmx256m -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=40 -XX:-ShrinkHeapInSteps -Xss384k -XX:CICompilerCount=2 -jar """ & jarPath & """"
+    cmdLine = """" & targetJava & """ -XX:+UseSerialGC -Xms24m -Xmx512m -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=40 -XX:-ShrinkHeapInSteps -Xss384k -XX:CICompilerCount=2 -jar """ & jarPath & """"
     shell.Run cmdLine, 0, False
 Else
     Dim btn

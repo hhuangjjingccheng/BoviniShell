@@ -30,6 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.jgl.bovinishell.utils.PasswordCrypto;
+
 /**
  * 基于 JSON 文件的终端会话仓储实现。
  * <p>
@@ -37,8 +39,8 @@ import java.util.Optional;
  * 1. 自动从 Classpath 释放默认 sessions.json 模板 (/json/sessions.json)；
  * 2. 运行时持久化到系统用户数据目录 (AppConstants.APP_DATA_DIR / sessions.json)；
  * 3. 开发态智能双向同步：处于工程源码开发环境时，自动将最新会话同步回写至 src/main/resources/json/sessions.json 与编译目录；
- * 4. 自动兼容旧版嵌套结构迁移 (folders -> sessions)，平铺平滑升级；
- * 5. 单元测试沙箱隔离与 devFileOverride 支持。
+ * 4. 单元测试沙箱隔离与 devFileOverride 支持；
+ * 5. 密码凭据透明加解密：读取时自动还原明文，写入/同步时使用 AES-GCM 加密存储，保证凭据安全性。
  */
 @Singleton
 public class JsonSessionRepository implements SessionRepository {
@@ -78,7 +80,6 @@ public class JsonSessionRepository implements SessionRepository {
     @Override
     public List<SessionConfig> findAll() {
         synchronized (ioLock) {
-            migrateLegacySessionsFileIfNeeded();
             List<SessionConfig> list = null;
             File devFile = getDevWorkspaceFile();
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
@@ -95,7 +96,16 @@ public class JsonSessionRepository implements SessionRepository {
                         ArrayList::new
                 );
             }
-            return list != null ? list : new ArrayList<>();
+            if (list == null) {
+                return new ArrayList<>();
+            }
+            // 遍历解密密码字段，确保在业务内存中始终为真实明文
+            for (SessionConfig s : list) {
+                if (s != null && s.getPassword() != null) {
+                    s.setPassword(PasswordCrypto.decrypt(s.getPassword()));
+                }
+            }
+            return list;
         }
     }
 
@@ -103,8 +113,16 @@ public class JsonSessionRepository implements SessionRepository {
     public void saveAll(List<SessionConfig> sessions) {
         synchronized (ioLock) {
             List<SessionConfig> listToSave = sessions != null ? sessions : new ArrayList<>();
-            storageService.saveData(SESSIONS_FILE, listToSave);
-            syncToDevWorkspace(listToSave);
+            // 深拷贝列表并加密密码，确保落盘与开发态同步均为密文，同时绝不修改调用方内存中的对象
+            List<SessionConfig> encryptedList = new ArrayList<>(listToSave.size());
+            for (SessionConfig s : listToSave) {
+                if (s == null) continue;
+                SessionConfig copy = s.copy();
+                copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                encryptedList.add(copy);
+            }
+            storageService.saveData(SESSIONS_FILE, encryptedList);
+            syncToDevWorkspace(encryptedList);
         }
     }
 
@@ -243,58 +261,4 @@ public class JsonSessionRepository implements SessionRepository {
         return targetFile.exists() ? targetFile : null;
     }
 
-    /**
-     * 兼容旧版本（嵌套 folders -> sessions 结构）的 sessions.json 幂等迁移。
-     */
-    private void migrateLegacySessionsFileIfNeeded() {
-        File file = new File(baseDir, SESSIONS_FILE);
-        if (!file.exists()) {
-            return;
-        }
-        try {
-            String raw = Files.readString(file.toPath(), StandardCharsets.UTF_8).trim();
-            if (raw.isEmpty()) {
-                return;
-            }
-            JsonElement root = JsonParser.parseString(raw);
-            if (!root.isJsonObject()) {
-                return; // 当前格式为 JSON 数组，无需迁移
-            }
-            JsonObject obj = root.getAsJsonObject();
-            if (!obj.has("folders")) {
-                return; // 不是旧版嵌套结构
-            }
-            LegacySessionsFile legacy = gson.fromJson(root, LegacySessionsFile.class);
-            List<SessionConfig> flat = new ArrayList<>();
-            if (legacy.folders != null) {
-                for (LegacyFolder folder : legacy.folders) {
-                    if (folder == null || folder.sessions == null) {
-                        continue;
-                    }
-                    for (SessionConfig s : folder.sessions) {
-                        if (s.getFolderName() == null || s.getFolderName().isEmpty()) {
-                            s.setFolderName(folder.name);
-                        }
-                        flat.add(s);
-                    }
-                }
-            }
-            if (!flat.isEmpty()) {
-                storageService.saveData(SESSIONS_FILE, flat);
-                syncToDevWorkspace(flat);
-                log.info("已将旧版嵌套 sessions.json（{} 个会话）自动平铺迁移为标准格式", flat.size());
-            }
-        } catch (Exception e) {
-            log.warn("旧版 sessions.json 迁移检测失败，将回退到默认机制", e);
-        }
-    }
-
-    private static class LegacySessionsFile {
-        List<LegacyFolder> folders;
-    }
-
-    private static class LegacyFolder {
-        String name;
-        List<SessionConfig> sessions;
-    }
 }

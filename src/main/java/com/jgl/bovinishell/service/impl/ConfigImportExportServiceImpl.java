@@ -25,6 +25,7 @@ import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.service.ConfigImportExportService;
+import com.jgl.bovinishell.utils.PasswordCrypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -396,7 +397,17 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             case HISTORY -> gson.toJson(historyRepository.loadHistory());
             case KEYS -> gson.toJson(keyRepository.findAll());
             case PROJECTS -> gson.toJson(projectRepository.findAll());
-            case SESSIONS -> gson.toJson(sessionRepository.findAll());
+            case SESSIONS -> {
+                List<SessionConfig> sessions = sessionRepository.findAll();
+                List<SessionConfig> encrypted = new ArrayList<>(sessions.size());
+                for (SessionConfig s : sessions) {
+                    if (s == null) continue;
+                    SessionConfig copy = s.copy();
+                    copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                    encrypted.add(copy);
+                }
+                yield gson.toJson(encrypted);
+            }
         };
     }
 
@@ -581,6 +592,12 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             case SESSIONS -> {
                 List<SessionConfig> imported = gson.fromJson(json, new TypeToken<List<SessionConfig>>() {}.getType());
                 if (imported == null) imported = new ArrayList<>();
+                // 解密还原内存明文凭据
+                for (SessionConfig imp : imported) {
+                    if (imp != null && imp.getPassword() != null) {
+                        imp.setPassword(PasswordCrypto.decrypt(imp.getPassword()));
+                    }
+                }
                 if (strategy == ImportStrategy.OVERWRITE) {
                     sessionRepository.saveAll(imported);
                     count = imported.size();
@@ -595,7 +612,7 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                     sessionRepository.saveAll(current);
                     count = current.size();
                 }
-                syncToDevWorkspaceJson(type.getFileName(), sessionRepository.findAll());
+                // 注：sessionRepository.saveAll 已自动完成加密落盘和开发态同步，无需且不可再使用明文调用 syncToDevWorkspaceJson
             }
         }
         return count;

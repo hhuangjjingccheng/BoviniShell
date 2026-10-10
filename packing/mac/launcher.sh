@@ -119,7 +119,7 @@ if [ -n "$TARGET_JAVA" ]; then
     exec "$TARGET_JAVA" \
         -XX:+UseSerialGC \
         -Xms16m \
-        -Xmx192m \
+        -Xmx512m \
         -XX:MinHeapFreeRatio=15 \
         -XX:MaxHeapFreeRatio=40 \
         -XX:-ShrinkHeapInSteps \

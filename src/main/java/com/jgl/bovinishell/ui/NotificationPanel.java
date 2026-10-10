@@ -186,9 +186,16 @@ public class NotificationPanel extends RoundedCardPanel {
         if (repo != null) {
             List<NotificationItem> saved = repo.findAll();
             if (saved != null && !saved.isEmpty()) {
-                for (int i = saved.size() - 1; i >= 0; i--) {
-                    addNotificationInternal(saved.get(i), false);
+                if (listPanel.isAncestorOf(emptyPanel)) {
+                    listPanel.remove(emptyPanel);
                 }
+                for (NotificationItem item : saved) {
+                    if (item != null) {
+                        normalizeTime(item);
+                        items.add(item);
+                    }
+                }
+                rebuildList();
                 return;
             }
         }
@@ -217,7 +224,7 @@ public class NotificationPanel extends RoundedCardPanel {
         addNotificationInternal(item, true);
     }
 
-    private void addNotificationInternal(NotificationItem item, boolean persist) {
+    private void normalizeTime(NotificationItem item) {
         if (item == null) return;
         if (item.getTime() == null || item.getTime().isEmpty()) {
             item.setTime(LocalDateTime.now().format(TIME_FMT));
@@ -232,10 +239,18 @@ public class NotificationPanel extends RoundedCardPanel {
             }
             item.setTime(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/M/d")) + " " + timeStr);
         }
+    }
+
+    private void addNotificationInternal(NotificationItem item, boolean persist) {
+        if (item == null) return;
+        normalizeTime(item);
         if (listPanel.isAncestorOf(emptyPanel)) {
             listPanel.remove(emptyPanel);
         }
         items.add(0, item);
+        while (items.size() > 200) {
+            items.remove(items.size() - 1);
+        }
         rebuildList();
 
         if (persist) {
