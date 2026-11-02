@@ -33,15 +33,38 @@ public class TerminalConfig {
      */
     private int defaultPort = AppConstants.DEFAULT_SSH_PORT;
 
+    /**
+     * 终端背景壁纸图片绝对路径（留空表示无壁纸）。
+     */
+    private String backgroundImagePath = "";
+
+    /**
+     * 终端壁纸不透明度 (0.0f ~ 1.0f)，默认 0.25f。
+     */
+    private float backgroundOpacity = 0.25f;
+
+    /**
+     * 终端壁纸适应模式：COVER (等比裁剪铺满), CONTAIN (等比完整居中), STRETCH (拉伸填满), CENTER (居中原图)。
+     */
+    private String backgroundStyle = "COVER";
+
     public TerminalConfig() {
     }
 
     public TerminalConfig(String fontFamily, int fontSize, String cursorShape, boolean cursorBlink, int defaultPort) {
+        this(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort, "", 0.25f, "COVER");
+    }
+
+    public TerminalConfig(String fontFamily, int fontSize, String cursorShape, boolean cursorBlink, int defaultPort,
+                          String backgroundImagePath, float backgroundOpacity, String backgroundStyle) {
         this.fontFamily = fontFamily != null ? fontFamily : "";
         this.fontSize = fontSize > 0 ? fontSize : 13;
         this.cursorShape = cursorShape != null ? cursorShape : "BLOCK";
         this.cursorBlink = cursorBlink;
         this.defaultPort = (defaultPort > 0 && defaultPort <= 65535) ? defaultPort : AppConstants.DEFAULT_SSH_PORT;
+        this.backgroundImagePath = backgroundImagePath != null ? backgroundImagePath : "";
+        this.backgroundOpacity = (backgroundOpacity >= 0.0f && backgroundOpacity <= 1.0f) ? backgroundOpacity : 0.25f;
+        this.backgroundStyle = backgroundStyle != null && !backgroundStyle.isBlank() ? backgroundStyle : "COVER";
     }
 
     public String getFontFamily() {
@@ -84,6 +107,30 @@ public class TerminalConfig {
         this.defaultPort = (defaultPort > 0 && defaultPort <= 65535) ? defaultPort : AppConstants.DEFAULT_SSH_PORT;
     }
 
+    public String getBackgroundImagePath() {
+        return backgroundImagePath != null ? backgroundImagePath : "";
+    }
+
+    public void setBackgroundImagePath(String backgroundImagePath) {
+        this.backgroundImagePath = backgroundImagePath != null ? backgroundImagePath : "";
+    }
+
+    public float getBackgroundOpacity() {
+        return (backgroundOpacity >= 0.0f && backgroundOpacity <= 1.0f) ? backgroundOpacity : 0.25f;
+    }
+
+    public void setBackgroundOpacity(float backgroundOpacity) {
+        this.backgroundOpacity = (backgroundOpacity >= 0.0f && backgroundOpacity <= 1.0f) ? backgroundOpacity : 0.25f;
+    }
+
+    public String getBackgroundStyle() {
+        return backgroundStyle != null && !backgroundStyle.isBlank() ? backgroundStyle : "COVER";
+    }
+
+    public void setBackgroundStyle(String backgroundStyle) {
+        this.backgroundStyle = backgroundStyle != null && !backgroundStyle.isBlank() ? backgroundStyle : "COVER";
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -92,13 +139,16 @@ public class TerminalConfig {
         return fontSize == that.fontSize &&
                 cursorBlink == that.cursorBlink &&
                 defaultPort == that.defaultPort &&
+                Float.compare(that.backgroundOpacity, backgroundOpacity) == 0 &&
                 Objects.equals(fontFamily, that.fontFamily) &&
-                Objects.equals(cursorShape, that.cursorShape);
+                Objects.equals(cursorShape, that.cursorShape) &&
+                Objects.equals(backgroundImagePath, that.backgroundImagePath) &&
+                Objects.equals(backgroundStyle, that.backgroundStyle);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort);
+        return Objects.hash(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort, backgroundImagePath, backgroundOpacity, backgroundStyle);
     }
 
     @Override
@@ -109,6 +159,9 @@ public class TerminalConfig {
                 ", cursorShape='" + cursorShape + '\'' +
                 ", cursorBlink=" + cursorBlink +
                 ", defaultPort=" + defaultPort +
+                ", backgroundImagePath='" + backgroundImagePath + '\'' +
+                ", backgroundOpacity=" + backgroundOpacity +
+                ", backgroundStyle='" + backgroundStyle + '\'' +
                 '}';
     }
 }

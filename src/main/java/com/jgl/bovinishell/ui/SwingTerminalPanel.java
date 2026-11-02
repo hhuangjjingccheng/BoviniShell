@@ -24,12 +24,16 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
+import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
@@ -41,8 +45,11 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.awt.im.InputMethodRequests;
 import java.io.File;
 import java.io.IOException;
@@ -101,12 +108,13 @@ public class SwingTerminalPanel extends JPanel {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
         Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-        setBackground(bg);
-        setOpaque(true);
+        boolean hasWp = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+        setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
+        setOpaque(!hasWp);
         // 创建 JediTerm JediTermWidget
         jediTermWidget = createTerminalWidget();
-        jediTermWidget.getComponent().setBackground(bg);
-        jediTermWidget.getComponent().setOpaque(true);
+        jediTermWidget.getComponent().setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
+        jediTermWidget.getComponent().setOpaque(!hasWp);
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
 
         // 绑定点击聚焦监听，确保用户点击终端任意区域立即激活光标闪烁与焦点
@@ -143,6 +151,13 @@ public class SwingTerminalPanel extends JPanel {
         // 允许终端视口在平铺或分屏模式下弹性伸缩，避免固定死锁
         setMinimumSize(new Dimension(0, 0));
         setPreferredSize(new Dimension(800, 600));
+
+        // 加载终端背景壁纸并订阅全局配置变更事件实现热更新
+        reloadWallpaperConfig();
+        TerminalWallpaperRenderer.getInstance().addChangeListener(this::applyTheme);
+        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+            SwingUtilities.invokeLater(this::reloadWallpaperConfig);
+        });
     }
 
     private static void disableInputMethodsRecursively(Component c) {
@@ -184,17 +199,16 @@ public class SwingTerminalPanel extends JPanel {
             @Override
             public TextStyle getDefaultStyle() {
                 Color panelBg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-                com.jediterm.core.Color bgColor = new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
-                if (isDarkTheme) {
-                    return new TextStyle(
-                            new TerminalColor(new com.jediterm.core.Color(223, 225, 229)),
-                            new TerminalColor(bgColor)
-                    );
-                }
-                return new TextStyle(
-                        new TerminalColor(new com.jediterm.core.Color(30, 30, 30)),
-                        new TerminalColor(bgColor)
-                );
+                TerminalColor fg = isDarkTheme
+                        ? new TerminalColor(new com.jediterm.core.Color(223, 225, 229))
+                        : new TerminalColor(new com.jediterm.core.Color(30, 30, 30));
+                TerminalColor bg = new TerminalColor(() -> {
+                    if (hasWallpaper()) {
+                        return new com.jediterm.core.Color(0, 0, 0, 0);
+                    }
+                    return new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
+                });
+                return new TextStyle(fg, bg);
             }
         };
         return new JediTermWidget(settingsProvider) {
@@ -210,8 +224,25 @@ public class SwingTerminalPanel extends JPanel {
                     SettingsProvider settingsProvider,
                     StyleState styleState,
                     TerminalTextBuffer textBuffer) {
+                boolean hasWp = hasWallpaper();
                 Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
                 TerminalPanel panel = new TerminalPanel(settingsProvider, textBuffer, styleState) {
+                    @Override
+                    public com.jediterm.core.Color getWindowBackground() {
+                        if (hasWallpaper()) {
+                            return new com.jediterm.core.Color(0, 0, 0, 0);
+                        }
+                        return super.getWindowBackground();
+                    }
+
+                    @Override
+                    public Color getBackground() {
+                        if (hasWallpaper()) {
+                            return new Color(0, 0, 0, 0);
+                        }
+                        return super.getBackground();
+                    }
+
                     @Override
                     public InputMethodRequests getInputMethodRequests() {
                         return null;
@@ -246,8 +277,8 @@ public class SwingTerminalPanel extends JPanel {
                         return baseFont;
                     }
                 };
-                panel.setBackground(bg);
-                panel.setOpaque(true);
+                panel.setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
+                panel.setOpaque(!hasWp);
                 panel.enableInputMethods(false);
                 applyCursorConfig(panel);
                 setupClickToFocus(panel);
@@ -289,6 +320,31 @@ public class SwingTerminalPanel extends JPanel {
         }
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        boolean inCard = isAncestorCardPanel();
+        if (!inCard) {
+            if (hasWallpaper()) {
+                paintWallpaper(g, getWidth(), getHeight());
+            } else {
+                g.setColor(isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE);
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
+        }
+        super.paintComponent(g);
+    }
+
+    private boolean isAncestorCardPanel() {
+        Container p = getParent();
+        while (p != null) {
+            if (p instanceof com.jgl.bovinishell.ui.components.RoundedCardPanel) {
+                return true;
+            }
+            p = p.getParent();
+        }
+        return false;
+    }
+
     /**
      * 应用当前主题
      */
@@ -296,15 +352,32 @@ public class SwingTerminalPanel extends JPanel {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
         Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-        Color fg = isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
-        setBackground(bg);
-        if (jediTermWidget != null) {
-            jediTermWidget.getComponent().setBackground(bg);
-            // 通过 TerminalPanel 更新样式
-            TerminalPanel terminalPanel = jediTermWidget.getTerminalPanel();
-            if (terminalPanel != null) {
-                terminalPanel.setBackground(bg);
-                terminalPanel.repaint();
+        boolean hasWp = hasWallpaper();
+        if (hasWp) {
+            setBackground(new Color(0, 0, 0, 0));
+            setOpaque(false);
+            if (jediTermWidget != null) {
+                jediTermWidget.getComponent().setBackground(new Color(0, 0, 0, 0));
+                jediTermWidget.getComponent().setOpaque(false);
+                TerminalPanel terminalPanel = jediTermWidget.getTerminalPanel();
+                if (terminalPanel != null) {
+                    terminalPanel.setBackground(new Color(0, 0, 0, 0));
+                    terminalPanel.setOpaque(false);
+                    terminalPanel.repaint();
+                }
+            }
+        } else {
+            setBackground(bg);
+            setOpaque(true);
+            if (jediTermWidget != null) {
+                jediTermWidget.getComponent().setBackground(bg);
+                jediTermWidget.getComponent().setOpaque(true);
+                TerminalPanel terminalPanel = jediTermWidget.getTerminalPanel();
+                if (terminalPanel != null) {
+                    terminalPanel.setBackground(bg);
+                    terminalPanel.setOpaque(true);
+                    terminalPanel.repaint();
+                }
             }
         }
         revalidate();
@@ -745,5 +818,43 @@ public class SwingTerminalPanel extends JPanel {
         if (panel == null) return 0;
         SubstringFinder.FindResult result = panel.getFindResult();
         return (result != null && result.getItems() != null) ? result.getItems().size() : 0;
+    }
+
+    /**
+     * 判断当前是否启用了有效的终端壁纸
+     */
+    public boolean hasWallpaper() {
+        return TerminalWallpaperRenderer.getInstance().hasWallpaper();
+    }
+
+    /**
+     * 重新从全局配置加载终端背景壁纸
+     */
+    public void reloadWallpaperConfig() {
+        TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+        applyTheme();
+    }
+
+    public String getWallpaperPath() {
+        return TerminalWallpaperRenderer.getInstance().getWallpaperPath();
+    }
+
+    public float getWallpaperOpacity() {
+        return TerminalWallpaperRenderer.getInstance().getWallpaperOpacity();
+    }
+
+    public String getWallpaperStyle() {
+        return TerminalWallpaperRenderer.getInstance().getWallpaperStyle();
+    }
+
+    public BufferedImage getWallpaperImage() {
+        return TerminalWallpaperRenderer.getInstance().getWallpaperImage();
+    }
+
+    /**
+     * 在终端视口绘制背景壁纸及高对比度半透明遮罩（向后兼容调用）
+     */
+    public void paintWallpaper(Graphics g, int w, int h) {
+        TerminalWallpaperRenderer.getInstance().paintWallpaper(g, w, h, 0, isDarkTheme);
     }
 }

@@ -11,7 +11,10 @@
     "fontSize": 13,
     "cursorShape": "BLOCK",
     "cursorBlink": true,
-    "defaultPort": 22
+    "defaultPort": 22,
+    "backgroundImagePath": "/Users/hhuangjjingccheng/Desktop/微信图片_20260713201534_9947_18.jpg",
+    "backgroundOpacity": 0.25,
+    "backgroundStyle": "COVER"
   },
   "sshTimeoutSeconds": 15,
   "sshKeepAliveInterval": 30,

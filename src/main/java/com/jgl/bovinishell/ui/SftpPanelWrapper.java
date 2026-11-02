@@ -10,29 +10,46 @@ import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.ssh.SftpFileItem;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.*;
+import javax.swing.plaf.basic.BasicSplitPaneDivider;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
 import java.beans.Beans;
+import java.io.File;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * 左侧 SFTP 文件管理卡片容器 (SftpPanelWrapper)
+ * 现代化双栏 SFTP 文件管理卡片容器 (SftpPanelWrapper)。
  * <p>
- * 卡片顶部与整体视觉风格严格对齐资源管理器 (ExplorerPanel) 标准。
+ * 将原有 SFTP 区域一分为二，使用优雅竖向分割线隔开保持为一个整体：
+ * <ul>
+ *   <li>左栏：默认展示本机 (Local) 文件系统，支持全属性浏览、文件管理、拖拽与上传；</li>
+ *   <li>右栏：默认展示当前活跃终端会话所连的远程服务器 (Remote SFTP)，随活动终端标签页无缝联动；</li>
+ *   <li>两栏协同：支持跨栏拖拽互传、一键上传下载、双向实时同步刷新。</li>
+ * </ul>
  */
 public class SftpPanelWrapper extends RoundedCardPanel {
     private final TerminalAreaController terminalAreaController;
     private final Map<String, SftpBrowserWidget> widgetCache = new HashMap<>();
-    private final JPanel contentPanel;
-    private final JLabel noSessionLabel;
+
+    // 双栏核心组件
+    private final LocalFileBrowserWidget localBrowserWidget;
+    private final JPanel remoteContainerPanel;
+    private final JPanel remoteNoSessionPanel;
+    private final JSplitPane splitPane;
+
+    // 顶栏控制组件
     private JLabel titleLabel;
-    private SftpBrowserWidget currentWidget;
+    private SftpBrowserWidget currentRemoteWidget;
 
     public SftpPanelWrapper() {
         this(null);
@@ -42,7 +59,65 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         super(new BorderLayout());
         this.terminalAreaController = terminalAreaController;
 
-        // 1. 顶栏：标题 + 右侧操作按钮组 (与 ExplorerPanel 完全统一)
+        // 1. 初始化两栏核心组件
+        // 左栏：本机文件浏览器 (默认展示本机用户主目录)
+        localBrowserWidget = new LocalFileBrowserWidget(files -> {
+            if (currentRemoteWidget != null) {
+                currentRemoteWidget.uploadFiles(files);
+            } else {
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION));
+            }
+        });
+
+        // 右栏：远程服务器容器 (无会话时显示引导占位面板)
+        remoteContainerPanel = new JPanel(new BorderLayout());
+        remoteContainerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
+        remoteContainerPanel.setOpaque(false);
+
+        remoteNoSessionPanel = createNoSessionPlaceholder();
+        remoteContainerPanel.add(remoteNoSessionPanel, BorderLayout.CENTER);
+
+        // 双栏水平分割面板 (一分为二，竖线隔开，整体统一)
+        splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, localBrowserWidget, remoteContainerPanel);
+        splitPane.setDividerSize(4);
+        splitPane.setContinuousLayout(true);
+        splitPane.setResizeWeight(0.5);
+        splitPane.setBorder(BorderFactory.createEmptyBorder());
+        splitPane.setOpaque(false);
+        splitPane.putClientProperty("JSplitPane.style", "plain");
+        splitPane.putClientProperty("JSplitPane.gripDotCount", 0);
+
+        // 自定义分割条竖线视觉样式
+        splitPane.setUI(new BasicSplitPaneUI() {
+            @Override
+            public BasicSplitPaneDivider createDefaultDivider() {
+                return new BasicSplitPaneDivider(this) {
+                    @Override
+                    public void paint(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        try {
+                            g2.setColor(ThemeUtils.getCardBackgroundColor());
+                            g2.fillRect(0, 0, getWidth(), getHeight());
+
+                            g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                            // 表头顶线与底线十字贯通补齐，使左右两栏水平分割线 100% 连贯无缝
+                            // 顶部分割线 (与左右两栏 topBar 底部边框 y=25 严格对齐)
+                            g2.fillRect(0, 25, getWidth(), 1);
+                            // 底部分割线 (与左右两栏 tableHeader 底部边框 y=49 严格对齐)
+                            g2.fillRect(0, 49, getWidth(), 1);
+
+                            // 中央垂直分割线
+                            int x = getWidth() / 2;
+                            g2.drawLine(x, 0, x, getHeight());
+                        } finally {
+                            g2.dispose();
+                        }
+                    }
+                };
+            }
+        });
+
+        // 2. 顶栏：标题 + 两端连接状态指示 + 右侧操作按钮组
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         headerPanel.setOpaque(false);
@@ -56,30 +131,43 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         JPanel btnPanel = new JPanel(new GridBagLayout());
         btnPanel.setOpaque(false);
 
+        // 刷新按钮：同时刷新本机文件与远程服务器
         JButton refreshBtn = createHeaderBtn(AppIcons.REFRESH, I18nUtils.getString(I18nKeys.COMMON_REFRESH));
         refreshBtn.addActionListener(e -> {
-            if (currentWidget != null) {
-                currentWidget.refresh();
-            } else {
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+            localBrowserWidget.refresh();
+            if (currentRemoteWidget != null) {
+                currentRemoteWidget.refresh();
             }
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_REFRESH));
         });
 
+        // 上传按钮：将本地选中的文件上传至当前远程服务器目录
         JButton uploadBtn = createHeaderBtn(AppIcons.UPLOAD, I18nUtils.getString(I18nKeys.COMMON_UPLOAD));
         uploadBtn.addActionListener(e -> {
-            if (currentWidget != null) {
-                currentWidget.showUploadMenu(uploadBtn);
+            if (currentRemoteWidget != null) {
+                List<File> selectedLocal = localBrowserWidget.getSelectedFiles();
+                if (!selectedLocal.isEmpty()) {
+                    currentRemoteWidget.uploadFiles(selectedLocal);
+                } else {
+                    currentRemoteWidget.showUploadMenu(uploadBtn);
+                }
             } else {
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION));
             }
         });
 
+        // 下载按钮：将远程选中的文件下载至本机当前浏览目录
         JButton downloadBtn = createHeaderBtn(AppIcons.DOWNLOAD, I18nUtils.getString(I18nKeys.COMMON_DOWNLOAD));
         downloadBtn.addActionListener(e -> {
-            if (currentWidget != null) {
-                currentWidget.download();
+            if (currentRemoteWidget != null) {
+                List<SftpFileItem> remoteSelected = currentRemoteWidget.getSelectedItems();
+                if (!remoteSelected.isEmpty()) {
+                    currentRemoteWidget.downloadFilesTo(remoteSelected, localBrowserWidget.getCurrentDirectory());
+                } else {
+                    currentRemoteWidget.download();
+                }
             } else {
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION));
             }
         });
 
@@ -103,22 +191,55 @@ public class SftpPanelWrapper extends RoundedCardPanel {
 
         headerPanel.add(btnPanel, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
-
-        // 2. 主体内容面板
-        contentPanel = new JPanel(new BorderLayout());
-        contentPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        contentPanel.setOpaque(false);
-        add(contentPanel, BorderLayout.CENTER);
-
-        noSessionLabel = new JLabel(I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
-        noSessionLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        noSessionLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        noSessionLabel.setFont(noSessionLabel.getFont().deriveFont(12f));
+        add(splitPane, BorderLayout.CENTER);
 
         if (!Beans.isDesignTime()) {
             initEvents();
         }
         updateSftpView(null);
+
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean initialized = false;
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                if (!initialized && getWidth() > 0) {
+                    splitPane.setDividerLocation(0.5);
+                    initialized = true;
+                }
+            }
+        });
+    }
+
+    private JPanel createNoSessionPlaceholder() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(ThemeUtils.getCardBackgroundColor());
+        panel.setOpaque(false);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(0, 0, 8, 0);
+
+        JLabel iconLabel = new JLabel(AppIcons.COMPUTER.get(AppIcons.SIZE_LARGE));
+        iconLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        panel.add(iconLabel, gbc);
+
+        gbc.gridy = 1;
+        gbc.insets = new Insets(0, 0, 4, 0);
+        JLabel title = new JLabel(I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION));
+        title.setFont(FontUtils.getUIFont(Font.BOLD, 13f));
+        title.setForeground(UIManager.getColor("Label.disabledForeground"));
+        panel.add(title, gbc);
+
+        gbc.gridy = 2;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        JLabel desc = new JLabel(I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION_HINT));
+        desc.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        desc.setForeground(UIManager.getColor("Label.disabledForeground"));
+        panel.add(desc, gbc);
+
+        return panel;
     }
 
     private void initEvents() {
@@ -151,21 +272,25 @@ public class SftpPanelWrapper extends RoundedCardPanel {
     }
 
     private void updateSftpView(String tabId) {
-        contentPanel.removeAll();
-        currentWidget = null;
+        remoteContainerPanel.removeAll();
+        currentRemoteWidget = null;
         String baseTitle = I18nUtils.getString(I18nKeys.SFTP_TITLE);
+        String localTitle = I18nUtils.getString(I18nKeys.SFTP_LOCAL_TITLE);
+
         if (tabId == null || terminalAreaController == null) {
-            titleLabel.setText(baseTitle);
-            titleLabel.setToolTipText(baseTitle);
-            contentPanel.add(noSessionLabel, BorderLayout.CENTER);
+            String fullTitle = baseTitle + " - [" + localTitle + " ⇄ " + I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION) + "]";
+            titleLabel.setText(fullTitle);
+            titleLabel.setToolTipText(fullTitle);
+            remoteContainerPanel.add(remoteNoSessionPanel, BorderLayout.CENTER);
         } else {
             TerminalTab tab = terminalAreaController.getModel().getTab(tabId);
             com.jgl.bovinishell.ssh.SshService sshService = tab != null ? tab.getSshService() : null;
             if (tab != null && sshService != null && sshService.isConnected()) {
                 String name = tab.getConfig() != null && tab.getConfig().getName() != null && !tab.getConfig().getName().isEmpty()
                         ? tab.getConfig().getName() : (tab.getConfig() != null ? tab.getConfig().getHost() : "");
-                titleLabel.setText(name.isEmpty() ? baseTitle : baseTitle + " - [" + name + "]");
-                titleLabel.setToolTipText(name.isEmpty() ? baseTitle : baseTitle + " - " + name);
+                String fullTitle = baseTitle + " - [" + localTitle + " ⇄ " + (name.isEmpty() ? I18nUtils.getString(I18nKeys.SFTP_REMOTE_TITLE) : name) + "]";
+                titleLabel.setText(fullTitle);
+                titleLabel.setToolTipText(fullTitle);
 
                 SftpBrowserWidget existing = widgetCache.get(tabId);
                 if (existing != null && existing.getSshService() != sshService) {
@@ -188,19 +313,26 @@ public class SftpPanelWrapper extends RoundedCardPanel {
                 }
                 widgetCache.put(tabId, existing);
                 existing.setSessionConfig(tab.getConfig());
-                currentWidget = existing;
-                contentPanel.add(existing, BorderLayout.CENTER);
+
+                // 绑定两栏双向协同：远程下载优先保存至左侧当前本地目录，下载完成后自动刷新左侧本地视图
+                existing.setLocalDirectorySupplier(localBrowserWidget::getCurrentDirectory);
+                existing.setOnDownloadCompletedCallback(localBrowserWidget::refresh);
+
+                currentRemoteWidget = existing;
+                remoteContainerPanel.add(existing, BorderLayout.CENTER);
             } else {
-                titleLabel.setText(baseTitle);
-                titleLabel.setToolTipText(baseTitle);
-                contentPanel.add(noSessionLabel, BorderLayout.CENTER);
+                String fullTitle = baseTitle + " - [" + localTitle + " ⇄ " + I18nUtils.getString(I18nKeys.SFTP_NO_REMOTE_SESSION) + "]";
+                titleLabel.setText(fullTitle);
+                titleLabel.setToolTipText(fullTitle);
+                remoteContainerPanel.add(remoteNoSessionPanel, BorderLayout.CENTER);
             }
         }
+
         if (terminalAreaController != null && terminalAreaController.getModel() != null) {
             widgetCache.keySet().removeIf(id -> terminalAreaController.getModel().getTab(id) == null);
         }
-        contentPanel.revalidate();
-        contentPanel.repaint();
+        remoteContainerPanel.revalidate();
+        remoteContainerPanel.repaint();
     }
 
     private JButton createHeaderBtn(AppIcons icon, String tooltip) {
@@ -215,6 +347,14 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         btn.setMargin(new Insets(2, 2, 2, 2));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
+    }
+
+    public LocalFileBrowserWidget getLocalBrowserWidget() {
+        return localBrowserWidget;
+    }
+
+    public SftpBrowserWidget getCurrentRemoteWidget() {
+        return currentRemoteWidget;
     }
 
     public void removeWidgetCache(String tabId) {

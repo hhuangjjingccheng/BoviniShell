@@ -239,6 +239,30 @@ public class AppConfig {
         getTerminal().setDefaultPort(defaultPort);
     }
 
+    public String getTerminalBackgroundImagePath() {
+        return getTerminal().getBackgroundImagePath();
+    }
+
+    public void setTerminalBackgroundImagePath(String path) {
+        getTerminal().setBackgroundImagePath(path);
+    }
+
+    public float getTerminalBackgroundOpacity() {
+        return getTerminal().getBackgroundOpacity();
+    }
+
+    public void setTerminalBackgroundOpacity(float opacity) {
+        getTerminal().setBackgroundOpacity(opacity);
+    }
+
+    public String getTerminalBackgroundStyle() {
+        return getTerminal().getBackgroundStyle();
+    }
+
+    public void setTerminalBackgroundStyle(String style) {
+        getTerminal().setBackgroundStyle(style);
+    }
+
     public int getSshTimeoutSeconds() {
         return sshTimeoutSeconds > 0 ? sshTimeoutSeconds : 15;
     }

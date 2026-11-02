@@ -129,13 +129,20 @@ public class TerminalAreaController {
         this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP) {
             @Override
             protected void paintComponent(Graphics g) {
-                // 1. 在底层统一绘制整条顶栏背景 (从 x=0 到 x=width，高度 30px)，消除空白区发黑与背景断层
+                // 1. 顶栏背景绘制 (高度 30px)
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     int headerH = ThemeUtils.getHeaderHeight();
                     Color cardBg = ThemeUtils.getCardBackgroundColor();
-                    g2.setColor(cardBg);
-                    g2.fillRect(0, 0, getWidth(), headerH);
+                    if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        // 无壁纸时：在底层统一绘制整条顶栏背景，消除空白区发黑与背景断层
+                        g2.setColor(cardBg);
+                        g2.fillRect(0, 0, getWidth(), headerH);
+                    } else {
+                        // 有壁纸时：顶栏向上包含标签区域，透出大壁纸！并叠加一层极轻微的磨砂遮罩保证标签文字清晰
+                        g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), 35));
+                        g2.fillRect(0, 0, getWidth(), headerH);
+                    }
                 } finally {
                     g2.dispose();
                 }
@@ -145,11 +152,15 @@ public class TerminalAreaController {
             @Override
             public void paint(Graphics g) {
                 super.paint(g);
-                // 2. 在所有标签与子组件渲染后，绘制贯穿全宽度的 1px 灰色底部分割线，保证 100% 连贯平直
+                // 2. 在所有标签与子组件渲染后，绘制贯穿全宽度的 1px 细分割线，保证 100% 连贯平直
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    Color sepColor = ThemeUtils.getHeaderSeparatorColor();
+                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        sepColor = new Color(sepColor.getRed(), sepColor.getGreen(), sepColor.getBlue(), 120);
+                    }
+                    g2.setColor(sepColor);
                     int headerH = ThemeUtils.getHeaderHeight();
                     g2.drawLine(0, headerH - 1, getWidth(), headerH - 1);
                 } finally {
@@ -199,13 +210,58 @@ public class TerminalAreaController {
             }
         };
         this.terminalContentArea.setOpaque(false);
-        this.terminalAreaView = new RoundedCardPanel(new BorderLayout());
+        this.terminalAreaView = new RoundedCardPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    int w = getWidth();
+                    int h = getHeight();
+                    int arc = getArc();
+                    boolean isDark = ThemeUtils.isDark();
+                    // 1. 绘制标准圆角卡片基底与立体微投影
+                    ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+                    // 2. 若配置了壁纸，统一向上覆盖标签栏、向右覆盖滚动条、向下覆盖命令行区域
+                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                        if (isDark) {
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                            g2.setColor(new Color(255, 255, 255, 12));
+                            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
         this.customTabScrollPane = new JScrollPane();
         this.customTabScrollPane.setOpaque(false);
         this.customTabScrollPane.getViewport().setOpaque(false);
         this.customTabContainer = new JPanel();
         this.customTabContainer.setOpaque(false);
-        this.terminalBottomBar = new JPanel(new BorderLayout());
+        this.terminalBottomBar = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color sepColor = ThemeUtils.getHeaderSeparatorColor();
+                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        // 壁纸模式下向下包含命令行区域，微弱半透明磨砂质感
+                        Color cardBg = ThemeUtils.getCardBackgroundColor();
+                        g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), 35));
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                        sepColor = new Color(sepColor.getRed(), sepColor.getGreen(), sepColor.getBlue(), 100);
+                    }
+                    g2.setColor(sepColor);
+                    g2.drawLine(0, 0, getWidth(), 0);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
         this.terminalBottomBar.setOpaque(false);
         this.centerCardPanel = new JPanel(new CardLayout());
         this.centerCardPanel.setOpaque(false);
@@ -859,7 +915,16 @@ public class TerminalAreaController {
                 if (event != null && event.getConfig() != null) {
                     this.clearAfterSend = event.getConfig().isClearAfterSend();
                 }
+                TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+                terminalAreaView.repaint();
+                terminalTabbedPane.repaint();
+                terminalBottomBar.repaint();
             });
+        });
+        TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+            terminalAreaView.repaint();
+            terminalTabbedPane.repaint();
+            terminalBottomBar.repaint();
         });
     }
 

@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui.components;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
+import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
@@ -75,14 +76,21 @@ public class TerminalTileCard extends RoundedCardPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    // 与平铺前的 SSH 标签栏及下方主区域严格保持一致的底色，消除任何色差
                     Color bg = ThemeUtils.getCardBackgroundColor();
-                    g2.setColor(bg);
-                    g2.fillRect(0, 0, getWidth(), getHeight());
-
-                    // 底部分割线 (与平铺前的标签栏底部分割线一致)
-                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
-                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                    if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        // 与平铺前的 SSH 标签栏及下方主区域严格保持一致的底色，消除任何色差
+                        g2.setColor(bg);
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                        g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                        g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                    } else {
+                        // 壁纸模式下透出背景大壁纸，叠加轻微磨砂保证文字清晰
+                        g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), 35));
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                        Color sep = ThemeUtils.getHeaderSeparatorColor();
+                        g2.setColor(new Color(sep.getRed(), sep.getGreen(), sep.getBlue(), 120));
+                        g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                    }
                 } finally {
                     g2.dispose();
                 }
@@ -354,6 +362,28 @@ public class TerminalTileCard extends RoundedCardPanel {
                 terminalPanel.setVisible(true);
                 terminalPanel.requestFocusInTerminal();
             }
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            int w = getWidth();
+            int h = getHeight();
+            int arc = getArc();
+            boolean isDark = ThemeUtils.isDark();
+            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+            if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                if (isDark) {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(255, 255, 255, 12));
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                }
+            }
+        } finally {
+            g2.dispose();
         }
     }
 

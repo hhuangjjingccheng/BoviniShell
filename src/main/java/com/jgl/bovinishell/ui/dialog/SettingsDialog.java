@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
@@ -26,11 +27,13 @@ import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
+import java.awt.image.BufferedImage;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
@@ -126,6 +129,14 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<Integer> termFontSizeSelectBtn;
     private DropdownSelectButton<String> cursorShapeSelectBtn;
     private JCheckBox cursorBlinkCheckBox;
+    private JTextField wallpaperPathField;
+    private JButton wallpaperBrowseBtn;
+    private JButton wallpaperClearBtn;
+    private DropdownSelectButton<String> wallpaperStyleSelectBtn;
+    private JSlider wallpaperOpacitySlider;
+    private JLabel wallpaperOpacityValLabel;
+    private JPanel wallpaperPreviewCard;
+    private BufferedImage previewImageCache;
 
     // 4. 终端连接组件
     private JTextField defaultPortField;
@@ -787,7 +798,218 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CURSOR_BLINK)), gbc);
 
+        // 3. 终端背景壁纸
+        gbc.gridx = 0;
+        gbc.gridy = 8;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_BACKGROUND)), gbc);
+
+        // 3.1 背景壁纸选择
+        gbc.gridy = 9;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
+
+        gbc.gridx = 1;
+        JPanel wpRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        wpRow.setOpaque(false);
+
+        wallpaperPathField = new JTextField();
+        wallpaperPathField.setPreferredSize(new Dimension(240, 30));
+        wallpaperPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        wallpaperPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        wallpaperPathField.setEditable(false);
+
+        wallpaperBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
+        wallpaperBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        wallpaperBrowseBtn.setFocusable(false);
+        wallpaperBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        wallpaperBrowseBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_CHOOSER_TITLE));
+            chooser.setFileFilter(new FileNameExtensionFilter("图片文件 (*.png, *.jpg, *.jpeg, *.bmp, *.gif, *.webp)", "png", "jpg", "jpeg", "bmp", "gif", "webp"));
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                File f = chooser.getSelectedFile();
+                if (f != null) {
+                    wallpaperPathField.setText(f.getAbsolutePath());
+                    updateWallpaperPreview(f.getAbsolutePath());
+                }
+            }
+        });
+
+        wallpaperClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
+        wallpaperClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        wallpaperClearBtn.setFocusable(false);
+        wallpaperClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        wallpaperClearBtn.addActionListener(e -> {
+            wallpaperPathField.setText("");
+            updateWallpaperPreview("");
+        });
+
+        wpRow.add(wallpaperPathField);
+        wpRow.add(wallpaperBrowseBtn);
+        wpRow.add(wallpaperClearBtn);
+        form.add(wpRow, gbc);
+
+        // 3.2 适应模式
+        gbc.gridx = 0;
+        gbc.gridy = 10;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_STYLE)), gbc);
+
+        gbc.gridx = 1;
+        wallpaperStyleSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_COVER),
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CONTAIN),
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_STRETCH),
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CENTER)
+        });
+        wallpaperStyleSelectBtn.setPreferredSize(new Dimension(240, 30));
+        wallpaperStyleSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        wallpaperStyleSelectBtn.addActionListener(e -> {
+            if (wallpaperPreviewCard != null) {
+                wallpaperPreviewCard.repaint();
+            }
+        });
+        form.add(wallpaperStyleSelectBtn, gbc);
+
+        // 3.3 壁纸不透明度 (滑块 + 实时数字)
+        gbc.gridx = 0;
+        gbc.gridy = 11;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
+
+        gbc.gridx = 1;
+        JPanel opacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        opacityRow.setOpaque(false);
+        wallpaperOpacitySlider = new JSlider(5, 95, 25);
+        wallpaperOpacitySlider.setPreferredSize(new Dimension(180, 30));
+        wallpaperOpacitySlider.setOpaque(false);
+        wallpaperOpacityValLabel = new JLabel("25%");
+        wallpaperOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        wallpaperOpacityValLabel.setPreferredSize(new Dimension(45, 30));
+        wallpaperOpacitySlider.addChangeListener(e -> {
+            wallpaperOpacityValLabel.setText(wallpaperOpacitySlider.getValue() + "%");
+            if (wallpaperPreviewCard != null) {
+                wallpaperPreviewCard.repaint();
+            }
+        });
+        opacityRow.add(wallpaperOpacitySlider);
+        opacityRow.add(wallpaperOpacityValLabel);
+        form.add(opacityRow, gbc);
+
+        // 3.4 提示说明
+        gbc.gridx = 0;
+        gbc.gridy = 12;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_WALLPAPER_HINT)), gbc);
+
+        // 3.5 预览卡片
+        gbc.gridy = 13;
+        gbc.insets = new Insets(4, 0, 10, 12);
+        wallpaperPreviewCard = createWallpaperPreviewCard();
+        form.add(wallpaperPreviewCard, gbc);
+
         return createFormWrapper(form);
+    }
+
+    private JPanel createWallpaperPreviewCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int w = getWidth();
+                    int h = getHeight();
+
+                    // 1. 底色
+                    boolean isDark = themeSelectBtn != null && themeSelectBtn.getSelectedIndex() == 0;
+                    Color bg = isDark ? new Color(30, 30, 30) : Color.WHITE;
+                    g2.setColor(bg);
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+
+                    // 2. 边框
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+
+                    // 3. 图片与遮罩
+                    if (previewImageCache != null) {
+                        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
+                        int imgW = previewImageCache.getWidth();
+                        int imgH = previewImageCache.getHeight();
+                        if (imgW > 0 && imgH > 0) {
+                            double scale = Math.max((double) w / imgW, (double) h / imgH);
+                            int dw = (int) Math.round(imgW * scale);
+                            int dh = (int) Math.round(imgH * scale);
+                            int dx = (w - dw) / 2;
+                            int dy = (h - dh) / 2;
+                            g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
+
+                            int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
+                            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (val / 100.0f)));
+                            if (maskAlpha > 0.01f) {
+                                int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                                g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), alpha));
+                                g2.fillRect(0, 0, w, h);
+                            }
+                        }
+                        // 绘制模拟终端文字预览
+                        g2.setColor(isDark ? new Color(130, 220, 130) : new Color(30, 120, 30));
+                        g2.setFont(FontUtils.getTerminalFont(Font.PLAIN, 10f));
+                        g2.drawString("user@bovini:~$ ls -la", 8, 20);
+                        g2.setColor(isDark ? Color.WHITE : Color.BLACK);
+                        g2.drawString("total 64", 8, 36);
+                        g2.drawString("-rw-r--r-- config.json", 8, 52);
+                    } else {
+                        g2.setColor(UIManager.getColor("Label.disabledForeground"));
+                        g2.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+                        FontMetrics fm = g2.getFontMetrics();
+                        String txt = "无壁纸（纯色背景）";
+                        g2.drawString(txt, (w - fm.stringWidth(txt)) / 2, (h + fm.getAscent() - fm.getDescent()) / 2);
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        card.setPreferredSize(new Dimension(240, 75));
+        card.setOpaque(false);
+        return card;
+    }
+
+    private void updateWallpaperPreview(String path) {
+        if (path != null && !path.isBlank()) {
+            AppExecutors.io().execute(() -> {
+                try {
+                    File f = new File(path);
+                    BufferedImage img = (f.exists() && f.isFile()) ? ImageIO.read(f) : null;
+                    SwingUtilities.invokeLater(() -> {
+                        this.previewImageCache = img;
+                        if (wallpaperPreviewCard != null) {
+                            wallpaperPreviewCard.repaint();
+                        }
+                    });
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() -> {
+                        this.previewImageCache = null;
+                        if (wallpaperPreviewCard != null) {
+                            wallpaperPreviewCard.repaint();
+                        }
+                    });
+                }
+            });
+        } else {
+            this.previewImageCache = null;
+            if (wallpaperPreviewCard != null) {
+                wallpaperPreviewCard.repaint();
+            }
+        }
     }
 
     /**
@@ -1859,6 +2081,24 @@ public class SettingsDialog extends JDialog {
         }
         cursorBlinkCheckBox.setSelected(config.isTerminalCursorBlink());
 
+        // 终端背景壁纸初始化
+        String wp = config.getTerminalBackgroundImagePath();
+        wallpaperPathField.setText(wp != null ? wp : "");
+        String ws = config.getTerminalBackgroundStyle();
+        if ("CONTAIN".equalsIgnoreCase(ws)) {
+            wallpaperStyleSelectBtn.setSelectedIndex(1);
+        } else if ("STRETCH".equalsIgnoreCase(ws)) {
+            wallpaperStyleSelectBtn.setSelectedIndex(2);
+        } else if ("CENTER".equalsIgnoreCase(ws)) {
+            wallpaperStyleSelectBtn.setSelectedIndex(3);
+        } else {
+            wallpaperStyleSelectBtn.setSelectedIndex(0);
+        }
+        int opacityPercent = Math.round(config.getTerminalBackgroundOpacity() * 100);
+        wallpaperOpacitySlider.setValue(opacityPercent > 0 ? opacityPercent : 25);
+        wallpaperOpacityValLabel.setText(wallpaperOpacitySlider.getValue() + "%");
+        updateWallpaperPreview(wp);
+
         // 4. 终端连接
         defaultPortField.setText(String.valueOf(config.getDefaultPort()));
         timeoutSelectBtn.setSelectedItem(config.getSshTimeoutSeconds());
@@ -2189,6 +2429,11 @@ public class SettingsDialog extends JDialog {
         termFontSizeSelectBtn.setSelectedItem(13);
         cursorShapeSelectBtn.setSelectedIndex(0);
         cursorBlinkCheckBox.setSelected(true);
+        wallpaperPathField.setText("");
+        wallpaperStyleSelectBtn.setSelectedIndex(0);
+        wallpaperOpacitySlider.setValue(25);
+        wallpaperOpacityValLabel.setText("25%");
+        updateWallpaperPreview("");
         timeoutSelectBtn.setSelectedItem(15);
         keepAliveSelectBtn.setSelectedItem(30);
         javaHomeField.setText("");
@@ -2233,6 +2478,13 @@ public class SettingsDialog extends JDialog {
         int cursorIdx = cursorShapeSelectBtn.getSelectedIndex();
         config.setTerminalCursorShape(cursorIdx == 1 ? "UNDERLINE" : (cursorIdx == 2 ? "VERTICAL_BAR" : "BLOCK"));
         config.setTerminalCursorBlink(cursorBlinkCheckBox.isSelected());
+
+        // 终端背景壁纸保存
+        config.setTerminalBackgroundImagePath(wallpaperPathField.getText().trim());
+        int styleIdx = wallpaperStyleSelectBtn.getSelectedIndex();
+        String styleStr = styleIdx == 1 ? "CONTAIN" : (styleIdx == 2 ? "STRETCH" : (styleIdx == 3 ? "CENTER" : "COVER"));
+        config.setTerminalBackgroundStyle(styleStr);
+        config.setTerminalBackgroundOpacity(wallpaperOpacitySlider.getValue() / 100.0f);
 
         // 连接
         try {

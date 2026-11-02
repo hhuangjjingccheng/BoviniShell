@@ -217,7 +217,7 @@ public class SftpBrowserWidget extends JPanel {
                 setForeground(UIManager.getColor("Label.disabledForeground"));
                 setHorizontalAlignment(column == 0 ? SwingConstants.LEFT : SwingConstants.CENTER);
                 setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(1, 0, 1, column < table.getColumnCount() - 1 ? 1 : 0, ThemeUtils.getHeaderSeparatorColor()),
+                        BorderFactory.createMatteBorder(0, 0, 1, column < table.getColumnCount() - 1 ? 1 : 0, ThemeUtils.getHeaderSeparatorColor()),
                         new EmptyBorder(0, 6, 0, 6)
                 ));
                 return this;
@@ -398,8 +398,18 @@ public class SftpBrowserWidget extends JPanel {
         topBar.setBackground(ThemeUtils.getCardBackgroundColor());
         topBar.setOpaque(true);
         topBar.setPreferredSize(new Dimension(-1, 26));
-        topBar.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-        topBar.add(backBtn, BorderLayout.WEST);
+        topBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
+
+        JPanel leftNav = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        leftNav.setOpaque(false);
+        JLabel tagLabel = new JLabel(I18nUtils.getString(I18nKeys.SFTP_REMOTE_TITLE), AppIcons.SFTP.get(AppIcons.SIZE_SMALL), SwingConstants.LEFT);
+        tagLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11f));
+        tagLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        tagLabel.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+        leftNav.add(tagLabel);
+        leftNav.add(backBtn);
+
+        topBar.add(leftNav, BorderLayout.WEST);
         topBar.add(pathField, BorderLayout.CENTER);
 
         // 中心全属性文件列表 (透出统一卡片灰背景，应用 IDEA 悬浮滚动条)
@@ -422,8 +432,8 @@ public class SftpBrowserWidget extends JPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setColor(ThemeUtils.getHeaderSeparatorColor());
-                    g2.drawLine(0, 0, getWidth(), 0);
-                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                    // 顶部分割线由 topBar 底部边框整宽连贯绘制；角块仅需对齐绘制底部分割线
+                    g2.fillRect(0, getHeight() - 1, getWidth(), 1);
                 } finally {
                     g2.dispose();
                 }
@@ -855,11 +865,21 @@ public class SftpBrowserWidget extends JPanel {
         return downloadDir;
     }
 
-    private void downloadSelected() {
+    private java.util.function.Supplier<File> localDirectorySupplier;
+    private Runnable onDownloadCompletedCallback;
+
+    public void setLocalDirectorySupplier(java.util.function.Supplier<File> supplier) {
+        this.localDirectorySupplier = supplier;
+    }
+
+    public void setOnDownloadCompletedCallback(Runnable callback) {
+        this.onDownloadCompletedCallback = callback;
+    }
+
+    public List<SftpFileItem> getSelectedItems() {
         int[] selectedRows = fileTable.getSelectedRows();
-        if (selectedRows.length == 0) {
-            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
-            return;
+        if (selectedRows == null || selectedRows.length == 0) {
+            return java.util.Collections.emptyList();
         }
         List<SftpFileItem> items = new ArrayList<>();
         for (int row : selectedRows) {
@@ -871,19 +891,43 @@ public class SftpBrowserWidget extends JPanel {
                 }
             }
         }
-        if (items.isEmpty()) return;
-        downloadFiles(items);
+        return items;
+    }
+
+    private void downloadSelected() {
+        List<SftpFileItem> items = getSelectedItems();
+        if (items.isEmpty()) {
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_DELETE_NO_VALID_ITEMS));
+            return;
+        }
+        File targetDir = localDirectorySupplier != null ? localDirectorySupplier.get() : null;
+        downloadFilesTo(items, targetDir);
     }
 
     private void downloadFile(SftpFileItem item) {
         if (item == null || ".".equals(item.getFilename()) || "..".equals(item.getFilename())) return;
-        downloadFiles(List.of(item));
+        File targetDir = localDirectorySupplier != null ? localDirectorySupplier.get() : null;
+        downloadFilesTo(List.of(item), targetDir);
     }
 
     public void downloadFiles(List<SftpFileItem> items) {
-        File downloadDir = getDefaultDownloadDir();
-        sftpService.downloadFiles(items, currentPath, downloadDir);
+        File targetDir = localDirectorySupplier != null ? localDirectorySupplier.get() : null;
+        downloadFilesTo(items, targetDir);
+    }
+
+    public CompletableFuture<Void> downloadFilesTo(List<SftpFileItem> items, File targetDir) {
+        if (items == null || items.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        File downloadDir = (targetDir != null && targetDir.exists() && targetDir.isDirectory())
+                ? targetDir
+                : getDefaultDownloadDir();
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOADING));
+        return sftpService.downloadFiles(items, currentPath, downloadDir).thenRun(() -> {
+            if (onDownloadCompletedCallback != null) {
+                SwingUtilities.invokeLater(onDownloadCompletedCallback);
+            }
+        });
     }
 
     public void showUploadMenu(JComponent invoker) {
