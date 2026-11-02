@@ -10,6 +10,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -309,6 +310,7 @@ public class SettingsDialog extends JDialog {
         setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
         setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));
         setLocationRelativeTo(getOwner());
+        WindowUtils.installEscapeCloseOperation(this);
         getContentPane().setLayout(new BorderLayout());
 
         Color cardBg = ThemeUtils.getCardBackgroundColor();
@@ -2186,6 +2188,22 @@ public class SettingsDialog extends JDialog {
             this.keywords = keywords != null ? keywords.toLowerCase() : "";
         }
 
+        public String getCategoryKey() {
+            return categoryKey;
+        }
+
+        public String getActionKey() {
+            return actionKey;
+        }
+
+        public String getMacShortcut() {
+            return macShortcut;
+        }
+
+        public String getWinShortcut() {
+            return winShortcut;
+        }
+
         public String getCategory() {
             return I18nUtils.getString(categoryKey);
         }
@@ -2204,49 +2222,14 @@ public class SettingsDialog extends JDialog {
             return getCategory().toLowerCase().contains(q)
                     || getAction().toLowerCase().contains(q)
                     || getShortcut().toLowerCase().contains(q)
+                    || macShortcut.toLowerCase().contains(q)
+                    || winShortcut.toLowerCase().contains(q)
                     || keywords.contains(q);
         }
     }
 
     private static List<KeymapEntry> buildAllKeymapEntries() {
-        List<KeymapEntry> list = new ArrayList<>();
-        // 1. 主菜单与窗口
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_NEW_SESSION, "⌘ N", "Ctrl + N", "new session connect ssh"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_CLOSE_TAB, "⌘ W", "Ctrl + W", "close tab terminal session"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_NEXT_TAB, "Ctrl + Tab / ⌘ ]", "Ctrl + Tab", "next switch tab forward"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_PREV_TAB, "Ctrl + Shift + Tab / ⌘ [", "Ctrl + Shift + Tab", "previous switch tab backward"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_SETTINGS, "⌘ ,", "Ctrl + Alt + S", "settings preference config"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_EXIT_APP, "⌘ Q", "Alt + F4", "quit exit app window"));
-
-        // 2. 终端交互与查找
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_SEARCH_TERM, "⌘ F", "Ctrl + F", "search find terminal grep"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_CLOSE_SEARCH, "Esc", "Esc", "close escape cancel overlay"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FIND_NEXT, "Enter / ↓", "Enter / ↓", "next match search down"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FIND_PREV, "Shift + Enter / ↑", "Shift + Enter / ↑", "previous match search up"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_COPY, "⌘ C", "Ctrl + Shift + C", "copy clipboard selection"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_PASTE, "⌘ V", "Ctrl + Shift + V", "paste insert terminal"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_ZOOM_IN, "⌘ + / ⌘ =", "Ctrl + + / Ctrl + =", "font size larger zoom in"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_ZOOM_OUT, "⌘ -", "Ctrl + -", "font size smaller zoom out"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_RESET, "⌘ 0", "Ctrl + 0", "font size reset default"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_CLEAR, "Ctrl + L", "Ctrl + L", "clear screen terminal cls"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_SIGINT, "Ctrl + C", "Ctrl + C", "interrupt stop process cancel sigint"));
-
-        // 3. 脚本与命令编辑器
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_SEND_COMMAND, "⌘ Enter", "Ctrl + Enter", "send execute run command editor"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_SAVE_SCRIPT, "⌘ S", "Ctrl + S", "save script command file"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_FORMAT_SCRIPT, "⌥ ⌘ L", "Ctrl + Alt + L", "format code shfmt beautify"));
-
-        // 4. 底部快速命令栏
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_EXECUTE_CMD, "Enter", "Enter", "execute send quick run"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_HISTORY_PREV, "↑", "↑", "history previous up arrow"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_HISTORY_NEXT, "↓", "↓", "history next down arrow"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_CANCEL_ESC, "Esc", "Esc", "cancel close defocus esc"));
-
-        // 5. 文件传输与弹窗
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_SFTP_REFRESH, "F5 / ⌘ R", "F5 / Ctrl + R", "sftp refresh reload remote files"));
-        list.add(new KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_DIALOG_CLOSE, "Esc", "Esc", "dialog popup close cancel esc"));
-
-        return list;
+        return ShortcutManager.getAllKeymapEntries();
     }
 
     private static class KeymapTableModel extends AbstractTableModel {
@@ -2306,7 +2289,7 @@ public class SettingsDialog extends JDialog {
         }
     }
 
-    private static class KeymapBadgeRenderer extends DefaultTableCellRenderer {
+    public static class KeymapBadgeRenderer extends DefaultTableCellRenderer {
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 6));
 
         public KeymapBadgeRenderer() {
@@ -2329,21 +2312,37 @@ public class SettingsDialog extends JDialog {
             return panel;
         }
 
-        private void renderShortcutBadges(JPanel target, String shortcut, boolean isSelected) {
+        public static void renderShortcutBadges(JPanel target, String shortcut, boolean isSelected) {
             if (shortcut == null || shortcut.isBlank()) return;
-            String[] tokens = shortcut.split(" ");
-            for (String token : tokens) {
+            String[] rawTokens = shortcut.trim().split("\\s+");
+            boolean prevWasKeycap = false;
+            String prevToken = null;
+            for (int i = 0; i < rawTokens.length; i++) {
+                String token = rawTokens[i];
                 if (token.isBlank()) continue;
-                if ("+".equals(token) || "/".equals(token)) {
+                boolean isSlash = "/".equals(token);
+                boolean isConnectorPlus = "+".equals(token)
+                        && prevWasKeycap
+                        && !isMacModifierSymbol(prevToken)
+                        && (i + 1 < rawTokens.length)
+                        && !"/".equals(rawTokens[i + 1]);
+                if (isSlash || isConnectorPlus) {
                     JLabel sep = new JLabel(token);
                     sep.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
                     sep.setForeground(isSelected ? Color.WHITE : UIManager.getColor("Label.disabledForeground"));
                     target.add(sep);
+                    prevWasKeycap = false;
                 } else {
                     KeycapBadge badge = new KeycapBadge(token, isSelected);
                     target.add(badge);
+                    prevWasKeycap = true;
                 }
+                prevToken = token;
             }
+        }
+
+        private static boolean isMacModifierSymbol(String token) {
+            return "⌘".equals(token) || "⌥".equals(token) || "⇧".equals(token) || "⌃".equals(token);
         }
     }
 
@@ -2351,7 +2350,7 @@ public class SettingsDialog extends JDialog {
      * 高拟真 IntelliJ IDEA 风格键盘按键微胶囊徽章组件
      * 采用原生 Java2D 高性能抗锯齿绘制，杜绝每帧解析样式字符串与非法 Insets 解析报错
      */
-    private static class KeycapBadge extends JComponent {
+    public static class KeycapBadge extends JComponent {
         private final String text;
         private final boolean isSelected;
 
@@ -2360,6 +2359,10 @@ public class SettingsDialog extends JDialog {
             this.isSelected = isSelected;
             setFont(FontUtils.getUIFont(Font.BOLD, 11f));
             setOpaque(false);
+        }
+
+        public String getText() {
+            return text;
         }
 
         @Override

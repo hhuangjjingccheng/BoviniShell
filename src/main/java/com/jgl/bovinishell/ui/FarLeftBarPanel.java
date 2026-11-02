@@ -85,7 +85,8 @@ public class FarLeftBarPanel extends JPanel {
         topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
-        explorerIcon = new ToolIconButton(AppIcons.FOLDER, I18nUtils.getString(I18nKeys.FARLEFT_EXPLORER));
+        explorerIcon = new ToolIconButton(AppIcons.FOLDER,
+                I18nUtils.getString(I18nKeys.FARLEFT_EXPLORER) + ShortcutManager.getToolWindowShortcutHint(1));
         gbc_explorer = new GridBagConstraints();
         gbc_explorer.gridx = 0;
         gbc_explorer.gridy = 0;
@@ -98,7 +99,8 @@ public class FarLeftBarPanel extends JPanel {
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
 
-        sftpIcon = new ToolIconButton(AppIcons.SFTP, I18nUtils.getString(I18nKeys.FARLEFT_SFTP));
+        sftpIcon = new ToolIconButton(AppIcons.SFTP,
+                I18nUtils.getString(I18nKeys.FARLEFT_SFTP) + ShortcutManager.getToolWindowShortcutHint(2));
         GridBagConstraints gbc_sftp = new GridBagConstraints();
         gbc_sftp.gridx = 0;
         gbc_sftp.gridy = 0;
@@ -106,7 +108,8 @@ public class FarLeftBarPanel extends JPanel {
         gbc_sftp.insets = new Insets(0, 0, 4, 0);
         bottomGroup.add(sftpIcon, gbc_sftp);
 
-        cmdIcon = new ToolIconButton(AppIcons.SHELL_SOLID, I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE));
+        cmdIcon = new ToolIconButton(AppIcons.SHELL_SOLID,
+                I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE) + ShortcutManager.getToolWindowShortcutHint(3));
         GridBagConstraints bottomGbc = new GridBagConstraints();
         bottomGbc.gridx = 0;
         bottomGbc.gridy = 1;
@@ -150,5 +153,17 @@ public class FarLeftBarPanel extends JPanel {
             topGroup.revalidate();
             topGroup.repaint();
         }
+    }
+
+    public ToolIconButton getExplorerIcon() {
+        return explorerIcon;
+    }
+
+    public ToolIconButton getSftpIcon() {
+        return sftpIcon;
+    }
+
+    public ToolIconButton getCmdIcon() {
+        return cmdIcon;
     }
 }

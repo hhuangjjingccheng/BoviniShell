@@ -66,12 +66,13 @@ public class TiledTerminalPanel extends JPanel {
      * 彻底清理并释放所有子卡片资源及分屏组件
      */
     public void clearCards() {
-        for (TerminalTileCard card : tileCards) {
+        List<TerminalTileCard> cardsToDispose = new ArrayList<>(tileCards);
+        tileCards.clear();
+        for (TerminalTileCard card : cardsToDispose) {
             if (card != null) {
                 card.dispose();
             }
         }
-        tileCards.clear();
         splitNodes.clear();
         rootSplitComponent = null;
         removeAll();

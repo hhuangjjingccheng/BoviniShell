@@ -23,6 +23,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -38,6 +39,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -57,7 +59,8 @@ public class LocalFileBrowserWidget extends JPanel {
             I18nUtils.getString(I18nKeys.SFTP_TABLE_PERMISSIONS)
     };
 
-    private File currentDirectory;
+    private volatile File currentDirectory;
+    private final AtomicLong loadGeneration = new AtomicLong();
     private final List<LocalFileItem> currentFileList = new ArrayList<>();
     private Consumer<List<File>> uploadToRemoteConsumer;
 
@@ -459,10 +462,21 @@ public class LocalFileBrowserWidget extends JPanel {
         });
 
         // 键盘快捷键
-        fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteSelected");
-        fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), "goBack");
+        InputMap tableInputMap = fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteSelected");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, InputEvent.META_DOWN_MASK), "deleteSelected");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), "goBack");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshDirectory");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, ShortcutManager.getMenuShortcutMask()), "refreshDirectory");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.META_DOWN_MASK), "refreshDirectory");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK), "refreshDirectory");
+
+        Action refreshAction = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                refresh();
+            }
+        };
         fileTable.getActionMap().put("deleteSelected", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -475,6 +489,14 @@ public class LocalFileBrowserWidget extends JPanel {
                 goBack();
             }
         });
+        fileTable.getActionMap().put("refreshDirectory", refreshAction);
+
+        InputMap panelInputMap = getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshDirectory");
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, ShortcutManager.getMenuShortcutMask()), "refreshDirectory");
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.META_DOWN_MASK), "refreshDirectory");
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK), "refreshDirectory");
+        getActionMap().put("refreshDirectory", refreshAction);
 
         // 拖拽支持 (Drag Out: 支持以文件列表方式拖出至远程 SFTP 或桌面)
         if (!GraphicsEnvironment.isHeadless()) {
@@ -595,11 +617,18 @@ public class LocalFileBrowserWidget extends JPanel {
         if (dir == null || !dir.exists() || !dir.isDirectory()) {
             return;
         }
+        final long generation = loadGeneration.incrementAndGet();
         this.currentDirectory = dir;
         pathField.setText(dir.getAbsolutePath());
 
         AppExecutors.io().execute(() -> {
+            if (generation != loadGeneration.get()) {
+                return;
+            }
             File[] files = dir.listFiles();
+            if (generation != loadGeneration.get()) {
+                return;
+            }
             List<LocalFileItem> items = new ArrayList<>();
 
             // 若存在上级目录，加入 ".." 行
@@ -619,6 +648,9 @@ public class LocalFileBrowserWidget extends JPanel {
                 List<LocalFileItem> fileItems = new ArrayList<>();
 
                 for (File f : files) {
+                    if (generation != loadGeneration.get()) {
+                        return;
+                    }
                     LocalFileItem it = new LocalFileItem();
                     it.setFile(f);
                     it.setName(f.getName());
@@ -642,7 +674,14 @@ public class LocalFileBrowserWidget extends JPanel {
                 items.addAll(fileItems);
             }
 
+            if (generation != loadGeneration.get()) {
+                return;
+            }
+
             SwingUtilities.invokeLater(() -> {
+                if (generation != loadGeneration.get() || !dir.equals(currentDirectory)) {
+                    return;
+                }
                 currentFileList.clear();
                 currentFileList.addAll(items);
 
@@ -898,6 +937,10 @@ public class LocalFileBrowserWidget extends JPanel {
             sb.append(f.canExecute() ? "x" : "-");
             return sb.toString();
         }
+    }
+
+    public JTable getFileTable() {
+        return fileTable;
     }
 
     /**

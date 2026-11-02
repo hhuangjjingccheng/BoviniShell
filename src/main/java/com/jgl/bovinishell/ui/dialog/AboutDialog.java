@@ -56,6 +56,7 @@ public class AboutDialog extends JDialog {
         setSize(DIALOG_WIDTH, DIALOG_HEIGHT);
         setResizable(false);
         setLocationRelativeTo(getOwner());
+        WindowUtils.installEscapeCloseOperation(this);
         getContentPane().setLayout(new BorderLayout());
 
         Color cardBg = ThemeUtils.getCardBackgroundColor();

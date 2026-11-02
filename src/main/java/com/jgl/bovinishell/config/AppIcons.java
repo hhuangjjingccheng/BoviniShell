@@ -18,6 +18,7 @@ public enum AppIcons {
     AI("ai.svg"),
     APP("app.svg"),
     ARRANGE("arrange.svg"),
+    ARROW_DOWN("arrow-down.svg"),
     ARROW_UP("arrow-up.svg"),
     ARROW("arrow.svg"),
     COMPUTER("computer.svg"),

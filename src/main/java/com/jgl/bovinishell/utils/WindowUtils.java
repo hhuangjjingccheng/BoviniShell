@@ -1,10 +1,17 @@
 package com.jgl.bovinishell.utils;
 
+import javax.swing.AbstractAction;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JRootPane;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.Window;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 
 /**
  * 窗口与对话框层次辅助工具类 (WindowUtils)
@@ -49,5 +56,41 @@ public final class WindowUtils {
                 ? (Window) component
                 : SwingUtilities.getWindowAncestor(component);
         return resolveDialogOwner(window);
+    }
+
+    public static final String ESCAPE_CLOSE_ACTION_KEY = "windowEscapeClose";
+
+    /**
+     * 为 JDialog 统一绑定 Esc 快捷键关闭窗口。
+     *
+     * @param dialog 目标对话框
+     */
+    public static void installEscapeCloseOperation(JDialog dialog) {
+        installEscapeCloseOperation(dialog, null);
+    }
+
+    /**
+     * 为 JDialog 统一绑定 Esc 快捷键执行自定义关闭动作（若 closeAction 为 null 则默认调用 dialog.dispose()）。
+     *
+     * @param dialog      目标对话框
+     * @param closeAction 自定义关闭回调
+     */
+    public static void installEscapeCloseOperation(JDialog dialog, Runnable closeAction) {
+        if (dialog == null) {
+            return;
+        }
+        JRootPane rootPane = dialog.getRootPane();
+        KeyStroke escapeKey = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+        rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(escapeKey, ESCAPE_CLOSE_ACTION_KEY);
+        rootPane.getActionMap().put(ESCAPE_CLOSE_ACTION_KEY, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (closeAction != null) {
+                    closeAction.run();
+                } else {
+                    dialog.dispose();
+                }
+            }
+        });
     }
 }

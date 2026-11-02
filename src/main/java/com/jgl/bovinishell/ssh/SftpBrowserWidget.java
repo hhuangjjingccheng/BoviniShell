@@ -7,6 +7,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.core.progress.ProgressManager;
 import com.jgl.bovinishell.core.progress.ProgressTask;
+import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
 import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -26,6 +27,7 @@ import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -526,17 +528,36 @@ public class SftpBrowserWidget extends JPanel {
         scrollPane.setTransferHandler(transferHandler);
         scrollPane.getViewport().setTransferHandler(transferHandler);
 
-        // 键盘快捷键支持：Delete / Backspace 触发批量删除
-        KeyStroke delKey = KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0);
-        KeyStroke backspaceKey = KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0);
-        fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(delKey, "deleteSelected");
-        fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(backspaceKey, "deleteSelected");
+        // 键盘快捷键支持：Delete / Backspace / ⌘+Backspace 触发批量删除；F5 / ⌘R / Ctrl+R 触发刷新
+        InputMap tableInputMap = fileTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteSelected");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), "deleteSelected");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, InputEvent.META_DOWN_MASK), "deleteSelected");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshDirectory");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, ShortcutManager.getMenuShortcutMask()), "refreshDirectory");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.META_DOWN_MASK), "refreshDirectory");
+        tableInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK), "refreshDirectory");
+
+        Action refreshAction = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                refresh();
+            }
+        };
         fileTable.getActionMap().put("deleteSelected", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 deleteSelected();
             }
         });
+        fileTable.getActionMap().put("refreshDirectory", refreshAction);
+
+        InputMap panelInputMap = getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshDirectory");
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, ShortcutManager.getMenuShortcutMask()), "refreshDirectory");
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.META_DOWN_MASK), "refreshDirectory");
+        panelInputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK), "refreshDirectory");
+        getActionMap().put("refreshDirectory", refreshAction);
 
         // 返回上级目录
         backBtn.addActionListener(e -> goBack());
@@ -1287,6 +1308,10 @@ public class SftpBrowserWidget extends JPanel {
 
     public SftpService getSftpService() {
         return sftpService;
+    }
+
+    public JTable getFileTable() {
+        return fileTable;
     }
 
     public String getCurrentPath() {

@@ -150,4 +150,16 @@ public class ToolWindowManager {
         verticalSplit.revalidate();
         verticalSplit.repaint();
     }
+
+    public String getActiveLeftWindow() {
+        return leftAnchor.isVisible() ? activeLeftWindow : null;
+    }
+
+    public String getActiveRightWindow() {
+        return rightAnchor.isVisible() ? activeRightWindow : null;
+    }
+
+    public String getActiveBottomWindow() {
+        return bottomAnchor.isVisible() ? activeBottomWindow : null;
+    }
 }

@@ -88,6 +88,7 @@ public class ExceptionDialog extends JDialog {
         setMinimumSize(new Dimension(DEFAULT_WIDTH, 260));
         setResizable(true);
         setLocationRelativeTo(getOwner());
+        WindowUtils.installEscapeCloseOperation(this);
 
         Color cardBg = ThemeUtils.getCardBackgroundColor();
         getContentPane().setBackground(cardBg);

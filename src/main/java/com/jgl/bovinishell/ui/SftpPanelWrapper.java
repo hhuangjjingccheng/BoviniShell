@@ -22,6 +22,9 @@ import javax.swing.*;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.beans.Beans;
 import java.io.File;
 import java.util.HashMap;
@@ -132,10 +135,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         // 刷新按钮：同时刷新本机文件与远程服务器
         JButton refreshBtn = createHeaderBtn(AppIcons.REFRESH, I18nUtils.getString(I18nKeys.COMMON_REFRESH));
         refreshBtn.addActionListener(e -> {
-            localBrowserWidget.refresh();
-            if (currentRemoteWidget != null) {
-                currentRemoteWidget.refresh();
-            }
+            refreshAll();
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_REFRESH));
         });
 
@@ -241,7 +241,26 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         return panel;
     }
 
+    public void refreshAll() {
+        localBrowserWidget.refresh();
+        if (currentRemoteWidget != null) {
+            currentRemoteWidget.refresh();
+        }
+    }
+
     private void initEvents() {
+        InputMap im = getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshSftpAll");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, ShortcutManager.getMenuShortcutMask()), "refreshSftpAll");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.META_DOWN_MASK), "refreshSftpAll");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK), "refreshSftpAll");
+        getActionMap().put("refreshSftpAll", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                refreshAll();
+            }
+        });
+
         EventBusManager.subscribe(TerminalTabSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateSftpView(event.getTabId()));
         });

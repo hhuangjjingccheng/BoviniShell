@@ -109,6 +109,7 @@ public class KeyManagerDialog extends JDialog {
         setSize(DIALOG_WIDTH, DIALOG_HEIGHT);
         setMinimumSize(new Dimension(580, 420));
         setLocationRelativeTo(getOwner());
+        WindowUtils.installEscapeCloseOperation(this);
         getContentPane().setLayout(new BorderLayout());
 
         Color cardBg = ThemeUtils.getCardBackgroundColor();

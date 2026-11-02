@@ -19,12 +19,15 @@ import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.PinyinUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
@@ -482,11 +485,14 @@ public class TopBarPanel extends JPanel {
 
     private void showMorePopupMenu(JComponent invoker) {
         JPopupMenu menu = new JPopupMenu();
+        boolean isMac = MacWindowUtils.isMac();
+        int shortcutMask = ShortcutManager.getMenuShortcutMask();
 
         JMenuItem localTermItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_LOCAL_TERMINAL));
         localTermItem.setIcon(AppIcons.TERMINAL.get(AppIcons.SIZE_SMALL));
-        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
-        localTermItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, shortcutMask));
+        localTermItem.setAccelerator(isMac
+                ? KeyStroke.getKeyStroke(KeyEvent.VK_T, shortcutMask)
+                : KeyStroke.getKeyStroke(KeyEvent.VK_T, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
         localTermItem.addActionListener(e -> {
             SessionConfig localConfig = SessionConfig.createLocalSession();
             localConfig.setFolderName(currentFolder);
@@ -497,6 +503,9 @@ public class TopBarPanel extends JPanel {
 
         JMenuItem settingsItem = new JMenuItem(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE));
         settingsItem.setIcon(AppIcons.SETTING.get(AppIcons.SIZE_SMALL));
+        settingsItem.setAccelerator(isMac
+                ? KeyStroke.getKeyStroke(KeyEvent.VK_COMMA, shortcutMask)
+                : KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK));
         settingsItem.addActionListener(e -> SettingsDialog.showDialog(mainWindow));
         menu.add(settingsItem);
 
@@ -509,7 +518,16 @@ public class TopBarPanel extends JPanel {
 
         JMenuItem exitItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_CLOSE));
         exitItem.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-        exitItem.addActionListener(e -> System.exit(0));
+        exitItem.setAccelerator(isMac
+                ? KeyStroke.getKeyStroke(KeyEvent.VK_Q, shortcutMask)
+                : KeyStroke.getKeyStroke(KeyEvent.VK_F4, InputEvent.ALT_DOWN_MASK));
+        exitItem.addActionListener(e -> {
+            if (mainWindow != null) {
+                mainWindow.handleWindowClosing();
+            } else {
+                System.exit(0);
+            }
+        });
         menu.add(exitItem);
 
         PopupMenuUtils.installToggleListener(menu, invoker);

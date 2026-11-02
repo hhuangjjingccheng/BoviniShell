@@ -85,6 +85,7 @@ public class TerminalAreaController {
     private final JLabel searchResultLabel;
     private final JToggleButton searchMatchCaseBtn;
     private final JButton searchPrevBtn;
+    private final JButton searchNextBtn;
     private final JButton searchCloseBtn;
     // 历史组件
     private final JList<String> historyListView;
@@ -286,6 +287,7 @@ public class TerminalAreaController {
         this.searchResultLabel = new JLabel();
         this.searchMatchCaseBtn = new JToggleButton();
         this.searchPrevBtn = new JButton();
+        this.searchNextBtn = new JButton();
         this.searchCloseBtn = new JButton();
         this.historyListView = new JList<>();
         this.clearHistoryBtn = new JButton();
@@ -411,6 +413,18 @@ public class TerminalAreaController {
         searchPrevBtn.setFocusable(false);
         searchPrevBtn.setFocusPainted(false);
 
+        searchNextBtn.setIcon(AppIcons.ARROW_DOWN.get(AppIcons.SIZE_TINY));
+        searchNextBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        searchNextBtn.putClientProperty("JComponent.focusWidth", 0);
+        searchNextBtn.putClientProperty("Component.focusWidth", 0);
+        searchNextBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_SEARCH_NEXT));
+        searchNextBtn.setPreferredSize(new Dimension(24, 24));
+        searchNextBtn.setMinimumSize(new Dimension(24, 24));
+        searchNextBtn.setMaximumSize(new Dimension(24, 24));
+        searchNextBtn.setMargin(new Insets(0, 0, 0, 0));
+        searchNextBtn.setFocusable(false);
+        searchNextBtn.setFocusPainted(false);
+
         searchCloseBtn.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_TINY));
         searchCloseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         searchCloseBtn.putClientProperty("JComponent.focusWidth", 0);
@@ -457,6 +471,9 @@ public class TerminalAreaController {
         searchControls.add(searchPrevBtn, gbc);
 
         gbc.gridx = 3;
+        searchControls.add(searchNextBtn, gbc);
+
+        gbc.gridx = 4;
         gbc.insets = new Insets(0, 2, 0, 4);
         searchControls.add(searchCloseBtn, gbc);
 
@@ -720,39 +737,10 @@ public class TerminalAreaController {
                 }
             }
         });
-        // 全局按键监听（双击 Ctrl 聚焦输入框、Ctrl+F/Cmd+F 打开搜索、Esc 关闭搜索）
+        // 用户活动探活监听（全局键盘快捷键统一由 ShortcutManager 集中路由与窗口隔离调度）
         if (!GraphicsEnvironment.isHeadless()) {
             Toolkit.getDefaultToolkit().addAWTEventListener(
                     this::onUserActivity, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
-            Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
-                if (event instanceof KeyEvent ke) {
-                    if (ke.getID() == KeyEvent.KEY_PRESSED) {
-                        if (ke.getKeyCode() == KeyEvent.VK_CONTROL) {
-                            long currentTime = System.currentTimeMillis();
-                            Long lastTime = (Long) commandInputField.getClientProperty("lastCtrlTime");
-                            if (lastTime != null && (currentTime - lastTime < 300)) {
-                                SwingUtilities.invokeLater(() -> {
-                                    if (!bottomBarVisible) {
-                                        toggleBottomBar();
-                                    }
-                                    commandInputField.requestFocusInWindow();
-                                });
-                                commandInputField.putClientProperty("lastCtrlTime", 0L);
-                            } else {
-                                commandInputField.putClientProperty("lastCtrlTime", currentTime);
-                            }
-                        } else if (ke.getKeyCode() == KeyEvent.VK_F && (ke.isControlDown() || ke.isMetaDown())) {
-                            if (terminalAreaView.isShowing()) {
-                                SwingUtilities.invokeLater(this::toggleSearchOverlay);
-                                ke.consume();
-                            }
-                        } else if (ke.getKeyCode() == KeyEvent.VK_ESCAPE && searchOverlayVisible) {
-                            SwingUtilities.invokeLater(this::hideSearchOverlay);
-                            ke.consume();
-                        }
-                    }
-                }
-            }, AWTEvent.KEY_EVENT_MASK);
         }
 
         // 历史按钮
@@ -782,7 +770,7 @@ public class TerminalAreaController {
                 performSearch();
             }
         });
-        // 搜索框回车与快捷键
+        // 搜索框回车与上下方向键导航
         searchField.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
@@ -793,14 +781,21 @@ public class TerminalAreaController {
                         navigateSearch(1);
                     }
                     e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
+                    navigateSearch(1);
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_UP) {
+                    navigateSearch(-1);
+                    e.consume();
                 } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
                     hideSearchOverlay();
                     e.consume();
                 }
             }
         });
-        // 搜索导航按钮
-        searchPrevBtn.addActionListener(e -> navigateSearch(1));
+        // 搜索上下匹配项导航按钮
+        searchPrevBtn.addActionListener(e -> navigateSearch(-1));
+        searchNextBtn.addActionListener(e -> navigateSearch(1));
 
         // 历史清除
         clearHistoryBtn.addActionListener(e -> clearHistory());
@@ -955,9 +950,7 @@ public class TerminalAreaController {
 
     private void setupKeyBindings() {
         // Ctrl+F / Cmd+F 打开搜索
-        int shortcutMask = GraphicsEnvironment.isHeadless()
-                ? KeyEvent.CTRL_DOWN_MASK
-                : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        int shortcutMask = ShortcutManager.getMenuShortcutMask();
         KeyStroke ctrlF = KeyStroke.getKeyStroke(KeyEvent.VK_F, shortcutMask);
         commandInputField.getInputMap(JComponent.WHEN_FOCUSED).put(ctrlF, "openSearch");
         commandInputField.getActionMap().put("openSearch", new AbstractAction() {
@@ -966,15 +959,19 @@ public class TerminalAreaController {
                 toggleSearchOverlay();
             }
         });
-        // ESC 关闭覆盖层
+        // ESC 关闭覆盖层并归还终端焦点
         KeyStroke esc = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
         for (JComponent comp : new JComponent[]{commandInputField, searchField, historySearchField}) {
             comp.getInputMap(JComponent.WHEN_FOCUSED).put(esc, "closeOverlay");
             comp.getActionMap().put("closeOverlay", new AbstractAction() {
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent e) {
+                    boolean fromCommandBar = (e.getSource() == commandInputField) || commandInputField.isFocusOwner();
                     hideSearchOverlay();
                     hideHistoryOverlay();
+                    if (fromCommandBar) {
+                        defocusQuickCommandBar();
+                    }
                 }
             });
         }
@@ -1496,7 +1493,7 @@ public class TerminalAreaController {
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
-    private void toggleSearchOverlay() {
+    public void toggleSearchOverlay() {
         searchOverlayVisible = !searchOverlayVisible;
         searchOverlay.setVisible(searchOverlayVisible);
         if (searchOverlayVisible) {
@@ -1512,7 +1509,7 @@ public class TerminalAreaController {
         }
     }
 
-    private void hideSearchOverlay() {
+    public void hideSearchOverlay() {
         if (searchOverlayVisible || searchOverlay.isVisible()) {
             searchOverlayVisible = false;
             searchOverlay.setVisible(false);
@@ -1524,6 +1521,185 @@ public class TerminalAreaController {
             terminalContentArea.revalidate();
             terminalContentArea.repaint();
         }
+    }
+
+    public boolean isSearchOverlayVisible() {
+        return searchOverlayVisible && searchOverlay.isVisible();
+    }
+
+    /**
+     * 聚焦底部快速命令输入框（双击 Ctrl 触发）
+     */
+    public void focusQuickCommandBar() {
+        TerminalTab activeTab = getActiveTab();
+        if (activeTab == null || activeTab.isFileTab()) {
+            return;
+        }
+        if (!terminalBottomBar.isVisible()) {
+            terminalBottomBar.setVisible(true);
+            terminalAreaView.revalidate();
+        }
+        commandInputField.requestFocusInWindow();
+        commandInputField.selectAll();
+    }
+
+    /**
+     * 取消底部快速命令栏聚焦，将键盘焦点归还给当前活跃终端
+     */
+    public void defocusQuickCommandBar() {
+        hideHistoryOverlay();
+        commandInputField.setCaretPosition(commandInputField.getText().length());
+        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+        if (currentPanel != null) {
+            if (currentPanel.getTerminalPanel() != null) {
+                currentPanel.getTerminalPanel().requestFocusInWindow();
+            }
+            currentPanel.requestFocusInTerminal();
+        } else {
+            rootPanel.requestFocusInWindow();
+        }
+    }
+
+    /**
+     * 获取当前处于激活状态的标签页模型（兼容平铺与单标签模式）
+     */
+    public TerminalTab getActiveTab() {
+        if (isTiledMode() && tiledTerminalPanel.getActiveTab() != null) {
+            return tiledTerminalPanel.getActiveTab();
+        }
+        TerminalTab tab = sessionManager.getCurrentTab();
+        return tab != null ? tab : getActiveTabFromSelection();
+    }
+
+    /**
+     * 关闭当前激活的标签页
+     */
+    public boolean closeCurrentTab() {
+        TerminalTab tab = getActiveTab();
+        if (tab == null) {
+            return false;
+        }
+        sessionManager.closeTab(tab);
+        return true;
+    }
+
+    /**
+     * 循环切换至下一个打开的标签页
+     */
+    public boolean selectNextTab() {
+        return cycleTabSelection(1);
+    }
+
+    /**
+     * 循环切换至上一个打开的标签页
+     */
+    public boolean selectPreviousTab() {
+        return cycleTabSelection(-1);
+    }
+
+    private boolean cycleTabSelection(int step) {
+        List<TerminalTab> tabs = getCurrentFolderTabs();
+        int count = Math.min(tabs.size(), terminalTabbedPane.getTabCount());
+        if (count < 2) {
+            return false;
+        }
+        int currentIdx = terminalTabbedPane.getSelectedIndex();
+        if (isTiledMode() && tiledTerminalPanel.getActiveTab() != null) {
+            int tiledIdx = tabs.indexOf(tiledTerminalPanel.getActiveTab());
+            if (tiledIdx >= 0) {
+                currentIdx = tiledIdx;
+            }
+        }
+        if (currentIdx < 0) {
+            currentIdx = 0;
+        }
+        int nextIdx = (currentIdx + (step % count) + count) % count;
+        terminalTabbedPane.setSelectedIndex(nextIdx);
+        if (isTiledMode() && nextIdx < tabs.size()) {
+            TerminalTab nextTab = tabs.get(nextIdx);
+            tiledTerminalPanel.selectTab(nextTab);
+            if (nextTab.getTerminalPanel() != null) {
+                nextTab.getTerminalPanel().requestFocusInTerminal();
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 动态缩放所有已打开终端的字体大小
+     */
+    public int zoomTerminalFont(int delta) {
+        int newSize = SwingTerminalPanel.zoomGlobalTerminalFontSize(delta);
+        refreshAllTerminalFonts();
+        return newSize;
+    }
+
+    /**
+     * 重置所有已打开终端的字体大小至配置基准字号
+     */
+    public int resetTerminalFont() {
+        int newSize = SwingTerminalPanel.resetGlobalTerminalFontSize();
+        refreshAllTerminalFonts();
+        return newSize;
+    }
+
+    /**
+     * 刷新全部会话标签页的终端字体与网格尺寸
+     */
+    public void refreshAllTerminalFonts() {
+        if (model == null) {
+            return;
+        }
+        for (List<TerminalTab> tabs : model.getFolderTabsMap().values()) {
+            if (tabs == null) {
+                continue;
+            }
+            for (TerminalTab tab : tabs) {
+                if (tab != null && tab.getTerminalPanel() != null) {
+                    tab.getTerminalPanel().refreshFontAndCursor();
+                }
+            }
+        }
+    }
+
+    public JPanel getSearchOverlay() {
+        return searchOverlay;
+    }
+
+    public JTextField getSearchField() {
+        return searchField;
+    }
+
+    public JButton getSearchPrevBtn() {
+        return searchPrevBtn;
+    }
+
+    public JButton getSearchNextBtn() {
+        return searchNextBtn;
+    }
+
+    public JButton getSearchCloseBtn() {
+        return searchCloseBtn;
+    }
+
+    public JLabel getSearchResultLabel() {
+        return searchResultLabel;
+    }
+
+    public JTextField getCommandInputField() {
+        return commandInputField;
+    }
+
+    public JPopupMenu getHistoryPopup() {
+        return historyPopup;
+    }
+
+    public JTextField getHistorySearchField() {
+        return historySearchField;
+    }
+
+    public JList<String> getHistoryListView() {
+        return historyListView;
     }
 
     private void toggleHistoryOverlay() {
@@ -1733,7 +1909,7 @@ public class TerminalAreaController {
         searchResultLabel.setForeground(UIManager.getColor("Label.foreground"));
     }
 
-    private void reconnectCurrentSession() {
+    public void reconnectCurrentSession() {
         sessionManager.reconnectCurrentTab();
         updateConnectionStatus();
     }

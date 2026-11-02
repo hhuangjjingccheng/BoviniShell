@@ -92,7 +92,8 @@ public class FarRightBarPanel extends JPanel {
         topGroup = new JPanel(new GridBagLayout());
         topGroup.setOpaque(false);
 
-        sysInfoIcon = new RightToolIconButton(AppIcons.COMPUTER, I18nUtils.getString(I18nKeys.SYSINFO_TITLE));
+        sysInfoIcon = new RightToolIconButton(AppIcons.COMPUTER,
+                I18nUtils.getString(I18nKeys.SYSINFO_TITLE) + ShortcutManager.getToolWindowShortcutHint(4));
         gbc_sysInfo = new GridBagConstraints();
         gbc_sysInfo.gridx = 0;
         gbc_sysInfo.gridy = 0;
@@ -100,7 +101,8 @@ public class FarRightBarPanel extends JPanel {
         gbc_sysInfo.insets = new Insets(28, 0, 4, 0);
         topGroup.add(sysInfoIcon, gbc_sysInfo);
 
-        notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE, I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE));
+        notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE,
+                I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE) + ShortcutManager.getToolWindowShortcutHint(5));
         GridBagConstraints gbc_notification = new GridBagConstraints();
         gbc_notification.gridx = 0;
         gbc_notification.gridy = 1;
@@ -108,7 +110,8 @@ public class FarRightBarPanel extends JPanel {
         gbc_notification.insets = new Insets(0, 0, 4, 0);
         topGroup.add(notificationIcon, gbc_notification);
 
-        keyManagerIcon = new RightToolIconButton(AppIcons.KEY, I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
+        keyManagerIcon = new RightToolIconButton(AppIcons.KEY,
+                I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE) + ShortcutManager.getToolWindowShortcutHint(6));
         GridBagConstraints gbc_keyManager = new GridBagConstraints();
         gbc_keyManager.gridx = 0;
         gbc_keyManager.gridy = 2;
@@ -123,13 +126,7 @@ public class FarRightBarPanel extends JPanel {
      * 运行时事件绑定
      */
     private void initEvents() {
-        sysInfoIcon.addActionListener(e -> {
-            if (hasActiveSession) {
-                EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
-            } else {
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
-            }
-        });
+        sysInfoIcon.addActionListener(e -> toggleSystemInfo());
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
         keyManagerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
 
@@ -140,6 +137,25 @@ public class FarRightBarPanel extends JPanel {
                         !event.getSshService().getSession().isClosed();
             });
         });
+    }
+
+    /**
+     * 切换右侧系统信息面板（无活跃连接时弹出友好气泡提示）
+     */
+    public void toggleSystemInfo() {
+        if (hasActiveSession) {
+            if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+                mainWindow.getToolWindowManager().toggleToolWindow("SystemInfo");
+            } else {
+                EventBusManager.post(new ToggleToolWindowEvent("SystemInfo"));
+            }
+        } else {
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+        }
+    }
+
+    public void setHasActiveSession(boolean hasActiveSession) {
+        this.hasActiveSession = hasActiveSession;
     }
 
     /**

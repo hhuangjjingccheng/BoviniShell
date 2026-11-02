@@ -21,9 +21,11 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -31,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
@@ -53,6 +56,9 @@ import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.Beans;
@@ -306,12 +312,84 @@ public class ExplorerPanel extends RoundedCardPanel {
         sessionTree.addMouseListener(mouseHandler);
         sessionTree.addMouseMotionListener(mouseHandler);
 
+        // 键盘快捷键绑定：Enter 连接选中会话；Delete / Backspace / ⌘+Backspace 删除选中会话
+        sessionTree.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "connectSelectedSession");
+        sessionTree.getActionMap().put("connectSelectedSession", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                connectSelectedSession();
+            }
+        });
+
+        sessionTree.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteSelectedSession");
+        sessionTree.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), "deleteSelectedSession");
+        sessionTree.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, InputEvent.META_DOWN_MASK), "deleteSelectedSession");
+        sessionTree.getActionMap().put("deleteSelectedSession", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                deleteSelectedSession();
+            }
+        });
+
         EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 this.currentFolder = event.getFolderName();
                 refreshTree();
             });
         });
+    }
+
+    public JTree getSessionTree() {
+        return sessionTree;
+    }
+
+    public SessionConfig getSelectedSession() {
+        TreePath path = sessionTree.getSelectionPath();
+        if (path == null) {
+            return null;
+        }
+        Object last = path.getLastPathComponent();
+        if (last instanceof DefaultMutableTreeNode node && node.getUserObject() instanceof SessionConfig session) {
+            return session;
+        }
+        return null;
+    }
+
+    public boolean connectSelectedSession() {
+        SessionConfig session = getSelectedSession();
+        if (session != null) {
+            EventBusManager.post(new OpenSessionEvent(session));
+            return true;
+        }
+        return false;
+    }
+
+    public void deleteSelectedSession() {
+        SessionConfig session = getSelectedSession();
+        if (session != null) {
+            confirmAndDeleteSession(session);
+        }
+    }
+
+    private void confirmAndDeleteSession(SessionConfig session) {
+        int confirm = JOptionPane.showConfirmDialog(mainWindow,
+                I18nUtils.getString(I18nKeys.EXPLORER_CONFIRM_DELETE_MSG, getSessionDisplayName(session)),
+                I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
+                JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (sessionRepository != null) {
+                sessionRepository.deleteById(session.getId());
+            } else {
+                List<SessionConfig> list = SessionManager.loadSessions();
+                list.removeIf(s -> s.getId().equals(session.getId()));
+                SessionManager.saveSessions(list);
+            }
+            refreshTree();
+        }
     }
 
     private static String getSessionDisplayName(SessionConfig session) {
@@ -369,22 +447,7 @@ public class ExplorerPanel extends RoundedCardPanel {
 
         JMenuItem deleteItem = new JMenuItem(I18nUtils.getString(I18nKeys.EXPLORER_MENU_DELETE));
         deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
-        deleteItem.addActionListener(e -> {
-            int confirm = JOptionPane.showConfirmDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.EXPLORER_CONFIRM_DELETE_MSG, getSessionDisplayName(session)),
-                    I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
-                    JOptionPane.YES_NO_OPTION);
-            if (confirm == JOptionPane.YES_OPTION) {
-                if (sessionRepository != null) {
-                    sessionRepository.deleteById(session.getId());
-                } else {
-                    List<SessionConfig> list = SessionManager.loadSessions();
-                    list.removeIf(s -> s.getId().equals(session.getId()));
-                    SessionManager.saveSessions(list);
-                }
-                refreshTree();
-            }
-        });
+        deleteItem.addActionListener(e -> confirmAndDeleteSession(session));
         menu.add(deleteItem);
         menu.show(invoker, x, y);
     }

@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -287,7 +288,7 @@ public class SftpFileEditorPanel extends JPanel {
 
     private void setupShortcuts() {
         // 保存快捷键 (Ctrl+S / ⌘+S)
-        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        int shortcutMask = ShortcutManager.getMenuShortcutMask();
         KeyStroke saveKey = KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcutMask);
         KeyStroke saveCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.META_DOWN_MASK);
         KeyStroke saveCtrlKey = KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK);
@@ -353,9 +354,10 @@ public class SftpFileEditorPanel extends JPanel {
             }
         });
 
-        // 撤销 / 重做 (Ctrl+Z / Ctrl+Y / ⌘+Shift+Z)
+        // 撤销 / 重做 (Ctrl+Z / Ctrl+Y / ⌘+Z / ⌘+Shift+Z)
         KeyStroke undoKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcutMask);
         KeyStroke undoCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK);
+        KeyStroke undoCtrlKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK);
         Action undoAction = new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -364,11 +366,14 @@ public class SftpFileEditorPanel extends JPanel {
         };
         textArea.getInputMap(JComponent.WHEN_FOCUSED).put(undoKey, "undoAction");
         textArea.getInputMap(JComponent.WHEN_FOCUSED).put(undoCmdKey, "undoAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(undoCtrlKey, "undoAction");
         textArea.getActionMap().put("undoAction", undoAction);
 
         KeyStroke redoKey = KeyStroke.getKeyStroke(KeyEvent.VK_Y, shortcutMask);
         KeyStroke redoCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_Y, InputEvent.META_DOWN_MASK);
+        KeyStroke redoCtrlKey = KeyStroke.getKeyStroke(KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK);
         KeyStroke redoShiftCmdKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK);
+        KeyStroke redoShiftCtrlKey = KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK);
         Action redoAction = new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -377,7 +382,9 @@ public class SftpFileEditorPanel extends JPanel {
         };
         textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoKey, "redoAction");
         textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoCmdKey, "redoAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoCtrlKey, "redoAction");
         textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoShiftCmdKey, "redoAction");
+        textArea.getInputMap(JComponent.WHEN_FOCUSED).put(redoShiftCtrlKey, "redoAction");
         textArea.getActionMap().put("redoAction", redoAction);
 
         // ESC 关闭搜索栏
@@ -604,6 +611,10 @@ public class SftpFileEditorPanel extends JPanel {
 
     public JTextArea getTextArea() {
         return textArea;
+    }
+
+    public boolean isSearchBarVisible() {
+        return searchBar != null && searchBar.isVisible();
     }
 
     public void setDirty(boolean dirty) {

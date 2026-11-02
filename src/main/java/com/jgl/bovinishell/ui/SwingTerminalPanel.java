@@ -15,6 +15,7 @@ import com.jediterm.terminal.model.StyleState;
 import com.jediterm.terminal.model.SubCharBuffer;
 import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
+import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
@@ -28,6 +29,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -37,6 +39,7 @@ import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -47,6 +50,8 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -55,6 +60,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -65,7 +71,12 @@ import java.util.List;
 
 public class SwingTerminalPanel extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(SwingTerminalPanel.class);
+    public static final int MIN_TERMINAL_FONT_SIZE = 8;
+    public static final int MAX_TERMINAL_FONT_SIZE = 36;
+    private static volatile Integer runtimeFontSizeOverride = null;
+
     private final JediTermWidget jediTermWidget;
+    private SettingsProvider terminalSettingsProvider;
     private final SessionConfig config;
     private SshService sshService;
     private TtyConnector ttyConnector;
@@ -156,8 +167,87 @@ public class SwingTerminalPanel extends JPanel {
         reloadWallpaperConfig();
         TerminalWallpaperRenderer.getInstance().addChangeListener(this::applyTheme);
         EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
-            SwingUtilities.invokeLater(this::reloadWallpaperConfig);
+            runtimeFontSizeOverride = null;
+            SwingUtilities.invokeLater(() -> {
+                reloadWallpaperConfig();
+                refreshFontAndCursor();
+            });
         });
+    }
+
+    /**
+     * 获取配置文件中的基准终端字号
+     */
+    public static int getConfiguredBaseFontSize() {
+        int size = AppConfigManager.loadConfig().getTerminalFontSize();
+        return size > 0 ? size : 13;
+    }
+
+    /**
+     * 获取当前全局生效的终端字号（优先使用快捷键实时缩放覆盖值）
+     */
+    public static int getEffectiveTerminalFontSize() {
+        Integer override = runtimeFontSizeOverride;
+        int size = (override != null) ? override : getConfiguredBaseFontSize();
+        return Math.max(MIN_TERMINAL_FONT_SIZE, Math.min(MAX_TERMINAL_FONT_SIZE, size));
+    }
+
+    /**
+     * 全局缩放终端字体大小（范围 8pt ~ 36pt）
+     *
+     * @param delta 字号增量（正数放大，负数缩小）
+     * @return 缩放后生效的字号
+     */
+    public static int zoomGlobalTerminalFontSize(int delta) {
+        int current = getEffectiveTerminalFontSize();
+        int next = Math.max(MIN_TERMINAL_FONT_SIZE, Math.min(MAX_TERMINAL_FONT_SIZE, current + delta));
+        runtimeFontSizeOverride = next;
+        return next;
+    }
+
+    /**
+     * 重置全局终端字号至系统设置基准值
+     *
+     * @return 重置后生效的字号
+     */
+    public static int resetGlobalTerminalFontSize() {
+        runtimeFontSizeOverride = null;
+        return getEffectiveTerminalFontSize();
+    }
+
+    /**
+     * 直接设置或清除运行时字号覆盖值
+     */
+    public static void setRuntimeFontSizeOverride(Integer overrideSize) {
+        if (overrideSize == null) {
+            runtimeFontSizeOverride = null;
+        } else {
+            runtimeFontSizeOverride = Math.max(MIN_TERMINAL_FONT_SIZE, Math.min(MAX_TERMINAL_FONT_SIZE, overrideSize));
+        }
+    }
+
+    /**
+     * 即时刷新当前终端面板的字体尺寸、网格行列尺寸与光标样式
+     */
+    public void refreshFontAndCursor() {
+        if (jediTermWidget == null) {
+            return;
+        }
+        TerminalPanel tp = jediTermWidget.getTerminalPanel();
+        if (tp instanceof BoviniTerminalPanel btp) {
+            btp.refreshFontAndResize();
+        } else if (tp != null) {
+            tp.repaint();
+        }
+        if (tp != null) {
+            applyCursorConfig(tp);
+        }
+        revalidate();
+        repaint();
+    }
+
+    public SettingsProvider getTerminalSettingsProvider() {
+        return terminalSettingsProvider;
     }
 
     private static void disableInputMethodsRecursively(Component c) {
@@ -186,14 +276,36 @@ public class SwingTerminalPanel extends JPanel {
 
             @Override
             public float getTerminalFontSize() {
-                int size = AppConfigManager.loadConfig().getTerminalFontSize();
-                return size > 0 ? (float) size : 13f;
+                return (float) getEffectiveTerminalFontSize();
             }
 
             @Override
             public int caretBlinkingMs() {
                 boolean blink = AppConfigManager.loadConfig().isTerminalCursorBlink();
                 return blink ? 505 : 0;
+            }
+
+            @Override
+            public TerminalActionPresentation getFindActionPresentation() {
+                // 禁用 JediTerm 原生英文搜索条，统一交由 BoviniShell 定制悬浮搜索栏处理
+                return new TerminalActionPresentation("Find", Collections.emptyList());
+            }
+
+            @Override
+            public TerminalActionPresentation getClearBufferActionPresentation() {
+                // 避免在 Windows/Linux 下默认劫持 Ctrl+L，将 Ctrl+L 完整归还给远程 Shell TTY
+                KeyStroke ks = MacWindowUtils.isMac()
+                        ? KeyStroke.getKeyStroke(KeyEvent.VK_K, InputEvent.META_DOWN_MASK)
+                        : KeyStroke.getKeyStroke(KeyEvent.VK_K, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK);
+                return new TerminalActionPresentation("Clear Buffer", ks);
+            }
+
+            @Override
+            public TerminalActionPresentation getSelectAllActionPresentation() {
+                KeyStroke ks = MacWindowUtils.isMac()
+                        ? KeyStroke.getKeyStroke(KeyEvent.VK_A, InputEvent.META_DOWN_MASK)
+                        : KeyStroke.getKeyStroke(KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK);
+                return new TerminalActionPresentation("Select All", ks);
             }
 
             @Override
@@ -211,6 +323,7 @@ public class SwingTerminalPanel extends JPanel {
                 return new TextStyle(fg, bg);
             }
         };
+        this.terminalSettingsProvider = settingsProvider;
         return new JediTermWidget(settingsProvider) {
             @Override
             protected JScrollBar createScrollBar() {
@@ -226,57 +339,7 @@ public class SwingTerminalPanel extends JPanel {
                     TerminalTextBuffer textBuffer) {
                 boolean hasWp = hasWallpaper();
                 Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-                TerminalPanel panel = new TerminalPanel(settingsProvider, textBuffer, styleState) {
-                    @Override
-                    public com.jediterm.core.Color getWindowBackground() {
-                        if (hasWallpaper()) {
-                            return new com.jediterm.core.Color(0, 0, 0, 0);
-                        }
-                        return super.getWindowBackground();
-                    }
-
-                    @Override
-                    public Color getBackground() {
-                        if (hasWallpaper()) {
-                            return new Color(0, 0, 0, 0);
-                        }
-                        return super.getBackground();
-                    }
-
-                    @Override
-                    public InputMethodRequests getInputMethodRequests() {
-                        return null;
-                    }
-
-                    @Override
-                    public void paintComponent(Graphics g) {
-                        try {
-                            super.paintComponent(g);
-                        } catch (Exception e) {
-                            // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
-                            log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
-                        }
-                    }
-
-                    @Override
-                    protected Font getFontToDisplay(char[] text, int offset, int length, TextStyle style) {
-                        Font baseFont = super.getFontToDisplay(text, offset, length, style);
-                        if (text != null && length > 0 && offset >= 0 && offset < text.length) {
-                            int end = Math.min(text.length, offset + length);
-                            for (int i = offset; i < end; i++) {
-                                char c = text[i];
-                                // ASCII 字符 (<= 127) 快速跳过；非 ASCII 字符若主字体无法显示，则回退至思源黑体
-                                if (c > 127 && (baseFont == null || !baseFont.canDisplay(c))) {
-                                    return FontUtils.getUIFont(
-                                            baseFont != null ? baseFont.getStyle() : Font.PLAIN,
-                                            baseFont != null ? baseFont.getSize2D() : 13f
-                                    );
-                                }
-                            }
-                        }
-                        return baseFont;
-                    }
-                };
+                BoviniTerminalPanel panel = new BoviniTerminalPanel(settingsProvider, textBuffer, styleState);
                 panel.setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
                 panel.setOpaque(!hasWp);
                 panel.enableInputMethods(false);
@@ -285,6 +348,69 @@ public class SwingTerminalPanel extends JPanel {
                 return panel;
             }
         };
+    }
+
+    private class BoviniTerminalPanel extends TerminalPanel {
+        public BoviniTerminalPanel(SettingsProvider settingsProvider,
+                                   TerminalTextBuffer backBuffer,
+                                   StyleState styleState) {
+            super(settingsProvider, backBuffer, styleState);
+        }
+
+        public void refreshFontAndResize() {
+            reinitFontAndResize();
+            repaint();
+        }
+
+        @Override
+        public com.jediterm.core.Color getWindowBackground() {
+            if (hasWallpaper()) {
+                return new com.jediterm.core.Color(0, 0, 0, 0);
+            }
+            return super.getWindowBackground();
+        }
+
+        @Override
+        public Color getBackground() {
+            if (hasWallpaper()) {
+                return new Color(0, 0, 0, 0);
+            }
+            return super.getBackground();
+        }
+
+        @Override
+        public InputMethodRequests getInputMethodRequests() {
+            return null;
+        }
+
+        @Override
+        public void paintComponent(Graphics g) {
+            try {
+                super.paintComponent(g);
+            } catch (Exception e) {
+                // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
+                log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
+            }
+        }
+
+        @Override
+        protected Font getFontToDisplay(char[] text, int offset, int length, TextStyle style) {
+            Font baseFont = super.getFontToDisplay(text, offset, length, style);
+            if (text != null && length > 0 && offset >= 0 && offset < text.length) {
+                int end = Math.min(text.length, offset + length);
+                for (int i = offset; i < end; i++) {
+                    char c = text[i];
+                    // ASCII 字符 (<= 127) 快速跳过；非 ASCII 字符若主字体无法显示，则回退至思源黑体
+                    if (c > 127 && (baseFont == null || !baseFont.canDisplay(c))) {
+                        return FontUtils.getUIFont(
+                                baseFont != null ? baseFont.getStyle() : Font.PLAIN,
+                                baseFont != null ? baseFont.getSize2D() : 13f
+                        );
+                    }
+                }
+            }
+            return baseFont;
+        }
     }
 
     private void startLocalTerminal() throws IOException {
@@ -736,7 +862,7 @@ public class SwingTerminalPanel extends JPanel {
         TerminalPanel panel = jediTermWidget.getTerminalPanel();
         if (panel != null) {
             panel.setFindResult(result);
-            if (result != null && !result.getItems().isEmpty()) {
+            if (result != null && !result.getItems().isEmpty() && result.selectedItem() == null) {
                 panel.selectNextFindResultItem();
             }
             panel.repaint();

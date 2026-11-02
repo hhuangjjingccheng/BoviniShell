@@ -91,6 +91,7 @@ public class NewSessionDialog extends JDialog {
     private void initComponents() {
         setSize(480, 440);
         setLocationRelativeTo(getOwner());
+        WindowUtils.installEscapeCloseOperation(this);
         getContentPane().setLayout(new BorderLayout());
 
         Color cardBg = ThemeUtils.getCardBackgroundColor();

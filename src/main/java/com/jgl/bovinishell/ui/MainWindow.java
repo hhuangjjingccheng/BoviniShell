@@ -15,6 +15,7 @@ import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
+import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -50,6 +51,7 @@ public class MainWindow extends JFrame {
     private SftpPanelWrapper sftpPanelWrapper;
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
+    private ShortcutManager shortcutManager;
     private JSplitPane mainSplit;
     private JSplitPane horizSplit;
     private JSplitPane verticalSplit;
@@ -288,6 +290,22 @@ public class MainWindow extends JFrame {
         return keyManagerPanel;
     }
 
+    public ShortcutManager getShortcutManager() {
+        return shortcutManager;
+    }
+
+    public ExplorerPanel getExplorerPanel() {
+        return explorerPanel;
+    }
+
+    public CommandEditorPanel getCommandEditorPanel() {
+        return commandEditorPanel;
+    }
+
+    public FarLeftBarPanel getFarLeftBarPanel() {
+        return farLeftBarPanel;
+    }
+
     private void subscribeEvents() {
         EventBusManager.subscribe(OpenNewSessionDialogEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
@@ -311,14 +329,37 @@ public class MainWindow extends JFrame {
     }
 
     private void initGlobalShortcuts() {
-        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
-        KeyStroke newTabKey = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, shortcutMask);
-        getRootPane().registerKeyboardAction(e -> {
-            String folder = terminalAreaController != null ? terminalAreaController.getCurrentFolder() : AppConstants.DEFAULT_FOLDER;
-            SessionConfig localConfig = SessionConfig.createLocalSession();
-            localConfig.setFolderName(folder);
-            EventBusManager.post(new OpenSessionEvent(localConfig));
-        }, newTabKey, JComponent.WHEN_IN_FOCUSED_WINDOW);
+        shortcutManager = new ShortcutManager(this);
+        shortcutManager.install();
+
+        // macOS 原生系统菜单栏 Preferences (⌘ ,) 与 Quit (⌘ Q) 处理器安全注册
+        if (MacWindowUtils.isMac() && !GraphicsEnvironment.isHeadless() && Desktop.isDesktopSupported()) {
+            try {
+                Desktop desktop = Desktop.getDesktop();
+                if (desktop.isSupported(Desktop.Action.APP_PREFERENCES)) {
+                    desktop.setPreferencesHandler(e -> SwingUtilities.invokeLater(() -> SettingsDialog.showDialog(this)));
+                }
+                if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
+                    desktop.setQuitHandler((e, response) -> SwingUtilities.invokeLater(() -> {
+                        handleWindowClosing();
+                        // 若用户在二次确认框中选择取消，通知 macOS 取消本次退出请求
+                        if (isDisplayable()) {
+                            response.cancelQuit();
+                        }
+                    }));
+                }
+            } catch (Throwable ex) {
+                log.debug("Failed to register macOS Desktop handlers: {}", ex.getMessage());
+            }
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (shortcutManager != null) {
+            shortcutManager.uninstall();
+        }
+        super.dispose();
     }
 
     public void switchFolder(String folderName) {
