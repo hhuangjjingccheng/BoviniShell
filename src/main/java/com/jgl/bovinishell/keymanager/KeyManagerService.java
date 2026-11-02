@@ -4,10 +4,7 @@ import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceWriter;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyEncryptionContext;
 import org.apache.sshd.common.util.security.SecurityUtils;
-
-import net.i2p.crypto.eddsa.EdDSASecurityProvider;
-import net.i2p.crypto.eddsa.spec.EdDSANamedCurveTable;
-import net.i2p.crypto.eddsa.spec.EdDSAParameterSpec;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -23,8 +20,7 @@ import com.jgl.bovinishell.config.AppConstants;
  * 负责底层的 SSH 密钥对（RSA / Ed25519）生成、文件落盘以及读取公钥等操作。
  * <p>
  * 私钥以 OpenSSH 私钥格式（{@code -----BEGIN OPENSSH PRIVATE KEY-----}）落盘，由 Apache SSHD 原生加载。
- * 算法提供方：RSA 由 JDK 21 内置 SunRsaSign 提供；Ed25519 由 {@code net.i2p.crypto:eddsa}
- * （Apache SSHD 的 EdDSA 支撑库）提供 —— SSHD 不使用 JDK 内置的 Ed25519 引擎。不再依赖笨重的 BouncyCastle。
+ * 算法提供方：RSA 由 JDK 21 内置 SunRsaSign 提供；Ed25519 由工业级安全标准 {@code org.bouncycastle:bcprov-jdk18on} 提供。
  */
 
 public class KeyManagerService {
@@ -32,19 +28,15 @@ public class KeyManagerService {
     /**
      * 确保 Apache SSHD 的 Ed25519（EdDSA）能力可用。
      * <p>
-     * SSHD 的 {@code SecurityUtils.register()} 为 private 且不提供静态注册块，仅在首次调用
-     * {@link SecurityUtils#isEDDSACurveSupported()} 等 public 方法时懒触发。若在任何 sshd 密钥
-     * （写入或加载）之前未完成注册，Ed25519 解码器为 null，导致私钥无法解析 / 主机密钥无法校验。
-     * 因此必须在应用启动及 Ed25519 密钥生成前显式触发一次。
-     * <p>
-     * 同时把 {@link EdDSASecurityProvider} 注册进 JCE（幂等），供 Ed25519 密钥生成使用。
+     * 自动向 JCE 注册 {@link BouncyCastleProvider}（幂等），并触发 SSHD 内部安全提供者就绪，
+     * 保证 OpenSSH 密钥编码器与解码器在读写密钥前初始化完成。
      * 该方法可安全重复调用。
      */
     public static void ensureEdDSASupport() {
-        if (Security.getProvider(EdDSASecurityProvider.PROVIDER_NAME) == null) {
-            Security.addProvider(new EdDSASecurityProvider());
+        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+            Security.addProvider(new BouncyCastleProvider());
         }
-        // 触发 sshd 内部懒注册（EdDSA 解码器），必须在任何 sshd 密钥操作之前执行
+        // 触发 sshd 内部懒注册（BouncyCastle / EdDSA 解码器），必须在任何 sshd 密钥操作之前执行
         SecurityUtils.isEDDSACurveSupported();
     }
 
@@ -57,10 +49,8 @@ public class KeyManagerService {
      * 生成 Ed25519 类型的 SSH 密钥对。
      * Ed25519 具有体积小、安全性高、生成速度快的优点，是当前推荐的 SSH 登录密钥类型。
      * <p>
-     * 注意：Apache SSHD 的 Ed25519（EdDSA）能力由 {@code net.i2p.crypto:eddsa} 支撑，
-     * <b>不使用</b> JDK 21 内置的 Ed25519 引擎（SSHD 不会调用 JCE 的 EdDSA Provider）。
-     * 因此必须用 eddsa Provider 生成密钥，否则 sshd 的 {@code OpenSSHKeyPairResourceWriter}
-     * 在写入时会因类型转换失败而抛 {@code ClassCastException}。RSA 仍由 JDK 内置 SunRsaSign 提供。
+     * 由 BouncyCastle Provider 生成标准的 Ed25519 密钥对，并由 SSHD 的 {@link OpenSSHKeyPairResourceWriter}
+     * 序列化为标准的 OpenSSH 私钥格式。
      *
      * @param comment  公钥的注释信息（如 user@machine）
      * @param filename 密钥文件的名称（如 id_ed25519）
@@ -74,10 +64,8 @@ public class KeyManagerService {
         if (privFile.exists() || pubFile.exists()) {
             throw new Exception("Key file already exists!");
         }
-        // 必须经由 eddsa Provider 生成，且需在 sshd 加载/写入前完成 EdDSA 注册
         ensureEdDSASupport();
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EdDSA", EdDSASecurityProvider.PROVIDER_NAME);
-        kpg.initialize((EdDSAParameterSpec) EdDSANamedCurveTable.getByName("Ed25519"));
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider.PROVIDER_NAME);
         KeyPair kp = kpg.generateKeyPair();
         writePrivateKey(kp, privFile);
         writePublicKey(kp, comment, pubFile);

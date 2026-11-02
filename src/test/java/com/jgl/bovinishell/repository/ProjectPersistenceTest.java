@@ -75,12 +75,29 @@ public class ProjectPersistenceTest {
         assertTrue(all.contains("Production-Cluster"));
         assertTrue(repository.exists("Production-Cluster"));
 
-        // 等待异步持久化完成
-        Thread.sleep(100);
+        // 自旋等待异步持久化完成（最多等待 2500ms，消除硬编码 sleep 100ms 导致的偶发竞态）
+        String content = awaitFileCondition(mockDevJsonFile, s -> s.contains("Production-Cluster"), 2500L);
         assertTrue(mockDevJsonFile.exists());
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8);
         assertTrue(content.contains("Production-Cluster"));
         assertTrue(content.contains(AppConstants.DEFAULT_FOLDER));
+    }
+
+    private String awaitFileCondition(File file, java.util.function.Predicate<String> condition, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        String content = "";
+        while (System.currentTimeMillis() < deadline) {
+            if (file.exists()) {
+                try {
+                    content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                    if (condition == null || condition.test(content)) {
+                        return content;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            Thread.sleep(20L);
+        }
+        return file.exists() ? Files.readString(file.toPath(), StandardCharsets.UTF_8) : "";
     }
 
     @Test
@@ -93,8 +110,7 @@ public class ProjectPersistenceTest {
         assertFalse(repository.exists("Old-Group"));
         assertTrue(repository.exists("New-Group"));
 
-        Thread.sleep(100);
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8);
+        String content = awaitFileCondition(mockDevJsonFile, s -> s.contains("New-Group") && !s.contains("Old-Group"), 2500L);
         assertFalse(content.contains("Old-Group"));
         assertTrue(content.contains("New-Group"));
     }
@@ -113,8 +129,7 @@ public class ProjectPersistenceTest {
         repository.deleteProject(AppConstants.DEFAULT_FOLDER, AppConstants.DEFAULT_FOLDER);
         assertTrue(repository.exists(AppConstants.DEFAULT_FOLDER));
 
-        Thread.sleep(100);
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8);
+        String content = awaitFileCondition(mockDevJsonFile, s -> !s.contains("Temp-Group"), 2500L);
         assertFalse(content.contains("Temp-Group"));
         assertTrue(content.contains(AppConstants.DEFAULT_FOLDER));
     }

@@ -852,17 +852,20 @@ class ShortcutVerificationTest {
                 .get(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK)));
         invokeAction(localTable, "refreshDirectory");
         boolean foundNewFile = false;
-        long refreshDeadline = System.currentTimeMillis() + 2000L;
+        long refreshDeadline = System.currentTimeMillis() + 2500L;
         while (System.currentTimeMillis() < refreshDeadline && !foundNewFile) {
-            SwingUtilities.invokeAndWait(() -> {});
-            for (int r = 0; r < localTable.getRowCount(); r++) {
-                if ("newly_created.txt".equals(String.valueOf(localTable.getValueAt(r, 0)))) {
-                    foundNewFile = true;
-                    break;
+            final boolean[] holder = new boolean[1];
+            SwingUtilities.invokeAndWait(() -> {
+                for (int r = 0; r < localTable.getRowCount(); r++) {
+                    if ("newly_created.txt".equals(String.valueOf(localTable.getValueAt(r, 0)))) {
+                        holder[0] = true;
+                        break;
+                    }
                 }
-            }
+            });
+            foundNewFile = holder[0];
             if (!foundNewFile) {
-                Thread.sleep(15L);
+                Thread.sleep(20L);
             }
         }
         assertTrue(foundNewFile, "#39 本地文件浏览器触发 F5 / ⌘R / Ctrl+R 应立即刷新磁盘最新文件列表");

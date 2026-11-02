@@ -78,12 +78,29 @@ public class HistoryPersistenceTest {
         assertEquals("new_cmd_1", history.get(0), "最近执行的命令应处于首位");
         assertEquals("new_cmd_2", history.get(1));
 
-        // 等待异步刷盘完成
-        Thread.sleep(100);
+        // 自旋等待异步刷盘完成（最多等待 2500ms，消除单次硬编码 sleep 100ms 的偶发竞态）
+        String content = awaitFileCondition(mockDevJsonFile, s -> s.contains("new_cmd_1") && s.contains("new_cmd_2"), 2500L);
         assertTrue(mockDevJsonFile.exists());
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8);
         assertTrue(content.contains("new_cmd_1"));
         assertTrue(content.contains("new_cmd_2"));
+    }
+
+    private String awaitFileCondition(File file, java.util.function.Predicate<String> condition, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        String content = "";
+        while (System.currentTimeMillis() < deadline) {
+            if (file.exists()) {
+                try {
+                    content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                    if (condition == null || condition.test(content)) {
+                        return content;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            Thread.sleep(20L);
+        }
+        return file.exists() ? Files.readString(file.toPath(), StandardCharsets.UTF_8) : "";
     }
 
     @Test
@@ -122,8 +139,7 @@ public class HistoryPersistenceTest {
         assertFalse(history.contains("cmd_to_remove"));
         assertTrue(history.contains("cmd_to_keep"));
 
-        Thread.sleep(100);
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8);
+        String content = awaitFileCondition(mockDevJsonFile, s -> s.contains("cmd_to_keep") && !s.contains("cmd_to_remove"), 2500L);
         assertFalse(content.contains("cmd_to_remove"));
         assertTrue(content.contains("cmd_to_keep"));
     }

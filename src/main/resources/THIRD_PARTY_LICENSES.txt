@@ -47,9 +47,9 @@ Copyright (C) 1999-2022 QOS.ch (https://logback.qos.ch)
 Copyright (c) 2004-2022 QOS.ch / SLF4J.ORG (https://www.slf4j.org)
 
 ------------------------------------------------------------
-6. EdDSA (net.i2p.crypto)
-License: CC0 1.0 Universal (Public Domain Dedication)
-Copyright (c) 2014 Str4d (https://github.com/str4d/ed25519-java)
+6. Bouncy Castle (org.bouncycastle)
+License: Bouncy Castle License (MIT-style)
+Copyright (c) 2000-2024 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
 
 ------------------------------------------------------------
 7. JSVG

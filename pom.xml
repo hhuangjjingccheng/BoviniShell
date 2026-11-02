@@ -11,11 +11,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- ==================== 版本统一管理 ==================== -->
         <jediterm.version>3.73</jediterm.version>
-        <sshd.version>2.14.0</sshd.version>
-        <eddsa.version>0.3.0</eddsa.version>
+        <sshd.version>2.20.1</sshd.version>
+        <bouncycastle.version>1.86</bouncycastle.version>
         <snakeyaml.version>2.2</snakeyaml.version>
         <gson.version>2.10.1</gson.version>
-        <logback.version>1.5.32</logback.version>
+        <logback.version>1.6.6</logback.version>
         <guice.version>7.0.0</guice.version>
         <guava.version>33.4.0-jre</guava.version>
         <jna.version>5.14.0</jna.version>
@@ -80,12 +80,12 @@
             <artifactId>sshd-sftp</artifactId>
             <version>${sshd.version}</version>
         </dependency>
-        <!-- EdDSA (Ed25519) 支持：Apache SSHD 的 Ed25519 密钥解析与签名依赖此轻量库（~50KB），
-             而非 JDK 内置实现（SSHD 不使用 JDK 的 Ed25519 引擎）。RSA 由 JDK 内置 SunRsaSign 提供。 -->
+        <!-- Bouncy Castle 密码学提供者：为 Apache SSHD 提供工业级 Ed25519 (EdDSA) 密钥生成、解析与签名支持，
+             彻底消除过时 EdDSA 库的 CVE-2020-36843 安全漏洞，具备高兼容性与官方长期维护保障 -->
         <dependency>
-            <groupId>net.i2p.crypto</groupId>
-            <artifactId>eddsa</artifactId>
-            <version>${eddsa.version}</version>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
         </dependency>
         <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
         <dependency>

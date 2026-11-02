@@ -74,7 +74,7 @@ public class BoviniShellLauncher {
         }
         // 注册全局未捕获异常处理器
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
-        // 注册 Ed25519（EdDSA）支持：Apache SSHD 的 Ed25519 依赖 net.i2p.crypto:eddsa，
+        // 注册 Ed25519（EdDSA）支持：通过 BouncyCastleProvider 为 Apache SSHD 提供工业级算法引擎，
         // 必须在任何 sshd 密钥写入/加载（含 SSH 连接时的主机密钥校验）之前完成注册。
         KeyManagerService.ensureEdDSASupport();
         log.info("Starting BoviniShell Launcher on Java {}...", System.getProperty("java.version"));

@@ -83,13 +83,30 @@ public class KeyPersistenceTest {
         assertTrue(found.isPresent());
         assertEquals("/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem", found.get().getPath());
 
-        // 等待异步落盘完成
-        Thread.sleep(100);
+        // 自旋等待异步落盘完成（最多等待 2500ms，杜绝固定 Thread.sleep(100) 导致的偶发竞态）
+        String content = awaitFileCondition(mockDevJsonFile, s -> s.contains("192.168.20.230") && s.contains("/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"), 2500L);
         assertTrue(mockDevJsonFile.exists());
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8);
         assertTrue(content.contains("192.168.20.230"));
         assertTrue(content.contains("/Users/hhuangjjingccheng/Desktop/k8s/miyao.pem"));
         assertFalse(content.contains("selected"), "transient 状态字段不应被序列化进 JSON");
+    }
+
+    private String awaitFileCondition(File file, java.util.function.Predicate<String> condition, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        String content = "";
+        while (System.currentTimeMillis() < deadline) {
+            if (file.exists()) {
+                try {
+                    content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                    if (condition == null || condition.test(content)) {
+                        return content;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            Thread.sleep(20L);
+        }
+        return file.exists() ? Files.readString(file.toPath(), StandardCharsets.UTF_8) : "";
     }
 
     @Test
@@ -116,8 +133,7 @@ public class KeyPersistenceTest {
         repository.removeKey(key);
         assertTrue(repository.findAll().isEmpty());
 
-        Thread.sleep(100);
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8).trim();
+        String content = awaitFileCondition(mockDevJsonFile, s -> s != null && s.trim().equals("[]"), 2500L).trim();
         assertEquals("[]", content);
     }
 
