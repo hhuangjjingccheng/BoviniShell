@@ -234,6 +234,14 @@ public interface I18nKeys {
     String SETTINGS_SECTION_STARTUP_EXIT = "settings.section.startup_exit";
     String SETTINGS_SECTION_TERMINAL_FONT = "settings.section.terminal_font";
     String SETTINGS_SECTION_TERMINAL_BACKGROUND = "settings.section.terminal_background";
+    String SETTINGS_TREE_AREA_WALLPAPERS = "settings.tree.area_wallpapers";
+    String SETTINGS_SECTION_AREA_WALLPAPERS = "settings.section.area_wallpapers";
+    String SETTINGS_LABEL_SELECT_AREA = "settings.label.select_area";
+    String SETTINGS_AREA_TERMINAL = "settings.area.terminal";
+    String SETTINGS_AREA_EXPLORER = "settings.area.explorer";
+    String SETTINGS_AREA_SYSTEM_INFO = "settings.area.system_info";
+    String SETTINGS_AREA_SFTP = "settings.area.sftp";
+    String SETTINGS_DESC_AREA_WALLPAPER_HINT = "settings.desc.area_wallpaper_hint";
     String SETTINGS_LABEL_TERMINAL_WALLPAPER = "settings.label.terminal_wallpaper";
     String SETTINGS_LABEL_WALLPAPER_BROWSE = "settings.label.wallpaper_browse";
     String SETTINGS_LABEL_WALLPAPER_CLEAR = "settings.label.wallpaper_clear";

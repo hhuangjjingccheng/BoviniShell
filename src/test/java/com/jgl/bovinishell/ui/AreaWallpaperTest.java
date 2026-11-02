@@ -1,0 +1,361 @@
+package com.jgl.bovinishell.ui;
+
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.model.AreaType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import javax.swing.*;
+import javax.swing.table.JTableHeader;
+import java.awt.*;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.imageio.ImageIO;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * 针对多工作区域背景壁纸（资源管理器、系统信息/通知、SFTP/命令编辑器、终端）的全面单元测试与集成测试。
+ */
+public class AreaWallpaperTest {
+
+    private AppConfig backupConfig;
+
+    @BeforeEach
+    public void setUp() {
+        AppConfig config = AppConfigManager.loadConfig();
+        // 备份配置
+        backupConfig = new AppConfig();
+        backupConfig.setExplorerBackgroundImagePath(config.getExplorerBackgroundImagePath());
+        backupConfig.setExplorerBackgroundOpacity(config.getExplorerBackgroundOpacity());
+        backupConfig.setExplorerBackgroundStyle(config.getExplorerBackgroundStyle());
+
+        backupConfig.setSystemInfoBackgroundImagePath(config.getSystemInfoBackgroundImagePath());
+        backupConfig.setSystemInfoBackgroundOpacity(config.getSystemInfoBackgroundOpacity());
+        backupConfig.setSystemInfoBackgroundStyle(config.getSystemInfoBackgroundStyle());
+
+        backupConfig.setSftpBackgroundImagePath(config.getSftpBackgroundImagePath());
+        backupConfig.setSftpBackgroundOpacity(config.getSftpBackgroundOpacity());
+        backupConfig.setSftpBackgroundStyle(config.getSftpBackgroundStyle());
+
+        backupConfig.setTerminalBackgroundImagePath(config.getTerminalBackgroundImagePath());
+        backupConfig.setTerminalBackgroundOpacity(config.getTerminalBackgroundOpacity());
+        backupConfig.setTerminalBackgroundStyle(config.getTerminalBackgroundStyle());
+    }
+
+    @AfterEach
+    public void tearDown() {
+        if (backupConfig != null) {
+            AppConfig config = AppConfigManager.loadConfig();
+            for (AreaType area : AreaType.values()) {
+                config.setAreaBackgroundImagePath(area, backupConfig.getAreaBackgroundImagePath(area));
+                config.setAreaBackgroundOpacity(area, backupConfig.getAreaBackgroundOpacity(area));
+                config.setAreaBackgroundStyle(area, backupConfig.getAreaBackgroundStyle(area));
+                AreaWallpaperRenderer.forArea(area).reloadWallpaperConfig();
+            }
+            AppConfigManager.saveConfig(config);
+        }
+    }
+
+    @Test
+    public void testAllTableHeadersTransparency() throws Exception {
+        com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
+        SwingUtilities.invokeAndWait(() -> {
+            // 1. 本地文件列表 (LocalFileBrowserWidget)
+            JFrame frame = new JFrame();
+            LocalFileBrowserWidget localWidget = new LocalFileBrowserWidget();
+            frame.setContentPane(localWidget);
+            frame.setSize(600, 400);
+            frame.addNotify();
+            frame.validate();
+
+            JScrollPane localSp = null;
+            for (Component c : localWidget.getComponents()) {
+                if (c instanceof JScrollPane) {
+                    localSp = (JScrollPane) c;
+                }
+            }
+            assertNotNull(localSp);
+            assertNotNull(localSp.getColumnHeader());
+            assertFalse(localSp.getColumnHeader().isOpaque(), "LocalFileBrowserWidget 的 columnHeader 必须是非不透明的");
+
+            BufferedImage localImg = new BufferedImage(600, 400, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D gLocal = localImg.createGraphics();
+            localWidget.paint(gLocal);
+            gLocal.dispose();
+
+            int headerY = localWidget.getComponent(0).getHeight() + 5;
+            int localHeaderAlpha = (localImg.getRGB(50, headerY) >> 24) & 0xff;
+            assertEquals(0, localHeaderAlpha, "LocalFileBrowserWidget 表头背景必须完全通透 (alpha == 0)");
+            frame.dispose();
+
+            // 2. 远程 SFTP 文件列表 (SftpBrowserWidget)
+            JFrame frame2 = new JFrame();
+            com.jgl.bovinishell.ssh.SftpBrowserWidget sftpWidget = new com.jgl.bovinishell.ssh.SftpBrowserWidget(null);
+            frame2.setContentPane(sftpWidget);
+            frame2.setSize(600, 400);
+            frame2.addNotify();
+            frame2.validate();
+
+            JScrollPane sftpSp = null;
+            for (Component c : sftpWidget.getComponents()) {
+                if (c instanceof JScrollPane) {
+                    sftpSp = (JScrollPane) c;
+                }
+            }
+            assertNotNull(sftpSp);
+            assertNotNull(sftpSp.getColumnHeader());
+            assertFalse(sftpSp.getColumnHeader().isOpaque(), "SftpBrowserWidget 的 columnHeader 必须是非不透明的");
+
+            BufferedImage sftpImg = new BufferedImage(600, 400, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D gSftp = sftpImg.createGraphics();
+            sftpWidget.paint(gSftp);
+            gSftp.dispose();
+
+            int sftpHeaderY = sftpWidget.getComponent(0).getHeight() + 5;
+            int sftpHeaderAlpha = (sftpImg.getRGB(50, sftpHeaderY) >> 24) & 0xff;
+            assertEquals(0, sftpHeaderAlpha, "SftpBrowserWidget 表头背景必须完全通透 (alpha == 0)");
+            frame2.dispose();
+
+            // 3. 系统信息磁盘挂载表格 (SystemInfoPanel)
+            JFrame frame3 = new JFrame();
+            SystemInfoPanel sysPanel = new SystemInfoPanel();
+            frame3.setContentPane(sysPanel);
+            frame3.setSize(300, 600);
+            frame3.addNotify();
+            frame3.validate();
+
+            JScrollPane diskScroll = null;
+            try {
+                java.lang.reflect.Field field = SystemInfoPanel.class.getDeclaredField("tableScroll");
+                field.setAccessible(true);
+                diskScroll = (JScrollPane) field.get(sysPanel);
+            } catch (Exception ex) {
+                fail("Failed to get tableScroll field from SystemInfoPanel: " + ex.getMessage());
+            }
+            assertNotNull(diskScroll);
+            assertNotNull(diskScroll.getColumnHeader());
+            assertFalse(diskScroll.getColumnHeader().isOpaque(), "SystemInfoPanel 磁盘表格的 columnHeader 必须是非不透明的");
+
+            BufferedImage sysImg = new BufferedImage(300, 600, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D gSys = sysImg.createGraphics();
+            diskScroll.paint(gSys);
+            gSys.dispose();
+
+            int sysHeaderAlpha = (sysImg.getRGB(50, 5) >> 24) & 0xff;
+            assertEquals(0, sysHeaderAlpha, "SystemInfoPanel 磁盘表头背景必须完全通透 (alpha == 0)");
+            frame3.dispose();
+        });
+    }
+
+    @Test
+    public void testAppConfigAreaAccessorsAndPersistence() {
+        AppConfig config = AppConfigManager.loadConfig();
+
+        // 1. 资源管理器
+        config.setAreaBackgroundImagePath(AreaType.EXPLORER, "/tmp/explorer_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.EXPLORER, 0.35f);
+        config.setAreaBackgroundStyle(AreaType.EXPLORER, "CONTAIN");
+
+        // 2. 系统信息与通知
+        config.setAreaBackgroundImagePath(AreaType.SYSTEM_INFO, "/tmp/system_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.SYSTEM_INFO, 0.45f);
+        config.setAreaBackgroundStyle(AreaType.SYSTEM_INFO, "STRETCH");
+
+        // 3. SFTP 与命令编辑器
+        config.setAreaBackgroundImagePath(AreaType.SFTP, "/tmp/sftp_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.SFTP, 0.55f);
+        config.setAreaBackgroundStyle(AreaType.SFTP, "CENTER");
+
+        // 4. 终端
+        config.setAreaBackgroundImagePath(AreaType.TERMINAL, "/tmp/term_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.TERMINAL, 0.65f);
+        config.setAreaBackgroundStyle(AreaType.TERMINAL, "COVER");
+
+        AppConfigManager.saveConfig(config);
+
+        // 重新加载并校验
+        AppConfig reloaded = AppConfigManager.loadConfig();
+        assertEquals("/tmp/explorer_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.EXPLORER));
+        assertEquals(0.35f, reloaded.getAreaBackgroundOpacity(AreaType.EXPLORER), 0.001f);
+        assertEquals("CONTAIN", reloaded.getAreaBackgroundStyle(AreaType.EXPLORER));
+        assertEquals("/tmp/explorer_bg.png", reloaded.getExplorerBackgroundImagePath());
+
+        assertEquals("/tmp/system_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.SYSTEM_INFO));
+        assertEquals(0.45f, reloaded.getAreaBackgroundOpacity(AreaType.SYSTEM_INFO), 0.001f);
+        assertEquals("STRETCH", reloaded.getAreaBackgroundStyle(AreaType.SYSTEM_INFO));
+        assertEquals("/tmp/system_bg.png", reloaded.getSystemInfoBackgroundImagePath());
+
+        assertEquals("/tmp/sftp_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.SFTP));
+        assertEquals(0.55f, reloaded.getAreaBackgroundOpacity(AreaType.SFTP), 0.001f);
+        assertEquals("CENTER", reloaded.getAreaBackgroundStyle(AreaType.SFTP));
+        assertEquals("/tmp/sftp_bg.png", reloaded.getSftpBackgroundImagePath());
+
+        assertEquals("/tmp/term_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.TERMINAL));
+        assertEquals(0.65f, reloaded.getAreaBackgroundOpacity(AreaType.TERMINAL), 0.001f);
+        assertEquals("COVER", reloaded.getAreaBackgroundStyle(AreaType.TERMINAL));
+        assertEquals("/tmp/term_bg.png", reloaded.getTerminalBackgroundImagePath());
+    }
+
+    @Test
+    public void testAreaWallpaperRendererInstancesAndDelegation() {
+        for (AreaType area : AreaType.values()) {
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(area);
+            assertNotNull(renderer);
+            assertEquals(area, renderer.getAreaType());
+            assertSame(renderer, AreaWallpaperRenderer.forArea(area));
+        }
+
+        // TerminalWallpaperRenderer 单例应与 AreaWallpaperRenderer.forArea(TERMINAL) 行为一致
+        TerminalWallpaperRenderer termRenderer = TerminalWallpaperRenderer.getInstance();
+        assertNotNull(termRenderer);
+        AreaWallpaperRenderer areaTermRenderer = AreaWallpaperRenderer.forArea(AreaType.TERMINAL);
+        assertEquals(areaTermRenderer.hasWallpaper(), termRenderer.hasWallpaper());
+        assertEquals(areaTermRenderer.getWallpaperPath(), termRenderer.getWallpaperPath());
+        assertEquals(areaTermRenderer.getWallpaperOpacity(), termRenderer.getWallpaperOpacity(), 0.001f);
+        assertEquals(areaTermRenderer.getWallpaperStyle(), termRenderer.getWallpaperStyle());
+    }
+
+    @Test
+    public void testAreaWallpaperChangeListenerAndReload() {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.EXPLORER);
+        AtomicBoolean called = new AtomicBoolean(false);
+        Runnable listener = () -> called.set(true);
+
+        renderer.addChangeListener(listener);
+        try {
+            renderer.reloadWallpaperConfig();
+            // 等待 SwingUtilities.invokeLater 派发
+            for (int i = 0; i < 20 && !called.get(); i++) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException ignored) {}
+            }
+            assertTrue(called.get(), "壁纸重新加载后应触发变更监听器回调");
+        } finally {
+            renderer.removeChangeListener(listener);
+        }
+    }
+
+    @Test
+    public void testPaintWallpaperRenderingModes() throws IOException {
+        // 创建临时测试壁纸图片
+        File tempImage = File.createTempFile("test_wp_", ".png");
+        tempImage.deleteOnExit();
+
+        BufferedImage testImg = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gImg = testImg.createGraphics();
+        gImg.setColor(Color.BLUE);
+        gImg.fillRect(0, 0, 100, 100);
+        gImg.dispose();
+        ImageIO.write(testImg, "png", tempImage);
+
+        // 设置到 SFTP 区域
+        AppConfig config = AppConfigManager.loadConfig();
+        config.setAreaBackgroundImagePath(AreaType.SFTP, tempImage.getAbsolutePath());
+        config.setAreaBackgroundOpacity(AreaType.SFTP, 0.4f);
+        config.setAreaBackgroundStyle(AreaType.SFTP, "COVER");
+        AppConfigManager.saveConfig(config);
+
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
+        renderer.reloadWallpaperConfig();
+
+        // 等待异步文件读取完成
+        for (int i = 0; i < 30 && !renderer.hasWallpaper(); i++) {
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException ignored) {}
+        }
+
+        assertTrue(renderer.hasWallpaper(), "SFTP 区域应成功加载并识别壁纸图片");
+
+        // 测试各种模式下的绘制无异常
+        BufferedImage targetCanvas = new BufferedImage(300, 200, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gTarget = targetCanvas.createGraphics();
+
+        assertDoesNotThrow(() -> {
+            renderer.paintWallpaper(gTarget, 300, 200, 8, true);
+            renderer.paintWallpaper(gTarget, 300, 200, 8, false);
+            renderer.paintWallpaper(gTarget, 300, 200, 0, true);
+        });
+
+        gTarget.dispose();
+    }
+
+    @Test
+    public void testWelcomeViewTerminalWallpaperIntegration() throws Exception {
+        com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
+
+        // 1. 创建临时红色测试壁纸
+        File tempImage = File.createTempFile("test_welcome_wp_", ".png");
+        tempImage.deleteOnExit();
+
+        BufferedImage testImg = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
+        Graphics2D gImg = testImg.createGraphics();
+        gImg.setColor(new Color(220, 20, 60)); // 猩红色
+        gImg.fillRect(0, 0, 200, 200);
+        gImg.dispose();
+        ImageIO.write(testImg, "png", tempImage);
+
+        // 2. 将终端区域壁纸设为该测试图片
+        AppConfig config = AppConfigManager.loadConfig();
+        config.setAreaBackgroundImagePath(AreaType.TERMINAL, tempImage.getAbsolutePath());
+        config.setAreaBackgroundOpacity(AreaType.TERMINAL, 0.5f);
+        config.setAreaBackgroundStyle(AreaType.TERMINAL, "COVER");
+        AppConfigManager.saveConfig(config);
+
+        TerminalWallpaperRenderer termRenderer = TerminalWallpaperRenderer.getInstance();
+        termRenderer.reloadWallpaperConfig();
+
+        for (int i = 0; i < 30 && !termRenderer.hasWallpaper(); i++) {
+            Thread.sleep(50);
+        }
+        assertTrue(termRenderer.hasWallpaper(), "终端区域壁纸应成功异步加载");
+
+        // 3. 在 EDT 上验证 WelcomeView 对壁纸的绘制与渲染响应
+        SwingUtilities.invokeAndWait(() -> {
+            TerminalAreaController tac = new TerminalAreaController(null);
+            tac.showWelcomeView();
+
+            JPanel welcomeView = null;
+            try {
+                java.lang.reflect.Field field = TerminalAreaController.class.getDeclaredField("welcomeView");
+                field.setAccessible(true);
+                welcomeView = (JPanel) field.get(tac);
+            } catch (Exception ex) {
+                fail("Failed to get welcomeView: " + ex.getMessage());
+            }
+            assertNotNull(welcomeView);
+            welcomeView.setSize(600, 400);
+            welcomeView.doLayout();
+
+            // 绘制到画布上
+            BufferedImage bi = new BufferedImage(600, 400, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = bi.createGraphics();
+            welcomeView.paint(g);
+            g.dispose();
+
+            // 采样背景像素（避开中间文本和按钮区域，例如坐标 (30, 30)）
+            int pixel = bi.getRGB(30, 30);
+            Color sampleColor = new Color(pixel, true);
+            // 猩红色混合暗色卡片背景后，红色分量 (Red) 应显著提升 (R > 60 且 R > B)
+            assertTrue(sampleColor.getRed() > sampleColor.getBlue(),
+                    "欢迎页背景应成功渲染终端壁纸颜色特征 (R > B), actual: " + sampleColor);
+
+            // 验证 descLabel 的动态对比度前景色
+            JLabel descLabel = (JLabel) welcomeView.getComponent(0);
+            assertNotNull(descLabel);
+            Color fg = descLabel.getForeground();
+            assertTrue(fg.getRed() > 180, "有壁纸时 descLabel 应自动提升对比度，actual: " + fg);
+        });
+    }
+}

@@ -8,6 +8,7 @@ import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SftpBrowserWidget;
 import com.jgl.bovinishell.ssh.SftpFileItem;
@@ -96,9 +97,6 @@ public class SftpPanelWrapper extends RoundedCardPanel {
                     public void paint(Graphics g) {
                         Graphics2D g2 = (Graphics2D) g.create();
                         try {
-                            g2.setColor(ThemeUtils.getCardBackgroundColor());
-                            g2.fillRect(0, 0, getWidth(), getHeight());
-
                             g2.setColor(ThemeUtils.getHeaderSeparatorColor());
                             // 表头顶线与底线十字贯通补齐，使左右两栏水平分割线 100% 连贯无缝
                             // 顶部分割线 (与左右两栏 topBar 底部边框 y=25 严格对齐)
@@ -195,6 +193,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
 
         if (!Beans.isDesignTime()) {
             initEvents();
+            AreaWallpaperRenderer.forArea(AreaType.SFTP).addChangeListener(this::repaint);
         }
         updateSftpView(null);
 
@@ -359,5 +358,20 @@ public class SftpPanelWrapper extends RoundedCardPanel {
 
     public void removeWidgetCache(String tabId) {
         widgetCache.remove(tabId);
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
+        if (renderer.hasWallpaper()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
+            } finally {
+                g2.dispose();
+            }
+        } else {
+            super.paintComponent(g);
+        }
     }
 }

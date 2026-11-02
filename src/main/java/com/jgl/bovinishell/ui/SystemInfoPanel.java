@@ -3,6 +3,7 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
@@ -85,6 +86,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         initComponents();
         if (!Beans.isDesignTime()) {
             initEvents();
+            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(this::repaint);
         }
     }
 
@@ -250,7 +252,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
             }
         };
         diskTable.setBackground(ThemeUtils.getCardBackgroundColor());
-        diskTable.setOpaque(true);
+        diskTable.setOpaque(false);
         diskTable.setFillsViewportHeight(true);
         diskTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         diskTable.setRowHeight(22);
@@ -260,21 +262,21 @@ public class SystemInfoPanel extends RoundedCardPanel {
         diskTable.setIntercellSpacing(new Dimension(1, 0));
         diskTable.setFont(diskTable.getFont().deriveFont(11f));
 
-        // 表头定制：卡片灰背景 + 统一分割线
+        // 表头定制：通透背景 + 统一分割线
         JTableHeader tableHeader = diskTable.getTableHeader();
         tableHeader.setFont(diskTable.getTableHeader().getFont().deriveFont(Font.BOLD, 10.5f));
         tableHeader.setReorderingAllowed(false);
         tableHeader.setResizingAllowed(true);
         tableHeader.setPreferredSize(new Dimension(-1, 24));
-        tableHeader.setBackground(ThemeUtils.getCardBackgroundColor());
-        tableHeader.setOpaque(true);
+        tableHeader.setBackground(new Color(0, 0, 0, 0));
+        tableHeader.setOpaque(false);
         tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
-                setBackground(ThemeUtils.getCardBackgroundColor());
+                setOpaque(false);
+                setBackground(new Color(0, 0, 0, 0));
                 setFont(table.getTableHeader().getFont());
                 setForeground(UIManager.getColor("Label.disabledForeground"));
                 setHorizontalAlignment(column <= 1 ? SwingConstants.LEFT : SwingConstants.RIGHT);
@@ -286,10 +288,41 @@ public class SystemInfoPanel extends RoundedCardPanel {
             }
         });
 
-        // 设置表格列宽与对齐（总首选宽度设为 386px，窄屏时出现水平滚动条，宽屏时自适应铺满）
-        DefaultTableCellRenderer leftRenderer = new DefaultTableCellRenderer();
+        // 设置表格列宽与透明对齐渲染器（总首选宽度设为 386px，窄屏时出现水平滚动条，宽屏时自适应铺满）
+        DefaultTableCellRenderer leftRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                if (isSelected) {
+                    setOpaque(true);
+                    setBackground(table.getSelectionBackground());
+                    setForeground(table.getSelectionForeground());
+                } else {
+                    setOpaque(false);
+                    setForeground(UIManager.getColor("Label.foreground"));
+                }
+                return this;
+            }
+        };
         leftRenderer.setHorizontalAlignment(SwingConstants.LEFT);
-        DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
+
+        DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                if (isSelected) {
+                    setOpaque(true);
+                    setBackground(table.getSelectionBackground());
+                    setForeground(table.getSelectionForeground());
+                } else {
+                    setOpaque(false);
+                    setForeground(UIManager.getColor("Label.disabledForeground"));
+                }
+                return this;
+            }
+        };
         rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
 
         int[] prefWidths = {110, 120, 52, 52, 52};
@@ -298,11 +331,29 @@ public class SystemInfoPanel extends RoundedCardPanel {
             diskTable.getColumnModel().getColumn(i).setWidth(prefWidths[i]);
         }
 
+        diskTable.getColumnModel().getColumn(0).setCellRenderer(leftRenderer);
+        diskTable.getColumnModel().getColumn(1).setCellRenderer(leftRenderer);
         diskTable.getColumnModel().getColumn(2).setCellRenderer(rightRenderer);
         diskTable.getColumnModel().getColumn(3).setCellRenderer(rightRenderer);
         diskTable.getColumnModel().getColumn(4).setCellRenderer(rightRenderer);
 
-        tableScroll = new JScrollPane(diskTable);
+        tableScroll = new JScrollPane(diskTable) {
+            @Override
+            public void setColumnHeaderView(Component view) {
+                super.setColumnHeaderView(view);
+                if (getColumnHeader() != null) {
+                    getColumnHeader().setOpaque(false);
+                    getColumnHeader().setBackground(new Color(0, 0, 0, 0));
+                }
+            }
+        };
+        tableScroll.setOpaque(false);
+        tableScroll.getViewport().setOpaque(false);
+        tableScroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        if (tableScroll.getColumnHeader() != null) {
+            tableScroll.getColumnHeader().setOpaque(false);
+            tableScroll.getColumnHeader().setBackground(new Color(0, 0, 0, 0));
+        }
         tableScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         tableScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(tableScroll);
@@ -326,19 +377,20 @@ public class SystemInfoPanel extends RoundedCardPanel {
                 }
             }
         };
-        headerCorner.setBackground(ThemeUtils.getCardBackgroundColor());
-        headerCorner.setOpaque(true);
+        headerCorner.setOpaque(false);
         tableScroll.setCorner(JScrollPane.UPPER_RIGHT_CORNER, headerCorner);
 
-        // 双滚动条交界右下角面板：保持深色卡片背景色一致
+        // 双滚动条交界右下角面板：保持透明连贯
         JPanel lowerRightCorner = new JPanel();
-        lowerRightCorner.setBackground(ThemeUtils.getCardBackgroundColor());
-        lowerRightCorner.setOpaque(true);
+        lowerRightCorner.setOpaque(false);
         tableScroll.setCorner(JScrollPane.LOWER_RIGHT_CORNER, lowerRightCorner);
         wrap.add(tableScroll);
 
         // 组装中间卡片滚动容器
         JScrollPane outerScroll = new JScrollPane(wrap);
+        outerScroll.setOpaque(false);
+        outerScroll.getViewport().setOpaque(false);
+        outerScroll.setBorder(null);
         outerScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         ScrollBarUtils.applyIdeaScrollBar(outerScroll);
 
@@ -592,5 +644,20 @@ public class SystemInfoPanel extends RoundedCardPanel {
         if (bytesPerSec < 1024) return bytesPerSec + " B/s";
         if (bytesPerSec < 1024 * 1024) return String.format("%.1f KB/s", bytesPerSec / 1024.0);
         return String.format("%.1f MB/s", bytesPerSec / (1024.0 * 1024.0));
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO);
+        if (renderer.hasWallpaper()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
+            } finally {
+                g2.dispose();
+            }
+        } else {
+            super.paintComponent(g);
+        }
     }
 }

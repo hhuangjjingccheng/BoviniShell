@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.config;
 
+import com.jgl.bovinishell.model.AreaType;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,6 +48,24 @@ public class AppConfig {
      * 终端与连接偏好配置。
      */
     private TerminalConfig terminal = new TerminalConfig();
+    /**
+     * 资源管理器区域背景壁纸图片绝对路径。
+     */
+    private String explorerBackgroundImagePath = "";
+    private float explorerBackgroundOpacity = 0.25f;
+    private String explorerBackgroundStyle = "COVER";
+    /**
+     * 系统信息与通知区域背景壁纸图片绝对路径。
+     */
+    private String systemInfoBackgroundImagePath = "";
+    private float systemInfoBackgroundOpacity = 0.25f;
+    private String systemInfoBackgroundStyle = "COVER";
+    /**
+     * SFTP与命令编辑器区域背景壁纸图片绝对路径。
+     */
+    private String sftpBackgroundImagePath = "";
+    private float sftpBackgroundOpacity = 0.25f;
+    private String sftpBackgroundStyle = "COVER";
     /**
      * SSH 连接超时时间（秒）。
      */
@@ -317,5 +337,140 @@ public class AppConfig {
 
     public void setCustomShfmtPath(String customShfmtPath) {
         this.customShfmtPath = customShfmtPath;
+    }
+
+    public String getExplorerBackgroundImagePath() {
+        return explorerBackgroundImagePath != null ? explorerBackgroundImagePath : "";
+    }
+
+    public void setExplorerBackgroundImagePath(String explorerBackgroundImagePath) {
+        this.explorerBackgroundImagePath = explorerBackgroundImagePath;
+    }
+
+    public float getExplorerBackgroundOpacity() {
+        return explorerBackgroundOpacity > 0 ? explorerBackgroundOpacity : 0.25f;
+    }
+
+    public void setExplorerBackgroundOpacity(float explorerBackgroundOpacity) {
+        this.explorerBackgroundOpacity = explorerBackgroundOpacity;
+    }
+
+    public String getExplorerBackgroundStyle() {
+        return explorerBackgroundStyle != null ? explorerBackgroundStyle : "COVER";
+    }
+
+    public void setExplorerBackgroundStyle(String explorerBackgroundStyle) {
+        this.explorerBackgroundStyle = explorerBackgroundStyle;
+    }
+
+    public String getSystemInfoBackgroundImagePath() {
+        return systemInfoBackgroundImagePath != null ? systemInfoBackgroundImagePath : "";
+    }
+
+    public void setSystemInfoBackgroundImagePath(String systemInfoBackgroundImagePath) {
+        this.systemInfoBackgroundImagePath = systemInfoBackgroundImagePath;
+    }
+
+    public float getSystemInfoBackgroundOpacity() {
+        return systemInfoBackgroundOpacity > 0 ? systemInfoBackgroundOpacity : 0.25f;
+    }
+
+    public void setSystemInfoBackgroundOpacity(float systemInfoBackgroundOpacity) {
+        this.systemInfoBackgroundOpacity = systemInfoBackgroundOpacity;
+    }
+
+    public String getSystemInfoBackgroundStyle() {
+        return systemInfoBackgroundStyle != null ? systemInfoBackgroundStyle : "COVER";
+    }
+
+    public void setSystemInfoBackgroundStyle(String systemInfoBackgroundStyle) {
+        this.systemInfoBackgroundStyle = systemInfoBackgroundStyle;
+    }
+
+    public String getSftpBackgroundImagePath() {
+        return sftpBackgroundImagePath != null ? sftpBackgroundImagePath : "";
+    }
+
+    public void setSftpBackgroundImagePath(String sftpBackgroundImagePath) {
+        this.sftpBackgroundImagePath = sftpBackgroundImagePath;
+    }
+
+    public float getSftpBackgroundOpacity() {
+        return sftpBackgroundOpacity > 0 ? sftpBackgroundOpacity : 0.25f;
+    }
+
+    public void setSftpBackgroundOpacity(float sftpBackgroundOpacity) {
+        this.sftpBackgroundOpacity = sftpBackgroundOpacity;
+    }
+
+    public String getSftpBackgroundStyle() {
+        return sftpBackgroundStyle != null ? sftpBackgroundStyle : "COVER";
+    }
+
+    public void setSftpBackgroundStyle(String sftpBackgroundStyle) {
+        this.sftpBackgroundStyle = sftpBackgroundStyle;
+    }
+
+    public String getAreaBackgroundImagePath(AreaType area) {
+        if (area == null) return "";
+        return switch (area) {
+            case TERMINAL -> getTerminalBackgroundImagePath();
+            case EXPLORER -> getExplorerBackgroundImagePath();
+            case SYSTEM_INFO -> getSystemInfoBackgroundImagePath();
+            case SFTP -> getSftpBackgroundImagePath();
+        };
+    }
+
+    public void setAreaBackgroundImagePath(AreaType area, String path) {
+        if (area == null) return;
+        String val = path != null ? path : "";
+        switch (area) {
+            case TERMINAL -> setTerminalBackgroundImagePath(val);
+            case EXPLORER -> setExplorerBackgroundImagePath(val);
+            case SYSTEM_INFO -> setSystemInfoBackgroundImagePath(val);
+            case SFTP -> setSftpBackgroundImagePath(val);
+        }
+    }
+
+    public float getAreaBackgroundOpacity(AreaType area) {
+        if (area == null) return 0.25f;
+        return switch (area) {
+            case TERMINAL -> getTerminalBackgroundOpacity();
+            case EXPLORER -> getExplorerBackgroundOpacity();
+            case SYSTEM_INFO -> getSystemInfoBackgroundOpacity();
+            case SFTP -> getSftpBackgroundOpacity();
+        };
+    }
+
+    public void setAreaBackgroundOpacity(AreaType area, float opacity) {
+        if (area == null) return;
+        float val = Math.max(0.01f, Math.min(1.0f, opacity));
+        switch (area) {
+            case TERMINAL -> setTerminalBackgroundOpacity(val);
+            case EXPLORER -> setExplorerBackgroundOpacity(val);
+            case SYSTEM_INFO -> setSystemInfoBackgroundOpacity(val);
+            case SFTP -> setSftpBackgroundOpacity(val);
+        }
+    }
+
+    public String getAreaBackgroundStyle(AreaType area) {
+        if (area == null) return "COVER";
+        return switch (area) {
+            case TERMINAL -> getTerminalBackgroundStyle();
+            case EXPLORER -> getExplorerBackgroundStyle();
+            case SYSTEM_INFO -> getSystemInfoBackgroundStyle();
+            case SFTP -> getSftpBackgroundStyle();
+        };
+    }
+
+    public void setAreaBackgroundStyle(AreaType area, String style) {
+        if (area == null) return;
+        String val = style != null ? style : "COVER";
+        switch (area) {
+            case TERMINAL -> setTerminalBackgroundStyle(val);
+            case EXPLORER -> setExplorerBackgroundStyle(val);
+            case SYSTEM_INFO -> setSystemInfoBackgroundStyle(val);
+            case SFTP -> setSftpBackgroundStyle(val);
+        }
     }
 }

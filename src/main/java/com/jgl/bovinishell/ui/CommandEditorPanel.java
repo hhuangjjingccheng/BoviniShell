@@ -11,6 +11,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.repository.CommandRepository;
@@ -172,6 +173,7 @@ public class CommandEditorPanel extends JPanel {
             initEvents();
             refreshCategories();
             refreshScriptBadges();
+            AreaWallpaperRenderer.forArea(AreaType.SFTP).addChangeListener(this::repaint);
         }
     }
 
@@ -205,13 +207,13 @@ public class CommandEditorPanel extends JPanel {
     private RoundedCardPanel buildLeftExplorerCard() {
         RoundedCardPanel card = new RoundedCardPanel(new BorderLayout());
         card.setBackground(ThemeUtils.getCardBackgroundColor());
-        card.setOpaque(true);
+        card.setOpaque(false);
         card.setMinimumSize(new Dimension(200, 100));
 
         // 1. 顶栏：分类按钮 (左) + 搜索/新建按钮 (右)
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        headerPanel.setOpaque(true);
+        headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
@@ -288,7 +290,7 @@ public class CommandEditorPanel extends JPanel {
         // 2. 快捷搜索条（默认隐藏，点击 🔍 展开）
         searchBarPanel = new JPanel(new BorderLayout(4, 0));
         searchBarPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        searchBarPanel.setOpaque(true);
+        searchBarPanel.setOpaque(false);
         searchBarPanel.setBorder(new CompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
                 new EmptyBorder(4, 8, 4, 8)
@@ -312,15 +314,15 @@ public class CommandEditorPanel extends JPanel {
         // 3. 中心区域：自适应流式徽标面板
         badgesPanel = new JPanel(new WrapLayout(FlowLayout.LEFT, 6, 6));
         badgesPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        badgesPanel.setOpaque(true);
+        badgesPanel.setOpaque(false);
         badgesPanel.setBorder(new EmptyBorder(6, 6, 6, 6));
 
         badgeScrollPane = new JScrollPane(badgesPanel);
         badgeScrollPane.setBorder(null);
         badgeScrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
         badgeScrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
-        badgeScrollPane.setOpaque(true);
-        badgeScrollPane.getViewport().setOpaque(true);
+        badgeScrollPane.setOpaque(false);
+        badgeScrollPane.getViewport().setOpaque(false);
         badgeScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         badgeScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(badgeScrollPane);
@@ -335,12 +337,12 @@ public class CommandEditorPanel extends JPanel {
     private RoundedCardPanel buildRightEditorCard() {
         RoundedCardPanel card = new RoundedCardPanel(new BorderLayout());
         card.setBackground(ThemeUtils.getCardBackgroundColor());
-        card.setOpaque(true);
+        card.setOpaque(false);
 
         // 1. 顶栏：标题 + 折叠按钮
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        headerPanel.setOpaque(true);
+        headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
@@ -371,6 +373,7 @@ public class CommandEditorPanel extends JPanel {
         commandTextArea.setWrapStyleWord(true);
         commandTextArea.setTabSize(4);
         commandTextArea.setBackground(ThemeUtils.getCardBackgroundColor());
+        commandTextArea.setOpaque(false);
         commandTextArea.setForeground(UIManager.getColor("Label.foreground"));
         commandTextArea.setCaretColor(UIManager.getColor("Label.foreground"));
         commandTextArea.setBorder(new EmptyBorder(6, 8, 6, 8));
@@ -379,8 +382,9 @@ public class CommandEditorPanel extends JPanel {
         editorScrollPane.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
         editorScrollPane.setBackground(commandTextArea.getBackground());
         editorScrollPane.getViewport().setBackground(commandTextArea.getBackground());
-        editorScrollPane.setOpaque(true);
-        editorScrollPane.getViewport().setOpaque(true);
+        editorScrollPane.setOpaque(false);
+        editorScrollPane.getViewport().setOpaque(false);
+        editorScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         editorScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         editorScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(editorScrollPane);
@@ -390,7 +394,7 @@ public class CommandEditorPanel extends JPanel {
         // 3. 底栏：保存、格式化、选项、发送到下拉框、发送按钮
         JPanel bottomPanel = new JPanel(new BorderLayout());
         bottomPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        bottomPanel.setOpaque(true);
+        bottomPanel.setOpaque(false);
         bottomPanel.setBorder(new EmptyBorder(4, 8, 4, 8));
 
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -1038,5 +1042,20 @@ public class CommandEditorPanel extends JPanel {
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;");
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
+        if (renderer.hasWallpaper()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.isDark());
+            } finally {
+                g2.dispose();
+            }
+        } else {
+            super.paintComponent(g);
+        }
     }
 }

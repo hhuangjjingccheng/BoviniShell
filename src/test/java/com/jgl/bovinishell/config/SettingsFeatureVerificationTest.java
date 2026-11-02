@@ -155,68 +155,80 @@ public class SettingsFeatureVerificationTest {
                 origConfig.setRestoreActiveSessions(false);
                 AppConfigManager.saveConfig(origConfig);
             }
-            com.jgl.bovinishell.core.AppContext.init();
-            com.jgl.bovinishell.ui.MainWindow mw = new com.jgl.bovinishell.ui.MainWindow();
-            mw.setSize(1200, 800);
-            mw.addNotify();
-            mw.getContentPane().setSize(1200, 800);
-            mw.getContentPane().doLayout();
-            for (java.awt.Component c : mw.getContentPane().getComponents()) {
-                c.doLayout();
-                if (c instanceof java.awt.Container) {
-                    ((java.awt.Container) c).doLayout();
+            final Throwable[] error = new Throwable[1];
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    com.jgl.bovinishell.core.AppContext.init();
+                    com.jgl.bovinishell.ui.MainWindow mw = new com.jgl.bovinishell.ui.MainWindow();
+                    mw.setSize(1200, 800);
+                    mw.addNotify();
+                    mw.getContentPane().setSize(1200, 800);
+                    mw.getContentPane().doLayout();
+                    for (java.awt.Component c : mw.getContentPane().getComponents()) {
+                        c.doLayout();
+                        if (c instanceof java.awt.Container) {
+                            ((java.awt.Container) c).doLayout();
+                        }
+                    }
+
+                    Field farLeftField = com.jgl.bovinishell.ui.MainWindow.class.getDeclaredField("farLeftBarPanel");
+                    farLeftField.setAccessible(true);
+                    com.jgl.bovinishell.ui.FarLeftBarPanel farLeft = (com.jgl.bovinishell.ui.FarLeftBarPanel) farLeftField.get(mw);
+
+                    Field farRightField = com.jgl.bovinishell.ui.MainWindow.class.getDeclaredField("farRightBarPanel");
+                    farRightField.setAccessible(true);
+                    com.jgl.bovinishell.ui.FarRightBarPanel farRight = (com.jgl.bovinishell.ui.FarRightBarPanel) farRightField.get(mw);
+
+                    Field explorerField = com.jgl.bovinishell.ui.MainWindow.class.getDeclaredField("explorerPanel");
+                    explorerField.setAccessible(true);
+                    com.jgl.bovinishell.ui.ExplorerPanel explorer = (com.jgl.bovinishell.ui.ExplorerPanel) explorerField.get(mw);
+
+                    Point expLoc1 = SwingUtilities.convertPoint(explorer.getParent(), explorer.getLocation(), mw);
+                    Field explorerIconField = FarLeftBarPanel.class.getDeclaredField("explorerIcon");
+                    explorerIconField.setAccessible(true);
+                    Component explorerIcon = (Component) explorerIconField.get(farLeft);
+                    Point iconLoc1 = SwingUtilities.convertPoint(explorerIcon.getParent(), explorerIcon.getLocation(), mw);
+
+                    Field sysInfoIconField = FarRightBarPanel.class.getDeclaredField("sysInfoIcon");
+                    sysInfoIconField.setAccessible(true);
+                    Component sysInfoIcon = (Component) sysInfoIconField.get(farRight);
+                    Point sysInfoLoc1 = SwingUtilities.convertPoint(sysInfoIcon.getParent(), sysInfoIcon.getLocation(), mw);
+
+                    System.out.println("=== Single folder: ExplorerPanel onWindow: " + expLoc1 + ", ExplorerIcon: " + iconLoc1 + ", SysInfoIcon: " + sysInfoLoc1);
+                    assertEquals(expLoc1.y, iconLoc1.y, "单项目收起标签栏模式下，左侧图标顶部阴影应与主工作区卡片在同一水平线上");
+                    assertEquals(expLoc1.y, sysInfoLoc1.y, "单项目收起标签栏模式下，右侧图标顶部阴影应与主工作区卡片在同一水平线上");
+
+                    Field tacField = MainWindow.class.getDeclaredField("terminalAreaController");
+                    tacField.setAccessible(true);
+                    TerminalAreaController tac = (TerminalAreaController) tacField.get(mw);
+                    tac.getModel().getOpenedFolders().clear();
+                    tac.getModel().getOpenedFolders().add("Folder1");
+                    tac.getModel().getOpenedFolders().add("Folder2");
+
+                    Field projBarField = MainWindow.class.getDeclaredField("projectTabBarPanel");
+                    projBarField.setAccessible(true);
+                    ProjectTabBarPanel ptb = (ProjectTabBarPanel) projBarField.get(mw);
+                    ptb.refreshProjectTabs();
+                    mw.validate();
+
+                    Point expLoc2 = SwingUtilities.convertPoint(explorer.getParent(), explorer.getLocation(), mw);
+                    Point iconLoc2 = SwingUtilities.convertPoint(explorerIcon.getParent(), explorerIcon.getLocation(), mw);
+                    Point sysInfoLoc2 = SwingUtilities.convertPoint(sysInfoIcon.getParent(), sysInfoIcon.getLocation(), mw);
+
+                    System.out.println("=== Multiple folders: ExplorerPanel onWindow: " + expLoc2 + ", ExplorerIcon: " + iconLoc2 + ", SysInfoIcon: " + sysInfoLoc2);
+                    assertEquals(expLoc2.y, iconLoc2.y, "多项目标签栏模式下，左侧图标顶部阴影应与主工作区卡片在同一水平线上");
+                    assertEquals(expLoc2.y, sysInfoLoc2.y, "多项目标签栏模式下，右侧图标顶部阴影应与主工作区卡片在同一水平线上");
+
+                    mw.dispose();
+                } catch (Throwable t) {
+                    error[0] = t;
                 }
+            });
+            if (error[0] != null) {
+                if (error[0] instanceof Exception e) throw e;
+                if (error[0] instanceof Error e) throw e;
+                throw new RuntimeException(error[0]);
             }
-
-            Field farLeftField = com.jgl.bovinishell.ui.MainWindow.class.getDeclaredField("farLeftBarPanel");
-            farLeftField.setAccessible(true);
-            com.jgl.bovinishell.ui.FarLeftBarPanel farLeft = (com.jgl.bovinishell.ui.FarLeftBarPanel) farLeftField.get(mw);
-
-            Field farRightField = com.jgl.bovinishell.ui.MainWindow.class.getDeclaredField("farRightBarPanel");
-            farRightField.setAccessible(true);
-            com.jgl.bovinishell.ui.FarRightBarPanel farRight = (com.jgl.bovinishell.ui.FarRightBarPanel) farRightField.get(mw);
-
-            Field explorerField = com.jgl.bovinishell.ui.MainWindow.class.getDeclaredField("explorerPanel");
-            explorerField.setAccessible(true);
-            com.jgl.bovinishell.ui.ExplorerPanel explorer = (com.jgl.bovinishell.ui.ExplorerPanel) explorerField.get(mw);
-
-            Point expLoc1 = SwingUtilities.convertPoint(explorer.getParent(), explorer.getLocation(), mw);
-            Field explorerIconField = FarLeftBarPanel.class.getDeclaredField("explorerIcon");
-            explorerIconField.setAccessible(true);
-            Component explorerIcon = (Component) explorerIconField.get(farLeft);
-            Point iconLoc1 = SwingUtilities.convertPoint(explorerIcon.getParent(), explorerIcon.getLocation(), mw);
-
-            Field sysInfoIconField = FarRightBarPanel.class.getDeclaredField("sysInfoIcon");
-            sysInfoIconField.setAccessible(true);
-            Component sysInfoIcon = (Component) sysInfoIconField.get(farRight);
-            Point sysInfoLoc1 = SwingUtilities.convertPoint(sysInfoIcon.getParent(), sysInfoIcon.getLocation(), mw);
-
-            System.out.println("=== Single folder: ExplorerPanel onWindow: " + expLoc1 + ", ExplorerIcon: " + iconLoc1 + ", SysInfoIcon: " + sysInfoLoc1);
-            assertEquals(expLoc1.y, iconLoc1.y, "单项目收起标签栏模式下，左侧图标顶部阴影应与主工作区卡片在同一水平线上");
-            assertEquals(expLoc1.y, sysInfoLoc1.y, "单项目收起标签栏模式下，右侧图标顶部阴影应与主工作区卡片在同一水平线上");
-
-            Field tacField = MainWindow.class.getDeclaredField("terminalAreaController");
-            tacField.setAccessible(true);
-            TerminalAreaController tac = (TerminalAreaController) tacField.get(mw);
-            tac.getModel().getOpenedFolders().clear();
-            tac.getModel().getOpenedFolders().add("Folder1");
-            tac.getModel().getOpenedFolders().add("Folder2");
-
-            Field projBarField = MainWindow.class.getDeclaredField("projectTabBarPanel");
-            projBarField.setAccessible(true);
-            ProjectTabBarPanel ptb = (ProjectTabBarPanel) projBarField.get(mw);
-            ptb.refreshProjectTabs();
-            mw.validate();
-
-            Point expLoc2 = SwingUtilities.convertPoint(explorer.getParent(), explorer.getLocation(), mw);
-            Point iconLoc2 = SwingUtilities.convertPoint(explorerIcon.getParent(), explorerIcon.getLocation(), mw);
-            Point sysInfoLoc2 = SwingUtilities.convertPoint(sysInfoIcon.getParent(), sysInfoIcon.getLocation(), mw);
-
-            System.out.println("=== Multiple folders: ExplorerPanel onWindow: " + expLoc2 + ", ExplorerIcon: " + iconLoc2 + ", SysInfoIcon: " + sysInfoLoc2);
-            assertEquals(expLoc2.y, iconLoc2.y, "多项目标签栏模式下，左侧图标顶部阴影应与主工作区卡片在同一水平线上");
-            assertEquals(expLoc2.y, sysInfoLoc2.y, "多项目标签栏模式下，右侧图标顶部阴影应与主工作区卡片在同一水平线上");
-
-            mw.dispose();
         } finally {
             if (origConfig != null) {
                 origConfig.setRestoreActiveSessions(origRestore);

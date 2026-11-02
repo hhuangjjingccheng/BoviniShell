@@ -188,7 +188,7 @@ public class SftpBrowserWidget extends JPanel {
             }
         };
         fileTable.setBackground(ThemeUtils.getCardBackgroundColor());
-        fileTable.setOpaque(true);
+        fileTable.setOpaque(false);
         fileTable.setFillsViewportHeight(true);
         fileTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         fileTable.setRowHeight(28);
@@ -199,20 +199,20 @@ public class SftpBrowserWidget extends JPanel {
         fileTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         fileTable.setBorder(new EmptyBorder(0, 0, 0, 0));
 
-        // 表头定制：卡片灰背景 + 细分割线
+        // 表头定制：通透背景 + 细分割线
         JTableHeader tableHeader = fileTable.getTableHeader();
         tableHeader.setReorderingAllowed(false);
         tableHeader.setResizingAllowed(true);
         tableHeader.setPreferredSize(new Dimension(-1, 24));
-        tableHeader.setBackground(ThemeUtils.getCardBackgroundColor());
-        tableHeader.setOpaque(true);
+        tableHeader.setBackground(new Color(0, 0, 0, 0));
+        tableHeader.setOpaque(false);
         tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
-                setBackground(ThemeUtils.getCardBackgroundColor());
+                setOpaque(false);
+                setBackground(new Color(0, 0, 0, 0));
                 setFont(table.getFont().deriveFont(Font.BOLD, 11f));
                 setForeground(UIManager.getColor("Label.disabledForeground"));
                 setHorizontalAlignment(column == 0 ? SwingConstants.LEFT : SwingConstants.CENTER);
@@ -244,12 +244,12 @@ public class SftpBrowserWidget extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
                 if (isSelected) {
+                    setOpaque(true);
                     setBackground(UIManager.getColor("Tree.selectionBackground"));
                     setForeground(UIManager.getColor("Tree.selectionForeground"));
                 } else {
-                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setOpaque(false);
                     setForeground(UIManager.getColor("Label.foreground"));
                 }
                 setBorder(new EmptyBorder(0, 6, 0, 4));
@@ -279,12 +279,12 @@ public class SftpBrowserWidget extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
                 if (isSelected) {
+                    setOpaque(true);
                     setBackground(UIManager.getColor("Tree.selectionBackground"));
                     setForeground(UIManager.getColor("Tree.selectionForeground"));
                 } else {
-                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setOpaque(false);
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 setHorizontalAlignment(SwingConstants.RIGHT);
@@ -300,12 +300,12 @@ public class SftpBrowserWidget extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
                 if (isSelected) {
+                    setOpaque(true);
                     setBackground(UIManager.getColor("Tree.selectionBackground"));
                     setForeground(UIManager.getColor("Tree.selectionForeground"));
                 } else {
-                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setOpaque(false);
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 setHorizontalAlignment(SwingConstants.CENTER);
@@ -321,12 +321,12 @@ public class SftpBrowserWidget extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
                 if (isSelected) {
+                    setOpaque(true);
                     setBackground(UIManager.getColor("Tree.selectionBackground"));
                     setForeground(UIManager.getColor("Tree.selectionForeground"));
                 } else {
-                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setOpaque(false);
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 setHorizontalAlignment(SwingConstants.CENTER);
@@ -342,12 +342,12 @@ public class SftpBrowserWidget extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
                 if (isSelected) {
+                    setOpaque(true);
                     setBackground(UIManager.getColor("Tree.selectionBackground"));
                     setForeground(UIManager.getColor("Tree.selectionForeground"));
                 } else {
-                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setOpaque(false);
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 setHorizontalAlignment(SwingConstants.CENTER);
@@ -363,12 +363,12 @@ public class SftpBrowserWidget extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(true);
                 if (isSelected) {
+                    setOpaque(true);
                     setBackground(UIManager.getColor("Tree.selectionBackground"));
                     setForeground(UIManager.getColor("Tree.selectionForeground"));
                 } else {
-                    setBackground(ThemeUtils.getCardBackgroundColor());
+                    setOpaque(false);
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 setHorizontalAlignment(SwingConstants.CENTER);
@@ -396,7 +396,7 @@ public class SftpBrowserWidget extends JPanel {
         // 顶部路径导航栏 (通栏条带设计：左侧返回按钮与右侧路径输入栏无缝衔接，由同色分割线竖向隔开)
         JPanel topBar = new JPanel(new BorderLayout(0, 0));
         topBar.setBackground(ThemeUtils.getCardBackgroundColor());
-        topBar.setOpaque(true);
+        topBar.setOpaque(false);
         topBar.setPreferredSize(new Dimension(-1, 26));
         topBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
 
@@ -413,11 +413,25 @@ public class SftpBrowserWidget extends JPanel {
         topBar.add(pathField, BorderLayout.CENTER);
 
         // 中心全属性文件列表 (透出统一卡片灰背景，应用 IDEA 悬浮滚动条)
-        scrollPane = new JScrollPane(fileTable);
+        scrollPane = new JScrollPane(fileTable) {
+            @Override
+            public void setColumnHeaderView(Component view) {
+                super.setColumnHeaderView(view);
+                if (getColumnHeader() != null) {
+                    getColumnHeader().setOpaque(false);
+                    getColumnHeader().setBackground(new Color(0, 0, 0, 0));
+                }
+            }
+        };
         scrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
         scrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
+        scrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        if (scrollPane.getColumnHeader() != null) {
+            scrollPane.getColumnHeader().setOpaque(false);
+            scrollPane.getColumnHeader().setBackground(new Color(0, 0, 0, 0));
+        }
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
@@ -439,8 +453,7 @@ public class SftpBrowserWidget extends JPanel {
                 }
             }
         };
-        headerCorner.setBackground(ThemeUtils.getCardBackgroundColor());
-        headerCorner.setOpaque(true);
+        headerCorner.setOpaque(false);
         scrollPane.setCorner(JScrollPane.UPPER_RIGHT_CORNER, headerCorner);
 
         // 空白视口区域右键监听

@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.NotificationRepository;
 import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
@@ -78,6 +79,7 @@ public class NotificationPanel extends RoundedCardPanel {
         initData();
         if (!Beans.isDesignTime()) {
             initEvents();
+            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(this::repaint);
         }
     }
 
@@ -687,6 +689,21 @@ public class NotificationPanel extends RoundedCardPanel {
                 } catch (Exception ignored) {
                 }
             }
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO);
+        if (renderer.hasWallpaper()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
+            } finally {
+                g2.dispose();
+            }
+        } else {
+            super.paintComponent(g);
         }
     }
 }

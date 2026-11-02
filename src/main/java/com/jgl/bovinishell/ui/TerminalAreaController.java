@@ -512,12 +512,47 @@ public class TerminalAreaController {
                     btn.setBounds((width - bPref.width) / 2, startY + dPref.height + 30, bPref.width, bPref.height);
                 }
             }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    int w = getWidth();
+                    int h = getHeight();
+                    int arc = getArc();
+                    boolean isDark = ThemeUtils.isDark();
+                    // 1. 绘制标准圆角卡片基底与立体微投影
+                    ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+                    // 2. 默认欢迎页与终端共用同一个区域背景：配置壁纸后统一呈现全景壁纸
+                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                        if (isDark) {
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                            g2.setColor(new Color(255, 255, 255, 12));
+                            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
         };
-        JLabel descLabel = new JLabel(I18nUtils.getString(I18nKeys.INDEX_WELCOME_DESC));
+        JLabel descLabel = new JLabel(I18nUtils.getString(I18nKeys.INDEX_WELCOME_DESC)) {
+            @Override
+            public Color getForeground() {
+                if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                    return ThemeUtils.isDark() ? new Color(225, 228, 234) : new Color(30, 36, 45);
+                }
+                return super.getForeground();
+            }
+        };
         descLabel.setFont(descLabel.getFont().deriveFont(14f));
         descLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         descLabel.setHorizontalAlignment(SwingConstants.CENTER);
         JButton newSessionBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_TITLE));
+        newSessionBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_MEDIUM));
+        newSessionBtn.setIconTextGap(8);
+        newSessionBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         newSessionBtn.setPreferredSize(new Dimension(200, 40));
         newSessionBtn.addActionListener(e -> showNewSessionDialog());
         panel.add(descLabel);
@@ -919,12 +954,18 @@ public class TerminalAreaController {
                 terminalAreaView.repaint();
                 terminalTabbedPane.repaint();
                 terminalBottomBar.repaint();
+                if (welcomeView != null) {
+                    welcomeView.repaint();
+                }
             });
         });
         TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
             terminalAreaView.repaint();
             terminalTabbedPane.repaint();
             terminalBottomBar.repaint();
+            if (welcomeView != null) {
+                welcomeView.repaint();
+            }
         });
     }
 
@@ -978,6 +1019,9 @@ public class TerminalAreaController {
         }
         CardLayout cl = (CardLayout) centerCardPanel.getLayout();
         cl.show(centerCardPanel, "welcome");
+        if (welcomeView != null) {
+            welcomeView.repaint();
+        }
     }
 
     public void showTerminalView() {

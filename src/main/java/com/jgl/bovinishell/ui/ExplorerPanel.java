@@ -8,6 +8,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.core.event.EditSessionEvent;
@@ -100,6 +101,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         initData();
         if (!Beans.isDesignTime()) {
             initEvents();
+            AreaWallpaperRenderer.forArea(AreaType.EXPLORER).addChangeListener(this::repaint);
         }
     }
 
@@ -491,6 +493,21 @@ public class ExplorerPanel extends RoundedCardPanel {
                 }
             }
             return this;
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.EXPLORER);
+        if (renderer.hasWallpaper()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
+            } finally {
+                g2.dispose();
+            }
+        } else {
+            super.paintComponent(g);
         }
     }
 }
