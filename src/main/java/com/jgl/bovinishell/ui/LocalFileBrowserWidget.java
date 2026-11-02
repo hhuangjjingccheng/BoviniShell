@@ -365,6 +365,7 @@ public class LocalFileBrowserWidget extends JPanel {
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         scrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        scrollPane.setColumnHeaderView(fileTable.getTableHeader());
         if (scrollPane.getColumnHeader() != null) {
             scrollPane.getColumnHeader().setOpaque(false);
             scrollPane.getColumnHeader().setBackground(new Color(0, 0, 0, 0));
@@ -476,7 +477,9 @@ public class LocalFileBrowserWidget extends JPanel {
         });
 
         // 拖拽支持 (Drag Out: 支持以文件列表方式拖出至远程 SFTP 或桌面)
-        fileTable.setDragEnabled(true);
+        if (!GraphicsEnvironment.isHeadless()) {
+            fileTable.setDragEnabled(true);
+        }
         TransferHandler th = new TransferHandler() {
             @Override
             public int getSourceActions(JComponent c) {

@@ -40,6 +40,7 @@ import java.awt.AWTEvent;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseEvent;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
 import com.jgl.bovinishell.ui.components.TiledTerminalPanel;
 import java.util.ArrayList;
@@ -549,12 +550,83 @@ public class TerminalAreaController {
         descLabel.setFont(descLabel.getFont().deriveFont(14f));
         descLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         descLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        JButton newSessionBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_TITLE));
+        JButton newSessionBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_TITLE)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int w = getWidth();
+                    int h = getHeight();
+                    int arc = 8;
+                    boolean isDark = ThemeUtils.isDark();
+                    ButtonModel model = getModel();
+                    boolean hovered = model.isRollover();
+                    boolean pressed = model.isPressed();
+
+                    // 对标右侧通知面板卡片的浅色半透明背景
+                    Color bg;
+                    Color border;
+                    if (isDark) {
+                        if (pressed) {
+                            bg = new Color(255, 255, 255, 18);
+                            border = new Color(255, 255, 255, 35);
+                        } else if (hovered) {
+                            bg = new Color(255, 255, 255, 36);
+                            border = new Color(255, 255, 255, 52);
+                        } else {
+                            bg = new Color(255, 255, 255, 20);
+                            border = new Color(255, 255, 255, 30);
+                        }
+                    } else {
+                        if (pressed) {
+                            bg = new Color(0, 0, 0, 20);
+                            border = new Color(0, 0, 0, 32);
+                        } else if (hovered) {
+                            bg = new Color(0, 0, 0, 16);
+                            border = new Color(0, 0, 0, 26);
+                        } else {
+                            bg = new Color(0, 0, 0, 10);
+                            border = new Color(0, 0, 0, 20);
+                        }
+                    }
+                    g2.setColor(bg);
+                    g2.fill(new RoundRectangle2D.Float(0, 0, w, h, arc, arc));
+                    g2.setColor(border);
+                    g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, arc, arc));
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+
+            @Override
+            public Color getForeground() {
+                return ThemeUtils.isDark() ? new Color(240, 245, 250) : new Color(30, 36, 45);
+            }
+        };
+        newSessionBtn.setOpaque(false);
+        newSessionBtn.setContentAreaFilled(false);
+        newSessionBtn.setBorderPainted(false);
+        newSessionBtn.setFocusPainted(false);
+        newSessionBtn.setRolloverEnabled(true);
+        newSessionBtn.setFont(FontUtils.getUIFont(Font.BOLD, 13f));
         newSessionBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_MEDIUM));
         newSessionBtn.setIconTextGap(8);
         newSessionBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         newSessionBtn.setPreferredSize(new Dimension(200, 40));
         newSessionBtn.addActionListener(e -> showNewSessionDialog());
+        newSessionBtn.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                newSessionBtn.repaint();
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                newSessionBtn.repaint();
+            }
+        });
         panel.add(descLabel);
         panel.add(newSessionBtn);
         return panel;

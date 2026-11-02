@@ -41,6 +41,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.util.ArrayList;
 import java.util.List;
@@ -639,17 +640,91 @@ public class CommandEditorPanel extends RoundedCardPanel {
      * 创建单个 Shell 命令胶囊徽标按钮
      */
     private JButton createCommandBadgeButton(CommandItem item) {
-        JButton btn = new JButton(item.getName());
+        JButton btn = new JButton(item.getName()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int w = getWidth();
+                    int h = getHeight();
+                    int arc = 6;
+                    boolean isDark = ThemeUtils.isDark();
+                    boolean isSelected = item.equals(selectedCommand);
+                    ButtonModel model = getModel();
+                    boolean hovered = model.isRollover();
+                    boolean pressed = model.isPressed();
+
+                    Color bg;
+                    Color border;
+                    if (isSelected) {
+                        border = new Color(0x35, 0x74, 0xF0);
+                        bg = isDark
+                                ? (pressed ? new Color(53, 116, 240, 80) : (hovered ? new Color(53, 116, 240, 65) : new Color(53, 116, 240, 48)))
+                                : (hovered ? new Color(210, 230, 255) : new Color(235, 242, 255));
+                    } else {
+                        // 对标右侧通知面板卡片的浅色半透明背景
+                        if (isDark) {
+                            if (pressed) {
+                                bg = new Color(255, 255, 255, 12);
+                                border = new Color(255, 255, 255, 22);
+                            } else if (hovered) {
+                                bg = new Color(255, 255, 255, 28);
+                                border = new Color(255, 255, 255, 40);
+                            } else {
+                                bg = new Color(255, 255, 255, 16);
+                                border = new Color(255, 255, 255, 24);
+                            }
+                        } else {
+                            if (pressed) {
+                                bg = new Color(0, 0, 0, 18);
+                                border = new Color(0, 0, 0, 30);
+                            } else if (hovered) {
+                                bg = new Color(0, 0, 0, 14);
+                                border = new Color(0, 0, 0, 24);
+                            } else {
+                                bg = new Color(0, 0, 0, 8);
+                                border = new Color(0, 0, 0, 18);
+                            }
+                        }
+                    }
+
+                    g2.setColor(bg);
+                    g2.fill(new RoundRectangle2D.Float(0, 0, w, h, arc, arc));
+                    g2.setColor(border);
+                    g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, arc, arc));
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        btn.setOpaque(false);
+        btn.setContentAreaFilled(false);
+        btn.setBorderPainted(false);
+        btn.setFocusPainted(false);
+        btn.setRolloverEnabled(true);
         btn.setIcon(AppIcons.FILE_SHELL.get(AppIcons.SIZE_SMALL));
         btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setBorder(new EmptyBorder(3, 8, 3, 8));
         btn.setToolTipText("<html><b>" + item.getName() + "</b><br><pre>" + escapeHtml(item.getCommandText()) + "</pre></html>");
 
         updateSingleBadgeStyle(btn, item.equals(selectedCommand));
 
         // 单击选中、双击执行
         btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                btn.repaint();
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.repaint();
+            }
+
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
@@ -673,29 +748,15 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private void updateSingleBadgeStyle(JButton btn, boolean isSelected) {
         boolean isDark = ThemeUtils.isDark();
         if (isSelected) {
-            Color activeBorder = new Color(0x35, 0x74, 0xF0);
-            Color activeBg = isDark ? new Color(0x20, 0x2A, 0x40) : new Color(0xEB, 0xF2, 0xFF);
             Color activeFg = isDark ? Color.WHITE : new Color(0x1B, 0x59, 0xD4);
-
-            btn.setBackground(activeBg);
             btn.setForeground(activeFg);
-            btn.setBorder(new CompoundBorder(
-                    new LineBorder(activeBorder, 1, true),
-                    new EmptyBorder(2, 8, 2, 8)
-            ));
+            btn.setBackground(isDark ? new Color(53, 116, 240, 48) : new Color(235, 242, 255));
         } else {
-            Color normalBorder = isDark ? new Color(0x3A, 0x3D, 0x42) : new Color(0xD8, 0xDC, 0xE2);
-            Color normalBg = isDark ? new Color(0x23, 0x24, 0x27) : new Color(0xF4, 0xF5, 0xF8);
-            Color normalFg = UIManager.getColor("Label.foreground");
-
-            btn.setBackground(normalBg);
+            Color normalFg = isDark ? new Color(230, 234, 240) : new Color(30, 36, 45);
             btn.setForeground(normalFg);
-            btn.setBorder(new CompoundBorder(
-                    new LineBorder(normalBorder, 1, true),
-                    new EmptyBorder(2, 8, 2, 8)
-            ));
+            btn.setBackground(isDark ? new Color(255, 255, 255, 16) : new Color(0, 0, 0, 8));
         }
-        btn.putClientProperty("JButton.buttonType", "roundRect");
+        btn.repaint();
     }
 
     /**

@@ -263,6 +263,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         tableScrollPane.setOpaque(false);
         tableScrollPane.getViewport().setOpaque(false);
         tableScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        tableScrollPane.setColumnHeaderView(keyTable.getTableHeader());
         if (tableScrollPane.getColumnHeader() != null) {
             tableScrollPane.getColumnHeader().setOpaque(false);
         }

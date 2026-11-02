@@ -71,12 +71,9 @@ public class AreaWallpaperTest {
         com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
         SwingUtilities.invokeAndWait(() -> {
             // 1. 本地文件列表 (LocalFileBrowserWidget)
-            JFrame frame = new JFrame();
             LocalFileBrowserWidget localWidget = new LocalFileBrowserWidget();
-            frame.setContentPane(localWidget);
-            frame.setSize(600, 400);
-            frame.addNotify();
-            frame.validate();
+            localWidget.setSize(600, 400);
+            localWidget.doLayout();
 
             JScrollPane localSp = null;
             for (Component c : localWidget.getComponents()) {
@@ -96,15 +93,11 @@ public class AreaWallpaperTest {
             int headerY = localWidget.getComponent(0).getHeight() + 5;
             int localHeaderAlpha = (localImg.getRGB(50, headerY) >> 24) & 0xff;
             assertEquals(0, localHeaderAlpha, "LocalFileBrowserWidget 表头背景必须完全通透 (alpha == 0)");
-            frame.dispose();
 
             // 2. 远程 SFTP 文件列表 (SftpBrowserWidget)
-            JFrame frame2 = new JFrame();
             com.jgl.bovinishell.ssh.SftpBrowserWidget sftpWidget = new com.jgl.bovinishell.ssh.SftpBrowserWidget(null);
-            frame2.setContentPane(sftpWidget);
-            frame2.setSize(600, 400);
-            frame2.addNotify();
-            frame2.validate();
+            sftpWidget.setSize(600, 400);
+            sftpWidget.doLayout();
 
             JScrollPane sftpSp = null;
             for (Component c : sftpWidget.getComponents()) {
@@ -124,15 +117,11 @@ public class AreaWallpaperTest {
             int sftpHeaderY = sftpWidget.getComponent(0).getHeight() + 5;
             int sftpHeaderAlpha = (sftpImg.getRGB(50, sftpHeaderY) >> 24) & 0xff;
             assertEquals(0, sftpHeaderAlpha, "SftpBrowserWidget 表头背景必须完全通透 (alpha == 0)");
-            frame2.dispose();
 
             // 3. 系统信息磁盘挂载表格 (SystemInfoPanel)
-            JFrame frame3 = new JFrame();
             SystemInfoPanel sysPanel = new SystemInfoPanel();
-            frame3.setContentPane(sysPanel);
-            frame3.setSize(300, 600);
-            frame3.addNotify();
-            frame3.validate();
+            sysPanel.setSize(300, 600);
+            sysPanel.doLayout();
 
             JScrollPane diskScroll = null;
             try {
@@ -153,7 +142,6 @@ public class AreaWallpaperTest {
 
             int sysHeaderAlpha = (sysImg.getRGB(50, 5) >> 24) & 0xff;
             assertEquals(0, sysHeaderAlpha, "SystemInfoPanel 磁盘表头背景必须完全通透 (alpha == 0)");
-            frame3.dispose();
         });
     }
 

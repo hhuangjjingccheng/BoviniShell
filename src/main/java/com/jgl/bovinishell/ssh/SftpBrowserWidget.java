@@ -428,6 +428,7 @@ public class SftpBrowserWidget extends JPanel {
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         scrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        scrollPane.setColumnHeaderView(fileTable.getTableHeader());
         if (scrollPane.getColumnHeader() != null) {
             scrollPane.getColumnHeader().setOpaque(false);
             scrollPane.getColumnHeader().setBackground(new Color(0, 0, 0, 0));

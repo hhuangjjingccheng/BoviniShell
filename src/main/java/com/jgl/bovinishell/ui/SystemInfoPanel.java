@@ -350,6 +350,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         tableScroll.setOpaque(false);
         tableScroll.getViewport().setOpaque(false);
         tableScroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        tableScroll.setColumnHeaderView(diskTable.getTableHeader());
         if (tableScroll.getColumnHeader() != null) {
             tableScroll.getColumnHeader().setOpaque(false);
             tableScroll.getColumnHeader().setBackground(new Color(0, 0, 0, 0));
