@@ -32,6 +32,8 @@ import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.plaf.basic.BasicSplitPaneDivider;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -46,11 +48,13 @@ import java.util.List;
 /**
  * 底部命令编辑器面板 (CommandEditorPanel)
  * <p>
- * 遵循高级架构规范，采用左右双悬浮卡片体系：
- * 1. 左侧卡片：Shell 脚本目录分类与可视化脚本徽标管理面板 (Script Explorer Card)。
- * 2. 右侧卡片：脚本具体内容编辑与多会话分发控制台 (Script Editor Card)。
+ * 遵循高级架构规范，将原左右两部分合二为一为一个完整的悬浮圆角卡片整体，
+ * 中央使用贯通竖线优雅分割（对齐 SFTP 本机与远程文件管理器的视觉与交互标准），
+ * 并且原生接入 SFTP 区域壁纸体系 (AreaType.SFTP)，实现全工作区连贯通透的视觉质感：
+ * 1. 左侧分栏：Shell 脚本目录分类与可视化脚本徽标管理面板 (Script Explorer)。
+ * 2. 右侧分栏：脚本具体内容编辑与多会话分发控制台 (Script Editor)。
  */
-public class CommandEditorPanel extends JPanel {
+public class CommandEditorPanel extends RoundedCardPanel {
     private static final int DEFAULT_PANEL_HEIGHT = AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT;
     private static final int DEFAULT_LEFT_WIDTH = 280;
     private static final int BADGE_HEIGHT = 26;
@@ -59,8 +63,10 @@ public class CommandEditorPanel extends JPanel {
 
     private MainWindow mainWindow;
 
-    // 左侧卡片组件
-    private RoundedCardPanel leftCard;
+    // 左右分栏与核心布局组件
+    private JPanel leftCard;
+    private JPanel rightCard;
+    private JSplitPane splitPane;
     private JButton categoryBtn;
     private JLabel categoryTitleLabel;
     private JButton searchToggleBtn;
@@ -70,8 +76,7 @@ public class CommandEditorPanel extends JPanel {
     private JPanel badgesPanel;
     private JScrollPane badgeScrollPane;
 
-    // 右侧卡片组件
-    private RoundedCardPanel rightCard;
+    // 右侧分栏组件
     private JLabel editorTitleLabel;
     private JButton foldBtn;
     private JTextArea commandTextArea;
@@ -156,9 +161,9 @@ public class CommandEditorPanel extends JPanel {
     }
 
     public CommandEditorPanel(MainWindow mainWindow) {
+        super(new BorderLayout());
         this.mainWindow = mainWindow;
         setOpaque(false);
-        setLayout(new BorderLayout());
         setPreferredSize(new Dimension(0, DEFAULT_PANEL_HEIGHT));
         setMinimumSize(new Dimension(0, 120));
 
@@ -178,41 +183,62 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 纯 UI 组件初始化（双卡片分栏布局）
+     * 纯 UI 组件初始化（合二为一单卡片，中央竖线分割双栏布局）
      */
     private void initComponents() {
-        // 构建左侧卡片：脚本分类与徽标库
+        // 构建左侧分栏：脚本分类与徽标库
         leftCard = buildLeftExplorerCard();
 
-        // 构建右侧卡片：代码编辑器与执行操作栏
+        // 构建右侧分栏：代码编辑器与执行操作栏
         rightCard = buildRightEditorCard();
 
-        // 使用 JSplitPane 连接左右双卡片
-        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCard, rightCard);
+        // 使用 JSplitPane 连接左右双分栏 (合二为一，中央竖线分割，参考 SFTP 双栏架构)
+        splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCard, rightCard);
         splitPane.setOpaque(false);
-        splitPane.setBorder(null);
+        splitPane.setBorder(BorderFactory.createEmptyBorder());
         splitPane.setDividerSize(4);
         splitPane.setContinuousLayout(true);
         splitPane.setDividerLocation(DEFAULT_LEFT_WIDTH);
         splitPane.putClientProperty("JSplitPane.style", "plain");
         splitPane.putClientProperty("JSplitPane.gripDotCount", 0);
-        splitPane.putClientProperty("SplitPane.style", "plain");
+
+        // 自定义分割条竖线视觉样式 (参考 SFTP 本机与远程的中央分割竖线)
+        splitPane.setUI(new BasicSplitPaneUI() {
+            @Override
+            public BasicSplitPaneDivider createDefaultDivider() {
+                return new BasicSplitPaneDivider(this) {
+                    @Override
+                    public void paint(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        try {
+                            g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                            // 顶部分割线与左右两边 headerPanel 底部分割线严格平齐贯通
+                            g2.fillRect(0, ThemeUtils.getHeaderHeight() - 1, getWidth(), 1);
+
+                            // 中央垂直分割线 (参考 SFTP 本机与远程的中央竖线)
+                            int x = getWidth() / 2;
+                            g2.drawLine(x, 0, x, getHeight());
+                        } finally {
+                            g2.dispose();
+                        }
+                    }
+                };
+            }
+        });
 
         add(splitPane, BorderLayout.CENTER);
     }
 
     /**
-     * 构建左侧卡片：分类下拉选择、检索与流式脚本徽标库
+     * 构建左侧分栏：分类下拉选择、检索与流式脚本徽标库
      */
-    private RoundedCardPanel buildLeftExplorerCard() {
-        RoundedCardPanel card = new RoundedCardPanel(new BorderLayout());
-        card.setBackground(ThemeUtils.getCardBackgroundColor());
+    private JPanel buildLeftExplorerCard() {
+        JPanel card = new JPanel(new BorderLayout());
         card.setOpaque(false);
         card.setMinimumSize(new Dimension(200, 100));
 
         // 1. 顶栏：分类按钮 (左) + 搜索/新建按钮 (右)
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
@@ -289,7 +315,6 @@ public class CommandEditorPanel extends JPanel {
 
         // 2. 快捷搜索条（默认隐藏，点击 🔍 展开）
         searchBarPanel = new JPanel(new BorderLayout(4, 0));
-        searchBarPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         searchBarPanel.setOpaque(false);
         searchBarPanel.setBorder(new CompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
@@ -313,16 +338,14 @@ public class CommandEditorPanel extends JPanel {
 
         // 3. 中心区域：自适应流式徽标面板
         badgesPanel = new JPanel(new WrapLayout(FlowLayout.LEFT, 6, 6));
-        badgesPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         badgesPanel.setOpaque(false);
         badgesPanel.setBorder(new EmptyBorder(6, 6, 6, 6));
 
         badgeScrollPane = new JScrollPane(badgesPanel);
         badgeScrollPane.setBorder(null);
-        badgeScrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
-        badgeScrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
         badgeScrollPane.setOpaque(false);
         badgeScrollPane.getViewport().setOpaque(false);
+        badgeScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         badgeScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         badgeScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(badgeScrollPane);
@@ -332,16 +355,14 @@ public class CommandEditorPanel extends JPanel {
     }
 
     /**
-     * 构建右侧卡片：代码编辑器与底部发送执行栏
+     * 构建右侧分栏：代码编辑器与底部发送执行栏
      */
-    private RoundedCardPanel buildRightEditorCard() {
-        RoundedCardPanel card = new RoundedCardPanel(new BorderLayout());
-        card.setBackground(ThemeUtils.getCardBackgroundColor());
+    private JPanel buildRightEditorCard() {
+        JPanel card = new JPanel(new BorderLayout());
         card.setOpaque(false);
 
         // 1. 顶栏：标题 + 折叠按钮
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
@@ -372,7 +393,6 @@ public class CommandEditorPanel extends JPanel {
         commandTextArea.setLineWrap(true);
         commandTextArea.setWrapStyleWord(true);
         commandTextArea.setTabSize(4);
-        commandTextArea.setBackground(ThemeUtils.getCardBackgroundColor());
         commandTextArea.setOpaque(false);
         commandTextArea.setForeground(UIManager.getColor("Label.foreground"));
         commandTextArea.setCaretColor(UIManager.getColor("Label.foreground"));
@@ -380,8 +400,6 @@ public class CommandEditorPanel extends JPanel {
 
         JScrollPane editorScrollPane = new JScrollPane(commandTextArea);
         editorScrollPane.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
-        editorScrollPane.setBackground(commandTextArea.getBackground());
-        editorScrollPane.getViewport().setBackground(commandTextArea.getBackground());
         editorScrollPane.setOpaque(false);
         editorScrollPane.getViewport().setOpaque(false);
         editorScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
@@ -393,7 +411,6 @@ public class CommandEditorPanel extends JPanel {
 
         // 3. 底栏：保存、格式化、选项、发送到下拉框、发送按钮
         JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.setBackground(ThemeUtils.getCardBackgroundColor());
         bottomPanel.setOpaque(false);
         bottomPanel.setBorder(new EmptyBorder(4, 8, 4, 8));
 
@@ -1044,13 +1061,25 @@ public class CommandEditorPanel extends JPanel {
                 .replace("\"", "&quot;");
     }
 
+    public JPanel getLeftCard() {
+        return leftCard;
+    }
+
+    public JPanel getRightCard() {
+        return rightCard;
+    }
+
+    public JSplitPane getSplitPane() {
+        return splitPane;
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
         if (renderer.hasWallpaper()) {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
-                renderer.paintWallpaper(g2, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.isDark());
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
             } finally {
                 g2.dispose();
             }

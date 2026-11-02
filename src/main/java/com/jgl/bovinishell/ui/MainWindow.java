@@ -46,6 +46,7 @@ public class MainWindow extends JFrame {
     private CommandEditorPanel commandEditorPanel;
     private SystemInfoPanel systemInfoPanel;
     private NotificationPanel notificationPanel;
+    private KeyManagerPanel keyManagerPanel;
     private SftpPanelWrapper sftpPanelWrapper;
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
@@ -175,6 +176,7 @@ public class MainWindow extends JFrame {
         commandEditorPanel = new CommandEditorPanel(this);
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
+        keyManagerPanel = new KeyManagerPanel();
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
@@ -236,6 +238,7 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("Sftp", "bottom", sftpPanelWrapper);
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
+        toolWindowManager.registerToolWindow("KeyManager", "right", keyManagerPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
 
         // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示
@@ -279,6 +282,10 @@ public class MainWindow extends JFrame {
 
     public SftpPanelWrapper getSftpPanelWrapper() {
         return sftpPanelWrapper;
+    }
+
+    public KeyManagerPanel getKeyManagerPanel() {
+        return keyManagerPanel;
     }
 
     private void subscribeEvents() {

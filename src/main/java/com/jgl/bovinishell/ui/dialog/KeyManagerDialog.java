@@ -43,7 +43,11 @@ import java.util.List;
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  * 支持密钥的列表检索、公钥预览、导入现有私钥、一键生成 ed25519 密钥对、复制公钥以及安全移除。
+ *
+ * @deprecated 弹窗交互模式已被弃用。SSH 密钥管理已全面重构为内嵌至主窗口右侧工作区 (AreaType.SYSTEM_INFO) 的 {@link com.jgl.bovinishell.ui.KeyManagerPanel}，
+ *             与系统信息和通知共享侧边栏停靠空间并原生支持区域壁纸渲染。保留此类仅供向后兼容。
  */
+@Deprecated
 public class KeyManagerDialog extends JDialog {
 
     private static final String KEYS_FILE = "keys.json";

@@ -1,0 +1,665 @@
+package com.jgl.bovinishell.ui;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.exception.BaseException;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
+import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
+import java.awt.*;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.beans.Beans;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 右侧 SSH 密钥管理面板 (KeyManagerPanel)。
+ * <p>
+ * 完全适配 Eclipse WindowBuilder 可视化设计器。
+ * 遵循现代运维工作区卡片设计规范：
+ * 1. 深度集成于主窗口右侧工作区 (AreaType.SYSTEM_INFO)，与系统信息面板和通知中心共享停靠抽屉与背景壁纸。
+ * 2. 彻底废除打断工作流的传统弹窗模式，提供一体化的侧边栏常驻/抽屉切换体验。
+ * 3. 紧凑适配 260~320px 窄宽侧边栏空间，支持即时过滤搜索、密钥列表管理、公钥即时预览、一键生成/导入/复制/删除及全量透明防遮挡渲染。
+ */
+public class KeyManagerPanel extends RoundedCardPanel {
+    private static final Logger log = LoggerFactory.getLogger(KeyManagerPanel.class);
+    private static final int TABLE_ROW_HEIGHT = 28;
+    private static final int PUB_SCROLL_HEIGHT = 80;
+
+    private JLabel titleLabel;
+    private JLabel countBadgeLabel;
+    private JButton closeBtn;
+    private JTextField searchField;
+    private JTable keyTable;
+    private DefaultTableModel tableModel;
+    private JScrollPane tableScrollPane;
+    private JTextArea publicKeyArea;
+    private JScrollPane pubScrollPane;
+    private JButton importBtn;
+    private JButton generateBtn;
+    private JButton copyPubBtn;
+    private JButton removeBtn;
+
+    private List<KeyConfig> keyList = new ArrayList<>();
+    private List<KeyConfig> currentDisplayList = new ArrayList<>();
+    private final KeyRepository keyRepository;
+
+    /**
+     * @wbp.parser.constructor
+     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     */
+    public KeyManagerPanel() {
+        this(null);
+    }
+
+    public KeyManagerPanel(KeyRepository keyRepository) {
+        KeyRepository repo = keyRepository;
+        if (repo == null) {
+            try {
+                repo = AppContext.getService(KeyRepository.class);
+            } catch (Throwable t) {
+                log.debug("AppContext KeyRepository not available: {}", t.getMessage());
+            }
+        }
+        this.keyRepository = repo;
+
+        initComponents();
+        if (!Beans.isDesignTime()) {
+            initEvents();
+            loadKeys();
+            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(this::repaint);
+        }
+    }
+
+    /**
+     * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
+     */
+    private void initComponents() {
+        setLayout(new BorderLayout());
+
+        // 1. 顶部 Header 标题栏 ("SSH 密钥管理" + 密钥数量计数徽标 + 关闭/折叠按钮)
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setOpaque(false);
+        headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
+        headerPanel.setBorder(ThemeUtils.createHeaderBorder());
+
+        JPanel headerLeft = new JPanel();
+        headerLeft.setLayout(new BoxLayout(headerLeft, BoxLayout.X_AXIS));
+        headerLeft.setOpaque(false);
+
+        JLabel titleIcon = new JLabel(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
+        titleIcon.setBorder(new EmptyBorder(0, 0, 0, 6));
+        headerLeft.add(titleIcon);
+
+        titleLabel = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
+        titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        headerLeft.add(titleLabel);
+
+        JPanel headerRight = new JPanel();
+        headerRight.setLayout(new BoxLayout(headerRight, BoxLayout.X_AXIS));
+        headerRight.setOpaque(false);
+
+        countBadgeLabel = new JLabel();
+        countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        countBadgeLabel.setBorder(new EmptyBorder(0, 0, 0, 6));
+        headerRight.add(countBadgeLabel);
+
+        closeBtn = new JButton(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+        closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        closeBtn.setToolTipText(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE));
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        closeBtn.setFocusable(false);
+        headerRight.add(closeBtn);
+
+        headerPanel.add(headerLeft, BorderLayout.WEST);
+        headerPanel.add(headerRight, BorderLayout.EAST);
+
+        // 2. 搜索框区域 (紧凑圆角输入框，自适应窄边栏宽度)
+        JPanel searchContainer = new JPanel(new BorderLayout());
+        searchContainer.setOpaque(false);
+        searchContainer.setBorder(new EmptyBorder(6, 10, 6, 10));
+
+        searchField = new JTextField();
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.KEYMANAGER_SEARCH));
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        searchField.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getCardArc() + "; margin: 2,6,2,6;");
+        searchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        searchContainer.add(searchField, BorderLayout.CENTER);
+
+        JPanel northGroup = new JPanel();
+        northGroup.setLayout(new BoxLayout(northGroup, BoxLayout.Y_AXIS));
+        northGroup.setOpaque(false);
+        northGroup.add(headerPanel);
+        northGroup.add(searchContainer);
+        add(northGroup, BorderLayout.NORTH);
+
+        // 3. 中间核心工作区：密钥表格 + 公钥即时预览区域
+        JPanel centerWrap = new JPanel(new BorderLayout(0, 8));
+        centerWrap.setOpaque(false);
+        centerWrap.setBorder(new EmptyBorder(0, 10, 6, 10));
+
+        tableModel = new DefaultTableModel(new String[]{
+                I18nUtils.getString(I18nKeys.KEYMANAGER_COL_NAME),
+                I18nUtils.getString(I18nKeys.KEYMANAGER_COL_PATH)
+        }, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        keyTable = new JTable(tableModel);
+        keyTable.setRowHeight(TABLE_ROW_HEIGHT);
+        keyTable.setShowGrid(false);
+        keyTable.setIntercellSpacing(new Dimension(0, 0));
+        keyTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        keyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        keyTable.setOpaque(false);
+        keyTable.setFillsViewportHeight(true);
+
+        keyTable.getColumnModel().getColumn(0).setPreferredWidth(95);
+        keyTable.getColumnModel().getColumn(0).setMinWidth(70);
+        keyTable.getColumnModel().getColumn(1).setPreferredWidth(145);
+        keyTable.getColumnModel().getColumn(1).setMinWidth(90);
+
+        // 表头渲染：纯净透明无黑块遮挡
+        JTableHeader tableHeader = keyTable.getTableHeader();
+        tableHeader.setOpaque(false);
+        tableHeader.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        tableHeader.setReorderingAllowed(false);
+        tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+                l.setOpaque(false);
+                l.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+                l.setForeground(UIManager.getColor("Label.disabledForeground"));
+                l.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                        new EmptyBorder(4, 6, 4, 6)
+                ));
+                return l;
+            }
+        });
+
+        // 密钥名称列渲染器（带小钥匙图标）
+        keyTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+                label.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
+                label.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+                label.setBorder(new EmptyBorder(0, 6, 0, 6));
+                if (isSelected) {
+                    label.setOpaque(true);
+                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                } else {
+                    label.setOpaque(false);
+                }
+                return label;
+            }
+        });
+
+        // 私钥路径列渲染器（等宽终端字体与全路径提示）
+        keyTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+                label.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
+                label.setBorder(new EmptyBorder(0, 6, 0, 6));
+                String fullPath = value != null ? value.toString() : "";
+                label.setToolTipText(fullPath);
+                if (isSelected) {
+                    label.setOpaque(true);
+                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                } else {
+                    label.setOpaque(false);
+                }
+                return label;
+            }
+        });
+
+        tableScrollPane = new JScrollPane(keyTable) {
+            @Override
+            public void setColumnHeaderView(Component view) {
+                super.setColumnHeaderView(view);
+                if (getColumnHeader() != null) {
+                    getColumnHeader().setOpaque(false);
+                }
+            }
+        };
+        tableScrollPane.setOpaque(false);
+        tableScrollPane.getViewport().setOpaque(false);
+        tableScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        if (tableScrollPane.getColumnHeader() != null) {
+            tableScrollPane.getColumnHeader().setOpaque(false);
+        }
+        tableScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
+        centerWrap.add(tableScrollPane, BorderLayout.CENTER);
+
+        // 公钥内容预览卡片
+        JPanel pubPanel = new JPanel(new BorderLayout(0, 4));
+        pubPanel.setOpaque(false);
+
+        JLabel pubTitle = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_LIST_PUBLIC_KEY));
+        pubTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        pubTitle.setForeground(UIManager.getColor("Label.disabledForeground"));
+        pubTitle.setBorder(new EmptyBorder(2, 2, 2, 2));
+        pubPanel.add(pubTitle, BorderLayout.NORTH);
+
+        publicKeyArea = new JTextArea();
+        FallbackTextAreaUI.apply(publicKeyArea);
+        setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
+        publicKeyArea.setEditable(false);
+        publicKeyArea.setLineWrap(true);
+        publicKeyArea.setWrapStyleWord(true);
+        publicKeyArea.setOpaque(false);
+        publicKeyArea.setMargin(new Insets(6, 8, 6, 8));
+
+        pubScrollPane = new JScrollPane(publicKeyArea);
+        pubScrollPane.setPreferredSize(new Dimension(-1, PUB_SCROLL_HEIGHT));
+        pubScrollPane.setMinimumSize(new Dimension(-1, 55));
+        pubScrollPane.setOpaque(false);
+        pubScrollPane.getViewport().setOpaque(false);
+        pubScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        pubScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        ScrollBarUtils.applyIdeaScrollBar(pubScrollPane);
+        pubPanel.add(pubScrollPane, BorderLayout.CENTER);
+
+        centerWrap.add(pubPanel, BorderLayout.SOUTH);
+        add(centerWrap, BorderLayout.CENTER);
+
+        // 4. 底部紧凑操作按钮栏（2x2 优雅自适应栅格）
+        JPanel bottomBar = new JPanel(new BorderLayout());
+        bottomBar.setOpaque(false);
+        bottomBar.setBorder(new EmptyBorder(2, 10, 10, 10));
+
+        JPanel gridActions = new JPanel(new GridLayout(2, 2, 6, 6));
+        gridActions.setOpaque(false);
+
+        importBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_IMPORT), AppIcons.UPLOAD);
+        generateBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_GENERATE), AppIcons.KEY);
+        copyPubBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_COPY_PUB), AppIcons.FILE);
+        removeBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_REMOVE), AppIcons.MINUS);
+
+        gridActions.add(importBtn);
+        gridActions.add(generateBtn);
+        gridActions.add(copyPubBtn);
+        gridActions.add(removeBtn);
+        bottomBar.add(gridActions, BorderLayout.CENTER);
+
+        add(bottomBar, BorderLayout.SOUTH);
+    }
+
+    private JButton createActionButton(String text, AppIcons icon) {
+        JButton btn = new JButton(text, icon.get(AppIcons.SIZE_SMALL));
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getCardArc() + "; margin: 2,4,2,4;");
+        btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        btn.setFocusable(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
+
+    /**
+     * 运行时事件绑定
+     */
+    private void initEvents() {
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                filterTable();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                filterTable();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                filterTable();
+            }
+        });
+
+        keyTable.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
+
+        // 双击列表项一键复制公钥并气泡提示
+        keyTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    copyPublicKey();
+                }
+            }
+        });
+
+        importBtn.addActionListener(e -> importKey());
+        generateBtn.addActionListener(e -> generateKey());
+        copyPubBtn.addActionListener(e -> copyPublicKey());
+        removeBtn.addActionListener(e -> removeSelectedKey());
+        closeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
+    }
+
+    public void loadKeys() {
+        if (keyRepository != null) {
+            try {
+                keyList = new ArrayList<>(keyRepository.findAll());
+            } catch (Exception e) {
+                log.warn("Failed to load keys from repository: {}", e.getMessage());
+                keyList = new ArrayList<>();
+            }
+        } else {
+            keyList = new ArrayList<>();
+        }
+        refreshTable(keyList);
+    }
+
+    private void updateBtnState(int selectedRow) {
+        boolean hasSel = selectedRow >= 0;
+        copyPubBtn.setEnabled(hasSel);
+        removeBtn.setEnabled(hasSel);
+    }
+
+    private void setPlaceholderText(String text) {
+        if (publicKeyArea != null) {
+            publicKeyArea.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+            publicKeyArea.setForeground(UIManager.getColor("Label.disabledForeground"));
+            publicKeyArea.setText(text);
+        }
+    }
+
+    private void setPublicKeyText(String text) {
+        if (publicKeyArea != null) {
+            publicKeyArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
+            publicKeyArea.setForeground(UIManager.getColor("TextField.foreground"));
+            publicKeyArea.setText(text);
+            publicKeyArea.setCaretPosition(0);
+        }
+    }
+
+    private void onSelectionChanged(ListSelectionEvent e) {
+        if (e.getValueIsAdjusting()) return;
+        int row = keyTable.getSelectedRow();
+        updateBtnState(row);
+        if (row >= 0 && row < currentDisplayList.size()) {
+            KeyConfig k = currentDisplayList.get(row);
+            showPublicKeyFor(k);
+        } else {
+            setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
+        }
+    }
+
+    private void showPublicKeyFor(KeyConfig k) {
+        if (k == null || k.getPath() == null) {
+            setPlaceholderText("(Invalid path)");
+            return;
+        }
+        File pub = new File(k.getPath() + ".pub");
+        if (!pub.exists() && k.getPath().endsWith(".pem")) {
+            File altPub = new File(k.getPath().substring(0, k.getPath().length() - 4) + ".pub");
+            if (altPub.exists()) pub = altPub;
+        }
+        if (!pub.exists()) {
+            setPlaceholderText("(Not found: " + pub.getName() + ")\n" + k.getPath());
+            return;
+        }
+        try {
+            setPublicKeyText(Files.readString(pub.toPath()).trim());
+        } catch (IOException e) {
+            log.error("Failed to read public key for: {}", k.getPath(), e);
+            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "Failed to read public key", e);
+            Window owner = SwingUtilities.getWindowAncestor(this);
+            ExceptionDialog.showDialog(owner, ex);
+            setPlaceholderText("(Error reading pub key: " + e.getMessage() + ")");
+        }
+    }
+
+    private void refreshTable(List<KeyConfig> list) {
+        this.currentDisplayList = list;
+        tableModel.setRowCount(0);
+        for (KeyConfig k : list) {
+            tableModel.addRow(new Object[]{k.getName(), k.getPath()});
+        }
+        int total = (keyList != null) ? keyList.size() : list.size();
+        countBadgeLabel.setText(I18nUtils.getString(I18nKeys.KEYMANAGER_COUNT, total));
+        if (!list.isEmpty()) {
+            keyTable.setRowSelectionInterval(0, 0);
+        } else {
+            setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
+            updateBtnState(-1);
+        }
+    }
+
+    private void filterTable() {
+        String q = searchField != null ? searchField.getText().trim().toLowerCase() : "";
+        if (q.isEmpty()) {
+            refreshTable(keyList);
+            return;
+        }
+        List<KeyConfig> filtered = new ArrayList<>();
+        for (KeyConfig k : keyList) {
+            if ((k.getName() != null && k.getName().toLowerCase().contains(q))
+                    || (k.getPath() != null && k.getPath().toLowerCase().contains(q))) {
+                filtered.add(k);
+            }
+        }
+        refreshTable(filtered);
+    }
+
+    private void selectKeyByPath(String path) {
+        if (path == null) return;
+        for (int i = 0; i < currentDisplayList.size(); i++) {
+            if (path.equals(currentDisplayList.get(i).getPath())) {
+                keyTable.setRowSelectionInterval(i, i);
+                Rectangle rect = keyTable.getCellRect(i, 0, true);
+                keyTable.scrollRectToVisible(rect);
+                break;
+            }
+        }
+    }
+
+    private void importKey() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(I18nUtils.getString(I18nKeys.KEYMANAGER_CHOOSER_TITLE));
+        File sshDir = new File(System.getProperty("user.home"), ".ssh");
+        if (sshDir.exists()) fc.setCurrentDirectory(sshDir);
+        if (fc.showOpenDialog(owner != null ? owner : this) == JFileChooser.APPROVE_OPTION) {
+            File f = fc.getSelectedFile();
+            String name = JOptionPane.showInputDialog(owner != null ? owner : this,
+                    I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_ALIAS), f.getName());
+            if (name != null && !name.trim().isEmpty()) {
+                KeyConfig k = new KeyConfig();
+                k.setName(name.trim());
+                k.setPath(f.getAbsolutePath());
+                keyList.add(k);
+                if (keyRepository != null) {
+                    keyRepository.saveAll(keyList);
+                }
+                refreshTable(keyList);
+                selectKeyByPath(f.getAbsolutePath());
+                ToastUtils.showToast(this, "✓ 密钥导入成功");
+            }
+        }
+    }
+
+    private void generateKey() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        String name = JOptionPane.showInputDialog(owner != null ? owner : this,
+                I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_NEW_KEY_NAME), "id_ed25519");
+        if (name == null || name.trim().isEmpty()) return;
+        File sshDir = new File(System.getProperty("user.home"), ".ssh");
+        if (!sshDir.exists()) {
+            sshDir.mkdirs();
+        }
+        File privFile = new File(sshDir, name.trim());
+        if (privFile.exists()) {
+            JOptionPane.showMessageDialog(owner != null ? owner : this,
+                    "Key already exists: " + privFile.getAbsolutePath(),
+                    I18nUtils.getString(I18nKeys.COMMON_INFO),
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
+            if (p.waitFor() == 0) {
+                KeyConfig k = new KeyConfig();
+                k.setName(name.trim());
+                k.setPath(privFile.getAbsolutePath());
+                keyList.add(k);
+                if (keyRepository != null) {
+                    keyRepository.saveAll(keyList);
+                }
+                refreshTable(keyList);
+                selectKeyByPath(privFile.getAbsolutePath());
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
+            }
+        } catch (Exception e) {
+            log.error("Generate key failed", e);
+            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Generate key failed", e);
+            ExceptionDialog.showDialog(owner, ex);
+        }
+    }
+
+    private void copyPublicKey() {
+        String text = publicKeyArea.getText();
+        if (text != null && !text.startsWith("(") && !text.startsWith("Please") && !text.isBlank()) {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
+        }
+    }
+
+    private void removeSelectedKey() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        int row = keyTable.getSelectedRow();
+        if (row < 0 || row >= currentDisplayList.size()) return;
+        KeyConfig k = currentDisplayList.get(row);
+        int opt = JOptionPane.showConfirmDialog(owner != null ? owner : this,
+                I18nUtils.getString(I18nKeys.KEYMANAGER_CONFIRM_REMOVE, k.getName()),
+                I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
+                JOptionPane.YES_NO_OPTION);
+        if (opt == JOptionPane.YES_OPTION) {
+            keyList.remove(k);
+            if (keyRepository != null) {
+                keyRepository.saveAll(keyList);
+            }
+            filterTable();
+            ToastUtils.showToast(this, "✓ 密钥已移除");
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO);
+        if (renderer.hasWallpaper()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
+            } finally {
+                g2.dispose();
+            }
+        } else {
+            super.paintComponent(g);
+        }
+    }
+
+    // ==================== UI Component Getters (供测试与外部访问) ====================
+
+    public JLabel getTitleLabel() {
+        return titleLabel;
+    }
+
+    public JLabel getCountBadgeLabel() {
+        return countBadgeLabel;
+    }
+
+    public JButton getCloseBtn() {
+        return closeBtn;
+    }
+
+    public JTextField getSearchField() {
+        return searchField;
+    }
+
+    public JTable getKeyTable() {
+        return keyTable;
+    }
+
+    public DefaultTableModel getTableModel() {
+        return tableModel;
+    }
+
+    public JScrollPane getTableScrollPane() {
+        return tableScrollPane;
+    }
+
+    public JTextArea getPublicKeyArea() {
+        return publicKeyArea;
+    }
+
+    public JScrollPane getPubScrollPane() {
+        return pubScrollPane;
+    }
+
+    public JButton getImportBtn() {
+        return importBtn;
+    }
+
+    public JButton getGenerateBtn() {
+        return generateBtn;
+    }
+
+    public JButton getCopyPubBtn() {
+        return copyPubBtn;
+    }
+
+    public JButton getRemoveBtn() {
+        return removeBtn;
+    }
+
+    public List<KeyConfig> getKeyList() {
+        return keyList;
+    }
+
+    public List<KeyConfig> getCurrentDisplayList() {
+        return currentDisplayList;
+    }
+
+    public KeyRepository getKeyRepository() {
+        return keyRepository;
+    }
+}

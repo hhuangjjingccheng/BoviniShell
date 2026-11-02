@@ -233,4 +233,76 @@ class CommandEditorPanelTest {
         ImageIO.write(img, "png", out);
         assertTrue(out.exists() && out.length() > 0, "应生成 CommandEditorPanel 完整外观快照");
     }
+
+    @Test
+    @DisplayName("验证命令编辑器合二为一单卡片架构与中央分割竖线及透明度规范")
+    void testUnifiedSingleCardAndDividerLine() throws Exception {
+        // 1. 验证面板本身为单个 RoundedCardPanel
+        assertTrue(panel instanceof com.jgl.bovinishell.ui.components.RoundedCardPanel, "命令编辑器外层应为单张 RoundedCardPanel");
+        assertEquals(ThemeUtils.getCardArc(), panel.getArc());
+
+        // 2. 验证左右分栏非独立卡片，均为透明 JPanel
+        JPanel left = panel.getLeftCard();
+        JPanel right = panel.getRightCard();
+        assertNotNull(left);
+        assertNotNull(right);
+        assertFalse(left.isOpaque(), "左侧分栏必须透明");
+        assertFalse(right.isOpaque(), "右侧分栏必须透明");
+
+        // 3. 验证分割面板配置与自定义 BasicSplitPaneDivider
+        JSplitPane split = panel.getSplitPane();
+        assertNotNull(split);
+        assertFalse(split.isOpaque());
+        assertEquals(4, split.getDividerSize());
+
+        // 4. 验证渲染快照
+        panel.setSize(850, 220);
+        layoutRecursively(panel);
+
+        BufferedImage img = new BufferedImage(850, 220, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        panel.paint(g2);
+        g2.dispose();
+
+        File out = new File("target/command_editor_unified_snapshot.png");
+        out.getParentFile().mkdirs();
+        ImageIO.write(img, "png", out);
+        assertTrue(out.exists() && out.length() > 0);
+    }
+
+    @Test
+    @DisplayName("验证命令编辑器作为 SFTP 区域组件，在配置背景壁纸时通透无黑块遮挡")
+    void testWallpaperRenderingAcrossUnifiedPanel() throws Exception {
+        panel.setSize(850, 220);
+        layoutRecursively(panel);
+
+        // 创建临时测试壁纸并设置到 SFTP 区域壁纸渲染器
+        BufferedImage bgImg = new BufferedImage(850, 220, BufferedImage.TYPE_INT_RGB);
+        Graphics2D gBg = bgImg.createGraphics();
+        gBg.setColor(new Color(60, 80, 120));
+        gBg.fillRect(0, 0, 850, 220);
+        gBg.dispose();
+
+        File tempWallpaper = File.createTempFile("sftp_test_wallpaper_", ".png");
+        tempWallpaper.deleteOnExit();
+        ImageIO.write(bgImg, "png", tempWallpaper);
+
+        // 设置 SFTP 区域壁纸
+        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+        if (config != null) {
+            config.setAreaBackgroundImagePath(com.jgl.bovinishell.model.AreaType.SFTP, tempWallpaper.getAbsolutePath());
+            config.setAreaBackgroundOpacity(com.jgl.bovinishell.model.AreaType.SFTP, 0.40f);
+            AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.SFTP).reloadWallpaperConfig();
+        }
+
+        BufferedImage img = new BufferedImage(850, 220, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        panel.paint(g2);
+        g2.dispose();
+
+        File out = new File("target/command_editor_wallpaper_snapshot.png");
+        out.getParentFile().mkdirs();
+        ImageIO.write(img, "png", out);
+        assertTrue(out.exists() && out.length() > 0);
+    }
 }

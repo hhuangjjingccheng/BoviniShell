@@ -5,7 +5,6 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
-import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -132,7 +131,7 @@ public class FarRightBarPanel extends JPanel {
             }
         });
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
-        keyManagerIcon.addActionListener(e -> KeyManagerDialog.showDialog(mainWindow));
+        keyManagerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
 
         EventBusManager.subscribe(SessionSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
@@ -168,5 +167,17 @@ public class FarRightBarPanel extends JPanel {
             topGroup.revalidate();
             topGroup.repaint();
         }
+    }
+
+    public RightToolIconButton getSysInfoIcon() {
+        return sysInfoIcon;
+    }
+
+    public RightToolIconButton getNotificationIcon() {
+        return notificationIcon;
+    }
+
+    public RightToolIconButton getKeyManagerIcon() {
+        return keyManagerIcon;
     }
 }
