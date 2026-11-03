@@ -4,6 +4,7 @@ import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.CursorShape;
 import com.pty4j.PtyProcess;
 import com.pty4j.PtyProcessBuilder;
+import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.connection.impl.PtyProcessTtyConnector;
 import com.jediterm.terminal.StyledTextConsumer;
 import com.jediterm.terminal.SubstringFinder;
@@ -22,12 +23,14 @@ import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -171,6 +174,7 @@ public class SwingTerminalPanel extends JPanel {
             SwingUtilities.invokeLater(() -> {
                 reloadWallpaperConfig();
                 refreshFontAndCursor();
+                applyTheme();
             });
         });
     }
@@ -322,6 +326,23 @@ public class SwingTerminalPanel extends JPanel {
                 });
                 return new TextStyle(fg, bg);
             }
+
+            @Override
+            public boolean useInverseSelectionColor() {
+                // 彻底关闭 JediTerm 默认反色选区模式，消除将前景色直接反转填充所导致的实心大灰白块（#DFE1E5）
+                return false;
+            }
+
+            @Override
+            public TextStyle getSelectionColor() {
+                TerminalConfig cfg = AppConfigManager.loadConfig().getTerminal();
+                boolean hasWp = hasWallpaper();
+                TerminalSelectionColorResolver.ResolvedSelectionStyle resolved =
+                        TerminalSelectionColorResolver.resolve(cfg, hasWp, isDarkTheme);
+                TerminalColor fg = new TerminalColor(resolved.getForeground());
+                TerminalColor bg = new TerminalColor(resolved::getBackground);
+                return new TextStyle(fg, bg);
+            }
         };
         this.terminalSettingsProvider = settingsProvider;
         return new JediTermWidget(settingsProvider) {
@@ -414,16 +435,12 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     private void startLocalTerminal() throws IOException {
-        String[] cmd = getShellCommand();
-        java.util.Map<String, String> env = new java.util.HashMap<>(System.getenv());
-        env.put("TERM", "xterm-256color");
-        env.put("COLORTERM", "truecolor");
-        if (!env.containsKey("LANG") || env.get("LANG").isBlank()) {
-            env.put("LANG", "zh_CN.UTF-8");
-        }
+        String[] cmd = LocalConnectionProvider.resolveShellCommand();
+        File homeDir = new File(System.getProperty("user.home", "/"));
+        java.util.Map<String, String> env = LocalConnectionProvider.prepareEnvironment(homeDir);
         PtyProcess ptyProcess = new PtyProcessBuilder(cmd)
                 .setEnvironment(env)
-                .setDirectory(System.getProperty("user.home"))
+                .setDirectory(homeDir.getAbsolutePath())
                 .setConsole(false)
                 .setInitialColumns(120)
                 .setInitialRows(40)
@@ -431,19 +448,6 @@ public class SwingTerminalPanel extends JPanel {
         ttyConnector = new PtyProcessTtyConnector("Local Terminal", ptyProcess);
         jediTermWidget.setTtyConnector(ttyConnector);
         jediTermWidget.start();
-    }
-
-    private String[] getShellCommand() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("win")) {
-            return new String[]{"powershell.exe"};
-        } else {
-            String shell = System.getenv("SHELL");
-            if (shell != null && !shell.isBlank() && new File(shell).canExecute()) {
-                return new String[]{shell, "-l"};
-            }
-            return new String[]{os.contains("mac") ? "/bin/zsh" : "/bin/bash", "-l"};
-        }
     }
 
     @Override

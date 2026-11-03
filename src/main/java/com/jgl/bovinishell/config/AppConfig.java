@@ -283,6 +283,38 @@ public class AppConfig {
         getTerminal().setBackgroundStyle(style);
     }
 
+    public String getTerminalSelectionMode() {
+        return getTerminal().getSelectionMode();
+    }
+
+    public void setTerminalSelectionMode(String selectionMode) {
+        getTerminal().setSelectionMode(selectionMode);
+    }
+
+    public String getTerminalSelectionColor() {
+        return getTerminal().getSelectionColor();
+    }
+
+    public void setTerminalSelectionColor(String selectionColor) {
+        getTerminal().setSelectionColor(selectionColor);
+    }
+
+    public float getTerminalSelectionOpacity() {
+        return getTerminal().getSelectionOpacity();
+    }
+
+    public void setTerminalSelectionOpacity(float selectionOpacity) {
+        getTerminal().setSelectionOpacity(selectionOpacity);
+    }
+
+    public String getTerminalSelectionForegroundColor() {
+        return getTerminal().getSelectionForegroundColor();
+    }
+
+    public void setTerminalSelectionForegroundColor(String selectionForegroundColor) {
+        getTerminal().setSelectionForegroundColor(selectionForegroundColor);
+    }
+
     public int getSshTimeoutSeconds() {
         return sshTimeoutSeconds > 0 ? sshTimeoutSeconds : 15;
     }

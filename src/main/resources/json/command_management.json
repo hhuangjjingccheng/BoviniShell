@@ -22,5 +22,15 @@
   {
     "name": "常用运维",
     "commands": []
+  },
+  {
+    "name": "Mac",
+    "commands": [
+      {
+        "name": "杀端口",
+        "commandText": "kill -9 $(lsof -t -i:3000)",
+        "appendCr": true
+      }
+    ]
   }
 ]

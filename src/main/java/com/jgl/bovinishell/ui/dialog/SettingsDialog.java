@@ -6,6 +6,8 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.TerminalConfig;
+import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -159,6 +161,15 @@ public class SettingsDialog extends JDialog {
     private JLabel wallpaperOpacityValLabel;
     private JPanel wallpaperPreviewCard;
     private BufferedImage previewImageCache;
+
+    // 3.1 终端文本选区组件
+    private DropdownSelectButton<String> selectionModeSelectBtn;
+    private JButton selectionColorBtn;
+    private JLabel selectionColorHexLabel;
+    private JSlider selectionOpacitySlider;
+    private JLabel selectionOpacityValLabel;
+    private JPanel selectionPreviewCard;
+    private String currentCustomColorHex = "#2555A0";
 
     // 4. 终端连接组件
     private JTextField defaultPortField;
@@ -576,6 +587,11 @@ public class SettingsDialog extends JDialog {
         themeSelectBtn = new DropdownSelectButton<>(new String[]{"Dark", "Light"});
         themeSelectBtn.setPreferredSize(new Dimension(300, 30));
         themeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        themeSelectBtn.addSelectionListener(item -> {
+            if (selectionPreviewCard != null) {
+                selectionPreviewCard.repaint();
+            }
+        });
         form.add(themeSelectBtn, gbc);
 
         gbc.gridx = 0;
@@ -1343,7 +1359,296 @@ public class SettingsDialog extends JDialog {
         wallpaperPreviewCard = createWallpaperPreviewCard();
         form.add(wallpaperPreviewCard, gbc);
 
+        // 4. 终端文本选区效果
+        gbc.gridx = 0;
+        gbc.gridy = 14;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_SELECTION)), gbc);
+
+        // 4.1 选区策略模式
+        gbc.gridy = 15;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_MODE)), gbc);
+
+        gbc.gridx = 1;
+        selectionModeSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_AUTO),
+                I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_IDEA_BLUE),
+                I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_CYAN_BLUE),
+                I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_FROST_WHITE),
+                I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_CUSTOM)
+        });
+        selectionModeSelectBtn.setPreferredSize(new Dimension(320, 30));
+        selectionModeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        selectionModeSelectBtn.addActionListener(e -> updateSelectionControlsState());
+        selectionModeSelectBtn.addSelectionListener(item -> updateSelectionControlsState());
+        form.add(selectionModeSelectBtn, gbc);
+
+        // 4.2 自定义背景颜色选择
+        gbc.gridx = 0;
+        gbc.gridy = 16;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_COLOR)), gbc);
+
+        gbc.gridx = 1;
+        JPanel colorRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        colorRow.setOpaque(false);
+
+        selectionColorBtn = new JButton() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int[] rgb = TerminalSelectionColorResolver.parseHexRgb(currentCustomColorHex, new int[]{37, 85, 160});
+                    int w = getWidth();
+                    int h = getHeight();
+                    g2.setColor(new Color(rgb[0], rgb[1], rgb[2]));
+                    g2.fillRoundRect(4, 4, w - 8, h - 8, 4, 4);
+                    g2.setColor(new Color(0, 0, 0, 40));
+                    g2.drawRoundRect(4, 4, w - 8, h - 8, 4, 4);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        selectionColorBtn.setPreferredSize(new Dimension(36, 26));
+        selectionColorBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        selectionColorBtn.setFocusable(false);
+        selectionColorBtn.setToolTipText(I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_COLOR_CHOOSER_TITLE));
+        selectionColorBtn.addActionListener(e -> {
+            int[] rgb = TerminalSelectionColorResolver.parseHexRgb(currentCustomColorHex, new int[]{37, 85, 160});
+            Color initial = new Color(rgb[0], rgb[1], rgb[2]);
+            Color chosen = JColorChooser.showDialog(this,
+                    I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_COLOR_CHOOSER_TITLE), initial);
+            if (chosen != null) {
+                currentCustomColorHex = String.format("#%02X%02X%02X", chosen.getRed(), chosen.getGreen(), chosen.getBlue());
+                updateSelectionColorUi();
+                if (selectionPreviewCard != null) selectionPreviewCard.repaint();
+            }
+        });
+
+        selectionColorHexLabel = new JLabel(currentCustomColorHex);
+        selectionColorHexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+
+        colorRow.add(selectionColorBtn);
+        colorRow.add(selectionColorHexLabel);
+        form.add(colorRow, gbc);
+
+        // 4.3 选区不透明度 (滑块 + 实时数字)
+        gbc.gridx = 0;
+        gbc.gridy = 17;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_OPACITY)), gbc);
+
+        gbc.gridx = 1;
+        JPanel selOpacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        selOpacityRow.setOpaque(false);
+        selectionOpacitySlider = new JSlider(5, 100, 65);
+        selectionOpacitySlider.setPreferredSize(new Dimension(180, 30));
+        selectionOpacitySlider.setOpaque(false);
+        selectionOpacityValLabel = new JLabel("65%");
+        selectionOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        selectionOpacityValLabel.setPreferredSize(new Dimension(100, 30));
+        selectionOpacitySlider.addChangeListener(e -> {
+            selectionOpacityValLabel.setText(selectionOpacitySlider.getValue() + "%");
+            if (selectionPreviewCard != null) {
+                selectionPreviewCard.repaint();
+            }
+        });
+        selOpacityRow.add(selectionOpacitySlider);
+        selOpacityRow.add(selectionOpacityValLabel);
+        form.add(selOpacityRow, gbc);
+
+        // 4.4 提示说明
+        gbc.gridx = 0;
+        gbc.gridy = 18;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_SELECTION_HINT)), gbc);
+
+        // 4.5 预览卡片
+        gbc.gridy = 19;
+        gbc.insets = new Insets(4, 0, 10, 12);
+        selectionPreviewCard = createSelectionPreviewCard();
+        form.add(selectionPreviewCard, gbc);
+
         return createFormWrapper(form);
+    }
+
+    private void updateSelectionControlsState() {
+        if (selectionModeSelectBtn == null) return;
+        int idx = selectionModeSelectBtn.getSelectedIndex();
+        boolean isCustom = (idx == 4);
+        if (selectionColorBtn != null) selectionColorBtn.setEnabled(isCustom);
+        if (selectionOpacitySlider != null) selectionOpacitySlider.setEnabled(isCustom);
+
+        if (!isCustom) {
+            int targetOpacity = switch (idx) {
+                case 1 -> 65; // IDEA_BLUE
+                case 2 -> 45; // CYAN_BLUE
+                case 3 -> 22; // FROST_WHITE
+                default -> 65; // AUTO
+            };
+            if (selectionOpacitySlider != null) selectionOpacitySlider.setValue(targetOpacity);
+            if (selectionOpacityValLabel != null) {
+                selectionOpacityValLabel.setText(targetOpacity + "%" + (idx == 0 ? " (自适应)" : ""));
+            }
+        } else {
+            if (selectionOpacityValLabel != null && selectionOpacitySlider != null) {
+                selectionOpacityValLabel.setText(selectionOpacitySlider.getValue() + "%");
+            }
+        }
+        updateSelectionColorUi();
+        if (selectionPreviewCard != null) selectionPreviewCard.repaint();
+    }
+
+    private void updateSelectionColorUi() {
+        if (selectionColorHexLabel != null) {
+            selectionColorHexLabel.setText(currentCustomColorHex);
+        }
+        if (selectionColorBtn != null) {
+            selectionColorBtn.repaint();
+        }
+    }
+
+    private String getSelectionModeByIndex(int index) {
+        return switch (index) {
+            case 1 -> TerminalSelectionColorResolver.MODE_IDEA_BLUE;
+            case 2 -> TerminalSelectionColorResolver.MODE_CYAN_BLUE;
+            case 3 -> TerminalSelectionColorResolver.MODE_FROST_WHITE;
+            case 4 -> TerminalSelectionColorResolver.MODE_CUSTOM;
+            default -> TerminalSelectionColorResolver.MODE_AUTO;
+        };
+    }
+
+    private int getIndexBySelectionMode(String mode) {
+        if (mode == null) return 0;
+        return switch (mode.toUpperCase()) {
+            case TerminalSelectionColorResolver.MODE_IDEA_BLUE -> 1;
+            case TerminalSelectionColorResolver.MODE_CYAN_BLUE -> 2;
+            case TerminalSelectionColorResolver.MODE_FROST_WHITE -> 3;
+            case TerminalSelectionColorResolver.MODE_CUSTOM -> 4;
+            default -> 0;
+        };
+    }
+
+    private JPanel createSelectionPreviewCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    int w = getWidth();
+                    int h = getHeight();
+
+                    boolean isDark = themeSelectBtn != null && themeSelectBtn.getSelectedIndex() == 0;
+                    Color panelBg = isDark ? new Color(28, 30, 34) : new Color(245, 246, 248);
+
+                    // 1. 底色
+                    g2.setColor(panelBg);
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+
+                    // 2. 若存在壁纸则复用壁纸轻量底图
+                    if (previewImageCache != null) {
+                        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
+                        int imgW = previewImageCache.getWidth();
+                        int imgH = previewImageCache.getHeight();
+                        if (imgW > 0 && imgH > 0) {
+                            double scale = Math.max((double) w / imgW, (double) h / imgH);
+                            int dw = (int) Math.round(imgW * scale);
+                            int dh = (int) Math.round(imgH * scale);
+                            int dx = (w - dw) / 2;
+                            int dy = (h - dh) / 2;
+                            g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
+
+                            int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
+                            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (val / 100.0f)));
+                            if (maskAlpha > 0.01f) {
+                                int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                                g2.setColor(new Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue(), alpha));
+                                g2.fillRect(0, 0, w, h);
+                            }
+                        }
+                    }
+
+                    // 3. 边框
+                    g2.setClip(null);
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+
+                    // 4. 解析当前预览的选区颜色
+                    int modeIdx = selectionModeSelectBtn != null ? selectionModeSelectBtn.getSelectedIndex() : 0;
+                    String mode = getSelectionModeByIndex(modeIdx);
+                    boolean hasWp = (previewImageCache != null) || (wallpaperPathField != null && !wallpaperPathField.getText().isBlank());
+
+                    TerminalConfig tempConfig = new TerminalConfig();
+                    tempConfig.setSelectionMode(mode);
+                    tempConfig.setSelectionColor(currentCustomColorHex);
+                    float op = (selectionOpacitySlider != null) ? selectionOpacitySlider.getValue() / 100.0f : 0.65f;
+                    tempConfig.setSelectionOpacity(op);
+
+                    TerminalSelectionColorResolver.ResolvedSelectionStyle resolved =
+                            TerminalSelectionColorResolver.resolve(tempConfig, hasWp, isDark);
+
+                    // 5. 绘制模拟文本与选区高光
+                    Font termFont = FontUtils.getTerminalFont(Font.PLAIN, 11f);
+                    g2.setFont(termFont);
+                    FontMetrics fm = g2.getFontMetrics();
+
+                    int startX = 14;
+                    int y1 = 20;
+                    int y2 = 40;
+                    int y3 = 60;
+
+                    // 行 1: 正常提示符与输入
+                    g2.setColor(isDark ? new Color(110, 180, 255) : new Color(30, 100, 200));
+                    g2.drawString("user@bovini-macbook ~ %", startX, y1);
+                    g2.setColor(isDark ? new Color(220, 222, 226) : new Color(40, 40, 40));
+                    g2.drawString(" tail -n 20 service.log", startX + fm.stringWidth("user@bovini-macbook ~ %"), y1);
+
+                    // 行 2: 选中文本！
+                    String line2Prefix = "[INFO] Worker daemon online: ";
+                    String line2Selected = "status=READY (conns=48, qps=320)";
+                    int selX = startX + fm.stringWidth(line2Prefix);
+                    int selW = fm.stringWidth(line2Selected) + 8;
+                    int selY = y2 - fm.getAscent() - 1;
+                    int selH = fm.getHeight() + 2;
+
+                    // 绘制半透明选区高光底色
+                    g2.setColor(resolved.getAwtBackground());
+                    g2.fillRect(selX - 4, selY, selW, selH);
+
+                    // 绘制前置非选中文本
+                    g2.setColor(isDark ? new Color(130, 200, 130) : new Color(40, 130, 40));
+                    g2.drawString(line2Prefix, startX, y2);
+
+                    // 绘制高亮选中文本
+                    g2.setColor(resolved.getAwtForeground());
+                    g2.drawString(line2Selected, selX, y2);
+
+                    // 行 3: 提示符与光标
+                    g2.setColor(isDark ? new Color(200, 200, 205) : new Color(60, 60, 60));
+                    g2.drawString("hhuangjjingccheng ~ %", startX, y3);
+                    int cursorX = startX + fm.stringWidth("hhuangjjingccheng ~ % ");
+                    g2.setColor(isDark ? new Color(80, 210, 120) : new Color(20, 150, 60));
+                    g2.fillRect(cursorX, y3 - fm.getAscent() + 1, 7, fm.getHeight() - 2);
+
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        card.setPreferredSize(new Dimension(380, 78));
+        return card;
     }
 
     private JPanel createWallpaperPreviewCard() {
@@ -1423,12 +1728,18 @@ public class SettingsDialog extends JDialog {
                         if (wallpaperPreviewCard != null) {
                             wallpaperPreviewCard.repaint();
                         }
+                        if (selectionPreviewCard != null) {
+                            selectionPreviewCard.repaint();
+                        }
                     });
                 } catch (Exception ex) {
                     SwingUtilities.invokeLater(() -> {
                         this.previewImageCache = null;
                         if (wallpaperPreviewCard != null) {
                             wallpaperPreviewCard.repaint();
+                        }
+                        if (selectionPreviewCard != null) {
+                            selectionPreviewCard.repaint();
                         }
                     });
                 }
@@ -1437,6 +1748,9 @@ public class SettingsDialog extends JDialog {
             this.previewImageCache = null;
             if (wallpaperPreviewCard != null) {
                 wallpaperPreviewCard.repaint();
+            }
+            if (selectionPreviewCard != null) {
+                selectionPreviewCard.repaint();
             }
         }
     }
@@ -2529,6 +2843,21 @@ public class SettingsDialog extends JDialog {
         wallpaperOpacityValLabel.setText(wallpaperOpacitySlider.getValue() + "%");
         updateWallpaperPreview(wp);
 
+        // 终端选区效果初始化
+        if (selectionModeSelectBtn != null) {
+            String selMode = config.getTerminalSelectionMode();
+            selectionModeSelectBtn.setSelectedIndex(getIndexBySelectionMode(selMode));
+            currentCustomColorHex = config.getTerminalSelectionColor();
+            if (currentCustomColorHex == null || currentCustomColorHex.isBlank()) {
+                currentCustomColorHex = "#2555A0";
+            }
+            int opacityVal = Math.round(config.getTerminalSelectionOpacity() * 100);
+            if (selectionOpacitySlider != null) {
+                selectionOpacitySlider.setValue(opacityVal > 0 ? opacityVal : 65);
+            }
+            updateSelectionControlsState();
+        }
+
         // 初始化多区域背景壁纸配置状态
         for (AreaType area : AreaType.values()) {
             AreaWallpaperState state = new AreaWallpaperState();
@@ -2891,6 +3220,12 @@ public class SettingsDialog extends JDialog {
         wallpaperOpacityValLabel.setText("25%");
         updateWallpaperPreview("");
 
+        // 重置终端选区效果为智能自适应默认
+        if (selectionModeSelectBtn != null) selectionModeSelectBtn.setSelectedIndex(0);
+        currentCustomColorHex = "#2555A0";
+        if (selectionOpacitySlider != null) selectionOpacitySlider.setValue(65);
+        updateSelectionControlsState();
+
         // 清空多区域背景壁纸
         for (AreaType area : AreaType.values()) {
             AreaWallpaperState state = new AreaWallpaperState();
@@ -2979,6 +3314,16 @@ public class SettingsDialog extends JDialog {
             String styleStr = styleIdx == 1 ? "CONTAIN" : (styleIdx == 2 ? "STRETCH" : (styleIdx == 3 ? "CENTER" : "COVER"));
             config.setTerminalBackgroundStyle(styleStr);
             config.setTerminalBackgroundOpacity(wallpaperOpacitySlider.getValue() / 100.0f);
+        }
+
+        // 保存终端选区样式策略与自定义参数
+        if (selectionModeSelectBtn != null) {
+            int selIdx = selectionModeSelectBtn.getSelectedIndex();
+            config.setTerminalSelectionMode(getSelectionModeByIndex(selIdx));
+        }
+        config.setTerminalSelectionColor(currentCustomColorHex);
+        if (selectionOpacitySlider != null) {
+            config.setTerminalSelectionOpacity(selectionOpacitySlider.getValue() / 100.0f);
         }
 
         // 连接
@@ -3084,5 +3429,25 @@ public class SettingsDialog extends JDialog {
 
     public JLabel getBreadcrumbLabel() {
         return breadcrumbLabel;
+    }
+
+    public DropdownSelectButton<String> getSelectionModeSelectBtn() {
+        return selectionModeSelectBtn;
+    }
+
+    public JButton getSelectionColorBtn() {
+        return selectionColorBtn;
+    }
+
+    public JSlider getSelectionOpacitySlider() {
+        return selectionOpacitySlider;
+    }
+
+    public JPanel getSelectionPreviewCard() {
+        return selectionPreviewCard;
+    }
+
+    public String getCurrentCustomColorHex() {
+        return currentCustomColorHex;
     }
 }

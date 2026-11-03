@@ -144,7 +144,7 @@ public class DropdownSelectButton<T> extends JButton {
     public void setSelectedItem(T item) {
         this.selectedItem = item;
         setText(item != null ? textExtractor.apply(item) : "");
-        for (Consumer<T> listener : selectionListeners) {
+        for (Consumer<T> listener : new ArrayList<>(selectionListeners)) {
             listener.accept(item);
         }
     }
@@ -168,10 +168,7 @@ public class DropdownSelectButton<T> extends JButton {
             boolean isSelected = item != null && item.equals(selectedItem);
             JCheckBoxMenuItem menuItem = new JCheckBoxMenuItem(textExtractor.apply(item), isSelected);
             menuItem.setFont(FontUtils.getUIFont(Font.PLAIN, MENU_FONT_SIZE));
-            menuItem.addActionListener(e -> {
-                setSelectedItem(item);
-                fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "selectionChanged"));
-            });
+            menuItem.addActionListener(e -> setSelectedItem(item));
             menu.add(menuItem);
         }
 

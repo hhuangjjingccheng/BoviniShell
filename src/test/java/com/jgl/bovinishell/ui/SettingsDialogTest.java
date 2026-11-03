@@ -208,6 +208,55 @@ public class SettingsDialogTest {
         dialog.dispose();
     }
 
+    @Test
+    @DisplayName("验证终端文本选区效果控件联动、预设透明度与实时卡片渲染")
+    void testTerminalSelectionSettingsAndPreview() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        dialog.setSize(860, 600);
+        layoutRecursively(dialog);
+
+        assertNotNull(dialog.getSelectionModeSelectBtn(), "选区模式下拉应存在");
+        assertNotNull(dialog.getSelectionColorBtn(), "选区颜色按钮应存在");
+        assertNotNull(dialog.getSelectionOpacitySlider(), "选区透明度滑块应存在");
+        assertNotNull(dialog.getSelectionPreviewCard(), "选区实时预览卡片应存在");
+
+        // 1. 默认应为 AUTO 自适应模式
+        assertEquals(0, dialog.getSelectionModeSelectBtn().getSelectedIndex());
+        assertFalse(dialog.getSelectionColorBtn().isEnabled(), "非自定义模式下选区颜色按钮应禁用");
+        assertFalse(dialog.getSelectionOpacitySlider().isEnabled(), "非自定义模式下选区透明度滑块应禁用");
+
+        // 2. 切换到自定义模式 (index 4)
+        dialog.getSelectionModeSelectBtn().setSelectedIndex(4);
+        assertTrue(dialog.getSelectionColorBtn().isEnabled(), "自定义模式下颜色按钮应启用");
+        assertTrue(dialog.getSelectionOpacitySlider().isEnabled(), "自定义模式下透明度滑块应启用");
+
+        // 3. 切换到经典深天蓝 (index 1)
+        dialog.getSelectionModeSelectBtn().setSelectedIndex(1);
+        assertEquals(65, dialog.getSelectionOpacitySlider().getValue(), "IDEA 深天蓝默认透明度应为 65%");
+
+        // 4. 切换到极简通透蓝 (index 2)
+        dialog.getSelectionModeSelectBtn().setSelectedIndex(2);
+        assertEquals(45, dialog.getSelectionOpacitySlider().getValue(), "通透蓝默认透明度应为 45%");
+
+        // 5. 切换到冰霜灰白微光 (index 3)
+        dialog.getSelectionModeSelectBtn().setSelectedIndex(3);
+        assertEquals(22, dialog.getSelectionOpacitySlider().getValue(), "冰霜微光默认透明度应为 22%");
+
+        // 6. 验证预览卡片离屏绘制正常无异常
+        JPanel previewCard = dialog.getSelectionPreviewCard();
+        previewCard.setSize(380, 80);
+        BufferedImage img = new BufferedImage(380, 80, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        assertDoesNotThrow(() -> previewCard.paint(g2));
+        g2.dispose();
+
+        dialog.dispose();
+    }
+
     @SuppressWarnings("unchecked")
     private static <T extends Component> java.util.List<T> findComponents(Container parent, Class<T> clazz) {
         java.util.List<T> list = new java.util.ArrayList<>();

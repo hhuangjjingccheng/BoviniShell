@@ -11,8 +11,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -73,7 +77,7 @@ public class LocalConnectionProvider implements ConnectionProvider {
         return future;
     }
 
-    private String[] resolveShellCommand() {
+    public static String[] resolveShellCommand() {
         String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("win")) {
             String sysRoot = System.getenv("SystemRoot");
@@ -106,7 +110,7 @@ public class LocalConnectionProvider implements ConnectionProvider {
         return new String[]{"/bin/sh"};
     }
 
-    private boolean isExecutableFile(String path) {
+    private static boolean isExecutableFile(String path) {
         if (path == null || path.isBlank()) {
             return false;
         }
@@ -114,7 +118,7 @@ public class LocalConnectionProvider implements ConnectionProvider {
         return file.isFile() && file.canExecute();
     }
 
-    private String[] buildUnixShellArgs(String shellPath) {
+    private static String[] buildUnixShellArgs(String shellPath) {
         String name = new File(shellPath).getName().toLowerCase();
         if ("sh".equals(name) || "dash".equals(name)) {
             return new String[]{shellPath};
@@ -137,17 +141,80 @@ public class LocalConnectionProvider implements ConnectionProvider {
         return (tmpDir.exists() && tmpDir.isDirectory()) ? tmpDir : new File("/");
     }
 
-    private Map<String, String> prepareEnvironment(File workingDir) {
-        Map<String, String> env = new HashMap<>(System.getenv());
+    /**
+     * 构建纯净且带系统基础路径保底的 PTY 环境变量。
+     * <p>
+     * 剥离宿主 JVM / IDE 启动器注入的瞬态 Java 路径污染，确保子进程 Login Shell
+     * （如 {@code /bin/zsh -l}）拥有与原生 Terminal.app 一致的纯净初始环境，
+     * 无论系统是否安装 JDK-V 均可稳定工作。
+     */
+    public static Map<String, String> prepareEnvironment(File workingDir) {
+        return prepareEnvironment(workingDir, System.getenv(), System.getProperty("os.name", ""));
+    }
+
+    static Map<String, String> prepareEnvironment(File workingDir, Map<String, String> baseEnv, String osName) {
+        Map<String, String> env = new HashMap<>(baseEnv != null ? baseEnv : Map.of());
         env.put("TERM", "xterm-256color");
         env.put("COLORTERM", "truecolor");
         env.put("TERM_PROGRAM", "BoviniShell");
+        String defaultHome = workingDir != null ? workingDir.getAbsolutePath() : "/";
         if (!env.containsKey("HOME") || env.get("HOME") == null || env.get("HOME").isBlank()) {
-            env.put("HOME", System.getProperty("user.home", workingDir.getAbsolutePath()));
+            env.put("HOME", System.getProperty("user.home", defaultHome));
         }
         if (!env.containsKey("LANG") || env.get("LANG") == null || env.get("LANG").isBlank()) {
             env.put("LANG", "zh_CN.UTF-8");
         }
+
+        String os = osName != null ? osName.toLowerCase() : "";
+        if (!os.contains("win")) {
+            env.remove("JAVA_HOME");
+            env.put("PATH", sanitizeUnixPath(env.get("PATH")));
+        }
         return env;
+    }
+
+    /**
+     * 净化 Unix/macOS 的 PATH 环境变量：
+     * 1. 剥离父进程（IDE/JVM）注入的瞬态 JDK 路径（交由登录 Shell 的 profile/rc 或 JDK-V 自行挂载）；
+     * 2. 确保标准 POSIX 核心路径（/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin 等）始终存在且不丢失。
+     */
+    public static String sanitizeUnixPath(String rawPath) {
+        Set<String> cleanSegments = new LinkedHashSet<>();
+        if (rawPath != null && !rawPath.isBlank()) {
+            for (String seg : rawPath.split(":")) {
+                String trimmed = seg.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                if (trimmed.contains("/JavaVirtualMachines/")
+                        || trimmed.contains("/openjdk")
+                        || trimmed.contains(".jdk_current")) {
+                    continue;
+                }
+                cleanSegments.add(trimmed);
+            }
+        }
+
+        List<String> optionalMacDirs = Arrays.asList(
+                "/opt/homebrew/bin",
+                "/opt/homebrew/sbin",
+                "/System/Cryptexes/App/usr/bin"
+        );
+        for (String optDir : optionalMacDirs) {
+            if (new File(optDir).isDirectory()) {
+                cleanSegments.add(optDir);
+            }
+        }
+
+        List<String> mandatoryPosixDirs = Arrays.asList(
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin",
+                "/usr/sbin",
+                "/sbin"
+        );
+        cleanSegments.addAll(mandatoryPosixDirs);
+
+        return String.join(":", cleanSegments);
     }
 }

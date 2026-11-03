@@ -48,6 +48,31 @@ public class TerminalConfig {
      */
     private String backgroundStyle = "COVER";
 
+    /**
+     * 终端文本选区样式策略：
+     * AUTO: 全场景智能自适应 (默认推荐：有壁纸+暗黑/无壁纸+纯黑/明亮浅色动态适配)
+     * IDEA_BLUE: 经典深天蓝 (IntelliJ IDEA New UI 标准)
+     * CYAN_BLUE: 极简通透蓝 (macOS / Bovini 品牌色)
+     * FROST_WHITE: 磨砂冰霜微光 (极客无偏色)
+     * CUSTOM: 用户自定义 RGBA 颜色与不透明度
+     */
+    private String selectionMode = "AUTO";
+
+    /**
+     * 选区背景主颜色（十六进制 Hex，如 #2555A0）。
+     */
+    private String selectionColor = "#2555A0";
+
+    /**
+     * 选区不透明度 (0.05f ~ 1.0f)，默认 0.65f。
+     */
+    private float selectionOpacity = 0.65f;
+
+    /**
+     * 选区文字前景色（十六进制 Hex，留空表示根据背景亮度自动计算最优对比度）。
+     */
+    private String selectionForegroundColor = "";
+
     public TerminalConfig() {
     }
 
@@ -131,6 +156,38 @@ public class TerminalConfig {
         this.backgroundStyle = backgroundStyle != null && !backgroundStyle.isBlank() ? backgroundStyle : "COVER";
     }
 
+    public String getSelectionMode() {
+        return selectionMode != null && !selectionMode.isBlank() ? selectionMode : "AUTO";
+    }
+
+    public void setSelectionMode(String selectionMode) {
+        this.selectionMode = selectionMode != null && !selectionMode.isBlank() ? selectionMode : "AUTO";
+    }
+
+    public String getSelectionColor() {
+        return selectionColor != null && !selectionColor.isBlank() ? selectionColor : "#2555A0";
+    }
+
+    public void setSelectionColor(String selectionColor) {
+        this.selectionColor = selectionColor != null && !selectionColor.isBlank() ? selectionColor : "#2555A0";
+    }
+
+    public float getSelectionOpacity() {
+        return (selectionOpacity >= 0.05f && selectionOpacity <= 1.0f) ? selectionOpacity : 0.65f;
+    }
+
+    public void setSelectionOpacity(float selectionOpacity) {
+        this.selectionOpacity = (selectionOpacity >= 0.05f && selectionOpacity <= 1.0f) ? selectionOpacity : 0.65f;
+    }
+
+    public String getSelectionForegroundColor() {
+        return selectionForegroundColor != null ? selectionForegroundColor : "";
+    }
+
+    public void setSelectionForegroundColor(String selectionForegroundColor) {
+        this.selectionForegroundColor = selectionForegroundColor != null ? selectionForegroundColor : "";
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -140,15 +197,21 @@ public class TerminalConfig {
                 cursorBlink == that.cursorBlink &&
                 defaultPort == that.defaultPort &&
                 Float.compare(that.backgroundOpacity, backgroundOpacity) == 0 &&
+                Float.compare(that.selectionOpacity, selectionOpacity) == 0 &&
                 Objects.equals(fontFamily, that.fontFamily) &&
                 Objects.equals(cursorShape, that.cursorShape) &&
                 Objects.equals(backgroundImagePath, that.backgroundImagePath) &&
-                Objects.equals(backgroundStyle, that.backgroundStyle);
+                Objects.equals(backgroundStyle, that.backgroundStyle) &&
+                Objects.equals(selectionMode, that.selectionMode) &&
+                Objects.equals(selectionColor, that.selectionColor) &&
+                Objects.equals(selectionForegroundColor, that.selectionForegroundColor);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort, backgroundImagePath, backgroundOpacity, backgroundStyle);
+        return Objects.hash(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort,
+                backgroundImagePath, backgroundOpacity, backgroundStyle,
+                selectionMode, selectionColor, selectionOpacity, selectionForegroundColor);
     }
 
     @Override
@@ -162,6 +225,10 @@ public class TerminalConfig {
                 ", backgroundImagePath='" + backgroundImagePath + '\'' +
                 ", backgroundOpacity=" + backgroundOpacity +
                 ", backgroundStyle='" + backgroundStyle + '\'' +
+                ", selectionMode='" + selectionMode + '\'' +
+                ", selectionColor='" + selectionColor + '\'' +
+                ", selectionOpacity=" + selectionOpacity +
+                ", selectionForegroundColor='" + selectionForegroundColor + '\'' +
                 '}';
     }
 }

@@ -105,6 +105,8 @@ class PtyProcessConnectionTest {
         String output = readFuture.get(6, TimeUnit.SECONDS);
         assertTrue(output.contains("__BOVINI_PTY_OK__"),
                 "PTY master stream should receive echo output, but got: " + output);
+        assertFalse(output.contains("command not found"),
+                "PTY startup output must not contain 'command not found' errors, but got: " + output);
 
         // 断开连接并释放
         localConn.disconnect();
@@ -361,5 +363,40 @@ class PtyProcessConnectionTest {
 
         // 清理测试终端资源
         SwingUtilities.invokeAndWait(() -> activeTab.getTerminalPanel().close());
+    }
+
+    @Test
+    @DisplayName("验证 LocalConnectionProvider.sanitizeUnixPath 与 prepareEnvironment 环境变量净化及系统路径保底")
+    void testSanitizeUnixPathAndPrepareEnvironment() {
+        String pollutedPath = "/Users/dev/.jdk_current/bin:"
+                + "/Library/Java/JavaVirtualMachines/openjdk-21.jdk/Contents/Home/bin:"
+                + "/opt/homebrew/opt/openjdk@17/bin:"
+                + "/Users/dev/.local/bin:/usr/bin:/bin";
+
+        String sanitized = LocalConnectionProvider.sanitizeUnixPath(pollutedPath);
+        assertFalse(sanitized.contains("/JavaVirtualMachines/"), "宿主 JVM 路径应当被剥离");
+        assertFalse(sanitized.contains(".jdk_current"), "瞬态 .jdk_current 软链应当交由 Login Shell 重新挂载");
+        assertFalse(sanitized.contains("/openjdk"), "瞬态 openjdk 路径应当被剥离");
+        assertTrue(sanitized.contains("/Users/dev/.local/bin"), "用户自定义路径必须保留");
+        assertTrue(sanitized.contains("/usr/local/bin"), "标准 POSIX 路径 /usr/local/bin 必须保底");
+        assertTrue(sanitized.contains("/usr/bin"), "标准 POSIX 路径 /usr/bin 必须保底");
+        assertTrue(sanitized.contains("/bin"), "标准 POSIX 路径 /bin 必须保底");
+        assertTrue(sanitized.contains("/usr/sbin"), "标准 POSIX 路径 /usr/sbin 必须保底");
+        assertTrue(sanitized.contains("/sbin"), "标准 POSIX 路径 /sbin 必须保底");
+
+        // 空或 null PATH 保底校验
+        String emptyFallback = LocalConnectionProvider.sanitizeUnixPath("");
+        assertTrue(emptyFallback.contains("/usr/bin:/bin:/usr/sbin:/sbin"));
+
+        // 验证 prepareEnvironment 环境变量净化
+        java.util.Map<String, String> env = LocalConnectionProvider.prepareEnvironment(new File(System.getProperty("user.home", "/")));
+        assertEquals("xterm-256color", env.get("TERM"));
+        assertEquals("truecolor", env.get("COLORTERM"));
+        assertEquals("BoviniShell", env.get("TERM_PROGRAM"));
+        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) {
+            assertFalse(env.containsKey("JAVA_HOME"), "非 Windows 平台应剥离宿主 JAVA_HOME，交由子 Login Shell 自行初始化");
+            assertNotNull(env.get("PATH"));
+            assertTrue(env.get("PATH").contains("/usr/bin"));
+        }
     }
 }
