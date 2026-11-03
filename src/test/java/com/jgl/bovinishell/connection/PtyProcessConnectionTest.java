@@ -3,17 +3,29 @@ package com.jgl.bovinishell.connection;
 import com.jediterm.core.util.TermSize;
 import com.pty4j.PtyProcess;
 import com.pty4j.WinSize;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.connection.impl.LocalProcessConnection;
 import com.jgl.bovinishell.connection.impl.PtyProcessTtyConnector;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.ConnectionStateChangedEvent;
+import com.jgl.bovinishell.core.progress.ProgressManager;
+import com.jgl.bovinishell.core.progress.ProgressTask;
 import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.model.TerminalModel;
+import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.ui.TerminalSessionManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.*;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -176,5 +188,178 @@ class PtyProcessConnectionTest {
         } finally {
             connection.disconnect();
         }
+    }
+
+    @Test
+    @DisplayName("回归验证：高并发嵌套 IO 任务与阻塞负载下 Local Terminal 舱壁隔离零死锁秒级建立连接")
+    void testLocalTerminalImmuneToIoExecutorStarvationAndNestedDeadlock() throws Exception {
+        CountDownLatch blockerRelease = new CountDownLatch(1);
+        CountDownLatch blockersStarted = new CountDownLatch(6);
+        List<CompletableFuture<Void>> backgroundBlockers = new ArrayList<>();
+
+        try {
+            // 1. 模拟多个后台 IO 线程被慢速/阻塞任务同时占用（旧版 core=2 + LinkedBlockingQueue(256) 在此即彻底卡死）
+            for (int i = 0; i < 6; i++) {
+                backgroundBlockers.add(CompletableFuture.runAsync(() -> {
+                    blockersStarted.countDown();
+                    try {
+                        blockerRelease.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                    }
+                }, AppExecutors.io()));
+            }
+            assertTrue(blockersStarted.await(3, TimeUnit.SECONDS),
+                    "AppExecutors.io() should scale threads immediately beyond corePoolSize=2 when active threads are busy");
+
+            // 2. 同时模拟 ProgressManager 内部等待 AppExecutors.io() 子任务的嵌套场景（复现真实线上 jstack 死锁栈）
+            CountDownLatch nestedDone = new CountDownLatch(4);
+            for (int i = 0; i < 4; i++) {
+                ProgressManager.getInstance().registerTask(new ProgressTask("nested-io-test-" + i) {
+                    @Override
+                    public void execute() {
+                        String val = CompletableFuture.supplyAsync(() -> "OK", AppExecutors.io()).join();
+                        if ("OK".equals(val)) {
+                            nestedDone.countDown();
+                        }
+                    }
+                });
+            }
+            assertTrue(nestedDone.await(4, TimeUnit.SECONDS),
+                    "Nested ProgressManager + AppExecutors.io() tasks must never cause thread starvation deadlock");
+
+            // 3. 在上述 IO 池仍被 6 个慢任务占用的同时，发起 Local Terminal 连接，必须舱壁隔离秒级成功
+            LocalConnectionProvider provider = new LocalConnectionProvider();
+            TerminalConnection connection = provider.openConnection(SessionConfig.createLocalSession())
+                    .get(4, TimeUnit.SECONDS);
+            try {
+                assertNotNull(connection);
+                assertTrue(connection.isConnected());
+                assertEquals(ConnectionStatus.CONNECTED, connection.getStatus());
+            } finally {
+                connection.disconnect();
+            }
+        } finally {
+            blockerRelease.countDown();
+            CompletableFuture.allOf(backgroundBlockers.toArray(new CompletableFuture[0])).get(3, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @DisplayName("验证本地 Shell 执行 exit 退出后自动触发状态机 DISCONNECTED 跃迁与全局事件通知")
+    void testLocalShellExitTransitionsStateToDisconnected() throws Exception {
+        LocalConnectionProvider provider = new LocalConnectionProvider();
+        SessionConfig config = SessionConfig.createLocalSession();
+        LocalProcessConnection connection = (LocalProcessConnection) provider.openConnection(config)
+                .get(8, TimeUnit.SECONDS);
+
+        CountDownLatch disconnectedLatch = new CountDownLatch(1);
+        try (EventBusManager.Subscription sub = EventBusManager.subscribe(
+                ConnectionStateChangedEvent.class,
+                event -> {
+                    if (connection.getId().equals(event.getConnectionId())
+                            && event.getNewStatus() == ConnectionStatus.DISCONNECTED) {
+                        disconnectedLatch.countDown();
+                    }
+                },
+                EventBusManager.ThreadMode.BACKGROUND)) {
+
+            PtyProcessTtyConnector connector = (PtyProcessTtyConnector) connection.getTtyConnector();
+            // 启动异步读取器排空登录 Shell 初始化输出（兼容耗时较长的 ~/.zshrc），待 Shell 就绪后触发 exit
+            CompletableFuture<Void> drainFuture = CompletableFuture.runAsync(() -> {
+                char[] buf = new char[1024];
+                StringBuilder sb = new StringBuilder();
+                boolean exitSent = false;
+                try {
+                    int n;
+                    while ((n = connector.read(buf, 0, buf.length)) >= 0) {
+                        if (!exitSent && n > 0) {
+                            sb.append(buf, 0, n);
+                            if (sb.toString().contains("__BOVINI_READY__")) {
+                                exitSent = true;
+                                connector.write("exit\r\n");
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+
+            connector.write("echo __BOVINI_READY__\r\n");
+
+            assertTrue(disconnectedLatch.await(12, TimeUnit.SECONDS),
+                    "Exiting local shell should automatically transition LocalProcessConnection to DISCONNECTED");
+            drainFuture.get(3, TimeUnit.SECONDS);
+            assertFalse(connection.isConnected());
+            assertEquals(ConnectionStatus.DISCONNECTED, connection.getStatus());
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    @Test
+    @DisplayName("端到端集成验证：TerminalSessionManager 打开 Local Terminal -> Shell 退出变红点 -> 原地重连恢复绿点与交互")
+    void testTerminalSessionManagerLocalLifecycleAndReconnect() throws Exception {
+        ConnectionManager connectionManager = new ConnectionManager();
+        connectionManager.registerProvider(new LocalConnectionProvider());
+
+        TerminalModel model = new TerminalModel();
+        JTabbedPane tabbedPane = new JTabbedPane();
+        TerminalSessionManager sessionManager = new TerminalSessionManager(model, tabbedPane, null, connectionManager);
+
+        SessionConfig localConfig = SessionConfig.createLocalSession();
+        localConfig.setFolderName(AppConstants.DEFAULT_FOLDER);
+
+        SwingUtilities.invokeAndWait(() -> sessionManager.openTerminalTab(localConfig));
+
+        // 1. 等待异步连接挂载完成，校验标签圆点状态变为已连接 (绿点) 且终端面板已绑定
+        long deadline = System.currentTimeMillis() + 8000;
+        TerminalTab tab = null;
+        while (System.currentTimeMillis() < deadline) {
+            List<TerminalTab> tabs = model.getFolderTabsMap().get(AppConstants.DEFAULT_FOLDER);
+            if (tabs != null && !tabs.isEmpty()) {
+                tab = tabs.get(0);
+                if (tab.isConnected() && tab.getTerminalPanel() != null) {
+                    break;
+                }
+            }
+            Thread.sleep(40);
+        }
+        assertNotNull(tab, "Local Terminal tab must be created in folder model");
+        assertNotNull(tab.getTerminalPanel(), "SwingTerminalPanel must be bound to Local Terminal tab");
+        assertTrue(tab.isConnected(), "Local Terminal tab status must transition to connected (green dot)");
+
+        LocalProcessConnection firstConn = (LocalProcessConnection) tab.getTerminalPanel().getTerminalConnection();
+        assertNotNull(firstConn);
+        long firstPid = firstConn.getPtyProcess().pid();
+
+        // 2. 等待登录 Shell 完成 ~/.zshrc 初始化后执行 exit 退出，校验标签圆点自动同步为未连接 (红点)
+        final TerminalTab activeTab = tab;
+        activeTab.getTerminalPanel().sendCommand("echo __BOVINI_TAB_READY__ && exit");
+        long exitDeadline = System.currentTimeMillis() + 12000;
+        while (System.currentTimeMillis() < exitDeadline && activeTab.isConnected()) {
+            Thread.sleep(50);
+            SwingUtilities.invokeAndWait(() -> {});
+        }
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(activeTab.isConnected(), "Tab status must automatically turn disconnected (red dot) after shell exit");
+
+        // 3. 触发原地重连 (模拟点击底部红色闪电按钮)，校验同一标签原地恢复绿点并生成全新 PTY 进程
+        SwingUtilities.invokeAndWait(() -> sessionManager.reconnectTab(activeTab));
+        long reconnectDeadline = System.currentTimeMillis() + 8000;
+        while (System.currentTimeMillis() < reconnectDeadline && !activeTab.isConnected()) {
+            Thread.sleep(40);
+            SwingUtilities.invokeAndWait(() -> {});
+        }
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(activeTab.isConnected(), "Local Terminal tab must recover to connected (green dot) after reconnectTab");
+
+        LocalProcessConnection secondConn = (LocalProcessConnection) activeTab.getTerminalPanel().getTerminalConnection();
+        assertNotNull(secondConn);
+        assertTrue(secondConn.isConnected());
+        assertNotEquals(firstPid, secondConn.getPtyProcess().pid(), "Reconnected Local Terminal must spawn a fresh PTY shell process");
+
+        // 清理测试终端资源
+        SwingUtilities.invokeAndWait(() -> activeTab.getTerminalPanel().close());
     }
 }

@@ -183,6 +183,9 @@ public class TerminalTileCard extends RoundedCardPanel {
 
         // --- 2. 中心终端控制台 ---
         if (terminalPanel != null) {
+            boolean hasWp = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+            terminalPanel.setOpaque(!hasWp);
+            terminalPanel.setBackground(hasWp ? new Color(0, 0, 0, 0) : ThemeUtils.getCardBackgroundColor());
             terminalPanel.setVisible(true);
             add(terminalPanel, BorderLayout.CENTER);
             terminalPanel.revalidate();
@@ -306,7 +309,9 @@ public class TerminalTileCard extends RoundedCardPanel {
             unbindFocusListenersRecursively(terminalPanel);
             remove(terminalPanel);
             terminalPanel.setVisible(true);
-            terminalPanel.setOpaque(true);
+            boolean hasWp = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+            terminalPanel.setOpaque(!hasWp);
+            terminalPanel.setBackground(hasWp ? new Color(0, 0, 0, 0) : ThemeUtils.getCardBackgroundColor());
         }
         onSelectListener = null;
         onCloseListener = null;
@@ -373,14 +378,20 @@ public class TerminalTileCard extends RoundedCardPanel {
             int h = getHeight();
             int arc = getArc();
             boolean isDark = ThemeUtils.isDark();
-            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
-            if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
-                TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+            if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+            } else {
+                // 壁纸模式下透出平铺大壁纸，叠加轻微半透明磨砂与高质感圆角边框
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color cardBg = ThemeUtils.getCardBackgroundColor();
+                g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), 35));
+                g2.fillRoundRect(0, 0, w, h, arc, arc);
                 if (isDark) {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(new Color(255, 255, 255, 12));
-                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                    g2.setColor(active ? Color.decode("#3574F0") : new Color(255, 255, 255, 25));
+                } else {
+                    g2.setColor(active ? Color.decode("#3574F0") : new Color(0, 0, 0, 30));
                 }
+                g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
             }
         } finally {
             g2.dispose();

@@ -77,7 +77,7 @@ public class TerminalAreaController {
     private final JButton searchBtn;
     // 多终端平铺排版组件（独立悬浮卡片容器与底栏卡片）
     private final TiledTerminalPanel tiledTerminalPanel;
-    private final JPanel tiledViewContainer;
+    private final RoundedCardPanel tiledViewContainer;
     private final RoundedCardPanel tiledBottomBarCard;
     // 搜索覆盖层
     private final JPanel searchOverlay;
@@ -273,11 +273,43 @@ public class TerminalAreaController {
         this.connectionStatusBtn = new JButton();
         this.searchBtn = new JButton();
         this.tiledTerminalPanel = new TiledTerminalPanel();
-        this.tiledBottomBarCard = new RoundedCardPanel(new BorderLayout());
+        this.tiledBottomBarCard = new RoundedCardPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                    super.paintComponent(g);
+                }
+            }
+        };
         this.tiledBottomBarCard.setArc(10);
         this.tiledBottomBarCard.setOpaque(false);
         this.tiledBottomBarCard.setMinimumSize(new Dimension(0, 0));
-        this.tiledViewContainer = new JPanel(new BorderLayout(0, 4));
+        this.tiledViewContainer = new RoundedCardPanel(new BorderLayout(0, 4)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    int w = getWidth();
+                    int h = getHeight();
+                    int arc = getArc();
+                    boolean isDark = ThemeUtils.isDark();
+                    // 1. 绘制标准圆角卡片基底与立体微投影
+                    ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+                    // 2. 若配置了壁纸，统一向上覆盖标签栏、向右覆盖滚动条、向下覆盖命令行区域及所有平铺终端卡片
+                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                        TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                        if (isDark) {
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                            g2.setColor(new Color(255, 255, 255, 12));
+                            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        this.tiledViewContainer.setArc(10);
         this.tiledViewContainer.setOpaque(false);
         this.tiledViewContainer.setMinimumSize(new Dimension(0, 0));
         this.tiledViewContainer.add(this.tiledTerminalPanel, BorderLayout.CENTER);
@@ -1023,6 +1055,12 @@ public class TerminalAreaController {
                 terminalAreaView.repaint();
                 terminalTabbedPane.repaint();
                 terminalBottomBar.repaint();
+                tiledViewContainer.repaint();
+                tiledTerminalPanel.repaint();
+                tiledBottomBarCard.repaint();
+                for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
+                    card.repaint();
+                }
                 if (welcomeView != null) {
                     welcomeView.repaint();
                 }
@@ -1032,6 +1070,12 @@ public class TerminalAreaController {
             terminalAreaView.repaint();
             terminalTabbedPane.repaint();
             terminalBottomBar.repaint();
+            tiledViewContainer.repaint();
+            tiledTerminalPanel.repaint();
+            tiledBottomBarCard.repaint();
+            for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
+                card.repaint();
+            }
             if (welcomeView != null) {
                 welcomeView.repaint();
             }
@@ -1346,7 +1390,7 @@ public class TerminalAreaController {
         return tiledTerminalPanel;
     }
 
-    public JPanel getTiledViewContainer() {
+    public RoundedCardPanel getTiledViewContainer() {
         return tiledViewContainer;
     }
 

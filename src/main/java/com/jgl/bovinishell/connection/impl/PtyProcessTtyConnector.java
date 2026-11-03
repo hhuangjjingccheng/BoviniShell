@@ -15,6 +15,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 原生 PTY 终端连接器实现。
@@ -31,22 +32,53 @@ public class PtyProcessTtyConnector implements TtyConnector {
     private final InputStreamReader reader;
     private final OutputStream writer;
     private final StringBuilder commandBuf = new StringBuilder();
+    private final AtomicBoolean disconnectNotified = new AtomicBoolean(false);
+    private final AtomicBoolean closed = new AtomicBoolean(false);
     private volatile boolean isConnected;
+    private volatile Runnable onDisconnectCallback;
 
     public PtyProcessTtyConnector(String name, PtyProcess ptyProcess) {
         this.name = name != null ? name : "Local Terminal";
         this.ptyProcess = Objects.requireNonNull(ptyProcess, "ptyProcess must not be null");
         this.reader = new InputStreamReader(ptyProcess.getInputStream(), StandardCharsets.UTF_8);
         this.writer = ptyProcess.getOutputStream();
-        this.isConnected = ptyProcess.isAlive();
+        this.isConnected = true;
+    }
+
+    public void setOnDisconnectCallback(Runnable callback) {
+        this.onDisconnectCallback = callback;
+    }
+
+    public void markDisconnected() {
+        this.isConnected = false;
+        if (disconnectNotified.compareAndSet(false, true)) {
+            Runnable callback = this.onDisconnectCallback;
+            if (callback != null) {
+                try {
+                    callback.run();
+                } catch (Exception e) {
+                    log.debug("Error in PTY disconnect callback: {}", e.getMessage());
+                }
+            }
+        }
     }
 
     @Override
     public int read(char[] chars, int offset, int length) throws IOException {
-        if (reader != null && isConnected()) {
-            return reader.read(chars, offset, length);
+        if (reader == null || !isConnected) {
+            return -1;
         }
-        return -1;
+        try {
+            // 允许在进程退出瞬间继续排空内核 PTY 缓冲区残留输出（如 logout 提示），直至真实 EOF (-1) 或 EIO
+            int n = reader.read(chars, offset, length);
+            if (n < 0) {
+                markDisconnected();
+            }
+            return n;
+        } catch (IOException e) {
+            markDisconnected();
+            throw e;
+        }
     }
 
     @Override
@@ -58,7 +90,7 @@ public class PtyProcessTtyConnector implements TtyConnector {
             interceptCommand(new String(bytes, StandardCharsets.UTF_8));
         } catch (IOException e) {
             log.warn("Failed to write to local PTY: {}", e.getMessage());
-            isConnected = false;
+            markDisconnected();
         }
     }
 
@@ -116,8 +148,11 @@ public class PtyProcessTtyConnector implements TtyConnector {
 
     @Override
     public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
         log.info("PtyProcessTtyConnector.close() called for {}", name);
-        isConnected = false;
+        markDisconnected();
         try {
             if (writer != null) {
                 writer.close();

@@ -294,7 +294,7 @@ public class TopBarPanel extends JPanel {
 
         localTerminalBtn.addActionListener(e -> {
             SessionConfig localConfig = SessionConfig.createLocalSession();
-            localConfig.setFolderName(currentFolder);
+            localConfig.setFolderName(resolveCurrentFolder());
             EventBusManager.post(new OpenSessionEvent(localConfig));
         });
 
@@ -338,6 +338,16 @@ public class TopBarPanel extends JPanel {
         }
         revalidate();
         repaint();
+    }
+
+    private String resolveCurrentFolder() {
+        if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+            String activeFolder = mainWindow.getTerminalAreaController().getCurrentFolder();
+            if (activeFolder != null && !activeFolder.isBlank()) {
+                return activeFolder;
+            }
+        }
+        return (currentFolder != null && !currentFolder.isBlank()) ? currentFolder : AppConstants.DEFAULT_FOLDER;
     }
 
     public void updateProjectDropdown(String folderName) {
@@ -495,7 +505,7 @@ public class TopBarPanel extends JPanel {
                 : KeyStroke.getKeyStroke(KeyEvent.VK_T, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
         localTermItem.addActionListener(e -> {
             SessionConfig localConfig = SessionConfig.createLocalSession();
-            localConfig.setFolderName(currentFolder);
+            localConfig.setFolderName(resolveCurrentFolder());
             EventBusManager.post(new OpenSessionEvent(localConfig));
         });
         menu.add(localTermItem);

@@ -46,11 +46,11 @@ public class LocalConnectionProvider implements ConnectionProvider {
     @Override
     public CompletableFuture<TerminalConnection> openConnection(SessionConfig config) {
         CompletableFuture<TerminalConnection> future = new CompletableFuture<>();
-        AppExecutors.io().execute(() -> {
+        AppExecutors.connection().execute(() -> {
             try {
                 String[] command = resolveShellCommand();
                 File workingDir = resolveWorkingDirectory(config);
-                Map<String, String> env = prepareEnvironment();
+                Map<String, String> env = prepareEnvironment(workingDir);
 
                 log.info("Spawning local PTY shell process: command={}, dir={}", String.join(" ", command), workingDir);
 
@@ -65,9 +65,9 @@ public class LocalConnectionProvider implements ConnectionProvider {
                 LocalProcessConnection connection = new LocalProcessConnection(config, ptyProcess);
                 log.info("Local PTY shell process spawned successfully (pid={})", ptyProcess.pid());
                 future.complete(connection);
-            } catch (Exception e) {
-                log.error("Failed to start local PTY shell process", e);
-                future.completeExceptionally(e);
+            } catch (Throwable t) {
+                log.error("Failed to start local PTY shell process", t);
+                future.completeExceptionally(t);
             }
         });
         return future;
@@ -76,13 +76,50 @@ public class LocalConnectionProvider implements ConnectionProvider {
     private String[] resolveShellCommand() {
         String os = System.getProperty("os.name", "").toLowerCase();
         if (os.contains("win")) {
+            String sysRoot = System.getenv("SystemRoot");
+            if (sysRoot != null && !sysRoot.isBlank()) {
+                File ps = new File(sysRoot, "System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+                if (ps.isFile() && ps.canExecute()) {
+                    return new String[]{ps.getAbsolutePath()};
+                }
+            }
+            String comSpec = System.getenv("COMSPEC");
+            if (comSpec != null && !comSpec.isBlank() && new File(comSpec).isFile()) {
+                return new String[]{comSpec};
+            }
             return new String[]{"powershell.exe"};
         }
+
         String shell = System.getenv("SHELL");
-        if (shell != null && !shell.isBlank() && new File(shell).canExecute()) {
-            return new String[]{shell, "-l"};
+        if (isExecutableFile(shell)) {
+            return buildUnixShellArgs(shell.trim());
         }
-        return new String[]{os.contains("mac") ? "/bin/zsh" : "/bin/bash", "-l"};
+
+        String[] candidates = os.contains("mac")
+                ? new String[]{"/bin/zsh", "/bin/bash", "/usr/bin/zsh", "/usr/bin/bash", "/bin/sh"}
+                : new String[]{"/bin/bash", "/usr/bin/bash", "/bin/zsh", "/usr/bin/zsh", "/bin/sh"};
+        for (String candidate : candidates) {
+            if (isExecutableFile(candidate)) {
+                return buildUnixShellArgs(candidate);
+            }
+        }
+        return new String[]{"/bin/sh"};
+    }
+
+    private boolean isExecutableFile(String path) {
+        if (path == null || path.isBlank()) {
+            return false;
+        }
+        File file = new File(path.trim());
+        return file.isFile() && file.canExecute();
+    }
+
+    private String[] buildUnixShellArgs(String shellPath) {
+        String name = new File(shellPath).getName().toLowerCase();
+        if ("sh".equals(name) || "dash".equals(name)) {
+            return new String[]{shellPath};
+        }
+        return new String[]{shellPath, "-l"};
     }
 
     private File resolveWorkingDirectory(SessionConfig config) {
@@ -92,14 +129,23 @@ public class LocalConnectionProvider implements ConnectionProvider {
                 return dir;
             }
         }
-        return new File(System.getProperty("user.home", "/"));
+        File homeDir = new File(System.getProperty("user.home", "/"));
+        if (homeDir.exists() && homeDir.isDirectory()) {
+            return homeDir;
+        }
+        File tmpDir = new File(System.getProperty("java.io.tmpdir", "/"));
+        return (tmpDir.exists() && tmpDir.isDirectory()) ? tmpDir : new File("/");
     }
 
-    private Map<String, String> prepareEnvironment() {
+    private Map<String, String> prepareEnvironment(File workingDir) {
         Map<String, String> env = new HashMap<>(System.getenv());
         env.put("TERM", "xterm-256color");
         env.put("COLORTERM", "truecolor");
-        if (!env.containsKey("LANG") || env.get("LANG").isBlank()) {
+        env.put("TERM_PROGRAM", "BoviniShell");
+        if (!env.containsKey("HOME") || env.get("HOME") == null || env.get("HOME").isBlank()) {
+            env.put("HOME", System.getProperty("user.home", workingDir.getAbsolutePath()));
+        }
+        if (!env.containsKey("LANG") || env.get("LANG") == null || env.get("LANG").isBlank()) {
             env.put("LANG", "zh_CN.UTF-8");
         }
         return env;

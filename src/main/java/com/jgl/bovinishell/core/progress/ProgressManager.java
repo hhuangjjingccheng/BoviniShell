@@ -28,17 +28,19 @@ public class ProgressManager {
     }
 
     /**
-     * 注册进度任务
+     * 注册进度任务（使用虚拟线程调度编排层任务，彻底杜绝任务内部阻塞等待 AppExecutors.io() 子任务引发的同池饥饿死锁）
      */
     public void registerTask(ProgressTask task) {
         tasks.put(task.getDescription(), task);
         notifyTaskAdded(task);
-        AppExecutors.io().submit(() -> {
+        AppExecutors.virtualExecutor().submit(() -> {
             try {
                 task.execute();
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 log.error("Task failed: " + task.getDescription(), e);
                 task.cancel();
+            } finally {
+                unregisterTask(task);
             }
         });
     }

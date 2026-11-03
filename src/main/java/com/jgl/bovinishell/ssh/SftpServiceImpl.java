@@ -557,7 +557,8 @@ public class SftpServiceImpl implements SftpService {
 
     @Override
     public void shutdown() {
-        executor.shutdown();
+        // 全局共享的 AppExecutors.io() 生命周期由 AppExecutors.shutdown() 统一托管，
+        // 单会话 SftpService 实例销毁时严禁关闭全局共享线程池。
     }
 
     private void logSftpError(String action, String target, Exception e) {

@@ -658,6 +658,12 @@ public class SwingTerminalPanel extends JPanel {
             } catch (Exception ignored) {
             }
         }
+        if (this.terminalConnection != null) {
+            try {
+                this.terminalConnection.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
         if (this.sshService != null) {
             try {
                 this.sshService.disconnect();

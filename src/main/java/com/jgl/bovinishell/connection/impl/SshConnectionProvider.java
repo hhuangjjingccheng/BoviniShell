@@ -35,7 +35,7 @@ public class SshConnectionProvider implements ConnectionProvider {
     @Override
     public CompletableFuture<TerminalConnection> openConnection(SessionConfig config) {
         CompletableFuture<TerminalConnection> future = new CompletableFuture<>();
-        AppExecutors.io().execute(() -> {
+        AppExecutors.connection().execute(() -> {
             try {
                 log.info("Establishing SSH connection to {}:{}...", config.getHost(), config.getPort());
                 SshService sshService = new SshService();
@@ -46,9 +46,9 @@ public class SshConnectionProvider implements ConnectionProvider {
                 SshTtyConnector connector = new SshTtyConnector(config, sshService);
                 SshConnection connection = new SshConnection(config, sshService, connector);
                 future.complete(connection);
-            } catch (Exception e) {
-                log.error("Failed to establish SSH connection for {}", config.getHost(), e);
-                future.completeExceptionally(e);
+            } catch (Throwable t) {
+                log.error("Failed to establish SSH connection for {}", config != null ? config.getHost() : "unknown", t);
+                future.completeExceptionally(t);
             }
         });
         return future;
