@@ -164,6 +164,10 @@
                                 <transformer
                                         implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>com.jgl.bovinishell.BoviniShellLauncher</mainClass>
+                                    <manifestEntries>
+                                        <Implementation-Title>${project.name}</Implementation-Title>
+                                        <Implementation-Version>${project.version}</Implementation-Version>
+                                    </manifestEntries>
                                 </transformer>
                                 <!-- Required for merging SPIs (Service Provider Interfaces) used by Jackson/SSHD -->
                                 <transformer

@@ -30,17 +30,9 @@ public class AppLifecycleManager {
     }
 
     /**
-     * 平滑重启 BoviniShell 应用程序。
-     * <p>
-     * 1. 触发活跃会话持久化与终端连接安全关闭；<br>
-     * 2. 跨平台探测当前 Java 运行环境与启动源（Jar 包或类路径）；<br>
-     * 3. 启动全新 JVM 进程；<br>
-     * 4. 退出当前 JVM 进程。
+     * 在应用退出或自更新重启前，保存所有活跃会话快照并优雅关闭全部终端连接与窗口。
      */
-    public static void restartApplication() {
-        log.info("Initiating BoviniShell application restart...");
-
-        // 1. 尝试保存活跃会话与清理主窗口
+    public static void prepareForShutdownAndSaveSnapshots() {
         try {
             for (Window window : Window.getWindows()) {
                 if (window instanceof MainWindow mw) {
@@ -60,6 +52,21 @@ public class AppLifecycleManager {
         } catch (Exception e) {
             log.warn("Error while closing windows and saving snapshots before restart", e);
         }
+    }
+
+    /**
+     * 平滑重启 BoviniShell 应用程序。
+     * <p>
+     * 1. 触发活跃会话持久化与终端连接安全关闭；<br>
+     * 2. 跨平台探测当前 Java 运行环境与启动源（Jar 包或类路径）；<br>
+     * 3. 启动全新 JVM 进程；<br>
+     * 4. 退出当前 JVM 进程。
+     */
+    public static void restartApplication() {
+        log.info("Initiating BoviniShell application restart...");
+
+        // 1. 尝试保存活跃会话与清理主窗口
+        prepareForShutdownAndSaveSnapshots();
 
         // 2. 构造重启命令行
         try {

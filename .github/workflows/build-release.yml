@@ -1,115 +1,178 @@
-name: Build Native Apps (macOS & Windows)
+name: Build & Release (Fat JAR + macOS DMG + Windows EXE)
 
 on:
   push:
-    tags: [ "v*" ]
-  workflow_dispatch: # 允许在 Actions 页面手动触发构建
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "指定发布版本号（留空则自动读取 pom.xml 版本）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    name: Build on ${{ matrix.os }}
+    name: Build & Package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
     strategy:
+      fail-fast: false
       matrix:
         os: [ macos-latest, windows-latest ]
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Set up Java 21
+      - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Build with Maven and collect dependencies
-        run: |
-          ./mvnw clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input -DskipTests
+      - name: Resolve Version & Sync pom.xml
         shell: bash
-
-      - name: Prepare jpackage input (macOS)
-        if: runner.os == 'macOS'
         run: |
-          cp target/BoviniShell-1.0.0.jar target/jpackage-input/
+          chmod +x ./mvnw
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == v* ]]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ github.event.inputs.release_version }}" ]]; then
+            APP_VERSION="${{ github.event.inputs.release_version }}"
+            APP_VERSION="${APP_VERSION#v}"
+          else
+            APP_VERSION=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout)
+          fi
+
+          # 提取符合 jpackage 规范的纯数字主次版本号 (X.Y.Z)
+          JPACKAGE_VERSION=$(echo "${APP_VERSION}" | sed -E 's/-.*$//' | sed -E 's/^0\./1./')
+          if [[ ! "${JPACKAGE_VERSION}" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            JPACKAGE_VERSION="1.0.0"
+          fi
+
+          echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
+          echo "JPACKAGE_VERSION=${JPACKAGE_VERSION}" >> "$GITHUB_ENV"
+          echo "Resolved APP_VERSION=${APP_VERSION}, JPACKAGE_VERSION=${JPACKAGE_VERSION}"
+
+          # 同步更新 pom.xml 版本号，确保打包后 META-INF/MANIFEST.MF 中的 Implementation-Version 与 Release Tag 严格一致
+          ./mvnw versions:set -DnewVersion="${APP_VERSION}" -DgenerateBackupPoms=false -q
+
+      - name: Build Shaded Fat JAR with Maven
         shell: bash
-
-      - name: Prepare jpackage input (Windows)
-        if: runner.os == 'Windows'
         run: |
-          Copy-Item target/BoviniShell-1.0.0.jar -Destination target/jpackage-input/
-        shell: pwsh
+          ./mvnw clean package -DskipTests -B
 
-      - name: Run jpackage (macOS - dmg)
+      - name: Prepare jpackage Input & Auto-Update Fat JAR
+        shell: bash
+        run: |
+          mkdir -p target/jpackage-input target/pkg
+          FAT_JAR="target/BoviniShell-${APP_VERSION}-fat.jar"
+          if [[ ! -f "${FAT_JAR}" ]]; then
+            echo "Error: Fat JAR not found at ${FAT_JAR}"
+            exit 1
+          fi
+
+          # 统一使用固定名称 BoviniShell-fat.jar 作为 jpackage 主包：
+          # 保证 .app/Contents/app/BoviniShell.cfg 与 Windows app/BoviniShell.cfg 永远指向固定文件名，
+          # 使客户端「方案 B 自动更新」直接覆盖该 JAR 即可无缝完成热升级。
+          cp "${FAT_JAR}" target/jpackage-input/BoviniShell-fat.jar
+
+          # 在 macOS 节点归档跨平台自动更新核心包 (BoviniShell-<version>-fat.jar) 及其 SHA-256 摘要
+          if [[ "${RUNNER_OS}" == "macOS" ]]; then
+            cp "${FAT_JAR}" "target/pkg/BoviniShell-${APP_VERSION}-fat.jar"
+            FAT_SHA256=$(shasum -a 256 "target/pkg/BoviniShell-${APP_VERSION}-fat.jar" | awk '{print $1}')
+            echo "${FAT_SHA256}  BoviniShell-${APP_VERSION}-fat.jar" > "target/pkg/BoviniShell-${APP_VERSION}-fat.jar.sha256"
+            echo "FAT_JAR_SHA256=${FAT_SHA256}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Package macOS Native Installer (.dmg)
         if: runner.os == 'macOS'
+        shell: bash
         run: |
-          mkdir -p target/pkg
           jpackage \
             --type dmg \
             --dest target/pkg \
             --input target/jpackage-input \
             --name "BoviniShell" \
-            --main-jar BoviniShell-1.0.0.jar \
+            --main-jar BoviniShell-fat.jar \
             --main-class com.jgl.bovinishell.BoviniShellLauncher \
             --icon src/main/resources/icon/app/bovinishell.icns \
-            --add-modules ALL-MODULE-PATH \
             --mac-package-name "BoviniShell" \
-            --app-version 1.0.0 \
-            --vendor "JGL"
-        shell: bash
+            --app-version "${JPACKAGE_VERSION}" \
+            --vendor "JGL" \
+            --java-options "-Dfile.encoding=UTF-8"
 
-      - name: Run jpackage (Windows - exe)
+          for dmg in target/pkg/*.dmg; do
+            if [[ -f "$dmg" ]]; then
+              shasum -a 256 "$dmg" | awk -v fn="$(basename "$dmg")" '{print $1 "  " fn}' > "${dmg}.sha256"
+            fi
+          done
+
+      - name: Package Windows Native Installer (.exe)
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path target/pkg
-          $IconArg = ""
-          if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
-              $IconArg = "--icon src/main/resources/icon/app/bovinishell.ico"
-          }
-
           $JPackageArgs = @(
             "--type", "exe",
             "--dest", "target/pkg",
             "--input", "target/jpackage-input",
             "--name", "BoviniShell",
-            "--main-jar", "BoviniShell-1.0.0.jar",
+            "--main-jar", "BoviniShell-fat.jar",
             "--main-class", "com.jgl.bovinishell.BoviniShellLauncher",
-            "--add-modules", "ALL-MODULE-PATH",
             "--win-shortcut",
             "--win-menu",
             "--win-dir-chooser",
-            "--app-version", "1.0.0",
+            "--app-version", "${env:JPACKAGE_VERSION}",
             "--vendor", "JGL",
-            "--description", "BoviniShell - SSH/SFTP Terminal Client"
+            "--description", "BoviniShell - Modern SSH/SFTP & Terminal Client",
+            "--java-options", "-Dfile.encoding=UTF-8"
           )
-          if ($IconArg -ne "") {
-              $JPackageArgs += "--icon"
-              $JPackageArgs += "src/main/resources/icon/app/bovinishell.ico"
+          if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
+            $JPackageArgs += "--icon"
+            $JPackageArgs += "src/main/resources/icon/app/bovinishell.ico"
           }
           & jpackage @JPackageArgs
-        shell: pwsh
 
-      - name: Upload to GitHub Release (macOS)
+          Get-ChildItem -Path target/pkg/*.exe | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
+            Set-Content -Path "$($_.FullName).sha256" -Value "$hash  $($_.Name)" -NoNewline
+          }
+
+      - name: Publish Release Assets (macOS DMG + Auto-Update Fat JAR)
         if: runner.os == 'macOS'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
-          name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
-          files: target/pkg/*.dmg
-          prerelease: ${{ github.ref_type != 'tag' }}
+          tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-build.{1}', env.APP_VERSION, github.run_number) }}"
+          name: "${{ github.ref_type == 'tag' && format('BoviniShell {0}', github.ref_name) || format('BoviniShell v{0} (Build #{1})', env.APP_VERSION, github.run_number) }}"
+          generate_release_notes: true
+          body: |
+            ### 自动更新校验信息 (Auto-Update Verification)
+            - **Auto-Update Package**: `BoviniShell-${{ env.APP_VERSION }}-fat.jar`
+            - `SHA256: ${{ env.FAT_JAR_SHA256 }}`
+          files: |
+            target/pkg/*.dmg
+            target/pkg/*.dmg.sha256
+            target/pkg/BoviniShell-${{ env.APP_VERSION }}-fat.jar
+            target/pkg/BoviniShell-${{ env.APP_VERSION }}-fat.jar.sha256
+          prerelease: ${{ github.ref_type != 'tag' || contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload to GitHub Release (Windows)
+      - name: Publish Release Assets (Windows EXE)
         if: runner.os == 'Windows'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}"
-          name: "${{ github.ref_type == 'tag' && format('Release {0}', github.ref_name) || format('Build #{0}', github.run_number) }}"
-          files: target/pkg/*.exe
-          prerelease: ${{ github.ref_type != 'tag' }}
+          tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-build.{1}', env.APP_VERSION, github.run_number) }}"
+          name: "${{ github.ref_type == 'tag' && format('BoviniShell {0}', github.ref_name) || format('BoviniShell v{0} (Build #{1})', env.APP_VERSION, github.run_number) }}"
+          generate_release_notes: true
+          files: |
+            target/pkg/*.exe
+            target/pkg/*.exe.sha256
+          prerelease: ${{ github.ref_type != 'tag' || contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

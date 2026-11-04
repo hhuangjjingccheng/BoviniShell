@@ -1,0 +1,30 @@
+# GitHub Releases 自动生成更新日志分类配置
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: "🚀 新增功能 (New Features)"
+      labels:
+        - enhancement
+        - feature
+        - feat
+    - title: "🐛 问题修复 (Bug Fixes)"
+      labels:
+        - bug
+        - fix
+        - bugfix
+    - title: "🔒 安全与依赖加固 (Security & Dependencies)"
+      labels:
+        - security
+        - dependencies
+    - title: "⚡ 性能与架构优化 (Performance & Refactoring)"
+      labels:
+        - performance
+        - refactor
+    - title: "📝 其他变更 (Other Changes)"
+      labels:
+        - "*"

@@ -94,6 +94,10 @@ public class AppConfig {
      * 用户自定义的 shfmt Shell 脚本格式化工具路径。
      */
     private String customShfmtPath = "";
+    /**
+     * 启动时是否自动检查 GitHub Releases 新版本更新。
+     */
+    private boolean autoCheckUpdate = true;
 
     /**
      * 获取当前语言设置。
@@ -504,5 +508,13 @@ public class AppConfig {
             case SYSTEM_INFO -> setSystemInfoBackgroundStyle(val);
             case SFTP -> setSftpBackgroundStyle(val);
         }
+    }
+
+    public boolean isAutoCheckUpdate() {
+        return autoCheckUpdate;
+    }
+
+    public void setAutoCheckUpdate(boolean autoCheckUpdate) {
+        this.autoCheckUpdate = autoCheckUpdate;
     }
 }

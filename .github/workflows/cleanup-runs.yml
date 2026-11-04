@@ -1,9 +1,8 @@
 name: Cleanup Old Workflow Runs
 
 on:
-  push: # 每次提交代码都自动触发
   schedule:
-    - cron: '0 0 * * *' # 每天 UTC 00:00 自动运行
+    - cron: '0 0 * * *' # 每天 UTC 00:00 自动清理过期构建记录
   workflow_dispatch: # 允许手动在 GitHub Actions 页面触发
 
 jobs:
@@ -19,5 +18,5 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          retain_days: 1
-          keep_minimum_runs: 1
+          retain_days: 7
+          keep_minimum_runs: 3

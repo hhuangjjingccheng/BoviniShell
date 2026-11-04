@@ -29,6 +29,8 @@ import com.jgl.bovinishell.service.ConfigImportExportService;
 import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.updater.AutoUpdateService;
+import com.jgl.bovinishell.updater.ReleaseInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -201,6 +203,19 @@ public class SettingsDialog extends JDialog {
     private JButton shfmtBrowseBtn;
     private JButton shfmtDetectBtn;
     private JLabel shfmtStatusLabel;
+
+    // 7. 关于与自动更新组件
+    private JCheckBox autoCheckUpdateCheckBox;
+    private JLabel updateStatusLabel;
+    private JButton checkUpdateBtn;
+    private JButton downloadUpdateBtn;
+    private JButton applyUpdateBtn;
+    private JButton openReleasePageBtn;
+    private JProgressBar updateProgressBar;
+    private JTextArea releaseNotesArea;
+    private JScrollPane releaseNotesScroll;
+    private ReleaseInfo pendingReleaseInfo;
+    private File downloadedUpdateFile;
 
     // 底部操作按钮
     private JButton restoreDefaultsBtn;
@@ -544,7 +559,7 @@ public class SettingsDialog extends JDialog {
 
         // 7. 关于（一级顶级分类）
         DefaultMutableTreeNode aboutCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT), null, CARD_ABOUT, "about version copyright author"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_ABOUT), null, CARD_ABOUT, "about version copyright author update upgrade 自动更新 检查更新 版本升级"));
         root.add(aboutCategory);
     }
 
@@ -2290,7 +2305,7 @@ public class SettingsDialog extends JDialog {
     }
 
     /**
-     * 7. 关于面板 (AboutPanel)
+     * 7. 关于面板 (AboutPanel) — 集成 GitHub Releases 版本检测、应用内流式下载与方案 B 一键自替换更新
      */
     private JPanel createAboutPanel() {
         JPanel form = new JPanel(new GridBagLayout());
@@ -2300,37 +2315,145 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
 
+        boolean isEn = I18nUtils.getCurrentLocale() != null
+                && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
+
         // 1. 大标题 BoviniShell
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(10, 0, 6, 12);
+        gbc.insets = new Insets(8, 0, 4, 12);
         JLabel appTitle = new JLabel("BoviniShell");
-        appTitle.setFont(FontUtils.getUIFont(Font.BOLD, 26f));
+        appTitle.setFont(FontUtils.getUIFont(Font.BOLD, 24f));
         form.add(appTitle, gbc);
 
-        // 2. 版本号 Version: 1.0.0
+        // 2. 版本号与版权行
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 0, 4, 12);
-        JLabel versionLbl = new JLabel("Version: 1.0.0");
-        versionLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
+        gbc.insets = new Insets(0, 0, 10, 12);
+        JLabel versionLbl = new JLabel("Version: " + AppConstants.APP_VERSION + "   ·   Copyright © 2026. All rights reserved.");
+        versionLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        versionLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
         form.add(versionLbl, gbc);
 
-        // 3. 版权信息 Copyright © 2026. All rights reserved.
+        // 3. 自动更新与版本升级區塊 (GitHub Releases 方案 B)
         gbc.gridy = 2;
-        gbc.insets = new Insets(2, 0, 16, 12);
-        JLabel copyrightLbl = new JLabel("Copyright © 2026. All rights reserved.");
-        copyrightLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
-        form.add(copyrightLbl, gbc);
+        gbc.insets = new Insets(4, 0, 8, 16);
+        form.add(new TitledSeparator(isEn ? "Software Update (GitHub Releases)" : "版本更新与自动升级 (GitHub Releases)"), gbc);
+
+        gbc.gridy = 3;
+        gbc.insets = new Insets(2, 4, 6, 16);
+        updateStatusLabel = new JLabel(isEn
+                ? "Click \"Check for Updates\" to query the latest release from GitHub."
+                : "点击「检查更新」获取 GitHub Releases 最新版本信息");
+        updateStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        form.add(updateStatusLabel, gbc);
+
+        // 按钮操作栏
+        gbc.gridy = 4;
+        gbc.insets = new Insets(2, 0, 6, 16);
+        JPanel updateBtnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        updateBtnRow.setOpaque(false);
+
+        checkUpdateBtn = new JButton(isEn ? "Check for Updates" : "检查更新");
+        checkUpdateBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        checkUpdateBtn.setFocusable(false);
+        checkUpdateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        checkUpdateBtn.addActionListener(e -> triggerManualUpdateCheck(isEn));
+
+        downloadUpdateBtn = new JButton(isEn ? "Download Update" : "立即下载更新");
+        downloadUpdateBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        downloadUpdateBtn.setFocusable(false);
+        downloadUpdateBtn.setVisible(false);
+        downloadUpdateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        downloadUpdateBtn.putClientProperty(FlatClientProperties.STYLE, "background: #3574F0; foreground: #FFFFFF; borderColor: #3574F0;");
+        downloadUpdateBtn.addActionListener(e -> triggerDownloadUpdate(isEn));
+
+        applyUpdateBtn = new JButton(isEn ? "Restart & Update Now" : "立即重启并更新");
+        applyUpdateBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        applyUpdateBtn.setFocusable(false);
+        applyUpdateBtn.setVisible(false);
+        applyUpdateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        applyUpdateBtn.putClientProperty(FlatClientProperties.STYLE, "background: #28A745; foreground: #FFFFFF; borderColor: #28A745;");
+        applyUpdateBtn.addActionListener(e -> triggerApplyUpdateAndRestart(isEn));
+
+        openReleasePageBtn = new JButton(isEn ? "GitHub Releases ↗" : "前往 GitHub 发布页 ↗");
+        openReleasePageBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        openReleasePageBtn.setFocusable(false);
+        openReleasePageBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        openReleasePageBtn.addActionListener(e -> {
+            String url = (pendingReleaseInfo != null && !pendingReleaseInfo.getHtmlUrl().isBlank())
+                    ? pendingReleaseInfo.getHtmlUrl()
+                    : AppConstants.GITHUB_RELEASES_HTML_URL;
+            try {
+                if (Desktop.isDesktopSupported()) {
+                    Desktop.getDesktop().browse(java.net.URI.create(url));
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to open browser for URL: {}", url, ex);
+            }
+        });
+
+        updateBtnRow.add(checkUpdateBtn);
+        updateBtnRow.add(downloadUpdateBtn);
+        updateBtnRow.add(applyUpdateBtn);
+        updateBtnRow.add(openReleasePageBtn);
+        form.add(updateBtnRow, gbc);
+
+        // 下载进度条
+        gbc.gridy = 5;
+        gbc.insets = new Insets(2, 4, 6, 16);
+        updateProgressBar = new JProgressBar(0, 100);
+        updateProgressBar.setStringPainted(true);
+        updateProgressBar.setPreferredSize(new Dimension(540, 18));
+        updateProgressBar.setVisible(false);
+        form.add(updateProgressBar, gbc);
+
+        // Release Notes 更新日志展示框（发现新版本时自动展开）
+        gbc.gridy = 6;
+        gbc.insets = new Insets(2, 4, 8, 16);
+        releaseNotesArea = new JTextArea();
+        releaseNotesArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        releaseNotesArea.setEditable(false);
+        releaseNotesArea.setOpaque(false);
+        releaseNotesArea.setLineWrap(true);
+        releaseNotesArea.setWrapStyleWord(true);
+        releaseNotesArea.setMargin(new Insets(6, 8, 6, 8));
+
+        releaseNotesScroll = new JScrollPane(releaseNotesArea);
+        releaseNotesScroll.setPreferredSize(new Dimension(540, 96));
+        releaseNotesScroll.setOpaque(false);
+        releaseNotesScroll.getViewport().setOpaque(false);
+        releaseNotesScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        releaseNotesScroll.setBorder(BorderFactory.createLineBorder(new Color(0x35, 0x74, 0xF0, 140), 1, true));
+        ScrollBarUtils.applyIdeaScrollBar(releaseNotesScroll);
+        releaseNotesScroll.setVisible(false);
+        form.add(releaseNotesScroll, gbc);
+
+        // 启动时自动检查更新开关
+        gbc.gridy = 7;
+        gbc.insets = new Insets(0, 0, 12, 16);
+        autoCheckUpdateCheckBox = new JCheckBox(isEn
+                ? "Automatically check for updates on startup"
+                : "启动时自动检查新版本更新");
+        autoCheckUpdateCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        autoCheckUpdateCheckBox.setOpaque(false);
+        autoCheckUpdateCheckBox.setFocusable(false);
+        form.add(autoCheckUpdateCheckBox, gbc);
+
+        // 若后台静默检查已发现新版本，打开关于页时直接回显
+        ReleaseInfo cachedRelease = AutoUpdateService.getInstance().getLastDetectedRelease();
+        if (cachedRelease != null && com.jgl.bovinishell.updater.VersionComparator.isNewer(cachedRelease.getVersion(), AppConstants.APP_VERSION)) {
+            applyDetectedReleaseToUI(cachedRelease, isEn);
+        }
 
         // 4. 开源声明小标题 Third-Party Open Source Licenses:
-        gbc.gridy = 3;
-        gbc.insets = new Insets(4, 0, 8, 12);
+        gbc.gridy = 8;
+        gbc.insets = new Insets(4, 0, 6, 12);
         JLabel licenseTitle = new JLabel("Third-Party Open Source Licenses:");
         licenseTitle.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(licenseTitle, gbc);
 
         // 5. 开源许可协议多行文本滚动框
-        gbc.gridy = 4;
+        gbc.gridy = 9;
         gbc.insets = new Insets(0, 0, 8, 16);
         JTextArea licenseArea = new JTextArea(AppConstants.THIRD_PARTY_LICENSES);
         licenseArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
@@ -2342,7 +2465,7 @@ public class SettingsDialog extends JDialog {
         licenseArea.setMargin(new Insets(10, 12, 10, 12));
 
         JScrollPane licenseScroll = new JScrollPane(licenseArea);
-        licenseScroll.setPreferredSize(new Dimension(540, 240));
+        licenseScroll.setPreferredSize(new Dimension(540, 180));
         licenseScroll.setOpaque(false);
         licenseScroll.getViewport().setOpaque(false);
         licenseScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -2354,6 +2477,134 @@ public class SettingsDialog extends JDialog {
         form.add(licenseScroll, gbc);
 
         return createFormWrapper(form);
+    }
+
+    private void triggerManualUpdateCheck(boolean isEn) {
+        checkUpdateBtn.setEnabled(false);
+        downloadUpdateBtn.setVisible(false);
+        applyUpdateBtn.setVisible(false);
+        updateProgressBar.setVisible(false);
+        updateStatusLabel.setText(isEn
+                ? "Checking GitHub Releases for updates..."
+                : "正在连接 GitHub Releases 检查更新...");
+
+        AutoUpdateService.getInstance().checkForUpdates().thenAccept(result -> SwingUtilities.invokeLater(() -> {
+            checkUpdateBtn.setEnabled(true);
+            if (!result.success()) {
+                updateStatusLabel.setText("<html><font color='#dc3545'>"
+                        + (isEn ? "✗ Update check failed: " : "✗ 检查更新失败：")
+                        + (result.errorMessage() != null ? result.errorMessage() : "Network error")
+                        + "</font></html>");
+                return;
+            }
+            if (result.updateAvailable() && result.latestRelease() != null) {
+                applyDetectedReleaseToUI(result.latestRelease(), isEn);
+            } else {
+                releaseNotesScroll.setVisible(false);
+                updateStatusLabel.setText("<html><font color='#28a745'>"
+                        + (isEn
+                        ? "✓ BoviniShell is up to date (v" + AppConstants.APP_VERSION + ")"
+                        : "✓ 当前已是最新版本 (v" + AppConstants.APP_VERSION + ")")
+                        + "</font></html>");
+            }
+        }));
+    }
+
+    private void applyDetectedReleaseToUI(ReleaseInfo release, boolean isEn) {
+        this.pendingReleaseInfo = release;
+        String sizeInfo = release.getAssetSize() > 0
+                ? String.format(Locale.ROOT, " (%.1f MB)", release.getAssetSize() / (1024.0 * 1024.0))
+                : "";
+        updateStatusLabel.setText("<html><font color='#3574F0'><b>"
+                + (isEn
+                ? "New version available: v" + release.getVersion() + sizeInfo
+                : "发现新版本：v" + release.getVersion() + sizeInfo)
+                + "</b></font></html>");
+
+        if (!release.getBody().isBlank()) {
+            releaseNotesArea.setText(release.getBody());
+            releaseNotesArea.setCaretPosition(0);
+            releaseNotesScroll.setVisible(true);
+        } else {
+            releaseNotesScroll.setVisible(false);
+        }
+
+        File prevDownloaded = AutoUpdateService.getInstance().getLastDownloadedFile();
+        if (prevDownloaded != null && prevDownloaded.exists() && prevDownloaded.getName().equals(release.getAssetName())) {
+            this.downloadedUpdateFile = prevDownloaded;
+            downloadUpdateBtn.setVisible(false);
+            applyUpdateBtn.setVisible(true);
+        } else if (release.hasDownloadAsset()) {
+            downloadUpdateBtn.setVisible(true);
+            downloadUpdateBtn.setEnabled(true);
+            applyUpdateBtn.setVisible(false);
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void triggerDownloadUpdate(boolean isEn) {
+        if (pendingReleaseInfo == null || !pendingReleaseInfo.hasDownloadAsset()) {
+            return;
+        }
+        checkUpdateBtn.setEnabled(false);
+        downloadUpdateBtn.setEnabled(false);
+        updateProgressBar.setValue(0);
+        updateProgressBar.setString("0%");
+        updateProgressBar.setVisible(true);
+        updateStatusLabel.setText(isEn
+                ? "Downloading " + pendingReleaseInfo.getAssetName() + "..."
+                : "正在下载更新包 " + pendingReleaseInfo.getAssetName() + " ...");
+
+        AutoUpdateService.getInstance().downloadUpdate(pendingReleaseInfo, prog -> SwingUtilities.invokeLater(() -> {
+            int pct = Math.max(0, prog.percent());
+            updateProgressBar.setValue(pct);
+            String speedStr = prog.speedBytesPerSec() >= 1024 * 1024
+                    ? String.format(Locale.ROOT, "%.1f MB/s", prog.speedBytesPerSec() / (1024.0 * 1024.0))
+                    : String.format(Locale.ROOT, "%.0f KB/s", prog.speedBytesPerSec() / 1024.0);
+            updateProgressBar.setString(pct + "%  (" + speedStr + ")");
+        })).whenComplete((file, err) -> SwingUtilities.invokeLater(() -> {
+            checkUpdateBtn.setEnabled(true);
+            if (err != null || file == null) {
+                downloadUpdateBtn.setEnabled(true);
+                updateProgressBar.setVisible(false);
+                String msg = err != null && err.getCause() != null ? err.getCause().getMessage() : (err != null ? err.getMessage() : "Unknown error");
+                updateStatusLabel.setText("<html><font color='#dc3545'>"
+                        + (isEn ? "✗ Download failed: " : "✗ 下载失败：") + msg
+                        + "</font></html>");
+                return;
+            }
+            this.downloadedUpdateFile = file;
+            updateProgressBar.setValue(100);
+            updateProgressBar.setString("100%");
+            downloadUpdateBtn.setVisible(false);
+            applyUpdateBtn.setVisible(true);
+            updateStatusLabel.setText("<html><font color='#28a745'><b>"
+                    + (isEn
+                    ? "✓ Update ready & verified! Click \"Restart & Update Now\" to upgrade."
+                    : "✓ 更新包下载并校验完成！点击「立即重启并更新」即可完成升级。")
+                    + "</b></font></html>");
+            revalidate();
+            repaint();
+        }));
+    }
+
+    private void triggerApplyUpdateAndRestart(boolean isEn) {
+        if (downloadedUpdateFile == null || !downloadedUpdateFile.exists()) {
+            return;
+        }
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                isEn
+                        ? "BoviniShell will save active sessions, replace the application package, and restart automatically.\nProceed now?"
+                        : "BoviniShell 将自动保存当前活跃会话快照、替换新版本程序包并立即重启应用。\n是否立即执行更新？",
+                isEn ? "Confirm Update & Restart" : "确认重启并更新",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (choice == JOptionPane.YES_OPTION) {
+            AutoUpdateService.getInstance().applyUpdateAndRestart(downloadedUpdateFile, null, true);
+        }
     }
 
     /**
@@ -3064,6 +3315,9 @@ public class SettingsDialog extends JDialog {
         // 2. 系统
         restoreSessionsCheckBox.setSelected(config.isRestoreActiveSessions());
         confirmExitCheckBox.setSelected(config.isConfirmExit());
+        if (autoCheckUpdateCheckBox != null) {
+            autoCheckUpdateCheckBox.setSelected(config.isAutoCheckUpdate());
+        }
 
         // 3. 终端显示
         termFontSelectBtn.removeAllItems();
@@ -3475,6 +3729,9 @@ public class SettingsDialog extends JDialog {
         compactModeCheckBox.setSelected(false);
         restoreSessionsCheckBox.setSelected(true);
         confirmExitCheckBox.setSelected(true);
+        if (autoCheckUpdateCheckBox != null) {
+            autoCheckUpdateCheckBox.setSelected(true);
+        }
         termFontSelectBtn.setSelectedItem(FontUtils.DEFAULT_FONT_OPTION);
         termFontSizeSelectBtn.setSelectedItem(13);
         cursorShapeSelectBtn.setSelectedIndex(0);
@@ -3539,6 +3796,9 @@ public class SettingsDialog extends JDialog {
         // 系统
         config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
         config.setConfirmExit(confirmExitCheckBox.isSelected());
+        if (autoCheckUpdateCheckBox != null) {
+            config.setAutoCheckUpdate(autoCheckUpdateCheckBox.isSelected());
+        }
 
         // 终端
         String selectedTermFont = termFontSelectBtn.getSelectedItem();
@@ -3714,5 +3974,25 @@ public class SettingsDialog extends JDialog {
 
     public String getCurrentCustomColorHex() {
         return currentCustomColorHex;
+    }
+
+    public JCheckBox getAutoCheckUpdateCheckBox() {
+        return autoCheckUpdateCheckBox;
+    }
+
+    public JButton getCheckUpdateBtn() {
+        return checkUpdateBtn;
+    }
+
+    public JButton getDownloadUpdateBtn() {
+        return downloadUpdateBtn;
+    }
+
+    public JButton getApplyUpdateBtn() {
+        return applyUpdateBtn;
+    }
+
+    public JLabel getUpdateStatusLabel() {
+        return updateStatusLabel;
     }
 }

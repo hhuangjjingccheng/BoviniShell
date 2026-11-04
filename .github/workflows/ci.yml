@@ -1,0 +1,44 @@
+name: CI (Build & Unit Tests)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - Swing-JediTerm
+  pull_request:
+    branches:
+      - main
+      - master
+      - Swing-JediTerm
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Verify on ${{ matrix.os }} (Java 21)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, ubuntu-latest ]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compile & Run Unit Tests
+        shell: bash
+        run: |
+          chmod +x ./mvnw
+          ./mvnw test -B -Dbovinishell.test.mode=true -Djava.awt.headless=true

@@ -17,6 +17,9 @@ import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
+import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.updater.AutoUpdateService;
+import com.jgl.bovinishell.updater.ReleaseInfo;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
@@ -119,6 +122,31 @@ public class BoviniShellLauncher {
                         log.debug("Post-startup memory trim warning: {}", t.getMessage());
                     }
                 }, 3, TimeUnit.SECONDS);
+
+                // 启动完成后延迟 6 秒静默检查 GitHub Releases 新版本（若用户开启了自动检查更新）
+                if ((startupConfig == null || startupConfig.isAutoCheckUpdate()) && !AppConstants.isUnitTestEnvironment()) {
+                    AppExecutors.scheduler().schedule(() -> {
+                        AutoUpdateService.getInstance().checkForUpdates().thenAccept(result -> {
+                            if (result.success() && result.updateAvailable() && result.latestRelease() != null) {
+                                ReleaseInfo rel = result.latestRelease();
+                                boolean isEn = I18nUtils.getCurrentLocale() != null
+                                        && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
+                                String nowTime = java.time.LocalDateTime.now()
+                                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
+                                NotificationItem item = new NotificationItem(
+                                        isEn ? "New Version Available: v" + rel.getVersion() : "发现新版本：v" + rel.getVersion(),
+                                        isEn ? "Open Settings > About to download and update with one click."
+                                             : "可在「设置 > 关于」中一键下载并重启更新",
+                                        nowTime,
+                                        isEn ? "Update" : "前往更新",
+                                        () -> SwingUtilities.invokeLater(() -> SettingsDialog.showDialog(mainWindow)),
+                                        NotificationItem.NotificationType.INFO
+                                );
+                                EventBusManager.post(new NewNotificationEvent(item));
+                            }
+                        });
+                    }, 6, TimeUnit.SECONDS);
+                }
             } catch (Exception e) {
                 BaseException ex = new ProgramException(
                         ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Launch error: " + e.getMessage(), e);

@@ -151,6 +151,26 @@ public class AppConstants {
      */
     public static final String LOG_DIR = APP_DATA_DIR + File.separator + "logs";
     /**
+     * 自动更新下载缓存与替换脚本目录 (APP_DATA_DIR/updates)
+     */
+    public static final String UPDATES_DIR = APP_DATA_DIR + File.separator + "updates";
+    /**
+     * 当前应用程序版本号（优先读取 JAR Manifest Implementation-Version，兜底为 1.0.0）
+     */
+    public static final String APP_VERSION = determineAppVersion();
+    /**
+     * 官方 GitHub 仓库标识 (owner/repo)
+     */
+    public static final String GITHUB_REPO = "hhuangjjingccheng/BoviniShell";
+    /**
+     * GitHub Releases 最新版本查询 REST API 地址
+     */
+    public static final String GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
+    /**
+     * GitHub Releases 网页发布页地址
+     */
+    public static final String GITHUB_RELEASES_HTML_URL = "https://github.com/" + GITHUB_REPO + "/releases";
+    /**
      * SSH 配置相关
      */
     public static final String SSH_CONFIG_DIR = Paths.get(System.getProperty("user.home"), ".ssh").toString();
@@ -195,6 +215,27 @@ public class AppConstants {
         } else {
             return Paths.get(userHome, ".bovinishell").toString();
         }
+    }
+
+    /**
+     * 解析当前应用程序版本号：
+     * 1. 支持通过系统属性 -Dbovinishell.app.version 显式指定（便于测试或定制）；
+     * 2. 读取打包后 META-INF/MANIFEST.MF 中的 Implementation-Version；
+     * 3. 兜底返回 1.0.0。
+     */
+    private static String determineAppVersion() {
+        String propVer = System.getProperty("bovinishell.app.version");
+        if (propVer != null && !propVer.isBlank()) {
+            return propVer.trim();
+        }
+        try {
+            Package pkg = AppConstants.class.getPackage();
+            if (pkg != null && pkg.getImplementationVersion() != null && !pkg.getImplementationVersion().isBlank()) {
+                return pkg.getImplementationVersion().trim();
+            }
+        } catch (Exception ignored) {
+        }
+        return "1.0.0";
     }
 
     /**
