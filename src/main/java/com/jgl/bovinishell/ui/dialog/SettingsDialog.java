@@ -14,6 +14,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -761,9 +762,7 @@ public class SettingsDialog extends JDialog {
         areaWpBrowseBtn.setFocusable(false);
         areaWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         areaWpBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_CHOOSER_TITLE));
-            chooser.setFileFilter(new FileNameExtensionFilter("图片文件 (*.png, *.jpg, *.jpeg, *.bmp, *.gif, *.webp)", "png", "jpg", "jpeg", "bmp", "gif", "webp"));
+            JFileChooser chooser = ImageHoverPreviewSupport.createWallpaperFileChooser(areaWpPathField.getText());
             if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
                 File f = chooser.getSelectedFile();
                 if (f != null) {
@@ -1516,9 +1515,7 @@ public class SettingsDialog extends JDialog {
         wallpaperBrowseBtn.setFocusable(false);
         wallpaperBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         wallpaperBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_CHOOSER_TITLE));
-            chooser.setFileFilter(new FileNameExtensionFilter("图片文件 (*.png, *.jpg, *.jpeg, *.bmp, *.gif, *.webp)", "png", "jpg", "jpeg", "bmp", "gif", "webp"));
+            JFileChooser chooser = ImageHoverPreviewSupport.createWallpaperFileChooser(wallpaperPathField.getText());
             if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
                 File f = chooser.getSelectedFile();
                 if (f != null) {

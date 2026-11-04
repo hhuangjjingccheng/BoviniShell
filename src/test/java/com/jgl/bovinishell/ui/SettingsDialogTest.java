@@ -357,6 +357,56 @@ public class SettingsDialogTest {
         }
     }
 
+    @Test
+    @DisplayName("验证壁纸选择器点击选中图片时右侧 Accessory 预览面板切换与缩略图渲染")
+    void testImageHoverPreviewSupportInFileChooser() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        // 1. 生成一张临时测试图片 (640x360)
+        File tempImgFile = File.createTempFile("bovini_select_preview_", ".png");
+        tempImgFile.deleteOnExit();
+        BufferedImage sample = new BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB);
+        Graphics2D sg = sample.createGraphics();
+        sg.setPaint(new GradientPaint(0, 0, new Color(37, 99, 235), 640, 360, new Color(16, 185, 129)));
+        sg.fillRect(0, 0, 640, 360);
+        sg.dispose();
+        ImageIO.write(sample, "png", tempImgFile);
+
+        // 2. 验证 ImageHoverPreviewSupport 元数据解码与缩略图缩放
+        assertTrue(com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.isImageFile(tempImgFile));
+        com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.ImagePreviewMeta meta =
+                com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.decodeThumbnailMeta(tempImgFile);
+        assertNotNull(meta, "应成功解码图片预览元数据");
+        assertEquals(640, meta.getOriginalWidth());
+        assertEquals(360, meta.getOriginalHeight());
+        assertTrue(meta.getThumbnail().getWidth() <= 480);
+
+        // 3. 验证 createWallpaperFileChooser 挂载右侧实时预览 Accessory 面板，且点击选中文件触发预览切换
+        JFileChooser chooser = com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.createWallpaperFileChooser(
+                tempImgFile.getAbsolutePath());
+        assertNotNull(chooser.getAccessory(), "JFileChooser 应挂载右侧照片预览面板");
+        assertTrue(chooser.getAccessory() instanceof com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.PreviewCanvasPanel);
+
+        com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.PreviewCanvasPanel canvas =
+                (com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport.PreviewCanvasPanel) chooser.getAccessory();
+        chooser.setSelectedFile(tempImgFile);
+        assertEquals(tempImgFile, canvas.getTargetFile(), "点击选中图片文件时右侧预览面板应切换至目标文件");
+
+        // 4. 验证预览画板离屏渲染正常
+        canvas.setSize(192, 220);
+        canvas.showPreview(meta);
+        BufferedImage previewSnap = new BufferedImage(192, 220, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pg = previewSnap.createGraphics();
+        assertDoesNotThrow(() -> canvas.paint(pg));
+        pg.dispose();
+
+        File previewOut = new File("target/wallpaper_hover_preview_snapshot.png");
+        ImageIO.write(previewSnap, "PNG", previewOut);
+        assertTrue(previewOut.exists() && previewOut.length() > 0);
+    }
+
     @SuppressWarnings("unchecked")
     private static <T extends Component> java.util.List<T> findComponents(Container parent, Class<T> clazz) {
         java.util.List<T> list = new java.util.ArrayList<>();

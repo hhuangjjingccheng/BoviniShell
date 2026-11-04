@@ -1,0 +1,399 @@
+package com.jgl.bovinishell.ui.components;
+
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 壁纸图片选择器右侧「照片预览面板 (Accessory)」支持组件。
+ * <p>
+ * 支持能力：
+ * <ul>
+ *   <li>在 {@link JFileChooser} 右侧挂载内置预览面板 (Accessory)，点击选择图片文件（或键盘上下键切换选中项）时切换预览；</li>
+ *   <li>展示等比高清缩略图、文件名、原始像素分辨率及文件体积；</li>
+ *   <li>内置异步 IO 解码与内存 LRU 缓存，保证选中高分辨率大图时 Swing EDT 零卡顿。</li>
+ * </ul>
+ */
+public final class ImageHoverPreviewSupport {
+
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of(
+            "png", "jpg", "jpeg", "bmp", "gif", "webp"
+    );
+
+    private static final int MAX_THUMB_DIMENSION = 480;
+    private static final int ACCESSORY_WIDTH = 192;
+
+    private static volatile File lastBrowsedDirectory = null;
+
+    /**
+     * 缓存解码后的缩略图及原始图片元数据
+     */
+    public static final class ImagePreviewMeta {
+        private final File file;
+        private final BufferedImage thumbnail;
+        private final int originalWidth;
+        private final int originalHeight;
+        private final long fileSizeBytes;
+
+        public ImagePreviewMeta(File file, BufferedImage thumbnail, int originalWidth, int originalHeight, long fileSizeBytes) {
+            this.file = file;
+            this.thumbnail = thumbnail;
+            this.originalWidth = originalWidth;
+            this.originalHeight = originalHeight;
+            this.fileSizeBytes = fileSizeBytes;
+        }
+
+        public File getFile() {
+            return file;
+        }
+
+        public BufferedImage getThumbnail() {
+            return thumbnail;
+        }
+
+        public int getOriginalWidth() {
+            return originalWidth;
+        }
+
+        public int getOriginalHeight() {
+            return originalHeight;
+        }
+
+        public long getFileSizeBytes() {
+            return fileSizeBytes;
+        }
+    }
+
+    private static final Map<String, ImagePreviewMeta> THUMB_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(24, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ImagePreviewMeta> eldest) {
+                    return size() > 32;
+                }
+            }
+    );
+
+    private ImageHoverPreviewSupport() {
+    }
+
+    /**
+     * 创建带右侧照片预览面板（点击选择切换）的壁纸文件选择器。
+     *
+     * @param currentPath 当前已配置的壁纸路径（可为空）
+     * @return 增强后的 JFileChooser 实例
+     */
+    public static JFileChooser createWallpaperFileChooser(String currentPath) {
+        File initialDir = null;
+        if (currentPath != null && !currentPath.isBlank()) {
+            File curFile = new File(currentPath.trim());
+            if (curFile.exists()) {
+                File dir = curFile.isDirectory() ? curFile : curFile.getParentFile();
+                if (dir != null && dir.exists()) {
+                    initialDir = dir;
+                }
+            }
+        }
+        if (initialDir == null && lastBrowsedDirectory != null && lastBrowsedDirectory.exists()) {
+            initialDir = lastBrowsedDirectory;
+        }
+
+        JFileChooser chooser = (initialDir != null) ? new JFileChooser(initialDir) : new JFileChooser();
+        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_CHOOSER_TITLE));
+        chooser.setFileFilter(new FileNameExtensionFilter(
+                "图片文件 (*.png, *.jpg, *.jpeg, *.bmp, *.gif, *.webp)",
+                "png", "jpg", "jpeg", "bmp", "gif", "webp"
+        ));
+
+        chooser.addActionListener(e -> {
+            if (JFileChooser.APPROVE_SELECTION.equals(e.getActionCommand())) {
+                File sel = chooser.getSelectedFile();
+                if (sel != null && sel.getParentFile() != null) {
+                    lastBrowsedDirectory = sel.getParentFile();
+                }
+            }
+        });
+
+        installFileChooserPreviewAccessory(chooser);
+        return chooser;
+    }
+
+    /**
+     * 为 JFileChooser 挂载右侧 Accessory 预览面板，点击选择文件时切换预览。
+     */
+    public static void installFileChooserPreviewAccessory(JFileChooser chooser) {
+        if (chooser == null) return;
+
+        PreviewCanvasPanel accessoryCanvas = new PreviewCanvasPanel();
+        accessoryCanvas.setPreferredSize(new Dimension(ACCESSORY_WIDTH, 220));
+        accessoryCanvas.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 4));
+        chooser.setAccessory(accessoryCanvas);
+
+        chooser.addPropertyChangeListener(evt -> {
+            String prop = evt.getPropertyName();
+            if (JFileChooser.SELECTED_FILE_CHANGED_PROPERTY.equals(prop)) {
+                File sel = (File) evt.getNewValue();
+                if (isImageFile(sel)) {
+                    loadAndDisplayPreview(sel, accessoryCanvas);
+                } else {
+                    accessoryCanvas.clearPreview();
+                }
+            } else if (JFileChooser.DIRECTORY_CHANGED_PROPERTY.equals(prop)) {
+                accessoryCanvas.clearPreview();
+            }
+        });
+    }
+
+    public static boolean isImageFile(File file) {
+        if (file == null || !file.exists() || !file.isFile()) {
+            return false;
+        }
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        if (dot < 0 || dot == name.length() - 1) {
+            return false;
+        }
+        String ext = name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        return IMAGE_EXTENSIONS.contains(ext);
+    }
+
+    private static String buildCacheKey(File file) {
+        return file.getAbsolutePath() + "@" + file.lastModified() + "#" + file.length();
+    }
+
+    private static void loadAndDisplayPreview(File file, PreviewCanvasPanel accessoryCanvas) {
+        if (file == null || accessoryCanvas == null) return;
+        String key = buildCacheKey(file);
+        ImagePreviewMeta cached = THUMB_CACHE.get(key);
+        if (cached != null) {
+            accessoryCanvas.showPreview(cached);
+            return;
+        }
+
+        accessoryCanvas.showLoading(file);
+
+        AppExecutors.io().execute(() -> {
+            ImagePreviewMeta meta = decodeThumbnailMeta(file);
+            if (meta != null) {
+                THUMB_CACHE.put(key, meta);
+            }
+            SwingUtilities.invokeLater(() -> {
+                if (meta != null && file.equals(accessoryCanvas.getTargetFile())) {
+                    accessoryCanvas.showPreview(meta);
+                }
+            });
+        });
+    }
+
+    public static ImagePreviewMeta decodeThumbnailMeta(File file) {
+        if (!isImageFile(file)) return null;
+        try {
+            BufferedImage raw = ImageIO.read(file);
+            if (raw == null || raw.getWidth() <= 0 || raw.getHeight() <= 0) {
+                return null;
+            }
+            int origW = raw.getWidth();
+            int origH = raw.getHeight();
+            BufferedImage thumb;
+            if (origW <= MAX_THUMB_DIMENSION && origH <= MAX_THUMB_DIMENSION) {
+                thumb = raw;
+            } else {
+                double scale = Math.min((double) MAX_THUMB_DIMENSION / origW, (double) MAX_THUMB_DIMENSION / origH);
+                int tw = Math.max(1, (int) Math.round(origW * scale));
+                int th = Math.max(1, (int) Math.round(origH * scale));
+                thumb = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g2 = thumb.createGraphics();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.drawImage(raw, 0, 0, tw, th, null);
+                } finally {
+                    g2.dispose();
+                }
+            }
+            return new ImagePreviewMeta(file, thumb, origW, origH, file.length());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String formatFileSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        } else if (bytes < 1024 * 1024) {
+            return String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        } else {
+            return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
+        }
+    }
+
+    /**
+     * JFileChooser 右侧 Accessory 高清照片预览面板
+     */
+    public static final class PreviewCanvasPanel extends JPanel {
+        private File targetFile;
+        private ImagePreviewMeta currentMeta;
+        private boolean loading;
+
+        public PreviewCanvasPanel() {
+            setOpaque(false);
+        }
+
+        public File getTargetFile() {
+            return targetFile;
+        }
+
+        public ImagePreviewMeta getCurrentMeta() {
+            return currentMeta;
+        }
+
+        public void showLoading(File file) {
+            this.targetFile = file;
+            this.currentMeta = null;
+            this.loading = true;
+            repaint();
+        }
+
+        public void showPreview(ImagePreviewMeta meta) {
+            this.targetFile = meta != null ? meta.getFile() : null;
+            this.currentMeta = meta;
+            this.loading = false;
+            repaint();
+        }
+
+        public void clearPreview() {
+            this.targetFile = null;
+            this.currentMeta = null;
+            this.loading = false;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+                Insets ins = getInsets();
+                int x = ins.left;
+                int y = ins.top;
+                int w = getWidth() - ins.left - ins.right;
+                int h = getHeight() - ins.top - ins.bottom;
+                if (w <= 10 || h <= 10) return;
+
+                boolean isDark = ThemeUtils.getEffectiveTheme() == null
+                        || ThemeUtils.getEffectiveTheme().toLowerCase(Locale.ROOT).contains("dark");
+                boolean isEn = I18nUtils.getCurrentLocale() != null
+                        && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
+
+                Color cardBg = isDark ? new Color(26, 28, 32, 248) : new Color(252, 253, 255, 248);
+                Color borderColor = isDark ? new Color(68, 74, 86) : new Color(204, 210, 222);
+
+                g2.setColor(cardBg);
+                g2.fillRoundRect(x, y, w, h, 10, 10);
+
+                // 顶部标题条
+                int headerH = 22;
+                g2.setColor(isDark ? new Color(36, 39, 45) : new Color(238, 242, 248));
+                g2.fillRoundRect(x + 1, y + 1, w - 2, headerH, 9, 9);
+                g2.fillRect(x + 1, y + 12, w - 2, headerH - 11);
+
+                g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
+                g2.setColor(isDark ? new Color(210, 216, 228) : new Color(45, 52, 64));
+                String headerText = isEn ? "Photo Preview" : "照片预览";
+                g2.drawString(headerText, x + 8, y + 15);
+
+                int footerH = 38;
+                int imgBoxX = x + 6;
+                int imgBoxY = y + headerH + 6;
+                int imgBoxW = w - 12;
+                int imgBoxH = h - headerH - footerH - 10;
+
+                // 图片画布背景
+                g2.setColor(isDark ? new Color(18, 19, 22) : new Color(242, 244, 248));
+                g2.fillRoundRect(imgBoxX, imgBoxY, imgBoxW, imgBoxH, 6, 6);
+
+                if (currentMeta != null && currentMeta.getThumbnail() != null) {
+                    BufferedImage thumb = currentMeta.getThumbnail();
+                    int tw = thumb.getWidth();
+                    int th = thumb.getHeight();
+                    if (tw > 0 && th > 0 && imgBoxW > 4 && imgBoxH > 4) {
+                        double scale = Math.min((double) (imgBoxW - 4) / tw, (double) (imgBoxH - 4) / th);
+                        int drawW = Math.max(1, (int) Math.round(tw * scale));
+                        int drawH = Math.max(1, (int) Math.round(th * scale));
+                        int drawX = imgBoxX + (imgBoxW - drawW) / 2;
+                        int drawY = imgBoxY + (imgBoxH - drawH) / 2;
+
+                        Shape oldClip = g2.getClip();
+                        g2.setClip(new RoundRectangle2D.Float(imgBoxX + 1, imgBoxY + 1, imgBoxW - 2, imgBoxH - 2, 6, 6));
+                        g2.drawImage(thumb, drawX, drawY, drawW, drawH, null);
+                        g2.setClip(oldClip);
+                    }
+
+                    // 底部文件名 + 分辨率 + 大小信息
+                    int metaY = imgBoxY + imgBoxH + 14;
+                    g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
+                    g2.setColor(isDark ? new Color(230, 234, 242) : new Color(30, 35, 45));
+                    String fileName = ellipsize(currentMeta.getFile().getName(), g2.getFontMetrics(), w - 16);
+                    g2.drawString(fileName, x + 8, metaY);
+
+                    g2.setFont(FontUtils.getUIFont(Font.PLAIN, 10f));
+                    g2.setColor(isDark ? new Color(110, 175, 255) : new Color(37, 99, 235));
+                    String info = currentMeta.getOriginalWidth() + " × " + currentMeta.getOriginalHeight()
+                            + " px  ·  " + formatFileSize(currentMeta.getFileSizeBytes());
+                    g2.drawString(info, x + 8, metaY + 15);
+                } else if (loading) {
+                    g2.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+                    g2.setColor(isDark ? new Color(160, 168, 180) : new Color(100, 110, 125));
+                    String msg = isEn ? "Loading preview..." : "正在加载预览...";
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(msg, imgBoxX + (imgBoxW - fm.stringWidth(msg)) / 2, imgBoxY + imgBoxH / 2 + 4);
+                } else {
+                    g2.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+                    g2.setColor(isDark ? new Color(130, 138, 150) : new Color(120, 128, 140));
+                    String line1 = isEn ? "Select an image file" : "点击选择图片文件";
+                    String line2 = isEn ? "to preview photo" : "即可查看预览大图";
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(line1, imgBoxX + (imgBoxW - fm.stringWidth(line1)) / 2, imgBoxY + imgBoxH / 2 - 4);
+                    g2.drawString(line2, imgBoxX + (imgBoxW - fm.stringWidth(line2)) / 2, imgBoxY + imgBoxH / 2 + 14);
+                }
+
+                // 外框描边
+                g2.setColor(borderColor);
+                g2.drawRoundRect(x, y, w - 1, h - 1, 10, 10);
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        private static String ellipsize(String text, FontMetrics fm, int maxWidth) {
+            if (text == null || fm.stringWidth(text) <= maxWidth) {
+                return text != null ? text : "";
+            }
+            String ellipsis = "...";
+            int len = text.length();
+            while (len > 4 && fm.stringWidth(text.substring(0, len) + ellipsis) > maxWidth) {
+                len--;
+            }
+            return text.substring(0, len) + ellipsis;
+        }
+    }
+}
