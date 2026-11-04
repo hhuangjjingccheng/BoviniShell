@@ -257,6 +257,106 @@ public class SettingsDialogTest {
         dialog.dispose();
     }
 
+    @Test
+    @DisplayName("验证区域背景壁纸 1:1 窗口微缩布局图 (Mini-Map) 与左/中/右/下空间双向联动")
+    void testAreaWallpaperMiniMapAndSpatialOrder() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        try {
+            dialog.setSize(860, 600);
+            layoutRecursively(dialog);
+
+            // 切换到「区域背景壁纸」卡片
+            JTree navTree = dialog.getNavTree();
+            javax.swing.tree.DefaultMutableTreeNode root =
+                    (javax.swing.tree.DefaultMutableTreeNode) navTree.getModel().getRoot();
+            java.util.Enumeration<javax.swing.tree.TreeNode> e = root.depthFirstEnumeration();
+            while (e.hasMoreElements()) {
+                javax.swing.tree.DefaultMutableTreeNode node =
+                        (javax.swing.tree.DefaultMutableTreeNode) e.nextElement();
+                if (node.getUserObject() instanceof SettingsDialog.NavNodeUserObject uo
+                        && "card_area_wallpapers".equals(uo.getCardKey())) {
+                    navTree.setSelectionPath(new javax.swing.tree.TreePath(node.getPath()));
+                    break;
+                }
+            }
+            layoutRecursively(dialog);
+
+            java.lang.reflect.Field previewF = SettingsDialog.class.getDeclaredField("areaWpPreviewCard");
+            previewF.setAccessible(true);
+            JPanel miniMap = (JPanel) previewF.get(dialog);
+            assertNotNull(miniMap, "1:1 窗口微缩布局图应存在");
+
+            java.lang.reflect.Field selectorF = SettingsDialog.class.getDeclaredField("areaSelectorBtn");
+            selectorF.setAccessible(true);
+            com.jgl.bovinishell.ui.components.DropdownSelectButton<?> selectorBtn =
+                    (com.jgl.bovinishell.ui.components.DropdownSelectButton<?>) selectorF.get(dialog);
+            assertNotNull(selectorBtn, "区域选择下拉框应存在");
+
+            java.lang.reflect.Field curAreaF = SettingsDialog.class.getDeclaredField("currentSelectedArea");
+            curAreaF.setAccessible(true);
+
+            java.lang.reflect.Method computeZonesM = SettingsDialog.class.getDeclaredMethod(
+                    "computeMiniMapZoneBounds", int.class, int.class);
+            computeZonesM.setAccessible(true);
+
+            miniMap.setSize(486, 218);
+            @SuppressWarnings("unchecked")
+            java.util.Map<com.jgl.bovinishell.model.AreaType, Rectangle> zones =
+                    (java.util.Map<com.jgl.bovinishell.model.AreaType, Rectangle>) computeZonesM.invoke(
+                            dialog, miniMap.getWidth(), miniMap.getHeight());
+
+            // 依次模拟点击微缩图中的 中(TERMINAL) -> 右(SYSTEM_INFO) -> 下(SFTP) -> 左(EXPLORER)
+            com.jgl.bovinishell.model.AreaType[] expectedOrder = {
+                    com.jgl.bovinishell.model.AreaType.EXPLORER,
+                    com.jgl.bovinishell.model.AreaType.TERMINAL,
+                    com.jgl.bovinishell.model.AreaType.SYSTEM_INFO,
+                    com.jgl.bovinishell.model.AreaType.SFTP
+            };
+            for (int i = 0; i < expectedOrder.length; i++) {
+                com.jgl.bovinishell.model.AreaType target = expectedOrder[i];
+                Rectangle r = zones.get(target);
+                assertNotNull(r);
+                int clickX = r.x + r.width / 2;
+                int clickY = r.y + r.height / 2;
+                java.awt.event.MouseEvent clickEvt = new java.awt.event.MouseEvent(
+                        miniMap,
+                        java.awt.event.MouseEvent.MOUSE_PRESSED,
+                        System.currentTimeMillis(),
+                        java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+                        clickX,
+                        clickY,
+                        1,
+                        false,
+                        java.awt.event.MouseEvent.BUTTON1
+                );
+                for (java.awt.event.MouseListener ml : miniMap.getMouseListeners()) {
+                    ml.mousePressed(clickEvt);
+                }
+                assertEquals(target, curAreaF.get(dialog), "点击微缩图区块后应立即切换当前区域为 " + target);
+                assertEquals(i, selectorBtn.getSelectedIndex(), "下拉框选中项索引应按 左->中->右->下 同步更新");
+            }
+
+            // 选中「中间区域 · 终端与欢迎页」进行离屏渲染验证
+            selectorBtn.setSelectedIndex(1);
+            assertEquals(com.jgl.bovinishell.model.AreaType.TERMINAL, curAreaF.get(dialog));
+
+            BufferedImage snap = new BufferedImage(860, 600, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = snap.createGraphics();
+            dialog.getContentPane().paint(g2);
+            g2.dispose();
+
+            File outFile = new File("target/area_wallpaper_minimap_snapshot.png");
+            javax.imageio.ImageIO.write(snap, "PNG", outFile);
+            assertTrue(outFile.exists() && outFile.length() > 0);
+        } finally {
+            dialog.dispose();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static <T extends Component> java.util.List<T> findComponents(Container parent, Class<T> clazz) {
         java.util.List<T> list = new java.util.ArrayList<>();

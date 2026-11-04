@@ -125,7 +125,13 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<Integer> uiFontSizeSelectBtn;
     private JCheckBox compactModeCheckBox;
 
-    // 1.1 多区域背景壁纸组件与状态
+    // 1.1 多区域背景壁纸组件与状态（按 左 -> 中 -> 右 -> 下 空间直觉顺序排列）
+    private static final AreaType[] ORDERED_AREA_TYPES = {
+            AreaType.EXPLORER,    // 左：会话列表
+            AreaType.TERMINAL,    // 中：终端与欢迎页
+            AreaType.SYSTEM_INFO, // 右：状态与通知
+            AreaType.SFTP         // 下：SFTP 与命令
+    };
     private static class AreaWallpaperState {
         String path = "";
         String style = "COVER";
@@ -134,6 +140,8 @@ public class SettingsDialog extends JDialog {
     }
     private final Map<AreaType, AreaWallpaperState> areaWallpaperStates = new EnumMap<>(AreaType.class);
     private AreaType currentSelectedArea = AreaType.EXPLORER;
+    private AreaType hoveredMiniMapArea = null;
+    private boolean suppressAreaSelectorEvent = false;
     private DropdownSelectButton<String> areaSelectorBtn;
     private JTextField areaWpPathField;
     private JButton areaWpBrowseBtn;
@@ -673,7 +681,7 @@ public class SettingsDialog extends JDialog {
 
     /**
      * 1.1 区域背景壁纸面板 (AreaWallpapersPanel)
-     * 支持为资源管理器区域、系统信息与通知区域、SFTP与命令编辑器区域以及终端区域分别定制专属壁纸。
+     * 采用「1:1 窗口微缩布局图 (Mini-Map) + 左/中/右/下空间方位」交互架构，所见即所得地配置四大区域专属壁纸。
      */
     private JPanel createAreaWallpapersPanel() {
         JPanel form = new JPanel(new GridBagLayout());
@@ -688,15 +696,26 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 0);
+        gbc.insets = new Insets(4, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_AREA_WALLPAPERS)), gbc);
 
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 0, 10, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_AREA_WALLPAPER_HINT)), gbc);
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(createDescriptionLabel("✦ " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_AREA_WALLPAPER_HINT)), gbc);
 
-        // 2. 选择要配置的工作区
+        // 2. 1:1 窗口微缩布局交互预览图 (Mini-Map：支持左/中/右/下点击秒切、双击选图与四区同屏壁纸预览)
+        gbc.gridx = 0;
         gbc.gridy = 2;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(4, 0, 10, 12);
+        areaWpPreviewCard = createAreaWallpaperPreviewCard();
+        form.add(areaWpPreviewCard, gbc);
+
+        // 3. 当前配置区域（按 左 -> 中 -> 右 -> 下 空间顺序排列，与上方微缩布局图双向实时联动）
+        gbc.gridx = 0;
+        gbc.gridy = 3;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -705,31 +724,26 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         String[] areaNames = {
-                I18nUtils.getString(I18nKeys.SETTINGS_AREA_EXPLORER),
-                I18nUtils.getString(I18nKeys.SETTINGS_AREA_SYSTEM_INFO),
-                I18nUtils.getString(I18nKeys.SETTINGS_AREA_SFTP),
-                I18nUtils.getString(I18nKeys.SETTINGS_AREA_TERMINAL)
-        };
-        AreaType[] areaTypes = {
-                AreaType.EXPLORER,
-                AreaType.SYSTEM_INFO,
-                AreaType.SFTP,
-                AreaType.TERMINAL
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_EXPLORER),    // 左
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_TERMINAL),    // 中
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_SYSTEM_INFO), // 右
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_SFTP)         // 下
         };
         areaSelectorBtn = new DropdownSelectButton<>(areaNames);
-        areaSelectorBtn.setPreferredSize(new Dimension(300, 30));
+        areaSelectorBtn.setPreferredSize(new Dimension(280, 30));
         areaSelectorBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        areaSelectorBtn.addActionListener(e -> {
+        areaSelectorBtn.addSelectionListener(selected -> {
+            if (suppressAreaSelectorEvent) return;
             int idx = areaSelectorBtn.getSelectedIndex();
-            if (idx >= 0 && idx < areaTypes.length) {
-                switchAreaWallpaperView(areaTypes[idx]);
+            if (idx >= 0 && idx < ORDERED_AREA_TYPES.length) {
+                switchAreaWallpaperView(ORDERED_AREA_TYPES[idx]);
             }
         });
         form.add(areaSelectorBtn, gbc);
 
-        // 3. 背景壁纸文件路径
+        // 4. 背景壁纸文件路径
         gbc.gridx = 0;
-        gbc.gridy = 3;
+        gbc.gridy = 4;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
 
         gbc.gridx = 1;
@@ -785,9 +799,9 @@ public class SettingsDialog extends JDialog {
         wpRow.add(areaWpClearBtn);
         form.add(wpRow, gbc);
 
-        // 4. 适应模式
+        // 5. 适应模式
         gbc.gridx = 0;
-        gbc.gridy = 4;
+        gbc.gridy = 5;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_STYLE)), gbc);
 
         gbc.gridx = 1;
@@ -799,7 +813,7 @@ public class SettingsDialog extends JDialog {
         });
         areaWpStyleSelectBtn.setPreferredSize(new Dimension(240, 30));
         areaWpStyleSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        areaWpStyleSelectBtn.addActionListener(e -> {
+        areaWpStyleSelectBtn.addSelectionListener(selected -> {
             AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
             state.style = getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex());
             if (currentSelectedArea == AreaType.TERMINAL && wallpaperStyleSelectBtn != null) {
@@ -809,9 +823,9 @@ public class SettingsDialog extends JDialog {
         });
         form.add(areaWpStyleSelectBtn, gbc);
 
-        // 5. 壁纸不透明度 (滑块 + 实时数字)
+        // 6. 壁纸不透明度 (滑块 + 实时数字)
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 6;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
@@ -836,19 +850,24 @@ public class SettingsDialog extends JDialog {
         opacityRow.add(areaWpOpacityValLabel);
         form.add(opacityRow, gbc);
 
-        // 6. 实时拟真预览卡片
-        gbc.gridx = 0;
-        gbc.gridy = 6;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(10, 0, 10, 12);
-        areaWpPreviewCard = createAreaWallpaperPreviewCard();
-        form.add(areaWpPreviewCard, gbc);
-
         return createFormWrapper(form);
     }
 
+    private int indexOfOrderedArea(AreaType area) {
+        for (int i = 0; i < ORDERED_AREA_TYPES.length; i++) {
+            if (ORDERED_AREA_TYPES[i] == area) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
     private void switchAreaWallpaperView(AreaType newArea) {
-        if (newArea == null || newArea == currentSelectedArea) return;
+        if (newArea == null) return;
+        if (newArea == currentSelectedArea) {
+            if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
+            return;
+        }
 
         // 保存旧区域表单数据
         AreaWallpaperState oldState = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
@@ -856,8 +875,19 @@ public class SettingsDialog extends JDialog {
         if (areaWpStyleSelectBtn != null) oldState.style = getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex());
         if (areaWpOpacitySlider != null) oldState.opacity = areaWpOpacitySlider.getValue();
 
-        // 切换新区域并还原数据
+        // 切换新区域并同步下拉框与表单数据
         this.currentSelectedArea = newArea;
+        if (areaSelectorBtn != null) {
+            int targetIdx = indexOfOrderedArea(newArea);
+            if (areaSelectorBtn.getSelectedIndex() != targetIdx) {
+                suppressAreaSelectorEvent = true;
+                try {
+                    areaSelectorBtn.setSelectedIndex(targetIdx);
+                } finally {
+                    suppressAreaSelectorEvent = false;
+                }
+            }
+        }
         AreaWallpaperState newState = areaWallpaperStates.computeIfAbsent(newArea, k -> new AreaWallpaperState());
         if (areaWpPathField != null) {
             areaWpPathField.setText(newState.path);
@@ -885,14 +915,14 @@ public class SettingsDialog extends JDialog {
                     BufferedImage img = (f.exists() && f.isFile()) ? ImageIO.read(f) : null;
                     SwingUtilities.invokeLater(() -> {
                         state.previewImg = img;
-                        if (currentSelectedArea == area && areaWpPreviewCard != null) {
+                        if (areaWpPreviewCard != null) {
                             areaWpPreviewCard.repaint();
                         }
                     });
                 } catch (Exception ex) {
                     SwingUtilities.invokeLater(() -> {
                         state.previewImg = null;
-                        if (currentSelectedArea == area && areaWpPreviewCard != null) {
+                        if (areaWpPreviewCard != null) {
                             areaWpPreviewCard.repaint();
                         }
                     });
@@ -900,12 +930,53 @@ public class SettingsDialog extends JDialog {
             });
         } else {
             state.previewImg = null;
-            if (currentSelectedArea == area && areaWpPreviewCard != null) {
+            if (areaWpPreviewCard != null) {
                 areaWpPreviewCard.repaint();
             }
         }
     }
 
+    /**
+     * 计算 1:1 窗口微缩布局图中 左(EXPLORER)、中(TERMINAL)、右(SYSTEM_INFO)、下(SFTP) 四个区块的几何矩形。
+     */
+    private Map<AreaType, Rectangle> computeMiniMapZoneBounds(int w, int h) {
+        Map<AreaType, Rectangle> map = new EnumMap<>(AreaType.class);
+        int pad = 8;
+        int gap = 6;
+        int topY = 28;
+        int availW = Math.max(120, w - pad * 2);
+        int availH = Math.max(80, h - topY - pad);
+
+        int topH = Math.round(availH * 0.63f);
+        int botH = Math.max(36, availH - topH - gap);
+
+        int leftW = Math.round(availW * 0.22f);
+        int rightW = Math.round(availW * 0.24f);
+        int centerW = Math.max(60, availW - leftW - rightW - gap * 2);
+
+        map.put(AreaType.EXPLORER, new Rectangle(pad, topY, leftW, topH));
+        map.put(AreaType.TERMINAL, new Rectangle(pad + leftW + gap, topY, centerW, topH));
+        map.put(AreaType.SYSTEM_INFO, new Rectangle(pad + leftW + gap + centerW + gap, topY, rightW, topH));
+        map.put(AreaType.SFTP, new Rectangle(pad, topY + topH + gap, availW, botH));
+        return map;
+    }
+
+    private AreaType hitTestMiniMapZone(Point pt, int w, int h) {
+        if (pt == null) return null;
+        Map<AreaType, Rectangle> zones = computeMiniMapZoneBounds(w, h);
+        for (Map.Entry<AreaType, Rectangle> entry : zones.entrySet()) {
+            if (entry.getValue().contains(pt)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 构建 1:1 窗口微缩布局交互预览图 (Interactive Window Mini-Map)
+     * 完整还原主窗口「左 · 会话列表」「中 · 终端与欢迎页」「右 · 状态与通知」「下 · SFTP 与命令」四区空间排布，
+     * 支持点击直接切换目标区域、双击选图，并在各区块内实时渲染当前壁纸缩略图、适应模式与透明度。
+     */
     private JPanel createAreaWallpaperPreviewCard() {
         JPanel card = new JPanel() {
             @Override
@@ -915,117 +986,314 @@ public class SettingsDialog extends JDialog {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                     int w = getWidth();
                     int h = getHeight();
 
-                    boolean isDark = themeSelectBtn != null && themeSelectBtn.getSelectedIndex() == 0;
-                    Color bg = isDark ? new Color(30, 30, 30) : Color.WHITE;
-                    g2.setColor(bg);
-                    g2.fillRoundRect(0, 0, w, h, 8, 8);
-                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
-                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+                    boolean isDark = themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0;
+                    boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
 
-                    AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
-                    BufferedImage img = state.previewImg;
-                    if (img != null) {
-                        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
-                        int imgW = img.getWidth();
-                        int imgH = img.getHeight();
-                        if (imgW > 0 && imgH > 0) {
-                            String style = state.style != null ? state.style.toUpperCase() : "COVER";
-                            int drawX = 0, drawY = 0, drawW = w, drawH = h;
-                            switch (style) {
-                                case "CONTAIN": {
-                                    double scale = Math.min((double) w / imgW, (double) h / imgH);
-                                    drawW = (int) Math.round(imgW * scale);
-                                    drawH = (int) Math.round(imgH * scale);
-                                    drawX = (w - drawW) / 2;
-                                    drawY = (h - drawH) / 2;
-                                    break;
-                                }
-                                case "CENTER": {
-                                    drawW = imgW;
-                                    drawH = imgH;
-                                    drawX = (w - drawW) / 2;
-                                    drawY = (h - drawH) / 2;
-                                    break;
-                                }
-                                case "STRETCH": {
-                                    drawW = w;
-                                    drawH = h;
-                                    drawX = 0;
-                                    drawY = 0;
-                                    break;
-                                }
-                                case "COVER":
-                                default: {
-                                    double scale = Math.max((double) w / imgW, (double) h / imgH);
-                                    drawW = (int) Math.round(imgW * scale);
-                                    drawH = (int) Math.round(imgH * scale);
-                                    drawX = (w - drawW) / 2;
-                                    drawY = (h - drawH) / 2;
-                                    break;
-                                }
-                            }
-                            g2.drawImage(img, drawX, drawY, drawW, drawH, null);
+                    // 1. 绘制微缩主窗口外框与顶部标题栏 (macOS 红绿灯 + 布局说明)
+                    Color winFrameBg = isDark ? new Color(20, 21, 24) : new Color(238, 241, 246);
+                    Color winBorderColor = isDark ? new Color(62, 65, 72) : new Color(200, 206, 216);
+                    g2.setColor(winFrameBg);
+                    g2.fillRoundRect(0, 0, w, h, 12, 12);
 
-                            int val = areaWpOpacitySlider != null ? areaWpOpacitySlider.getValue() : state.opacity;
-                            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (val / 100.0f)));
-                            if (maskAlpha > 0.01f) {
-                                int alpha = Math.min(255, Math.round(maskAlpha * 255));
-                                g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), alpha));
-                                g2.fillRect(0, 0, w, h);
-                            }
+                    // 顶部微缩标题栏
+                    Color titleBarBg = isDark ? new Color(28, 30, 34) : new Color(226, 230, 238);
+                    g2.setColor(titleBarBg);
+                    g2.fillRoundRect(1, 1, w - 2, 24, 11, 11);
+                    g2.fillRect(1, 14, w - 2, 10);
+
+                    // macOS 红绿灯微缩圆点
+                    g2.setColor(new Color(255, 95, 86));
+                    g2.fillOval(10, 9, 7, 7);
+                    g2.setColor(new Color(255, 189, 46));
+                    g2.fillOval(21, 9, 7, 7);
+                    g2.setColor(new Color(39, 201, 63));
+                    g2.fillOval(32, 9, 7, 7);
+
+                    // 顶栏居中提示标题
+                    g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
+                    g2.setColor(isDark ? new Color(175, 182, 194) : new Color(80, 86, 98));
+                    String headerTitle = isEn
+                            ? "BoviniShell 1:1 Layout Mini-Map (Click Zone to Switch · Double-Click to Browse)"
+                            : "BoviniShell 1:1 窗口布局预览（点击区块切换配置 · 双击区块直接选图）";
+                    FontMetrics hfm = g2.getFontMetrics();
+                    g2.drawString(headerTitle, Math.max(48, (w - hfm.stringWidth(headerTitle)) / 2), 16);
+
+                    g2.setColor(winBorderColor);
+                    g2.drawLine(1, 24, w - 2, 24);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 12, 12);
+
+                    // 2. 依次绘制 左、中、右、下 四个 1:1 空间区块
+                    Map<AreaType, Rectangle> zones = computeMiniMapZoneBounds(w, h);
+                    for (AreaType area : ORDERED_AREA_TYPES) {
+                        Rectangle rect = zones.get(area);
+                        if (rect != null) {
+                            paintMiniMapZone(g2, area, rect, isDark, isEn);
                         }
-
-                        // 绘制对应工作区的拟真交互示意
-                        g2.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-                        switch (currentSelectedArea) {
-                            case EXPLORER:
-                                g2.setColor(isDark ? new Color(110, 190, 255) : new Color(30, 110, 210));
-                                g2.drawString("📂 会话列表 / 常用分组", 10, 22);
-                                g2.setColor(isDark ? Color.WHITE : Color.BLACK);
-                                g2.drawString("  💻 生产集群-Node-01 (192.168.1.10)", 10, 42);
-                                g2.drawString("  💻 测试集群-Gateway (10.0.0.2)", 10, 60);
-                                break;
-                            case SYSTEM_INFO:
-                                g2.setColor(isDark ? new Color(255, 185, 90) : new Color(200, 110, 20));
-                                g2.drawString("📊 系统概览与实时监控", 10, 22);
-                                g2.setColor(isDark ? Color.WHITE : Color.BLACK);
-                                g2.drawString("CPU: 32.5% [████░░░░░░]  RAM: 4.2G/16G", 10, 42);
-                                g2.drawString("🔔 [SSH 连接成功] 192.168.20.230 已建立安全信道", 10, 60);
-                                break;
-                            case SFTP:
-                                g2.setColor(isDark ? new Color(130, 230, 180) : new Color(20, 150, 100));
-                                g2.drawString("📁 本机文件 [⇄] 远程服务器文件", 10, 22);
-                                g2.setColor(isDark ? Color.WHITE : Color.BLACK);
-                                g2.drawString("本机: /Users/bovini/app.jar (38.5 MB)", 10, 42);
-                                g2.drawString("远程: /var/www/html/index.html (rw-r--r--)", 10, 60);
-                                break;
-                            case TERMINAL:
-                            default:
-                                g2.setColor(isDark ? new Color(130, 220, 130) : new Color(30, 120, 30));
-                                g2.drawString("root@bovini:~# uptime", 10, 22);
-                                g2.setColor(isDark ? Color.WHITE : Color.BLACK);
-                                g2.drawString("15:20:00 up 45 days, 2 users, load: 0.12, 0.08", 10, 42);
-                                g2.drawString("root@bovini:~# _", 10, 60);
-                                break;
-                        }
-                    } else {
-                        g2.setColor(UIManager.getColor("Label.disabledForeground"));
-                        g2.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-                        FontMetrics fm = g2.getFontMetrics();
-                        String txt = "当前区域未设置壁纸（采用默认纯色卡片）";
-                        g2.drawString(txt, (w - fm.stringWidth(txt)) / 2, (h + fm.getAscent() - fm.getDescent()) / 2);
                     }
                 } finally {
                     g2.dispose();
                 }
             }
         };
-        card.setPreferredSize(new Dimension(300, 78));
+
+        card.setPreferredSize(new Dimension(486, 218));
+        card.setMinimumSize(new Dimension(440, 200));
         card.setOpaque(false);
+
+        card.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                AreaType hit = hitTestMiniMapZone(e.getPoint(), card.getWidth(), card.getHeight());
+                if (hit != hoveredMiniMapArea) {
+                    hoveredMiniMapArea = hit;
+                    card.setCursor(hit != null
+                            ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                            : Cursor.getDefaultCursor());
+                    card.repaint();
+                }
+            }
+        });
+
+        card.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (hoveredMiniMapArea != null) {
+                    hoveredMiniMapArea = null;
+                    card.setCursor(Cursor.getDefaultCursor());
+                    card.repaint();
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
+                AreaType hit = hitTestMiniMapZone(e.getPoint(), card.getWidth(), card.getHeight());
+                if (hit != null) {
+                    switchAreaWallpaperView(hit);
+                    if (e.getClickCount() == 2 && areaWpBrowseBtn != null) {
+                        areaWpBrowseBtn.doClick();
+                    }
+                }
+            }
+        });
+
         return card;
+    }
+
+    private void paintMiniMapZone(Graphics2D g2, AreaType area, Rectangle r, boolean isDark, boolean isEn) {
+        boolean isSelected = (area == currentSelectedArea);
+        boolean isHovered = (area == hoveredMiniMapArea);
+        AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(area, k -> new AreaWallpaperState());
+
+        Color cardBg = isDark ? new Color(30, 31, 34) : Color.WHITE;
+        Shape oldClip = g2.getClip();
+
+        // 1. 绘制区块底色
+        g2.setColor(cardBg);
+        g2.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+
+        // 2. 若该区块配置了壁纸，按其适应模式与透明度实时绘制 1:1 缩略图
+        BufferedImage img = state.previewImg;
+        int effectiveOpacity = (isSelected && areaWpOpacitySlider != null)
+                ? areaWpOpacitySlider.getValue()
+                : (state.opacity > 0 ? state.opacity : 25);
+
+        if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
+            g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+            int imgW = img.getWidth();
+            int imgH = img.getHeight();
+            String style = state.style != null ? state.style.toUpperCase() : "COVER";
+            int drawX = r.x, drawY = r.y, drawW = r.width, drawH = r.height;
+            switch (style) {
+                case "CONTAIN": {
+                    double scale = Math.min((double) r.width / imgW, (double) r.height / imgH);
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = r.x + (r.width - drawW) / 2;
+                    drawY = r.y + (r.height - drawH) / 2;
+                    break;
+                }
+                case "CENTER": {
+                    double scale = Math.min(1.0, Math.min((double) r.width / imgW, (double) r.height / imgH));
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = r.x + (r.width - drawW) / 2;
+                    drawY = r.y + (r.height - drawH) / 2;
+                    break;
+                }
+                case "STRETCH": {
+                    drawW = r.width;
+                    drawH = r.height;
+                    drawX = r.x;
+                    drawY = r.y;
+                    break;
+                }
+                case "COVER":
+                default: {
+                    double scale = Math.max((double) r.width / imgW, (double) r.height / imgH);
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = r.x + (r.width - drawW) / 2;
+                    drawY = r.y + (r.height - drawH) / 2;
+                    break;
+                }
+            }
+            g2.drawImage(img, drawX, drawY, drawW, drawH, null);
+
+            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (effectiveOpacity / 100.0f)));
+            if (maskAlpha > 0.01f) {
+                int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), alpha));
+                g2.fillRect(r.x, r.y, r.width, r.height);
+            }
+            g2.setClip(oldClip);
+        }
+
+        // 3. 绘制区块内的拟真 UI 骨架与空间方位标题（左 / 中 / 右 / 下）
+        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+
+        // 区块顶部微缩半透明栏
+        g2.setColor(isDark ? new Color(0, 0, 0, 95) : new Color(240, 243, 248, 195));
+        g2.fillRect(r.x, r.y, r.width, 20);
+
+        String posBadge;
+        String zoneTitle;
+        Color badgeBg;
+        switch (area) {
+            case EXPLORER -> {
+                posBadge = isEn ? "L" : "左";
+                zoneTitle = isEn ? "Sessions" : "会话列表";
+                badgeBg = new Color(59, 130, 246);
+            }
+            case TERMINAL -> {
+                posBadge = isEn ? "C" : "中";
+                zoneTitle = isEn ? "Terminal & Welcome" : "终端与欢迎页";
+                badgeBg = new Color(16, 185, 129);
+            }
+            case SYSTEM_INFO -> {
+                posBadge = isEn ? "R" : "右";
+                zoneTitle = isEn ? "Status" : "状态通知";
+                badgeBg = new Color(245, 158, 11);
+            }
+            case SFTP -> {
+                posBadge = isEn ? "B" : "下";
+                zoneTitle = isEn ? "SFTP & Command Editor" : "SFTP 与命令编辑器";
+                badgeBg = new Color(139, 92, 246);
+            }
+            default -> {
+                posBadge = "";
+                zoneTitle = "";
+                badgeBg = new Color(59, 130, 246);
+            }
+        }
+
+        // 方位胶囊徽章 [左] [中] [右] [下]
+        g2.setColor(isSelected ? new Color(37, 99, 235) : badgeBg);
+        g2.fillRoundRect(r.x + 5, r.y + 3, 16, 14, 5, 5);
+        g2.setFont(FontUtils.getUIFont(Font.BOLD, 9.5f));
+        g2.setColor(Color.WHITE);
+        FontMetrics bfm = g2.getFontMetrics();
+        g2.drawString(posBadge, r.x + 5 + (16 - bfm.stringWidth(posBadge)) / 2, r.y + 13);
+
+        // 区域简短标题
+        g2.setFont(FontUtils.getUIFont(isSelected ? Font.BOLD : Font.PLAIN, 10.5f));
+        g2.setColor(isDark ? new Color(235, 238, 245) : new Color(30, 35, 45));
+        g2.drawString(zoneTitle, r.x + 25, r.y + 14);
+
+        // 区块内部微缩拟真内容示意
+        Color mutedText = isDark ? new Color(185, 192, 205, 210) : new Color(75, 85, 100, 210);
+        g2.setFont(FontUtils.getUIFont(Font.PLAIN, 9.5f));
+        switch (area) {
+            case EXPLORER -> {
+                g2.setColor(new Color(59, 130, 246, isDark ? 160 : 120));
+                g2.fillRoundRect(r.x + 6, r.y + 26, r.width - 12, 14, 4, 4);
+                g2.setColor(Color.WHITE);
+                g2.drawString("• 192.168.20.230", r.x + 9, r.y + 36);
+                g2.setColor(mutedText);
+                g2.drawString("• 10.0.0.12", r.x + 9, r.y + 52);
+                g2.drawString("• prod-gateway", r.x + 9, r.y + 66);
+            }
+            case TERMINAL -> {
+                g2.setColor(isDark ? new Color(130, 230, 145) : new Color(22, 130, 55));
+                g2.setFont(FontUtils.getTerminalFont(Font.PLAIN, 10f));
+                g2.drawString("Welcome to Ubuntu 22.04 LTS", r.x + 8, r.y + 36);
+                g2.setColor(isDark ? new Color(225, 230, 238) : new Color(35, 40, 48));
+                g2.drawString("root@bovini:~# ls -la", r.x + 8, r.y + 52);
+                g2.drawString("root@bovini:~# █", r.x + 8, r.y + 68);
+                g2.setFont(FontUtils.getUIFont(Font.PLAIN, 9.5f));
+            }
+            case SYSTEM_INFO -> {
+                g2.setColor(mutedText);
+                g2.drawString("CPU", r.x + 6, r.y + 36);
+                g2.setColor(isDark ? new Color(55, 60, 70) : new Color(220, 225, 232));
+                g2.fillRoundRect(r.x + 30, r.y + 28, r.width - 36, 8, 4, 4);
+                g2.setColor(new Color(46, 204, 113));
+                g2.fillRoundRect(r.x + 30, r.y + 28, Math.max(10, (r.width - 36) / 3), 8, 4, 4);
+
+                g2.setColor(mutedText);
+                g2.drawString("RAM", r.x + 6, r.y + 51);
+                g2.setColor(isDark ? new Color(55, 60, 70) : new Color(220, 225, 232));
+                g2.fillRoundRect(r.x + 30, r.y + 43, r.width - 36, 8, 4, 4);
+                g2.setColor(new Color(46, 204, 113));
+                g2.fillRoundRect(r.x + 30, r.y + 43, Math.max(14, (r.width - 36) / 2), 8, 4, 4);
+
+                g2.setColor(mutedText);
+                g2.drawString("↑ 3.4 KB/s", r.x + 6, r.y + 67);
+            }
+            case SFTP -> {
+                g2.setColor(mutedText);
+                int midX = r.x + r.width / 2;
+                g2.drawString(isEn ? "Local: /Users/bovini/project" : "本机: /Users/bovini/project", r.x + 8, r.y + 35);
+                g2.drawLine(midX, r.y + 22, midX, r.y + r.height - 4);
+                g2.drawString(isEn ? "Remote: /root/deploy/app.jar" : "远程: /root/deploy/app.jar", midX + 8, r.y + 35);
+            }
+        }
+
+        // 4. 右下角壁纸状态角标（● 25% 已设壁纸 / 默认纯色）
+        boolean hasWp = (img != null) || (state.path != null && !state.path.isBlank());
+        String statusText = hasWp
+                ? ("● " + effectiveOpacity + "%")
+                : (isEn ? "Default" : "纯色");
+        g2.setFont(FontUtils.getUIFont(Font.BOLD, 9f));
+        FontMetrics sfm = g2.getFontMetrics();
+        int pillW = sfm.stringWidth(statusText) + 10;
+        int pillH = 14;
+        int pillX = r.x + r.width - pillW - 4;
+        int pillY = r.y + r.height - pillH - 4;
+        g2.setColor(isDark ? new Color(18, 20, 24, 190) : new Color(255, 255, 255, 210));
+        g2.fillRoundRect(pillX, pillY, pillW, pillH, 6, 6);
+        g2.setColor(hasWp
+                ? (isDark ? new Color(74, 222, 128) : new Color(22, 163, 74))
+                : (isDark ? new Color(145, 152, 165) : new Color(120, 128, 140)));
+        g2.drawString(statusText, pillX + 5, pillY + 10);
+
+        g2.setClip(oldClip);
+
+        // 5. 绘制选中高亮边框 / 悬停边框
+        Stroke oldStroke = g2.getStroke();
+        if (isSelected) {
+            Color accent = isDark ? new Color(59, 130, 246) : new Color(37, 99, 235);
+            g2.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 70));
+            g2.setStroke(new BasicStroke(3.5f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+
+            g2.setColor(accent);
+            g2.setStroke(new BasicStroke(1.8f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+        } else if (isHovered) {
+            g2.setColor(isDark ? new Color(110, 168, 254, 200) : new Color(59, 130, 246, 180));
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+        } else {
+            g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+        }
+        g2.setStroke(oldStroke);
     }
 
     private int getIndexByStyle(String style) {
