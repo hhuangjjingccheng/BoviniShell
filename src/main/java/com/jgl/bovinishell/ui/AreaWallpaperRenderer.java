@@ -168,6 +168,13 @@ public class AreaWallpaperRenderer {
         return wallpaperImage != null && wallpaperPath != null && !wallpaperPath.isEmpty();
     }
 
+    /**
+     * 判断当前区域是否配置了有效的壁纸路径（无论底层图片是否已完成异步 IO 解码）
+     */
+    public boolean hasWallpaperConfigured() {
+        return wallpaperPath != null && !wallpaperPath.trim().isEmpty();
+    }
+
     public String getWallpaperPath() {
         return wallpaperPath;
     }

@@ -1284,9 +1284,9 @@ public class TerminalAreaController {
             CardLayout cl = (CardLayout) centerCardPanel.getLayout();
             cl.show(centerCardPanel, "welcome");
         } else if (tiled) {
-            // 2. 先将 tabbedPane 中的组件替换为占位 JPanel，防止 Swing 级联删除 Tab 标签
+            // 2. 先将 tabbedPane 中的组件替换为透明占位 JPanel，防止 Swing 级联删除 Tab 标签并杜绝黑屏闪烁
             for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
-                terminalTabbedPane.setComponentAt(i, new JPanel());
+                terminalTabbedPane.setComponentAt(i, createTransparentPlaceholder());
             }
 
             // 确保所有终端面板可见性为 true
@@ -1421,7 +1421,7 @@ public class TerminalAreaController {
         List<TerminalTab> tabs = getCurrentFolderTabs();
         for (int i = 0; i < tabs.size() && i < terminalTabbedPane.getTabCount(); i++) {
             TerminalTab tab = tabs.get(i);
-            Component expected = tab.getContentComponent() != null ? tab.getContentComponent() : (tab.getTerminalPanel() != null ? tab.getTerminalPanel() : new JPanel());
+            Component expected = tab.getContentComponent() != null ? tab.getContentComponent() : (tab.getTerminalPanel() != null ? tab.getTerminalPanel() : createTransparentPlaceholder());
             if (terminalTabbedPane.getComponentAt(i) != expected) {
                 terminalTabbedPane.setComponentAt(i, expected);
             }
@@ -1452,6 +1452,13 @@ public class TerminalAreaController {
         } else {
             updateBottomBarVisibilityForTab(null);
         }
+    }
+
+    private JPanel createTransparentPlaceholder() {
+        JPanel placeholder = new JPanel(new BorderLayout());
+        placeholder.setBackground(new Color(0, 0, 0, 0));
+        placeholder.setOpaque(false);
+        return placeholder;
     }
 
     private void onFolderTabSelectionChanged() {

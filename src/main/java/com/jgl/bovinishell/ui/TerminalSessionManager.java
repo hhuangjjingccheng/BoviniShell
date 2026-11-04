@@ -126,7 +126,7 @@ public class TerminalSessionManager {
                                 : terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
                         if (index >= 0) {
                             terminalTabbedPane.setTitleAt(index, tabTitle);
-                            terminalTabbedPane.setComponentAt(index, model.isFolderTiled(folderName) ? new JPanel() : terminalPanel);
+                            terminalTabbedPane.setComponentAt(index, model.isFolderTiled(folderName) ? createPlaceholderPanel() : terminalPanel);
                             terminalTabbedPane.setTabComponentAt(index, placeholderTab.getTabComponent());
                             int currentIndex = terminalTabbedPane.getSelectedIndex();
                             if (currentIndex < 0 || currentIndex == index) {
@@ -265,12 +265,12 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 创建占位内容面板（带卡片背景，防止未连接时黑屏）
+     * 创建占位内容面板（保持完全透明，使底层的圆角卡片背景与壁纸无缝透出，消除连接过程中的黑屏/灰屏闪烁）
      */
     private JPanel createPlaceholderPanel() {
         JPanel placeholder = new JPanel(new BorderLayout());
-        placeholder.setBackground(ThemeUtils.getCardBackgroundColor());
-        placeholder.setOpaque(true);
+        placeholder.setBackground(new Color(0, 0, 0, 0));
+        placeholder.setOpaque(false);
         return placeholder;
     }
 

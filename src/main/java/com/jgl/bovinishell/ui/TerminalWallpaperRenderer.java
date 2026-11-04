@@ -40,6 +40,10 @@ public class TerminalWallpaperRenderer {
         return delegate.hasWallpaper();
     }
 
+    public boolean hasWallpaperConfigured() {
+        return delegate.hasWallpaperConfigured();
+    }
+
     public String getWallpaperPath() {
         return delegate.getWallpaperPath();
     }

@@ -35,6 +35,7 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.formdev.flatlaf.util.Graphics2DProxy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,17 +53,23 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.InputEvent;
+import java.awt.event.InputMethodEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.TextHitInfo;
 import java.awt.image.BufferedImage;
 import java.awt.im.InputMethodRequests;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.text.AttributedCharacterIterator;
+import java.text.AttributedString;
 import java.util.Collections;
 import java.util.List;
 
@@ -122,13 +129,13 @@ public class SwingTerminalPanel extends JPanel {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
         Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-        boolean hasWp = TerminalWallpaperRenderer.getInstance().hasWallpaper();
-        setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
-        setOpaque(!hasWp);
+        boolean transparent = hasWallpaper() || isAncestorCardPanel();
+        setBackground(transparent ? new Color(0, 0, 0, 0) : bg);
+        setOpaque(!transparent);
         // 创建 JediTerm JediTermWidget
         jediTermWidget = createTerminalWidget();
-        jediTermWidget.getComponent().setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
-        jediTermWidget.getComponent().setOpaque(!hasWp);
+        jediTermWidget.getComponent().setBackground(transparent ? new Color(0, 0, 0, 0) : bg);
+        jediTermWidget.getComponent().setOpaque(!transparent);
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
 
         // 绑定点击聚焦监听，确保用户点击终端任意区域立即激活光标闪烁与焦点
@@ -138,11 +145,11 @@ public class SwingTerminalPanel extends JPanel {
             setupClickToFocus(jediTermWidget.getTerminalPanel());
         }
 
-        // 递归禁用终端内部所有组件的输入法，彻底杜绝 macOS OpenJDK 下 CapsLock/中文输入法触发的 CInputMethod 空指针异常
-        disableInputMethodsRecursively(this);
-        disableInputMethodsRecursively(jediTermWidget);
+        // 仅在底层 TerminalPanel 开启系统输入法（IME），外层容器不抢占输入法焦点
+        enableInputMethods(false);
+        jediTermWidget.enableInputMethods(false);
         if (jediTermWidget.getTerminalPanel() != null) {
-            jediTermWidget.getTerminalPanel().enableInputMethods(false);
+            jediTermWidget.getTerminalPanel().enableInputMethods(true);
         }
 
         // 启动终端
@@ -254,14 +261,10 @@ public class SwingTerminalPanel extends JPanel {
         return terminalSettingsProvider;
     }
 
-    private static void disableInputMethodsRecursively(Component c) {
-        if (c == null) return;
-        c.enableInputMethods(false);
-        if (c instanceof Container container) {
-            for (Component child : container.getComponents()) {
-                disableInputMethodsRecursively(child);
-            }
-        }
+    @Override
+    public InputMethodRequests getInputMethodRequests() {
+        TerminalPanel tp = getTerminalPanel();
+        return tp != null ? tp.getInputMethodRequests() : null;
     }
 
     /**
@@ -319,7 +322,7 @@ public class SwingTerminalPanel extends JPanel {
                         ? new TerminalColor(new com.jediterm.core.Color(223, 225, 229))
                         : new TerminalColor(new com.jediterm.core.Color(30, 30, 30));
                 TerminalColor bg = new TerminalColor(() -> {
-                    if (hasWallpaper()) {
+                    if (hasWallpaper() || isAncestorCardPanel()) {
                         return new com.jediterm.core.Color(0, 0, 0, 0);
                     }
                     return new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
@@ -358,12 +361,12 @@ public class SwingTerminalPanel extends JPanel {
                     SettingsProvider settingsProvider,
                     StyleState styleState,
                     TerminalTextBuffer textBuffer) {
-                boolean hasWp = hasWallpaper();
+                boolean transparent = hasWallpaper() || isAncestorCardPanel();
                 Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
                 BoviniTerminalPanel panel = new BoviniTerminalPanel(settingsProvider, textBuffer, styleState);
-                panel.setBackground(hasWp ? new Color(0, 0, 0, 0) : bg);
-                panel.setOpaque(!hasWp);
-                panel.enableInputMethods(false);
+                panel.setBackground(transparent ? new Color(0, 0, 0, 0) : bg);
+                panel.setOpaque(!transparent);
+                panel.enableInputMethods(true);
                 applyCursorConfig(panel);
                 setupClickToFocus(panel);
                 return panel;
@@ -372,10 +375,13 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     private class BoviniTerminalPanel extends TerminalPanel {
+        private final InputMethodRequests safeInputMethodRequests = new BoviniInputMethodRequests();
+
         public BoviniTerminalPanel(SettingsProvider settingsProvider,
                                    TerminalTextBuffer backBuffer,
                                    StyleState styleState) {
             super(settingsProvider, backBuffer, styleState);
+            enableInputMethods(true);
         }
 
         public void refreshFontAndResize() {
@@ -385,7 +391,7 @@ public class SwingTerminalPanel extends JPanel {
 
         @Override
         public com.jediterm.core.Color getWindowBackground() {
-            if (hasWallpaper()) {
+            if (hasWallpaper() || isAncestorCardPanel()) {
                 return new com.jediterm.core.Color(0, 0, 0, 0);
             }
             return super.getWindowBackground();
@@ -393,35 +399,209 @@ public class SwingTerminalPanel extends JPanel {
 
         @Override
         public Color getBackground() {
-            if (hasWallpaper()) {
+            if (hasWallpaper() || isAncestorCardPanel()) {
                 return new Color(0, 0, 0, 0);
             }
             return super.getBackground();
         }
 
         @Override
+        public Color getForeground() {
+            return isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
+        }
+
+        @Override
         public InputMethodRequests getInputMethodRequests() {
-            return null;
+            return safeInputMethodRequests;
+        }
+
+        @Override
+        protected void processInputMethodEvent(InputMethodEvent e) {
+            super.processInputMethodEvent(e);
+            if (e != null && e.getCommittedCharacterCount() > 0 && e.getText() != null) {
+                // 处理部分提交（partial commit）后仍残留未提交预编辑字符的场景
+                AttributedCharacterIterator it = e.getText();
+                int totalLen = it.getEndIndex() - it.getBeginIndex();
+                int committed = e.getCommittedCharacterCount();
+                if (totalLen > committed) {
+                    StringBuilder remaining = new StringBuilder();
+                    char c = it.setIndex(it.getBeginIndex() + committed);
+                    while (c != AttributedCharacterIterator.DONE) {
+                        if (c >= 32 && c != 127) {
+                            remaining.append(c);
+                        }
+                        c = it.next();
+                    }
+                    if (!remaining.isEmpty()) {
+                        setUncommittedChars(remaining.toString());
+                    }
+                }
+            }
+            // 立即触发重绘，确保拼音预编辑串回显、空格选词上屏及退格清除零延迟更新
+            repaint();
+        }
+
+        private void setUncommittedChars(String chars) {
+            try {
+                Field f = TerminalPanel.class.getDeclaredField("myInputMethodUncommittedChars");
+                f.setAccessible(true);
+                f.set(this, chars);
+            } catch (Exception ignored) {
+            }
         }
 
         @Override
         public void paintComponent(Graphics g) {
             try {
-                super.paintComponent(g);
+                boolean transparent = hasWallpaper() || isAncestorCardPanel();
+                Graphics2D g2 = (Graphics2D) g;
+                Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent);
+                super.paintComponent(proxyG2);
             } catch (Exception e) {
                 // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
                 log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
             }
         }
 
+        private Graphics2D wrapTerminalGraphics(Graphics2D g2, boolean transparent) {
+            return new Graphics2DProxy(g2) {
+                @Override
+                public void fillRect(int x, int y, int width, int height) {
+                    if (transparent) {
+                        Color c = getColor();
+                        if (c == null || c.getAlpha() == 0 || (c.getAlpha() == 255 && isNeutralBackground(c))) {
+                            // 消除黑色/深灰字符背景与行尾空白填充（如 codex 对话框的 #3A3A3A / 237），透出底层壁纸与圆角卡片
+                            return;
+                        }
+                    }
+                    super.fillRect(x, y, width, height);
+                }
+
+                @Override
+                public void drawString(String str, int x, int y) {
+                    if (str != null && !str.isEmpty()) {
+                        Font currentFont = getFont();
+                        if (currentFont != null && hasNonDisplayableChar(currentFont, str)) {
+                            Font fallbackFont = FontUtils.getUIFont(currentFont.getStyle(), currentFont.getSize2D());
+                            super.setFont(fallbackFont);
+                            try {
+                                super.drawString(str, x, y);
+                            } finally {
+                                super.setFont(currentFont);
+                            }
+                            return;
+                        }
+                    }
+                    super.drawString(str, x, y);
+                }
+
+                @Override
+                public Graphics create() {
+                    return wrapTerminalGraphics((Graphics2D) super.create(), transparent);
+                }
+
+                @Override
+                public Graphics create(int x, int y, int width, int height) {
+                    return wrapTerminalGraphics((Graphics2D) super.create(x, y, width, height), transparent);
+                }
+            };
+        }
+
+        private boolean hasNonDisplayableChar(Font font, String str) {
+            for (int i = 0; i < str.length(); i++) {
+                char c = str.charAt(i);
+                if (c > 127 && !font.canDisplay(c)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private class BoviniInputMethodRequests implements InputMethodRequests {
+            @Override
+            public Rectangle getTextLocation(TextHitInfo offset) {
+                if (!isShowing()) {
+                    return new Rectangle(0, 0, 0, 0);
+                }
+                try {
+                    InputMethodRequests delegate = BoviniTerminalPanel.super.getInputMethodRequests();
+                    Rectangle r = delegate != null ? delegate.getTextLocation(offset) : new Rectangle(0, 0, 0, 0);
+                    Point screenLoc = getLocationOnScreen();
+                    int minX = screenLoc.x;
+                    int maxX = screenLoc.x + Math.max(0, getWidth() - 1);
+                    int minY = screenLoc.y;
+                    int maxY = screenLoc.y + Math.max(0, getHeight());
+                    r.x = Math.max(minX, Math.min(r.x, maxX));
+                    // 向下微调 4px，使系统输入法候选弹窗紧贴当前终端光标正下方，不遮挡内联预编辑文本
+                    r.y = Math.max(minY, Math.min(r.y + 4, maxY));
+                    r.width = 0;
+                    r.height = 0;
+                    return r;
+                } catch (Exception e) {
+                    return new Rectangle(0, 0, 0, 0);
+                }
+            }
+
+            @Override
+            public TextHitInfo getLocationOffset(int x, int y) {
+                return TextHitInfo.leading(0);
+            }
+
+            @Override
+            public int getInsertPositionOffset() {
+                return 0;
+            }
+
+            @Override
+            public AttributedCharacterIterator getCommittedText(int beginIndex, int endIndex, AttributedCharacterIterator.Attribute[] attributes) {
+                // 关键防御：JediTerm 原生实现返回 null，会导致 macOS OpenJDK CInputMethod$3.run() 调用 theIterator.getEndIndex() 抛出 NPE。
+                // 返回非空空串迭代器既彻底根除 CInputMethod 空指针异常，又完整保留原生输入法定位与空格选词上屏能力。
+                return new AttributedString("").getIterator();
+            }
+
+            @Override
+            public int getCommittedTextLength() {
+                return 0;
+            }
+
+            @Override
+            public AttributedCharacterIterator cancelLatestCommittedText(AttributedCharacterIterator.Attribute[] attributes) {
+                return null;
+            }
+
+            @Override
+            public AttributedCharacterIterator getSelectedText(AttributedCharacterIterator.Attribute[] attributes) {
+                return new AttributedString("").getIterator();
+            }
+        }
+
+        private boolean isNeutralBackground(Color c) {
+            if (c == null) return false;
+            int r = c.getRed();
+            int g = c.getGreen();
+            int b = c.getBlue();
+            int max = Math.max(r, Math.max(g, b));
+            int min = Math.min(r, Math.min(g, b));
+            int diff = max - min;
+            if (isDarkTheme) {
+                // 暗色模式：过滤纯黑、深灰等中性背景（如 codex 对话框背景 #3A3A3A / 237、ANSI 0、#1E1E1E 等）
+                // 最大通道不超过 95，且通道差不超过 25（确保红、绿、黄、蓝等鲜艳语法高亮与按钮背景不受影响）
+                return max <= 95 && diff <= 25;
+            } else {
+                // 浅色模式：过滤纯白、浅灰等画布背景
+                return min >= 220 && diff <= 25;
+            }
+        }
+
         @Override
-        protected Font getFontToDisplay(char[] text, int offset, int length, TextStyle style) {
-            Font baseFont = super.getFontToDisplay(text, offset, length, style);
-            if (text != null && length > 0 && offset >= 0 && offset < text.length) {
-                int end = Math.min(text.length, offset + length);
-                for (int i = offset; i < end; i++) {
+        protected Font getFontToDisplay(char[] text, int start, int end, TextStyle style) {
+            Font baseFont = super.getFontToDisplay(text, start, end, style);
+            if (text != null && start >= 0 && end > start && start < text.length) {
+                int limit = Math.min(text.length, end);
+                for (int i = start; i < limit; i++) {
                     char c = text[i];
-                    // ASCII 字符 (<= 127) 快速跳过；非 ASCII 字符若主字体无法显示，则回退至思源黑体
+                    // 注意：JediTerm TerminalPanel.getFontToDisplay 的第 2、3 个参数为 [start, end) 索引区间而非 (offset, length)。
+                    // 仅当当前绘制区间 [start, end) 内本身包含主等宽字体无法显示的非 ASCII 字符时才回退至中文字体，防止同行后续中文字符污染前半段英文等宽字体导致错位。
                     if (c > 127 && (baseFont == null || !baseFont.canDisplay(c))) {
                         return FontUtils.getUIFont(
                                 baseFont != null ? baseFont.getStyle() : Font.PLAIN,
@@ -464,6 +644,13 @@ public class SwingTerminalPanel extends JPanel {
         super.paintComponent(g);
     }
 
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        // 当组件被加入到容器层级树时，重新应用透明度策略（确保 isAncestorCardPanel 能够准确识别圆角卡片祖先，消除连接后切换瞬态闪烁）
+        applyTheme();
+    }
+
     private boolean isAncestorCardPanel() {
         Container p = getParent();
         while (p != null) {
@@ -482,8 +669,8 @@ public class SwingTerminalPanel extends JPanel {
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
                 ThemeUtils.getEffectiveTheme().toLowerCase().contains("dark");
         Color bg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-        boolean hasWp = hasWallpaper();
-        if (hasWp) {
+        boolean transparent = hasWallpaper() || isAncestorCardPanel();
+        if (transparent) {
             setBackground(new Color(0, 0, 0, 0));
             setOpaque(false);
             if (jediTermWidget != null) {
@@ -960,7 +1147,8 @@ public class SwingTerminalPanel extends JPanel {
      * 判断当前是否启用了有效的终端壁纸
      */
     public boolean hasWallpaper() {
-        return TerminalWallpaperRenderer.getInstance().hasWallpaper();
+        return TerminalWallpaperRenderer.getInstance().hasWallpaper() ||
+                TerminalWallpaperRenderer.getInstance().hasWallpaperConfigured();
     }
 
     /**
