@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.ui.FlatPopupMenuUI;
+import com.formdev.flatlaf.ui.FlatStylingSupport;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
@@ -488,6 +489,11 @@ public final class DialogWallpaperSupport {
     }
 
     private static void applyTextFieldGlassStyle(JTextField textField, boolean hasWallpaper) {
+        // 跳过无边框或自定义非 FlatLaf 边框的内联输入框（如终端搜索浮层 searchOverlay 内的无边框透明输入框），
+        // 避免 FlatTextFieldUI 因缺少 StyleableObject 边框而在解析 borderColor 时抛出 UnknownStyleException
+        if (!(textField.getBorder() instanceof FlatStylingSupport.StyleableObject)) {
+            return;
+        }
         saveOriginalComponentState(textField);
         String origStyle = getSavedOriginalStyle(textField);
         if (hasWallpaper) {
@@ -506,6 +512,9 @@ public final class DialogWallpaperSupport {
     }
 
     private static void applyComboBoxGlassStyle(JComboBox<?> comboBox, boolean hasWallpaper) {
+        if (!(comboBox.getBorder() instanceof FlatStylingSupport.StyleableObject)) {
+            return;
+        }
         saveOriginalComponentState(comboBox);
         String origStyle = getSavedOriginalStyle(comboBox);
         if (hasWallpaper) {
@@ -536,11 +545,11 @@ public final class DialogWallpaperSupport {
             }
         }
 
-        // 跳过纯图标工具栏按钮、无边框链接按钮（如「测试连接」「恢复默认设置」）
+        // 跳过纯图标工具栏按钮、无边框链接按钮（如「测试连接」「恢复默认设置」）及非 FlatLaf 可样式化边框按钮
         if ("toolbar".equals(btnType)
                 || "borderless".equals(btnType)
                 || !button.isContentAreaFilled()
-                || (button.getBorder() == null && origStyle == null)) {
+                || !(button.getBorder() instanceof FlatStylingSupport.StyleableObject)) {
             return;
         }
         if (origStyle != null && (origStyle.contains("buttonType: toolbar") || origStyle.contains("buttonType: borderless"))) {

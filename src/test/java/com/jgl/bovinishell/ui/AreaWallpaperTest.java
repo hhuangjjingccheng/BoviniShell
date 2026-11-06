@@ -442,6 +442,17 @@ public class AreaWallpaperTest {
             assertNotNull(button, "JOptionPane 应包含操作按钮");
             assertFalse(button.isOpaque(), "方案A激活时按钮应设为非不透明以消除实心底框");
 
+            // 验证无边框内联 JTextField（如 TerminalAreaController.searchOverlay 内的 searchField）不会因缺少 StyleableObject 边框而抛 UnknownStyleException
+            JPanel searchOverlay = new JPanel();
+            JTextField borderlessSearchField = new JTextField();
+            borderlessSearchField.setBorder(null);
+            borderlessSearchField.setOpaque(false);
+            searchOverlay.add(borderlessSearchField);
+            assertDoesNotThrow(() -> com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.DIALOG));
+            assertNull(borderlessSearchField.getBorder(), "无边框内联输入框应保持 null 边框");
+            assertNull(borderlessSearchField.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
+                    "无边框内联输入框不应被注入含 borderColor 的 FlatLaf 样式");
+
             dialog.dispose();
         });
 
