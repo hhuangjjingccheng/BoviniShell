@@ -70,13 +70,28 @@ public class DropdownSelectButton<T> extends JButton {
      * 应用与标准文本输入框 (JTextField) 完全一致的底色、边框与圆角质感，消除生硬实心灰底。
      */
     public void applyInputFieldStyle() {
-        putClientProperty(FlatClientProperties.STYLE,
-                "background: $TextField.background;" +
-                "borderColor: $Component.borderColor;" +
-                "hoverBackground: $TextField.background;" +
-                "hoverBorderColor: $Component.focusedBorderColor;" +
-                "borderWidth: 1;" +
-                "arc: 6; margin: 2,8,2,8;");
+        applyGlassStyle(false);
+    }
+
+    /**
+     * 动态切换「方案 A：微透水晶玻璃风」或标准实心输入框质感。
+     *
+     * @param glass true 时启用微透水晶玻璃底色与冰晶微亮描边（用于壁纸开启场景），false 时恢复默认实心底色
+     */
+    public void applyGlassStyle(boolean glass) {
+        if (glass) {
+            setOpaque(false);
+            putClientProperty(FlatClientProperties.STYLE, com.jgl.bovinishell.utils.ThemeUtils.getGlassDropdownStyle());
+        } else {
+            setOpaque(true);
+            putClientProperty(FlatClientProperties.STYLE,
+                    "background: $TextField.background;" +
+                    "borderColor: $Component.borderColor;" +
+                    "hoverBackground: $TextField.background;" +
+                    "hoverBorderColor: $Component.focusedBorderColor;" +
+                    "borderWidth: 1;" +
+                    "arc: 6; margin: 2,8,2,8;");
+        }
     }
 
     public DropdownSelectButton() {

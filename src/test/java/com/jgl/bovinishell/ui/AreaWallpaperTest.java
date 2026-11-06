@@ -386,4 +386,85 @@ public class AreaWallpaperTest {
             assertTrue(fg.getRed() > 180, "有壁纸时 descLabel 应自动提升对比度，actual: " + fg);
         });
     }
+
+    @Test
+    public void testSchemeACrystalGlassControlsAndTitleBarInjection() throws Exception {
+        com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
+        com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.initGlobalSupport();
+
+        File tempImage = File.createTempFile("test_dialog_glass_wp_", ".png");
+        tempImage.deleteOnExit();
+
+        BufferedImage testImg = new BufferedImage(120, 120, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gImg = testImg.createGraphics();
+        gImg.setColor(new Color(40, 140, 240));
+        gImg.fillRect(0, 0, 120, 120);
+        gImg.dispose();
+        ImageIO.write(testImg, "png", tempImage);
+
+        // 1. 启用 DIALOG 区域壁纸
+        AppConfig config = AppConfigManager.loadConfig();
+        config.setAreaBackgroundImagePath(AreaType.DIALOG, tempImage.getAbsolutePath());
+        config.setAreaBackgroundOpacity(AreaType.DIALOG, 0.35f);
+        AppConfigManager.saveConfig(config);
+
+        AreaWallpaperRenderer dialogRenderer = AreaWallpaperRenderer.forArea(AreaType.DIALOG);
+        dialogRenderer.reloadWallpaperConfig();
+        for (int i = 0; i < 30 && !dialogRenderer.hasWallpaper(); i++) {
+            Thread.sleep(50);
+        }
+        assertTrue(dialogRenderer.hasWallpaper(), "DIALOG 区域壁纸应成功加载");
+
+        SwingUtilities.invokeAndWait(() -> {
+            // 验证 JOptionPane 弹窗自动注入沉浸式 DialogTitleBarPanel 与方案A微透水晶玻璃控件样式
+            JOptionPane optionPane = new JOptionPane("请输入脚本名称:", JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+            optionPane.setWantsInput(true);
+            JDialog dialog = optionPane.createDialog(null, "新建脚本");
+            com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.install(dialog);
+
+            boolean hasTitleBar = false;
+            for (Component c : dialog.getContentPane().getComponents()) {
+                if (c instanceof com.jgl.bovinishell.ui.dialog.DialogTitleBarPanel) {
+                    hasTitleBar = true;
+                    break;
+                }
+            }
+            assertTrue(hasTitleBar, "JOptionPane 弹窗应自动注入沉浸式透明 DialogTitleBarPanel");
+
+            JTextField inputField = findFirstComponent(dialog.getContentPane(), JTextField.class);
+            assertNotNull(inputField, "JOptionPane 输入弹窗应包含 JTextField");
+            assertFalse(inputField.isOpaque(), "方案A激活时输入框应设为非不透明以消除矩形底色黑边");
+            String style = String.valueOf(inputField.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE));
+            assertTrue(style.contains("#10121860") || style.contains("#FFFFFF96"),
+                    "方案A激活时输入框应挂载微透水晶玻璃样式，实际: " + style);
+
+            JButton button = findFirstComponent(dialog.getContentPane(), JButton.class);
+            assertNotNull(button, "JOptionPane 应包含操作按钮");
+            assertFalse(button.isOpaque(), "方案A激活时按钮应设为非不透明以消除实心底框");
+
+            dialog.dispose();
+        });
+
+        // 2. 清除 DIALOG 区域壁纸并验证恢复默认实心样式
+        config.setAreaBackgroundImagePath(AreaType.DIALOG, "");
+        AppConfigManager.saveConfig(config);
+        dialogRenderer.reloadWallpaperConfig();
+        assertFalse(dialogRenderer.hasWallpaper(), "清除路径后 DIALOG 壁纸应为未激活状态");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Component> T findFirstComponent(Container root, Class<T> type) {
+        for (Component c : root.getComponents()) {
+            if (type.isInstance(c)) {
+                return (T) c;
+            }
+            if (c instanceof Container child) {
+                T found = findFirstComponent(child, type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
 }

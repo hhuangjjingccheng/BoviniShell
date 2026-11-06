@@ -170,6 +170,7 @@ public class KeyManagerDialog extends JDialog {
                 label.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
                 label.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
                 label.setBorder(new EmptyBorder(0, 8, 0, 8));
+                label.setOpaque(isSelected);
                 return label;
             }
         });
@@ -181,6 +182,7 @@ public class KeyManagerDialog extends JDialog {
                 JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 label.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
                 label.setBorder(new EmptyBorder(0, 8, 0, 8));
+                label.setOpaque(isSelected);
                 return label;
             }
         });

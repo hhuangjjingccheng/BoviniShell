@@ -19,6 +19,7 @@ import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.WrapLayout;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.ComboBoxUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -179,7 +180,11 @@ public class CommandEditorPanel extends RoundedCardPanel {
             initEvents();
             refreshCategories();
             refreshScriptBadges();
-            AreaWallpaperRenderer.forArea(AreaType.SFTP).addChangeListener(this::repaint);
+            DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SFTP);
+            AreaWallpaperRenderer.forArea(AreaType.SFTP).addChangeListener(() -> {
+                DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SFTP);
+                repaint();
+            });
         }
     }
 

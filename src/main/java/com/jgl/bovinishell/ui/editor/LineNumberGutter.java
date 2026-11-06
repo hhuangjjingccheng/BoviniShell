@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui.editor;
 
+import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
@@ -31,7 +32,7 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         this.textArea = textArea;
         setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         setBackground(ThemeUtils.getCardBackgroundColor());
-        setOpaque(true);
+        setOpaque(false);
 
         Border lineBorder = new MatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor());
         Border emptyBorder = new EmptyBorder(textArea.getInsets().top, HORIZONTAL_PADDING, textArea.getInsets().bottom, HORIZONTAL_PADDING);
@@ -66,8 +67,10 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g2.setColor(ThemeUtils.getCardBackgroundColor());
-            g2.fillRect(0, 0, getWidth(), getHeight());
+            if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                g2.setColor(ThemeUtils.getCardBackgroundColor());
+                g2.fillRect(0, 0, getWidth(), getHeight());
+            }
 
             g2.setFont(getFont());
             FontMetrics fm = g2.getFontMetrics();

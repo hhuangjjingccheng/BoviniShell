@@ -1108,13 +1108,20 @@ public class SettingsDialog extends JDialog {
                     boolean isDark = themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0;
                     boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
 
-                    // 1. 外框与顶栏说明
-                    Color winFrameBg = isDark ? new Color(20, 21, 24) : new Color(238, 241, 246);
-                    Color winBorderColor = isDark ? new Color(62, 65, 72) : new Color(200, 206, 216);
+                    // 1. 外框与顶栏说明（弹框壁纸开启时自动切换为方案 A 微透水晶玻璃外框）
+                    boolean hasDialogWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    Color winFrameBg = hasDialogWp
+                            ? ThemeUtils.getGlassCardBackground()
+                            : (isDark ? new Color(20, 21, 24) : new Color(238, 241, 246));
+                    Color winBorderColor = hasDialogWp
+                            ? ThemeUtils.getGlassBorderColor()
+                            : (isDark ? new Color(62, 65, 72) : new Color(200, 206, 216));
                     g2.setColor(winFrameBg);
                     g2.fillRoundRect(0, 0, w, h, 12, 12);
 
-                    Color titleBarBg = isDark ? new Color(28, 30, 34) : new Color(226, 230, 238);
+                    Color titleBarBg = hasDialogWp
+                            ? ThemeUtils.getGlassCardHeaderBackground()
+                            : (isDark ? new Color(28, 30, 34) : new Color(226, 230, 238));
                     g2.setColor(titleBarBg);
                     g2.fillRoundRect(1, 1, w - 2, 24, 11, 11);
                     g2.fillRect(1, 14, w - 2, 10);
@@ -1581,14 +1588,21 @@ public class SettingsDialog extends JDialog {
                     boolean isDark = themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0;
                     boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
 
-                    // 1. 绘制微缩主窗口外框与顶部标题栏 (macOS 红绿灯 + 布局说明)
-                    Color winFrameBg = isDark ? new Color(20, 21, 24) : new Color(238, 241, 246);
-                    Color winBorderColor = isDark ? new Color(62, 65, 72) : new Color(200, 206, 216);
+                    // 1. 绘制微缩主窗口外框与顶部标题栏 (macOS 红绿灯 + 布局说明，弹框壁纸开启时采用微透水晶玻璃质感)
+                    boolean hasDialogWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    Color winFrameBg = hasDialogWp
+                            ? ThemeUtils.getGlassCardBackground()
+                            : (isDark ? new Color(20, 21, 24) : new Color(238, 241, 246));
+                    Color winBorderColor = hasDialogWp
+                            ? ThemeUtils.getGlassBorderColor()
+                            : (isDark ? new Color(62, 65, 72) : new Color(200, 206, 216));
                     g2.setColor(winFrameBg);
                     g2.fillRoundRect(0, 0, w, h, 12, 12);
 
                     // 顶部微缩标题栏
-                    Color titleBarBg = isDark ? new Color(28, 30, 34) : new Color(226, 230, 238);
+                    Color titleBarBg = hasDialogWp
+                            ? ThemeUtils.getGlassCardHeaderBackground()
+                            : (isDark ? new Color(28, 30, 34) : new Color(226, 230, 238));
                     g2.setColor(titleBarBg);
                     g2.fillRoundRect(1, 1, w - 2, 24, 11, 11);
                     g2.fillRect(1, 14, w - 2, 10);
@@ -3680,11 +3694,15 @@ public class SettingsDialog extends JDialog {
                 nameLabel.setText(entry.getAction());
                 catLabel.setText(entry.getCategory());
                 if (isSelected) {
+                    panel.setOpaque(true);
                     panel.setBackground(table.getSelectionBackground());
                     nameLabel.setForeground(table.getSelectionForeground());
                     catLabel.setForeground(table.getSelectionForeground());
                 } else {
-                    panel.setBackground(row % 2 == 0 ? new Color(0, 0, 0, 0) : (ThemeUtils.isDark() ? new Color(0x28, 0x2A, 0x2D, 120) : new Color(0xF4, 0xF5, 0xF7, 180)));
+                    panel.setOpaque(row % 2 != 0);
+                    panel.setBackground(row % 2 == 0
+                            ? new Color(0, 0, 0, 0)
+                            : (ThemeUtils.isDark() ? new Color(255, 255, 255, 16) : new Color(0, 0, 0, 12)));
                     nameLabel.setForeground(table.getForeground());
                     catLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
@@ -3705,9 +3723,13 @@ public class SettingsDialog extends JDialog {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             panel.removeAll();
             if (isSelected) {
+                panel.setOpaque(true);
                 panel.setBackground(table.getSelectionBackground());
             } else {
-                panel.setBackground(row % 2 == 0 ? new Color(0, 0, 0, 0) : (ThemeUtils.isDark() ? new Color(0x28, 0x2A, 0x2D, 120) : new Color(0xF4, 0xF5, 0xF7, 180)));
+                panel.setOpaque(row % 2 != 0);
+                panel.setBackground(row % 2 == 0
+                        ? new Color(0, 0, 0, 0)
+                        : (ThemeUtils.isDark() ? new Color(255, 255, 255, 16) : new Color(0, 0, 0, 12)));
             }
             if (value instanceof KeymapEntry entry) {
                 String shortcut = entry.getShortcut();
@@ -3789,14 +3811,19 @@ public class SettingsDialog extends JDialog {
                 int arc = 6;
 
                 boolean dark = ThemeUtils.isDark();
+                boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                 Color bg;
                 Color border;
                 Color fg;
 
                 if (isSelected) {
-                    bg = dark ? new Color(0x4E, 0x52, 0x58) : new Color(0x35, 0x74, 0xF0);
-                    border = dark ? new Color(0x6A, 0x6E, 0x75) : new Color(0x28, 0x5E, 0xD4);
+                    bg = dark ? new Color(0x4E, 0x52, 0x58, 210) : new Color(0x35, 0x74, 0xF0, 220);
+                    border = dark ? new Color(0x6A, 0x6E, 0x75, 220) : new Color(0x28, 0x5E, 0xD4, 220);
                     fg = Color.WHITE;
+                } else if (hasWp) {
+                    bg = dark ? new Color(255, 255, 255, 28) : new Color(255, 255, 255, 180);
+                    border = ThemeUtils.getGlassBorderColor();
+                    fg = dark ? new Color(0xEC, 0xEF, 0xF4) : new Color(0x2E, 0x31, 0x36);
                 } else {
                     bg = dark ? new Color(0x38, 0x3B, 0x3D) : new Color(0xEB, 0xED, 0xF0);
                     border = dark ? new Color(0x52, 0x55, 0x5A) : new Color(0xC4, 0xC8, 0xCE);

@@ -1,14 +1,19 @@
 package com.jgl.bovinishell.ui.dialog;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.ui.FlatPopupMenuUI;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog;
 import com.jgl.bovinishell.ui.transfer.TransferProgressPopup;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
+import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.ComponentUI;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.Collections;
@@ -137,6 +142,15 @@ public final class DialogWallpaperSupport {
     );
 
     private static final String CLIENT_PROP_INSTALLED = "bovini.dialogWallpaper.installed";
+    private static final String CLIENT_PROP_AUTO_TITLEBAR = "bovini.dialogWallpaper.autoTitlebar";
+    private static final String CLIENT_PROP_GLASS_MANAGED = "bovini.glass.managed";
+    private static final String CLIENT_PROP_ORIG_STYLE = "bovini.glass.origStyle";
+    private static final String CLIENT_PROP_ORIG_BG = "bovini.glass.origBg";
+    private static final String CLIENT_PROP_ORIG_OPAQUE = "bovini.glass.origOpaque";
+    private static final String CLIENT_PROP_ORIG_HEADER_BG = "bovini.glass.origHeaderBg";
+    private static final String CLIENT_PROP_ORIG_HEADER_OPAQUE = "bovini.glass.origHeaderOpaque";
+    private static final String NULL_STYLE_SENTINEL = "__BOVINI_NULL_STYLE__";
+
     private static final AtomicBoolean GLOBAL_HOOK_INITIALIZED = new AtomicBoolean(false);
     private static final Set<Component> REGISTERED_COMPONENTS = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -168,6 +182,9 @@ public final class DialogWallpaperSupport {
         if (comp instanceof JPopupMenu menu) {
             Component invoker = menu.getInvoker();
             if (invoker != null && invoker.getClass().getName().contains("DropdownSelectButton")) {
+                return PopupCategory.FLOATING_POPOVER;
+            }
+            if (containsChildOfType(menu, JTextField.class) || containsChildOfType(menu, JList.class)) {
                 return PopupCategory.FLOATING_POPOVER;
             }
             return PopupCategory.CONTEXT_MENU;
@@ -210,24 +227,33 @@ public final class DialogWallpaperSupport {
         if (GLOBAL_HOOK_INITIALIZED.compareAndSet(false, true)) {
             try {
                 Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
-                    if (event instanceof WindowEvent we) {
+                    if (event instanceof HierarchyEvent he) {
+                        if ((he.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0
+                                && he.getComponent() instanceof JDialog dialog
+                                && dialog.isDisplayable()) {
+                            install(dialog);
+                        }
+                    } else if (event instanceof WindowEvent we) {
                         if (we.getID() == WindowEvent.WINDOW_OPENED && we.getWindow() instanceof JDialog dialog) {
                             install(dialog);
                         }
                     }
-                }, AWTEvent.WINDOW_EVENT_MASK);
+                }, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.HIERARCHY_EVENT_MASK);
             } catch (Exception ignored) {
             }
         }
     }
 
     /**
-     * 为指定 JDialog 挂载「弹框背景壁纸 ({@link AreaType#DIALOG})」渲染画布与动态热更新监听。
+     * 为指定 JDialog 挂载「弹框背景壁纸 ({@link AreaType#DIALOG})」渲染画布、沉浸式无黑边标题栏与方案 A 微透水晶玻璃样式。
      */
     public static void install(JDialog dialog) {
         if (dialog == null) return;
         JRootPane rootPane = dialog.getRootPane();
         if (rootPane == null) return;
+
+        // 1. 统一启用 macOS 沉浸式全窗口内容与红绿灯对齐，彻底消除原生深黑标题栏色带
+        MacWindowUtils.applyDialogTrafficLights(dialog, DialogTitleBarPanel.DEFAULT_HEIGHT);
 
         if (!(dialog.getContentPane() instanceof DialogWallpaperContentPane)) {
             Container oldContent = dialog.getContentPane();
@@ -283,8 +309,36 @@ public final class DialogWallpaperSupport {
             dialog.setContentPane(wpPane);
         }
 
-        // 根据当前是否配置了弹框壁纸，同步内部纯布局容器的透明度
-        syncContainerOpacityForWallpaper(dialog.getContentPane());
+        // 2. 若弹窗尚未挂载 DialogTitleBarPanel（如 JOptionPane 输入/确认弹窗），自动注入沉浸式透明标题栏
+        Container contentPane = dialog.getContentPane();
+        if (!dialog.isUndecorated()
+                && !containsChildOfType(contentPane, DialogTitleBarPanel.class)
+                && contentPane.getLayout() instanceof BorderLayout bl) {
+            DialogTitleBarPanel titleBar = new DialogTitleBarPanel(dialog, dialog.getTitle());
+            dialog.addPropertyChangeListener("title", evt -> titleBar.setTitleText(dialog.getTitle()));
+            Component existingNorth = bl.getLayoutComponent(BorderLayout.NORTH);
+            if (existingNorth == null) {
+                contentPane.add(titleBar, BorderLayout.NORTH);
+            } else {
+                contentPane.remove(existingNorth);
+                JPanel northStack = new JPanel(new BorderLayout());
+                northStack.setOpaque(false);
+                northStack.add(titleBar, BorderLayout.NORTH);
+                northStack.add(existingNorth, BorderLayout.CENTER);
+                contentPane.add(northStack, BorderLayout.NORTH);
+            }
+            if (!Boolean.TRUE.equals(rootPane.getClientProperty(CLIENT_PROP_AUTO_TITLEBAR))) {
+                rootPane.putClientProperty(CLIENT_PROP_AUTO_TITLEBAR, Boolean.TRUE);
+                if (containsChildOfType(contentPane, JOptionPane.class)) {
+                    dialog.pack();
+                } else if (dialog.getHeight() > 0) {
+                    dialog.setSize(dialog.getWidth(), dialog.getHeight() + DialogTitleBarPanel.DEFAULT_HEIGHT);
+                }
+            }
+        }
+
+        // 3. 根据当前是否配置了弹框壁纸，同步内部布局面板与控件的「方案 A：微透水晶玻璃风」质感
+        syncContainerOpacityForWallpaper(contentPane);
 
         // 关键修复：若在 WINDOW_OPENED 等已 pack/显示阶段动态替换了 contentPane，必须立即触发 validate 布局重算，
         // 避免新创建的 DialogWallpaperContentPane 尺寸停留在 0x0 导致 JFileChooser 文件列表空白或无法响应鼠标点击
@@ -314,43 +368,279 @@ public final class DialogWallpaperSupport {
     }
 
     /**
-     * 将对话框内部的纯结构性布局面板设为非不透明 (opaque = false)，使底层 DialogWallpaperContentPane 壁纸自然透出。
+     * 将对话框内部的纯结构性布局面板设为非不透明，并同步「方案 A：微透水晶玻璃风」控件样式。
      */
     public static void syncContainerOpacityForWallpaper(Container root) {
+        syncAreaGlassStyle(root, AreaType.DIALOG);
+    }
+
+    /**
+     * 根据指定区域 ({@link AreaType}) 是否开启背景壁纸，递归将容器内的输入框、下拉框、按钮、滚动容器与列表/表格
+     * 动态切换为「方案 A：微透水晶玻璃风 (Translucent Crystal Glass)」或恢复原始实心样式。
+     */
+    public static void syncAreaGlassStyle(Container root, AreaType areaType) {
+        if (root == null) return;
+        AreaType effectiveArea = areaType != null ? areaType : AreaType.DIALOG;
+        boolean hasWallpaper = AreaWallpaperRenderer.forArea(effectiveArea).hasWallpaper();
+        syncAreaGlassStyleRecursive(root, hasWallpaper);
+    }
+
+    private static void syncAreaGlassStyleRecursive(Container root, boolean hasWallpaper) {
         if (root == null) return;
         for (Component child : root.getComponents()) {
-            // 保护 JFileChooser 内部核心文件列表面板 (sun.swing.FilePane)，避免破坏文件视图与滚动区域绘制
-            if (child.getClass().getName().startsWith("sun.swing.FilePane")) {
-                continue;
-            }
             if (child instanceof JFileChooser fileChooser) {
                 fileChooser.setOpaque(false);
-            } else if (child instanceof JPanel panel) {
-                // 仅将未重写 paintComponent 的纯布局 JPanel 设为透明，保留自定义底色胶囊与预览卡片
-                Color bg = panel.getBackground();
-                boolean isDefaultOrCardBg = bg == null
-                        || bg instanceof javax.swing.plaf.UIResource
-                        || bg.equals(ThemeUtils.getCardBackgroundColor());
-                if (panel.getClass() == JPanel.class && isDefaultOrCardBg) {
-                    panel.setOpaque(false);
-                }
             } else if (child instanceof JOptionPane optionPane) {
                 optionPane.setOpaque(false);
-            } else if (child instanceof JScrollPane scrollPane) {
+            } else if (child instanceof JPanel panel && !(panel instanceof DialogWallpaperContentPane)) {
+                String className = panel.getClass().getName();
+                if (className.startsWith("sun.swing.FilePane")) {
+                    panel.setOpaque(false);
+                } else {
+                    Color bg = panel.getBackground();
+                    boolean isDefaultOrCardBg = bg == null
+                            || bg instanceof javax.swing.plaf.UIResource
+                            || bg.equals(ThemeUtils.getCardBackgroundColor())
+                            || bg.equals(ThemeUtils.getMainBackgroundColor());
+                    if (panel.getClass() == JPanel.class && isDefaultOrCardBg) {
+                        panel.setOpaque(false);
+                    }
+                }
+            }
+
+            // 1. 通用下拉按钮 DropdownSelectButton
+            if (child instanceof DropdownSelectButton<?> dropdown) {
+                dropdown.applyGlassStyle(hasWallpaper);
+            }
+            // 2. 文本输入框 / 密码框 / 格式化输入框
+            else if (child instanceof JTextField textField) {
+                applyTextFieldGlassStyle(textField, hasWallpaper);
+            }
+            // 3. 原生 JComboBox（如 JFileChooser 目录与文件类型下拉框）
+            else if (child instanceof JComboBox<?> comboBox) {
+                applyComboBoxGlassStyle(comboBox, hasWallpaper);
+            }
+            // 4. 操作按钮 JButton（区分主按钮、危险按钮、次级按钮与工具栏无边框按钮）
+            else if (child instanceof JButton button) {
+                applyButtonGlassStyle(button, hasWallpaper);
+            }
+            // 5. 滚动容器 JScrollPane
+            else if (child instanceof JScrollPane scrollPane) {
                 if (scrollPane.getViewport() != null) {
                     Component view = scrollPane.getViewport().getView();
-                    if (view instanceof JPanel || view instanceof JTree || view instanceof JTextArea) {
+                    if (hasWallpaper
+                            || view instanceof JPanel
+                            || view instanceof JTree
+                            || view instanceof JTextArea
+                            || view instanceof JTable
+                            || view instanceof JList<?>
+                            || view instanceof JEditorPane) {
                         scrollPane.setOpaque(false);
                         scrollPane.getViewport().setOpaque(false);
                     }
                 }
             }
+            // 6. 表格 JTable 与表头 JTableHeader
+            else if (child instanceof JTable table) {
+                applyTableGlassStyle(table, hasWallpaper);
+            }
+            // 7. 列表 JList（如历史命令浮窗列表、JFileChooser 文件列表）
+            else if (child instanceof JList<?> list) {
+                applyListGlassStyle(list, hasWallpaper);
+            }
+
             if (child instanceof Container subContainer
                     && !(child instanceof JComboBox<?>)
                     && !(child instanceof JTable)
                     && !(child instanceof JList<?>)) {
-                syncContainerOpacityForWallpaper(subContainer);
+                syncAreaGlassStyleRecursive(subContainer, hasWallpaper);
             }
+        }
+    }
+
+    private static void saveOriginalComponentState(JComponent comp) {
+        if (!Boolean.TRUE.equals(comp.getClientProperty(CLIENT_PROP_GLASS_MANAGED))) {
+            comp.putClientProperty(CLIENT_PROP_GLASS_MANAGED, Boolean.TRUE);
+            Object style = comp.getClientProperty(FlatClientProperties.STYLE);
+            comp.putClientProperty(CLIENT_PROP_ORIG_STYLE, style != null ? style.toString() : NULL_STYLE_SENTINEL);
+            comp.putClientProperty(CLIENT_PROP_ORIG_BG, comp.getBackground());
+            comp.putClientProperty(CLIENT_PROP_ORIG_OPAQUE, comp.isOpaque());
+        }
+    }
+
+    private static String getSavedOriginalStyle(JComponent comp) {
+        Object saved = comp.getClientProperty(CLIENT_PROP_ORIG_STYLE);
+        if (saved == null || NULL_STYLE_SENTINEL.equals(saved)) {
+            return null;
+        }
+        return saved.toString();
+    }
+
+    private static String mergeStyle(String origStyle, String glassStyle) {
+        if (origStyle == null || origStyle.isBlank()) {
+            return glassStyle;
+        }
+        String trimmed = origStyle.trim();
+        if (!trimmed.endsWith(";")) {
+            trimmed = trimmed + ";";
+        }
+        return trimmed + " " + glassStyle;
+    }
+
+    private static void applyTextFieldGlassStyle(JTextField textField, boolean hasWallpaper) {
+        saveOriginalComponentState(textField);
+        String origStyle = getSavedOriginalStyle(textField);
+        if (hasWallpaper) {
+            textField.setOpaque(false);
+            textField.setBackground(new ColorUIResource(ThemeUtils.getGlassInputBackground()));
+            textField.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassInputStyle()));
+        } else {
+            Boolean origOpaque = (Boolean) textField.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
+            Color origBg = (Color) textField.getClientProperty(CLIENT_PROP_ORIG_BG);
+            textField.setOpaque(origOpaque != null ? origOpaque : true);
+            if (origBg != null) {
+                textField.setBackground(origBg);
+            }
+            textField.putClientProperty(FlatClientProperties.STYLE, origStyle);
+        }
+    }
+
+    private static void applyComboBoxGlassStyle(JComboBox<?> comboBox, boolean hasWallpaper) {
+        saveOriginalComponentState(comboBox);
+        String origStyle = getSavedOriginalStyle(comboBox);
+        if (hasWallpaper) {
+            comboBox.setOpaque(false);
+            comboBox.setBackground(new ColorUIResource(ThemeUtils.getGlassInputBackground()));
+            comboBox.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassComboBoxStyle()));
+        } else {
+            Boolean origOpaque = (Boolean) comboBox.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
+            Color origBg = (Color) comboBox.getClientProperty(CLIENT_PROP_ORIG_BG);
+            comboBox.setOpaque(origOpaque != null ? origOpaque : true);
+            if (origBg != null) {
+                comboBox.setBackground(origBg);
+            }
+            comboBox.putClientProperty(FlatClientProperties.STYLE, origStyle);
+        }
+    }
+
+    private static void applyButtonGlassStyle(JButton button, boolean hasWallpaper) {
+        saveOriginalComponentState(button);
+        String origStyle = getSavedOriginalStyle(button);
+        Object btnType = button.getClientProperty("JButton.buttonType");
+
+        // 若按钮标记了 JButton.buttonType = "default"，确保挂载为当前 RootPane 的 DefaultButton（呈现主操作宝石蓝质感）
+        if ("default".equals(btnType)) {
+            JRootPane rp = SwingUtilities.getRootPane(button);
+            if (rp != null && rp.getDefaultButton() == null) {
+                rp.setDefaultButton(button);
+            }
+        }
+
+        // 跳过纯图标工具栏按钮、无边框链接按钮（如「测试连接」「恢复默认设置」）
+        if ("toolbar".equals(btnType)
+                || "borderless".equals(btnType)
+                || !button.isContentAreaFilled()
+                || (button.getBorder() == null && origStyle == null)) {
+            return;
+        }
+        if (origStyle != null && (origStyle.contains("buttonType: toolbar") || origStyle.contains("buttonType: borderless"))) {
+            return;
+        }
+
+        boolean isDanger = origStyle != null && (origStyle.contains("#D9383A") || origStyle.contains("#FF453A"));
+        boolean isPrimary = "default".equals(btnType) || button.isDefaultButton();
+
+        if (hasWallpaper) {
+            button.setOpaque(false);
+            if (isDanger) {
+                String dangerGlass = "background: #DC2626CC; hoverBackground: #EF4444DC; pressedBackground: #B91C1CE6; foreground: #FFFFFF; borderColor: #F8717166; arc: 6;";
+                button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, dangerGlass));
+            } else if (isPrimary) {
+                button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassPrimaryButtonStyle()));
+            } else {
+                button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassSecondaryButtonStyle()));
+            }
+        } else {
+            Boolean origOpaque = (Boolean) button.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
+            button.setOpaque(origOpaque != null ? origOpaque : true);
+            button.putClientProperty(FlatClientProperties.STYLE, origStyle);
+        }
+    }
+
+    private static void applyTableGlassStyle(JTable table, boolean hasWallpaper) {
+        saveOriginalComponentState(table);
+        JTableHeader header = table.getTableHeader();
+        if (header != null && header.getClientProperty(CLIENT_PROP_ORIG_HEADER_BG) == null) {
+            header.putClientProperty(CLIENT_PROP_ORIG_HEADER_BG, header.getBackground());
+            header.putClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE, header.isOpaque());
+        }
+        if (hasWallpaper) {
+            table.setOpaque(false);
+            table.setBackground(new Color(0, 0, 0, 0));
+            if (header != null) {
+                header.setOpaque(false);
+                header.setBackground(ThemeUtils.getGlassCardHeaderBackground());
+            }
+        } else {
+            Boolean origOpaque = (Boolean) table.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
+            Color origBg = (Color) table.getClientProperty(CLIENT_PROP_ORIG_BG);
+            table.setOpaque(origOpaque != null ? origOpaque : true);
+            if (origBg != null) {
+                table.setBackground(origBg);
+            }
+            if (header != null) {
+                Boolean origHeaderOpaque = (Boolean) header.getClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE);
+                Color origHeaderBg = (Color) header.getClientProperty(CLIENT_PROP_ORIG_HEADER_BG);
+                header.setOpaque(origHeaderOpaque != null ? origHeaderOpaque : true);
+                if (origHeaderBg != null) {
+                    header.setBackground(origHeaderBg);
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void applyListGlassStyle(JList list, boolean hasWallpaper) {
+        saveOriginalComponentState(list);
+        ListCellRenderer currentRenderer = list.getCellRenderer();
+        if (!(currentRenderer instanceof GlassListCellRendererWrapper) && currentRenderer != null) {
+            list.setCellRenderer(new GlassListCellRendererWrapper(currentRenderer));
+        }
+        if (list.getCellRenderer() instanceof GlassListCellRendererWrapper wrapper) {
+            wrapper.setGlassActive(hasWallpaper);
+        }
+        if (hasWallpaper) {
+            list.setOpaque(false);
+            list.setBackground(new Color(0, 0, 0, 0));
+        } else {
+            Boolean origOpaque = (Boolean) list.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
+            Color origBg = (Color) list.getClientProperty(CLIENT_PROP_ORIG_BG);
+            list.setOpaque(origOpaque != null ? origOpaque : true);
+            if (origBg != null) {
+                list.setBackground(origBg);
+            }
+        }
+    }
+
+    private static final class GlassListCellRendererWrapper<E> implements ListCellRenderer<E> {
+        private final ListCellRenderer<E> delegate;
+        private boolean glassActive;
+
+        private GlassListCellRendererWrapper(ListCellRenderer<E> delegate) {
+            this.delegate = delegate;
+        }
+
+        private void setGlassActive(boolean glassActive) {
+            this.glassActive = glassActive;
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends E> list, E value, int index, boolean isSelected, boolean cellHasFocus) {
+            Component c = delegate.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+            if (glassActive && !isSelected && c instanceof JComponent jc) {
+                jc.setOpaque(false);
+            }
+            return c;
         }
     }
 
@@ -372,8 +662,10 @@ public final class DialogWallpaperSupport {
             renderer.paintWallpaper(g2, w, h, arc, isDark);
         }
 
-        // 3. 外层 1px 圆角精细边框
-        Color borderClr = isDark ? new Color(0x3C, 0x3F, 0x41) : new Color(0xD0, 0xD2, 0xD5);
+        // 3. 外层 1px 圆角精细边框（壁纸开启时升级为冰晶微亮描边）
+        Color borderClr = renderer.hasWallpaper()
+                ? ThemeUtils.getGlassBorderColor()
+                : (isDark ? new Color(0x3C, 0x3F, 0x41) : new Color(0xD0, 0xD2, 0xD5));
         g2.setColor(borderClr);
         g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
     }
@@ -399,40 +691,62 @@ public final class DialogWallpaperSupport {
 
     /**
      * 全局 JPopupMenu 壁纸渲染 UI 实现（继承自 FlatPopupMenuUI）。
-     * 使全应用所有右键菜单、顶栏主菜单、上传菜单及下拉选择浮窗零侵入支持独立的「操作菜单背景壁纸 ({@link AreaType#POPUP_MENU})」。
+     * 使全应用所有右键菜单、顶栏主菜单、上传菜单及复合悬浮浮窗（如历史命令搜索浮窗）零侵入支持壁纸与方案 A 微透水晶玻璃控件。
      */
     public static class WallpaperPopupMenuUI extends FlatPopupMenuUI {
-        private Runnable wallpaperListener;
+        private Runnable popupWallpaperListener;
+        private Runnable popoverWallpaperListener;
 
         public static ComponentUI createUI(JComponent c) {
             return new WallpaperPopupMenuUI();
         }
 
+        private AreaType resolveTargetArea(JComponent c) {
+            if (classifyComponent(c) == PopupCategory.FLOATING_POPOVER
+                    && AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER).hasWallpaper()) {
+                return AreaType.FLOATING_POPOVER;
+            }
+            return AreaType.POPUP_MENU;
+        }
+
         @Override
         public void installUI(JComponent c) {
             super.installUI(c);
-            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU);
-            wallpaperListener = () -> {
+            popupWallpaperListener = () -> {
                 if (c.isShowing()) {
+                    syncAreaGlassStyle(c, resolveTargetArea(c));
                     c.repaint();
                 }
             };
-            renderer.addChangeListener(wallpaperListener);
+            popoverWallpaperListener = () -> {
+                if (c.isShowing()) {
+                    syncAreaGlassStyle(c, resolveTargetArea(c));
+                    c.repaint();
+                }
+            };
+            AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU).addChangeListener(popupWallpaperListener);
+            AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER).addChangeListener(popoverWallpaperListener);
         }
 
         @Override
         public void uninstallUI(JComponent c) {
-            if (wallpaperListener != null) {
-                AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU).removeChangeListener(wallpaperListener);
-                wallpaperListener = null;
+            if (popupWallpaperListener != null) {
+                AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU).removeChangeListener(popupWallpaperListener);
+                popupWallpaperListener = null;
+            }
+            if (popoverWallpaperListener != null) {
+                AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER).removeChangeListener(popoverWallpaperListener);
+                popoverWallpaperListener = null;
             }
             super.uninstallUI(c);
         }
 
         @Override
         public void paint(Graphics g, JComponent c) {
+            AreaType targetArea = resolveTargetArea(c);
+            syncAreaGlassStyle(c, targetArea);
             super.paint(g, c);
-            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU);
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(targetArea);
             if (renderer.hasWallpaper() && c.getWidth() > 0 && c.getHeight() > 0) {
                 int w = c.getWidth();
                 int h = c.getHeight();
@@ -446,8 +760,7 @@ public final class DialogWallpaperSupport {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color borderClr = ThemeUtils.getHeaderSeparatorColor();
-                    g2.setColor(borderClr);
+                    g2.setColor(ThemeUtils.getGlassBorderColor());
                     g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
                 } finally {
                     g2.dispose();

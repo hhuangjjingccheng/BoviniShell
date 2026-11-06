@@ -21,9 +21,11 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.event.CommandExecutedEvent;
 import com.jgl.bovinishell.pipeline.CommandExecutionContext;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -172,15 +174,20 @@ public class TerminalAreaController {
         };
         this.terminalTabbedPane.setOpaque(false);
 
-        // 搜索覆盖层面板（圆角与边框设计）
+        // 搜索覆盖层面板（圆角与边框设计，终端壁纸激活时自动切换为方案A微透水晶玻璃风）
         this.searchOverlay = new JPanel(new BorderLayout(8, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color bg = ThemeUtils.getCardBackgroundColor();
-                    Color border = ThemeUtils.isDark() ? new Color(0x4E, 0x51, 0x57) : new Color(0xD0, 0xD4, 0xDC);
+                    boolean hasWallpaper = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+                    Color bg = hasWallpaper
+                            ? (ThemeUtils.isDark() ? new Color(16, 18, 24, 185) : new Color(255, 255, 255, 210))
+                            : ThemeUtils.getCardBackgroundColor();
+                    Color border = hasWallpaper
+                            ? ThemeUtils.getGlassBorderColor()
+                            : (ThemeUtils.isDark() ? new Color(0x4E, 0x51, 0x57) : new Color(0xD0, 0xD4, 0xDC));
                     g2.setColor(bg);
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                     g2.setColor(border);
@@ -1052,6 +1059,8 @@ public class TerminalAreaController {
                     this.clearAfterSend = event.getConfig().isClearAfterSend();
                 }
                 TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+                DialogWallpaperSupport.syncAreaGlassStyle(terminalBottomBar, AreaType.TERMINAL);
+                DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.TERMINAL);
                 terminalAreaView.repaint();
                 terminalTabbedPane.repaint();
                 terminalBottomBar.repaint();
@@ -1067,6 +1076,8 @@ public class TerminalAreaController {
             });
         });
         TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+            DialogWallpaperSupport.syncAreaGlassStyle(terminalBottomBar, AreaType.TERMINAL);
+            DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.TERMINAL);
             terminalAreaView.repaint();
             terminalTabbedPane.repaint();
             terminalBottomBar.repaint();
@@ -1080,6 +1091,8 @@ public class TerminalAreaController {
                 welcomeView.repaint();
             }
         });
+        DialogWallpaperSupport.syncAreaGlassStyle(terminalBottomBar, AreaType.TERMINAL);
+        DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.TERMINAL);
     }
 
     private void onFolderSwitched(FolderSwitchedEvent event) {
@@ -2060,9 +2073,11 @@ public class TerminalAreaController {
             label.setText(cmd);
             label.setToolTipText(cmd);
             if (isSelected) {
-                label.setBackground(ThemeUtils.isDark() ? new Color(0x25, 0x32, 0x4D) : new Color(0xD4, 0xE2, 0xFF));
+                label.setOpaque(true);
+                label.setBackground(ThemeUtils.isDark() ? new Color(0x25, 0x32, 0x4D, 210) : new Color(0xD4, 0xE2, 0xFF, 220));
                 label.setForeground(ThemeUtils.isDark() ? Color.WHITE : Color.BLACK);
             } else {
+                label.setOpaque(false);
                 label.setBackground(list.getBackground());
                 label.setForeground(list.getForeground());
             }

@@ -3,6 +3,8 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
@@ -209,7 +211,8 @@ public class FilePermissionDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(ThemeUtils.getCardBackgroundColor());
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    g2.setColor(hasWp ? ThemeUtils.getGlassCardBackground() : ThemeUtils.getCardBackgroundColor());
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), CARD_CORNER_RADIUS, CARD_CORNER_RADIUS);
                 } finally {
                     g2.dispose();
@@ -218,7 +221,7 @@ public class FilePermissionDialog extends JDialog {
             }
         };
         card.setOpaque(false);
-        Color borderColor = ThemeUtils.isDark() ? new Color(0x3C, 0x3F, 0x41) : new Color(0xD1, 0xD5, 0xDB);
+        Color borderColor = ThemeUtils.getGlassBorderColor();
         card.setBorder(BorderFactory.createLineBorder(borderColor, 1, true));
 
         // 顶部标题栏
@@ -228,7 +231,10 @@ public class FilePermissionDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color headerBg = ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    Color headerBg = hasWp
+                            ? ThemeUtils.getGlassCardHeaderBackground()
+                            : (ThemeUtils.isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0));
                     g2.setColor(headerBg);
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), CARD_CORNER_RADIUS, CARD_CORNER_RADIUS);
                     // 填平下方直角
@@ -278,7 +284,8 @@ public class FilePermissionDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(ThemeUtils.getCardBackgroundColor());
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    g2.setColor(hasWp ? ThemeUtils.getGlassCardBackground() : ThemeUtils.getCardBackgroundColor());
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), CARD_CORNER_RADIUS, CARD_CORNER_RADIUS);
                 } finally {
                     g2.dispose();
@@ -287,7 +294,7 @@ public class FilePermissionDialog extends JDialog {
             }
         };
         card.setOpaque(false);
-        Color borderColor = ThemeUtils.isDark() ? new Color(0x3C, 0x3F, 0x41) : new Color(0xD1, 0xD5, 0xDB);
+        Color borderColor = ThemeUtils.getGlassBorderColor();
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(borderColor, 1, true),
                 new EmptyBorder(8, 12, 10, 12)

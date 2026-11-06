@@ -14,6 +14,7 @@ import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -97,7 +98,11 @@ public class KeyManagerPanel extends RoundedCardPanel {
         if (!Beans.isDesignTime()) {
             initEvents();
             loadKeys();
-            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(this::repaint);
+            DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SYSTEM_INFO);
+            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(() -> {
+                DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SYSTEM_INFO);
+                repaint();
+            });
         }
     }
 

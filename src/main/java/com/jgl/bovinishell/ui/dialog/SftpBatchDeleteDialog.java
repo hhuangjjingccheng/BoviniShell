@@ -180,13 +180,25 @@ public class SftpBatchDeleteDialog extends JDialog {
             }
         });
 
-        JScrollPane scrollPane = new JScrollPane(previewList);
-        scrollPane.setOpaque(true);
-        Color inputBg = ThemeUtils.getInputFieldBackground();
-        scrollPane.setBackground(inputBg);
-        scrollPane.getViewport().setBackground(inputBg);
+        JScrollPane scrollPane = new JScrollPane(previewList) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    g2.setColor(hasWp ? ThemeUtils.getGlassCardBackground() : ThemeUtils.getInputFieldBackground());
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
         scrollPane.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1),
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
                 new EmptyBorder(4, 4, 4, 4)
         ));
 
@@ -237,14 +249,25 @@ public class SftpBatchDeleteDialog extends JDialog {
     }
 
     private JPanel createBadge(String text, Icon icon) {
-        JPanel badge = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        badge.setOpaque(true);
-        badge.setBackground(ThemeUtils.getInputFieldBackground());
-        badge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1),
-                new EmptyBorder(3, 8, 3, 8)
-        ));
-        badge.putClientProperty(FlatClientProperties.STYLE, "arc: 12;");
+        JPanel badge = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    g2.setColor(hasWp ? ThemeUtils.getGlassInputBackground() : ThemeUtils.getInputFieldBackground());
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                    g2.setColor(ThemeUtils.getGlassBorderColor());
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        badge.setOpaque(false);
+        badge.setBorder(new EmptyBorder(3, 8, 3, 8));
 
         if (icon != null) {
             JLabel iconLabel = new JLabel(icon);

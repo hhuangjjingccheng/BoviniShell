@@ -160,12 +160,25 @@ public class FolderTransferDetailDialog extends JDialog {
             }
         });
 
-        // 自定义单元格渲染器
+        // 自定义单元格渲染器（壁纸开启时未选中行保持透明，透出底层壁纸）
+        DefaultTableCellRenderer defaultColRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setBorder(new EmptyBorder(0, 8, 0, 8));
+                setOpaque(isSelected);
+                return this;
+            }
+        };
+        contentTable.getColumnModel().getColumn(1).setCellRenderer(defaultColRenderer);
+        contentTable.getColumnModel().getColumn(2).setCellRenderer(defaultColRenderer);
+
         contentTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 setBorder(new EmptyBorder(0, 8, 0, 8));
+                setOpaque(isSelected);
                 int modelRow = table.convertRowIndexToModel(row);
                 String type = (String) tableModel.getValueAt(modelRow, 2);
                 if ("目录".equals(type)) {
@@ -177,9 +190,16 @@ public class FolderTransferDetailDialog extends JDialog {
             }
         });
 
-        DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
-        rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
-        rightRenderer.setBorder(new EmptyBorder(0, 4, 0, 8));
+        DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setHorizontalAlignment(SwingConstants.RIGHT);
+                setBorder(new EmptyBorder(0, 4, 0, 8));
+                setOpaque(isSelected);
+                return this;
+            }
+        };
         contentTable.getColumnModel().getColumn(3).setCellRenderer(rightRenderer);
 
         contentTable.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
@@ -187,6 +207,7 @@ public class FolderTransferDetailDialog extends JDialog {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 setBorder(new EmptyBorder(0, 6, 0, 8));
+                setOpaque(isSelected);
                 String text = value != null ? value.toString() : "";
                 if (text.contains("已完成")) {
                     setForeground(ThemeUtils.getSuccessColor());

@@ -120,6 +120,86 @@ public class ThemeUtils {
         return isDark() ? new Color(0x25, 0x27, 0x2A) : new Color(0xF2, 0xF3, 0xF5);
     }
 
+    // ==================== 方案 A：微透水晶玻璃风 (Translucent Crystal Glass) 令牌体系 ====================
+
+    /**
+     * 获取壁纸开启时的微透水晶玻璃输入框/下拉框底色（深色 38% 透黑 #10121860，浅色 59% 透白 #FFFFFF96）。
+     */
+    public static Color getGlassInputBackground() {
+        return isDark() ? new Color(0x10, 0x12, 0x18, 96) : new Color(0xFF, 0xFF, 0xFF, 150);
+    }
+
+    /**
+     * 获取壁纸开启时的微透水晶玻璃聚焦态底色（深色 55% 透黑 #1012188C，浅色 78% 透白 #FFFFFFC8）。
+     */
+    public static Color getGlassInputFocusedBackground() {
+        return isDark() ? new Color(0x10, 0x12, 0x18, 140) : new Color(0xFF, 0xFF, 0xFF, 200);
+    }
+
+    /**
+     * 获取壁纸开启时的内嵌卡片/表格/代码容器微透玻璃底色（深色 35% 透黑 #10121859，浅色 55% 透白 #FFFFFF8C）。
+     */
+    public static Color getGlassCardBackground() {
+        return isDark() ? new Color(0x10, 0x12, 0x18, 89) : new Color(0xFF, 0xFF, 0xFF, 140);
+    }
+
+    /**
+     * 获取壁纸开启时的内嵌卡片顶栏/表头微透玻璃底色（深色 48% 透黑 #1012187A，浅色 68% 透白 #FFFFFFAD）。
+     */
+    public static Color getGlassCardHeaderBackground() {
+        return isDark() ? new Color(0x10, 0x12, 0x18, 122) : new Color(0xFF, 0xFF, 0xFF, 173);
+    }
+
+    /**
+     * 获取壁纸开启时的 1px 冰晶微亮描边色（深色 16% 透白 #FFFFFF2A，浅色 15% 透黑 #00000026）。
+     */
+    public static Color getGlassBorderColor() {
+        return isDark() ? new Color(255, 255, 255, 42) : new Color(0, 0, 0, 38);
+    }
+
+    /**
+     * 获取方案 A 微透水晶玻璃文本输入框 (JTextField / JPasswordField) 的 FlatLaf 样式声明。
+     */
+    public static String getGlassInputStyle() {
+        return isDark()
+                ? "background: #10121860; focusedBackground: #1012188C; borderColor: #FFFFFF2A; focusedBorderColor: #3574F0; arc: 6;"
+                : "background: #FFFFFF96; focusedBackground: #FFFFFFC8; borderColor: #00000026; focusedBorderColor: #3574F0; arc: 6;";
+    }
+
+    /**
+     * 获取方案 A 微透水晶玻璃下拉组合框 (JComboBox) 的 FlatLaf 样式声明。
+     */
+    public static String getGlassComboBoxStyle() {
+        return isDark()
+                ? "background: #10121860; focusedBackground: #1012188C; buttonBackground: #00000000; borderColor: #FFFFFF2A; focusedBorderColor: #3574F0; arc: 6;"
+                : "background: #FFFFFF96; focusedBackground: #FFFFFFC8; buttonBackground: #00000000; borderColor: #00000026; focusedBorderColor: #3574F0; arc: 6;";
+    }
+
+    /**
+     * 获取方案 A 微透水晶玻璃通用下拉按钮 (DropdownSelectButton) 的 FlatLaf 样式声明。
+     */
+    public static String getGlassDropdownStyle() {
+        return isDark()
+                ? "background: #10121860; hoverBackground: #181C2678; pressedBackground: #1E243090; borderColor: #FFFFFF2A; hoverBorderColor: #5C98FFB8; focusedBorderColor: #3574F0; borderWidth: 1; arc: 6; margin: 2,8,2,8;"
+                : "background: #FFFFFF96; hoverBackground: #FFFFFFB8; pressedBackground: #FFFFFFD8; borderColor: #00000026; hoverBorderColor: #3574F0B8; focusedBorderColor: #3574F0; borderWidth: 1; arc: 6; margin: 2,8,2,8;";
+    }
+
+    /**
+     * 获取方案 A 微透水晶玻璃次级操作按钮 (取消、应用、浏览、清除壁纸等) 的 FlatLaf 样式声明。
+     */
+    public static String getGlassSecondaryButtonStyle() {
+        return isDark()
+                ? "background: #FFFFFF1A; hoverBackground: #FFFFFF2E; pressedBackground: #FFFFFF40; borderColor: #FFFFFF2E; hoverBorderColor: #FFFFFF4D; focusedBorderColor: #5C98FFB8; arc: 6;"
+                : "background: #FFFFFFA8; hoverBackground: #FFFFFFCC; pressedBackground: #FFFFFFE6; borderColor: #00000026; hoverBorderColor: #00000040; focusedBorderColor: #3574F0; arc: 6;";
+    }
+
+    /**
+     * 获取方案 A 半透宝石蓝主操作按钮 (确定、连接 & 保存、打开等) 的 FlatLaf 样式声明。
+     */
+    public static String getGlassPrimaryButtonStyle() {
+        return "background: #2563EBCC; hoverBackground: #3B82F6DC; pressedBackground: #1D4ED8E6; foreground: #FFFFFF; borderColor: #60A5FA66; hoverBorderColor: #93C5FD99; focusedBorderColor: #93C5FD; arc: 6;";
+    }
+
     /**
      * 计算当前生效的主题 ID。
      */

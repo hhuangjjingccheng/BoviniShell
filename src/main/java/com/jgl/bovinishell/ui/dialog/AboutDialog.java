@@ -120,12 +120,28 @@ public class AboutDialog extends JDialog {
         licenseTextArea.setWrapStyleWord(true);
         licenseTextArea.setMargin(new Insets(10, 12, 10, 12));
 
-        licenseScrollPane = new JScrollPane(licenseTextArea);
+        licenseScrollPane = new JScrollPane(licenseTextArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         licenseScrollPane.setOpaque(false);
         licenseScrollPane.getViewport().setOpaque(false);
         licenseScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         licenseScrollPane.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0x35, 0x74, 0xF0), 1, true),
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
                 new EmptyBorder(2, 2, 2, 2)
         ));
         ScrollBarUtils.applyIdeaScrollBar(licenseScrollPane);

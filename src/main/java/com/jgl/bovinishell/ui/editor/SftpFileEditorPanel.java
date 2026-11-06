@@ -4,11 +4,14 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.ShortcutManager;
+import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -89,10 +92,15 @@ public class SftpFileEditorPanel extends JPanel {
 
         setLayout(new BorderLayout());
         setBackground(ThemeUtils.getCardBackgroundColor());
-        setOpaque(true);
+        setOpaque(false);
 
         initComponents();
         setupShortcuts();
+        DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+        TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+            DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+            repaint();
+        });
         loadFile();
     }
 
@@ -100,7 +108,7 @@ public class SftpFileEditorPanel extends JPanel {
         // 1. 顶栏操作区
         JPanel headerPanel = new JPanel(new BorderLayout(8, 0));
         headerPanel.setBackground(ThemeUtils.getCardBackgroundColor());
-        headerPanel.setOpaque(true);
+        headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
@@ -170,6 +178,7 @@ public class SftpFileEditorPanel extends JPanel {
         textArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         textArea.setTabSize(4);
         textArea.setBackground(ThemeUtils.getCardBackgroundColor());
+        textArea.setOpaque(false);
         textArea.setForeground(UIManager.getColor("Label.foreground"));
         textArea.setCaretColor(UIManager.getColor("Label.foreground"));
         textArea.setBorder(new EmptyBorder(4, 6, 4, 6));
@@ -180,13 +189,18 @@ public class SftpFileEditorPanel extends JPanel {
         scrollPane = new JScrollPane(textArea);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setBackground(ThemeUtils.getCardBackgroundColor());
+        scrollPane.setOpaque(false);
         scrollPane.getViewport().setBackground(ThemeUtils.getCardBackgroundColor());
+        scrollPane.getViewport().setOpaque(false);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
 
         gutter = new LineNumberGutter(textArea);
         scrollPane.setRowHeaderView(gutter);
+        if (scrollPane.getRowHeader() != null) {
+            scrollPane.getRowHeader().setOpaque(false);
+        }
 
         // 搜索工具条
         initSearchBar();
@@ -200,7 +214,7 @@ public class SftpFileEditorPanel extends JPanel {
         // 3. 底栏状态区
         JPanel bottomBar = new JPanel(new BorderLayout(8, 0));
         bottomBar.setBackground(ThemeUtils.getCardBackgroundColor());
-        bottomBar.setOpaque(true);
+        bottomBar.setOpaque(false);
         bottomBar.setPreferredSize(new Dimension(-1, 24));
         bottomBar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
@@ -248,6 +262,7 @@ public class SftpFileEditorPanel extends JPanel {
     private void initSearchBar() {
         searchBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         searchBar.setBackground(ThemeUtils.getCardBackgroundColor());
+        searchBar.setOpaque(false);
         searchBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
         searchBar.setVisible(false);
 

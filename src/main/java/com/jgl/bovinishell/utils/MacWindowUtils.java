@@ -484,6 +484,18 @@ public final class MacWindowUtils {
                 Pointer winPtr = findNSWindowPointer(dialog);
                 if (winPtr != null) {
                     windowTargetYMap.put(winPtr, targetY);
+                    // 确保即使在窗口 Peer 创建后动态挂载（如 JOptionPane），也强制启用 FullSizeContentView 与透明标题栏
+                    Pointer sel_styleMask = getSelector("styleMask");
+                    Pointer sel_setStyleMask = getSelector("setStyleMask:");
+                    long mask = ((Number) objc_msgSend.invoke(long.class, new Object[]{winPtr, sel_styleMask})).longValue();
+                    if ((mask & (1L << 15)) == 0) {
+                        objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_setStyleMask, mask | (1L << 15)});
+                    }
+                    Pointer sel_setTitlebarTransparent = getSelector("setTitlebarAppearsTransparent:");
+                    objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_setTitlebarTransparent, (byte) 1});
+                    Pointer sel_setTitleVisibility = getSelector("setTitleVisibility:");
+                    objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_setTitleVisibility, 1L});
+
                     syncWindowAppearance(winPtr);
                     adjustWindowButtonsDirectly(winPtr);
                 }

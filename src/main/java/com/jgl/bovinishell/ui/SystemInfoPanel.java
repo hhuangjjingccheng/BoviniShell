@@ -14,6 +14,7 @@ import com.jgl.bovinishell.core.monitor.SystemMonitorTask;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.MetricBar;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -86,7 +87,11 @@ public class SystemInfoPanel extends RoundedCardPanel {
         initComponents();
         if (!Beans.isDesignTime()) {
             initEvents();
-            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(this::repaint);
+            DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SYSTEM_INFO);
+            AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(() -> {
+                DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SYSTEM_INFO);
+                repaint();
+            });
         }
     }
 

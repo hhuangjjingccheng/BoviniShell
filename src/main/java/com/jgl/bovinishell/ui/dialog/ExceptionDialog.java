@@ -175,17 +175,31 @@ public class ExceptionDialog extends JDialog {
         stackArea = new JTextArea();
         FallbackTextAreaUI.apply(stackArea);
         stackArea.setEditable(false);
+        stackArea.setOpaque(false);
         stackArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
-        stackArea.setBackground(new Color(0x22, 0x24, 0x27));
         stackArea.setForeground(new Color(0xBE, 0xC5, 0xD1));
         stackArea.setMargin(new Insets(10, 12, 10, 12));
 
-        stackScrollPane = new JScrollPane(stackArea);
+        stackScrollPane = new JScrollPane(stackArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    g2.setColor(hasWp ? ThemeUtils.getGlassCardBackground() : new Color(0x22, 0x24, 0x27));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        stackScrollPane.setOpaque(false);
+        stackScrollPane.getViewport().setOpaque(false);
         stackScrollPane.setPreferredSize(new Dimension(DEFAULT_WIDTH - 60, STACK_SCROLL_HEIGHT));
         ScrollBarUtils.applyIdeaScrollBar(stackScrollPane);
-        Color borderColor = UIManager.getColor("Component.borderColor");
-        if (borderColor == null) borderColor = Color.GRAY;
-        stackScrollPane.setBorder(BorderFactory.createLineBorder(ColorFunctions.mix(borderColor, Color.decode("#404040"), 0.5f), 1, true));
+        stackScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true));
 
         detailsPanel.add(detailsTitleLabel, BorderLayout.NORTH);
         detailsPanel.add(stackScrollPane, BorderLayout.CENTER);

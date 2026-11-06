@@ -423,15 +423,22 @@ public final class ImageHoverPreviewSupport {
                 boolean isEn = I18nUtils.getCurrentLocale() != null
                         && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
 
-                Color cardBg = isDark ? new Color(26, 28, 32, 248) : new Color(252, 253, 255, 248);
-                Color borderColor = isDark ? new Color(68, 74, 86) : new Color(204, 210, 222);
+                boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                Color cardBg = hasWp
+                        ? ThemeUtils.getGlassCardBackground()
+                        : (isDark ? new Color(26, 28, 32, 248) : new Color(252, 253, 255, 248));
+                Color borderColor = hasWp
+                        ? ThemeUtils.getGlassBorderColor()
+                        : (isDark ? new Color(68, 74, 86) : new Color(204, 210, 222));
 
                 g2.setColor(cardBg);
                 g2.fillRoundRect(x, y, w, h, 10, 10);
 
                 // 顶部标题条
                 int headerH = 22;
-                g2.setColor(isDark ? new Color(36, 39, 45) : new Color(238, 242, 248));
+                g2.setColor(hasWp
+                        ? ThemeUtils.getGlassCardHeaderBackground()
+                        : (isDark ? new Color(36, 39, 45) : new Color(238, 242, 248)));
                 g2.fillRoundRect(x + 1, y + 1, w - 2, headerH, 9, 9);
                 g2.fillRect(x + 1, y + 12, w - 2, headerH - 11);
 
@@ -446,8 +453,10 @@ public final class ImageHoverPreviewSupport {
                 int imgBoxW = w - 12;
                 int imgBoxH = h - headerH - footerH - 10;
 
-                // 图片画布背景
-                g2.setColor(isDark ? new Color(18, 19, 22) : new Color(242, 244, 248));
+                // 图片画布背景（壁纸开启时采用微透水晶画布底，消除纯黑块）
+                g2.setColor(hasWp
+                        ? (isDark ? new Color(12, 14, 18, 80) : new Color(255, 255, 255, 110))
+                        : (isDark ? new Color(18, 19, 22) : new Color(242, 244, 248)));
                 g2.fillRoundRect(imgBoxX, imgBoxY, imgBoxW, imgBoxH, 6, 6);
 
                 if (currentMeta != null && currentMeta.getThumbnail() != null) {
