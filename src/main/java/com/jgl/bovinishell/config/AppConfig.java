@@ -67,6 +67,24 @@ public class AppConfig {
     private float sftpBackgroundOpacity = 0.25f;
     private String sftpBackgroundStyle = "COVER";
     /**
+     * 独立对话框区域 (AreaType.DIALOG) 背景壁纸图片绝对路径。
+     */
+    private String dialogBackgroundImagePath = "";
+    private float dialogBackgroundOpacity = 0.25f;
+    private String dialogBackgroundStyle = "COVER";
+    /**
+     * 右键与下拉菜单区域 (AreaType.POPUP_MENU) 背景壁纸图片绝对路径。
+     */
+    private String popupMenuBackgroundImagePath = "";
+    private float popupMenuBackgroundOpacity = 0.25f;
+    private String popupMenuBackgroundStyle = "COVER";
+    /**
+     * 悬浮卡片区域 (AreaType.FLOATING_POPOVER) 背景壁纸图片绝对路径。
+     */
+    private String floatingPopoverBackgroundImagePath = "";
+    private float floatingPopoverBackgroundOpacity = 0.25f;
+    private String floatingPopoverBackgroundStyle = "COVER";
+    /**
      * SSH 连接超时时间（秒）。
      */
     private int sshTimeoutSeconds = 15;
@@ -447,6 +465,78 @@ public class AppConfig {
         this.sftpBackgroundStyle = sftpBackgroundStyle;
     }
 
+    public String getDialogBackgroundImagePath() {
+        return dialogBackgroundImagePath != null ? dialogBackgroundImagePath : "";
+    }
+
+    public void setDialogBackgroundImagePath(String dialogBackgroundImagePath) {
+        this.dialogBackgroundImagePath = dialogBackgroundImagePath;
+    }
+
+    public float getDialogBackgroundOpacity() {
+        return dialogBackgroundOpacity > 0 ? dialogBackgroundOpacity : 0.25f;
+    }
+
+    public void setDialogBackgroundOpacity(float dialogBackgroundOpacity) {
+        this.dialogBackgroundOpacity = dialogBackgroundOpacity;
+    }
+
+    public String getDialogBackgroundStyle() {
+        return dialogBackgroundStyle != null ? dialogBackgroundStyle : "COVER";
+    }
+
+    public void setDialogBackgroundStyle(String dialogBackgroundStyle) {
+        this.dialogBackgroundStyle = dialogBackgroundStyle;
+    }
+
+    public String getPopupMenuBackgroundImagePath() {
+        return popupMenuBackgroundImagePath != null ? popupMenuBackgroundImagePath : "";
+    }
+
+    public void setPopupMenuBackgroundImagePath(String popupMenuBackgroundImagePath) {
+        this.popupMenuBackgroundImagePath = popupMenuBackgroundImagePath;
+    }
+
+    public float getPopupMenuBackgroundOpacity() {
+        return popupMenuBackgroundOpacity > 0 ? popupMenuBackgroundOpacity : 0.25f;
+    }
+
+    public void setPopupMenuBackgroundOpacity(float popupMenuBackgroundOpacity) {
+        this.popupMenuBackgroundOpacity = popupMenuBackgroundOpacity;
+    }
+
+    public String getPopupMenuBackgroundStyle() {
+        return popupMenuBackgroundStyle != null ? popupMenuBackgroundStyle : "COVER";
+    }
+
+    public void setPopupMenuBackgroundStyle(String popupMenuBackgroundStyle) {
+        this.popupMenuBackgroundStyle = popupMenuBackgroundStyle;
+    }
+
+    public String getFloatingPopoverBackgroundImagePath() {
+        return floatingPopoverBackgroundImagePath != null ? floatingPopoverBackgroundImagePath : "";
+    }
+
+    public void setFloatingPopoverBackgroundImagePath(String floatingPopoverBackgroundImagePath) {
+        this.floatingPopoverBackgroundImagePath = floatingPopoverBackgroundImagePath;
+    }
+
+    public float getFloatingPopoverBackgroundOpacity() {
+        return floatingPopoverBackgroundOpacity > 0 ? floatingPopoverBackgroundOpacity : 0.25f;
+    }
+
+    public void setFloatingPopoverBackgroundOpacity(float floatingPopoverBackgroundOpacity) {
+        this.floatingPopoverBackgroundOpacity = floatingPopoverBackgroundOpacity;
+    }
+
+    public String getFloatingPopoverBackgroundStyle() {
+        return floatingPopoverBackgroundStyle != null ? floatingPopoverBackgroundStyle : "COVER";
+    }
+
+    public void setFloatingPopoverBackgroundStyle(String floatingPopoverBackgroundStyle) {
+        this.floatingPopoverBackgroundStyle = floatingPopoverBackgroundStyle;
+    }
+
     public String getAreaBackgroundImagePath(AreaType area) {
         if (area == null) return "";
         return switch (area) {
@@ -454,6 +544,9 @@ public class AppConfig {
             case EXPLORER -> getExplorerBackgroundImagePath();
             case SYSTEM_INFO -> getSystemInfoBackgroundImagePath();
             case SFTP -> getSftpBackgroundImagePath();
+            case DIALOG -> getDialogBackgroundImagePath();
+            case POPUP_MENU -> getPopupMenuBackgroundImagePath();
+            case FLOATING_POPOVER -> getFloatingPopoverBackgroundImagePath();
         };
     }
 
@@ -465,6 +558,9 @@ public class AppConfig {
             case EXPLORER -> setExplorerBackgroundImagePath(val);
             case SYSTEM_INFO -> setSystemInfoBackgroundImagePath(val);
             case SFTP -> setSftpBackgroundImagePath(val);
+            case DIALOG -> setDialogBackgroundImagePath(val);
+            case POPUP_MENU -> setPopupMenuBackgroundImagePath(val);
+            case FLOATING_POPOVER -> setFloatingPopoverBackgroundImagePath(val);
         }
     }
 
@@ -475,6 +571,9 @@ public class AppConfig {
             case EXPLORER -> getExplorerBackgroundOpacity();
             case SYSTEM_INFO -> getSystemInfoBackgroundOpacity();
             case SFTP -> getSftpBackgroundOpacity();
+            case DIALOG -> getDialogBackgroundOpacity();
+            case POPUP_MENU -> getPopupMenuBackgroundOpacity();
+            case FLOATING_POPOVER -> getFloatingPopoverBackgroundOpacity();
         };
     }
 
@@ -486,6 +585,9 @@ public class AppConfig {
             case EXPLORER -> setExplorerBackgroundOpacity(val);
             case SYSTEM_INFO -> setSystemInfoBackgroundOpacity(val);
             case SFTP -> setSftpBackgroundOpacity(val);
+            case DIALOG -> setDialogBackgroundOpacity(val);
+            case POPUP_MENU -> setPopupMenuBackgroundOpacity(val);
+            case FLOATING_POPOVER -> setFloatingPopoverBackgroundOpacity(val);
         }
     }
 
@@ -496,6 +598,9 @@ public class AppConfig {
             case EXPLORER -> getExplorerBackgroundStyle();
             case SYSTEM_INFO -> getSystemInfoBackgroundStyle();
             case SFTP -> getSftpBackgroundStyle();
+            case DIALOG -> getDialogBackgroundStyle();
+            case POPUP_MENU -> getPopupMenuBackgroundStyle();
+            case FLOATING_POPOVER -> getFloatingPopoverBackgroundStyle();
         };
     }
 
@@ -507,6 +612,9 @@ public class AppConfig {
             case EXPLORER -> setExplorerBackgroundStyle(val);
             case SYSTEM_INFO -> setSystemInfoBackgroundStyle(val);
             case SFTP -> setSftpBackgroundStyle(val);
+            case DIALOG -> setDialogBackgroundStyle(val);
+            case POPUP_MENU -> setPopupMenuBackgroundStyle(val);
+            case FLOATING_POPOVER -> setFloatingPopoverBackgroundStyle(val);
         }
     }
 

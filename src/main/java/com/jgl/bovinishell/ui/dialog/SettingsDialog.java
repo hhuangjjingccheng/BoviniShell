@@ -94,6 +94,7 @@ public class SettingsDialog extends JDialog {
     // 卡片面板键名
     private static final String CARD_APPEARANCE = "card_appearance";
     private static final String CARD_AREA_WALLPAPERS = "card_area_wallpapers";
+    private static final String CARD_DIALOG_WALLPAPER = "card_dialog_wallpaper";
     private static final String CARD_SYSTEM = "card_system";
     private static final String CARD_KEYMAP = "card_keymap";
     private static final String CARD_TERMINAL_DISPLAY = "card_terminal_display";
@@ -128,7 +129,7 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<Integer> uiFontSizeSelectBtn;
     private JCheckBox compactModeCheckBox;
 
-    // 1.1 多区域背景壁纸组件与状态（按 左 -> 中 -> 右 -> 下 空间直觉顺序排列）
+    // 1.1 主体多区域背景壁纸组件与状态（按 左 -> 中 -> 右 -> 下 空间直觉顺序排列）
     private static final AreaType[] ORDERED_AREA_TYPES = {
             AreaType.EXPLORER,    // 左：会话列表
             AreaType.TERMINAL,    // 中：终端与欢迎页
@@ -153,6 +154,24 @@ public class SettingsDialog extends JDialog {
     private JSlider areaWpOpacitySlider;
     private JLabel areaWpOpacityValLabel;
     private JPanel areaWpPreviewCard;
+
+    // 1.2 弹框多区域背景壁纸组件与状态（按 窗 -> 菜 -> 浮 顺序排列：独立对话框、右键与下拉菜单、传输记录悬浮卡片）
+    private static final AreaType[] ORDERED_DIALOG_AREA_TYPES = {
+            AreaType.DIALOG,          // 窗：独立对话框
+            AreaType.POPUP_MENU,      // 菜：右键与下拉操作菜单
+            AreaType.FLOATING_POPOVER // 浮：传输记录悬浮卡片
+    };
+    private AreaType currentSelectedDialogArea = AreaType.DIALOG;
+    private AreaType hoveredDialogMiniMapArea = null;
+    private boolean suppressDialogSelectorEvent = false;
+    private DropdownSelectButton<String> dialogAreaSelectorBtn;
+    private JTextField dialogWpPathField;
+    private JButton dialogWpBrowseBtn;
+    private JButton dialogWpClearBtn;
+    private DropdownSelectButton<String> dialogWpStyleSelectBtn;
+    private JSlider dialogWpOpacitySlider;
+    private JLabel dialogWpOpacityValLabel;
+    private JPanel dialogWpPreviewCard;
 
     // 2. 系统面板组件
     private JCheckBox restoreSessionsCheckBox;
@@ -360,11 +379,11 @@ public class SettingsDialog extends JDialog {
         titleLabel = ((DialogTitleBarPanel) titleBarPanel).getTitleLabel();
         getContentPane().add(titleBarPanel, BorderLayout.NORTH);
 
-        // 1. 左侧侧边栏面板 (搜索框 + 分类导航树，改为主体深色保持 100% 视觉统合)
+        // 1. 左侧侧边栏面板 (搜索框 + 分类导航树，改为主体深色保持 100% 视觉统合，支持底层弹框壁纸透出)
         leftSidebarPanel = new JPanel(new BorderLayout());
         leftSidebarPanel.setPreferredSize(new Dimension(SIDEBAR_WIDTH, -1));
         leftSidebarPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()));
-        leftSidebarPanel.setOpaque(true);
+        leftSidebarPanel.setOpaque(false);
         leftSidebarPanel.setBackground(cardBg);
 
         // 搜索框容器
@@ -456,6 +475,7 @@ public class SettingsDialog extends JDialog {
         // 构造各个分类的独立设置子面板
         cardsPanel.add(createScrollablePanel(createAppearancePanel()), CARD_APPEARANCE);
         cardsPanel.add(createScrollablePanel(createAreaWallpapersPanel()), CARD_AREA_WALLPAPERS);
+        cardsPanel.add(createScrollablePanel(createDialogWallpaperPanel()), CARD_DIALOG_WALLPAPER);
         cardsPanel.add(createScrollablePanel(createSystemSettingsPanel()), CARD_SYSTEM);
         cardsPanel.add(createKeymapPanel(), CARD_KEYMAP);
         cardsPanel.add(createScrollablePanel(createTerminalDisplayPanel()), CARD_TERMINAL_DISPLAY);
@@ -507,6 +527,7 @@ public class SettingsDialog extends JDialog {
         getContentPane().add(leftSidebarPanel, BorderLayout.WEST);
         getContentPane().add(rightContentPanel, BorderLayout.CENTER);
         getContentPane().add(bottomBar, BorderLayout.SOUTH);
+        DialogWallpaperSupport.install(this);
     }
 
     /**
@@ -514,14 +535,25 @@ public class SettingsDialog extends JDialog {
      */
     private void buildNavigationNodes(DefaultMutableTreeNode root) {
         // 1. 外观与行为
+        String appearanceBehaviorTitle = I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR);
         DefaultMutableTreeNode appearanceCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), null, CARD_APPEARANCE, "theme language appearance ui font"));
+                new NavNodeUserObject(appearanceBehaviorTitle, null, CARD_APPEARANCE, "theme language appearance ui font"));
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), CARD_APPEARANCE, "theme language dark light")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), appearanceBehaviorTitle, CARD_APPEARANCE, "theme language dark light")));
+
+        // 1.1 区域背景（下设「主体」与「弹框」两个子节点）
+        String areaBgTitle = I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_WALLPAPERS);
+        String areaBgParentBreadcrumb = appearanceBehaviorTitle + "  ›  " + areaBgTitle;
+        DefaultMutableTreeNode areaBgCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject(areaBgTitle, appearanceBehaviorTitle, CARD_AREA_WALLPAPERS, "wallpaper background image theme area 区域背景 壁纸"));
+        areaBgCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_MAIN), areaBgParentBreadcrumb, CARD_AREA_WALLPAPERS, "wallpaper background image theme area explorer sftp terminal system 主体 左中右下 壁纸")));
+        areaBgCategory.add(new DefaultMutableTreeNode(
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_DIALOG), areaBgParentBreadcrumb, CARD_DIALOG_WALLPAPER, "wallpaper background image dialog popup menu modal 弹框 弹窗 菜单 壁纸")));
+        appearanceCategory.add(areaBgCategory);
+
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_WALLPAPERS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), CARD_AREA_WALLPAPERS, "wallpaper background image theme area explorer sftp terminal system")));
-        appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEM), I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR), CARD_SYSTEM, "startup exit confirm restore session")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEM), appearanceBehaviorTitle, CARD_SYSTEM, "startup exit confirm restore session")));
         root.add(appearanceCategory);
 
         // 2. 快捷键（一级顶级分类，与外观与行为同级）
@@ -867,6 +899,539 @@ public class SettingsDialog extends JDialog {
         return createFormWrapper(form);
     }
 
+    /**
+     * 1.2 弹框背景壁纸面板 (DialogWallpaperPanel - 对应「区域背景 › 弹框」子节点)
+     */
+    private JPanel createDialogWallpaperPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. 分组标题与说明
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 6, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DIALOG_WALLPAPER)), gbc);
+
+        gbc.gridy = 1;
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(createDescriptionLabel("✦ " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_DIALOG_WALLPAPER_HINT)), gbc);
+
+        // 2. 1:1 弹框与菜单三合一拟真预览画板（模态窗口 + 右键菜单 + 传输记录浮窗，双击直接选图）
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(4, 0, 10, 12);
+        dialogWpPreviewCard = createDialogWallpaperPreviewCard();
+        form.add(dialogWpPreviewCard, gbc);
+
+        // 3. 当前配置区域（按 窗 -> 菜 -> 浮 顺序排列，与上方三合一微缩预览画板双向实时联动）
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECT_AREA)), gbc);
+
+        gbc.gridx = 1;
+        String[] dialogAreaNames = {
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_DIALOG),           // 窗：独立对话框
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_POPUP_MENU),       // 菜：右键与下拉菜单
+                I18nUtils.getString(I18nKeys.SETTINGS_AREA_FLOATING_POPOVER)  // 浮：悬浮卡片
+        };
+        dialogAreaSelectorBtn = new DropdownSelectButton<>(dialogAreaNames);
+        dialogAreaSelectorBtn.setPreferredSize(new Dimension(280, 30));
+        dialogAreaSelectorBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        dialogAreaSelectorBtn.addSelectionListener(selected -> {
+            if (suppressDialogSelectorEvent) return;
+            int idx = dialogAreaSelectorBtn.getSelectedIndex();
+            if (idx >= 0 && idx < ORDERED_DIALOG_AREA_TYPES.length) {
+                switchDialogWallpaperView(ORDERED_DIALOG_AREA_TYPES[idx]);
+            }
+        });
+        form.add(dialogAreaSelectorBtn, gbc);
+
+        // 4. 背景壁纸文件路径
+        gbc.gridx = 0;
+        gbc.gridy = 4;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
+
+        gbc.gridx = 1;
+        JPanel wpRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        wpRow.setOpaque(false);
+
+        dialogWpPathField = new JTextField();
+        dialogWpPathField.setPreferredSize(new Dimension(240, 30));
+        dialogWpPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        dialogWpPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        dialogWpPathField.setEditable(false);
+
+        dialogWpBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
+        dialogWpBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        dialogWpBrowseBtn.setFocusable(false);
+        dialogWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        dialogWpBrowseBtn.addActionListener(e -> {
+            JFileChooser chooser = ImageHoverPreviewSupport.createWallpaperFileChooser(dialogWpPathField.getText());
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                File f = chooser.getSelectedFile();
+                if (f != null) {
+                    dialogWpPathField.setText(f.getAbsolutePath());
+                    AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+                    state.path = f.getAbsolutePath();
+                    updateAreaWallpaperPreview(currentSelectedDialogArea, f.getAbsolutePath());
+                }
+            }
+        });
+
+        dialogWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
+        dialogWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        dialogWpClearBtn.setFocusable(false);
+        dialogWpClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        dialogWpClearBtn.addActionListener(e -> {
+            dialogWpPathField.setText("");
+            AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+            state.path = "";
+            updateAreaWallpaperPreview(currentSelectedDialogArea, "");
+        });
+
+        wpRow.add(dialogWpPathField);
+        wpRow.add(dialogWpBrowseBtn);
+        wpRow.add(dialogWpClearBtn);
+        form.add(wpRow, gbc);
+
+        // 5. 适应模式
+        gbc.gridx = 0;
+        gbc.gridy = 5;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_STYLE)), gbc);
+
+        gbc.gridx = 1;
+        dialogWpStyleSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_COVER),
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CONTAIN),
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_STRETCH),
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CENTER)
+        });
+        dialogWpStyleSelectBtn.setPreferredSize(new Dimension(240, 30));
+        dialogWpStyleSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        dialogWpStyleSelectBtn.addSelectionListener(selected -> {
+            AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+            state.style = getStyleByIndex(dialogWpStyleSelectBtn.getSelectedIndex());
+            if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
+        });
+        form.add(dialogWpStyleSelectBtn, gbc);
+
+        // 6. 壁纸不透明度 (滑块 + 实时数字)
+        gbc.gridx = 0;
+        gbc.gridy = 6;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
+
+        gbc.gridx = 1;
+        JPanel opacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        opacityRow.setOpaque(false);
+        dialogWpOpacitySlider = new JSlider(5, 95, 25);
+        dialogWpOpacitySlider.setPreferredSize(new Dimension(180, 30));
+        dialogWpOpacitySlider.setOpaque(false);
+        dialogWpOpacityValLabel = new JLabel("25%");
+        dialogWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        dialogWpOpacityValLabel.setPreferredSize(new Dimension(45, 30));
+        dialogWpOpacitySlider.addChangeListener(e -> {
+            dialogWpOpacityValLabel.setText(dialogWpOpacitySlider.getValue() + "%");
+            AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+            state.opacity = dialogWpOpacitySlider.getValue();
+            if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
+        });
+        opacityRow.add(dialogWpOpacitySlider);
+        opacityRow.add(dialogWpOpacityValLabel);
+        form.add(opacityRow, gbc);
+
+        return createFormWrapper(form);
+    }
+
+    /**
+     * 计算弹框与菜单 1:1 拟真预览画板中 窗(DIALOG)、菜(POPUP_MENU)、浮(FLOATING_POPOVER) 三个区块的几何矩形。
+     */
+    private Map<AreaType, Rectangle> computeDialogMiniMapZoneBounds(int w, int h) {
+        Map<AreaType, Rectangle> map = new EnumMap<>(AreaType.class);
+        int pad = 8;
+        int gap = 8;
+        int topY = 30;
+        int availW = Math.max(160, w - pad * 2);
+        int availH = Math.max(100, h - topY - pad);
+
+        int leftW = Math.round(availW * 0.56f);
+        int rightW = Math.max(80, availW - leftW - gap);
+        int menuH = Math.round(availH * 0.52f);
+        int popoverH = Math.max(40, availH - menuH - gap);
+
+        map.put(AreaType.DIALOG, new Rectangle(pad, topY, leftW, availH));
+        map.put(AreaType.POPUP_MENU, new Rectangle(pad + leftW + gap, topY, rightW, menuH));
+        map.put(AreaType.FLOATING_POPOVER, new Rectangle(pad + leftW + gap, topY + menuH + gap, rightW, popoverH));
+        return map;
+    }
+
+    private AreaType hitTestDialogMiniMapZone(Point pt, int w, int h) {
+        if (pt == null) return null;
+        Map<AreaType, Rectangle> zones = computeDialogMiniMapZoneBounds(w, h);
+        for (Map.Entry<AreaType, Rectangle> entry : zones.entrySet()) {
+            if (entry.getValue().contains(pt)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 构建弹框与菜单专属 1:1 拟真交互预览画板（左侧：独立对话框 DIALOG，右上：右键/下拉菜单 POPUP_MENU，右下：传输记录悬浮卡片 FLOATING_POPOVER）
+     * 支持单击任意区块切换配置区域、双击任意区块直接弹出文件选择器配置对应壁纸。
+     */
+    private JPanel createDialogWallpaperPreviewCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    int w = getWidth();
+                    int h = getHeight();
+
+                    boolean isDark = themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0;
+                    boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
+
+                    // 1. 外框与顶栏说明
+                    Color winFrameBg = isDark ? new Color(20, 21, 24) : new Color(238, 241, 246);
+                    Color winBorderColor = isDark ? new Color(62, 65, 72) : new Color(200, 206, 216);
+                    g2.setColor(winFrameBg);
+                    g2.fillRoundRect(0, 0, w, h, 12, 12);
+
+                    Color titleBarBg = isDark ? new Color(28, 30, 34) : new Color(226, 230, 238);
+                    g2.setColor(titleBarBg);
+                    g2.fillRoundRect(1, 1, w - 2, 24, 11, 11);
+                    g2.fillRect(1, 14, w - 2, 10);
+
+                    g2.setColor(new Color(255, 95, 86));
+                    g2.fillOval(10, 9, 7, 7);
+                    g2.setColor(new Color(255, 189, 46));
+                    g2.fillOval(21, 9, 7, 7);
+                    g2.setColor(new Color(39, 201, 63));
+                    g2.fillOval(32, 9, 7, 7);
+
+                    g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
+                    g2.setColor(isDark ? new Color(175, 182, 194) : new Color(80, 86, 98));
+                    String headerTitle = isEn
+                            ? "Dialog & Menu Preview (Click Zone to Switch · Double-Click to Browse)"
+                            : "弹框与菜单 1:1 布局预览（点击区块切换配置 · 双击区块直接选图）";
+                    FontMetrics hfm = g2.getFontMetrics();
+                    g2.drawString(headerTitle, Math.max(48, (w - hfm.stringWidth(headerTitle)) / 2), 16);
+
+                    g2.setColor(winBorderColor);
+                    g2.drawLine(1, 24, w - 2, 24);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 12, 12);
+
+                    // 2. 依次绘制 窗(DIALOG)、菜(POPUP_MENU)、浮(FLOATING_POPOVER) 三个独立区块
+                    Map<AreaType, Rectangle> zones = computeDialogMiniMapZoneBounds(w, h);
+                    for (AreaType area : ORDERED_DIALOG_AREA_TYPES) {
+                        Rectangle rect = zones.get(area);
+                        if (rect != null) {
+                            paintDialogPreviewBox(g2, area, rect, isDark, isEn);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+
+        card.setPreferredSize(new Dimension(486, 218));
+        card.setMinimumSize(new Dimension(440, 200));
+        card.setOpaque(false);
+
+        card.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                AreaType hit = hitTestDialogMiniMapZone(e.getPoint(), card.getWidth(), card.getHeight());
+                if (hit != hoveredDialogMiniMapArea) {
+                    hoveredDialogMiniMapArea = hit;
+                    card.setCursor(hit != null
+                            ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                            : Cursor.getDefaultCursor());
+                    card.repaint();
+                }
+            }
+        });
+
+        card.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (hoveredDialogMiniMapArea != null) {
+                    hoveredDialogMiniMapArea = null;
+                    card.setCursor(Cursor.getDefaultCursor());
+                    card.repaint();
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
+                AreaType hit = hitTestDialogMiniMapZone(e.getPoint(), card.getWidth(), card.getHeight());
+                if (hit != null) {
+                    switchDialogWallpaperView(hit);
+                    if (e.getClickCount() == 2 && dialogWpBrowseBtn != null) {
+                        dialogWpBrowseBtn.doClick();
+                    }
+                }
+            }
+        });
+        return card;
+    }
+
+    private void paintDialogPreviewBox(Graphics2D g2, AreaType area, Rectangle r, boolean isDark, boolean isEn) {
+        boolean isSelected = (area == currentSelectedDialogArea);
+        boolean isHovered = (area == hoveredDialogMiniMapArea);
+        AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(area, k -> new AreaWallpaperState());
+        Color cardBg = isDark ? new Color(30, 31, 34) : Color.WHITE;
+        Shape oldClip = g2.getClip();
+
+        // 1. 底色与壁纸绘制
+        g2.setColor(cardBg);
+        g2.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+
+        BufferedImage img = state.previewImg;
+        int effectiveOpacity = (isSelected && dialogWpOpacitySlider != null)
+                ? dialogWpOpacitySlider.getValue()
+                : (state.opacity > 0 ? state.opacity : 25);
+
+        if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
+            g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+            int imgW = img.getWidth();
+            int imgH = img.getHeight();
+            String style = state.style != null ? state.style.toUpperCase() : "COVER";
+            int drawX = r.x, drawY = r.y, drawW = r.width, drawH = r.height;
+            switch (style) {
+                case "CONTAIN" -> {
+                    double scale = Math.min((double) r.width / imgW, (double) r.height / imgH);
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = r.x + (r.width - drawW) / 2;
+                    drawY = r.y + (r.height - drawH) / 2;
+                }
+                case "CENTER" -> {
+                    double scale = Math.min(1.0, Math.min((double) r.width / imgW, (double) r.height / imgH));
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = r.x + (r.width - drawW) / 2;
+                    drawY = r.y + (r.height - drawH) / 2;
+                }
+                case "STRETCH" -> {
+                    drawW = r.width;
+                    drawH = r.height;
+                }
+                default -> {
+                    double scale = Math.max((double) r.width / imgW, (double) r.height / imgH);
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = r.x + (r.width - drawW) / 2;
+                    drawY = r.y + (r.height - drawH) / 2;
+                }
+            }
+            g2.drawImage(img, drawX, drawY, drawW, drawH, null);
+
+            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (effectiveOpacity / 100.0f)));
+            if (maskAlpha > 0.01f) {
+                int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), alpha));
+                g2.fillRect(r.x, r.y, r.width, r.height);
+            }
+            g2.setClip(oldClip);
+        }
+
+        // 2. 内部拟真骨架
+        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+        g2.setColor(isDark ? new Color(0, 0, 0, 95) : new Color(240, 243, 248, 195));
+        g2.fillRect(r.x, r.y, r.width, 20);
+
+        Color fg = isDark ? new Color(235, 238, 245) : new Color(30, 35, 45);
+        Color mutedText = isDark ? new Color(185, 192, 205, 210) : new Color(75, 85, 100, 210);
+
+        switch (area) {
+            case DIALOG -> {
+                String badge = isEn ? "D" : "窗";
+                g2.setColor(new Color(59, 130, 246));
+                g2.fillRoundRect(r.x + 5, r.y + 3, 16, 14, 5, 5);
+                g2.setFont(FontUtils.getUIFont(Font.BOLD, 9.5f));
+                g2.setColor(Color.WHITE);
+                FontMetrics bfm = g2.getFontMetrics();
+                g2.drawString(badge, r.x + 5 + (16 - bfm.stringWidth(badge)) / 2, r.y + 13);
+
+                g2.setFont(FontUtils.getUIFont(isSelected ? Font.BOLD : Font.PLAIN, 10.5f));
+                g2.setColor(fg);
+                g2.drawString(isEn ? "Modal Dialog (Settings / Session)" : "独立对话框（设置 / 新建会话）", r.x + 25, r.y + 14);
+
+                int sideW = 70;
+                g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                g2.drawLine(r.x + sideW, r.y + 20, r.x + sideW, r.y + r.height - 24);
+                g2.drawLine(r.x, r.y + r.height - 24, r.x + r.width, r.y + r.height - 24);
+
+                g2.setColor(new Color(59, 130, 246, isDark ? 160 : 120));
+                g2.fillRoundRect(r.x + 6, r.y + 28, sideW - 12, 14, 4, 4);
+                g2.setFont(FontUtils.getUIFont(Font.PLAIN, 9.5f));
+                g2.setColor(Color.WHITE);
+                g2.drawString(isEn ? "Appearance" : "外观与行为", r.x + 10, r.y + 38);
+                g2.setColor(mutedText);
+                g2.drawString(isEn ? "Keymap" : "快捷键", r.x + 10, r.y + 54);
+                g2.drawString(isEn ? "Terminal" : "终端设置", r.x + 10, r.y + 70);
+
+                g2.drawString(isEn ? "Theme: Dark" : "界面主题: Dark", r.x + sideW + 10, r.y + 38);
+                g2.drawString(isEn ? "Font: JetBrains Mono" : "终端字体: JetBrains Mono", r.x + sideW + 10, r.y + 56);
+                g2.drawString(isEn ? "Restore Defaults" : "恢复默认设置", r.x + 8, r.y + r.height - 9);
+            }
+            case POPUP_MENU -> {
+                String badge = isEn ? "M" : "菜";
+                g2.setColor(new Color(16, 185, 129));
+                g2.fillRoundRect(r.x + 5, r.y + 3, 16, 14, 5, 5);
+                g2.setFont(FontUtils.getUIFont(Font.BOLD, 9.5f));
+                g2.setColor(Color.WHITE);
+                FontMetrics bfm = g2.getFontMetrics();
+                g2.drawString(badge, r.x + 5 + (16 - bfm.stringWidth(badge)) / 2, r.y + 13);
+
+                g2.setFont(FontUtils.getUIFont(isSelected ? Font.BOLD : Font.PLAIN, 10.5f));
+                g2.setColor(fg);
+                g2.drawString(isEn ? "Context & Dropdown Menu" : "右键与下拉操作菜单", r.x + 25, r.y + 14);
+
+                g2.setColor(isDark ? new Color(255, 255, 255, 28) : new Color(0, 0, 0, 18));
+                g2.fillRoundRect(r.x + 6, r.y + 25, r.width - 12, 16, 4, 4);
+                g2.setFont(FontUtils.getUIFont(Font.PLAIN, 9.5f));
+                g2.setColor(fg);
+                g2.drawString(isEn ? "• New Local Terminal   ⌘T" : "• 新建本地终端        ⌘T", r.x + 10, r.y + 36);
+                g2.setColor(mutedText);
+                g2.drawString(isEn ? "• Settings             ⌘," : "• 设置                ⌘,", r.x + 10, r.y + 53);
+                g2.drawString(isEn ? "• Upload to Server" : "• 上传至远程当前目录", r.x + 10, r.y + 69);
+            }
+            case FLOATING_POPOVER -> {
+                String badge = isEn ? "P" : "浮";
+                g2.setColor(new Color(236, 72, 153));
+                g2.fillRoundRect(r.x + 5, r.y + 3, 16, 14, 5, 5);
+                g2.setFont(FontUtils.getUIFont(Font.BOLD, 9.5f));
+                g2.setColor(Color.WHITE);
+                FontMetrics bfm = g2.getFontMetrics();
+                g2.drawString(badge, r.x + 5 + (16 - bfm.stringWidth(badge)) / 2, r.y + 13);
+
+                g2.setFont(FontUtils.getUIFont(isSelected ? Font.BOLD : Font.PLAIN, 10.5f));
+                g2.setColor(fg);
+                g2.drawString(isEn ? "Floating Popover" : "传输记录悬浮卡片", r.x + 25, r.y + 14);
+
+                g2.setFont(FontUtils.getUIFont(Font.PLAIN, 9.5f));
+                g2.setColor(mutedText);
+                g2.drawString("↑ deploy-release.tar.gz (100%)", r.x + 8, r.y + 36);
+                g2.setColor(new Color(46, 204, 113));
+                g2.fillRoundRect(r.x + 8, r.y + 42, Math.max(30, r.width - 72), 6, 3, 3);
+            }
+            default -> {
+            }
+        }
+
+        // 右下角状态胶囊
+        boolean hasWp = (img != null) || (state.path != null && !state.path.isBlank());
+        String statusText = hasWp ? ("● " + effectiveOpacity + "%") : (isEn ? "Default" : "纯色");
+        g2.setFont(FontUtils.getUIFont(Font.BOLD, 9f));
+        FontMetrics sfm = g2.getFontMetrics();
+        int pillW = sfm.stringWidth(statusText) + 10;
+        int pillH = 14;
+        int pillX = r.x + r.width - pillW - 4;
+        int pillY = r.y + r.height - pillH - 4;
+        g2.setColor(isDark ? new Color(18, 20, 24, 190) : new Color(255, 255, 255, 210));
+        g2.fillRoundRect(pillX, pillY, pillW, pillH, 6, 6);
+        g2.setColor(hasWp
+                ? (isDark ? new Color(74, 222, 128) : new Color(22, 163, 74))
+                : (isDark ? new Color(145, 152, 165) : new Color(120, 128, 140)));
+        g2.drawString(statusText, pillX + 5, pillY + 10);
+
+        g2.setClip(oldClip);
+
+        // 3. 绘制选中态高亮光晕边框与悬停态微光边框（与「主体」微缩布局图交互体验完全一致）
+        Stroke oldStroke = g2.getStroke();
+        if (isSelected) {
+            g2.setColor(new Color(59, 130, 246, isDark ? 90 : 70));
+            g2.setStroke(new BasicStroke(3.5f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+
+            g2.setColor(isDark ? new Color(96, 165, 250) : new Color(37, 99, 235));
+            g2.setStroke(new BasicStroke(1.8f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+        } else if (isHovered) {
+            g2.setColor(isDark ? new Color(130, 160, 210, 180) : new Color(59, 130, 246, 150));
+            g2.setStroke(new BasicStroke(1.3f));
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+        } else {
+            g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+            g2.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
+        }
+        g2.setStroke(oldStroke);
+    }
+
+    private int indexOfOrderedDialogArea(AreaType area) {
+        for (int i = 0; i < ORDERED_DIALOG_AREA_TYPES.length; i++) {
+            if (ORDERED_DIALOG_AREA_TYPES[i] == area) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private void switchDialogWallpaperView(AreaType newArea) {
+        if (newArea == null) return;
+        if (newArea == currentSelectedDialogArea) {
+            if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
+            return;
+        }
+
+        // 保存旧弹框区域表单数据
+        AreaWallpaperState oldState = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+        if (dialogWpPathField != null) oldState.path = dialogWpPathField.getText().trim();
+        if (dialogWpStyleSelectBtn != null) oldState.style = getStyleByIndex(dialogWpStyleSelectBtn.getSelectedIndex());
+        if (dialogWpOpacitySlider != null) oldState.opacity = dialogWpOpacitySlider.getValue();
+
+        // 切换新弹框区域并同步下拉框与表单数据
+        this.currentSelectedDialogArea = newArea;
+        if (dialogAreaSelectorBtn != null) {
+            int targetIdx = indexOfOrderedDialogArea(newArea);
+            if (dialogAreaSelectorBtn.getSelectedIndex() != targetIdx) {
+                suppressDialogSelectorEvent = true;
+                try {
+                    dialogAreaSelectorBtn.setSelectedIndex(targetIdx);
+                } finally {
+                    suppressDialogSelectorEvent = false;
+                }
+            }
+        }
+        AreaWallpaperState newState = areaWallpaperStates.computeIfAbsent(newArea, k -> new AreaWallpaperState());
+        if (dialogWpPathField != null) {
+            dialogWpPathField.setText(newState.path);
+        }
+        if (dialogWpStyleSelectBtn != null) {
+            dialogWpStyleSelectBtn.setSelectedIndex(getIndexByStyle(newState.style));
+        }
+        if (dialogWpOpacitySlider != null) {
+            dialogWpOpacitySlider.setValue(newState.opacity > 0 ? newState.opacity : 25);
+        }
+        if (dialogWpOpacityValLabel != null) {
+            dialogWpOpacityValLabel.setText((newState.opacity > 0 ? newState.opacity : 25) + "%");
+        }
+        if (dialogWpPreviewCard != null) {
+            dialogWpPreviewCard.repaint();
+        }
+    }
+
     private int indexOfOrderedArea(AreaType area) {
         for (int i = 0; i < ORDERED_AREA_TYPES.length; i++) {
             if (ORDERED_AREA_TYPES[i] == area) {
@@ -932,12 +1497,18 @@ public class SettingsDialog extends JDialog {
                         if (areaWpPreviewCard != null) {
                             areaWpPreviewCard.repaint();
                         }
+                        if (dialogWpPreviewCard != null) {
+                            dialogWpPreviewCard.repaint();
+                        }
                     });
                 } catch (Exception ex) {
                     SwingUtilities.invokeLater(() -> {
                         state.previewImg = null;
                         if (areaWpPreviewCard != null) {
                             areaWpPreviewCard.repaint();
+                        }
+                        if (dialogWpPreviewCard != null) {
+                            dialogWpPreviewCard.repaint();
                         }
                     });
                 }
@@ -946,6 +1517,9 @@ public class SettingsDialog extends JDialog {
             state.previewImg = null;
             if (areaWpPreviewCard != null) {
                 areaWpPreviewCard.repaint();
+            }
+            if (dialogWpPreviewCard != null) {
+                dialogWpPreviewCard.repaint();
             }
         }
     }
@@ -3402,6 +3976,19 @@ public class SettingsDialog extends JDialog {
                 if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
             }
         }
+        // 初始化弹框区域选择器与表单控件 (默认选中独立对话框区域)
+        if (dialogAreaSelectorBtn != null) {
+            dialogAreaSelectorBtn.setSelectedIndex(0);
+        }
+        currentSelectedDialogArea = AreaType.DIALOG;
+        AreaWallpaperState dlgState = areaWallpaperStates.get(AreaType.DIALOG);
+        if (dlgState != null) {
+            if (dialogWpPathField != null) dialogWpPathField.setText(dlgState.path);
+            if (dialogWpStyleSelectBtn != null) dialogWpStyleSelectBtn.setSelectedIndex(getIndexByStyle(dlgState.style));
+            if (dialogWpOpacitySlider != null) dialogWpOpacitySlider.setValue(dlgState.opacity);
+            if (dialogWpOpacityValLabel != null) dialogWpOpacityValLabel.setText(dlgState.opacity + "%");
+            if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
+        }
 
         // 4. 终端连接
         defaultPortField.setText(String.valueOf(config.getDefaultPort()));
@@ -3761,6 +4348,11 @@ public class SettingsDialog extends JDialog {
         if (areaWpOpacitySlider != null) areaWpOpacitySlider.setValue(25);
         if (areaWpOpacityValLabel != null) areaWpOpacityValLabel.setText("25%");
         if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
+        if (dialogWpPathField != null) dialogWpPathField.setText("");
+        if (dialogWpStyleSelectBtn != null) dialogWpStyleSelectBtn.setSelectedIndex(0);
+        if (dialogWpOpacitySlider != null) dialogWpOpacitySlider.setValue(25);
+        if (dialogWpOpacityValLabel != null) dialogWpOpacityValLabel.setText("25%");
+        if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
         timeoutSelectBtn.setSelectedItem(15);
         keepAliveSelectBtn.setSelectedItem(30);
         javaHomeField.setText("");
@@ -3809,12 +4401,19 @@ public class SettingsDialog extends JDialog {
         config.setTerminalCursorShape(cursorIdx == 1 ? "UNDERLINE" : (cursorIdx == 2 ? "VERTICAL_BAR" : "BLOCK"));
         config.setTerminalCursorBlink(cursorBlinkCheckBox.isSelected());
 
-        // 保存当前正在编辑的区域壁纸表单状态
+        // 保存当前正在编辑的主体区域壁纸表单状态
         if (currentSelectedArea != null) {
             AreaWallpaperState curState = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
             if (areaWpPathField != null) curState.path = areaWpPathField.getText().trim();
             if (areaWpStyleSelectBtn != null) curState.style = getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex());
             if (areaWpOpacitySlider != null) curState.opacity = areaWpOpacitySlider.getValue();
+        }
+        // 保存当前正在编辑的弹框区域壁纸表单状态
+        if (currentSelectedDialogArea != null) {
+            AreaWallpaperState dlgState = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+            if (dialogWpPathField != null) dlgState.path = dialogWpPathField.getText().trim();
+            if (dialogWpStyleSelectBtn != null) dlgState.style = getStyleByIndex(dialogWpStyleSelectBtn.getSelectedIndex());
+            if (dialogWpOpacitySlider != null) dlgState.opacity = dialogWpOpacitySlider.getValue();
         }
 
         // 保存多区域背景壁纸配置 (资源管理器、系统信息/通知、SFTP/命令编辑器、终端)

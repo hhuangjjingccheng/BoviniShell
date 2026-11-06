@@ -221,6 +221,7 @@ public class ExceptionDialog extends JDialog {
         root.add(bottomBar, BorderLayout.SOUTH);
 
         setContentPane(root);
+        DialogWallpaperSupport.install(this);
         pack();
         setSize(DEFAULT_WIDTH, Math.max(DEFAULT_COLLAPSED_HEIGHT, getPreferredSize().height));
     }

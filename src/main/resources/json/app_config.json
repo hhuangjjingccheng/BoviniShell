@@ -29,11 +29,21 @@
   "sftpBackgroundImagePath": "/Users/hhuangjjingccheng/Downloads/photo_2026-11-02 15.53.22.jpeg",
   "sftpBackgroundOpacity": 0.25,
   "sftpBackgroundStyle": "COVER",
+  "dialogBackgroundImagePath": "/Users/hhuangjjingccheng/Downloads/photo_2026-11-04 13.33.44.jpeg",
+  "dialogBackgroundOpacity": 0.25,
+  "dialogBackgroundStyle": "COVER",
+  "popupMenuBackgroundImagePath": "/Users/hhuangjjingccheng/Downloads/photo_2026-11-04 13.34.40.jpeg",
+  "popupMenuBackgroundOpacity": 0.25,
+  "popupMenuBackgroundStyle": "COVER",
+  "floatingPopoverBackgroundImagePath": "/Users/hhuangjjingccheng/Downloads/photo_2026-11-02 16.57.48.jpeg",
+  "floatingPopoverBackgroundOpacity": 0.25,
+  "floatingPopoverBackgroundStyle": "COVER",
   "sshTimeoutSeconds": 15,
   "sshKeepAliveInterval": 30,
   "restoreActiveSessions": true,
   "confirmExit": true,
   "clearAfterSend": false,
   "appendCR": true,
-  "customShfmtPath": ""
+  "customShfmtPath": "",
+  "autoCheckUpdate": true
 }

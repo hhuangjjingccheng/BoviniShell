@@ -107,6 +107,7 @@ public class NewSessionDialog extends JDialog {
         getContentPane().add(titleBarPanel, BorderLayout.NORTH);
 
         JPanel formPanel = new JPanel(new GridBagLayout());
+        formPanel.setOpaque(false);
         formPanel.setBorder(new EmptyBorder(18, 20, 2, 20));
         getContentPane().add(formPanel, BorderLayout.CENTER);
 
@@ -362,6 +363,7 @@ public class NewSessionDialog extends JDialog {
         buttonPanel.add(rightBtns, BorderLayout.EAST);
 
         getContentPane().add(buttonPanel, BorderLayout.SOUTH);
+        DialogWallpaperSupport.install(this);
     }
 
     /**

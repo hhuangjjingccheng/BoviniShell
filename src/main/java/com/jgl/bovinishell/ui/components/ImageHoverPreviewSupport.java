@@ -1,7 +1,10 @@
 package com.jgl.bovinishell.ui.components;
 
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -98,22 +101,21 @@ public final class ImageHoverPreviewSupport {
      * @return 增强后的 JFileChooser 实例
      */
     public static JFileChooser createWallpaperFileChooser(String currentPath) {
-        File initialDir = null;
-        if (currentPath != null && !currentPath.isBlank()) {
-            File curFile = new File(currentPath.trim());
-            if (curFile.exists()) {
-                File dir = curFile.isDirectory() ? curFile : curFile.getParentFile();
-                if (dir != null && dir.exists()) {
-                    initialDir = dir;
-                }
-            }
-        }
-        if (initialDir == null && lastBrowsedDirectory != null && lastBrowsedDirectory.exists()) {
-            initialDir = lastBrowsedDirectory;
-        }
+        File initialDir = resolveInitialDirectory(currentPath);
 
-        JFileChooser chooser = (initialDir != null) ? new JFileChooser(initialDir) : new JFileChooser();
+        JFileChooser chooser = new JFileChooser(initialDir) {
+            @Override
+            protected JDialog createDialog(Component parent) throws HeadlessException {
+                JDialog dialog = super.createDialog(parent);
+                // 在 pack 阶段提前挂载弹框背景壁纸画布并完成 validate，避免在 WINDOW_OPENED 时动态卸载导致列表空白或点击失效
+                DialogWallpaperSupport.install(dialog);
+                dialog.validate();
+                return dialog;
+            }
+        };
         chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_CHOOSER_TITLE));
+        chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        chooser.setAcceptAllFileFilterUsed(true);
         chooser.setFileFilter(new FileNameExtensionFilter(
                 "图片文件 (*.png, *.jpg, *.jpeg, *.bmp, *.gif, *.webp)",
                 "png", "jpg", "jpeg", "bmp", "gif", "webp"
@@ -122,14 +124,85 @@ public final class ImageHoverPreviewSupport {
         chooser.addActionListener(e -> {
             if (JFileChooser.APPROVE_SELECTION.equals(e.getActionCommand())) {
                 File sel = chooser.getSelectedFile();
-                if (sel != null && sel.getParentFile() != null) {
+                if (sel != null && sel.getParentFile() != null && sel.getParentFile().isDirectory()) {
                     lastBrowsedDirectory = sel.getParentFile();
+                } else if (chooser.getCurrentDirectory() != null && chooser.getCurrentDirectory().isDirectory()) {
+                    lastBrowsedDirectory = chooser.getCurrentDirectory();
                 }
             }
         });
 
         installFileChooserPreviewAccessory(chooser);
+
+        if (currentPath != null && !currentPath.isBlank()) {
+            File curFile = new File(currentPath.trim());
+            if (isImageFile(curFile)) {
+                chooser.setSelectedFile(curFile);
+                if (chooser.getAccessory() instanceof PreviewCanvasPanel canvas) {
+                    loadAndDisplayPreview(curFile, canvas);
+                }
+            }
+        }
         return chooser;
+    }
+
+    /**
+     * 智能解析壁纸文件选择器的初始打开目录：
+     * 优先使用当前输入框路径所在目录 → 最近浏览目录 → 其他区域已配置的壁纸目录（如 Downloads） → 系统图片/下载目录。
+     */
+    static File resolveInitialDirectory(String currentPath) {
+        File dir = extractValidDirectory(currentPath);
+        if (dir != null) {
+            return dir;
+        }
+        if (lastBrowsedDirectory != null && lastBrowsedDirectory.isDirectory()) {
+            return lastBrowsedDirectory;
+        }
+        try {
+            AppConfig config = AppConfigManager.loadConfig();
+            if (config != null) {
+                String[] candidates = {
+                        config.getDialogBackgroundImagePath(),
+                        config.getPopupMenuBackgroundImagePath(),
+                        config.getFloatingPopoverBackgroundImagePath(),
+                        config.getTerminalBackgroundImagePath(),
+                        config.getExplorerBackgroundImagePath(),
+                        config.getSystemInfoBackgroundImagePath(),
+                        config.getSftpBackgroundImagePath()
+                };
+                for (String candidate : candidates) {
+                    File candidateDir = extractValidDirectory(candidate);
+                    if (candidateDir != null) {
+                        return candidateDir;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        String userHome = System.getProperty("user.home");
+        if (userHome != null && !userHome.isBlank()) {
+            File downloads = new File(userHome, "Downloads");
+            if (downloads.isDirectory()) {
+                return downloads;
+            }
+            File pictures = new File(userHome, "Pictures");
+            if (pictures.isDirectory()) {
+                return pictures;
+            }
+        }
+        return null;
+    }
+
+    private static File extractValidDirectory(String path) {
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+        File f = new File(path.trim());
+        File dir = f.isDirectory() ? f : f.getParentFile();
+        if (dir != null && dir.exists() && dir.isDirectory()) {
+            return dir;
+        }
+        return null;
     }
 
     /**
@@ -147,15 +220,61 @@ public final class ImageHoverPreviewSupport {
             String prop = evt.getPropertyName();
             if (JFileChooser.SELECTED_FILE_CHANGED_PROPERTY.equals(prop)) {
                 File sel = (File) evt.getNewValue();
+                if (sel == null) {
+                    sel = chooser.getSelectedFile();
+                }
                 if (isImageFile(sel)) {
                     loadAndDisplayPreview(sel, accessoryCanvas);
                 } else {
                     accessoryCanvas.clearPreview();
                 }
+            } else if (JFileChooser.SELECTED_FILES_CHANGED_PROPERTY.equals(prop)) {
+                File sel = chooser.getSelectedFile();
+                if (isImageFile(sel)) {
+                    loadAndDisplayPreview(sel, accessoryCanvas);
+                }
             } else if (JFileChooser.DIRECTORY_CHANGED_PROPERTY.equals(prop)) {
+                File newDir = (evt.getNewValue() instanceof File f) ? f : chooser.getCurrentDirectory();
+                if (newDir != null && newDir.isDirectory()) {
+                    lastBrowsedDirectory = newDir;
+                }
                 accessoryCanvas.clearPreview();
             }
         });
+
+        bindInternalFileListSelection(chooser, chooser, accessoryCanvas);
+    }
+
+    private static void bindInternalFileListSelection(Container container, JFileChooser chooser, PreviewCanvasPanel accessoryCanvas) {
+        if (container == null) return;
+        for (Component child : container.getComponents()) {
+            if (child instanceof JList<?> list) {
+                list.addListSelectionListener(e -> {
+                    if (!e.getValueIsAdjusting()) {
+                        Object val = list.getSelectedValue();
+                        if (val instanceof File f) {
+                            if (isImageFile(f)) {
+                                loadAndDisplayPreview(f, accessoryCanvas);
+                            } else {
+                                accessoryCanvas.clearPreview();
+                            }
+                        }
+                    }
+                });
+            } else if (child instanceof JTable table) {
+                table.getSelectionModel().addListSelectionListener(e -> {
+                    if (!e.getValueIsAdjusting()) {
+                        File sel = chooser.getSelectedFile();
+                        if (isImageFile(sel)) {
+                            loadAndDisplayPreview(sel, accessoryCanvas);
+                        }
+                    }
+                });
+            }
+            if (child instanceof Container sub) {
+                bindInternalFileListSelection(sub, chooser, accessoryCanvas);
+            }
+        }
     }
 
     public static boolean isImageFile(File file) {

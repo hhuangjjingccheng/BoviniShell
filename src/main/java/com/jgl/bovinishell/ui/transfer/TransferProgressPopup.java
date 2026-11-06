@@ -55,6 +55,7 @@ public class TransferProgressPopup extends JWindow {
     private AWTEventListener globalClickListener;
     private ComponentListener ownerComponentListener;
     private TransferManager.TransferListener transferListener;
+    private final Runnable wallpaperChangeListener = this::repaint;
 
     public TransferProgressPopup(Window owner, JComponent invoker) {
         super(owner);
@@ -68,6 +69,8 @@ public class TransferProgressPopup extends JWindow {
         }
         initComponents();
         initListeners();
+        com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.FLOATING_POPOVER)
+                .addChangeListener(wallpaperChangeListener);
     }
 
     private void initComponents() {
@@ -82,15 +85,8 @@ public class TransferProgressPopup extends JWindow {
                     int w = getWidth();
                     int h = getHeight();
 
-                    // 1. 绘制与主卡片完全一致的标准圆角表面
-                    Color cardBg = ThemeUtils.getCardBackgroundColor();
-                    g2.setColor(cardBg);
-                    g2.fillRoundRect(0, 0, w, h, arc, arc);
-
-                    // 2. 绘制与主卡片完全一致的精细边框
-                    Color borderClr = isDark ? new Color(0x3C, 0x3F, 0x41) : new Color(0xD0, 0xD2, 0xD5);
-                    g2.setColor(borderClr);
-                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                    // 绘制统一弹框卡片底色、弹框背景壁纸 (AreaType.DIALOG) 与精细圆角边框
+                    com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.paintPopupCardBackground(g2, w, h, arc, isDark);
                 } finally {
                     g2.dispose();
                 }
@@ -606,6 +602,8 @@ public class TransferProgressPopup extends JWindow {
 
     @Override
     public void dispose() {
+        com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG)
+                .removeChangeListener(wallpaperChangeListener);
         if (transferListener != null) {
             TransferManager.getInstance().removeListener(transferListener);
         }

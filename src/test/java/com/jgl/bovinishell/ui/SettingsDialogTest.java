@@ -269,21 +269,32 @@ public class SettingsDialogTest {
             dialog.setSize(860, 600);
             layoutRecursively(dialog);
 
-            // 切换到「区域背景壁纸」卡片
+            // 切换到「区域背景 › 主体」卡片，并验证「区域背景」下设「主体」「弹框」两个子节点
             JTree navTree = dialog.getNavTree();
             javax.swing.tree.DefaultMutableTreeNode root =
                     (javax.swing.tree.DefaultMutableTreeNode) navTree.getModel().getRoot();
+            javax.swing.tree.DefaultMutableTreeNode mainNode = null;
+            javax.swing.tree.DefaultMutableTreeNode dialogNode = null;
             java.util.Enumeration<javax.swing.tree.TreeNode> e = root.depthFirstEnumeration();
             while (e.hasMoreElements()) {
                 javax.swing.tree.DefaultMutableTreeNode node =
                         (javax.swing.tree.DefaultMutableTreeNode) e.nextElement();
-                if (node.getUserObject() instanceof SettingsDialog.NavNodeUserObject uo
-                        && "card_area_wallpapers".equals(uo.getCardKey())) {
-                    navTree.setSelectionPath(new javax.swing.tree.TreePath(node.getPath()));
-                    break;
+                if (node.getUserObject() instanceof SettingsDialog.NavNodeUserObject uo) {
+                    if ("card_area_wallpapers".equals(uo.getCardKey()) && node.isLeaf()) {
+                        mainNode = node;
+                    } else if ("card_dialog_wallpaper".equals(uo.getCardKey())) {
+                        dialogNode = node;
+                    }
                 }
             }
+            assertNotNull(mainNode, "「区域背景 › 主体」叶子节点应存在");
+            assertNotNull(dialogNode, "「区域背景 › 弹框」叶子节点应存在");
+            assertSame(mainNode.getParent(), dialogNode.getParent(), "「主体」与「弹框」应挂载于同一父节点「区域背景」下");
+
+            navTree.setSelectionPath(new javax.swing.tree.TreePath(mainNode.getPath()));
             layoutRecursively(dialog);
+            assertTrue(dialog.getBreadcrumbLabel().getText().contains("区域背景")
+                    || dialog.getBreadcrumbLabel().getText().contains("Area Background"));
 
             java.lang.reflect.Field previewF = SettingsDialog.class.getDeclaredField("areaWpPreviewCard");
             previewF.setAccessible(true);
@@ -309,7 +320,7 @@ public class SettingsDialogTest {
                     (java.util.Map<com.jgl.bovinishell.model.AreaType, Rectangle>) computeZonesM.invoke(
                             dialog, miniMap.getWidth(), miniMap.getHeight());
 
-            // 依次模拟点击微缩图中的 中(TERMINAL) -> 右(SYSTEM_INFO) -> 下(SFTP) -> 左(EXPLORER)
+            // 依次模拟点击微缩图中的 左(EXPLORER) -> 中(TERMINAL) -> 右(SYSTEM_INFO) -> 下(SFTP)
             com.jgl.bovinishell.model.AreaType[] expectedOrder = {
                     com.jgl.bovinishell.model.AreaType.EXPLORER,
                     com.jgl.bovinishell.model.AreaType.TERMINAL,
@@ -352,6 +363,79 @@ public class SettingsDialogTest {
             File outFile = new File("target/area_wallpaper_minimap_snapshot.png");
             javax.imageio.ImageIO.write(snap, "PNG", outFile);
             assertTrue(outFile.exists() && outFile.length() > 0);
+
+            // 切换到「区域背景 › 弹框」卡片进行微缩区块点击交互与离屏渲染验证
+            navTree.setSelectionPath(new javax.swing.tree.TreePath(dialogNode.getPath()));
+            layoutRecursively(dialog);
+            assertTrue(dialog.getBreadcrumbLabel().getText().contains("弹框")
+                    || dialog.getBreadcrumbLabel().getText().contains("Dialogs"));
+
+            java.lang.reflect.Field dlgSelectorField = SettingsDialog.class.getDeclaredField("dialogAreaSelectorBtn");
+            dlgSelectorField.setAccessible(true);
+            com.jgl.bovinishell.ui.components.DropdownSelectButton dlgSelectorBtn =
+                    (com.jgl.bovinishell.ui.components.DropdownSelectButton) dlgSelectorField.get(dialog);
+            assertNotNull(dlgSelectorBtn, "弹框设置页应包含配置区域下拉选择器");
+
+            java.lang.reflect.Field dlgMiniMapField = SettingsDialog.class.getDeclaredField("dialogWpPreviewCard");
+            dlgMiniMapField.setAccessible(true);
+            JPanel dlgMiniMap = (JPanel) dlgMiniMapField.get(dialog);
+            assertNotNull(dlgMiniMap);
+
+            java.lang.reflect.Field curDlgAreaF = SettingsDialog.class.getDeclaredField("currentSelectedDialogArea");
+            curDlgAreaF.setAccessible(true);
+
+            java.lang.reflect.Method computeDlgZonesM = SettingsDialog.class.getDeclaredMethod(
+                    "computeDialogMiniMapZoneBounds", int.class, int.class);
+            computeDlgZonesM.setAccessible(true);
+
+            dlgMiniMap.setSize(486, 200);
+            @SuppressWarnings("unchecked")
+            java.util.Map<com.jgl.bovinishell.model.AreaType, Rectangle> dlgZones =
+                    (java.util.Map<com.jgl.bovinishell.model.AreaType, Rectangle>) computeDlgZonesM.invoke(
+                            dialog, dlgMiniMap.getWidth(), dlgMiniMap.getHeight());
+
+            // 依次模拟点击弹框微缩图中的 窗(DIALOG) -> 菜(POPUP_MENU) -> 浮(FLOATING_POPOVER)
+            com.jgl.bovinishell.model.AreaType[] expectedDlgOrder = {
+                    com.jgl.bovinishell.model.AreaType.DIALOG,
+                    com.jgl.bovinishell.model.AreaType.POPUP_MENU,
+                    com.jgl.bovinishell.model.AreaType.FLOATING_POPOVER
+            };
+            for (int i = 0; i < expectedDlgOrder.length; i++) {
+                com.jgl.bovinishell.model.AreaType target = expectedDlgOrder[i];
+                Rectangle r = dlgZones.get(target);
+                assertNotNull(r);
+                int clickX = r.x + r.width / 2;
+                int clickY = r.y + r.height / 2;
+                java.awt.event.MouseEvent clickEvt = new java.awt.event.MouseEvent(
+                        dlgMiniMap,
+                        java.awt.event.MouseEvent.MOUSE_PRESSED,
+                        System.currentTimeMillis(),
+                        java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+                        clickX,
+                        clickY,
+                        1,
+                        false,
+                        java.awt.event.MouseEvent.BUTTON1
+                );
+                for (java.awt.event.MouseListener ml : dlgMiniMap.getMouseListeners()) {
+                    ml.mousePressed(clickEvt);
+                }
+                assertEquals(target, curDlgAreaF.get(dialog), "点击弹框微缩图区块后应立即切换当前区域为 " + target);
+                assertEquals(i, dlgSelectorBtn.getSelectedIndex(), "弹框下拉框选中项索引应按 窗->菜->浮 同步更新");
+            }
+
+            // 选中「[菜] 右键与下拉操作菜单」进行离屏渲染验证
+            dlgSelectorBtn.setSelectedIndex(1);
+            assertEquals(com.jgl.bovinishell.model.AreaType.POPUP_MENU, curDlgAreaF.get(dialog));
+
+            BufferedImage dlgSnap = new BufferedImage(860, 600, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D dg2 = dlgSnap.createGraphics();
+            dialog.getContentPane().paint(dg2);
+            dg2.dispose();
+
+            File dlgOutFile = new File("target/dialog_wallpaper_settings_snapshot.png");
+            javax.imageio.ImageIO.write(dlgSnap, "PNG", dlgOutFile);
+            assertTrue(dlgOutFile.exists() && dlgOutFile.length() > 0);
         } finally {
             dialog.dispose();
         }
@@ -405,6 +489,72 @@ public class SettingsDialogTest {
         File previewOut = new File("target/wallpaper_hover_preview_snapshot.png");
         ImageIO.write(previewSnap, "PNG", previewOut);
         assertTrue(previewOut.exists() && previewOut.length() > 0);
+
+        // 5. 验证 JFileChooser 弹窗在挂载 DialogWallpaperSupport 后布局尺寸正常（非 0x0），文件列表与预览面板均可正常渲染与交互
+        JDialog fcDialog = new JDialog((Frame) null, "ChooserTest", true);
+        try {
+            fcDialog.getContentPane().setLayout(new BorderLayout());
+            fcDialog.getContentPane().add(chooser, BorderLayout.CENTER);
+            fcDialog.pack();
+            com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.install(fcDialog);
+            assertTrue(fcDialog.getContentPane() instanceof com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.DialogWallpaperContentPane);
+            assertTrue(fcDialog.getContentPane().getWidth() > 0 && fcDialog.getContentPane().getHeight() > 0,
+                    "挂载弹框壁纸画布后 JFileChooser 的 ContentPane 尺寸必须大于 0，确保文件列表与点击预览正常响应");
+            assertTrue(chooser.getWidth() > 0 && chooser.getHeight() > 0,
+                    "JFileChooser 组件自身布局宽高必须大于 0");
+        } finally {
+            fcDialog.dispose();
+        }
+    }
+
+    @Test
+    @DisplayName("验证全量弹框 5 级分类体系 (PopupCategory) 与弹框背景壁纸 (AreaType.DIALOG) 渲染")
+    void testDialogTaxonomyAndDialogWallpaperRendering() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        // 1. 验证 5 级弹框分类与全量目录注册表
+        assertEquals(5, com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.PopupCategory.values().length);
+        assertFalse(com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.getDialogCatalog().isEmpty());
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        JPopupMenu popupMenu = new JPopupMenu();
+        popupMenu.add(new JMenuItem("新建本地终端"));
+        popupMenu.add(new JMenuItem("设置"));
+        com.jgl.bovinishell.ui.transfer.TransferProgressPopup transferPopup =
+                new com.jgl.bovinishell.ui.transfer.TransferProgressPopup(null, new JButton());
+
+        assertEquals(com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.PopupCategory.MODAL_WINDOW,
+                com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.classifyComponent(dialog));
+        assertEquals(com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.PopupCategory.CONTEXT_MENU,
+                com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.classifyComponent(popupMenu));
+        assertEquals(com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.PopupCategory.FLOATING_POPOVER,
+                com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.classifyComponent(transferPopup));
+
+        // 2. 验证 JDialog 已安装 DialogWallpaperContentPane
+        assertTrue(dialog.getContentPane() instanceof com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.DialogWallpaperContentPane,
+                "SettingsDialog 的 contentPane 应为支持弹框壁纸渲染的 DialogWallpaperContentPane");
+
+        // 3. 验证 JPopupMenu 与 TransferProgressPopup 离屏渲染正常
+        com.jgl.bovinishell.utils.ThemeUtils.configureGlobalArcStyles();
+        popupMenu.updateUI();
+        assertTrue(popupMenu.getUI() instanceof com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.WallpaperPopupMenuUI,
+                "JPopupMenu 应使用支持弹框壁纸渲染的 WallpaperPopupMenuUI");
+
+        popupMenu.setSize(180, 90);
+        BufferedImage menuImg = new BufferedImage(180, 90, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D mg = menuImg.createGraphics();
+        assertDoesNotThrow(() -> popupMenu.paint(mg));
+        mg.dispose();
+
+        BufferedImage cardImg = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D cg = cardImg.createGraphics();
+        assertDoesNotThrow(() -> com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.paintPopupCardBackground(cg, 360, 220, 12, true));
+        cg.dispose();
+
+        transferPopup.dispose();
+        dialog.dispose();
     }
 
     @SuppressWarnings("unchecked")

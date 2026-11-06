@@ -120,6 +120,7 @@ public class FilePermissionDialog extends JDialog {
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
 
         JPanel rootPanel = new JPanel(new BorderLayout());
+        rootPanel.setOpaque(false);
         rootPanel.setBackground(cardBg);
         rootPanel.setBorder(new EmptyBorder(12, 16, 12, 16));
 
@@ -195,6 +196,7 @@ public class FilePermissionDialog extends JDialog {
 
         getContentPane().add(rootPanel, BorderLayout.CENTER);
         getRootPane().setDefaultButton(okBtn);
+        DialogWallpaperSupport.install(this);
     }
 
     /**

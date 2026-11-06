@@ -212,6 +212,7 @@ public class SftpBatchDeleteDialog extends JDialog {
 
         // 3. 底部操作按钮栏
         JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setOpaque(false);
         bottomPanel.setBackground(cardBg);
         bottomPanel.setBorder(new CompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
@@ -232,6 +233,7 @@ public class SftpBatchDeleteDialog extends JDialog {
 
         bottomPanel.add(btnBox, BorderLayout.EAST);
         getContentPane().add(bottomPanel, BorderLayout.SOUTH);
+        DialogWallpaperSupport.install(this);
     }
 
     private JPanel createBadge(String text, Icon icon) {

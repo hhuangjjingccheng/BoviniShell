@@ -50,6 +50,18 @@ public class AreaWallpaperTest {
         backupConfig.setTerminalBackgroundImagePath(config.getTerminalBackgroundImagePath());
         backupConfig.setTerminalBackgroundOpacity(config.getTerminalBackgroundOpacity());
         backupConfig.setTerminalBackgroundStyle(config.getTerminalBackgroundStyle());
+
+        backupConfig.setDialogBackgroundImagePath(config.getDialogBackgroundImagePath());
+        backupConfig.setDialogBackgroundOpacity(config.getDialogBackgroundOpacity());
+        backupConfig.setDialogBackgroundStyle(config.getDialogBackgroundStyle());
+
+        backupConfig.setPopupMenuBackgroundImagePath(config.getPopupMenuBackgroundImagePath());
+        backupConfig.setPopupMenuBackgroundOpacity(config.getPopupMenuBackgroundOpacity());
+        backupConfig.setPopupMenuBackgroundStyle(config.getPopupMenuBackgroundStyle());
+
+        backupConfig.setFloatingPopoverBackgroundImagePath(config.getFloatingPopoverBackgroundImagePath());
+        backupConfig.setFloatingPopoverBackgroundOpacity(config.getFloatingPopoverBackgroundOpacity());
+        backupConfig.setFloatingPopoverBackgroundStyle(config.getFloatingPopoverBackgroundStyle());
     }
 
     @AfterEach
@@ -169,6 +181,19 @@ public class AreaWallpaperTest {
         config.setAreaBackgroundOpacity(AreaType.TERMINAL, 0.65f);
         config.setAreaBackgroundStyle(AreaType.TERMINAL, "COVER");
 
+        // 5. 弹框与菜单（独立对话框、右键/下拉菜单、悬浮卡片）
+        config.setAreaBackgroundImagePath(AreaType.DIALOG, "/tmp/dialog_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.DIALOG, 0.40f);
+        config.setAreaBackgroundStyle(AreaType.DIALOG, "COVER");
+
+        config.setAreaBackgroundImagePath(AreaType.POPUP_MENU, "/tmp/popup_menu_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.POPUP_MENU, 0.30f);
+        config.setAreaBackgroundStyle(AreaType.POPUP_MENU, "CONTAIN");
+
+        config.setAreaBackgroundImagePath(AreaType.FLOATING_POPOVER, "/tmp/floating_popover_bg.png");
+        config.setAreaBackgroundOpacity(AreaType.FLOATING_POPOVER, 0.50f);
+        config.setAreaBackgroundStyle(AreaType.FLOATING_POPOVER, "STRETCH");
+
         AppConfigManager.saveConfig(config);
 
         // 重新加载并校验
@@ -192,6 +217,21 @@ public class AreaWallpaperTest {
         assertEquals(0.65f, reloaded.getAreaBackgroundOpacity(AreaType.TERMINAL), 0.001f);
         assertEquals("COVER", reloaded.getAreaBackgroundStyle(AreaType.TERMINAL));
         assertEquals("/tmp/term_bg.png", reloaded.getTerminalBackgroundImagePath());
+
+        assertEquals("/tmp/dialog_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.DIALOG));
+        assertEquals(0.40f, reloaded.getAreaBackgroundOpacity(AreaType.DIALOG), 0.001f);
+        assertEquals("COVER", reloaded.getAreaBackgroundStyle(AreaType.DIALOG));
+        assertEquals("/tmp/dialog_bg.png", reloaded.getDialogBackgroundImagePath());
+
+        assertEquals("/tmp/popup_menu_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.POPUP_MENU));
+        assertEquals(0.30f, reloaded.getAreaBackgroundOpacity(AreaType.POPUP_MENU), 0.001f);
+        assertEquals("CONTAIN", reloaded.getAreaBackgroundStyle(AreaType.POPUP_MENU));
+        assertEquals("/tmp/popup_menu_bg.png", reloaded.getPopupMenuBackgroundImagePath());
+
+        assertEquals("/tmp/floating_popover_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.FLOATING_POPOVER));
+        assertEquals(0.50f, reloaded.getAreaBackgroundOpacity(AreaType.FLOATING_POPOVER), 0.001f);
+        assertEquals("STRETCH", reloaded.getAreaBackgroundStyle(AreaType.FLOATING_POPOVER));
+        assertEquals("/tmp/floating_popover_bg.png", reloaded.getFloatingPopoverBackgroundImagePath());
     }
 
     @Test

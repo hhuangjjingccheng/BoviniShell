@@ -64,6 +64,7 @@ public class AboutDialog extends JDialog {
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
+        mainPanel.setOpaque(false);
         mainPanel.setBackground(cardBg);
         mainPanel.setBorder(new EmptyBorder(24, 28, 20, 28));
 
@@ -145,6 +146,7 @@ public class AboutDialog extends JDialog {
         mainPanel.add(bottomBar, BorderLayout.SOUTH);
 
         getContentPane().add(mainPanel, BorderLayout.CENTER);
+        DialogWallpaperSupport.install(this);
     }
 
     /**

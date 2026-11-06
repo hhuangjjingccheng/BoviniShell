@@ -285,6 +285,7 @@ public class KeyManagerDialog extends JDialog {
 
         getContentPane().add(mainPanel, BorderLayout.CENTER);
         getContentPane().add(bottomBar, BorderLayout.SOUTH);
+        DialogWallpaperSupport.install(this);
     }
 
     /**
