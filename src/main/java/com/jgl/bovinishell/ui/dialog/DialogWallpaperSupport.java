@@ -17,6 +17,7 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.*;
+import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -705,32 +706,87 @@ public final class DialogWallpaperSupport {
     public static class WallpaperPopupMenuUI extends FlatPopupMenuUI {
         private Runnable popupWallpaperListener;
         private Runnable popoverWallpaperListener;
+        private int lastSyncedChildCount = -1;
+        private Component lastSyncedInvoker = null;
+        private PopupCategory cachedCategory = null;
+        private AreaType lastSyncedArea = null;
+        private boolean lastSyncedHasWallpaper = false;
+        private boolean lastSyncedDark = false;
 
         public static ComponentUI createUI(JComponent c) {
             return new WallpaperPopupMenuUI();
         }
 
+        private PopupCategory resolveCategoryCached(JComponent c) {
+            int childCount = c.getComponentCount();
+            Component invoker = (c instanceof JPopupMenu menu) ? menu.getInvoker() : null;
+            if (cachedCategory == null || childCount != lastSyncedChildCount || invoker != lastSyncedInvoker) {
+                cachedCategory = classifyComponent(c);
+                lastSyncedInvoker = invoker;
+            }
+            return cachedCategory;
+        }
+
         private AreaType resolveTargetArea(JComponent c) {
-            if (classifyComponent(c) == PopupCategory.FLOATING_POPOVER
+            if (resolveCategoryCached(c) == PopupCategory.FLOATING_POPOVER
                     && AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER).hasWallpaper()) {
                 return AreaType.FLOATING_POPOVER;
             }
             return AreaType.POPUP_MENU;
         }
 
+        private void syncIfNeeded(JComponent c, AreaType targetArea) {
+            int childCount = c.getComponentCount();
+            boolean hasWp = AreaWallpaperRenderer.forArea(targetArea).hasWallpaper()
+                    || AreaWallpaperRenderer.forArea(targetArea).hasWallpaperConfigured();
+            boolean isDark = ThemeUtils.isDark();
+            if (childCount != lastSyncedChildCount
+                    || targetArea != lastSyncedArea
+                    || hasWp != lastSyncedHasWallpaper
+                    || isDark != lastSyncedDark) {
+                lastSyncedChildCount = childCount;
+                lastSyncedArea = targetArea;
+                lastSyncedHasWallpaper = hasWp;
+                lastSyncedDark = isDark;
+                // 纯上下文菜单（PopupCategory.CONTEXT_MENU，仅含 JMenuItem / JLabel / JSeparator）无需递归同步输入框/表格/列表玻璃样式
+                if (cachedCategory == PopupCategory.FLOATING_POPOVER) {
+                    syncAreaGlassStyle(c, targetArea);
+                }
+            }
+        }
+
         @Override
         public void installUI(JComponent c) {
             super.installUI(c);
+            WeakReference<JComponent> ref = new WeakReference<>(c);
             popupWallpaperListener = () -> {
-                if (c.isShowing()) {
-                    syncAreaGlassStyle(c, resolveTargetArea(c));
-                    c.repaint();
+                JComponent comp = ref.get();
+                if (comp == null) {
+                    if (popupWallpaperListener != null) {
+                        AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU).removeChangeListener(popupWallpaperListener);
+                    }
+                    return;
+                }
+                lastSyncedChildCount = -1;
+                cachedCategory = null;
+                if (comp.isShowing()) {
+                    syncIfNeeded(comp, resolveTargetArea(comp));
+                    comp.repaint();
                 }
             };
             popoverWallpaperListener = () -> {
-                if (c.isShowing()) {
-                    syncAreaGlassStyle(c, resolveTargetArea(c));
-                    c.repaint();
+                JComponent comp = ref.get();
+                if (comp == null) {
+                    if (popoverWallpaperListener != null) {
+                        AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER).removeChangeListener(popoverWallpaperListener);
+                    }
+                    return;
+                }
+                lastSyncedChildCount = -1;
+                cachedCategory = null;
+                if (comp.isShowing()) {
+                    syncIfNeeded(comp, resolveTargetArea(comp));
+                    comp.repaint();
                 }
             };
             AreaWallpaperRenderer.forArea(AreaType.POPUP_MENU).addChangeListener(popupWallpaperListener);
@@ -753,8 +809,7 @@ public final class DialogWallpaperSupport {
         @Override
         public void paint(Graphics g, JComponent c) {
             AreaType targetArea = resolveTargetArea(c);
-            syncAreaGlassStyle(c, targetArea);
-            super.paint(g, c);
+            syncIfNeeded(c, targetArea);
             AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(targetArea);
             if (renderer.hasWallpaper() && c.getWidth() > 0 && c.getHeight() > 0) {
                 int w = c.getWidth();
@@ -774,6 +829,8 @@ public final class DialogWallpaperSupport {
                 } finally {
                     g2.dispose();
                 }
+            } else {
+                super.paint(g, c);
             }
         }
     }

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 全局 SSH 客户端单例管理器 (SshClientManager)
@@ -50,14 +51,15 @@ public final class SshClientManager {
     }
 
     /**
-     * 应用退出时安全关闭全局 SshClient
+     * 应用退出时安全关闭全局 SshClient（采用 close(true) 立即异步中断所有活动通道与 PipedInputStream 泵线程，
+     * 严禁使用阻塞式 close(false) 导致 JVM ShutdownHook 因等待终端管道 EOF 而永久死锁挂起）
      */
     public static void shutdown() {
         synchronized (lock) {
             if (sharedClient != null && !sharedClient.isClosed()) {
                 log.info("Shutting down global shared SshClient...");
                 try {
-                    sharedClient.close();
+                    sharedClient.close(true).await(500, TimeUnit.MILLISECONDS);
                 } catch (IOException e) {
                     log.error("Failed to close shared SshClient: " + e.getMessage(), e);
                 } finally {

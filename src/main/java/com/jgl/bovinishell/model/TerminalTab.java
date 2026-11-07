@@ -73,8 +73,83 @@ public class TerminalTab {
         this.sessionManager = sessionManager;
     }
 
+    public TerminalSessionManager getSessionManager() {
+        return sessionManager;
+    }
+
     public void setOnClose(Runnable onClose) {
         this.onClose = onClose;
+    }
+
+    /**
+     * 构建标准会话标签页右键上下文菜单（供顶部标签页与平铺模式卡片顶栏统一复用）：
+     * 1. 复制会话
+     * 2. ---
+     * 3. 关闭标签页
+     * 4. 关闭其他标签页
+     * 5. 关闭右侧标签页
+     * 6. 关闭全部标签页
+     */
+    public JPopupMenu createTabContextMenu(Runnable fallbackCloseAction) {
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem dupItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_DUPLICATE), AppIcons.UBUNTU.get(AppIcons.SIZE_TAB));
+        dupItem.addActionListener(e -> {
+            if (sessionManager != null) {
+                sessionManager.duplicateTab(TerminalTab.this);
+            }
+        });
+        menu.add(dupItem);
+
+        menu.addSeparator();
+
+        JMenuItem closeItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+        closeItem.addActionListener(e -> {
+            if (sessionManager != null) {
+                sessionManager.closeTab(TerminalTab.this);
+            } else if (fallbackCloseAction != null) {
+                fallbackCloseAction.run();
+            } else if (onClose != null) {
+                onClose.run();
+            }
+        });
+        menu.add(closeItem);
+
+        JMenuItem closeOthersItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER), AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
+        closeOthersItem.addActionListener(e -> {
+            if (sessionManager != null) {
+                sessionManager.closeOtherTabs(TerminalTab.this);
+            }
+        });
+        menu.add(closeOthersItem);
+
+        JMenuItem closeRightItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
+        closeRightItem.addActionListener(e -> {
+            if (sessionManager != null) {
+                sessionManager.closeRightTabs(TerminalTab.this);
+            }
+        });
+        menu.add(closeRightItem);
+
+        JMenuItem closeAllItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
+        closeAllItem.addActionListener(e -> {
+            if (sessionManager != null) {
+                sessionManager.closeAllTabsInCurrentFolder();
+            }
+        });
+        menu.add(closeAllItem);
+
+        return menu;
+    }
+
+    public JPopupMenu createTabContextMenu() {
+        return createTabContextMenu(null);
+    }
+
+    public void showTabContextMenu(Component invoker, int x, int y, Runnable fallbackCloseAction) {
+        if (invoker == null) return;
+        JPopupMenu menu = createTabContextMenu(fallbackCloseAction);
+        menu.show(invoker, x, y);
     }
 
     public String getId() {
@@ -469,32 +544,8 @@ public class TerminalTab {
         }
 
         private void showTabContextMenu(int x, int y) {
-            if (sessionManager == null) return;
-            JPopupMenu menu = new JPopupMenu();
-
-            JMenuItem dupItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_DUPLICATE), AppIcons.UBUNTU.get(AppIcons.SIZE_TAB));
-            dupItem.addActionListener(e -> sessionManager.duplicateTab(TerminalTab.this));
-            menu.add(dupItem);
-
-            menu.addSeparator();
-
-            JMenuItem closeItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-            closeItem.addActionListener(e -> sessionManager.closeTab(TerminalTab.this));
-            menu.add(closeItem);
-
-            JMenuItem closeOthersItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_OTHER), AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
-            closeOthersItem.addActionListener(e -> sessionManager.closeOtherTabs(TerminalTab.this));
-            menu.add(closeOthersItem);
-
-            JMenuItem closeRightItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_RIGHT));
-            closeRightItem.addActionListener(e -> sessionManager.closeRightTabs(TerminalTab.this));
-            menu.add(closeRightItem);
-
-            JMenuItem closeAllItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE_ALL));
-            closeAllItem.addActionListener(e -> sessionManager.closeAllTabsInCurrentFolder());
-            menu.add(closeAllItem);
-
-            menu.show(this, x, y);
+            if (sessionManager == null && onClose == null) return;
+            TerminalTab.this.showTabContextMenu(this, x, y, this::closeThisTab);
         }
 
         @Override

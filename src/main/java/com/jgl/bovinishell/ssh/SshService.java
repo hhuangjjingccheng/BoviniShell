@@ -216,13 +216,27 @@ public class SshService {
         ClientSession currentSession = this.session;
         this.session = null;
         if (currentSession != null && !currentSession.isClosed()) {
-            AppExecutors.io().execute(() -> {
+            if (AppExecutors.isShuttingDown()) {
                 try {
                     currentSession.close(true);
-                } catch (Exception e) {
-                    log.error("Failed to close SSH session: {}", e.getMessage(), e);
+                } catch (Exception ignored) {
                 }
-            });
+            } else {
+                try {
+                    AppExecutors.io().execute(() -> {
+                        try {
+                            currentSession.close(true);
+                        } catch (Exception e) {
+                            log.error("Failed to close SSH session: {}", e.getMessage(), e);
+                        }
+                    });
+                } catch (RuntimeException ignored) {
+                    try {
+                        currentSession.close(true);
+                    } catch (Exception ignored2) {
+                    }
+                }
+            }
         }
     }
 }

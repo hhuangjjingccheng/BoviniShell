@@ -19,6 +19,7 @@ import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.PinyinUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
@@ -26,6 +27,7 @@ import com.jgl.bovinishell.utils.PopupMenuUtils;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -33,6 +35,9 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.beans.Beans;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 顶栏主工具栏组件 (TopBarPanel)
@@ -73,6 +78,14 @@ public class TopBarPanel extends JPanel {
     private JPanel centerBox;
     private JPanel rightBox;
     private String currentFolder = AppConstants.DEFAULT_FOLDER;
+    private final Map<String, Icon> avatarIconCache = new ConcurrentHashMap<>();
+    private final Map<String, JMenuItem> folderMenuItemCache = new ConcurrentHashMap<>();
+    private final AtomicBoolean popupSubsystemPrewarmed = new AtomicBoolean(false);
+    private JPopupMenu reusableProjectPopupMenu;
+    private JMenuItem cachedNewSessionItem;
+    private JMenuItem cachedAddFolderItem;
+    private JLabel cachedOpenedHeader;
+    private JLabel cachedAllHeader;
 
     /**
      * @wbp.parser.constructor
@@ -275,11 +288,89 @@ public class TopBarPanel extends JPanel {
     }
 
     /**
-     * 运行时数据加载
+     * 运行时数据加载与后台冷启动预热
      */
-     private void initData() {
-         updateProjectDropdown(currentFolder);
-     }
+    private void initData() {
+        updateProjectDropdown(currentFolder);
+        if (!Beans.isDesignTime()) {
+            warmupProjectDropdownAsync();
+        }
+    }
+
+    /**
+     * 后台异步预热项目下拉菜单依赖的拼音字典、项目分类仓储数据、2x HiDPI 徽标位图与常用 SVG 图标，
+     * 并在主窗口显示后于 EDT 空闲帧预热 JPopupMenu 组件树及 macOS 原生 HeavyWeightWindow 缓冲池，
+     * 彻底消除首次点击顶栏项目下拉框时的冷启动 I/O、类加载与原生窗口创建卡顿。
+     */
+    private void warmupProjectDropdownAsync() {
+        PinyinUtils.warmupAsync();
+        Thread warmupThread = new Thread(() -> {
+            try {
+                SessionHierarchyService hierarchyService = AppContext.getService(SessionHierarchyService.class);
+                List<String> folders = hierarchyService.getFolderNames();
+                for (String folder : folders) {
+                    Icon icon = getOrCreateAvatarIcon(folder);
+                    if (icon instanceof AvatarIcon avatarIcon) {
+                        avatarIcon.warmup();
+                    }
+                }
+                IconUtils.warmupIcon(AppIcons.FILE, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.FOLDER, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.EDIT, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.MINUS, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.TERMINAL, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.SETTING, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.APP, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.CLOSE_ROUNDED, AppIcons.SIZE_SMALL);
+            } catch (Throwable ignored) {
+            }
+        }, "bovini-topbar-warmup");
+        warmupThread.setDaemon(true);
+        warmupThread.setPriority(Thread.NORM_PRIORITY - 1);
+        warmupThread.start();
+
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                if (popupSubsystemPrewarmed.compareAndSet(false, true)) {
+                    SwingUtilities.invokeLater(this::prewarmPopupSubsystemOnEdt);
+                }
+            }
+        });
+    }
+
+    /**
+     * 在主窗口可见后的空闲 EDT 帧中预构建项目下拉菜单组件树并预热 Swing PopupFactory 的原生 HeavyWeightWindow 缓存池。
+     */
+    private void prewarmPopupSubsystemOnEdt() {
+        try {
+            if (!isShowing()) {
+                return;
+            }
+            JPopupMenu menu = prepareProjectPopupMenu(projectDropdownBtn);
+            menu.getPreferredSize();
+
+            // 预热 Swing / FlatLaf 的 HeavyWeightWindow (JWindow + macOS NSWindow + Metal 渲染层) 缓存池
+            JPopupMenu dummy = new JPopupMenu();
+            dummy.setPreferredSize(new Dimension(1, 1));
+            Popup popup = PopupFactory.getSharedInstance().getPopup(this, dummy, -10000, -10000);
+            Window popupWin = SwingUtilities.getWindowAncestor(dummy);
+            if (popupWin != null) {
+                try {
+                    popupWin.setOpacity(0.0f);
+                } catch (Throwable ignored) {
+                }
+            }
+            popup.show();
+            popup.hide();
+            if (popupWin != null) {
+                try {
+                    popupWin.setOpacity(1.0f);
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
 
     /**
      * 运行时事件绑定
@@ -353,13 +444,20 @@ public class TopBarPanel extends JPanel {
     public void updateProjectDropdown(String folderName) {
         this.currentFolder = folderName;
         String display = (folderName != null && !folderName.isBlank()) ? folderName : AppConstants.DEFAULT_FOLDER;
-        String initial = PinyinUtils.getInitialLetters(display);
         if (projectAvatarLabel != null) {
-            projectAvatarLabel.setIcon(new AvatarIcon(initial, getAvatarColor(display)));
+            projectAvatarLabel.setIcon(getOrCreateAvatarIcon(display));
         }
         if (projectTitleLabel != null) {
             projectTitleLabel.setText(display);
         }
+    }
+
+    private Icon getOrCreateAvatarIcon(String folderName) {
+        String display = (folderName != null && !folderName.isBlank()) ? folderName : AppConstants.DEFAULT_FOLDER;
+        return avatarIconCache.computeIfAbsent(display, name -> {
+            String initial = PinyinUtils.getInitialLetters(name);
+            return new AvatarIcon(initial, getAvatarColor(name));
+        });
     }
 
     private Color getAvatarColor(String name) {
@@ -368,74 +466,89 @@ public class TopBarPanel extends JPanel {
     }
 
     private void showProjectPopupMenu(JComponent invoker) {
-        JPopupMenu menu = new JPopupMenu();
-        SessionHierarchyService hierarchyService = AppContext.getService(SessionHierarchyService.class);
-        List<String> folders = hierarchyService.getFolderNames();
-
-        JMenuItem newItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
-        newItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
-        newItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
-        menu.add(newItem);
-
-        JMenuItem addFolderItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_CATEGORY));
-        addFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
-        addFolderItem.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
-                    I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY),
-                    JOptionPane.PLAIN_MESSAGE);
-            if (name != null && !name.trim().isEmpty()) {
-                String cleanName = name.trim();
-                if (!hierarchyService.getFolderNames().contains(cleanName)) {
-                    hierarchyService.addFolder(cleanName);
-                    if (mainWindow != null) {
-                        mainWindow.switchFolder(cleanName);
-                        mainWindow.refreshData();
-                    }
-                } else {
-                    JOptionPane.showMessageDialog(mainWindow,
-                            I18nUtils.getString(I18nKeys.TOPBAR_MSG_CATEGORY_EXISTS),
-                            I18nUtils.getString(I18nKeys.COMMON_INFO),
-                            JOptionPane.WARNING_MESSAGE);
-                }
-            }
-        });
-        menu.add(addFolderItem);
-        menu.addSeparator();
-
-        JLabel openedHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_OPENED_PROJECTS));
-        openedHeader.setFont(openedHeader.getFont().deriveFont(Font.BOLD, 10f));
-        openedHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
-        openedHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
-        menu.add(openedHeader);
-
-        JMenuItem currentItem = buildFolderMenuItem(currentFolder, menu, invoker);
-        menu.add(currentItem);
-        menu.addSeparator();
-
-        JLabel allHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_ALL_PROJECTS));
-        allHeader.setFont(allHeader.getFont().deriveFont(Font.BOLD, 10f));
-        allHeader.setForeground(UIManager.getColor("Label.disabledForeground"));
-        allHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
-        menu.add(allHeader);
-
-        for (String folder : folders) {
-            if (!folder.equals(currentFolder)) {
-                menu.add(buildFolderMenuItem(folder, menu, invoker));
-            }
-        }
-        PopupMenuUtils.installToggleListener(menu, invoker);
+        JPopupMenu menu = prepareProjectPopupMenu(invoker);
         int avatarX = (projectAvatarLabel != null && projectAvatarLabel.getX() > 0) ? projectAvatarLabel.getX() : 6;
         int popupX = avatarX - 12;
         menu.show(invoker, popupX, invoker.getHeight() + 4);
     }
 
+    private JPopupMenu prepareProjectPopupMenu(JComponent invoker) {
+        SessionHierarchyService hierarchyService = AppContext.getService(SessionHierarchyService.class);
+        List<String> folders = hierarchyService.getFolderNames();
+
+        if (reusableProjectPopupMenu == null) {
+            reusableProjectPopupMenu = new JPopupMenu();
+            PopupMenuUtils.installToggleListener(reusableProjectPopupMenu, invoker);
+
+            cachedNewSessionItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
+            cachedNewSessionItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+            cachedNewSessionItem.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
+
+            cachedAddFolderItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_CATEGORY));
+            cachedAddFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+            cachedAddFolderItem.addActionListener(e -> {
+                String name = JOptionPane.showInputDialog(mainWindow,
+                        I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
+                        I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY),
+                        JOptionPane.PLAIN_MESSAGE);
+                if (name != null && !name.trim().isEmpty()) {
+                    String cleanName = name.trim();
+                    if (!hierarchyService.getFolderNames().contains(cleanName)) {
+                        hierarchyService.addFolder(cleanName);
+                        if (mainWindow != null) {
+                            mainWindow.switchFolder(cleanName);
+                            mainWindow.refreshData();
+                        }
+                    } else {
+                        JOptionPane.showMessageDialog(mainWindow,
+                                I18nUtils.getString(I18nKeys.TOPBAR_MSG_CATEGORY_EXISTS),
+                                I18nUtils.getString(I18nKeys.COMMON_INFO),
+                                JOptionPane.WARNING_MESSAGE);
+                    }
+                }
+            });
+
+            Font headerFont = FontUtils.getUIFont(Font.BOLD, 10f);
+            Color headerFg = UIManager.getColor("Label.disabledForeground");
+
+            cachedOpenedHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_OPENED_PROJECTS));
+            cachedOpenedHeader.setFont(headerFont);
+            cachedOpenedHeader.setForeground(headerFg);
+            cachedOpenedHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
+
+            cachedAllHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_ALL_PROJECTS));
+            cachedAllHeader.setFont(headerFont);
+            cachedAllHeader.setForeground(headerFg);
+            cachedAllHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
+        }
+
+        reusableProjectPopupMenu.removeAll();
+        reusableProjectPopupMenu.add(cachedNewSessionItem);
+        reusableProjectPopupMenu.add(cachedAddFolderItem);
+        reusableProjectPopupMenu.addSeparator();
+        reusableProjectPopupMenu.add(cachedOpenedHeader);
+        reusableProjectPopupMenu.add(getOrCreateFolderMenuItem(currentFolder, reusableProjectPopupMenu, invoker));
+        reusableProjectPopupMenu.addSeparator();
+        reusableProjectPopupMenu.add(cachedAllHeader);
+
+        for (String folder : folders) {
+            if (!folder.equals(currentFolder)) {
+                reusableProjectPopupMenu.add(getOrCreateFolderMenuItem(folder, reusableProjectPopupMenu, invoker));
+            }
+        }
+        return reusableProjectPopupMenu;
+    }
+
+    private JMenuItem getOrCreateFolderMenuItem(String folder, JPopupMenu menu, JComponent invoker) {
+        String key = (folder != null && !folder.isBlank()) ? folder : AppConstants.DEFAULT_FOLDER;
+        return folderMenuItemCache.computeIfAbsent(key, k -> buildFolderMenuItem(k, menu, invoker));
+    }
+
     private JMenuItem buildFolderMenuItem(String folder, JPopupMenu menu, JComponent invoker) {
         String displayName = (folder != null && !folder.isBlank()) ? folder : AppConstants.DEFAULT_FOLDER;
-        String initial = PinyinUtils.getInitialLetters(displayName);
         JMenuItem item = new JMenuItem(displayName);
         item.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        item.setIcon(new AvatarIcon(initial, getAvatarColor(displayName)));
+        item.setIcon(getOrCreateAvatarIcon(displayName));
         item.setIconTextGap(8);
         item.setBorder(new EmptyBorder(5, 12, 5, 16));
         item.addActionListener(e -> {
@@ -466,6 +579,8 @@ public class TopBarPanel extends JPanel {
             String newName = JOptionPane.showInputDialog(mainWindow,
                     I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), folder);
             if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
+                folderMenuItemCache.remove(folder);
+                avatarIconCache.remove(folder);
                 AppContext.getService(SessionHierarchyService.class).renameFolder(folder, newName.trim());
                 if (mainWindow != null) {
                     mainWindow.switchFolder(newName.trim());
@@ -481,6 +596,8 @@ public class TopBarPanel extends JPanel {
                     I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
                     JOptionPane.YES_NO_OPTION);
             if (confirm == JOptionPane.YES_OPTION) {
+                folderMenuItemCache.remove(folder);
+                avatarIconCache.remove(folder);
                 AppContext.getService(SessionHierarchyService.class).deleteFolder(folder, AppConstants.DEFAULT_FOLDER);
                 if (mainWindow != null) {
                     mainWindow.switchFolder(AppConstants.DEFAULT_FOLDER);

@@ -530,6 +530,9 @@ public class SystemInfoPanel extends RoundedCardPanel {
         });
 
         sysInfoBtn.addActionListener(e -> {
+            if (AppExecutors.isShuttingDown()) {
+                return;
+            }
             if (currentSshService != null && currentSshService.getSession() != null && !currentSshService.getSession().isClosed()) {
                 AppExecutors.io().execute(new SystemMonitorTask(currentSshService, this::updateUIWithMetrics));
             } else {
@@ -579,16 +582,25 @@ public class SystemInfoPanel extends RoundedCardPanel {
     }
 
     private void startMonitoring(SshService sshService) {
+        if (AppExecutors.isShuttingDown()) {
+            return;
+        }
         if (this.currentSshService == sshService && monitorFuture != null && !monitorFuture.isCancelled()) {
             return;
         }
         stopMonitoring();
         this.currentSshService = sshService;
         statusDot.setForeground(ThemeUtils.getSuccessColor());
-        monitorFuture = AppExecutors.scheduler().scheduleAtFixedRate(
-                new SystemMonitorTask(currentSshService, this::updateUIWithMetrics),
-                0, 3, TimeUnit.SECONDS
-        );
+        try {
+            monitorFuture = AppExecutors.scheduler().scheduleAtFixedRate(
+                    new SystemMonitorTask(currentSshService, this::updateUIWithMetrics),
+                    0, 3, TimeUnit.SECONDS
+            );
+        } catch (RuntimeException e) {
+            if (!AppExecutors.isShuttingDown()) {
+                log.warn("Failed to schedule system monitor task", e);
+            }
+        }
     }
 
     private void stopMonitoring() {

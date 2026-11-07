@@ -507,6 +507,57 @@ public class TerminalSessionManager {
     }
 
     /**
+     * 同步更新当前文件夹下的标签页排列顺序（如平铺模式下拖拽卡片顶栏移动位置后同步底层模型与标签栏顺序），
+     * 保持各会话原有的序号标识与连接上下文不变。
+     */
+    public void reorderTabsInCurrentFolder(List<TerminalTab> newOrder) {
+        if (newOrder == null || newOrder.isEmpty()) {
+            return;
+        }
+        String folderName = model.getCurrentFolder();
+        List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+        if (folderTabs == null || folderTabs.size() < 2) {
+            return;
+        }
+        TerminalTab selectedTab = getCurrentTab();
+        List<TerminalTab> merged = new ArrayList<>(newOrder);
+        for (TerminalTab t : folderTabs) {
+            if (!merged.contains(t)) {
+                merged.add(t);
+            }
+        }
+        folderTabs.clear();
+        folderTabs.addAll(merged);
+
+        boolean prevSwitching = model.isSwitchingFolder();
+        model.setSwitchingFolder(true);
+        try {
+            boolean isTiled = model.isFolderTiled(folderName);
+            terminalTabbedPane.removeAll();
+            int selectedIdx = 0;
+            for (int i = 0; i < folderTabs.size(); i++) {
+                TerminalTab tab = folderTabs.get(i);
+                tab.setParentContext(terminalTabbedPane, this);
+                Component content = (isTiled || tab.getContentComponent() == null)
+                        ? createPlaceholderPanel()
+                        : tab.getContentComponent();
+                terminalTabbedPane.addTab(tab.getTitle(), content);
+                terminalTabbedPane.setTabComponentAt(i, tab.getTabComponent());
+                if (tab == selectedTab) {
+                    selectedIdx = i;
+                }
+            }
+            if (terminalTabbedPane.getTabCount() > 0) {
+                terminalTabbedPane.setSelectedIndex(selectedIdx);
+            }
+        } finally {
+            model.setSwitchingFolder(prevSwitching);
+        }
+        terminalTabbedPane.revalidate();
+        terminalTabbedPane.repaint();
+    }
+
+    /**
      * 选中并激活指定标签页
      */
     public void selectTab(TerminalTab tab) {

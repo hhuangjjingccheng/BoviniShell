@@ -30,6 +30,7 @@ import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.ui.components.TerminalTileCard;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -797,15 +798,22 @@ public class SwingTerminalPanel extends JPanel {
      */
     public void requestFocusInTerminal() {
         SwingUtilities.invokeLater(() -> {
+            // 若当前终端位于平铺卡片中且该卡片已处于非激活状态，绝不执行延迟抢焦，防止多卡片 invokeLater 相互抢焦引发死循环
+            TerminalTileCard parentCard = (TerminalTileCard) SwingUtilities.getAncestorOfClass(TerminalTileCard.class, this);
+            if (parentCard != null && !parentCard.isActive()) {
+                return;
+            }
             if (jediTermWidget != null) {
                 TerminalPanel tp = jediTermWidget.getTerminalPanel();
                 if (tp != null) {
                     boolean connected = isConnected();
                     tp.setCursorVisible(connected);
                     applyCursorConfig(tp);
-                    tp.requestFocusInWindow();
+                    if (!tp.isFocusOwner()) {
+                        tp.requestFocusInWindow();
+                    }
                     tp.repaint();
-                } else {
+                } else if (!jediTermWidget.isFocusOwner()) {
                     jediTermWidget.requestFocusInWindow();
                 }
             }

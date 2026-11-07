@@ -463,6 +463,23 @@ public class AreaWallpaperTest {
         assertFalse(dialogRenderer.hasWallpaper(), "清除路径后 DIALOG 壁纸应为未激活状态");
     }
 
+    @Test
+    public void testProjectDropdownWarmupAndPopupPerformance() throws Exception {
+        com.jgl.bovinishell.utils.PinyinUtils.warmupAsync();
+        assertEquals("DE", com.jgl.bovinishell.utils.PinyinUtils.getInitialLetters("default"));
+        assertEquals("UB", com.jgl.bovinishell.utils.PinyinUtils.getInitialLetters("ubuntu22"));
+        assertEquals("CS", com.jgl.bovinishell.utils.PinyinUtils.getInitialLetters("测试"));
+
+        // 验证预热与缓存后重复提取汉字拼音首字母与环境检测具备极低耗时（毫秒级以内完成 1000 次调用）
+        long startNs = System.nanoTime();
+        for (int i = 0; i < 1000; i++) {
+            assertEquals("CS", com.jgl.bovinishell.utils.PinyinUtils.getInitialLetters("测试"));
+            assertTrue(com.jgl.bovinishell.config.AppConstants.isUnitTestEnvironment());
+        }
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000;
+        assertTrue(elapsedMs < 100, "1000 次拼音首字母缓存读取与单测环境检测耗时应远小于 100ms，实际: " + elapsedMs + "ms");
+    }
+
     @SuppressWarnings("unchecked")
     private static <T extends Component> T findFirstComponent(Container root, Class<T> type) {
         for (Component c : root.getComponents()) {

@@ -260,15 +260,24 @@ public final class FontUtils {
     private static final String[] AVATAR_LATIN_FONTS = {
             "SF Pro Text", "SF Pro Display", "SF Pro", "Inter", "Helvetica Neue", "Arial", "Segoe UI", Font.SANS_SERIF
     };
+    private static volatile Font cachedAvatarBaseFont;
 
     /**
      * 获取专用于头像/徽标英文字母渲染的西文字体
      */
     public static Font getAvatarFont(int style, float size) {
-        for (String family : AVATAR_LATIN_FONTS) {
-            if (isFontAvailable(family)) {
-                return new Font(family, style, (int) Math.round(size)).deriveFont(style, size);
+        Font base = cachedAvatarBaseFont;
+        if (base == null) {
+            for (String family : AVATAR_LATIN_FONTS) {
+                if (isFontAvailable(family)) {
+                    base = new Font(family, Font.PLAIN, 12);
+                    cachedAvatarBaseFont = base;
+                    break;
+                }
             }
+        }
+        if (base != null) {
+            return base.deriveFont(style, size);
         }
         return getUIFont(style, size);
     }

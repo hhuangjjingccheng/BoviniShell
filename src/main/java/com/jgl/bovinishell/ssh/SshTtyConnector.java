@@ -120,12 +120,26 @@ public class SshTtyConnector implements TtyConnector {
         ChannelShell ch = this.channel;
         this.channel = null;
         if (ch != null && !ch.isClosed()) {
-            AppExecutors.io().execute(() -> {
+            if (AppExecutors.isShuttingDown()) {
                 try {
                     ch.close(true);
                 } catch (Exception ignored) {
                 }
-            });
+            } else {
+                try {
+                    AppExecutors.io().execute(() -> {
+                        try {
+                            ch.close(true);
+                        } catch (Exception ignored) {
+                        }
+                    });
+                } catch (RuntimeException ignored) {
+                    try {
+                        ch.close(true);
+                    } catch (Exception ignored2) {
+                    }
+                }
+            }
         }
     }
 

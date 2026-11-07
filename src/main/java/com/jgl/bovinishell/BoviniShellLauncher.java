@@ -93,10 +93,10 @@ public class BoviniShellLauncher {
                 ExceptionDialog.showDialog(null, ex);
             }
         });
-        // 注册 JVM 退出钩子，安全关闭全局线程池与 SshClient
+        // 注册 JVM 退出钩子，先立即关闭全局 SshClient 释放活动通道，再安全关闭全局线程池
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            AppExecutors.shutdown();
             SshClientManager.shutdown();
+            AppExecutors.shutdown();
         }, "bovini-shutdown-hook"));
 
         // 在主线程预加载并注册全局中英文思源黑体与 JetBrains Mono 字体

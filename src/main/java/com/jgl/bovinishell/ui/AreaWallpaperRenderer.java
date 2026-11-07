@@ -16,12 +16,14 @@ import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -64,6 +66,24 @@ public class AreaWallpaperRenderer {
     private volatile String wallpaperStyle = "COVER";
     private volatile BufferedImage wallpaperImage = null;
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+
+    // 预缩放与遮罩合成离屏缓存，避免 JPopupMenu / 面板重绘时在 EDT 每帧对高分辨率原图重复执行双线性插值缩放
+    private volatile BufferedImage cachedRenderedWallpaper;
+    private volatile BufferedImage cachedSourceImage;
+    private volatile int cachedPixelW = -1;
+    private volatile int cachedPixelH = -1;
+    private volatile int cachedLogicW = -1;
+    private volatile int cachedLogicH = -1;
+    private volatile int cachedArc = -1;
+    private volatile boolean cachedDark = false;
+    private volatile float cachedOpacity = -1f;
+    private volatile String cachedStyle = "";
+    private volatile int cachedBaseBgRgb = 0;
+
+    private void invalidateRenderCache() {
+        cachedRenderedWallpaper = null;
+        cachedSourceImage = null;
+    }
 
     private AreaWallpaperRenderer(AreaType areaType) {
         this.areaType = areaType;
@@ -120,6 +140,7 @@ public class AreaWallpaperRenderer {
 
         this.wallpaperOpacity = opacity;
         this.wallpaperStyle = style;
+        invalidateRenderCache();
 
         if (path.isEmpty()) {
             this.wallpaperPath = "";
@@ -145,10 +166,12 @@ public class AreaWallpaperRenderer {
         final String targetPath = path;
         AppExecutors.io().execute(() -> {
             try {
-                BufferedImage img = ImageIO.read(file);
+                BufferedImage rawImg = ImageIO.read(file);
+                BufferedImage optimizedImg = prepareOptimizedSourceImage(rawImg, areaType);
                 synchronized (AreaWallpaperRenderer.this) {
                     if (targetPath.equals(wallpaperPath)) {
-                        wallpaperImage = img;
+                        wallpaperImage = optimizedImg;
+                        invalidateRenderCache();
                     }
                 }
                 notifyChange();
@@ -157,11 +180,53 @@ public class AreaWallpaperRenderer {
                 synchronized (AreaWallpaperRenderer.this) {
                     if (targetPath.equals(wallpaperPath)) {
                         wallpaperImage = null;
+                        invalidateRenderCache();
                     }
                 }
                 notifyChange();
             }
         });
+    }
+
+    /**
+     * 在后台 IO 线程将解码后的原始图像（通常为非加速的 TYPE_3BYTE_BGR 2K/4K 大图）
+     * 预缩放并转换为与 macOS Metal / Java2D 硬件管线兼容的 TYPE_INT_ARGB_PRE 格式，
+     * 避免首次在 EDT 渲染弹出菜单或面板时因同步转换色彩空间与大幅缩图引发卡顿。
+     */
+    private static BufferedImage prepareOptimizedSourceImage(BufferedImage raw, AreaType areaType) {
+        if (raw == null) {
+            return null;
+        }
+        int srcW = raw.getWidth();
+        int srcH = raw.getHeight();
+        if (srcW <= 0 || srcH <= 0) {
+            return raw;
+        }
+        int maxDim = switch (areaType) {
+            case POPUP_MENU, FLOATING_POPOVER -> 800;
+            case EXPLORER, SYSTEM_INFO -> 1440;
+            default -> 2560;
+        };
+        double scale = 1.0;
+        int maxSrc = Math.max(srcW, srcH);
+        if (maxSrc > maxDim) {
+            scale = (double) maxDim / maxSrc;
+        }
+        int dstW = Math.max(1, (int) Math.round(srcW * scale));
+        int dstH = Math.max(1, (int) Math.round(srcH * scale));
+        if (dstW == srcW && dstH == srcH && raw.getType() == BufferedImage.TYPE_INT_ARGB_PRE) {
+            return raw;
+        }
+        BufferedImage compatible = new BufferedImage(dstW, dstH, BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g2 = compatible.createGraphics();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g2.drawImage(raw, 0, 0, dstW, dstH, null);
+        } finally {
+            g2.dispose();
+        }
+        return compatible;
     }
 
     public boolean hasWallpaper() {
@@ -205,73 +270,131 @@ public class AreaWallpaperRenderer {
         BufferedImage img = wallpaperImage;
         if (img == null) return;
 
+        Color baseBg = isDark ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
+        String style = wallpaperStyle != null ? wallpaperStyle.toUpperCase() : "COVER";
+        float opacity = wallpaperOpacity;
+
+        double sx = 1.0;
+        double sy = 1.0;
+        if (g instanceof Graphics2D g2d) {
+            AffineTransform tx = g2d.getTransform();
+            double txSx = Math.abs(tx.getScaleX());
+            double txSy = Math.abs(tx.getScaleY());
+            if (txSx > 0 && !Double.isNaN(txSx)) sx = txSx;
+            if (txSy > 0 && !Double.isNaN(txSy)) sy = txSy;
+        }
+        int pixelW = Math.max(1, (int) Math.round(w * sx));
+        int pixelH = Math.max(1, (int) Math.round(h * sy));
+
+        if (pixelW <= 4096 && pixelH <= 4096) {
+            BufferedImage rendered = cachedRenderedWallpaper;
+            if (rendered == null
+                    || cachedSourceImage != img
+                    || cachedPixelW != pixelW
+                    || cachedPixelH != pixelH
+                    || cachedLogicW != w
+                    || cachedLogicH != h
+                    || cachedArc != arc
+                    || cachedDark != isDark
+                    || Float.compare(cachedOpacity, opacity) != 0
+                    || !Objects.equals(cachedStyle, style)
+                    || cachedBaseBgRgb != baseBg.getRGB()) {
+                rendered = new BufferedImage(pixelW, pixelH, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D gOff = rendered.createGraphics();
+                try {
+                    if (sx != 1.0 || sy != 1.0) {
+                        gOff.scale(sx, sy);
+                    }
+                    renderWallpaperDirect(gOff, w, h, arc, baseBg, img, style, opacity);
+                } finally {
+                    gOff.dispose();
+                }
+                cachedSourceImage = img;
+                cachedPixelW = pixelW;
+                cachedPixelH = pixelH;
+                cachedLogicW = w;
+                cachedLogicH = h;
+                cachedArc = arc;
+                cachedDark = isDark;
+                cachedOpacity = opacity;
+                cachedStyle = style;
+                cachedBaseBgRgb = baseBg.getRGB();
+                cachedRenderedWallpaper = rendered;
+            }
+            g.drawImage(rendered, 0, 0, w, h, null);
+            return;
+        }
+
         Graphics2D g2 = (Graphics2D) g.create();
         try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-
-            if (arc > 0) {
-                g2.clip(ThemeUtils.createCardClip(w, h, arc));
-            }
-
-            // 1. 底层基底卡片色彩
-            Color baseBg = isDark ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-            g2.setColor(baseBg);
-            g2.fillRect(0, 0, w, h);
-
-            // 2. 根据样式模式计算缩放与平铺几何
-            int imgW = img.getWidth();
-            int imgH = img.getHeight();
-            if (imgW > 0 && imgH > 0) {
-                String style = wallpaperStyle != null ? wallpaperStyle.toUpperCase() : "COVER";
-                int drawX = 0, drawY = 0, drawW = w, drawH = h;
-                switch (style) {
-                    case "CONTAIN": {
-                        double scale = Math.min((double) w / imgW, (double) h / imgH);
-                        drawW = (int) Math.round(imgW * scale);
-                        drawH = (int) Math.round(imgH * scale);
-                        drawX = (w - drawW) / 2;
-                        drawY = (h - drawH) / 2;
-                        break;
-                    }
-                    case "CENTER": {
-                        drawW = imgW;
-                        drawH = imgH;
-                        drawX = (w - drawW) / 2;
-                        drawY = (h - drawH) / 2;
-                        break;
-                    }
-                    case "STRETCH": {
-                        drawW = w;
-                        drawH = h;
-                        drawX = 0;
-                        drawY = 0;
-                        break;
-                    }
-                    case "COVER":
-                    default: {
-                        double scale = Math.max((double) w / imgW, (double) h / imgH);
-                        drawW = (int) Math.round(imgW * scale);
-                        drawH = (int) Math.round(imgH * scale);
-                        drawX = (w - drawW) / 2;
-                        drawY = (h - drawH) / 2;
-                        break;
-                    }
-                }
-                g2.drawImage(img, drawX, drawY, drawW, drawH, null);
-
-                // 3. 叠加半透明暗化/亮化遮罩，兼顾壁纸视觉美感与字符极致清晰度
-                float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - wallpaperOpacity));
-                if (maskAlpha > 0.01f) {
-                    int alpha = Math.min(255, Math.round(maskAlpha * 255));
-                    Color maskColor = new Color(baseBg.getRed(), baseBg.getGreen(), baseBg.getBlue(), alpha);
-                    g2.setColor(maskColor);
-                    g2.fillRect(0, 0, w, h);
-                }
-            }
+            renderWallpaperDirect(g2, w, h, arc, baseBg, img, style, opacity);
         } finally {
             g2.dispose();
+        }
+    }
+
+    private void renderWallpaperDirect(Graphics2D g2, int w, int h, int arc, Color baseBg,
+                                       BufferedImage img, String style, float opacity) {
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+
+        if (arc > 0) {
+            g2.clip(ThemeUtils.createCardClip(w, h, arc));
+        }
+
+        // 1. 底层基底卡片色彩
+        g2.setColor(baseBg);
+        g2.fillRect(0, 0, w, h);
+
+        // 2. 根据样式模式计算缩放与平铺几何
+        int imgW = img.getWidth();
+        int imgH = img.getHeight();
+        if (imgW > 0 && imgH > 0) {
+            int drawX = 0, drawY = 0, drawW = w, drawH = h;
+            switch (style) {
+                case "CONTAIN": {
+                    double scale = Math.min((double) w / imgW, (double) h / imgH);
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = (w - drawW) / 2;
+                    drawY = (h - drawH) / 2;
+                    break;
+                }
+                case "CENTER": {
+                    drawW = imgW;
+                    drawH = imgH;
+                    drawX = (w - drawW) / 2;
+                    drawY = (h - drawH) / 2;
+                    break;
+                }
+                case "STRETCH": {
+                    drawW = w;
+                    drawH = h;
+                    drawX = 0;
+                    drawY = 0;
+                    break;
+                }
+                case "COVER":
+                default: {
+                    double scale = Math.max((double) w / imgW, (double) h / imgH);
+                    drawW = (int) Math.round(imgW * scale);
+                    drawH = (int) Math.round(imgH * scale);
+                    drawX = (w - drawW) / 2;
+                    drawY = (h - drawH) / 2;
+                    break;
+                }
+            }
+            g2.drawImage(img, drawX, drawY, drawW, drawH, null);
+
+            // 3. 叠加半透明暗化/亮化遮罩，兼顾壁纸视觉美感与字符极致清晰度
+            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - opacity));
+            if (maskAlpha > 0.01f) {
+                int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                Color maskColor = new Color(baseBg.getRed(), baseBg.getGreen(), baseBg.getBlue(), alpha);
+                g2.setColor(maskColor);
+                g2.fillRect(0, 0, w, h);
+            }
         }
     }
 }

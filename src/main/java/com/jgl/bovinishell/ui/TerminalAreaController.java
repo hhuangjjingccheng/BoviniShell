@@ -413,6 +413,7 @@ public class TerminalAreaController {
                 tab -> sessionManager.closeTab(tab),
                 tab -> sessionManager.reconnectTab(tab)
         );
+        tiledTerminalPanel.setTabOrderChangeCallback(sessionManager::reorderTabsInCurrentFolder);
 
         // 搜索覆盖层组件
         searchField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_SEARCH_PLACEHOLDER));
@@ -956,7 +957,7 @@ public class TerminalAreaController {
     }
 
     private void requestConnectionProbe() {
-        if (connectionProbeRunning.get()) {
+        if (connectionProbeRunning.get() || AppExecutors.isShuttingDown()) {
             return;
         }
         SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
@@ -983,7 +984,9 @@ public class TerminalAreaController {
             });
         } catch (RuntimeException e) {
             connectionProbeRunning.set(false);
-            log.warn("Failed to schedule SSH connection probe", e);
+            if (!AppExecutors.isShuttingDown()) {
+                log.warn("Failed to schedule SSH connection probe", e);
+            }
         }
     }
 
@@ -1186,6 +1189,9 @@ public class TerminalAreaController {
     }
 
     private void onTabSelectionChanged() {
+        if (model != null && model.isSwitchingFolder()) {
+            return;
+        }
         int index = terminalTabbedPane.getSelectedIndex();
         if (index >= 0 && index < terminalTabbedPane.getTabCount()) {
             if (isTiledMode()) {
@@ -1322,8 +1328,10 @@ public class TerminalAreaController {
             CardLayout cl = (CardLayout) centerCardPanel.getLayout();
             cl.show(centerCardPanel, "tiled");
 
-            // 默认聚焦底栏命令输入框（针对当前点亮的终端会话）
-            SwingUtilities.invokeLater(commandInputField::requestFocusInWindow);
+            // 仅当当前活动会话尚无就绪终端面板时，才退化聚焦至底栏命令输入框，避免与活动卡片终端互抢焦点
+            if (activeTab == null || activeTab.getTerminalPanel() == null) {
+                SwingUtilities.invokeLater(commandInputField::requestFocusInWindow);
+            }
         } else {
             // 还原为普通单会话标签页模式
             TerminalTab activeTab = tiledTerminalPanel.getActiveTab();

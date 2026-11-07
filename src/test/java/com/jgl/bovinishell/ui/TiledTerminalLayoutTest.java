@@ -1027,4 +1027,236 @@ class TiledTerminalLayoutTest {
         // 清理释放
         controller.getTiledTerminalPanel().clearCards();
     }
+
+    @Test
+    @DisplayName("验证平铺模式下拖拽上方 SSH 标签区域移动位置及底层标签顺序同步")
+    void testTiledHeaderDragMoveAndTabOrderSync() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionMgr = controller.getSessionManager();
+
+        String folder = "drag-move-folder";
+        model.openFolder(folder);
+        model.setCurrentFolder(folder);
+
+        SessionConfig cfg = new SessionConfig();
+        cfg.setHost("192.168.20.230");
+        cfg.setFolderName(folder);
+
+        TerminalTab tab1 = new TerminalTab(1, "192.168.20.230", cfg, new SwingTerminalPanel(cfg, null));
+        TerminalTab tab2 = new TerminalTab(2, "192.168.20.230", cfg, new SwingTerminalPanel(cfg, null));
+        TerminalTab tab3 = new TerminalTab(3, "192.168.20.230", cfg, new SwingTerminalPanel(cfg, null));
+
+        model.addTabToFolder(folder, tab1);
+        model.addTabToFolder(folder, tab2);
+        model.addTabToFolder(folder, tab3);
+
+        controller.switchFolder(folder);
+        sessionMgr.switchFolder(folder);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        controller.setTiledMode(true);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(controller.isTiledMode());
+
+        TiledTerminalPanel tiledPanel = controller.getTiledTerminalPanel();
+        tiledPanel.setSize(900, 600);
+        layoutRecursively(tiledPanel);
+
+        assertEquals(3, tiledPanel.getTileCards().size());
+        assertEquals(4, tiledPanel.getGridCells().size(), "3 个会话在 2x2 网格中应包含 3 张卡片与 1 个空白槽位");
+
+        TerminalTileCard card1 = tiledPanel.getTileCards().get(0);
+        TerminalTileCard card2 = tiledPanel.getTileCards().get(1);
+        TerminalTileCard card3 = tiledPanel.getTileCards().get(2);
+        assertEquals(tab1, card1.getTab());
+        assertEquals(tab2, card2.getTab());
+        assertEquals(tab3, card3.getTab());
+
+        // 1. 模拟按住 card1 顶栏 SSH 标签区域并拖拽至 card2 所在区域释放
+        JPanel header1 = card1.getHeaderPanel();
+        Point card2CenterInPanel = SwingUtilities.convertPoint(
+                card2, card2.getWidth() / 2, card2.getHeight() / 2, tiledPanel);
+        Point dragTargetInHeader1 = SwingUtilities.convertPoint(
+                tiledPanel, card2CenterInPanel.x, card2CenterInPanel.y, header1);
+
+        MouseEvent pressEvt = new MouseEvent(
+                header1, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                MouseEvent.BUTTON1_DOWN_MASK, 10, 10, 1, false, MouseEvent.BUTTON1);
+        header1.dispatchEvent(pressEvt);
+
+        MouseEvent dragEvt = new MouseEvent(
+                header1, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis() + 16,
+                MouseEvent.BUTTON1_DOWN_MASK, dragTargetInHeader1.x, dragTargetInHeader1.y, 0, false, MouseEvent.BUTTON1);
+        header1.dispatchEvent(dragEvt);
+
+        // 验证拖拽过程中绘制悬浮 Ghost 与落点高亮不抛异常
+        BufferedImage dragSnap = new BufferedImage(900, 600, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = dragSnap.createGraphics();
+        assertDoesNotThrow(() -> tiledPanel.paint(g2));
+        g2.dispose();
+
+        MouseEvent releaseEvt = new MouseEvent(
+                header1, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis() + 32,
+                0, dragTargetInHeader1.x, dragTargetInHeader1.y, 1, false, MouseEvent.BUTTON1);
+        header1.dispatchEvent(releaseEvt);
+        layoutRecursively(tiledPanel);
+
+        // 验证 card1 与 card2 位置已成功互换，且各自会话序号保持不变
+        assertEquals(tab2, tiledPanel.getTileCards().get(0).getTab(), "拖拽交换后第一个位置应为原 tab2");
+        assertEquals(tab1, tiledPanel.getTileCards().get(1).getTab(), "拖拽交换后第二个位置应为原 tab1");
+        assertEquals(tab3, tiledPanel.getTileCards().get(2).getTab(), "第三个位置应仍为 tab3");
+        assertEquals(2, tab2.getSessionIndex(), "tab2 会话序号应保持为 2");
+        assertEquals(1, tab1.getSessionIndex(), "tab1 会话序号应保持为 1");
+
+        // 验证底层 TerminalModel 与 JTabbedPane 的标签顺序已同步更新
+        List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folder);
+        assertEquals(List.of(tab2, tab1, tab3), folderTabs, "底层模型标签顺序应与平铺卡片最新顺序严格同步");
+
+        // 2. 验证将卡片拖拽至第 4 个空白槽位 (slot 3) 也能正常移动位置
+        assertTrue(tiledPanel.swapGridSlots(1, 3), "应支持将卡片移入 2x2 网格右下角的第 4 槽位");
+        assertEquals(card1, tiledPanel.getGridCells().get(3), "右下角第 4 槽位应变为 card1");
+
+        controller.getTiledTerminalPanel().clearCards();
+    }
+
+    @Test
+    @DisplayName("验证平铺模式下右键上方 SSH 标签区域弹出与单标签栏一致的五项上下文菜单及功能执行")
+    void testTiledHeaderRightClickContextMenu() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionMgr = controller.getSessionManager();
+
+        String folder = "ctx-menu-folder";
+        model.openFolder(folder);
+        model.setCurrentFolder(folder);
+
+        SessionConfig cfg = new SessionConfig();
+        cfg.setHost("192.168.20.230");
+        cfg.setFolderName(folder);
+
+        TerminalTab tab1 = new TerminalTab(1, "192.168.20.230", cfg, new SwingTerminalPanel(cfg, null));
+        TerminalTab tab2 = new TerminalTab(2, "192.168.20.230", cfg, new SwingTerminalPanel(cfg, null));
+        TerminalTab tab3 = new TerminalTab(3, "192.168.20.230", cfg, new SwingTerminalPanel(cfg, null));
+
+        model.addTabToFolder(folder, tab1);
+        model.addTabToFolder(folder, tab2);
+        model.addTabToFolder(folder, tab3);
+
+        controller.switchFolder(folder);
+        sessionMgr.switchFolder(folder);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        controller.setTiledMode(true);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(controller.isTiledMode());
+
+        TiledTerminalPanel tiledPanel = controller.getTiledTerminalPanel();
+        assertEquals(3, tiledPanel.getTileCards().size());
+
+        TerminalTileCard card2 = tiledPanel.getTileCards().get(1);
+        JPopupMenu menu = card2.createHeaderContextMenu();
+        assertNotNull(menu, "平铺卡片顶栏右键菜单不应为 null");
+
+        // 菜单结构：0=复制会话, 1=Separator, 2=关闭标签页, 3=关闭其他标签页, 4=关闭右侧标签页, 5=关闭全部标签页
+        assertEquals(6, menu.getComponentCount(), "右键菜单应包含 5 个菜单项与 1 条分割线");
+        assertTrue(menu.getComponent(0) instanceof JMenuItem);
+        assertTrue(menu.getComponent(1) instanceof JPopupMenu.Separator);
+        JMenuItem dupItem = (JMenuItem) menu.getComponent(0);
+        JMenuItem closeItem = (JMenuItem) menu.getComponent(2);
+        JMenuItem closeOthersItem = (JMenuItem) menu.getComponent(3);
+        JMenuItem closeRightItem = (JMenuItem) menu.getComponent(4);
+        JMenuItem closeAllItem = (JMenuItem) menu.getComponent(5);
+
+        assertNotNull(dupItem.getIcon(), "「复制会话」应带有系统图标");
+        assertNotNull(closeItem.getIcon(), "「关闭标签页」应带有关闭图标");
+        assertNotNull(closeOthersItem.getIcon(), "「关闭其他标签页」应带有图标");
+
+        // 触发 card2 右键菜单中的「关闭右侧标签页」，应关闭排在 card2 之后的 tab3，保留 tab1 与 tab2
+        closeRightItem.doClick();
+        SwingUtilities.invokeAndWait(() -> {});
+
+        List<TerminalTab> remainingAfterCloseRight = model.getFolderTabsMap().get(folder);
+        assertEquals(List.of(tab1, tab2), remainingAfterCloseRight, "「关闭右侧标签页」应精准关闭 card2 之后的 tab3");
+        assertTrue(controller.isTiledMode(), "剩余 2 个会话应继续维持平铺模式");
+
+        // 触发「关闭全部标签页」
+        closeAllItem.doClick();
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(controller.isTiledMode(), "全部关闭后应退出平铺模式");
+        assertEquals(0, controller.getTerminalTabbedPane().getTabCount());
+
+        controller.getTiledTerminalPanel().clearCards();
+    }
+
+    @Test
+    @DisplayName("验证平铺模式拖拽交换及多卡片异步聚焦时绝不产生焦点乒乓死循环与重复会话切换风暴")
+    void testNoFocusPingPongDuringTiledSwapAndAsyncFocus() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionMgr = controller.getSessionManager();
+
+        String folder = "no-pingpong-folder";
+        model.openFolder(folder);
+        model.setCurrentFolder(folder);
+
+        SessionConfig cfg1 = new SessionConfig();
+        cfg1.setHost("192.168.20.230");
+        cfg1.setFolderName(folder);
+
+        SessionConfig cfg2 = new SessionConfig();
+        cfg2.setHost("192.168.20.230");
+        cfg2.setFolderName(folder);
+
+        TerminalTab tab1 = new TerminalTab(1, "192.168.20.230", cfg1, new SwingTerminalPanel(cfg1, null));
+        TerminalTab tab2 = new TerminalTab(2, "192.168.20.230", cfg2, new SwingTerminalPanel(cfg2, null));
+
+        model.addTabToFolder(folder, tab1);
+        model.addTabToFolder(folder, tab2);
+
+        controller.switchFolder(folder);
+        sessionMgr.switchFolder(folder);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        controller.setTiledMode(true);
+        SwingUtilities.invokeAndWait(() -> {});
+
+        TiledTerminalPanel tiledPanel = controller.getTiledTerminalPanel();
+        assertEquals(2, tiledPanel.getTileCards().size());
+
+        java.util.concurrent.atomic.AtomicInteger tabSwitchCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        com.jgl.bovinishell.core.EventBusManager.Subscription sub =
+                com.jgl.bovinishell.core.EventBusManager.subscribe(
+                        com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent.class,
+                        evt -> tabSwitchCount.incrementAndGet());
+        try {
+            tabSwitchCount.set(0);
+
+            // 1. 执行槽位互换（含 reorderTabsInCurrentFolder），验证重排期间由于 isSuppressFocusSync 与 isSwitchingFolder 防护，
+            // 绝不误激活非目标卡片，也不会触发乒乓循环
+            assertTrue(tiledPanel.swapGridSlots(0, 1));
+            for (int i = 0; i < 5; i++) {
+                SwingUtilities.invokeAndWait(() -> {});
+            }
+
+            assertSame(tab1, tiledPanel.getActiveTab(), "移动后的原激活卡片 tab1 应保持为唯一活动卡片");
+            assertTrue(tabSwitchCount.get() <= 2,
+                    "交换槽位不应引发高频乒乓事件风暴，实测事件数: " + tabSwitchCount.get());
+
+            // 2. 模拟两个卡片同时排队 requestFocusInTerminal 及触发 FOCUS_GAINED，验证不会发生递归互抢
+            tabSwitchCount.set(0);
+            TerminalTileCard cardForTab2 = tiledPanel.getTileCards().get(0);
+            TerminalTileCard cardForTab1 = tiledPanel.getTileCards().get(1);
+
+            cardForTab2.getTerminalPanel().requestFocusInTerminal();
+            cardForTab1.getTerminalPanel().requestFocusInTerminal();
+            for (int i = 0; i < 5; i++) {
+                SwingUtilities.invokeAndWait(() -> {});
+            }
+            assertEquals(0, tabSwitchCount.get(), "非激活卡片排队中的 requestFocusInTerminal 应被静默拦截，不触发切换");
+        } finally {
+            sub.unsubscribe();
+            tiledPanel.clearCards();
+        }
+    }
 }

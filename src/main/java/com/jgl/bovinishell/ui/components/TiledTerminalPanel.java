@@ -1,10 +1,14 @@
 package com.jgl.bovinishell.ui.components;
 
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -23,17 +27,90 @@ import java.util.function.Consumer;
  * </ul>
  */
 public class TiledTerminalPanel extends JPanel {
+    private static final int DRAG_THRESHOLD_PX = 4;
+    private static final Color DRAG_ACCENT_COLOR = Color.decode("#3574F0");
+
     private final List<TerminalTileCard> tileCards = new ArrayList<>();
+    private final List<Component> gridCells = new ArrayList<>();
     private final List<SplitNode> splitNodes = new ArrayList<>();
     private Component rootSplitComponent = null;
 
     private Consumer<TerminalTab> tabSelectCallback;
     private Consumer<TerminalTab> tabCloseCallback;
     private Consumer<TerminalTab> tabReconnectCallback;
+    private Consumer<List<TerminalTab>> tabOrderChangeCallback;
     private TerminalTab activeTab = null;
 
     private boolean userAdjustedDividers = false;
     private boolean updatingDividersProgrammatically = false;
+    private int focusSyncSuppressDepth = 0;
+
+    // 顶栏拖拽移动状态
+    private TerminalTileCard dragCandidateCard = null;
+    private Point dragStartPoint = null;
+    private TerminalTileCard draggingCard = null;
+    private int draggingSlotIndex = -1;
+    private int hoverSlotIndex = -1;
+    private Point dragCurrentPoint = null;
+
+    private final TerminalTileCard.HeaderDragListener cardHeaderDragListener = new TerminalTileCard.HeaderDragListener() {
+        @Override
+        public void onDragStart(TerminalTileCard card, MouseEvent e) {
+            resetDragState();
+            if (gridCells.size() < 2 || card == null || e == null) {
+                return;
+            }
+            dragCandidateCard = card;
+            dragStartPoint = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), TiledTerminalPanel.this);
+        }
+
+        @Override
+        public void onDragMove(TerminalTileCard card, MouseEvent e) {
+            if (dragCandidateCard != card || dragStartPoint == null || gridCells.size() < 2 || e == null) {
+                return;
+            }
+            Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), TiledTerminalPanel.this);
+            if (draggingCard == null) {
+                if (pt.distance(dragStartPoint) < DRAG_THRESHOLD_PX) {
+                    return;
+                }
+                int slotIdx = gridCells.indexOf(card);
+                if (slotIdx < 0) {
+                    return;
+                }
+                draggingCard = card;
+                draggingSlotIndex = slotIdx;
+                if (card.getHeaderPanel() != null) {
+                    card.getHeaderPanel().setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                }
+            }
+            dragCurrentPoint = pt;
+            hoverSlotIndex = findSlotIndexAt(pt);
+            repaint();
+        }
+
+        @Override
+        public void onDragEnd(TerminalTileCard card, MouseEvent e) {
+            if (card != null && card.getHeaderPanel() != null) {
+                card.getHeaderPanel().setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            }
+            if (draggingCard == card && draggingSlotIndex >= 0 && e != null) {
+                Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), TiledTerminalPanel.this);
+                int targetSlot = findSlotIndexAt(pt);
+                if (targetSlot < 0) {
+                    targetSlot = hoverSlotIndex;
+                }
+                int fromSlot = draggingSlotIndex;
+                resetDragState();
+                if (targetSlot >= 0 && targetSlot != fromSlot) {
+                    swapGridSlots(fromSlot, targetSlot);
+                }
+                repaint();
+            } else {
+                resetDragState();
+            }
+        }
+    };
 
     private static class SplitNode {
         final JSplitPane splitPane;
@@ -62,22 +139,61 @@ public class TiledTerminalPanel extends JPanel {
         this.tabReconnectCallback = onReconnect;
     }
 
+    public void setTabOrderChangeCallback(Consumer<List<TerminalTab>> onOrderChanged) {
+        this.tabOrderChangeCallback = onOrderChanged;
+    }
+
+    private void resetDragState() {
+        dragCandidateCard = null;
+        dragStartPoint = null;
+        draggingCard = null;
+        draggingSlotIndex = -1;
+        hoverSlotIndex = -1;
+        dragCurrentPoint = null;
+    }
+
+    /**
+     * 判断当前是否处于容器重排、组件交换或拖拽移动保护窗口期（此期间屏蔽底层 AWT 组件层级变动触发的瞬态焦点转移）
+     */
+    public boolean isSuppressFocusSync() {
+        return focusSyncSuppressDepth > 0 || draggingCard != null;
+    }
+
+    private void beginSuppressFocusSync() {
+        focusSyncSuppressDepth++;
+    }
+
+    private void endSuppressFocusSyncAsync() {
+        SwingUtilities.invokeLater(() -> {
+            if (focusSyncSuppressDepth > 0) {
+                focusSyncSuppressDepth--;
+            }
+        });
+    }
+
     /**
      * 彻底清理并释放所有子卡片资源及分屏组件
      */
     public void clearCards() {
-        List<TerminalTileCard> cardsToDispose = new ArrayList<>(tileCards);
-        tileCards.clear();
-        for (TerminalTileCard card : cardsToDispose) {
-            if (card != null) {
-                card.dispose();
+        beginSuppressFocusSync();
+        try {
+            resetDragState();
+            List<TerminalTileCard> cardsToDispose = new ArrayList<>(tileCards);
+            tileCards.clear();
+            gridCells.clear();
+            for (TerminalTileCard card : cardsToDispose) {
+                if (card != null) {
+                    card.dispose();
+                }
             }
+            splitNodes.clear();
+            rootSplitComponent = null;
+            removeAll();
+            activeTab = null;
+            userAdjustedDividers = false;
+        } finally {
+            endSuppressFocusSyncAsync();
         }
-        splitNodes.clear();
-        rootSplitComponent = null;
-        removeAll();
-        activeTab = null;
-        userAdjustedDividers = false;
     }
 
     /**
@@ -131,88 +247,96 @@ public class TiledTerminalPanel extends JPanel {
      * @param preferredActiveTab 优先激活的标签页（若为 null 则默认激活第一个）
      */
     public void arrangeTabs(List<TerminalTab> tabs, TerminalTab preferredActiveTab) {
-        clearCards();
+        beginSuppressFocusSync();
+        try {
+            clearCards();
 
-        if (tabs == null || tabs.isEmpty()) {
+            if (tabs == null || tabs.isEmpty()) {
+                revalidate();
+                repaint();
+                return;
+            }
+
+            TerminalTab targetActive = (preferredActiveTab != null && tabs.contains(preferredActiveTab))
+                    ? preferredActiveTab
+                    : tabs.get(0);
+
+            for (TerminalTab tab : tabs) {
+                TerminalTileCard card = new TerminalTileCard(
+                        tab,
+                        this::handleCardSelected,
+                        () -> {
+                            if (tabCloseCallback != null) {
+                                tabCloseCallback.accept(tab);
+                            }
+                        },
+                        () -> {
+                            if (tabReconnectCallback != null) {
+                                tabReconnectCallback.accept(tab);
+                            }
+                        }
+                );
+                card.setHeaderDragListener(cardHeaderDragListener);
+                tileCards.add(card);
+                if (tab == targetActive) {
+                    card.setActive(true, false);
+                    activeTab = tab;
+                } else {
+                    card.setActive(false, false);
+                }
+            }
+
+            int n = tabs.size();
+            if (n == 1) {
+                rootSplitComponent = tileCards.get(0);
+                gridCells.add(rootSplitComponent);
+                add(rootSplitComponent, BorderLayout.CENTER);
+            } else {
+                int rows;
+                int cols;
+                if (n == 2) {
+                    rows = 1;
+                    cols = 2;
+                } else if (n == 3 || n == 4) {
+                    rows = 2;
+                    cols = 2;
+                } else if (n <= 6) {
+                    rows = 2;
+                    cols = 3;
+                } else {
+                    cols = (int) Math.ceil(Math.sqrt(n));
+                    rows = (int) Math.ceil((double) n / cols);
+                }
+
+                int totalCells = rows * cols;
+                List<Component> allCells = new ArrayList<>(tileCards);
+                for (int i = n; i < totalCells; i++) {
+                    JPanel emptyCell = new JPanel();
+                    emptyCell.setOpaque(false);
+                    allCells.add(emptyCell);
+                }
+                gridCells.addAll(allCells);
+
+                List<Component> rowComponents = new ArrayList<>();
+                for (int r = 0; r < rows; r++) {
+                    int start = r * cols;
+                    int end = start + cols - 1;
+                    Component rowComp = buildLinearSplit(allCells, start, end, JSplitPane.HORIZONTAL_SPLIT);
+                    rowComponents.add(rowComp);
+                }
+
+                rootSplitComponent = buildLinearSplit(rowComponents, 0, rows - 1, JSplitPane.VERTICAL_SPLIT);
+                add(rootSplitComponent, BorderLayout.CENTER);
+            }
+
             revalidate();
             repaint();
-            return;
-        }
 
-        TerminalTab targetActive = (preferredActiveTab != null && tabs.contains(preferredActiveTab))
-                ? preferredActiveTab
-                : tabs.get(0);
-
-        for (TerminalTab tab : tabs) {
-            TerminalTileCard card = new TerminalTileCard(
-                    tab,
-                    this::handleCardSelected,
-                    () -> {
-                        if (tabCloseCallback != null) {
-                            tabCloseCallback.accept(tab);
-                        }
-                    },
-                    () -> {
-                        if (tabReconnectCallback != null) {
-                            tabReconnectCallback.accept(tab);
-                        }
-                    }
-            );
-            tileCards.add(card);
-            if (tab == targetActive) {
-                card.setActive(true);
-                activeTab = tab;
-            } else {
-                card.setActive(false);
+            if (activeTab != null && activeTab.getTerminalPanel() != null) {
+                activeTab.getTerminalPanel().requestFocusInTerminal();
             }
-        }
-
-        int n = tabs.size();
-        if (n == 1) {
-            rootSplitComponent = tileCards.get(0);
-            add(rootSplitComponent, BorderLayout.CENTER);
-        } else {
-            int rows;
-            int cols;
-            if (n == 2) {
-                rows = 1;
-                cols = 2;
-            } else if (n == 3 || n == 4) {
-                rows = 2;
-                cols = 2;
-            } else if (n <= 6) {
-                rows = 2;
-                cols = 3;
-            } else {
-                cols = (int) Math.ceil(Math.sqrt(n));
-                rows = (int) Math.ceil((double) n / cols);
-            }
-
-            int totalCells = rows * cols;
-            List<Component> allCells = new ArrayList<>(tileCards);
-            for (int i = n; i < totalCells; i++) {
-                JPanel emptyCell = new JPanel();
-                emptyCell.setOpaque(false);
-                allCells.add(emptyCell);
-            }
-
-            List<Component> rowComponents = new ArrayList<>();
-            for (int r = 0; r < rows; r++) {
-                int start = r * cols;
-                int end = start + cols - 1;
-                Component rowComp = buildLinearSplit(allCells, start, end, JSplitPane.HORIZONTAL_SPLIT);
-                rowComponents.add(rowComp);
-            }
-
-            rootSplitComponent = buildLinearSplit(rowComponents, 0, rows - 1, JSplitPane.VERTICAL_SPLIT);
-            add(rootSplitComponent, BorderLayout.CENTER);
-        }
-
-        revalidate();
-        repaint();
-
-        if (activeTab != null && activeTab.getTerminalPanel() != null) {
-            activeTab.getTerminalPanel().requestFocusInTerminal();
+        } finally {
+            endSuppressFocusSyncAsync();
         }
     }
 
@@ -245,9 +369,12 @@ public class TiledTerminalPanel extends JPanel {
     }
 
     private void handleCardSelected(TerminalTab tab) {
+        if (tab == null) {
+            return;
+        }
         this.activeTab = tab;
         for (TerminalTileCard card : tileCards) {
-            card.setActive(card.getTab() == tab);
+            card.setActive(card.getTab() == tab, false);
         }
         if (tabSelectCallback != null) {
             tabSelectCallback.accept(tab);
@@ -258,7 +385,7 @@ public class TiledTerminalPanel extends JPanel {
         if (tab == null) return;
         this.activeTab = tab;
         for (TerminalTileCard card : tileCards) {
-            card.setActive(card.getTab() == tab);
+            card.setActive(card.getTab() == tab, false);
         }
     }
 
@@ -287,6 +414,231 @@ public class TiledTerminalPanel extends JPanel {
 
     public List<TerminalTileCard> getTileCards() {
         return tileCards;
+    }
+
+    public List<Component> getGridCells() {
+        return gridCells;
+    }
+
+    private Rectangle getSlotBoundsInPanel(Component cell) {
+        if (cell == null || cell.getParent() == null || cell.getWidth() <= 0 || cell.getHeight() <= 0) {
+            return null;
+        }
+        Point topLeft = SwingUtilities.convertPoint(cell, 0, 0, this);
+        return new Rectangle(topLeft.x, topLeft.y, cell.getWidth(), cell.getHeight());
+    }
+
+    private int findSlotIndexAt(Point ptInPanel) {
+        if (ptInPanel == null) {
+            return -1;
+        }
+        for (int i = 0; i < gridCells.size(); i++) {
+            Rectangle bounds = getSlotBoundsInPanel(gridCells.get(i));
+            if (bounds != null && bounds.contains(ptInPanel)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * 原地交换平铺网格中两个槽位 (slotA 与 slotB) 的卡片组件，
+     * 完整保留 JSplitPane 分割比例与底层终端实例，避免销毁重建引发闪烁。
+     */
+    public boolean swapGridSlots(int slotA, int slotB) {
+        if (slotA < 0 || slotA >= gridCells.size()
+                || slotB < 0 || slotB >= gridCells.size()
+                || slotA == slotB) {
+            return false;
+        }
+        Component compA = gridCells.get(slotA);
+        Component compB = gridCells.get(slotB);
+        if (compA == null || compB == null || compA == compB) {
+            return false;
+        }
+        Container parentA = compA.getParent();
+        Container parentB = compB.getParent();
+        if (!(parentA instanceof JSplitPane splitA) || !(parentB instanceof JSplitPane splitB)) {
+            return false;
+        }
+
+        int[] savedLocations = new int[splitNodes.size()];
+        for (int i = 0; i < splitNodes.size(); i++) {
+            savedLocations[i] = splitNodes.get(i).splitPane.getDividerLocation();
+        }
+
+        boolean aIsLeft = (splitA.getLeftComponent() == compA);
+        boolean bIsLeft = (splitB.getLeftComponent() == compB);
+
+        beginSuppressFocusSync();
+        try {
+            try {
+                updatingDividersProgrammatically = true;
+                JPanel tempA = new JPanel();
+                JPanel tempB = new JPanel();
+                if (aIsLeft) {
+                    splitA.setLeftComponent(tempA);
+                } else {
+                    splitA.setRightComponent(tempA);
+                }
+                if (bIsLeft) {
+                    splitB.setLeftComponent(tempB);
+                } else {
+                    splitB.setRightComponent(tempB);
+                }
+
+                if (aIsLeft) {
+                    splitA.setLeftComponent(compB);
+                } else {
+                    splitA.setRightComponent(compB);
+                }
+                if (bIsLeft) {
+                    splitB.setLeftComponent(compA);
+                } else {
+                    splitB.setRightComponent(compA);
+                }
+
+                for (int i = 0; i < splitNodes.size(); i++) {
+                    if (savedLocations[i] > 0) {
+                        splitNodes.get(i).splitPane.setDividerLocation(savedLocations[i]);
+                    }
+                }
+            } finally {
+                updatingDividersProgrammatically = false;
+            }
+
+            gridCells.set(slotA, compB);
+            gridCells.set(slotB, compA);
+
+            tileCards.clear();
+            for (Component cell : gridCells) {
+                if (cell instanceof TerminalTileCard card) {
+                    tileCards.add(card);
+                }
+            }
+
+            if (tabOrderChangeCallback != null) {
+                List<TerminalTab> newOrder = new ArrayList<>(tileCards.size());
+                for (TerminalTileCard card : tileCards) {
+                    if (card.getTab() != null) {
+                        newOrder.add(card.getTab());
+                    }
+                }
+                tabOrderChangeCallback.accept(newOrder);
+            }
+
+            if (compA instanceof TerminalTileCard movedCard && movedCard.getTab() != null) {
+                handleCardSelected(movedCard.getTab());
+                if (movedCard.getTerminalPanel() != null) {
+                    movedCard.getTerminalPanel().requestFocusInTerminal();
+                }
+            }
+
+            revalidate();
+            doLayout();
+            repaint();
+            return true;
+        } finally {
+            endSuppressFocusSyncAsync();
+        }
+    }
+
+    /**
+     * 交换指定的两张终端平铺卡片位置
+     */
+    public boolean swapCards(TerminalTileCard cardA, TerminalTileCard cardB) {
+        if (cardA == null || cardB == null || cardA == cardB) {
+            return false;
+        }
+        int slotA = gridCells.indexOf(cardA);
+        int slotB = gridCells.indexOf(cardB);
+        return swapGridSlots(slotA, slotB);
+    }
+
+    @Override
+    public void paint(Graphics g) {
+        super.paint(g);
+        if (draggingCard != null && dragCurrentPoint != null) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                // 1. 绘制源槽位半透虚化边框提示
+                if (draggingSlotIndex >= 0 && draggingSlotIndex < gridCells.size()) {
+                    Rectangle srcBounds = getSlotBoundsInPanel(gridCells.get(draggingSlotIndex));
+                    if (srcBounds != null) {
+                        g2.setColor(new Color(0x35, 0x74, 0xF0, 90));
+                        Stroke oldStroke = g2.getStroke();
+                        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{5f, 4f}, 0));
+                        g2.drawRoundRect(srcBounds.x + 1, srcBounds.y + 1, srcBounds.width - 3, srcBounds.height - 3, 10, 10);
+                        g2.setStroke(oldStroke);
+                    }
+                }
+
+                // 2. 绘制目标落点槽位高亮投影与蓝色光晕边框
+                if (hoverSlotIndex >= 0 && hoverSlotIndex != draggingSlotIndex && hoverSlotIndex < gridCells.size()) {
+                    Rectangle targetBounds = getSlotBoundsInPanel(gridCells.get(hoverSlotIndex));
+                    if (targetBounds != null) {
+                        g2.setColor(new Color(0x35, 0x74, 0xF0, 38));
+                        g2.fillRoundRect(targetBounds.x, targetBounds.y, targetBounds.width, targetBounds.height, 10, 10);
+                        g2.setColor(new Color(0x35, 0x74, 0xF0, 230));
+                        Stroke oldStroke = g2.getStroke();
+                        g2.setStroke(new BasicStroke(2.0f));
+                        g2.drawRoundRect(targetBounds.x + 1, targetBounds.y + 1, targetBounds.width - 3, targetBounds.height - 3, 10, 10);
+                        g2.setStroke(oldStroke);
+                    }
+                }
+
+                // 3. 绘制跟随鼠标指针的悬浮 SSH 顶栏预览条 (Drag Ghost)
+                int ghostW = Math.max(180, Math.min(340, draggingCard.getWidth() > 0 ? draggingCard.getWidth() - 20 : 260));
+                int ghostH = 26;
+                int gx = Math.max(4, Math.min(getWidth() - ghostW - 4, dragCurrentPoint.x - ghostW / 2));
+                int gy = Math.max(4, Math.min(getHeight() - ghostH - 4, dragCurrentPoint.y - ghostH / 2));
+
+                boolean isDark = ThemeUtils.isDark();
+                Color ghostBg = isDark ? new Color(0x1E, 0x22, 0x2B, 232) : new Color(0xFF, 0xFF, 0xFF, 238);
+                g2.setColor(ghostBg);
+                g2.fillRoundRect(gx, gy, ghostW, ghostH, 8, 8);
+
+                g2.setColor(DRAG_ACCENT_COLOR);
+                Stroke oldStroke = g2.getStroke();
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.drawRoundRect(gx, gy, ghostW - 1, ghostH - 1, 8, 8);
+                g2.setStroke(oldStroke);
+
+                int textX = gx + 10;
+                TerminalTab tab = draggingCard.getTab();
+                int sessionIdx = tab != null ? tab.getSessionIndex() : 0;
+                g2.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                FontMetrics fm = g2.getFontMetrics();
+                int baselineY = gy + (ghostH - fm.getHeight()) / 2 + fm.getAscent();
+
+                if (sessionIdx > 0) {
+                    String idxStr = String.valueOf(sessionIdx);
+                    g2.setColor(isDark ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
+                    g2.drawString(idxStr, textX, baselineY);
+                    textX += fm.stringWidth(idxStr) + 6;
+                }
+
+                Icon ubuntuIcon = AppIcons.UBUNTU.get(AppIcons.SIZE_TAB, DRAG_ACCENT_COLOR);
+                if (ubuntuIcon != null) {
+                    ubuntuIcon.paintIcon(this, g2, textX, gy + (ghostH - ubuntuIcon.getIconHeight()) / 2);
+                    textX += ubuntuIcon.getIconWidth() + 6;
+                }
+
+                String title = tab != null && tab.getTitle() != null ? tab.getTitle() : "Terminal";
+                g2.setColor(isDark ? Color.WHITE : new Color(0x1E, 0x1F, 0x22));
+                g2.drawString(title, textX, baselineY);
+
+                Icon closeIcon = AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_BADGE);
+                if (closeIcon != null) {
+                    closeIcon.paintIcon(this, g2, gx + ghostW - closeIcon.getIconWidth() - 8, gy + (ghostH - closeIcon.getIconHeight()) / 2);
+                }
+            } finally {
+                g2.dispose();
+            }
+        }
     }
 
     public List<JSplitPane> getSplitPanes() {

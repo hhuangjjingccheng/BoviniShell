@@ -43,21 +43,35 @@ public class SystemMonitorTask implements Runnable {
 
     @Override
     public void run() {
-        if (sshService == null) {
+        if (sshService == null || Thread.currentThread().isInterrupted()) {
             return;
         }
         SystemMetrics metrics = new SystemMetrics();
+        boolean cancelled = false;
         try {
             String output = sshService.executeRemoteCommand(MONITOR_SCRIPT);
             if (output != null && !output.trim().isEmpty()) {
                 parseMetrics(output, metrics);
             }
         } catch (IOException e) {
-            log.warn("执行远程系统监控指令时发生 IO 异常: {}", e.getMessage());
+            if (Thread.currentThread().isInterrupted()
+                    || e instanceof java.io.InterruptedIOException
+                    || (e.getMessage() != null && e.getMessage().contains("Interrupted"))) {
+                cancelled = true;
+                Thread.currentThread().interrupt();
+                log.debug("远程系统监控采集因会话切换或任务取消而中断: {}", e.getMessage());
+            } else {
+                log.warn("执行远程系统监控指令时发生 IO 异常: {}", e.getMessage());
+            }
         } catch (Exception e) {
-            log.warn("系统性能监控采集解析异常: {}", e.getMessage(), e);
+            if (Thread.currentThread().isInterrupted()) {
+                cancelled = true;
+                Thread.currentThread().interrupt();
+            } else {
+                log.warn("系统性能监控采集解析异常: {}", e.getMessage(), e);
+            }
         } finally {
-            if (callback != null) {
+            if (!cancelled && !Thread.currentThread().isInterrupted() && callback != null) {
                 SwingUtilities.invokeLater(() -> callback.onMetricsUpdated(metrics));
             }
         }

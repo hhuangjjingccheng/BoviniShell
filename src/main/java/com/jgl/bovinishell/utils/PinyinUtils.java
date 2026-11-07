@@ -2,6 +2,10 @@ package com.jgl.bovinishell.utils;
 
 import net.sourceforge.pinyin4j.PinyinHelper;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * 拼音与文本首字母提取工具类 (PinyinUtils)
  * <p>
@@ -12,7 +16,28 @@ import net.sourceforge.pinyin4j.PinyinHelper;
  */
 public final class PinyinUtils {
 
+    private static final Map<String, String> INITIAL_CACHE = new ConcurrentHashMap<>();
+    private static final AtomicBoolean WARMUP_STARTED = new AtomicBoolean(false);
+
     private PinyinUtils() {
+    }
+
+    /**
+     * 后台异步预热 pinyin4j 汉字拼音字典资源（约 2.1 万条 Unicode 映射），
+     * 避免首次在 Swing EDT 线程解析中文项目名称时因同步解析字典文件而造成下拉菜单卡顿。
+     */
+    public static void warmupAsync() {
+        if (WARMUP_STARTED.compareAndSet(false, true)) {
+            Thread warmupThread = new Thread(() -> {
+                try {
+                    getChinesePinyinInitial('测');
+                } catch (Throwable ignored) {
+                }
+            }, "bovini-pinyin-warmup");
+            warmupThread.setDaemon(true);
+            warmupThread.setPriority(Thread.NORM_PRIORITY - 1);
+            warmupThread.start();
+        }
     }
 
     /**
@@ -35,7 +60,10 @@ public final class PinyinUtils {
         if (trimmed.isEmpty()) {
             return "?";
         }
+        return INITIAL_CACHE.computeIfAbsent(trimmed, PinyinUtils::computeInitialLetters);
+    }
 
+    private static String computeInitialLetters(String trimmed) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < trimmed.length() && sb.length() < 2; i++) {
             char c = trimmed.charAt(i);

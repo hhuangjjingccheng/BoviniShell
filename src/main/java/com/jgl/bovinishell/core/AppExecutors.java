@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -79,7 +80,22 @@ public final class AppExecutors {
         SCHEDULER.setRemoveOnCancelPolicy(true);
     }
 
+    /**
+     * 标记全局线程池是否已进入停机阶段
+     */
+    private static final AtomicBoolean SHUTTING_DOWN = new AtomicBoolean(false);
+
     private AppExecutors() {
+    }
+
+    /**
+     * 判断全局执行器是否已进入停机销毁状态
+     */
+    public static boolean isShuttingDown() {
+        return SHUTTING_DOWN.get()
+                || IO_EXECUTOR.isShutdown()
+                || SCHEDULER.isShutdown()
+                || CONNECTION_EXECUTOR.isShutdown();
     }
 
     /**
@@ -114,23 +130,17 @@ public final class AppExecutors {
      * 应用退出时的优雅停机
      */
     public static void shutdown() {
+        if (!SHUTTING_DOWN.compareAndSet(false, true)) {
+            return;
+        }
         log.info("Shutting down AppExecutors...");
         try {
-            SCHEDULER.shutdown();
-            CONNECTION_EXECUTOR.shutdown();
+            SCHEDULER.shutdownNow();
+            CONNECTION_EXECUTOR.shutdownNow();
+            VIRTUAL_EXECUTOR.shutdownNow();
             IO_EXECUTOR.shutdown();
-            VIRTUAL_EXECUTOR.shutdown();
-            if (!CONNECTION_EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
-                CONNECTION_EXECUTOR.shutdownNow();
-            }
-            if (!IO_EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
+            if (!IO_EXECUTOR.awaitTermination(500, TimeUnit.MILLISECONDS)) {
                 IO_EXECUTOR.shutdownNow();
-            }
-            if (!SCHEDULER.awaitTermination(2, TimeUnit.SECONDS)) {
-                SCHEDULER.shutdownNow();
-            }
-            if (!VIRTUAL_EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
-                VIRTUAL_EXECUTOR.shutdownNow();
             }
         } catch (InterruptedException e) {
             CONNECTION_EXECUTOR.shutdownNow();

@@ -37,9 +37,22 @@ public class TerminalTileCard extends RoundedCardPanel {
     private Consumer<TerminalTab> onSelectListener;
     private Runnable onCloseListener;
     private Runnable onReconnectListener;
+    private HeaderDragListener headerDragListener;
     private MouseAdapter cardFocusAdapter;
+    private MouseAdapter headerInteractionAdapter;
     private FocusAdapter terminalFocusListener;
     private AWTEventListener awtEventListener;
+
+    /**
+     * 顶栏 SSH 标签区域的拖拽移动监听契约（供 TiledTerminalPanel 接管平铺卡片位置交换与重排）
+     */
+    public interface HeaderDragListener {
+        void onDragStart(TerminalTileCard card, MouseEvent e);
+
+        void onDragMove(TerminalTileCard card, MouseEvent e);
+
+        void onDragEnd(TerminalTileCard card, MouseEvent e);
+    }
 
     private boolean active = false;
 
@@ -178,6 +191,51 @@ public class TerminalTileCard extends RoundedCardPanel {
         headerPanel.add(leftBox, BorderLayout.WEST);
         headerPanel.add(titleLabel, BorderLayout.CENTER);
         headerPanel.add(closeBtn, BorderLayout.EAST);
+        headerPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        // 顶栏 SSH 标签区域交互：支持左键按住拖拽移动平铺位置、右键弹出与单标签模式一致的标签页菜单、中键快速关闭
+        headerInteractionAdapter = new MouseAdapter() {
+            private boolean rightMenuTriggeredOnPress = false;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                rightMenuTriggeredOnPress = false;
+                requestCardFocus();
+                if (SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
+                    rightMenuTriggeredOnPress = true;
+                    Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), headerPanel);
+                    showHeaderContextMenu(pt.x, pt.y);
+                } else if (SwingUtilities.isMiddleMouseButton(e)) {
+                    closeCard();
+                } else if (SwingUtilities.isLeftMouseButton(e) && headerDragListener != null) {
+                    headerDragListener.onDragStart(TerminalTileCard.this, e);
+                }
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && headerDragListener != null) {
+                    headerDragListener.onDragMove(TerminalTileCard.this, e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (!rightMenuTriggeredOnPress && e.isPopupTrigger()) {
+                    Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), headerPanel);
+                    showHeaderContextMenu(pt.x, pt.y);
+                }
+                rightMenuTriggeredOnPress = false;
+                if (SwingUtilities.isLeftMouseButton(e) && headerDragListener != null) {
+                    headerDragListener.onDragEnd(TerminalTileCard.this, e);
+                }
+            }
+        };
+
+        for (Component headerChild : new Component[]{headerPanel, leftBox, indexLabel, iconLabel, titleLabel}) {
+            headerChild.addMouseListener(headerInteractionAdapter);
+            headerChild.addMouseMotionListener(headerInteractionAdapter);
+        }
 
         add(headerPanel, BorderLayout.NORTH);
 
@@ -210,7 +268,15 @@ public class TerminalTileCard extends RoundedCardPanel {
         terminalFocusListener = new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
-                requestCardFocus();
+                if (e != null && e.isTemporary()) {
+                    return;
+                }
+                TiledTerminalPanel parentTiled = (TiledTerminalPanel) SwingUtilities.getAncestorOfClass(
+                        TiledTerminalPanel.class, TerminalTileCard.this);
+                if (parentTiled != null && parentTiled.isSuppressFocusSync()) {
+                    return;
+                }
+                requestCardFocus(false);
             }
         };
 
@@ -283,8 +349,45 @@ public class TerminalTileCard extends RoundedCardPanel {
         return iconLabel;
     }
 
+    public JLabel getIndexLabel() {
+        return indexLabel;
+    }
+
+    public JLabel getTitleLabel() {
+        return titleLabel;
+    }
+
     public JLabel getCloseBtn() {
         return closeBtn;
+    }
+
+    public void setHeaderDragListener(HeaderDragListener headerDragListener) {
+        this.headerDragListener = headerDragListener;
+    }
+
+    /**
+     * 构建平铺卡片顶栏 SSH 标签区域的右键上下文菜单（与单会话顶部标签栏功能完全一致：复制会话、关闭标签页、关闭其他标签页、关闭右侧标签页、关闭全部标签页）
+     */
+    public JPopupMenu createHeaderContextMenu() {
+        if (tab != null) {
+            return tab.createTabContextMenu(this::closeCard);
+        }
+        JPopupMenu fallback = new JPopupMenu();
+        JMenuItem closeItem = new JMenuItem("关闭标签页", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+        closeItem.addActionListener(e -> closeCard());
+        fallback.add(closeItem);
+        return fallback;
+    }
+
+    /**
+     * 在卡片顶栏指定坐标处弹出标签页右键菜单
+     */
+    public void showHeaderContextMenu(int x, int y) {
+        if (tab != null) {
+            tab.showTabContextMenu(headerPanel, x, y, this::closeCard);
+        } else {
+            createHeaderContextMenu().show(headerPanel, x, y);
+        }
     }
 
     public void closeCard() {
@@ -304,6 +407,15 @@ public class TerminalTileCard extends RoundedCardPanel {
             }
             awtEventListener = null;
         }
+        if (headerInteractionAdapter != null) {
+            for (Component headerChild : new Component[]{headerPanel, indexLabel, iconLabel, titleLabel}) {
+                if (headerChild != null) {
+                    headerChild.removeMouseListener(headerInteractionAdapter);
+                    headerChild.removeMouseMotionListener(headerInteractionAdapter);
+                }
+            }
+            headerInteractionAdapter = null;
+        }
         unbindFocusListenersRecursively(this);
         if (terminalPanel != null) {
             unbindFocusListenersRecursively(terminalPanel);
@@ -316,6 +428,7 @@ public class TerminalTileCard extends RoundedCardPanel {
         onSelectListener = null;
         onCloseListener = null;
         onReconnectListener = null;
+        headerDragListener = null;
     }
 
     public JPanel getHeaderPanel() {
@@ -335,6 +448,10 @@ public class TerminalTileCard extends RoundedCardPanel {
     }
 
     public void setActive(boolean active) {
+        setActive(active, true);
+    }
+
+    public void setActive(boolean active, boolean requestTerminalFocus) {
         if (this.active != active) {
             this.active = active;
             if (titleLabel != null) {
@@ -363,7 +480,7 @@ public class TerminalTileCard extends RoundedCardPanel {
             }
             headerPanel.repaint();
             repaint();
-            if (active && terminalPanel != null) {
+            if (active && requestTerminalFocus && terminalPanel != null) {
                 terminalPanel.setVisible(true);
                 terminalPanel.requestFocusInTerminal();
             }
@@ -399,10 +516,14 @@ public class TerminalTileCard extends RoundedCardPanel {
     }
 
     public void requestCardFocus() {
+        requestCardFocus(true);
+    }
+
+    public void requestCardFocus(boolean requestTerminalFocus) {
         if (active) {
             return;
         }
-        setActive(true);
+        setActive(true, requestTerminalFocus);
         if (onSelectListener != null) {
             onSelectListener.accept(tab);
         }

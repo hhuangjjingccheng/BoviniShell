@@ -239,19 +239,12 @@ public class AppConstants {
     }
 
     /**
-     * 判断当前 JVM 进程是否处于自动化测试环境（如 Maven Surefire 或 IDE JUnit 测试运行器）。
-     * <p>
-     * 判定策略：
-     * 1. 检查测试标志系统属性（如 bovinishell.test.mode）；
-     * 2. 检查 Maven Surefire 专属类路径属性（surefire.test.class.path / surefire.real.class.path）；
-     * 3. 检查主线程调用栈中是否存在 JUnit / Surefire 测试运行器。
-     * <p>
-     * 该机制用于支撑选项 B 的“单测沙箱绝对隔离”保障：在单测执行阶段杜绝向工程源码资源目录意外落盘。
+     * 类加载阶段一次性探测主线程调用栈是否处于 JUnit / Surefire 测试运行器中，
+     * 避免运行时在 EDT 线程频繁调用高开销的 {@link Thread#getAllStackTraces()} 引发全局线程栈快照卡顿。
      */
-    public static boolean isUnitTestEnvironment() {
-        if ("true".equalsIgnoreCase(System.getProperty("bovinishell.test.mode"))) {
-            return true;
-        }
+    private static final boolean STACK_IS_UNIT_TEST = detectUnitTestFromMainThreadStack();
+
+    private static boolean detectUnitTestFromMainThreadStack() {
         if (System.getProperty("surefire.test.class.path") != null || System.getProperty("surefire.real.class.path") != null) {
             return true;
         }
@@ -272,5 +265,25 @@ public class AppConstants {
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    /**
+     * 判断当前 JVM 进程是否处于自动化测试环境（如 Maven Surefire 或 IDE JUnit 测试运行器）。
+     * <p>
+     * 判定策略：
+     * 1. 检查测试标志系统属性（如 bovinishell.test.mode）；
+     * 2. 检查 Maven Surefire 专属类路径属性（surefire.test.class.path / surefire.real.class.path）；
+     * 3. 检查类初始化阶段缓存的主线程调用栈测试运行器特征（{@link #STACK_IS_UNIT_TEST}）。
+     * <p>
+     * 该机制用于支撑选项 B 的“单测沙箱绝对隔离”保障：在单测执行阶段杜绝向工程源码资源目录意外落盘。
+     */
+    public static boolean isUnitTestEnvironment() {
+        if ("true".equalsIgnoreCase(System.getProperty("bovinishell.test.mode"))) {
+            return true;
+        }
+        if (System.getProperty("surefire.test.class.path") != null || System.getProperty("surefire.real.class.path") != null) {
+            return true;
+        }
+        return STACK_IS_UNIT_TEST;
     }
 }

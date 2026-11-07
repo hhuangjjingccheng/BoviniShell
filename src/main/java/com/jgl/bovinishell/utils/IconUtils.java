@@ -206,6 +206,17 @@ public final class IconUtils {
     }
 
     /**
+     * 预热指定枚举与尺寸的 SVG 图标：强制在后台线程完成 SVG XML 解析与指令树构建，
+     * 避免 FlatSVGIcon 因懒加载机制而在 EDT 首次 paintIcon 时同步解析 SVG DOM。
+     */
+    public static void warmupIcon(AppIcons icon, int size) {
+        Icon loaded = getIcon(icon, size, size);
+        if (loaded instanceof FlatSVGIcon svgIcon) {
+            svgIcon.hasFound();
+        }
+    }
+
+    /**
      * 快捷创建标准工具栏图标按钮
      *
      * @param icon     图标枚举
