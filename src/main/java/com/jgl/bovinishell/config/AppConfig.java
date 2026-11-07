@@ -116,6 +116,10 @@ public class AppConfig {
      * 启动时是否自动检查 GitHub Releases 新版本更新。
      */
     private boolean autoCheckUpdate = true;
+    /**
+     * MCP (Model Context Protocol) 本地服务与安全护栏配置。
+     */
+    private McpConfig mcp = new McpConfig();
 
     /**
      * 获取当前语言设置。
@@ -624,5 +628,26 @@ public class AppConfig {
 
     public void setAutoCheckUpdate(boolean autoCheckUpdate) {
         this.autoCheckUpdate = autoCheckUpdate;
+    }
+
+    /**
+     * 获取 MCP 服务配置对象。
+     *
+     * @return McpConfig 实例（保证非空）
+     */
+    public McpConfig getMcp() {
+        if (mcp == null) {
+            mcp = new McpConfig();
+        }
+        return mcp;
+    }
+
+    /**
+     * 设置 MCP 服务配置对象。
+     *
+     * @param mcp McpConfig 实例
+     */
+    public void setMcp(McpConfig mcp) {
+        this.mcp = mcp != null ? mcp : new McpConfig();
     }
 }

@@ -1,0 +1,240 @@
+package com.jgl.bovinishell.mcp.core;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
+import com.jgl.bovinishell.mcp.protocol.McpPromptSchema;
+import com.jgl.bovinishell.mcp.protocol.McpResourceSchema;
+import com.jgl.bovinishell.mcp.protocol.McpResourceSchema.McpResourceContent;
+import com.jgl.bovinishell.mcp.protocol.McpToolSchema;
+import com.jgl.bovinishell.mcp.protocol.McpToolSchema.McpToolCallResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+
+/**
+ * MCP JSON-RPC 2.0 核心协议路由与调度器。
+ * <p>
+ * 负责处理标准 MCP 协议握手 (`initialize`)、心跳 (`ping`)、工具发现与调用 (`tools/list`, `tools/call`)、
+ * 资源发现与读取 (`resources/list`, `resources/read`) 以及提示词模板获取 (`prompts/list`, `prompts/get`)。
+ */
+@Singleton
+public class McpJsonRpcDispatcher {
+    private static final Logger log = LoggerFactory.getLogger(McpJsonRpcDispatcher.class);
+
+    private final McpCapabilityRegistry registry;
+
+    /**
+     * 通过 Guice 注入能力注册表构造协议调度器。
+     *
+     * @param registry MCP 能力注册表
+     */
+    @Inject
+    public McpJsonRpcDispatcher(McpCapabilityRegistry registry) {
+        this.registry = registry;
+    }
+
+    /**
+     * 处理原始 JSON-RPC 字符串报文并返回序列化后的响应字符串。
+     * <p>
+     * 若输入为无需响应的 JSON-RPC Notification（无 `id` 字段），则返回 null。
+     *
+     * @param rawJson  客户端发送的原始 JSON 字符串
+     * @param clientId 客户端标识
+     * @return 响应 JSON 字符串，或当请求为 Notification 时返回 null
+     */
+    public String handleRawJson(String rawJson, String clientId) {
+        if (rawJson == null || rawJson.isBlank()) {
+            return JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_PARSE_ERROR, "Empty JSON payload"));
+        }
+        JsonElement parsed;
+        try {
+            parsed = JsonParser.parseString(rawJson);
+        } catch (Exception e) {
+            log.warn("解析 MCP JSON-RPC 报文失败: {}", e.getMessage());
+            return JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_PARSE_ERROR, "Invalid JSON: " + e.getMessage()));
+        }
+
+        if (!parsed.isJsonObject()) {
+            return JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "JSON-RPC payload must be an object"));
+        }
+
+        JsonObject responseObj = dispatch(parsed.getAsJsonObject(), new McpExecutionContext(clientId));
+        if (responseObj == null) {
+            return null;
+        }
+        return JsonRpcMessage.gson().toJson(responseObj);
+    }
+
+    /**
+     * 路由并执行单条 JSON-RPC 请求对象。
+     *
+     * @param request 请求 JsonObject
+     * @param context 执行上下文
+     * @return 响应 JsonObject（若为单向通知则返回 null）
+     */
+    public JsonObject dispatch(JsonObject request, McpExecutionContext context) {
+        if (request == null) {
+            return JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request object is null");
+        }
+        JsonElement id = request.get("id");
+        String method = request.has("method") && !request.get("method").isJsonNull()
+                ? request.get("method").getAsString()
+                : null;
+        if (method == null || method.isBlank()) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_INVALID_REQUEST, "Missing 'method' field");
+        }
+
+        // 处理单向通知（如 notifications/initialized 或 notifications/cancelled）
+        if (id == null || method.startsWith("notifications/")) {
+            log.debug("收到 MCP 客户端通知: {}", method);
+            return null;
+        }
+
+        JsonObject params = (request.has("params") && request.get("params").isJsonObject())
+                ? request.getAsJsonObject("params")
+                : new JsonObject();
+
+        try {
+            return switch (method) {
+                case "initialize" -> handleInitialize(id, params);
+                case "ping" -> JsonRpcMessage.createResult(id, new JsonObject());
+                case "tools/list" -> handleToolsList(id);
+                case "tools/call" -> handleToolsCall(id, params, context);
+                case "resources/list" -> handleResourcesList(id);
+                case "resources/templates/list" -> handleResourceTemplatesList(id);
+                case "resources/read" -> handleResourcesRead(id, params, context);
+                case "prompts/list" -> handlePromptsList(id);
+                case "prompts/get" -> handlePromptsGet(id, params, context);
+                default -> JsonRpcMessage.createError(
+                        id, JsonRpcMessage.ERR_METHOD_NOT_FOUND, "Unsupported MCP method: " + method);
+            };
+        } catch (Exception e) {
+            log.error("执行 MCP 方法 [{}] 发生异常: {}", method, e.getMessage(), e);
+            return JsonRpcMessage.createError(
+                    id, JsonRpcMessage.ERR_INTERNAL_ERROR, "Internal server error: " + e.getMessage());
+        }
+    }
+
+    private JsonObject handleInitialize(JsonElement id, JsonObject params) {
+        String clientProtocol = params.has("protocolVersion") && !params.get("protocolVersion").isJsonNull()
+                ? params.get("protocolVersion").getAsString()
+                : AppConstants.MCP_PROTOCOL_VERSION;
+
+        JsonObject result = new JsonObject();
+        result.addProperty("protocolVersion", clientProtocol);
+
+        JsonObject capabilities = new JsonObject();
+        capabilities.add("tools", new JsonObject());
+        capabilities.add("resources", new JsonObject());
+        capabilities.add("prompts", new JsonObject());
+        result.add("capabilities", capabilities);
+
+        JsonObject serverInfo = new JsonObject();
+        serverInfo.addProperty("name", "BoviniShell-MCP-Server");
+        serverInfo.addProperty("version", AppConstants.APP_VERSION);
+        result.add("serverInfo", serverInfo);
+
+        return JsonRpcMessage.createResult(id, result);
+    }
+
+    private JsonObject handleToolsList(JsonElement id) {
+        JsonObject result = new JsonObject();
+        JsonArray toolsArray = new JsonArray();
+        List<McpToolSchema> schemas = registry.listTools();
+        for (McpToolSchema schema : schemas) {
+            toolsArray.add(schema.toJson());
+        }
+        result.add("tools", toolsArray);
+        return JsonRpcMessage.createResult(id, result);
+    }
+
+    private JsonObject handleToolsCall(JsonElement id, JsonObject params, McpExecutionContext context) {
+        String toolName = params.has("name") && !params.get("name").isJsonNull()
+                ? params.get("name").getAsString()
+                : null;
+        if (toolName == null || toolName.isBlank()) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_INVALID_PARAMS, "Missing tool 'name'");
+        }
+        McpToolHandler handler = registry.getTool(toolName);
+        if (handler == null) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_METHOD_NOT_FOUND, "Unknown tool: " + toolName);
+        }
+        JsonObject arguments = (params.has("arguments") && params.get("arguments").isJsonObject())
+                ? params.getAsJsonObject("arguments")
+                : new JsonObject();
+
+        McpToolCallResult callResult = handler.execute(arguments, context);
+        return JsonRpcMessage.createResult(id, callResult.toJson());
+    }
+
+    private JsonObject handleResourcesList(JsonElement id) {
+        JsonObject result = new JsonObject();
+        JsonArray resourcesArray = new JsonArray();
+        List<McpResourceSchema> resources = registry.listResources();
+        for (McpResourceSchema res : resources) {
+            resourcesArray.add(res.toJson());
+        }
+        result.add("resources", resourcesArray);
+        return JsonRpcMessage.createResult(id, result);
+    }
+
+    private JsonObject handleResourceTemplatesList(JsonElement id) {
+        JsonObject result = new JsonObject();
+        result.add("resourceTemplates", new JsonArray());
+        return JsonRpcMessage.createResult(id, result);
+    }
+
+    private JsonObject handleResourcesRead(JsonElement id, JsonObject params, McpExecutionContext context) {
+        String uri = params.has("uri") && !params.get("uri").isJsonNull()
+                ? params.get("uri").getAsString()
+                : null;
+        if (uri == null || uri.isBlank()) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_INVALID_PARAMS, "Missing resource 'uri'");
+        }
+        McpResourceProvider provider = registry.findResourceProvider(uri);
+        if (provider == null) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_INVALID_PARAMS, "Resource not found: " + uri);
+        }
+        McpResourceContent content = provider.readResource(uri, context);
+        return JsonRpcMessage.createResult(id, content.toReadResultJson());
+    }
+
+    private JsonObject handlePromptsList(JsonElement id) {
+        JsonObject result = new JsonObject();
+        JsonArray promptsArray = new JsonArray();
+        List<McpPromptSchema> prompts = registry.listPrompts();
+        for (McpPromptSchema prompt : prompts) {
+            promptsArray.add(prompt.toJson());
+        }
+        result.add("prompts", promptsArray);
+        return JsonRpcMessage.createResult(id, result);
+    }
+
+    private JsonObject handlePromptsGet(JsonElement id, JsonObject params, McpExecutionContext context) {
+        String name = params.has("name") && !params.get("name").isJsonNull()
+                ? params.get("name").getAsString()
+                : null;
+        if (name == null || name.isBlank()) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_INVALID_PARAMS, "Missing prompt 'name'");
+        }
+        McpPromptProvider provider = registry.getPromptProvider(name);
+        if (provider == null) {
+            return JsonRpcMessage.createError(id, JsonRpcMessage.ERR_INVALID_PARAMS, "Prompt not found: " + name);
+        }
+        JsonObject arguments = (params.has("arguments") && params.get("arguments").isJsonObject())
+                ? params.getAsJsonObject("arguments")
+                : new JsonObject();
+        JsonObject promptResult = provider.buildPromptResult(arguments, context);
+        return JsonRpcMessage.createResult(id, promptResult);
+    }
+}

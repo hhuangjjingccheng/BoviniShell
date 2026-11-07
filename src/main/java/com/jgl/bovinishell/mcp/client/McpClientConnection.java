@@ -1,0 +1,211 @@
+package com.jgl.bovinishell.mcp.client;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 方案三双模架构内置的零依赖 MCP 客户端连接器 (`McpClientConnection`)。
+ * <p>
+ * 支持通过 **HTTP/Streamable HTTP** 或 **Stdio 本地子进程 (`ProcessBuilder`)** 连接任何兼容 MCP 协议的服务端，
+ * 既可用于集成自检，也为 Phase 2 挂载外部第三方 MCP Server（如 Kubernetes、数据库、Prometheus）提供底层驱动。
+ */
+public class McpClientConnection implements AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(McpClientConnection.class);
+
+    private final AtomicLong idGenerator = new AtomicLong(1);
+    private final URI httpEndpoint;
+    private final String bearerToken;
+    private final HttpClient httpClient;
+
+    private Process stdioProcess;
+    private BufferedWriter stdioWriter;
+    private final Map<Long, CompletableFuture<JsonObject>> pendingStdioRequests = new ConcurrentHashMap<>();
+
+    /**
+     * 构造基于 Streamable HTTP 的 MCP 客户端连接。
+     *
+     * @param endpointUri 目标 MCP HTTP 端点地址
+     * @param bearerToken 可选的 Bearer 鉴权令牌
+     */
+    public McpClientConnection(URI endpointUri, String bearerToken) {
+        this.httpEndpoint = endpointUri;
+        this.bearerToken = bearerToken;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .executor(AppExecutors.virtualExecutor())
+                .build();
+    }
+
+    /**
+     * 构造并启动基于本地 Stdio 子进程的 MCP 客户端连接。
+     *
+     * @param command 子进程启动命令行列表（如 `npx -y @modelcontextprotocol/server-filesystem`）
+     * @throws IOException 当启动子进程失败时抛出
+     */
+    public McpClientConnection(List<String> command) throws IOException {
+        this.httpEndpoint = null;
+        this.bearerToken = null;
+        this.httpClient = null;
+        ProcessBuilder pb = new ProcessBuilder(command);
+        this.stdioProcess = pb.start();
+        this.stdioWriter = new BufferedWriter(
+                new OutputStreamWriter(stdioProcess.getOutputStream(), StandardCharsets.UTF_8));
+        startStdioReaderLoop();
+    }
+
+    /**
+     * 发送 MCP `initialize` 协议握手请求。
+     *
+     * @return 服务端返回的握手结果 JsonObject
+     */
+    public CompletableFuture<JsonObject> initialize() {
+        JsonObject params = new JsonObject();
+        params.addProperty("protocolVersion", AppConstants.MCP_PROTOCOL_VERSION);
+        JsonObject clientInfo = new JsonObject();
+        clientInfo.addProperty("name", "BoviniShell-MCP-Client");
+        clientInfo.addProperty("version", AppConstants.APP_VERSION);
+        params.add("clientInfo", clientInfo);
+        params.add("capabilities", new JsonObject());
+        return sendRequest("initialize", params);
+    }
+
+    /**
+     * 请求服务端列出所有可用工具 (`tools/list`)。
+     *
+     * @return 包含 tools 数组的响应对象
+     */
+    public CompletableFuture<JsonObject> listTools() {
+        return sendRequest("tools/list", new JsonObject());
+    }
+
+    /**
+     * 调用服务端指定的 MCP 工具 (`tools/call`)。
+     *
+     * @param toolName  工具名称
+     * @param arguments 工具参数对象
+     * @return 工具调用响应对象
+     */
+    public CompletableFuture<JsonObject> callTool(String toolName, JsonObject arguments) {
+        JsonObject params = new JsonObject();
+        params.addProperty("name", toolName);
+        params.add("arguments", arguments != null ? arguments : new JsonObject());
+        return sendRequest("tools/call", params);
+    }
+
+    /**
+     * 发送通用 JSON-RPC 2.0 请求。
+     *
+     * @param method 方法名
+     * @param params 参数对象
+     * @return 异步响应 JsonObject
+     */
+    public CompletableFuture<JsonObject> sendRequest(String method, JsonObject params) {
+        long reqId = idGenerator.getAndIncrement();
+        JsonObject req = new JsonObject();
+        req.addProperty("jsonrpc", JsonRpcMessage.JSONRPC_VERSION);
+        req.addProperty("id", reqId);
+        req.addProperty("method", method);
+        req.add("params", params != null ? params : new JsonObject());
+
+        if (httpEndpoint != null) {
+            return sendHttpRequest(req);
+        }
+        return sendStdioRequest(reqId, req);
+    }
+
+    private CompletableFuture<JsonObject> sendHttpRequest(JsonObject requestJson) {
+        String body = JsonRpcMessage.gson().toJson(requestJson);
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(httpEndpoint)
+                .timeout(Duration.ofSeconds(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS))
+                .header("Content-Type", "application/json; charset=utf-8")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        if (bearerToken != null && !bearerToken.isBlank()) {
+            builder.header("Authorization", "Bearer " + bearerToken.trim());
+        }
+        return httpClient.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                .thenApply(resp -> {
+                    JsonElement el = JsonParser.parseString(resp.body());
+                    return el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
+                });
+    }
+
+    private CompletableFuture<JsonObject> sendStdioRequest(long reqId, JsonObject requestJson) {
+        CompletableFuture<JsonObject> future = new CompletableFuture<>();
+        pendingStdioRequests.put(reqId, future);
+        try {
+            synchronized (stdioWriter) {
+                stdioWriter.write(JsonRpcMessage.gson().toJson(requestJson));
+                stdioWriter.newLine();
+                stdioWriter.flush();
+            }
+        } catch (IOException e) {
+            pendingStdioRequests.remove(reqId);
+            future.completeExceptionally(e);
+        }
+        return future;
+    }
+
+    private void startStdioReaderLoop() {
+        AppExecutors.virtualExecutor().execute(() -> {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(stdioProcess.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String trimmed = line.trim();
+                    if (!trimmed.startsWith("{")) {
+                        continue;
+                    }
+                    try {
+                        JsonObject msg = JsonParser.parseString(trimmed).getAsJsonObject();
+                        if (msg.has("id") && !msg.get("id").isJsonNull()) {
+                            long id = msg.get("id").getAsLong();
+                            CompletableFuture<JsonObject> pending = pendingStdioRequests.remove(id);
+                            if (pending != null) {
+                                pending.complete(msg);
+                            }
+                        }
+                    } catch (Exception e) {
+                        log.debug("解析 Stdio MCP 子进程输出行异常: {}", e.getMessage());
+                    }
+                }
+            } catch (IOException e) {
+                log.debug("Stdio MCP 子进程读取循环结束: {}", e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    public void close() {
+        for (CompletableFuture<JsonObject> f : pendingStdioRequests.values()) {
+            f.cancel(true);
+        }
+        pendingStdioRequests.clear();
+        if (stdioProcess != null && stdioProcess.isAlive()) {
+            stdioProcess.destroy();
+        }
+    }
+}

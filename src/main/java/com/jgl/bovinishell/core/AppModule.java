@@ -10,6 +10,25 @@ import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.connection.impl.SshConnectionProvider;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
+import com.jgl.bovinishell.mcp.core.McpCapabilityRegistry;
+import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
+import com.jgl.bovinishell.mcp.core.McpPromptProvider;
+import com.jgl.bovinishell.mcp.core.McpResourceProvider;
+import com.jgl.bovinishell.mcp.core.McpSessionBridge;
+import com.jgl.bovinishell.mcp.core.McpToolHandler;
+import com.jgl.bovinishell.mcp.prompts.ServerDiagnosePromptProvider;
+import com.jgl.bovinishell.mcp.prompts.TerminalErrorExplainPromptProvider;
+import com.jgl.bovinishell.mcp.resources.BoviniWorkspaceResourceProvider;
+import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
+import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
+import com.jgl.bovinishell.mcp.tools.OpenRemoteEditorTool;
+import com.jgl.bovinishell.mcp.tools.ServerMetricsTool;
+import com.jgl.bovinishell.mcp.tools.SessionConnectTool;
+import com.jgl.bovinishell.mcp.tools.SessionListTool;
+import com.jgl.bovinishell.mcp.tools.SftpFileTool;
+import com.jgl.bovinishell.mcp.tools.SshBackgroundExecTool;
+import com.jgl.bovinishell.mcp.tools.TerminalReadScreenTool;
+import com.jgl.bovinishell.mcp.tools.TerminalSendCommandTool;
 import com.jgl.bovinishell.repository.*;
 import com.jgl.bovinishell.repository.impl.*;
 import com.jgl.bovinishell.ssh.SftpService;
@@ -66,5 +85,30 @@ public class AppModule extends AbstractModule {
         // 网络与 SSH 单例服务
         bind(SshService.class).asEagerSingleton();
         bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
+
+        // In-App MCP 核心总线、安全网关、工具集与本地嵌入式 Server
+        bind(McpSessionBridge.class).asEagerSingleton();
+        bind(McpSecurityGateway.class).asEagerSingleton();
+
+        Multibinder<McpToolHandler> mcpToolBinder = Multibinder.newSetBinder(binder(), McpToolHandler.class);
+        mcpToolBinder.addBinding().to(SessionListTool.class);
+        mcpToolBinder.addBinding().to(SessionConnectTool.class);
+        mcpToolBinder.addBinding().to(SshBackgroundExecTool.class);
+        mcpToolBinder.addBinding().to(TerminalSendCommandTool.class);
+        mcpToolBinder.addBinding().to(TerminalReadScreenTool.class);
+        mcpToolBinder.addBinding().to(ServerMetricsTool.class);
+        mcpToolBinder.addBinding().to(SftpFileTool.class);
+        mcpToolBinder.addBinding().to(OpenRemoteEditorTool.class);
+
+        Multibinder<McpResourceProvider> mcpResourceBinder = Multibinder.newSetBinder(binder(), McpResourceProvider.class);
+        mcpResourceBinder.addBinding().to(BoviniWorkspaceResourceProvider.class);
+
+        Multibinder<McpPromptProvider> mcpPromptBinder = Multibinder.newSetBinder(binder(), McpPromptProvider.class);
+        mcpPromptBinder.addBinding().to(ServerDiagnosePromptProvider.class);
+        mcpPromptBinder.addBinding().to(TerminalErrorExplainPromptProvider.class);
+
+        bind(McpCapabilityRegistry.class).asEagerSingleton();
+        bind(McpJsonRpcDispatcher.class).asEagerSingleton();
+        bind(EmbeddedMcpHttpServer.class).asEagerSingleton();
     }
 }

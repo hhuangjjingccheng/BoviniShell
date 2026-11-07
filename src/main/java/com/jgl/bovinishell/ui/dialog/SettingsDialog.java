@@ -6,7 +6,10 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
+import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
+import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.AppLifecycleManager;
@@ -60,6 +63,7 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.beans.Beans;
 import java.io.File;
 import java.util.ArrayList;
@@ -101,6 +105,7 @@ public class SettingsDialog extends JDialog {
     private static final String CARD_TERMINAL_CONN = "card_terminal_conn";
     private static final String CARD_JAVA_ENV = "card_java_env";
     private static final String CARD_SCRIPT_EDITOR = "card_script_editor";
+    private static final String CARD_MCP_SERVER = "card_mcp_server";
     private static final String CARD_IMPORT_EXPORT = "card_import_export";
     private static final String CARD_ABOUT = "card_about";
 
@@ -222,6 +227,16 @@ public class SettingsDialog extends JDialog {
     private JButton shfmtBrowseBtn;
     private JButton shfmtDetectBtn;
     private JLabel shfmtStatusLabel;
+
+    // 6.1 AI 与 MCP 服务组件
+    private JCheckBox mcpEnabledCheckBox;
+    private JTextField mcpPortField;
+    private JTextField mcpAuthTokenField;
+    private JButton mcpRegenTokenBtn;
+    private DropdownSelectButton<String> mcpPolicySelectBtn;
+    private DropdownSelectButton<Integer> mcpTimeoutSelectBtn;
+    private DropdownSelectButton<Integer> mcpMaxOutputSelectBtn;
+    private JButton mcpCopyConfigBtn;
 
     // 7. 关于与自动更新组件
     private JCheckBox autoCheckUpdateCheckBox;
@@ -482,6 +497,7 @@ public class SettingsDialog extends JDialog {
         cardsPanel.add(createScrollablePanel(createTerminalConnectionPanel()), CARD_TERMINAL_CONN);
         cardsPanel.add(createScrollablePanel(createJavaRuntimePanel()), CARD_JAVA_ENV);
         cardsPanel.add(createScrollablePanel(createScriptEditorPanel()), CARD_SCRIPT_EDITOR);
+        cardsPanel.add(createScrollablePanel(createMcpServerPanel()), CARD_MCP_SERVER);
         cardsPanel.add(createScrollablePanel(createImportExportPanel()), CARD_IMPORT_EXPORT);
         cardsPanel.add(createScrollablePanel(createAboutPanel()), CARD_ABOUT);
 
@@ -583,6 +599,11 @@ public class SettingsDialog extends JDialog {
         editorCategory.add(new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SCRIPT_OPTIONS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), CARD_SCRIPT_EDITOR, "script send cr clear format shfmt")));
         root.add(editorCategory);
+
+        // 5.1 AI 与 MCP 服务（一级顶级分类）
+        DefaultMutableTreeNode mcpCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.MCP_NAV_TITLE), null, CARD_MCP_SERVER, "mcp ai claude cursor windsurf agent server token security"));
+        root.add(mcpCategory);
 
         // 6. 导入导出（一级顶级分类，与外观与行为同级）
         DefaultMutableTreeNode importExportCategory = new DefaultMutableTreeNode(
@@ -2893,6 +2914,153 @@ public class SettingsDialog extends JDialog {
     }
 
     /**
+     * 6.1 AI 与 MCP 服务配置面板 (McpServerPanel)
+     */
+    private JPanel createMcpServerPanel() {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // 1. 本地 MCP Server 监听与认证
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.MCP_SECTION_SERVER)), gbc);
+
+        gbc.gridy = 1;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        mcpEnabledCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.MCP_ENABLE_CHECKBOX));
+        mcpEnabledCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        mcpEnabledCheckBox.setOpaque(false);
+        mcpEnabledCheckBox.putClientProperty(FlatClientProperties.STYLE,
+                "icon.borderColor: #8C959F; icon.background: #1E1F22; "
+                        + "icon.selectedBackground: #3574F0; icon.selectedBorderColor: #3574F0; "
+                        + "icon.checkmarkColor: #FFFFFF;");
+        form.add(mcpEnabledCheckBox, gbc);
+
+        gbc.gridy = 2;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_PORT_LABEL)), gbc);
+
+        gbc.gridx = 1;
+        mcpPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
+        mcpPortField.setPreferredSize(new Dimension(140, 30));
+        mcpPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        mcpPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        form.add(mcpPortField, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_TOKEN_LABEL)), gbc);
+
+        gbc.gridx = 1;
+        JPanel tokenRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        tokenRow.setOpaque(false);
+        mcpAuthTokenField = new JTextField();
+        mcpAuthTokenField.setPreferredSize(new Dimension(260, 30));
+        mcpAuthTokenField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        mcpAuthTokenField.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
+
+        mcpRegenTokenBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_TOKEN_REGENERATE));
+        mcpRegenTokenBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        mcpRegenTokenBtn.setPreferredSize(new Dimension(100, 30));
+        mcpRegenTokenBtn.setFocusable(false);
+
+        tokenRow.add(mcpAuthTokenField);
+        tokenRow.add(mcpRegenTokenBtn);
+        form.add(tokenRow, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 4;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        mcpCopyConfigBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_BTN_COPY_CONFIG));
+        mcpCopyConfigBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        mcpCopyConfigBtn.setFocusable(false);
+        JPanel copyBtnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        copyBtnRow.setOpaque(false);
+        copyBtnRow.add(mcpCopyConfigBtn);
+        form.add(copyBtnRow, gbc);
+
+        gbc.gridy = 5;
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.MCP_DESC_SERVER)), gbc);
+
+        // 2. 安全围栏与执行策略
+        gbc.gridx = 0;
+        gbc.gridy = 6;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.MCP_SECTION_SECURITY)), gbc);
+
+        gbc.gridy = 7;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_POLICY_LABEL)), gbc);
+
+        gbc.gridx = 1;
+        mcpPolicySelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.MCP_POLICY_READ_ONLY),
+                I18nUtils.getString(I18nKeys.MCP_POLICY_GUARDED),
+                I18nUtils.getString(I18nKeys.MCP_POLICY_AUTO_APPROVE)
+        });
+        mcpPolicySelectBtn.setPreferredSize(new Dimension(380, 30));
+        mcpPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(mcpPolicySelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 8;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_TIMEOUT_LABEL)), gbc);
+
+        gbc.gridx = 1;
+        mcpTimeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60, 120});
+        mcpTimeoutSelectBtn.setPreferredSize(new Dimension(180, 30));
+        mcpTimeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(mcpTimeoutSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 9;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_MAX_OUTPUT_LABEL)), gbc);
+
+        gbc.gridx = 1;
+        mcpMaxOutputSelectBtn = new DropdownSelectButton<>(new Integer[]{4096, 8192, 16384, 32768, 65536});
+        mcpMaxOutputSelectBtn.setPreferredSize(new Dimension(180, 30));
+        mcpMaxOutputSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(mcpMaxOutputSelectBtn, gbc);
+
+        return createFormWrapper(form);
+    }
+
+    private String getMcpPolicyByIndex(int index) {
+        return switch (index) {
+            case 0 -> McpSecurityPolicy.READ_ONLY.name();
+            case 2 -> McpSecurityPolicy.AUTO_APPROVE.name();
+            default -> McpSecurityPolicy.GUARDED.name();
+        };
+    }
+
+    private int getIndexByMcpPolicy(String policy) {
+        McpSecurityPolicy parsed = McpSecurityPolicy.fromString(policy);
+        return switch (parsed) {
+            case READ_ONLY -> 0;
+            case AUTO_APPROVE -> 2;
+            case GUARDED -> 1;
+        };
+    }
+
+    /**
      * 7. 关于面板 (AboutPanel) — 集成 GitHub Releases 版本检测、应用内流式下载与方案 B 一键自替换更新
      */
     private JPanel createAboutPanel() {
@@ -4033,6 +4201,27 @@ public class SettingsDialog extends JDialog {
         shfmtPathField.setText(config.getCustomShfmtPath());
         updateShfmtValidationStatus(config.getCustomShfmtPath());
 
+        // 6.1 AI 与 MCP 服务
+        McpConfig mcp = config.getMcp();
+        if (mcpEnabledCheckBox != null) {
+            mcpEnabledCheckBox.setSelected(mcp.isEnabled());
+        }
+        if (mcpPortField != null) {
+            mcpPortField.setText(String.valueOf(mcp.getPort()));
+        }
+        if (mcpAuthTokenField != null) {
+            mcpAuthTokenField.setText(mcp.getAuthToken());
+        }
+        if (mcpPolicySelectBtn != null) {
+            mcpPolicySelectBtn.setSelectedIndex(getIndexByMcpPolicy(mcp.getSecurityPolicy()));
+        }
+        if (mcpTimeoutSelectBtn != null) {
+            mcpTimeoutSelectBtn.setSelectedItem(mcp.getCommandTimeoutSeconds());
+        }
+        if (mcpMaxOutputSelectBtn != null) {
+            mcpMaxOutputSelectBtn.setSelectedItem(mcp.getMaxOutputChars());
+        }
+
         // 默认选中第一项
         selectFirstNode();
     }
@@ -4185,6 +4374,32 @@ public class SettingsDialog extends JDialog {
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_TOAST_NOT_FOUND));
             }
         });
+
+        // MCP 令牌重新生成与客户端配置复制按钮
+        if (mcpRegenTokenBtn != null) {
+            mcpRegenTokenBtn.addActionListener(e -> {
+                mcpAuthTokenField.setText(McpConfig.generateRandomToken());
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_TOKEN_REGENERATED_TOAST));
+            });
+        }
+        if (mcpCopyConfigBtn != null) {
+            mcpCopyConfigBtn.addActionListener(e -> {
+                int portVal = AppConstants.DEFAULT_MCP_PORT;
+                try {
+                    int p = Integer.parseInt(mcpPortField.getText().trim());
+                    if (p > 0 && p <= 65535) {
+                        portVal = p;
+                    }
+                } catch (Exception ignored) {
+                }
+                String json = EmbeddedMcpHttpServer.buildClientConfigJson(portVal, mcpAuthTokenField.getText().trim());
+                try {
+                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_COPY_CONFIG_SUCCESS));
+                } catch (Throwable ignored) {
+                }
+            });
+        }
 
         // 恢复默认按钮
         restoreDefaultsBtn.addActionListener(e -> restoreDefaults());
@@ -4387,6 +4602,11 @@ public class SettingsDialog extends JDialog {
         appendCRCheckBox.setSelected(true);
         shfmtPathField.setText("");
         updateShfmtValidationStatus("");
+        if (mcpEnabledCheckBox != null) mcpEnabledCheckBox.setSelected(true);
+        if (mcpPortField != null) mcpPortField.setText(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
+        if (mcpPolicySelectBtn != null) mcpPolicySelectBtn.setSelectedIndex(1);
+        if (mcpTimeoutSelectBtn != null) mcpTimeoutSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS);
+        if (mcpMaxOutputSelectBtn != null) mcpMaxOutputSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS);
 
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_RESTORED));
     }
@@ -4499,7 +4719,43 @@ public class SettingsDialog extends JDialog {
         config.setAppendCR(appendCRCheckBox.isSelected());
         config.setCustomShfmtPath(shfmtPathField.getText().trim());
 
+        // MCP 服务配置
+        McpConfig mcp = config.getMcp();
+        if (mcpEnabledCheckBox != null) {
+            mcp.setEnabled(mcpEnabledCheckBox.isSelected());
+        }
+        if (mcpPortField != null) {
+            try {
+                int mcpPort = Integer.parseInt(mcpPortField.getText().trim());
+                if (mcpPort > 0 && mcpPort <= 65535) {
+                    mcp.setPort(mcpPort);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (mcpAuthTokenField != null && !mcpAuthTokenField.getText().isBlank()) {
+            mcp.setAuthToken(mcpAuthTokenField.getText().trim());
+        }
+        if (mcpPolicySelectBtn != null) {
+            mcp.setSecurityPolicy(getMcpPolicyByIndex(mcpPolicySelectBtn.getSelectedIndex()));
+        }
+        if (mcpTimeoutSelectBtn != null && mcpTimeoutSelectBtn.getSelectedItem() != null) {
+            mcp.setCommandTimeoutSeconds(mcpTimeoutSelectBtn.getSelectedItem());
+        }
+        if (mcpMaxOutputSelectBtn != null && mcpMaxOutputSelectBtn.getSelectedItem() != null) {
+            mcp.setMaxOutputChars(mcpMaxOutputSelectBtn.getSelectedItem());
+        }
+
         AppConfigManager.saveConfig(config);
+
+        // 实时同步嵌入式 MCP Server 启停状态与监听端口
+        try {
+            EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
+            if (mcpServer != null) {
+                mcpServer.syncWithConfig(mcp);
+            }
+        } catch (Throwable ignored) {
+        }
 
         // 重新加载全局字体缓存（使新开会话即时生效）
         FontUtils.reloadFonts();
@@ -4620,5 +4876,25 @@ public class SettingsDialog extends JDialog {
 
     public JLabel getUpdateStatusLabel() {
         return updateStatusLabel;
+    }
+
+    public JCheckBox getMcpEnabledCheckBox() {
+        return mcpEnabledCheckBox;
+    }
+
+    public JTextField getMcpPortField() {
+        return mcpPortField;
+    }
+
+    public JTextField getMcpAuthTokenField() {
+        return mcpAuthTokenField;
+    }
+
+    public DropdownSelectButton<String> getMcpPolicySelectBtn() {
+        return mcpPolicySelectBtn;
+    }
+
+    public JButton getMcpCopyConfigBtn() {
+        return mcpCopyConfigBtn;
     }
 }

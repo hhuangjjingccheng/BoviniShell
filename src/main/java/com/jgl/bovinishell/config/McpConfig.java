@@ -1,0 +1,169 @@
+package com.jgl.bovinishell.config;
+
+import java.security.SecureRandom;
+import java.util.HexFormat;
+
+/**
+ * MCP (Model Context Protocol) 服务的持久化配置实体类。
+ * <p>
+ * 负责管理本地嵌入式 MCP Server 的开关状态、监听端口、Bearer 鉴权令牌、
+ * 三级安全护栏策略以及命令超时与输出截断阈值。
+ */
+public class McpConfig {
+    private boolean enabled = true;
+    private int port = AppConstants.DEFAULT_MCP_PORT;
+    private String authToken = generateRandomToken();
+    private String securityPolicy = AppConstants.DEFAULT_MCP_SECURITY_POLICY;
+    private int commandTimeoutSeconds = AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
+    private int maxOutputChars = AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
+
+    /**
+     * 构造默认 MCP 配置实例。
+     */
+    public McpConfig() {
+    }
+
+    /**
+     * 生成 32 位高强度随机十六进制鉴权令牌。
+     *
+     * @return 随机令牌字符串
+     */
+    public static String generateRandomToken() {
+        byte[] bytes = new byte[16];
+        new SecureRandom().nextBytes(bytes);
+        return "bs_mcp_" + HexFormat.of().formatHex(bytes);
+    }
+
+    /**
+     * 判断是否启用本地嵌入式 MCP 服务。
+     *
+     * @return 若启用返回 true，否则返回 false
+     */
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    /**
+     * 设置是否启用本地嵌入式 MCP 服务。
+     *
+     * @param enabled 启用状态
+     */
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    /**
+     * 获取本地监听端口（范围 1024 ~ 65535）。
+     *
+     * @return 监听端口号
+     */
+    public int getPort() {
+        if (port < 1024 || port > 65535) {
+            return AppConstants.DEFAULT_MCP_PORT;
+        }
+        return port;
+    }
+
+    /**
+     * 设置本地监听端口。
+     *
+     * @param port 监听端口号
+     */
+    public void setPort(int port) {
+        if (port >= 1024 && port <= 65535) {
+            this.port = port;
+        } else {
+            this.port = AppConstants.DEFAULT_MCP_PORT;
+        }
+    }
+
+    /**
+     * 获取客户端连接所需的 Bearer 鉴权令牌。
+     *
+     * @return 鉴权令牌字符串（若为空则自动生成）
+     */
+    public String getAuthToken() {
+        if (authToken == null || authToken.isBlank()) {
+            authToken = generateRandomToken();
+        }
+        return authToken.trim();
+    }
+
+    /**
+     * 设置客户端连接所需的 Bearer 鉴权令牌。
+     *
+     * @param authToken 鉴权令牌字符串
+     */
+    public void setAuthToken(String authToken) {
+        this.authToken = (authToken != null && !authToken.isBlank()) ? authToken.trim() : generateRandomToken();
+    }
+
+    /**
+     * 获取当前安全护栏策略（READ_ONLY / GUARDED / AUTO_APPROVE）。
+     *
+     * @return 安全策略标识字符串
+     */
+    public String getSecurityPolicy() {
+        if (securityPolicy == null || securityPolicy.isBlank()) {
+            return AppConstants.DEFAULT_MCP_SECURITY_POLICY;
+        }
+        return securityPolicy.trim().toUpperCase();
+    }
+
+    /**
+     * 设置安全护栏策略。
+     *
+     * @param securityPolicy 安全策略标识字符串
+     */
+    public void setSecurityPolicy(String securityPolicy) {
+        this.securityPolicy = (securityPolicy != null && !securityPolicy.isBlank())
+                ? securityPolicy.trim().toUpperCase()
+                : AppConstants.DEFAULT_MCP_SECURITY_POLICY;
+    }
+
+    /**
+     * 获取单条命令最大超时时间（秒）。
+     *
+     * @return 超时秒数
+     */
+    public int getCommandTimeoutSeconds() {
+        if (commandTimeoutSeconds <= 0) {
+            return AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
+        }
+        return Math.min(300, Math.max(3, commandTimeoutSeconds));
+    }
+
+    /**
+     * 设置单条命令最大超时时间（秒）。
+     *
+     * @param commandTimeoutSeconds 超时秒数
+     */
+    public void setCommandTimeoutSeconds(int commandTimeoutSeconds) {
+        this.commandTimeoutSeconds = commandTimeoutSeconds > 0
+                ? Math.min(300, Math.max(3, commandTimeoutSeconds))
+                : AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
+    }
+
+    /**
+     * 获取命令或终端输出的最大截断字符数。
+     *
+     * @return 最大字符数
+     */
+    public int getMaxOutputChars() {
+        if (maxOutputChars <= 0) {
+            return AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
+        }
+        return Math.min(131072, Math.max(1024, maxOutputChars));
+    }
+
+    /**
+     * 设置命令或终端输出的最大截断字符数。
+     *
+     * @param maxOutputChars 最大字符数
+     */
+    public void setMaxOutputChars(int maxOutputChars) {
+        this.maxOutputChars = maxOutputChars > 0
+                ? Math.min(131072, Math.max(1024, maxOutputChars))
+                : AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
+    }
+}

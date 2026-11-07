@@ -1,6 +1,24 @@
 [
   {
     "title": "SSH 连接成功",
+    "subtitle": "已成功建立与 root@47.116.42.175 的安全终端连接",
+    "time": "2026/11/7 17:17",
+    "type": "SUCCESS"
+  },
+  {
+    "title": "错误",
+    "subtitle": "SSH 连接建立失败: 远程服务器主动断开连接，可能触发了服务器安全防护（如 fail2ban/云安全中心/MaxStartups）或 SSH 服务异常。",
+    "time": "2026/11/7 17:17",
+    "type": "ERROR"
+  },
+  {
+    "title": "错误",
+    "subtitle": "SSH 连接建立失败: 远程服务器主动断开连接，可能触发了服务器安全防护（如 fail2ban/云安全中心/MaxStartups）或 SSH 服务异常。",
+    "time": "2026/11/7 17:07",
+    "type": "ERROR"
+  },
+  {
+    "title": "SSH 连接成功",
     "subtitle": "已成功建立与 root@192.168.20.230 的安全终端连接",
     "time": "2026/11/6 16:56",
     "type": "SUCCESS"

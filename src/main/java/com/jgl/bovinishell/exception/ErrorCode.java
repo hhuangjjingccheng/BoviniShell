@@ -28,6 +28,7 @@ public enum ErrorCode {
     SERVER_TIMEOUT("2004", ExceptionCategory.SERVER, I18nKeys.ERROR_SERVER_TIMEOUT),
     SERVER_SFTP_TRANSFER_ERROR("3001", ExceptionCategory.SERVER, I18nKeys.ERROR_SERVER_SFTP_TRANSFER),
     SERVER_COMMAND_EXECUTION_ERROR("3002", ExceptionCategory.SERVER, I18nKeys.ERROR_SERVER_CMD_EXEC),
+    SERVER_MCP_SERVICE_ERROR("3003", ExceptionCategory.SERVER, I18nKeys.ERROR_SERVER_MCP_SERVICE),
 
     // ==========================================
     // 3. 其他异常 (OTHER_*) : 9000 - 9999

@@ -41,6 +41,25 @@ public class SystemMonitorTask implements Runnable {
         this.callback = callback;
     }
 
+    /**
+     * 同步采集并解析远端服务器的系统性能指标（供 MCP 工具及后台诊断直接调用，不经由 EDT 线程）。
+     *
+     * @param sshService 活动的 SSH 服务实例
+     * @return 解析后的 SystemMetrics 实体
+     * @throws IOException 当远程命令执行失败时抛出
+     */
+    public static SystemMetrics collectSynchronously(SshService sshService) throws IOException {
+        SystemMetrics metrics = new SystemMetrics();
+        if (sshService == null || !sshService.isConnected()) {
+            return metrics;
+        }
+        String output = sshService.executeRemoteCommand(MONITOR_SCRIPT);
+        if (output != null && !output.trim().isEmpty()) {
+            new SystemMonitorTask(sshService, null).parseMetrics(output, metrics);
+        }
+        return metrics;
+    }
+
     @Override
     public void run() {
         if (sshService == null || Thread.currentThread().isInterrupted()) {

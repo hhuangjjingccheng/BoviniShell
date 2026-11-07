@@ -14,6 +14,7 @@ import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
+import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -48,6 +49,7 @@ public class MainWindow extends JFrame {
     private SystemInfoPanel systemInfoPanel;
     private NotificationPanel notificationPanel;
     private KeyManagerPanel keyManagerPanel;
+    private McpMonitorPanel mcpMonitorPanel;
     private SftpPanelWrapper sftpPanelWrapper;
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
@@ -74,6 +76,7 @@ public class MainWindow extends JFrame {
             initToolWindows();
             subscribeEvents();
             initGlobalShortcuts();
+            bindMcpSessionBridge();
             toolWindowManager.showLeft("Explorer");
             restoreActiveSessionsIfNeeded();
         }
@@ -179,6 +182,7 @@ public class MainWindow extends JFrame {
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
         keyManagerPanel = new KeyManagerPanel();
+        mcpMonitorPanel = new McpMonitorPanel();
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
@@ -241,6 +245,7 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("KeyManager", "right", keyManagerPanel);
+        toolWindowManager.registerToolWindow("McpMonitor", "right", mcpMonitorPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
 
         // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示
@@ -288,6 +293,20 @@ public class MainWindow extends JFrame {
 
     public KeyManagerPanel getKeyManagerPanel() {
         return keyManagerPanel;
+    }
+
+    public McpMonitorPanel getMcpMonitorPanel() {
+        return mcpMonitorPanel;
+    }
+
+    private void bindMcpSessionBridge() {
+        try {
+            McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
+            if (bridge != null) {
+                bridge.bindMainWindow(this);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     public ShortcutManager getShortcutManager() {

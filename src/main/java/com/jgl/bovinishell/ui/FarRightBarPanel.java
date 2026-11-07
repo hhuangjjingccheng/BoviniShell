@@ -27,6 +27,7 @@ public class FarRightBarPanel extends JPanel {
     private RightToolIconButton sysInfoIcon;
     private RightToolIconButton notificationIcon;
     private RightToolIconButton keyManagerIcon;
+    private RightToolIconButton mcpIcon;
     private boolean hasActiveSession = false;
     private JPanel topGroup;
     private GridBagConstraints gbc_sysInfo;
@@ -119,6 +120,15 @@ public class FarRightBarPanel extends JPanel {
         gbc_keyManager.insets = new Insets(0, 0, 4, 0);
         topGroup.add(keyManagerIcon, gbc_keyManager);
 
+        mcpIcon = new RightToolIconButton(AppIcons.AI,
+                I18nUtils.getString(I18nKeys.MCP_TITLE));
+        GridBagConstraints gbc_mcp = new GridBagConstraints();
+        gbc_mcp.gridx = 0;
+        gbc_mcp.gridy = 3;
+        gbc_mcp.anchor = GridBagConstraints.CENTER;
+        gbc_mcp.insets = new Insets(0, 0, 4, 0);
+        topGroup.add(mcpIcon, gbc_mcp);
+
         add(topGroup, BorderLayout.NORTH);
     }
 
@@ -129,6 +139,7 @@ public class FarRightBarPanel extends JPanel {
         sysInfoIcon.addActionListener(e -> toggleSystemInfo());
         notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
         keyManagerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
+        mcpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("McpMonitor")));
 
         EventBusManager.subscribe(SessionSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
@@ -195,5 +206,9 @@ public class FarRightBarPanel extends JPanel {
 
     public RightToolIconButton getKeyManagerIcon() {
         return keyManagerIcon;
+    }
+
+    public RightToolIconButton getMcpIcon() {
+        return mcpIcon;
     }
 }

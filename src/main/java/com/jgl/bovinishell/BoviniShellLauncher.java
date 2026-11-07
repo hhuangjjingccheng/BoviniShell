@@ -13,6 +13,7 @@ import com.jgl.bovinishell.exception.GlobalExceptionHandler;
 import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.keymanager.KeyManagerService;
+import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.ui.MainWindow;
@@ -93,11 +94,34 @@ public class BoviniShellLauncher {
                 ExceptionDialog.showDialog(null, ex);
             }
         });
-        // 注册 JVM 退出钩子，先立即关闭全局 SshClient 释放活动通道，再安全关闭全局线程池
+        // 注册 JVM 退出钩子，先立即停止嵌入式 MCP Server 与全局 SshClient 释放活动通道，再安全关闭全局线程池
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
+                if (mcpServer != null) {
+                    mcpServer.stop();
+                }
+            } catch (Exception e) {
+                log.debug("停止嵌入式 MCP Server 异常: {}", e.getMessage());
+            }
             SshClientManager.shutdown();
             AppExecutors.shutdown();
         }, "bovini-shutdown-hook"));
+
+        // 若用户在配置中开启了本地嵌入式 MCP Server，则在后台按配置自动启动
+        if (startupConfig != null && startupConfig.getMcp() != null && startupConfig.getMcp().isEnabled()
+                && !AppConstants.isUnitTestEnvironment()) {
+            AppExecutors.virtualExecutor().execute(() -> {
+                try {
+                    EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
+                    if (mcpServer != null) {
+                        mcpServer.syncWithConfig(startupConfig.getMcp());
+                    }
+                } catch (Exception e) {
+                    log.warn("自动启动嵌入式 MCP Server 异常: {}", e.getMessage());
+                }
+            });
+        }
 
         // 在主线程预加载并注册全局中英文思源黑体与 JetBrains Mono 字体
         FontUtils.initGlobalFonts();

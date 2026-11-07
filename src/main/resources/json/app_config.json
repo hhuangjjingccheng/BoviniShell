@@ -45,5 +45,13 @@
   "clearAfterSend": false,
   "appendCR": true,
   "customShfmtPath": "",
-  "autoCheckUpdate": true
+  "autoCheckUpdate": true,
+  "mcp": {
+    "enabled": true,
+    "port": 18080,
+    "authToken": "bs_mcp_default_token_auto_replaced",
+    "securityPolicy": "GUARDED",
+    "commandTimeoutSeconds": 30,
+    "maxOutputChars": 16384
+  }
 }

@@ -175,6 +175,34 @@ public class AppConstants {
      */
     public static final String SSH_CONFIG_DIR = Paths.get(System.getProperty("user.home"), ".ssh").toString();
     /**
+     * MCP 服务默认绑定主机地址（严格限制为本地回环地址，杜绝局域网暴露）
+     */
+    public static final String DEFAULT_MCP_HOST = "127.0.0.1";
+    /**
+     * MCP 服务默认监听端口
+     */
+    public static final int DEFAULT_MCP_PORT = 18080;
+    /**
+     * MCP 命令执行默认超时时间（秒）
+     */
+    public static final int DEFAULT_MCP_TIMEOUT_SECONDS = 30;
+    /**
+     * MCP 命令输出最大截断字符数（防止海量日志撑爆大模型上下文）
+     */
+    public static final int DEFAULT_MCP_MAX_OUTPUT_CHARS = 16384;
+    /**
+     * MCP 默认安全审批策略（GUARDED：只读自动放行，修改操作人工确认，高危阻断）
+     */
+    public static final String DEFAULT_MCP_SECURITY_POLICY = "GUARDED";
+    /**
+     * MCP 标准协议版本号
+     */
+    public static final String MCP_PROTOCOL_VERSION = "2024-11-05";
+    /**
+     * MCP 内存审计日志最大保留条数
+     */
+    public static final int MCP_AUDIT_LOG_MAX_SIZE = 200;
+    /**
      * 第三方开源许可证声明完整文本 (从 resources/THIRD_PARTY_LICENSES.txt 加载)
      */
     public static final String THIRD_PARTY_LICENSES = loadThirdPartyLicenses();

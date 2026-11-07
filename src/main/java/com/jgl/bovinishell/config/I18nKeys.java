@@ -503,4 +503,36 @@ public interface I18nKeys {
     String IMPORT_EXPORT_ERR_INVALID_FILE = "import_export.err.invalid_file";
     String IMPORT_EXPORT_ERR_UNKNOWN_TYPE = "import_export.err.unknown_type";
     String IMPORT_EXPORT_SUMMARY = "import_export.summary";
+
+    // MCP 与 AI 服务 (MCP & AI Service)
+    String ERROR_SERVER_MCP_SERVICE = "error.server.mcp_service";
+    String MCP_TITLE = "mcp.title";
+    String MCP_NAV_TITLE = "mcp.nav.title";
+    String MCP_SECTION_SERVER = "mcp.section.server";
+    String MCP_DESC_SERVER = "mcp.desc.server";
+    String MCP_ENABLE_CHECKBOX = "mcp.enable.checkbox";
+    String MCP_PORT_LABEL = "mcp.port.label";
+    String MCP_TOKEN_LABEL = "mcp.token.label";
+    String MCP_TOKEN_REGENERATE = "mcp.token.regenerate";
+    String MCP_TOKEN_REGENERATED_TOAST = "mcp.token.regenerated.toast";
+    String MCP_SECTION_SECURITY = "mcp.section.security";
+    String MCP_POLICY_LABEL = "mcp.policy.label";
+    String MCP_POLICY_READ_ONLY = "mcp.policy.read_only";
+    String MCP_POLICY_GUARDED = "mcp.policy.guarded";
+    String MCP_POLICY_AUTO_APPROVE = "mcp.policy.auto_approve";
+    String MCP_TIMEOUT_LABEL = "mcp.timeout.label";
+    String MCP_MAX_OUTPUT_LABEL = "mcp.max_output.label";
+    String MCP_SECTION_INTEGRATION = "mcp.section.integration";
+    String MCP_BTN_COPY_CONFIG = "mcp.btn.copy_config";
+    String MCP_COPY_CONFIG_SUCCESS = "mcp.copy_config.success";
+    String MCP_STATUS_RUNNING = "mcp.status.running";
+    String MCP_STATUS_STOPPED = "mcp.status.stopped";
+    String MCP_AUDIT_TITLE = "mcp.audit.title";
+    String MCP_AUDIT_EMPTY = "mcp.audit.empty";
+    String MCP_AUDIT_CLEAR = "mcp.audit.clear";
+    String MCP_APPROVAL_DIALOG_TITLE = "mcp.approval.dialog.title";
+    String MCP_APPROVAL_DIALOG_MSG = "mcp.approval.dialog.msg";
+    String MCP_APPROVAL_BTN_ALLOW = "mcp.approval.btn.allow";
+    String MCP_APPROVAL_BTN_DRAFT = "mcp.approval.btn.draft";
+    String MCP_APPROVAL_BTN_REJECT = "mcp.approval.btn.reject";
 }

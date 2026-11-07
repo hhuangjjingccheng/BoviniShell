@@ -25,7 +25,7 @@ jpackage \
   --name "BoviniShell" \
   --main-jar BoviniShell-1.0.0.jar \
   --main-class com.jgl.bovinishell.BoviniShellLauncher \
-  --add-modules java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata \
+  --add-modules java.base,java.desktop,java.net.http,jdk.httpserver,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata \
   --mac-package-name "BoviniShell" \
   --app-version 1.0.0 \
   --vendor "JGL"
