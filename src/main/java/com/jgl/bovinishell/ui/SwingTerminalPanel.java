@@ -22,6 +22,7 @@ import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.connection.TerminalConnection;
@@ -30,9 +31,11 @@ import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -50,8 +53,10 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -73,6 +78,8 @@ import java.text.AttributedCharacterIterator;
 import java.text.AttributedString;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Swing 原生终端面板，直接使用 JediTerm 的 JediTermWidget，
@@ -85,6 +92,7 @@ public class SwingTerminalPanel extends JPanel {
     public static final int MIN_TERMINAL_FONT_SIZE = 8;
     public static final int MAX_TERMINAL_FONT_SIZE = 36;
     private static volatile Integer runtimeFontSizeOverride = null;
+    private static final ThreadLocal<Boolean> BROADCAST_DISPATCHING = ThreadLocal.withInitial(() -> false);
 
     private final JediTermWidget jediTermWidget;
     private SettingsProvider terminalSettingsProvider;
@@ -93,6 +101,10 @@ public class SwingTerminalPanel extends JPanel {
     private TtyConnector ttyConnector;
     private TerminalConnection terminalConnection;
     private boolean isDarkTheme;
+    private Consumer<byte[]> rawInputBroadcastListener;
+    private Runnable onReconnectRequested;
+    private volatile boolean reconnecting = false;
+    private Rectangle reconnectBannerBounds = null;
 
     /**
      * 创建本地终端面板（用于本地 shell）
@@ -155,7 +167,7 @@ public class SwingTerminalPanel extends JPanel {
 
         // 启动终端
         if (ttyConnector != null) {
-            jediTermWidget.setTtyConnector(ttyConnector);
+            jediTermWidget.setTtyConnector(wrapTtyConnector(ttyConnector));
             jediTermWidget.start();
         } else if (config == null) {
             // 本地终端
@@ -383,6 +395,42 @@ public class SwingTerminalPanel extends JPanel {
                                    StyleState styleState) {
             super(settingsProvider, backBuffer, styleState);
             enableInputMethods(true);
+            MouseAdapter reconnectBannerMouseAdapter = new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e) && !isConnected() && !reconnecting
+                            && reconnectBannerBounds != null && reconnectBannerBounds.contains(e.getPoint())) {
+                        e.consume();
+                        requestInPlaceReconnect();
+                    }
+                }
+
+                @Override
+                public void mouseMoved(MouseEvent e) {
+                    if (!isConnected() && !reconnecting && reconnectBannerBounds != null
+                            && reconnectBannerBounds.contains(e.getPoint())) {
+                        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    } else {
+                        setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
+                    }
+                }
+            };
+            addMouseListener(reconnectBannerMouseAdapter);
+            addMouseMotionListener(reconnectBannerMouseAdapter);
+        }
+
+        @Override
+        public void processKeyEvent(KeyEvent e) {
+            if (e != null && !isConnected() && !reconnecting && onReconnectRequested != null) {
+                if (e.getID() == KeyEvent.KEY_PRESSED
+                        && (e.getKeyCode() == KeyEvent.VK_ENTER || e.getKeyCode() == KeyEvent.VK_SPACE)
+                        && !e.isControlDown() && !e.isMetaDown() && !e.isAltDown()) {
+                    e.consume();
+                    requestInPlaceReconnect();
+                    return;
+                }
+            }
+            super.processKeyEvent(e);
         }
 
         public void refreshFontAndResize() {
@@ -458,9 +506,67 @@ public class SwingTerminalPanel extends JPanel {
                 Graphics2D g2 = (Graphics2D) g;
                 Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent);
                 super.paintComponent(proxyG2);
+                if (!isConnected() || reconnecting) {
+                    paintReconnectBanner(g2);
+                } else {
+                    reconnectBannerBounds = null;
+                }
             } catch (Exception e) {
                 // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
                 log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
+            }
+        }
+
+        /**
+         * 在终端断线或重连中时，于视口底部居中绘制轻量半透明悬浮重连胶囊条（不遮挡历史输出，支持点击或按 Enter/空格原地重连）
+         */
+        private void paintReconnectBanner(Graphics2D g2) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w < 120 || h < 50) {
+                reconnectBannerBounds = null;
+                return;
+            }
+            Graphics2D bannerG = (Graphics2D) g2.create();
+            try {
+                bannerG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                bannerG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                String text = reconnecting
+                        ? I18nUtils.getString(I18nKeys.TERMINAL_RECONNECT_BANNER_RECONNECTING)
+                        : I18nUtils.getString(I18nKeys.TERMINAL_RECONNECT_BANNER_DISCONNECTED);
+                Font font = FontUtils.getUIFont(Font.BOLD, 12f);
+                bannerG.setFont(font);
+                FontMetrics fm = bannerG.getFontMetrics();
+                int textW = fm.stringWidth(text);
+                int pillW = Math.min(w - 24, textW + 32);
+                int pillH = 30;
+                int pillX = (w - pillW) / 2;
+                int pillY = Math.max(8, h - pillH - 14);
+
+                reconnectBannerBounds = new Rectangle(pillX, pillY, pillW, pillH);
+
+                Color bg = isDarkTheme
+                        ? new Color(30, 32, 38, 225)
+                        : new Color(250, 251, 253, 235);
+                Color border = reconnecting
+                        ? new Color(0x35, 0x74, 0xF0, 190)
+                        : new Color(0xEF, 0x44, 0x44, 190);
+                Color fg = reconnecting
+                        ? (isDarkTheme ? new Color(0x60, 0xA5, 0xFA) : new Color(0x25, 0x63, 0xEB))
+                        : (isDarkTheme ? new Color(0xFC, 0xA5, 0xA5) : new Color(0xDC, 0x26, 0x26));
+
+                bannerG.setColor(bg);
+                bannerG.fillRoundRect(pillX, pillY, pillW, pillH, 14, 14);
+                bannerG.setColor(border);
+                bannerG.drawRoundRect(pillX, pillY, pillW - 1, pillH - 1, 14, 14);
+
+                bannerG.setColor(fg);
+                int textX = pillX + Math.max(10, (pillW - textW) / 2);
+                int textY = pillY + ((pillH - fm.getHeight()) / 2) + fm.getAscent();
+                bannerG.drawString(text, textX, textY);
+            } finally {
+                bannerG.dispose();
             }
         }
 
@@ -618,7 +724,7 @@ public class SwingTerminalPanel extends JPanel {
     private void startLocalTerminal() throws IOException {
         String[] cmd = LocalConnectionProvider.resolveShellCommand();
         File homeDir = new File(System.getProperty("user.home", "/"));
-        java.util.Map<String, String> env = LocalConnectionProvider.prepareEnvironment(homeDir);
+        Map<String, String> env = LocalConnectionProvider.prepareEnvironment(homeDir);
         PtyProcess ptyProcess = new PtyProcessBuilder(cmd)
                 .setEnvironment(env)
                 .setDirectory(homeDir.getAbsolutePath())
@@ -627,7 +733,7 @@ public class SwingTerminalPanel extends JPanel {
                 .setInitialRows(40)
                 .start();
         ttyConnector = new PtyProcessTtyConnector("Local Terminal", ptyProcess);
-        jediTermWidget.setTtyConnector(ttyConnector);
+        jediTermWidget.setTtyConnector(wrapTtyConnector(ttyConnector));
         jediTermWidget.start();
     }
 
@@ -655,7 +761,7 @@ public class SwingTerminalPanel extends JPanel {
     private boolean isAncestorCardPanel() {
         Container p = getParent();
         while (p != null) {
-            if (p instanceof com.jgl.bovinishell.ui.components.RoundedCardPanel) {
+            if (p instanceof RoundedCardPanel) {
                 return true;
             }
             p = p.getParent();
@@ -705,10 +811,142 @@ public class SwingTerminalPanel extends JPanel {
     public void sendCommand(String command) {
         if (ttyConnector != null) {
             try {
-                ttyConnector.write((command + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                ttyConnector.write((command + "\n").getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
                 log.error("Failed to send command to TTY", e);
             }
+        }
+    }
+
+    /**
+     * 直接向底层 TTY 管道发送原始字节序列（用于多终端实时键盘广播接收端，不二次触发广播）
+     */
+    public void sendRawBytes(byte[] bytes) {
+        if (ttyConnector != null && bytes != null && bytes.length > 0 && isConnected()) {
+            try {
+                ttyConnector.write(bytes);
+            } catch (IOException e) {
+                log.debug("Failed to write broadcasted raw bytes to TTY: {}", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * 设置实时键盘输入广播监听器（当用户在当前聚焦终端敲击键盘或输入法上屏时触发）
+     */
+    public void setRawInputBroadcastListener(Consumer<byte[]> listener) {
+        this.rawInputBroadcastListener = listener;
+    }
+
+    /**
+     * 设置断线原地重连触发回调
+     */
+    public void setOnReconnectRequested(Runnable onReconnectRequested) {
+        this.onReconnectRequested = onReconnectRequested;
+    }
+
+    /**
+     * 触发当前终端的原地一键重连
+     */
+    public void requestInPlaceReconnect() {
+        if (reconnecting) {
+            return;
+        }
+        Runnable callback = this.onReconnectRequested;
+        if (callback != null) {
+            this.reconnecting = true;
+            SwingUtilities.invokeLater(this::repaint);
+            callback.run();
+        }
+    }
+
+    public boolean isReconnecting() {
+        return reconnecting;
+    }
+
+    public void setReconnecting(boolean reconnecting) {
+        this.reconnecting = reconnecting;
+        SwingUtilities.invokeLater(this::repaint);
+    }
+
+    /**
+     * 包装底层 TtyConnector，在 EDT 键盘/IME/粘贴写入时无感分流至多终端键盘广播监听器
+     */
+    private TtyConnector wrapTtyConnector(TtyConnector delegate) {
+        if (delegate == null || delegate instanceof BroadcastAwareTtyConnector) {
+            return delegate;
+        }
+        return new BroadcastAwareTtyConnector(delegate);
+    }
+
+    private class BroadcastAwareTtyConnector implements TtyConnector {
+        private final TtyConnector delegate;
+
+        BroadcastAwareTtyConnector(TtyConnector delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public int read(char[] buf, int offset, int length) throws IOException {
+            return delegate.read(buf, offset, length);
+        }
+
+        @Override
+        public void write(byte[] bytes) throws IOException {
+            delegate.write(bytes);
+            dispatchBroadcastIfNeeded(bytes);
+        }
+
+        @Override
+        public void write(String string) throws IOException {
+            delegate.write(string);
+            if (string != null && !string.isEmpty()) {
+                dispatchBroadcastIfNeeded(string.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+
+        private void dispatchBroadcastIfNeeded(byte[] bytes) {
+            Consumer<byte[]> listener = rawInputBroadcastListener;
+            if (listener != null && bytes != null && bytes.length > 0
+                    && SwingUtilities.isEventDispatchThread()
+                    && !Boolean.TRUE.equals(BROADCAST_DISPATCHING.get())) {
+                BROADCAST_DISPATCHING.set(true);
+                try {
+                    listener.accept(bytes);
+                } finally {
+                    BROADCAST_DISPATCHING.set(false);
+                }
+            }
+        }
+
+        @Override
+        public boolean isConnected() {
+            return delegate.isConnected();
+        }
+
+        @Override
+        public void resize(TermSize termSize) {
+            delegate.resize(termSize);
+        }
+
+        @Override
+        public int waitFor() throws InterruptedException {
+            return delegate.waitFor();
+        }
+
+        @Override
+        public boolean ready() throws IOException {
+            return delegate.ready();
+        }
+
+        @Override
+        public String getName() {
+            return delegate.getName();
+        }
+
+        @Override
+        public void close() {
+            delegate.close();
         }
     }
 
@@ -836,7 +1074,7 @@ public class SwingTerminalPanel extends JPanel {
             return sshService.getSession().isOpen();
         }
         if (ttyConnector != null) {
-            return true;
+            return ttyConnector.isConnected();
         }
         return false;
     }
@@ -845,6 +1083,8 @@ public class SwingTerminalPanel extends JPanel {
      * 重连前准备：提前释放旧连接与停止终端运行会话，防止多线程竞争死锁与重连闪烁
      */
     public void prepareForReconnect() {
+        this.reconnecting = true;
+        SwingUtilities.invokeLater(this::repaint);
         if (this.ttyConnector != null) {
             try {
                 this.ttyConnector.close();
@@ -912,6 +1152,7 @@ public class SwingTerminalPanel extends JPanel {
         }
         this.sshService = newSshService;
         this.ttyConnector = newConnector;
+        this.reconnecting = false;
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
                 TerminalPanel tp = jediTermWidget.getTerminalPanel();
@@ -919,7 +1160,7 @@ public class SwingTerminalPanel extends JPanel {
                     // 清理此前注册的自定义 KeyListener，防止每次重连重复叠加按键监听
                     cleanCustomKeyListeners(tp);
                 }
-                jediTermWidget.setTtyConnector(newConnector);
+                jediTermWidget.setTtyConnector(wrapTtyConnector(newConnector));
                 jediTermWidget.start();
                 if (tp != null) {
                     tp.setCursorVisible(true);

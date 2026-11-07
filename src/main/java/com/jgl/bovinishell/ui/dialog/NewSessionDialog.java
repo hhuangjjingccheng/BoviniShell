@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.ProjectManager;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
@@ -29,6 +30,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.beans.Beans;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -61,6 +63,12 @@ public class NewSessionDialog extends JDialog {
     private JPanel workingDirPanel;
     private JTextField workingDirField;
     private JButton workingDirBrowseBtn;
+    private JLabel lblJumpHost;
+    private DropdownSelectButton<String> jumpHostSelectBtn;
+    private final List<SessionConfig> jumpCandidateSessions = new ArrayList<>();
+    private JLabel lblPortForward;
+    private JButton portForwardBtn;
+    private List<PortForwardRule> pendingPortForwardRules = new ArrayList<>();
     private JButton testBtn;
     private JButton cancelBtn;
     private JButton saveBtn;
@@ -89,7 +97,7 @@ public class NewSessionDialog extends JDialog {
      * 纯 UI 组件初始化（可由 Eclipse WindowBuilder 直接可视化拖拽维护）
      */
     private void initComponents() {
-        setSize(480, 440);
+        setSize(480, 510);
         setLocationRelativeTo(getOwner());
         WindowUtils.installEscapeCloseOperation(this);
         getContentPane().setLayout(new BorderLayout());
@@ -318,10 +326,51 @@ public class NewSessionDialog extends JDialog {
         gbc_authCardPanel.gridy = 8;
         formPanel.add(authCardPanel, gbc_authCardPanel);
 
-        // 9. 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
+        // 9. 跳板机 (ProxyJump)
+        GridBagConstraints gbc_lblJumpHost = new GridBagConstraints();
+        gbc_lblJumpHost.insets = new Insets(4, 6, 4, 6);
+        gbc_lblJumpHost.gridx = 0;
+        gbc_lblJumpHost.gridy = 9;
+        gbc_lblJumpHost.anchor = GridBagConstraints.WEST;
+        lblJumpHost = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_JUMP_HOST));
+        formPanel.add(lblJumpHost, gbc_lblJumpHost);
+
+        GridBagConstraints gbc_jumpHostBox = new GridBagConstraints();
+        gbc_jumpHostBox.insets = new Insets(4, 6, 4, 6);
+        gbc_jumpHostBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_jumpHostBox.weightx = 1.0;
+        gbc_jumpHostBox.gridx = 1;
+        gbc_jumpHostBox.gridy = 9;
+        jumpHostSelectBtn = new DropdownSelectButton<>();
+        jumpHostSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        jumpHostSelectBtn.applyInputFieldStyle();
+        formPanel.add(jumpHostSelectBtn, gbc_jumpHostBox);
+
+        // 10. SSH 端口转发隧道 (-L / -R / -D)
+        GridBagConstraints gbc_lblPortForward = new GridBagConstraints();
+        gbc_lblPortForward.insets = new Insets(4, 6, 4, 6);
+        gbc_lblPortForward.gridx = 0;
+        gbc_lblPortForward.gridy = 10;
+        gbc_lblPortForward.anchor = GridBagConstraints.WEST;
+        lblPortForward = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PORT_FORWARD));
+        formPanel.add(lblPortForward, gbc_lblPortForward);
+
+        GridBagConstraints gbc_portForwardBtn = new GridBagConstraints();
+        gbc_portForwardBtn.insets = new Insets(4, 6, 4, 6);
+        gbc_portForwardBtn.fill = GridBagConstraints.HORIZONTAL;
+        gbc_portForwardBtn.weightx = 1.0;
+        gbc_portForwardBtn.gridx = 1;
+        gbc_portForwardBtn.gridy = 10;
+        portForwardBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_PORT_FORWARD, 0));
+        portForwardBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        portForwardBtn.setFocusable(false);
+        portForwardBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        formPanel.add(portForwardBtn, gbc_portForwardBtn);
+
+        // 11. 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
         GridBagConstraints gbc_spacer = new GridBagConstraints();
         gbc_spacer.gridx = 0;
-        gbc_spacer.gridy = 9;
+        gbc_spacer.gridy = 11;
         gbc_spacer.gridwidth = 2;
         gbc_spacer.weighty = 1.0;
         gbc_spacer.fill = GridBagConstraints.VERTICAL;
@@ -381,6 +430,43 @@ public class NewSessionDialog extends JDialog {
             titleLabel.setText(getTitle());
         }
 
+        // 加载可选跳板机列表（排除当前自身与本地终端）
+        jumpCandidateSessions.clear();
+        jumpHostSelectBtn.addItem(I18nUtils.getString(I18nKeys.INDEX_DIALOG_JUMP_NONE));
+        List<SessionConfig> allSessions;
+        SessionRepository repo = AppContext.getService(SessionRepository.class);
+        if (repo != null) {
+            allSessions = repo.findAll();
+        } else {
+            allSessions = SessionManager.loadSessions();
+        }
+        String selfId = existingConfig != null ? existingConfig.getId() : null;
+        int selectedJumpIndex = 0;
+        String currentJumpId = existingConfig != null ? existingConfig.getJumpSessionId() : null;
+        if (allSessions != null) {
+            for (SessionConfig sc : allSessions) {
+                if (sc != null && sc.isSsh() && (selfId == null || !selfId.equals(sc.getId()))) {
+                    jumpCandidateSessions.add(sc);
+                    String label = sc.getDisplayName() + " (" + sc.getHost() + ":" + sc.getEffectivePort() + ")";
+                    jumpHostSelectBtn.addItem(label);
+                    if (currentJumpId != null && currentJumpId.equals(sc.getId())) {
+                        selectedJumpIndex = jumpCandidateSessions.size();
+                    }
+                }
+            }
+        }
+        jumpHostSelectBtn.setSelectedIndex(selectedJumpIndex);
+
+        pendingPortForwardRules.clear();
+        if (existingConfig != null && existingConfig.getPortForwardRules() != null) {
+            for (PortForwardRule r : existingConfig.getPortForwardRules()) {
+                if (r != null) {
+                    pendingPortForwardRules.add(r.copy());
+                }
+            }
+        }
+        updatePortForwardBtnText();
+
         saveBtn.setText(existingConfig == null ?
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_SAVE) :
                 I18nUtils.getString(I18nKeys.COMMON_SAVE));
@@ -416,6 +502,23 @@ public class NewSessionDialog extends JDialog {
         updateProtocolVisibility();
     }
 
+    private void updatePortForwardBtnText() {
+        if (portForwardBtn != null) {
+            portForwardBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_PORT_FORWARD, pendingPortForwardRules.size()));
+        }
+    }
+
+    private String getSelectedJumpSessionId() {
+        if (jumpHostSelectBtn == null) {
+            return null;
+        }
+        int idx = jumpHostSelectBtn.getSelectedIndex();
+        if (idx > 0 && idx - 1 < jumpCandidateSessions.size()) {
+            return jumpCandidateSessions.get(idx - 1).getId();
+        }
+        return null;
+    }
+
     private void updateProtocolVisibility() {
         boolean isLocal = protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 1;
         if (lblWorkingDir != null) lblWorkingDir.setVisible(isLocal);
@@ -431,6 +534,10 @@ public class NewSessionDialog extends JDialog {
         if (authTypeSelectBtn != null) authTypeSelectBtn.setVisible(!isLocal);
         if (lblCred != null) lblCred.setVisible(!isLocal);
         if (authCardPanel != null) authCardPanel.setVisible(!isLocal);
+        if (lblJumpHost != null) lblJumpHost.setVisible(!isLocal);
+        if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(!isLocal);
+        if (lblPortForward != null) lblPortForward.setVisible(!isLocal);
+        if (portForwardBtn != null) portForwardBtn.setVisible(!isLocal);
         if (testBtn != null) testBtn.setVisible(!isLocal);
 
         if (isLocal && nameField != null && nameField.getText().trim().isEmpty()) {
@@ -466,6 +573,14 @@ public class NewSessionDialog extends JDialog {
                 authCardLayout.show(authCardPanel, "Password");
             } else {
                 authCardLayout.show(authCardPanel, "Key");
+            }
+        });
+
+        portForwardBtn.addActionListener(e -> {
+            List<PortForwardRule> updated = PortForwardDialog.showConfigDialog(this, pendingPortForwardRules);
+            if (updated != null) {
+                pendingPortForwardRules = updated;
+                updatePortForwardBtnText();
             }
         });
 
@@ -510,6 +625,7 @@ public class NewSessionDialog extends JDialog {
         testConfig.setHost(host);
         testConfig.setPort(port);
         testConfig.setUsername(usernameField.getText().trim());
+        testConfig.setJumpSessionId(getSelectedJumpSessionId());
         if (authTypeSelectBtn.getSelectedIndex() == 0) {
             testConfig.setPassword(new String(passwordField.getPassword()));
             testConfig.setPrivateKeyPath(null);
@@ -576,6 +692,8 @@ public class NewSessionDialog extends JDialog {
             config.setUsername(null);
             config.setPassword(null);
             config.setPrivateKeyPath(null);
+            config.setJumpSessionId(null);
+            config.setPortForwardRules(null);
         } else {
             String host = hostField.getText().trim();
             if (host.isEmpty()) {
@@ -593,6 +711,8 @@ public class NewSessionDialog extends JDialog {
             config.setHost(host);
             config.setPort(port);
             config.setUsername(usernameField.getText().trim());
+            config.setJumpSessionId(getSelectedJumpSessionId());
+            config.setPortForwardRules(pendingPortForwardRules);
             if (authTypeSelectBtn.getSelectedIndex() == 0) {
                 config.setPassword(new String(passwordField.getPassword()));
                 config.setPrivateKeyPath(null);
@@ -651,6 +771,14 @@ public class NewSessionDialog extends JDialog {
 
     public DropdownSelectButton<String> getProtocolSelectBtn() {
         return protocolSelectBtn;
+    }
+
+    public DropdownSelectButton<String> getJumpHostSelectBtn() {
+        return jumpHostSelectBtn;
+    }
+
+    public JButton getPortForwardBtn() {
+        return portForwardBtn;
     }
 
     public JTextField getWorkingDirField() {

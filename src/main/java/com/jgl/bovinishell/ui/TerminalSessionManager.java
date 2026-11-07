@@ -1,5 +1,8 @@
 package com.jgl.bovinishell.ui;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -13,8 +16,10 @@ import com.jgl.bovinishell.model.ActiveSessionInfo;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
+import com.jgl.bovinishell.ui.dialog.PortForwardDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -23,13 +28,25 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -45,6 +62,7 @@ public class TerminalSessionManager {
     private final JTabbedPane terminalTabbedPane;
     private final MainWindow mainWindow;
     private final ConnectionManager connectionManager;
+    private volatile boolean keyboardBroadcastEnabled = false;
 
     public TerminalSessionManager(TerminalModel model, JTabbedPane terminalTabbedPane, MainWindow mainWindow) {
         this(model, terminalTabbedPane, mainWindow, AppContext.getService(ConnectionManager.class));
@@ -114,6 +132,7 @@ public class TerminalSessionManager {
                     }
 
                     SwingTerminalPanel terminalPanel = new SwingTerminalPanel(config, connection);
+                    bindTerminalPanelCallbacks(placeholderTab, terminalPanel);
                     // 原地就地绑定终端面板并同步真实连接状态，彻底杜绝新建 duplicate 幽灵标签
                     placeholderTab.setTitle(tabTitle);
                     placeholderTab.setTerminalPanel(terminalPanel);
@@ -280,6 +299,9 @@ public class TerminalSessionManager {
     public void insertTabToUI(String folderName, TerminalTab tab, int insertIndex) {
         model.insertTabToFolder(folderName, tab, insertIndex);
         tab.setParentContext(terminalTabbedPane, this);
+        if (tab.getTerminalPanel() != null) {
+            bindTerminalPanelCallbacks(tab, tab.getTerminalPanel());
+        }
         reindexTabs(folderName);
         // 只有当前文件夹的标签页才显示在 TabbedPane 中
         if (folderName.equals(model.getCurrentFolder())) {
@@ -745,6 +767,80 @@ public class TerminalSessionManager {
     }
 
     /**
+     * 为终端面板绑定原地重连与多终端实时键盘广播钩子
+     */
+    private void bindTerminalPanelCallbacks(TerminalTab tab, SwingTerminalPanel terminalPanel) {
+        if (tab == null || terminalPanel == null) {
+            return;
+        }
+        terminalPanel.setOnReconnectRequested(() -> reconnectTab(tab));
+        terminalPanel.setRawInputBroadcastListener(bytes -> broadcastRawInputFrom(tab, bytes));
+    }
+
+    /**
+     * 判断当前是否开启了多终端实时键盘广播
+     */
+    public boolean isKeyboardBroadcastEnabled() {
+        return keyboardBroadcastEnabled;
+    }
+
+    /**
+     * 设置多终端实时键盘广播开关状态
+     */
+    public void setKeyboardBroadcastEnabled(boolean enabled) {
+        this.keyboardBroadcastEnabled = enabled;
+    }
+
+    /**
+     * 将源终端的实时键盘输入字节同步广播至当前项目下的所有其他活动终端
+     */
+    public void broadcastRawInputFrom(TerminalTab sourceTab, byte[] bytes) {
+        if (!keyboardBroadcastEnabled || bytes == null || bytes.length == 0) {
+            return;
+        }
+        String folderName = sourceTab != null ? getFolderForTab(sourceTab) : model.getCurrentFolder();
+        List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+        if (folderTabs == null || folderTabs.size() < 2) {
+            return;
+        }
+        for (TerminalTab targetTab : folderTabs) {
+            if (targetTab != null && targetTab != sourceTab && !targetTab.isFileTab()) {
+                SwingTerminalPanel targetPanel = targetTab.getTerminalPanel();
+                if (targetPanel != null && targetPanel.isConnected()) {
+                    targetPanel.sendRawBytes(bytes);
+                }
+            }
+        }
+    }
+
+    /**
+     * 打开指定会话标签页的 SSH 端口转发隧道管理弹窗
+     */
+    public void openPortForwardDialog(TerminalTab tab) {
+        TerminalTab target = tab != null ? tab : getCurrentTab();
+        if (target == null || target.getConfig() == null || !target.getConfig().isSsh()) {
+            return;
+        }
+        PortForwardDialog.showLiveDialog(mainWindow, target.getConfig(), target.getSshService());
+    }
+
+    /**
+     * 一键原地重连当前文件夹下所有已断开的终端会话
+     */
+    public void reconnectAllDisconnectedInCurrentFolder() {
+        String folderName = model.getCurrentFolder();
+        List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+        if (folderTabs == null || folderTabs.isEmpty()) {
+            return;
+        }
+        for (TerminalTab tab : folderTabs) {
+            if (tab != null && !tab.isFileTab() && tab.getTerminalPanel() != null && !tab.isConnected()) {
+                reconnectTab(tab);
+            }
+        }
+    }
+
+    /**
      * 发送命令到当前终端
      */
     public void sendCommandToCurrent(String command) {
@@ -753,8 +849,8 @@ public class TerminalSessionManager {
             panel.sendCommand(command);
         } else {
             JOptionPane.showMessageDialog(terminalTabbedPane,
-                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
-                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.COMMON_INFO),
+                    I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
+                    I18nUtils.getString(I18nKeys.COMMON_INFO),
                     JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -773,8 +869,8 @@ public class TerminalSessionManager {
             }
         } else {
             JOptionPane.showMessageDialog(terminalTabbedPane,
-                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
-                    com.jgl.bovinishell.utils.I18nUtils.getString(com.jgl.bovinishell.config.I18nKeys.COMMON_INFO),
+                    I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
+                    I18nUtils.getString(I18nKeys.COMMON_INFO),
                     JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -810,6 +906,7 @@ public class TerminalSessionManager {
         connectFuture.thenAccept(connection -> {
             SwingUtilities.invokeLater(() -> {
                 try {
+                    bindTerminalPanelCallbacks(tab, terminalPanel);
                     terminalPanel.reconnect(connection);
                     tab.setConnected(connection.isConnected());
                     EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
@@ -832,6 +929,9 @@ public class TerminalSessionManager {
     }
 
     private void notifyReconnectFailure(TerminalTab tab, SessionConfig config, Throwable ex) {
+        if (tab.getTerminalPanel() != null) {
+            tab.getTerminalPanel().setReconnecting(false);
+        }
         tab.setConnected(false);
         String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Reconnect failed");
         String failI18nKey = (config != null && config.isLocal())
@@ -991,7 +1091,7 @@ public class TerminalSessionManager {
                 if (sshService != null && sshService.getSession() != null && !sshService.getSession().isClosed()) {
                     String host = tab.getConfig() != null ? tab.getConfig().getHost() : "";
                     SessionSwitchedEvent last = SessionSwitchedEvent.getLastEvent();
-                    if (last == null || last.getSshService() != sshService || !java.util.Objects.equals(last.getIp(), host)) {
+                    if (last == null || last.getSshService() != sshService || !Objects.equals(last.getIp(), host)) {
                         EventBusManager.post(new SessionSwitchedEvent(sshService, host));
                     }
                 } else {
@@ -1010,7 +1110,7 @@ public class TerminalSessionManager {
         }
     }
 
-    public static final String ACTIVE_SESSIONS_FILE = AppConstants.APP_DATA_DIR + java.io.File.separator + "active_sessions.json";
+    public static final String ACTIVE_SESSIONS_FILE = AppConstants.APP_DATA_DIR + File.separator + "active_sessions.json";
 
     /**
      * 获取当前所有活跃打开的会话快照列表（严格校验真实已连接状态）
@@ -1054,13 +1154,13 @@ public class TerminalSessionManager {
      */
     public void saveActiveSessionsSnapshot() {
         List<ActiveSessionInfo> snapshots = getActiveSessionSnapshots();
-        java.io.File file = new java.io.File(ACTIVE_SESSIONS_FILE);
+        File file = new File(ACTIVE_SESSIONS_FILE);
         try {
             if (file.getParentFile() != null && !file.getParentFile().exists()) {
                 file.getParentFile().mkdirs();
             }
-            com.google.gson.Gson gson = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
-            try (java.io.Writer writer = new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8)) {
+            Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
                 gson.toJson(snapshots, writer);
             }
             log.info("Saved {} active sessions snapshot to {}", snapshots.size(), file.getAbsolutePath());
@@ -1074,7 +1174,7 @@ public class TerminalSessionManager {
      */
     public void clearActiveSessionsSnapshot() {
         try {
-            java.io.File file = new java.io.File(ACTIVE_SESSIONS_FILE);
+            File file = new File(ACTIVE_SESSIONS_FILE);
             if (file.exists()) {
                 file.delete();
             }
@@ -1087,28 +1187,28 @@ public class TerminalSessionManager {
      * 从本地快照恢复上次打开的活跃会话
      */
     public void restoreActiveSessions() {
-        java.io.File file = new java.io.File(ACTIVE_SESSIONS_FILE);
+        File file = new File(ACTIVE_SESSIONS_FILE);
         if (!file.exists() || file.length() == 0) {
             return;
         }
         try {
-            com.google.gson.Gson gson = new com.google.gson.Gson();
-            java.lang.reflect.Type listType = new com.google.gson.reflect.TypeToken<List<ActiveSessionInfo>>(){}.getType();
+            Gson gson = new Gson();
+            Type listType = new TypeToken<List<ActiveSessionInfo>>(){}.getType();
             List<ActiveSessionInfo> snapshots;
-            try (java.io.Reader reader = new java.io.InputStreamReader(new java.io.FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8)) {
+            try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
                 snapshots = gson.fromJson(reader, listType);
             }
             if (snapshots == null || snapshots.isEmpty()) {
                 return;
             }
-            com.jgl.bovinishell.repository.SessionRepository sessionRepo = AppContext.getService(com.jgl.bovinishell.repository.SessionRepository.class);
+            SessionRepository sessionRepo = AppContext.getService(SessionRepository.class);
             if (sessionRepo == null) {
                 return;
             }
 
             // 1. 去重清洗：防止历史异常积累的完全重复快照条目导致无意义多连
             List<ActiveSessionInfo> validSnapshots = new ArrayList<>();
-            java.util.Set<String> seen = new java.util.HashSet<>();
+            Set<String> seen = new HashSet<>();
             for (ActiveSessionInfo info : snapshots) {
                 if (info == null) continue;
                 String fName = info.getFolderName() != null ? info.getFolderName() : AppConstants.DEFAULT_FOLDER;
@@ -1150,7 +1250,7 @@ public class TerminalSessionManager {
 
             // 4. 按序恢复连接各会话
             for (ActiveSessionInfo info : validSnapshots) {
-                java.util.Optional<SessionConfig> opt = sessionRepo.findById(info.getSessionId());
+                Optional<SessionConfig> opt = sessionRepo.findById(info.getSessionId());
                 if (opt.isEmpty() && info.getSessionName() != null) {
                     opt = sessionRepo.findByName(info.getSessionName());
                 }

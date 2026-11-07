@@ -3,19 +3,29 @@ package com.jgl.bovinishell.ssh;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.config.SessionManager;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
+import org.apache.sshd.client.session.forward.ExplicitPortForwardingTracker;
 import org.apache.sshd.common.SshConstants;
 import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
+import org.apache.sshd.common.session.Session;
+import org.apache.sshd.common.session.SessionHeartbeatController;
+import org.apache.sshd.common.session.SessionListener;
 import org.apache.sshd.common.util.buffer.Buffer;
+import org.apache.sshd.common.util.net.SshdSocketAddress;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
@@ -26,36 +36,90 @@ import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.nio.file.Paths;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * 核心 SSH 服务类。
  * <p>
  * 基于 Apache MINA SSHD 库，负责与目标服务器建立 ClientSession 连接、
- * 凭证认证以及管理 SFTP 与 PTY 终端通道。
+ * 凭证认证、跳板机（ProxyJump）多级链式穿透、SSH 端口转发隧道（-L/-R/-D）管理
+ * 以及 SFTP 与 PTY 终端通道调度。
  * 底层网络线程池由全局共享的 {@link SshClientManager} 统一调度。
  */
 public class SshService {
     private static final Logger log = LoggerFactory.getLogger(SshService.class);
     private static final String LIVENESS_REQUEST_NAME = "keepalive@openssh.com";
     private static final long LIVENESS_PROBE_TIMEOUT_MS = 2_000;
+    private static final int MAX_JUMP_DEPTH = 5;
+    private static final DateTimeFormatter NOTIFICATION_TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
+
+    /**
+     * 运行时已激活的端口转发隧道信息
+     */
+    public static class ActivePortForward {
+        private final PortForwardRule rule;
+        private final SshdSocketAddress boundAddress;
+
+        public ActivePortForward(PortForwardRule rule, SshdSocketAddress boundAddress) {
+            this.rule = rule;
+            this.boundAddress = boundAddress;
+        }
+
+        public PortForwardRule getRule() {
+            return rule;
+        }
+
+        public SshdSocketAddress getBoundAddress() {
+            return boundAddress;
+        }
+    }
 
     /**
      * 与目标服务器建立的会话连接上下文
      */
     private ClientSession session;
     private volatile boolean manualDisconnect = false;
+    private SshService jumpSshService;
+    private ExplicitPortForwardingTracker jumpForwardTracker;
+    private final Map<String, ActivePortForward> activePortForwards = new ConcurrentHashMap<>();
+    private Function<String, SessionConfig> sessionResolver;
 
     public SshService() {
     }
 
     /**
-     * 根据传入的配置信息尝试连接并认证服务器。
+     * 注入自定义会话解析器（用于跳板机 ID 解析及单元测试解耦）
+     */
+    public void setSessionResolver(Function<String, SessionConfig> sessionResolver) {
+        this.sessionResolver = sessionResolver;
+    }
+
+    /**
+     * 根据传入的配置信息尝试连接并认证服务器（自动处理跳板机隧道与随会话自启的端口转发规则）。
      *
      * @param config 包含连接目标及凭证的会话配置
      * @return 如果连接且认证成功则返回 true，否则返回 false
      */
     public boolean connect(SessionConfig config) throws ServerException {
+        return connect(config, new HashSet<>());
+    }
+
+    /**
+     * 内部支持多级跳板机防环检测的连接实现
+     */
+    protected boolean connect(SessionConfig config, Set<String> visitedSessionIds) throws ServerException {
         this.manualDisconnect = false;
+        cleanupJumpAndForwardsSync();
+
         SshClient client = SshClientManager.getClient();
         AppConfig appConfig = AppConfigManager.loadConfig();
         int timeoutSec = appConfig != null ? appConfig.getSshTimeoutSeconds() : 15;
@@ -63,16 +127,58 @@ public class SshService {
         Duration timeout = Duration.ofSeconds(timeoutSec > 0 ? timeoutSec : 15);
         Duration keepAlive = Duration.ofSeconds(keepAliveSec > 0 ? keepAliveSec : 30);
 
+        String connectHost = config.getHost();
+        int connectPort = config.getEffectivePort();
+
         try {
-            // 第一步：建立 TCP/SSH 通道连接（使用配置的超时时间）
+            // 零步：若配置了跳板机 (ProxyJump)，先递归建立前置跳板机连接并开启本地临时转发隧道
+            if (config.hasJumpHost()) {
+                String jumpId = config.getJumpSessionId();
+                if (config.getId() != null && !config.getId().isBlank()) {
+                    visitedSessionIds.add(config.getId());
+                }
+                if (visitedSessionIds.contains(jumpId) || visitedSessionIds.size() > MAX_JUMP_DEPTH) {
+                    throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED,
+                            "检测到跳板机 (ProxyJump) 循环引用或链路深度超过上限 (" + MAX_JUMP_DEPTH + ")");
+                }
+                visitedSessionIds.add(jumpId);
+
+                SessionConfig jumpConfig = resolveSessionById(jumpId);
+                if (jumpConfig == null) {
+                    throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED,
+                            "未找到跳板机会话配置 (ID: " + jumpId + ")");
+                }
+
+                jumpSshService = new SshService();
+                jumpSshService.setSessionResolver(this.sessionResolver);
+                jumpSshService.connect(jumpConfig, visitedSessionIds);
+
+                ClientSession jumpClientSession = jumpSshService.getSession();
+                if (jumpClientSession == null || !jumpClientSession.isOpen()) {
+                    throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED,
+                            "跳板机连接未处于活动状态: " + jumpConfig.getDisplayName());
+                }
+
+                jumpForwardTracker = jumpClientSession.createLocalPortForwardingTracker(
+                        new SshdSocketAddress("127.0.0.1", 0),
+                        new SshdSocketAddress(config.getHost(), config.getEffectivePort())
+                );
+                SshdSocketAddress boundAddr = jumpForwardTracker.getBoundAddress();
+                connectHost = boundAddr.getHostName();
+                connectPort = boundAddr.getPort();
+                log.info("Established ProxyJump tunnel via [{}] ({}:{}) -> local {}:{} -> target {}:{}",
+                        jumpConfig.getDisplayName(), jumpConfig.getHost(), jumpConfig.getEffectivePort(),
+                        connectHost, connectPort, config.getHost(), config.getEffectivePort());
+            }
+
+            // 第一步：建立 TCP/SSH 通道连接（直连或通过跳板机本地隧道）
             try {
-                session = client.connect(config.getUsername(), config.getHost(), config.getPort())
+                session = client.connect(config.getUsername(), connectHost, connectPort)
                         .verify(timeout)
                         .getSession();
-                session.setSessionHeartbeat(
-                        org.apache.sshd.common.session.SessionHeartbeatController.HeartbeatType.NONE, keepAlive);
+                session.setSessionHeartbeat(SessionHeartbeatController.HeartbeatType.NONE, keepAlive);
                 CoreModuleProperties.HEARTBEAT_INTERVAL.set(session, keepAlive);
-                CoreModuleProperties.HEARTBEAT_REQUEST.set(session, "keepalive@openssh.com");
+                CoreModuleProperties.HEARTBEAT_REQUEST.set(session, LIVENESS_REQUEST_NAME);
                 CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(session, 3);
             } catch (Exception e) {
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
@@ -81,21 +187,18 @@ public class SshService {
 
             // 第二步：根据配置选择鉴权方式
             if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
-                // 优先使用私钥免密登录
                 try {
-                    FileKeyPairProvider provider =
-                            new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
+                    FileKeyPairProvider provider = new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
                     log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
                     throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
-                // 如果没有私钥且密码不为空，使用密码认证凭证
                 session.addPasswordIdentity(config.getPassword());
             }
 
-            // 第三步：向服务器发起认证请求并等待结果（使用配置的超时时间）
+            // 第三步：向服务器发起认证请求并等待结果
             try {
                 session.auth().verify(timeout);
             } catch (Exception e) {
@@ -107,26 +210,30 @@ public class SshService {
                 throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
             }
 
+            // 第四步：自动启动随会话配置的端口转发规则 (-L / -R / -D)
+            startAutoPortForwardings(config);
+
             final SessionConfig currentConfig = config;
-            session.addSessionListener(new org.apache.sshd.common.session.SessionListener() {
+            session.addSessionListener(new SessionListener() {
                 @Override
-                public void sessionClosed(org.apache.sshd.common.session.Session s) {
+                public void sessionClosed(Session s) {
+                    cleanupJumpAndForwardsAsync();
                     if (!manualDisconnect) {
                         EventBusManager.post(new SshSessionStatusEvent(currentConfig, SshSessionStatusEvent.Status.DISCONNECTED, SshService.this));
                         String target = currentConfig != null ? (currentConfig.getName() != null ? currentConfig.getName() : currentConfig.getHost()) : "SSH";
                         NotificationItem item = new NotificationItem(
                                 I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED),
                                 I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED_SUBTITLE, target),
-                                java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d HH:mm")),
+                                LocalDateTime.now().format(NOTIFICATION_TIME_FMT),
                                 null, null,
                                 NotificationItem.NotificationType.ERROR
                         );
-                        EventBusManager.post(new com.jgl.bovinishell.core.event.NewNotificationEvent(item));
+                        EventBusManager.post(new NewNotificationEvent(item));
                     }
                 }
 
                 @Override
-                public void sessionException(org.apache.sshd.common.session.Session s, Throwable t) {
+                public void sessionException(Session s, Throwable t) {
                     EventBusManager.post(new SshSessionStatusEvent(currentConfig, SshSessionStatusEvent.Status.DISCONNECTED, SshService.this));
                 }
             });
@@ -134,11 +241,181 @@ public class SshService {
             EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, this));
             return true;
         } catch (ServerException e) {
+            cleanupJumpAndForwardsSync();
             throw e;
         } catch (Exception e) {
+            cleanupJumpAndForwardsSync();
             log.error(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
             throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
         }
+    }
+
+    /**
+     * 解析指定 ID 对应的会话配置
+     */
+    private SessionConfig resolveSessionById(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return null;
+        }
+        if (sessionResolver != null) {
+            SessionConfig resolved = sessionResolver.apply(sessionId);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+        try {
+            SessionRepository repo = AppContext.getService(SessionRepository.class);
+            if (repo != null) {
+                Optional<SessionConfig> opt = repo.findById(sessionId);
+                if (opt.isPresent()) {
+                    return opt.get();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        List<SessionConfig> allSessions = SessionManager.loadSessions();
+        for (SessionConfig sc : allSessions) {
+            if (sc != null && sessionId.equals(sc.getId())) {
+                return sc;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 启动会话配置中勾选了自动启动的所有端口转发规则
+     */
+    private void startAutoPortForwardings(SessionConfig config) {
+        if (config == null || config.getPortForwardRules().isEmpty()) {
+            return;
+        }
+        for (PortForwardRule rule : config.getPortForwardRules()) {
+            if (rule != null && rule.isAutoStart()) {
+                try {
+                    startPortForwarding(rule);
+                } catch (Exception e) {
+                    log.warn("Failed to auto-start port forwarding rule [{}] ({}): {}",
+                            rule.getName(), rule.toSummaryString(), e.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 启动指定的 SSH 端口转发隧道（支持 -L 本地转发、-R 远程转发、-D 动态 SOCKS5 代理）
+     *
+     * @param rule 端口转发规则
+     * @return 实际绑定生效的套接字地址
+     * @throws IOException 当会话未连接或端口绑定失败时抛出
+     */
+    public synchronized SshdSocketAddress startPortForwarding(PortForwardRule rule) throws IOException {
+        if (rule == null) {
+            throw new IllegalArgumentException("PortForwardRule cannot be null");
+        }
+        ClientSession currentSession = this.session;
+        if (currentSession == null || !currentSession.isOpen()) {
+            throw new IOException("SSH Session is not active.");
+        }
+        // 若同一规则已处于运行态，先停止旧隧道
+        if (activePortForwards.containsKey(rule.getId())) {
+            stopPortForwarding(rule.getId());
+        }
+
+        SshdSocketAddress bound;
+        PortForwardRule.ForwardType type = rule.getEffectiveType();
+        if (type == PortForwardRule.ForwardType.REMOTE) {
+            SshdSocketAddress remoteBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
+            SshdSocketAddress localTarget = new SshdSocketAddress(rule.getEffectiveTargetHost(), rule.getTargetPort());
+            bound = currentSession.startRemotePortForwarding(remoteBind, localTarget);
+        } else if (type == PortForwardRule.ForwardType.DYNAMIC) {
+            SshdSocketAddress localBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
+            bound = currentSession.startDynamicPortForwarding(localBind);
+        } else {
+            SshdSocketAddress localBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
+            SshdSocketAddress remoteTarget = new SshdSocketAddress(rule.getEffectiveTargetHost(), rule.getTargetPort());
+            bound = currentSession.startLocalPortForwarding(localBind, remoteTarget);
+        }
+
+        activePortForwards.put(rule.getId(), new ActivePortForward(rule.copy(), bound));
+        log.info("Started SSH port forwarding [{}]: {} (bound: {})", rule.getName(), rule.toSummaryString(), bound);
+        return bound;
+    }
+
+    /**
+     * 停止指定规则 ID 的 SSH 端口转发隧道
+     *
+     * @param ruleId 规则唯一 ID
+     */
+    public synchronized void stopPortForwarding(String ruleId) throws IOException {
+        if (ruleId == null) {
+            return;
+        }
+        ActivePortForward active = activePortForwards.remove(ruleId);
+        if (active == null) {
+            return;
+        }
+        ClientSession currentSession = this.session;
+        if (currentSession != null && currentSession.isOpen() && active.getBoundAddress() != null) {
+            PortForwardRule.ForwardType type = active.getRule().getEffectiveType();
+            if (type == PortForwardRule.ForwardType.REMOTE) {
+                currentSession.stopRemotePortForwarding(active.getBoundAddress());
+            } else if (type == PortForwardRule.ForwardType.DYNAMIC) {
+                currentSession.stopDynamicPortForwarding(active.getBoundAddress());
+            } else {
+                currentSession.stopLocalPortForwarding(active.getBoundAddress());
+            }
+        }
+        log.info("Stopped SSH port forwarding [{}]: {}", active.getRule().getName(), active.getRule().toSummaryString());
+    }
+
+    /**
+     * 停止当前会话下所有已激活的端口转发隧道
+     */
+    public synchronized void stopAllPortForwardings() {
+        List<String> ids = new ArrayList<>(activePortForwards.keySet());
+        for (String id : ids) {
+            try {
+                stopPortForwarding(id);
+            } catch (Exception e) {
+                log.debug("Ignored error stopping port forwarding {}: {}", id, e.getMessage());
+            }
+        }
+        activePortForwards.clear();
+    }
+
+    /**
+     * 判断指定规则 ID 的端口转发隧道是否正在运行
+     */
+    public boolean isPortForwardingActive(String ruleId) {
+        return ruleId != null && activePortForwards.containsKey(ruleId) && isConnected();
+    }
+
+    /**
+     * 获取指定规则 ID 的活动端口转发详情
+     */
+    public ActivePortForward getActivePortForward(String ruleId) {
+        return ruleId != null ? activePortForwards.get(ruleId) : null;
+    }
+
+    /**
+     * 获取当前所有已激活的端口转发隧道列表
+     */
+    public List<ActivePortForward> getActivePortForwards() {
+        return new ArrayList<>(activePortForwards.values());
+    }
+
+    /**
+     * 获取底层前置跳板机服务实例（若无跳板机则返回 null）
+     */
+    public SshService getJumpSshService() {
+        return jumpSshService;
+    }
+
+    /**
+     * 获取底层跳板机端口转发追踪器（若无跳板机则返回 null）
+     */
+    public ExplicitPortForwardingTracker getJumpForwardTracker() {
+        return jumpForwardTracker;
     }
 
     /**
@@ -185,6 +462,7 @@ public class SshService {
                 session = null;
             }
         }
+        cleanupJumpAndForwardsAsync();
     }
 
     /**
@@ -208,34 +486,102 @@ public class SshService {
         return session.executeRemoteCommand(command);
     }
 
+    private void cleanupJumpAndForwardsSync() {
+        activePortForwards.clear();
+        ExplicitPortForwardingTracker tracker = this.jumpForwardTracker;
+        this.jumpForwardTracker = null;
+        if (tracker != null) {
+            try {
+                tracker.close();
+            } catch (Exception ignored) {
+            }
+        }
+        SshService jump = this.jumpSshService;
+        this.jumpSshService = null;
+        if (jump != null) {
+            try {
+                jump.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void cleanupJumpAndForwardsAsync() {
+        activePortForwards.clear();
+        ExplicitPortForwardingTracker tracker = this.jumpForwardTracker;
+        this.jumpForwardTracker = null;
+        SshService jump = this.jumpSshService;
+        this.jumpSshService = null;
+        if (tracker == null && jump == null) {
+            return;
+        }
+        Runnable task = () -> {
+            if (tracker != null) {
+                try {
+                    tracker.close();
+                } catch (Exception ignored) {
+                }
+            }
+            if (jump != null) {
+                try {
+                    jump.disconnect();
+                } catch (Exception ignored) {
+                }
+            }
+        };
+        if (AppExecutors.isShuttingDown()) {
+            task.run();
+        } else {
+            try {
+                AppExecutors.io().execute(task);
+            } catch (RuntimeException e) {
+                task.run();
+            }
+        }
+    }
+
     /**
      * 安全断开当前会话连接并释放关联的通道资源（异步非阻塞执行，保障 UI 线程流畅响应）。
      */
     public void disconnect() {
         manualDisconnect = true;
+        activePortForwards.clear();
         ClientSession currentSession = this.session;
         this.session = null;
-        if (currentSession != null && !currentSession.isClosed()) {
-            if (AppExecutors.isShuttingDown()) {
+        ExplicitPortForwardingTracker tracker = this.jumpForwardTracker;
+        this.jumpForwardTracker = null;
+        SshService jump = this.jumpSshService;
+        this.jumpSshService = null;
+
+        Runnable closeTask = () -> {
+            if (currentSession != null && !currentSession.isClosed()) {
                 try {
                     currentSession.close(true);
+                } catch (Exception e) {
+                    log.error("Failed to close SSH session: {}", e.getMessage(), e);
+                }
+            }
+            if (tracker != null) {
+                try {
+                    tracker.close();
                 } catch (Exception ignored) {
                 }
-            } else {
+            }
+            if (jump != null) {
                 try {
-                    AppExecutors.io().execute(() -> {
-                        try {
-                            currentSession.close(true);
-                        } catch (Exception e) {
-                            log.error("Failed to close SSH session: {}", e.getMessage(), e);
-                        }
-                    });
-                } catch (RuntimeException ignored) {
-                    try {
-                        currentSession.close(true);
-                    } catch (Exception ignored2) {
-                    }
+                    jump.disconnect();
+                } catch (Exception ignored) {
                 }
+            }
+        };
+
+        if (AppExecutors.isShuttingDown()) {
+            closeTask.run();
+        } else {
+            try {
+                AppExecutors.io().execute(closeTask);
+            } catch (RuntimeException ignored) {
+                closeTask.run();
             }
         }
     }

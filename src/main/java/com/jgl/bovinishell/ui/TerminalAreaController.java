@@ -73,6 +73,7 @@ public class TerminalAreaController {
     private final JPanel customTabContainer;
     private final JPanel terminalBottomBar;
     private final JTextField commandInputField;
+    private final JButton broadcastBtn;
     private final JButton historyBtn;
     private final JButton optionsBtn;
     private final JButton connectionStatusBtn;
@@ -275,6 +276,7 @@ public class TerminalAreaController {
         this.centerCardPanel = new JPanel(new CardLayout());
         this.centerCardPanel.setOpaque(false);
         this.commandInputField = new JTextField();
+        this.broadcastBtn = new JButton();
         this.historyBtn = new JButton();
         this.optionsBtn = new JButton();
         this.connectionStatusBtn = new JButton();
@@ -353,6 +355,14 @@ public class TerminalAreaController {
         // 底部命令栏
         commandInputField.putClientProperty("JTextField.placeholderText", I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_PLACEHOLDER));
         commandInputField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+
+        broadcastBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        broadcastBtn.putClientProperty("JComponent.focusWidth", 0);
+        broadcastBtn.putClientProperty("Component.focusWidth", 0);
+        broadcastBtn.setFocusable(false);
+        broadcastBtn.setFocusPainted(false);
+        broadcastBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        updateBroadcastButtonAppearance();
 
         historyBtn.setText(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_HISTORY));
         historyBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -531,6 +541,7 @@ public class TerminalAreaController {
 
         JPanel bottomBarRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         bottomBarRight.setOpaque(false);
+        bottomBarRight.add(broadcastBtn);
         bottomBarRight.add(historyBtn);
         bottomBarRight.add(optionsBtn);
         bottomBarRight.add(connectionStatusBtn);
@@ -783,6 +794,8 @@ public class TerminalAreaController {
                     this::onUserActivity, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
         }
 
+        // 广播按钮
+        broadcastBtn.addActionListener(e -> toggleKeyboardBroadcast());
         // 历史按钮
         historyBtn.addActionListener(e -> toggleHistoryOverlay());
         // 搜索按钮
@@ -1493,6 +1506,38 @@ public class TerminalAreaController {
     }
 
     // --- 底部栏功能 ---
+    public void toggleKeyboardBroadcast() {
+        boolean next = !sessionManager.isKeyboardBroadcastEnabled();
+        sessionManager.setKeyboardBroadcastEnabled(next);
+        updateBroadcastButtonAppearance();
+        if (mainWindow != null && mainWindow.isShowing()) {
+            ToastUtils.showToast(mainWindow, I18nUtils.getString(
+                    next ? I18nKeys.TERMINAL_BROADCAST_TOAST_ON : I18nKeys.TERMINAL_BROADCAST_TOAST_OFF));
+        }
+    }
+
+    public JButton getBroadcastBtn() {
+        return broadcastBtn;
+    }
+
+    private void updateBroadcastButtonAppearance() {
+        boolean enabled = sessionManager != null && sessionManager.isKeyboardBroadcastEnabled();
+        String baseLabel = I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN);
+        if (enabled) {
+            broadcastBtn.setText("● " + baseLabel);
+            broadcastBtn.setForeground(STATUS_CONNECTED_GREEN);
+            broadcastBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+            broadcastBtn.setToolTipText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_TOOLTIP_ON));
+        } else {
+            broadcastBtn.setText(baseLabel);
+            broadcastBtn.setForeground(UIManager.getColor("Button.foreground"));
+            broadcastBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+            broadcastBtn.setToolTipText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_TOOLTIP_OFF));
+        }
+        broadcastBtn.revalidate();
+        broadcastBtn.repaint();
+    }
+
     private void sendCurrentCommand() {
         SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
         if (currentPanel == null || !currentPanel.isConnected()) {
@@ -1500,9 +1545,17 @@ public class TerminalAreaController {
         }
         String cmd = commandInputField.getText().trim();
         if (!cmd.isEmpty()) {
-            CommandExecutionContext ctx = executePipeline(cmd, SendCommandEvent.Target.CURRENT_SESSION);
+            boolean broadcast = sessionManager.isKeyboardBroadcastEnabled();
+            SendCommandEvent.Target target = broadcast
+                    ? SendCommandEvent.Target.ALL_SESSIONS
+                    : SendCommandEvent.Target.CURRENT_SESSION;
+            CommandExecutionContext ctx = executePipeline(cmd, target);
             if (ctx != null) {
-                sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
+                if (broadcast) {
+                    sessionManager.sendCommandToAll(ctx.getProcessedCommand());
+                } else {
+                    sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
+                }
                 HistoryManager.addCommand(ctx.getProcessedCommand());
                 if (historyPopup != null && historyPopup.isShowing()) {
                     filterHistory();
@@ -2054,11 +2107,34 @@ public class TerminalAreaController {
         JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND), clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         popup.add(clearItem);
+
+        JCheckBoxMenuItem broadcastItem = new JCheckBoxMenuItem(
+                I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_MENU_ITEM),
+                sessionManager.isKeyboardBroadcastEnabled());
+        broadcastItem.addActionListener(e -> toggleKeyboardBroadcast());
+        popup.add(broadcastItem);
+
         popup.addSeparator();
+
+        TerminalTab activeTab = getActiveTab();
+        if (activeTab != null && activeTab.getConfig() != null && activeTab.getConfig().isSsh()) {
+            JMenuItem tunnelItem = new JMenuItem(I18nUtils.getString(I18nKeys.PORT_FORWARD_MENU_TITLE));
+            tunnelItem.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
+            tunnelItem.addActionListener(e -> sessionManager.openPortForwardDialog(activeTab));
+            popup.add(tunnelItem);
+            popup.addSeparator();
+        }
+
         JMenuItem reconnectItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT));
         reconnectItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
         reconnectItem.addActionListener(e -> reconnectCurrentSession());
         popup.add(reconnectItem);
+
+        JMenuItem reconnectAllItem = new JMenuItem(I18nUtils.getString(I18nKeys.TERMINAL_RECONNECT_ALL_DISCONNECTED));
+        reconnectAllItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
+        reconnectAllItem.addActionListener(e -> sessionManager.reconnectAllDisconnectedInCurrentFolder());
+        popup.add(reconnectAllItem);
+
         popup.show(optionsBtn, 0, -popup.getPreferredSize().height);
     }
 

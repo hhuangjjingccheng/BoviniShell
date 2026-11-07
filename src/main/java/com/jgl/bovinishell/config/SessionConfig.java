@@ -1,5 +1,9 @@
 package com.jgl.bovinishell.config;
 
+import com.jgl.bovinishell.model.domain.ValidationResult;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -52,6 +56,14 @@ public class SessionConfig {
      * 初始工作目录（可选，本地终端或远程终端默认目录）
      */
     private String workingDirectory;
+    /**
+     * 跳板机（ProxyJump / 堡垒机）关联的会话配置 ID，为空或空白时表示直连
+     */
+    private String jumpSessionId;
+    /**
+     * 关联的 SSH 端口转发隧道规则列表（支持 -L 本地转发、-R 远程转发、-D 动态 SOCKS5 代理）
+     */
+    private List<PortForwardRule> portForwardRules = new ArrayList<>();
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -166,6 +178,51 @@ public class SessionConfig {
         this.workingDirectory = workingDirectory;
     }
 
+    /**
+     * 获取跳板机（ProxyJump）会话 ID
+     */
+    public String getJumpSessionId() {
+        return jumpSessionId;
+    }
+
+    /**
+     * 设置跳板机（ProxyJump）会话 ID
+     */
+    public void setJumpSessionId(String jumpSessionId) {
+        this.jumpSessionId = (jumpSessionId != null && !jumpSessionId.isBlank()) ? jumpSessionId.trim() : null;
+    }
+
+    /**
+     * 判断当前会话是否配置了跳板机
+     */
+    public boolean hasJumpHost() {
+        return jumpSessionId != null && !jumpSessionId.isBlank();
+    }
+
+    /**
+     * 获取端口转发隧道规则列表（确保非空）
+     */
+    public List<PortForwardRule> getPortForwardRules() {
+        if (portForwardRules == null) {
+            portForwardRules = new ArrayList<>();
+        }
+        return portForwardRules;
+    }
+
+    /**
+     * 设置端口转发隧道规则列表（执行深拷贝防御）
+     */
+    public void setPortForwardRules(List<PortForwardRule> rules) {
+        this.portForwardRules = new ArrayList<>();
+        if (rules != null) {
+            for (PortForwardRule r : rules) {
+                if (r != null) {
+                    this.portForwardRules.add(r.copy());
+                }
+            }
+        }
+    }
+
     public static SessionConfig createLocalSession() {
         SessionConfig config = new SessionConfig();
         config.setName("Local Terminal");
@@ -228,14 +285,27 @@ public class SessionConfig {
     /**
      * 执行领域模型自检与合法性校验
      */
-    public com.jgl.bovinishell.model.domain.ValidationResult validate() {
-        com.jgl.bovinishell.model.domain.ValidationResult result = new com.jgl.bovinishell.model.domain.ValidationResult();
+    public ValidationResult validate() {
+        ValidationResult result = new ValidationResult();
         if (isSsh()) {
             if (host == null || host.trim().isEmpty()) {
                 result.addError("Host address cannot be empty");
             }
             if (port <= 0 || port > 65535) {
                 result.addError("Port must be between 1 and 65535");
+            }
+            if (id != null && !id.isBlank() && id.equals(jumpSessionId)) {
+                result.addError("Jump host cannot reference the session itself");
+            }
+            if (portForwardRules != null) {
+                for (PortForwardRule rule : portForwardRules) {
+                    if (rule != null) {
+                        ValidationResult ruleValidation = rule.validate();
+                        for (String err : ruleValidation.getErrors()) {
+                            result.addError(err);
+                        }
+                    }
+                }
             }
         }
         return result;
@@ -256,6 +326,8 @@ public class SessionConfig {
         clone.folderName = this.folderName;
         clone.protocol = this.protocol;
         clone.workingDirectory = this.workingDirectory;
+        clone.jumpSessionId = this.jumpSessionId;
+        clone.setPortForwardRules(this.portForwardRules);
         return clone;
     }
 
@@ -285,6 +357,8 @@ public class SessionConfig {
         this.folderName = source.folderName;
         this.protocol = source.protocol;
         this.workingDirectory = source.workingDirectory;
+        this.jumpSessionId = source.jumpSessionId;
+        this.setPortForwardRules(source.portForwardRules);
     }
 
     /**

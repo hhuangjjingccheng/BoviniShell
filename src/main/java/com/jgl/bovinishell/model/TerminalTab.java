@@ -101,6 +101,28 @@ public class TerminalTab {
         });
         menu.add(dupItem);
 
+        if (!fileTab) {
+            JMenuItem reconnectItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_BOTTOMBAR_RECONNECT), AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
+            reconnectItem.addActionListener(e -> {
+                if (sessionManager != null) {
+                    sessionManager.reconnectTab(TerminalTab.this);
+                } else if (terminalPanel != null) {
+                    terminalPanel.requestInPlaceReconnect();
+                }
+            });
+            menu.add(reconnectItem);
+
+            if (config != null && config.isSsh()) {
+                JMenuItem tunnelItem = new JMenuItem(I18nUtils.getString(I18nKeys.PORT_FORWARD_MENU_TITLE), AppIcons.FLASH.get(AppIcons.SIZE_SMALL));
+                tunnelItem.addActionListener(e -> {
+                    if (sessionManager != null) {
+                        sessionManager.openPortForwardDialog(TerminalTab.this);
+                    }
+                });
+                menu.add(tunnelItem);
+            }
+        }
+
         menu.addSeparator();
 
         JMenuItem closeItem = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_TAB_MENU_CLOSE), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
@@ -267,6 +289,9 @@ public class TerminalTab {
         this.connected = connected;
         if (tabComponent != null) {
             tabComponent.updateStatus();
+        }
+        if (terminalPanel != null) {
+            terminalPanel.repaint();
         }
     }
 

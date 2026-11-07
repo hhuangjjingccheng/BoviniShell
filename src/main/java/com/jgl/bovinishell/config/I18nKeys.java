@@ -535,4 +535,48 @@ public interface I18nKeys {
     String MCP_APPROVAL_BTN_ALLOW = "mcp.approval.btn.allow";
     String MCP_APPROVAL_BTN_DRAFT = "mcp.approval.btn.draft";
     String MCP_APPROVAL_BTN_REJECT = "mcp.approval.btn.reject";
+
+    // 跳板机与 SSH 端口转发隧道 (ProxyJump & Port Forwarding)
+    String INDEX_DIALOG_LABEL_JUMP_HOST = "index.dialog.label.jump_host";
+    String INDEX_DIALOG_JUMP_NONE = "index.dialog.jump.none";
+    String INDEX_DIALOG_LABEL_PORT_FORWARD = "index.dialog.label.port_forward";
+    String INDEX_DIALOG_BTN_PORT_FORWARD = "index.dialog.btn.port_forward";
+    String PORT_FORWARD_DIALOG_TITLE = "port_forward.dialog.title";
+    String PORT_FORWARD_MENU_TITLE = "port_forward.menu.title";
+    String PORT_FORWARD_TYPE_LOCAL = "port_forward.type.local";
+    String PORT_FORWARD_TYPE_REMOTE = "port_forward.type.remote";
+    String PORT_FORWARD_TYPE_DYNAMIC = "port_forward.type.dynamic";
+    String PORT_FORWARD_COL_NAME = "port_forward.col.name";
+    String PORT_FORWARD_COL_TYPE = "port_forward.col.type";
+    String PORT_FORWARD_COL_BIND = "port_forward.col.bind";
+    String PORT_FORWARD_COL_TARGET = "port_forward.col.target";
+    String PORT_FORWARD_COL_AUTO = "port_forward.col.auto";
+    String PORT_FORWARD_COL_STATUS = "port_forward.col.status";
+    String PORT_FORWARD_STATUS_ACTIVE = "port_forward.status.active";
+    String PORT_FORWARD_STATUS_STOPPED = "port_forward.status.stopped";
+    String PORT_FORWARD_STATUS_CONFIGURED = "port_forward.status.configured";
+    String PORT_FORWARD_BTN_ADD = "port_forward.btn.add";
+    String PORT_FORWARD_BTN_DELETE = "port_forward.btn.delete";
+    String PORT_FORWARD_BTN_TOGGLE = "port_forward.btn.toggle";
+    String PORT_FORWARD_LABEL_NAME = "port_forward.label.name";
+    String PORT_FORWARD_LABEL_TYPE = "port_forward.label.type";
+    String PORT_FORWARD_LABEL_BIND_HOST = "port_forward.label.bind_host";
+    String PORT_FORWARD_LABEL_BIND_PORT = "port_forward.label.bind_port";
+    String PORT_FORWARD_LABEL_TARGET_HOST = "port_forward.label.target_host";
+    String PORT_FORWARD_LABEL_TARGET_PORT = "port_forward.label.target_port";
+    String PORT_FORWARD_CHECK_AUTO_START = "port_forward.check.auto_start";
+    String PORT_FORWARD_ERR_INVALID_RULE = "port_forward.err.invalid_rule";
+    String PORT_FORWARD_TOAST_STARTED = "port_forward.toast.started";
+    String PORT_FORWARD_TOAST_STOPPED = "port_forward.toast.stopped";
+
+    // 多终端实时键盘广播与断线原地重连 (Live Keyboard Broadcast & In-Place Reconnect)
+    String TERMINAL_BROADCAST_BTN = "terminal.broadcast.btn";
+    String TERMINAL_BROADCAST_TOOLTIP_OFF = "terminal.broadcast.tooltip.off";
+    String TERMINAL_BROADCAST_TOOLTIP_ON = "terminal.broadcast.tooltip.on";
+    String TERMINAL_BROADCAST_MENU_ITEM = "terminal.broadcast.menu.item";
+    String TERMINAL_BROADCAST_TOAST_ON = "terminal.broadcast.toast.on";
+    String TERMINAL_BROADCAST_TOAST_OFF = "terminal.broadcast.toast.off";
+    String TERMINAL_RECONNECT_BANNER_DISCONNECTED = "terminal.reconnect.banner.disconnected";
+    String TERMINAL_RECONNECT_BANNER_RECONNECTING = "terminal.reconnect.banner.reconnecting";
+    String TERMINAL_RECONNECT_ALL_DISCONNECTED = "terminal.reconnect.all_disconnected";
 }

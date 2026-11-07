@@ -1158,15 +1158,17 @@ class TiledTerminalLayoutTest {
         JPopupMenu menu = card2.createHeaderContextMenu();
         assertNotNull(menu, "平铺卡片顶栏右键菜单不应为 null");
 
-        // 菜单结构：0=复制会话, 1=Separator, 2=关闭标签页, 3=关闭其他标签页, 4=关闭右侧标签页, 5=关闭全部标签页
-        assertEquals(6, menu.getComponentCount(), "右键菜单应包含 5 个菜单项与 1 条分割线");
+        // 菜单结构：0=复制会话, 1=重新连接当前会话, 2=SSH 端口转发隧道..., 3=Separator, 4=关闭标签页, 5=关闭其他标签页, 6=关闭右侧标签页, 7=关闭全部标签页
+        assertEquals(8, menu.getComponentCount(), "SSH 会话右键菜单应包含 7 个菜单项与 1 条分割线");
         assertTrue(menu.getComponent(0) instanceof JMenuItem);
-        assertTrue(menu.getComponent(1) instanceof JPopupMenu.Separator);
+        assertTrue(menu.getComponent(1) instanceof JMenuItem);
+        assertTrue(menu.getComponent(2) instanceof JMenuItem);
+        assertTrue(menu.getComponent(3) instanceof JPopupMenu.Separator);
         JMenuItem dupItem = (JMenuItem) menu.getComponent(0);
-        JMenuItem closeItem = (JMenuItem) menu.getComponent(2);
-        JMenuItem closeOthersItem = (JMenuItem) menu.getComponent(3);
-        JMenuItem closeRightItem = (JMenuItem) menu.getComponent(4);
-        JMenuItem closeAllItem = (JMenuItem) menu.getComponent(5);
+        JMenuItem closeItem = (JMenuItem) menu.getComponent(4);
+        JMenuItem closeOthersItem = (JMenuItem) menu.getComponent(5);
+        JMenuItem closeRightItem = (JMenuItem) menu.getComponent(6);
+        JMenuItem closeAllItem = (JMenuItem) menu.getComponent(7);
 
         assertNotNull(dupItem.getIcon(), "「复制会话」应带有系统图标");
         assertNotNull(closeItem.getIcon(), "「关闭标签页」应带有关闭图标");
