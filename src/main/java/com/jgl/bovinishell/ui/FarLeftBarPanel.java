@@ -2,10 +2,13 @@ package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.sync.CloudSyncService;
+import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.utils.I18nUtils;
-import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -22,10 +25,12 @@ import java.beans.Beans;
 public class FarLeftBarPanel extends JPanel {
     private MainWindow mainWindow;
     private ToolIconButton explorerIcon;
+    private ToolIconButton cloudSyncIcon;
     private ToolIconButton sftpIcon;
     private ToolIconButton cmdIcon;
     private JPanel topGroup;
     private GridBagConstraints gbc_explorer;
+    private Color syncBadgeColor;
 
     public static class ToolIconButton extends JButton {
         public ToolIconButton() {
@@ -91,8 +96,32 @@ public class FarLeftBarPanel extends JPanel {
         gbc_explorer.gridx = 0;
         gbc_explorer.gridy = 0;
         gbc_explorer.anchor = GridBagConstraints.CENTER;
-        gbc_explorer.insets = new Insets(28, 0, 0, 0);
+        gbc_explorer.insets = new Insets(28, 0, 4, 0);
         topGroup.add(explorerIcon, gbc_explorer);
+
+        cloudSyncIcon = new ToolIconButton(AppIcons.CLOUD_SYNC,
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (syncBadgeColor != null) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(syncBadgeColor);
+                        g2.fillOval(getWidth() - 9, getHeight() - 9, 6, 6);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+            }
+        };
+        GridBagConstraints gbc_cloudSync = new GridBagConstraints();
+        gbc_cloudSync.gridx = 0;
+        gbc_cloudSync.gridy = 1;
+        gbc_cloudSync.anchor = GridBagConstraints.CENTER;
+        gbc_cloudSync.insets = new Insets(0, 0, 4, 0);
+        topGroup.add(cloudSyncIcon, gbc_cloudSync);
 
         add(topGroup, BorderLayout.NORTH);
 
@@ -125,8 +154,47 @@ public class FarLeftBarPanel extends JPanel {
      */
     private void initEvents() {
         explorerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Explorer")));
+        cloudSyncIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CloudSync")));
         sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
+
+        EventBusManager.subscribe(CloudSyncStateEvent.class, event -> {
+            if (event != null) {
+                updateCloudSyncIndicator(event.getStatus(), event.getDetailMessage());
+            }
+        });
+        refreshInitialCloudSyncIndicator();
+    }
+
+    private void refreshInitialCloudSyncIndicator() {
+        try {
+            CloudSyncService service = AppContext.getService(CloudSyncService.class);
+            if (service != null) {
+                updateCloudSyncIndicator(service.getCurrentStatus(), service.getLastStatusMessage());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void updateCloudSyncIndicator(SyncStatus status, String detailMessage) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> updateCloudSyncIndicator(status, detailMessage));
+            return;
+        }
+        syncBadgeColor = switch (status) {
+            case UP_TO_DATE -> ThemeUtils.getSuccessColor();
+            case SYNCING, REMOTE_AHEAD -> ThemeUtils.getInfoColor();
+            case CONFLICT -> ThemeUtils.getWarningColor();
+            case ERROR -> ThemeUtils.getDangerColor();
+            case DISABLED, IDLE -> null;
+        };
+        String baseTitle = I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE);
+        if (detailMessage != null && !detailMessage.isBlank() && status != SyncStatus.DISABLED) {
+            cloudSyncIcon.setToolTipText(baseTitle + " (" + detailMessage + ")");
+        } else {
+            cloudSyncIcon.setToolTipText(baseTitle);
+        }
+        cloudSyncIcon.repaint();
     }
 
     /**
@@ -148,7 +216,7 @@ public class FarLeftBarPanel extends JPanel {
      */
     public void updateTopOffset(int topInset) {
         if (gbc_explorer != null && topGroup != null) {
-            gbc_explorer.insets = new Insets(topInset, 0, 0, 0);
+            gbc_explorer.insets = new Insets(topInset, 0, 4, 0);
             ((GridBagLayout) topGroup.getLayout()).setConstraints(explorerIcon, gbc_explorer);
             topGroup.revalidate();
             topGroup.repaint();
@@ -157,6 +225,10 @@ public class FarLeftBarPanel extends JPanel {
 
     public ToolIconButton getExplorerIcon() {
         return explorerIcon;
+    }
+
+    public ToolIconButton getCloudSyncIcon() {
+        return cloudSyncIcon;
     }
 
     public ToolIconButton getSftpIcon() {

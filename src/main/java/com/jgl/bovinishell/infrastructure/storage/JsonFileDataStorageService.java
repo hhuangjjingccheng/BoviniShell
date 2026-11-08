@@ -9,8 +9,11 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,20 +34,26 @@ public class JsonFileDataStorageService implements DataStorageService {
     private static final Logger log = LoggerFactory.getLogger(JsonFileDataStorageService.class);
 
     private final String baseDir;
+    private final EventBusManager eventBusManager;
     private final Gson gson;
     private final Object ioLock = new Object();
 
     @Inject
-    public JsonFileDataStorageService(@Named("app.data.dir") String baseDir) {
+    public JsonFileDataStorageService(@Named("app.data.dir") String baseDir, EventBusManager eventBusManager) {
         this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
+        this.eventBusManager = eventBusManager;
         this.gson = new GsonBuilder()
                 .setPrettyPrinting()
                 .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
                 .create();
     }
 
+    public JsonFileDataStorageService(String baseDir) {
+        this(baseDir, null);
+    }
+
     public JsonFileDataStorageService() {
-        this(AppConstants.APP_DATA_DIR);
+        this(AppConstants.APP_DATA_DIR, null);
     }
 
     public String getBaseDir() {
@@ -93,6 +102,7 @@ public class JsonFileDataStorageService implements DataStorageService {
 
     @Override
     public void saveData(String fileName, Object data) {
+        boolean saved = false;
         synchronized (ioLock) {
             try {
                 File dir = new File(baseDir);
@@ -103,9 +113,17 @@ public class JsonFileDataStorageService implements DataStorageService {
                 try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
                     gson.toJson(data, osw);
                 }
+                saved = true;
             } catch (IOException e) {
                 log.error("Failed to save local data [{}]", fileName,
                         new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Config save failed: " + fileName, e));
+            }
+        }
+        if (saved && eventBusManager != null && ConfigFileType.fromFileName(fileName) != null) {
+            try {
+                eventBusManager.doPost(new LocalDataSavedEvent(fileName));
+            } catch (Exception e) {
+                log.debug("广播本地业务数据落盘事件异常: {}", e.getMessage());
             }
         }
     }

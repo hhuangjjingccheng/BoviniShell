@@ -120,6 +120,10 @@ public class AppConfig {
      * MCP (Model Context Protocol) 本地服务与安全护栏配置。
      */
     private McpConfig mcp = new McpConfig();
+    /**
+     * 无服务器端到端加密云同步配置。
+     */
+    private CloudSyncConfig cloudSync = new CloudSyncConfig();
 
     /**
      * 获取当前语言设置。
@@ -665,5 +669,26 @@ public class AppConfig {
      */
     public void setMcp(McpConfig mcp) {
         this.mcp = mcp != null ? mcp : new McpConfig();
+    }
+
+    /**
+     * 获取无服务器云同步配置对象。
+     *
+     * @return CloudSyncConfig 实例（保证非空）
+     */
+    public CloudSyncConfig getCloudSync() {
+        if (cloudSync == null) {
+            cloudSync = new CloudSyncConfig();
+        }
+        return cloudSync;
+    }
+
+    /**
+     * 设置无服务器云同步配置对象。
+     *
+     * @param cloudSync CloudSyncConfig 实例
+     */
+    public void setCloudSync(CloudSyncConfig cloudSync) {
+        this.cloudSync = cloudSync != null ? cloudSync : new CloudSyncConfig();
     }
 }

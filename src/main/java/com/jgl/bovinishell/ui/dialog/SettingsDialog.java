@@ -19,6 +19,7 @@ import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
+import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
@@ -107,6 +108,7 @@ public class SettingsDialog extends JDialog {
     private static final String CARD_SCRIPT_EDITOR = "card_script_editor";
     private static final String CARD_MCP_SERVER = "card_mcp_server";
     private static final String CARD_IMPORT_EXPORT = "card_import_export";
+    public static final String CARD_CLOUD_SYNC = "card_cloud_sync";
     private static final String CARD_ABOUT = "card_about";
 
     // 顶部标题栏
@@ -239,6 +241,7 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<Integer> mcpTimeoutSelectBtn;
     private DropdownSelectButton<Integer> mcpMaxOutputSelectBtn;
     private JButton mcpCopyConfigBtn;
+    private CloudSyncSettingsPanel cloudSyncSettingsPanel;
 
     // 7. 关于与自动更新组件
     private JCheckBox autoCheckUpdateCheckBox;
@@ -501,6 +504,8 @@ public class SettingsDialog extends JDialog {
         cardsPanel.add(createScrollablePanel(createScriptEditorPanel()), CARD_SCRIPT_EDITOR);
         cardsPanel.add(createScrollablePanel(createMcpServerPanel()), CARD_MCP_SERVER);
         cardsPanel.add(createScrollablePanel(createImportExportPanel()), CARD_IMPORT_EXPORT);
+        cloudSyncSettingsPanel = new CloudSyncSettingsPanel(this);
+        cardsPanel.add(createScrollablePanel(cloudSyncSettingsPanel), CARD_CLOUD_SYNC);
         cardsPanel.add(createScrollablePanel(createAboutPanel()), CARD_ABOUT);
 
         rightContentPanel.add(cardsPanel, BorderLayout.CENTER);
@@ -611,6 +616,11 @@ public class SettingsDialog extends JDialog {
         DefaultMutableTreeNode importExportCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_IMPORT_EXPORT), null, CARD_IMPORT_EXPORT, "import export backup restore json zip configuration migration transfer"));
         root.add(importExportCategory);
+
+        // 6.1 无服务器云端同步（一级顶级分类）
+        DefaultMutableTreeNode cloudSyncCategory = new DefaultMutableTreeNode(
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE), null, CARD_CLOUD_SYNC, "cloud sync gist github gitee git repo webdav icloud e2ee encrypt backup 云同步 云端同步 坚果云"));
+        root.add(cloudSyncCategory);
 
         // 7. 关于（一级顶级分类）
         DefaultMutableTreeNode aboutCategory = new DefaultMutableTreeNode(
@@ -4262,6 +4272,9 @@ public class SettingsDialog extends JDialog {
         if (mcpMaxOutputSelectBtn != null) {
             mcpMaxOutputSelectBtn.setSelectedItem(mcp.getMaxOutputChars());
         }
+        if (cloudSyncSettingsPanel != null) {
+            cloudSyncSettingsPanel.loadFromConfig(config);
+        }
 
         // 默认选中第一项
         selectFirstNode();
@@ -4654,6 +4667,7 @@ public class SettingsDialog extends JDialog {
         if (mcpPolicySelectBtn != null) mcpPolicySelectBtn.setSelectedIndex(1);
         if (mcpTimeoutSelectBtn != null) mcpTimeoutSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS);
         if (mcpMaxOutputSelectBtn != null) mcpMaxOutputSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS);
+        if (cloudSyncSettingsPanel != null) cloudSyncSettingsPanel.resetDefaults();
 
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_RESTORED));
     }
@@ -4798,6 +4812,9 @@ public class SettingsDialog extends JDialog {
         if (mcpMaxOutputSelectBtn != null && mcpMaxOutputSelectBtn.getSelectedItem() != null) {
             mcp.setMaxOutputChars(mcpMaxOutputSelectBtn.getSelectedItem());
         }
+        if (cloudSyncSettingsPanel != null) {
+            cloudSyncSettingsPanel.applyToConfig(config);
+        }
 
         AppConfigManager.saveConfig(config);
 
@@ -4859,6 +4876,47 @@ public class SettingsDialog extends JDialog {
     public static void showDialog(Window owner) {
         SettingsDialog dialog = new SettingsDialog(owner);
         dialog.setVisible(true);
+    }
+
+    /**
+     * 打开系统设置窗口并自动定位切换到指定卡片页面。
+     *
+     * @param owner          父级窗口
+     * @param initialCardKey 初始激活的卡片键名（如 {@link #CARD_CLOUD_SYNC}）
+     */
+    public static void showDialog(Window owner, String initialCardKey) {
+        SettingsDialog dialog = new SettingsDialog(owner);
+        if (initialCardKey != null && !initialCardKey.isBlank()) {
+            dialog.selectCard(initialCardKey);
+        }
+        dialog.setVisible(true);
+    }
+
+    /**
+     * 在左侧分类导航树中查找并选中指定卡片对应的节点。
+     *
+     * @param cardKey 卡片键名
+     */
+    public void selectCard(String cardKey) {
+        if (cardKey == null || rootNode == null || navTree == null) {
+            return;
+        }
+        Enumeration<?> en = rootNode.depthFirstEnumeration();
+        while (en.hasMoreElements()) {
+            Object next = en.nextElement();
+            if (next instanceof DefaultMutableTreeNode node
+                    && node.getUserObject() instanceof NavNodeUserObject uo
+                    && cardKey.equals(uo.getCardKey())) {
+                TreePath path = new TreePath(node.getPath());
+                navTree.setSelectionPath(path);
+                navTree.scrollPathToVisible(path);
+                return;
+            }
+        }
+    }
+
+    public CloudSyncSettingsPanel getCloudSyncSettingsPanel() {
+        return cloudSyncSettingsPanel;
     }
 
     // ==================== UI Component Getters (供测试与外部访问) ====================

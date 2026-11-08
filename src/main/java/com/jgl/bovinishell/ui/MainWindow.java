@@ -17,6 +17,7 @@ import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -45,6 +46,7 @@ public class MainWindow extends JFrame {
     private FarRightBarPanel farRightBarPanel;
     private StatusBarPanel statusBarPanel;
     private ExplorerPanel explorerPanel;
+    private CloudSyncSidePanel cloudSyncSidePanel;
     private CommandEditorPanel commandEditorPanel;
     private SystemInfoPanel systemInfoPanel;
     private NotificationPanel notificationPanel;
@@ -178,6 +180,7 @@ public class MainWindow extends JFrame {
         projectTabBarPanel = new ProjectTabBarPanel(this, terminalAreaController.getModel(), terminalAreaController.getTerminalTabbedPane());
 
         explorerPanel = new ExplorerPanel(this);
+        cloudSyncSidePanel = new CloudSyncSidePanel(this);
         commandEditorPanel = new CommandEditorPanel(this);
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
@@ -241,6 +244,7 @@ public class MainWindow extends JFrame {
         toolWindowManager = new ToolWindowManager(mainSplit, horizSplit, verticalSplit,
                 leftAnchor, rightAnchor, bottomAnchor);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
+        toolWindowManager.registerToolWindow("CloudSync", "left", cloudSyncSidePanel);
         toolWindowManager.registerToolWindow("Sftp", "bottom", sftpPanelWrapper);
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
@@ -315,6 +319,10 @@ public class MainWindow extends JFrame {
 
     public ExplorerPanel getExplorerPanel() {
         return explorerPanel;
+    }
+
+    public CloudSyncSidePanel getCloudSyncSidePanel() {
+        return cloudSyncSidePanel;
     }
 
     public CommandEditorPanel getCommandEditorPanel() {

@@ -26,6 +26,7 @@ public enum AppIcons {
     EDIT("edit.svg"),
     CASE("case.svg"),
     CHEVRON_DOWN("chevron-down.svg"),
+    CLOUD_SYNC("cloud-sync.svg"),
     CLOSE_ROUNDED("close-rounded.svg"),
     CLOSE_SMALL("close-small.svg"),
     DOWNLOAD("download.svg"),

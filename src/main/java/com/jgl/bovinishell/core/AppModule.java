@@ -34,6 +34,14 @@ import com.jgl.bovinishell.repository.impl.*;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.sync.CloudSyncService;
+import com.jgl.bovinishell.sync.impl.CloudSyncServiceImpl;
+import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.GistCloudSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.LocalFolderCloudSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.WebDavCloudSyncProvider;
+import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 
 /**
  * Guice 依赖注入模块配置。
@@ -110,5 +118,15 @@ public class AppModule extends AbstractModule {
         bind(McpCapabilityRegistry.class).asEagerSingleton();
         bind(McpJsonRpcDispatcher.class).asEagerSingleton();
         bind(EmbeddedMcpHttpServer.class).asEagerSingleton();
+
+        // 无服务器端到端加密云同步多后端驱动与核心服务
+        Multibinder<CloudSyncProvider> cloudSyncProviderBinder =
+                Multibinder.newSetBinder(binder(), CloudSyncProvider.class);
+        cloudSyncProviderBinder.addBinding().to(GistCloudSyncProvider.class);
+        cloudSyncProviderBinder.addBinding().to(GitRepoContentsSyncProvider.class);
+        cloudSyncProviderBinder.addBinding().to(WebDavCloudSyncProvider.class);
+        cloudSyncProviderBinder.addBinding().to(LocalFolderCloudSyncProvider.class);
+        bind(SyncSnapshotAssembler.class).asEagerSingleton();
+        bind(CloudSyncService.class).to(CloudSyncServiceImpl.class).asEagerSingleton();
     }
 }

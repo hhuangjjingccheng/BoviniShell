@@ -203,6 +203,50 @@ public class AppConstants {
      */
     public static final int MCP_AUDIT_LOG_MAX_SIZE = 200;
     /**
+     * 云同步默认存储后端标识
+     */
+    public static final String DEFAULT_CLOUD_SYNC_PROVIDER = "GITHUB_GIST";
+    /**
+     * 云同步远端加密保险箱默认文件名
+     */
+    public static final String CLOUD_SYNC_VAULT_FILENAME = "bovinishell-vault.json";
+    /**
+     * 云同步默认私有 Git 仓库分支名
+     */
+    public static final String DEFAULT_CLOUD_SYNC_BRANCH = "main";
+    /**
+     * 云同步默认 WebDAV 远端目录路径
+     */
+    public static final String DEFAULT_CLOUD_SYNC_WEBDAV_DIR = "/BoviniShell";
+    /**
+     * 云同步 PBKDF2-HMAC-SHA256 密钥派生迭代次数
+     */
+    public static final int CLOUD_SYNC_KDF_ITERATIONS = 210_000;
+    /**
+     * 云同步本地数据变更自动推送防抖延迟（秒）
+     */
+    public static final int CLOUD_SYNC_DEBOUNCE_SECONDS = 5;
+    /**
+     * 云同步网络请求超时时间（秒）
+     */
+    public static final int CLOUD_SYNC_HTTP_TIMEOUT_SECONDS = 15;
+    /**
+     * 云同步本地安全还原点 ZIP 最大保留份数
+     */
+    public static final int CLOUD_SYNC_MAX_LOCAL_BACKUPS = 5;
+    /**
+     * 应用启动后延迟检查云端更新的等待秒数
+     */
+    public static final int CLOUD_SYNC_STARTUP_DELAY_SECONDS = 4;
+    /**
+     * 云同步单个私钥文件打包最大字节数上限（128 KB）
+     */
+    public static final int CLOUD_SYNC_MAX_KEY_FILE_BYTES = 131_072;
+    /**
+     * 云同步解压载荷最大允许字节数上限（64 MB，防御压缩炸弹）
+     */
+    public static final int CLOUD_SYNC_MAX_UNCOMPRESSED_BYTES = 67_108_864;
+    /**
      * 第三方开源许可证声明完整文本 (从 resources/THIRD_PARTY_LICENSES.txt 加载)
      */
     public static final String THIRD_PARTY_LICENSES = loadThirdPartyLicenses();

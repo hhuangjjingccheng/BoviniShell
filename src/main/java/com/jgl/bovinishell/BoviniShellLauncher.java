@@ -3,6 +3,7 @@ package com.jgl.bovinishell;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -16,6 +17,8 @@ import com.jgl.bovinishell.keymanager.KeyManagerService;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ssh.SshClientManager;
+import com.jgl.bovinishell.sync.CloudSyncService;
+import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
@@ -28,6 +31,8 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -146,6 +151,37 @@ public class BoviniShellLauncher {
                         log.debug("Post-startup memory trim warning: {}", t.getMessage());
                     }
                 }, 3, TimeUnit.SECONDS);
+
+                // 启动完成后延迟 4 秒静默执行无服务器云端同步更新检查（若用户已启用云同步与启动自动同步）
+                if (startupConfig != null
+                        && startupConfig.getCloudSync().isEnabled()
+                        && startupConfig.getCloudSync().isSyncOnStartup()
+                        && !AppConstants.isUnitTestEnvironment()) {
+                    AppExecutors.scheduler().schedule(() -> {
+                        try {
+                            CloudSyncService syncService = AppContext.getService(CloudSyncService.class);
+                            if (syncService != null) {
+                                SyncResult res = syncService.checkOrPullOnStartup();
+                                if (res.actionType() == SyncResult.ActionType.REMOTE_AHEAD) {
+                                    String nowTime = LocalDateTime.now()
+                                            .format(DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
+                                    NotificationItem notifyItem = new NotificationItem(
+                                            I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_NOTIFY_REMOTE_UPDATED_TITLE, res.revision()),
+                                            res.message(),
+                                            nowTime,
+                                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOTIFY_ACTION),
+                                            () -> SwingUtilities.invokeLater(() ->
+                                                    SettingsDialog.showDialog(mainWindow, SettingsDialog.CARD_CLOUD_SYNC)),
+                                            NotificationItem.NotificationType.INFO
+                                    );
+                                    EventBusManager.post(new NewNotificationEvent(notifyItem));
+                                }
+                            }
+                        } catch (Exception ex) {
+                            log.warn("启动阶段云同步自动检查异常: {}", ex.getMessage());
+                        }
+                    }, AppConstants.CLOUD_SYNC_STARTUP_DELAY_SECONDS, TimeUnit.SECONDS);
+                }
 
                 // 启动完成后延迟 6 秒静默检查 GitHub Releases 新版本（若用户开启了自动检查更新）
                 if ((startupConfig == null || startupConfig.isAutoCheckUpdate()) && !AppConstants.isUnitTestEnvironment()) {

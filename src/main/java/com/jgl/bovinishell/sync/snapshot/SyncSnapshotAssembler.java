@@ -1,0 +1,747 @@
+package com.jgl.bovinishell.sync.snapshot;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+import com.google.inject.name.Named;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.CloudSyncConfig;
+import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.model.CommandCategory;
+import com.jgl.bovinishell.repository.CommandRepository;
+import com.jgl.bovinishell.repository.HistoryRepository;
+import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.repository.ProjectRepository;
+import com.jgl.bovinishell.repository.SessionRepository;
+import com.jgl.bovinishell.service.ConfigImportExportService;
+import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
+import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
+import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
+import com.jgl.bovinishell.sync.crypto.SyncVaultCrypto;
+import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
+import com.jgl.bovinishell.sync.model.SyncPlainSnapshot.SyncedKeyBlob;
+import com.jgl.bovinishell.utils.PasswordCrypto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * 云同步快照组装、跨平台密钥落盘重映射与本地安全还原点管理组件。
+ * <p>
+ * 核心职责：
+ * <ol>
+ *   <li>收集选中的核心仓储配置，按需将 SSH 私钥文件及公钥伴生文件打包进加密快照；</li>
+ *   <li>计算跨操作系统路径无关的确定性 {@code canonicalSha256} 指纹，避免 Mac 与 Windows 路径差异引发伪冲突；</li>
+ *   <li>在应用远端快照前自动生成本地安全还原点 ZIP（保留最近 N 份）；</li>
+ *   <li>在异机恢复时自动将缺失的私钥落地至受管目录 {@code synced-keys}（设置 0600 严格权限），并自动重映射会话与密钥路径。</li>
+ * </ol>
+ */
+@Singleton
+public class SyncSnapshotAssembler {
+    private static final Logger log = LoggerFactory.getLogger(SyncSnapshotAssembler.class);
+
+    private static final String SYNCED_KEYS_DIR_NAME = "synced-keys";
+    private static final String SYNC_BACKUPS_DIR_NAME = "sync-backups";
+    private static final String VAULT_KEY_URI_PREFIX = "vault-key://";
+    private static final int MAX_PUBLIC_KEY_BYTES = 32_768;
+    private static final DateTimeFormatter BACKUP_TS_FMT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+
+    private final CommandRepository commandRepository;
+    private final HistoryRepository historyRepository;
+    private final KeyRepository keyRepository;
+    private final ProjectRepository projectRepository;
+    private final SessionRepository sessionRepository;
+    private final ConfigImportExportService importExportService;
+    private final String baseDir;
+    private final Gson gson;
+    private final Gson canonicalGson;
+
+    @Inject
+    public SyncSnapshotAssembler(CommandRepository commandRepository,
+                                 HistoryRepository historyRepository,
+                                 KeyRepository keyRepository,
+                                 ProjectRepository projectRepository,
+                                 SessionRepository sessionRepository,
+                                 ConfigImportExportService importExportService,
+                                 @Named("app.data.dir") String baseDir) {
+        this.commandRepository = commandRepository;
+        this.historyRepository = historyRepository;
+        this.keyRepository = keyRepository;
+        this.projectRepository = projectRepository;
+        this.sessionRepository = sessionRepository;
+        this.importExportService = importExportService;
+        this.baseDir = (baseDir != null && !baseDir.isBlank()) ? baseDir : AppConstants.APP_DATA_DIR;
+        this.gson = new GsonBuilder()
+                .disableHtmlEscaping()
+                .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
+                .create();
+        this.canonicalGson = new GsonBuilder()
+                .disableHtmlEscaping()
+                .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
+                .create();
+    }
+
+    /**
+     * 根据当前云同步配置组装本机明文业务快照（含跨平台规范化摘要计算）。
+     *
+     * @param syncConfig 云同步配置
+     * @return 组装完成的 SyncPlainSnapshot 实例
+     */
+    public SyncPlainSnapshot buildLocalSnapshot(CloudSyncConfig syncConfig) {
+        CloudSyncConfig cfg = syncConfig != null ? syncConfig : new CloudSyncConfig();
+        Set<ConfigFileType> selectedTypes = cfg.getSelectedConfigTypes();
+
+        SyncPlainSnapshot snapshot = new SyncPlainSnapshot();
+        snapshot.setExportedAt(Instant.now().toString());
+        snapshot.setDeviceName(cfg.getDeviceName());
+
+        List<KeyConfig> allKeys = selectedTypes.contains(ConfigFileType.KEYS)
+                ? keyRepository.findAll() : List.of();
+        List<SessionConfig> allSessions = selectedTypes.contains(ConfigFileType.SESSIONS)
+                ? sessionRepository.findAll() : List.of();
+
+        // 1. 若启用私钥文件打包，收集所有引用的本地私钥与伴生公钥
+        Map<String, SyncedKeyBlob> blobById = new LinkedHashMap<>();
+        Map<String, String> pathToKeyId = new LinkedHashMap<>();
+        if (cfg.isSyncKeys() && cfg.isIncludePrivateKeyFiles()) {
+            for (KeyConfig key : allKeys) {
+                if (key != null && key.getPath() != null && !key.getPath().isBlank()) {
+                    collectKeyBlobIfReadable(key.getPath(), key.getName(), blobById, pathToKeyId);
+                }
+            }
+            for (SessionConfig session : allSessions) {
+                if (session != null && session.getPrivateKeyPath() != null && !session.getPrivateKeyPath().isBlank()) {
+                    collectKeyBlobIfReadable(session.getPrivateKeyPath(), session.getName(), blobById, pathToKeyId);
+                }
+            }
+        }
+        snapshot.setKeyBlobs(new ArrayList<>(blobById.values()));
+        snapshot.setPathToKeyIdMap(pathToKeyId);
+
+        // 2. 序列化选中的各仓储配置 JSON
+        Map<String, String> files = new LinkedHashMap<>();
+        for (ConfigFileType type : selectedTypes) {
+            String json = switch (type) {
+                case COMMANDS -> gson.toJson(commandRepository.findAll());
+                case HISTORY -> gson.toJson(historyRepository.loadHistory());
+                case KEYS -> gson.toJson(allKeys);
+                case PROJECTS -> gson.toJson(projectRepository.findAll());
+                case SESSIONS -> {
+                    List<SessionConfig> encryptedSessions = new ArrayList<>(allSessions.size());
+                    for (SessionConfig s : allSessions) {
+                        if (s == null) {
+                            continue;
+                        }
+                        SessionConfig copy = s.copy();
+                        copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                        encryptedSessions.add(copy);
+                    }
+                    yield gson.toJson(encryptedSessions);
+                }
+            };
+            files.put(type.getFileName(), json);
+        }
+        snapshot.setConfigFiles(files);
+
+        // 3. 计算跨平台路径无关的确定性内容指纹
+        snapshot.setCanonicalSha256(computeCanonicalSha256(snapshot));
+        return snapshot;
+    }
+
+    /**
+     * 将明文快照实体序列化为紧凑 JSON 字符串。
+     *
+     * @param snapshot 明文快照对象
+     * @return JSON 字符串
+     */
+    public String toJson(SyncPlainSnapshot snapshot) {
+        return gson.toJson(snapshot);
+    }
+
+    /**
+     * 反序列化明文快照 JSON 并校验其规范化内容摘要是否与加密信封一致。
+     *
+     * @param plainJson               解密后的明文 JSON
+     * @param expectedCanonicalSha256 信封头部声明的期望 SHA-256（为空时不强制比对）
+     * @return 校验通过的 SyncPlainSnapshot 对象
+     */
+    public SyncPlainSnapshot fromJsonAndVerify(String plainJson, String expectedCanonicalSha256) {
+        try {
+            SyncPlainSnapshot snapshot = gson.fromJson(plainJson, SyncPlainSnapshot.class);
+            if (snapshot == null) {
+                throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "云端同步快照反序列化结果为空");
+            }
+            String computed = computeCanonicalSha256(snapshot);
+            if (expectedCanonicalSha256 != null && !expectedCanonicalSha256.isBlank()
+                    && !expectedCanonicalSha256.trim().equalsIgnoreCase(computed)) {
+                throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "云端快照内容完整性校验失败（摘要不匹配）");
+            }
+            snapshot.setCanonicalSha256(computed);
+            return snapshot;
+        } catch (ServerException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "解析云端同步快照失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 统计快照内各配置模块的记录条数。
+     *
+     * @param snapshot 明文快照
+     * @return 各模块记录条数映射
+     */
+    public Map<ConfigFileType, Integer> inspectRecordCounts(SyncPlainSnapshot snapshot) {
+        Map<ConfigFileType, Integer> counts = new EnumMap<>(ConfigFileType.class);
+        if (snapshot == null || snapshot.getConfigFiles() == null) {
+            return counts;
+        }
+        for (Map.Entry<String, String> entry : snapshot.getConfigFiles().entrySet()) {
+            ConfigFileType type = ConfigFileType.fromFileName(entry.getKey());
+            if (type == null || entry.getValue() == null) {
+                continue;
+            }
+            counts.put(type, countRecordsInJson(type, entry.getValue()));
+        }
+        return counts;
+    }
+
+    /**
+     * 判断给定快照是否等效为空白初始工作区（即所有业务条目为空，且项目分组仅含兜底默认分类或为空）。
+     *
+     * @param snapshot 待检查的明文快照
+     * @return 若不含任何用户有效数据则返回 true
+     */
+    public boolean isEffectivelyEmptySnapshot(SyncPlainSnapshot snapshot) {
+        Map<ConfigFileType, Integer> counts = inspectRecordCounts(snapshot);
+        for (Map.Entry<ConfigFileType, Integer> entry : counts.entrySet()) {
+            ConfigFileType type = entry.getKey();
+            int count = entry.getValue() != null ? entry.getValue() : 0;
+            if (count == 0) {
+                continue;
+            }
+            if (type == ConfigFileType.COMMANDS) {
+                String rawCommands = snapshot.getConfigFiles().get(ConfigFileType.COMMANDS.getFileName());
+                List<CommandCategory> cats = gson.fromJson(rawCommands, new TypeToken<List<CommandCategory>>() {
+                }.getType());
+                boolean hasUserCmdOrCat = false;
+                if (cats != null) {
+                    for (CommandCategory cat : cats) {
+                        if (cat == null) {
+                            continue;
+                        }
+                        if (cat.getCommands() != null && !cat.getCommands().isEmpty()) {
+                            hasUserCmdOrCat = true;
+                            break;
+                        }
+                        if (cat.getName() != null && !AppConstants.DEFAULT_FOLDER.equalsIgnoreCase(cat.getName().trim())) {
+                            hasUserCmdOrCat = true;
+                            break;
+                        }
+                    }
+                }
+                if (!hasUserCmdOrCat) {
+                    continue;
+                }
+            }
+            if (type == ConfigFileType.PROJECTS && count == 1) {
+                String rawProjects = snapshot.getConfigFiles().get(ConfigFileType.PROJECTS.getFileName());
+                List<String> parsed = gson.fromJson(rawProjects, new TypeToken<List<String>>() {
+                }.getType());
+                if (parsed != null && parsed.size() == 1
+                        && AppConstants.DEFAULT_FOLDER.equalsIgnoreCase(parsed.get(0).trim())) {
+                    continue;
+                }
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 将远端解密后的快照安全应用至本机仓储（包含本地自动备份、跨平台私钥落盘与路径重映射）。
+     *
+     * @param snapshot     远端明文快照
+     * @param strategy     导入合并策略（OVERWRITE 或 MERGE）
+     * @param createBackup 是否在覆盖前自动生成本地安全还原点 ZIP
+     * @return 导入执行结果
+     */
+    public ImportResult applyRemoteSnapshot(SyncPlainSnapshot snapshot, ImportStrategy strategy, boolean createBackup) {
+        if (snapshot == null || snapshot.getConfigFiles().isEmpty()) {
+            return ImportResult.fail("云端快照中不包含可恢复的配置项");
+        }
+        if (createBackup) {
+            createPreSyncBackup();
+        }
+
+        // 1. 落盘受管私钥并构建 keyId -> 本机有效路径 映射表
+        Map<String, String> keyIdToLocalPath = materializeKeyBlobs(snapshot.getKeyBlobs());
+        Map<String, String> originalPathRemap = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : snapshot.getPathToKeyIdMap().entrySet()) {
+            String localPath = keyIdToLocalPath.get(entry.getValue());
+            if (localPath != null && !localPath.isBlank()) {
+                originalPathRemap.put(entry.getKey(), localPath);
+            }
+        }
+
+        // 2. 对 KEYS 与 SESSIONS 中的跨平台失效路径进行智能重映射
+        Map<String, String> preparedFiles = new LinkedHashMap<>(snapshot.getConfigFiles());
+        if (preparedFiles.containsKey(ConfigFileType.KEYS.getFileName()) && !originalPathRemap.isEmpty()) {
+            preparedFiles.put(
+                    ConfigFileType.KEYS.getFileName(),
+                    remapKeysJson(preparedFiles.get(ConfigFileType.KEYS.getFileName()), originalPathRemap)
+            );
+        }
+        if (preparedFiles.containsKey(ConfigFileType.SESSIONS.getFileName()) && !originalPathRemap.isEmpty()) {
+            preparedFiles.put(
+                    ConfigFileType.SESSIONS.getFileName(),
+                    remapSessionsJson(preparedFiles.get(ConfigFileType.SESSIONS.getFileName()), originalPathRemap)
+            );
+        }
+
+        // 3. 写入临时归档并复用 ConfigImportExportService 完成校验、合并落盘与事件广播
+        Path tempZip = null;
+        try {
+            Path tempDir = Path.of(baseDir, SYNC_BACKUPS_DIR_NAME);
+            Files.createDirectories(tempDir);
+            tempZip = Files.createTempFile(tempDir, ".cloud-sync-apply-", ".zip");
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(tempZip.toFile()), StandardCharsets.UTF_8)) {
+                for (Map.Entry<String, String> entry : preparedFiles.entrySet()) {
+                    ZipEntry zipEntry = new ZipEntry(entry.getKey());
+                    zos.putNextEntry(zipEntry);
+                    zos.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+                zos.finish();
+            }
+            return importExportService.importFromZip(tempZip.toFile(), strategy);
+        } catch (Exception e) {
+            log.error("应用云端同步快照失败: {}", e.getMessage(), e);
+            return ImportResult.fail(e.getMessage());
+        } finally {
+            if (tempZip != null) {
+                try {
+                    Files.deleteIfExists(tempZip);
+                } catch (Exception e) {
+                    log.debug("清理云同步临时归档失败: {}", e.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 在本机 sync-backups 目录下生成一份当前全量配置的 ZIP 还原点，并自动清理超出保留上限的历史备份。
+     *
+     * @return 生成的备份文件（若当前仓储为空或备份失败可能返回 null）
+     */
+    public File createPreSyncBackup() {
+        try {
+            File backupDir = new File(baseDir, SYNC_BACKUPS_DIR_NAME);
+            if (!backupDir.exists() && !backupDir.mkdirs()) {
+                log.warn("无法创建云同步本地备份目录: {}", backupDir.getAbsolutePath());
+                return null;
+            }
+            String fileName = "pre-sync-" + LocalDateTime.now().format(BACKUP_TS_FMT) + ".zip";
+            File targetZip = new File(backupDir, fileName);
+            ConfigImportExportService.ExportResult res =
+                    importExportService.exportToZip(targetZip, EnumSet.allOf(ConfigFileType.class));
+            if (res.isSuccess()) {
+                pruneOldBackups(backupDir);
+                return targetZip;
+            }
+        } catch (Exception e) {
+            log.warn("生成云同步前本地备份快照异常: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 按时间倒序列出本机所有可用的同步前安全还原点 ZIP 文件。
+     *
+     * @return 本地备份文件列表
+     */
+    public List<File> listLocalBackups() {
+        File backupDir = new File(baseDir, SYNC_BACKUPS_DIR_NAME);
+        if (!backupDir.isDirectory()) {
+            return List.of();
+        }
+        File[] files = backupDir.listFiles((dir, name) -> name.startsWith("pre-sync-") && name.endsWith(".zip"));
+        if (files == null || files.length == 0) {
+            return List.of();
+        }
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
+        return List.of(files);
+    }
+
+    /**
+     * 从指定的本地还原点 ZIP 恢复全量配置。
+     *
+     * @param backupZip 本地备份 ZIP 文件
+     * @return 导入恢复结果
+     */
+    public ImportResult restoreFromLocalBackup(File backupZip) {
+        return importExportService.importFromZip(backupZip, ImportStrategy.OVERWRITE);
+    }
+
+    /**
+     * 计算与本地绝对路径和导出时间戳无关的规范化内容 SHA-256 指纹。
+     * <p>
+     * 注意：会话密码每次加密的随机 IV 不同，因此在计算规范化指纹时将密码还原为确定性明文摘要参与计算，
+     * 同时将已打包私钥的本机路径归一化为 {@code vault-key://<sha256>}，确保跨 Mac/PC 同步后摘要严格一致。
+     *
+     * @param snapshot 明文快照对象
+     * @return 64 位小写十六进制 SHA-256 字符串
+     */
+    public String computeCanonicalSha256(SyncPlainSnapshot snapshot) {
+        if (snapshot == null) {
+            return SyncVaultCrypto.sha256Hex(new byte[0]);
+        }
+        Map<String, String> pathMap = snapshot.getPathToKeyIdMap();
+        TreeMap<String, String> sortedNormalizedFiles = new TreeMap<>();
+
+        for (Map.Entry<String, String> entry : snapshot.getConfigFiles().entrySet()) {
+            String fileName = entry.getKey();
+            String rawJson = entry.getValue() != null ? entry.getValue() : "[]";
+            ConfigFileType type = ConfigFileType.fromFileName(fileName);
+            if (type == ConfigFileType.KEYS) {
+                sortedNormalizedFiles.put(fileName, normalizeKeysForHash(rawJson, pathMap));
+            } else if (type == ConfigFileType.SESSIONS) {
+                sortedNormalizedFiles.put(fileName, normalizeSessionsForHash(rawJson, pathMap));
+            } else {
+                sortedNormalizedFiles.put(fileName, rawJson.trim());
+            }
+        }
+
+        List<String> sortedKeyIds = new ArrayList<>();
+        for (SyncedKeyBlob blob : snapshot.getKeyBlobs()) {
+            if (blob != null && blob.getKeyId() != null) {
+                sortedKeyIds.add(blob.getKeyId());
+            }
+        }
+        sortedKeyIds.sort(Comparator.naturalOrder());
+
+        StringBuilder canonicalBuilder = new StringBuilder(1024);
+        for (Map.Entry<String, String> entry : sortedNormalizedFiles.entrySet()) {
+            canonicalBuilder.append("FILE:").append(entry.getKey()).append('=').append(entry.getValue()).append('\n');
+        }
+        for (String keyId : sortedKeyIds) {
+            canonicalBuilder.append("KEYBLOB:").append(keyId).append('\n');
+        }
+        return SyncVaultCrypto.sha256Hex(canonicalBuilder.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String normalizeKeysForHash(String keysJson, Map<String, String> pathToKeyId) {
+        try {
+            List<KeyConfig> keys = gson.fromJson(keysJson, new TypeToken<List<KeyConfig>>() {}.getType());
+            if (keys == null) {
+                return "[]";
+            }
+            for (KeyConfig k : keys) {
+                if (k != null && k.getPath() != null) {
+                    String keyId = resolveKeyIdForPath(k.getPath(), pathToKeyId);
+                    if (keyId != null) {
+                        k.setPath(VAULT_KEY_URI_PREFIX + keyId);
+                    }
+                }
+            }
+            keys.sort(Comparator.comparing(k -> k != null && k.getName() != null ? k.getName() : ""));
+            return canonicalGson.toJson(keys);
+        } catch (Exception e) {
+            return keysJson.trim();
+        }
+    }
+
+    private String normalizeSessionsForHash(String sessionsJson, Map<String, String> pathToKeyId) {
+        try {
+            List<SessionConfig> sessions = gson.fromJson(sessionsJson, new TypeToken<List<SessionConfig>>() {}.getType());
+            if (sessions == null) {
+                return "[]";
+            }
+            for (SessionConfig s : sessions) {
+                if (s == null) {
+                    continue;
+                }
+                if (s.getPassword() != null && PasswordCrypto.isEncrypted(s.getPassword())) {
+                    try {
+                        String plainPwd = PasswordCrypto.decrypt(s.getPassword());
+                        s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(plainPwd.getBytes(StandardCharsets.UTF_8)));
+                    } catch (Exception ignored) {
+                        // 保持原值参与哈希
+                    }
+                } else if (s.getPassword() != null && !s.getPassword().isEmpty()) {
+                    s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(s.getPassword().getBytes(StandardCharsets.UTF_8)));
+                }
+                if (s.getPrivateKeyPath() != null && !s.getPrivateKeyPath().isBlank()) {
+                    String keyId = resolveKeyIdForPath(s.getPrivateKeyPath(), pathToKeyId);
+                    if (keyId != null) {
+                        s.setPrivateKeyPath(VAULT_KEY_URI_PREFIX + keyId);
+                    }
+                }
+            }
+            sessions.sort(Comparator.comparing(s -> s != null && s.getId() != null ? s.getId() : ""));
+            return canonicalGson.toJson(sessions);
+        } catch (Exception e) {
+            return sessionsJson.trim();
+        }
+    }
+
+    private String resolveKeyIdForPath(String rawPath, Map<String, String> pathToKeyId) {
+        if (rawPath == null || rawPath.isBlank()) {
+            return null;
+        }
+        if (pathToKeyId != null && pathToKeyId.containsKey(rawPath)) {
+            return pathToKeyId.get(rawPath);
+        }
+        File localFile = resolveTildeFile(rawPath);
+        if (localFile.isFile() && localFile.length() > 0 && localFile.length() <= AppConstants.CLOUD_SYNC_MAX_KEY_FILE_BYTES) {
+            try {
+                return SyncVaultCrypto.sha256Hex(Files.readAllBytes(localFile.toPath()));
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private void collectKeyBlobIfReadable(String rawPath, String aliasHint,
+                                          Map<String, SyncedKeyBlob> blobById,
+                                          Map<String, String> pathToKeyId) {
+        try {
+            File keyFile = resolveTildeFile(rawPath);
+            if (!keyFile.isFile() || !keyFile.canRead()) {
+                return;
+            }
+            long len = keyFile.length();
+            if (len <= 0 || len > AppConstants.CLOUD_SYNC_MAX_KEY_FILE_BYTES) {
+                log.warn("跳过体积异常的私钥文件同步打包: {} ({} bytes)", rawPath, len);
+                return;
+            }
+            byte[] privateBytes = Files.readAllBytes(keyFile.toPath());
+            String keyId = SyncVaultCrypto.sha256Hex(privateBytes);
+            pathToKeyId.put(rawPath, keyId);
+
+            if (!blobById.containsKey(keyId)) {
+                String pubBase64 = null;
+                File pubFile = new File(keyFile.getAbsolutePath() + ".pub");
+                if (pubFile.isFile() && pubFile.canRead() && pubFile.length() > 0 && pubFile.length() <= MAX_PUBLIC_KEY_BYTES) {
+                    pubBase64 = Base64.getEncoder().encodeToString(Files.readAllBytes(pubFile.toPath()));
+                }
+                SyncedKeyBlob blob = new SyncedKeyBlob(
+                        keyId,
+                        aliasHint != null ? aliasHint : keyFile.getName(),
+                        keyFile.getName(),
+                        rawPath,
+                        Base64.getEncoder().encodeToString(privateBytes),
+                        pubBase64
+                );
+                blobById.put(keyId, blob);
+            }
+        } catch (Exception e) {
+            log.warn("读取待同步私钥文件异常 [{}]: {}", rawPath, e.getMessage());
+        }
+    }
+
+    private Map<String, String> materializeKeyBlobs(List<SyncedKeyBlob> blobs) {
+        Map<String, String> keyIdToLocalPath = new LinkedHashMap<>();
+        if (blobs == null || blobs.isEmpty()) {
+            return keyIdToLocalPath;
+        }
+        File syncedKeysDir = new File(baseDir, SYNCED_KEYS_DIR_NAME);
+        if (!syncedKeysDir.exists() && !syncedKeysDir.mkdirs()) {
+            log.warn("无法创建受管同步密钥目录: {}", syncedKeysDir.getAbsolutePath());
+            return keyIdToLocalPath;
+        }
+
+        for (SyncedKeyBlob blob : blobs) {
+            if (blob == null || blob.getKeyId() == null || blob.getPrivateKeyBase64() == null) {
+                continue;
+            }
+            try {
+                byte[] privateBytes = Base64.getDecoder().decode(blob.getPrivateKeyBase64());
+                String actualKeyId = SyncVaultCrypto.sha256Hex(privateBytes);
+                if (!actualKeyId.equalsIgnoreCase(blob.getKeyId())) {
+                    log.warn("跳过指纹不匹配的同步密钥载荷: {}", blob.getAliasName());
+                    continue;
+                }
+
+                // 若来源原始路径在本机已存在且字节内容完全一致，直接沿用原路径，避免无谓重映射
+                if (blob.getOriginalPath() != null && !blob.getOriginalPath().isBlank()) {
+                    File origFile = resolveTildeFile(blob.getOriginalPath());
+                    if (origFile.isFile() && origFile.canRead() && origFile.length() == privateBytes.length) {
+                        String localSha = SyncVaultCrypto.sha256Hex(Files.readAllBytes(origFile.toPath()));
+                        if (actualKeyId.equalsIgnoreCase(localSha)) {
+                            keyIdToLocalPath.put(blob.getKeyId(), blob.getOriginalPath());
+                            continue;
+                        }
+                    }
+                }
+
+                // 异机恢复：落盘到本机受管目录 synced-keys 并强制设置 0600 严格权限
+                String baseName = sanitizeFileName(blob.getOriginalFileName() != null && !blob.getOriginalFileName().isBlank()
+                        ? blob.getOriginalFileName() : blob.getAliasName());
+                String shortHash = actualKeyId.substring(0, Math.min(8, actualKeyId.length()));
+                File targetKeyFile = new File(syncedKeysDir, baseName + "-" + shortHash);
+                Files.write(targetKeyFile.toPath(), privateBytes);
+                applyStrictKeyFilePermissions(targetKeyFile.toPath());
+
+                if (blob.getPublicKeyBase64() != null && !blob.getPublicKeyBase64().isBlank()) {
+                    byte[] pubBytes = Base64.getDecoder().decode(blob.getPublicKeyBase64());
+                    File targetPubFile = new File(targetKeyFile.getAbsolutePath() + ".pub");
+                    Files.write(targetPubFile.toPath(), pubBytes);
+                }
+
+                keyIdToLocalPath.put(blob.getKeyId(), targetKeyFile.getAbsolutePath());
+            } catch (Exception e) {
+                log.warn("落盘同步私钥文件异常 [{}]: {}", blob.getAliasName(), e.getMessage());
+            }
+        }
+        return keyIdToLocalPath;
+    }
+
+    private String remapKeysJson(String rawJson, Map<String, String> originalPathRemap) {
+        try {
+            List<KeyConfig> keys = gson.fromJson(rawJson, new TypeToken<List<KeyConfig>>() {}.getType());
+            if (keys == null) {
+                return rawJson;
+            }
+            for (KeyConfig key : keys) {
+                if (key != null && key.getPath() != null && originalPathRemap.containsKey(key.getPath())) {
+                    key.setPath(originalPathRemap.get(key.getPath()));
+                }
+            }
+            return gson.toJson(keys);
+        } catch (Exception e) {
+            log.warn("重映射同步密钥路径失败: {}", e.getMessage());
+            return rawJson;
+        }
+    }
+
+    private String remapSessionsJson(String rawJson, Map<String, String> originalPathRemap) {
+        try {
+            List<SessionConfig> sessions = gson.fromJson(rawJson, new TypeToken<List<SessionConfig>>() {}.getType());
+            if (sessions == null) {
+                return rawJson;
+            }
+            for (SessionConfig session : sessions) {
+                if (session != null && session.getPrivateKeyPath() != null
+                        && originalPathRemap.containsKey(session.getPrivateKeyPath())) {
+                    session.setPrivateKeyPath(originalPathRemap.get(session.getPrivateKeyPath()));
+                }
+            }
+            return gson.toJson(sessions);
+        } catch (Exception e) {
+            log.warn("重映射同步会话私钥路径失败: {}", e.getMessage());
+            return rawJson;
+        }
+    }
+
+    private int countRecordsInJson(ConfigFileType type, String json) {
+        try {
+            return switch (type) {
+                case COMMANDS -> {
+                    List<CommandCategory> cats = gson.fromJson(json, new TypeToken<List<CommandCategory>>() {}.getType());
+                    if (cats == null) {
+                        yield 0;
+                    }
+                    int cmds = 0;
+                    for (CommandCategory c : cats) {
+                        if (c != null && c.getCommands() != null) {
+                            cmds += c.getCommands().size();
+                        }
+                    }
+                    yield cmds;
+                }
+                case HISTORY, PROJECTS -> {
+                    List<Object> list = gson.fromJson(json, new TypeToken<List<Object>>() {}.getType());
+                    yield list != null ? list.size() : 0;
+                }
+                case KEYS -> {
+                    List<KeyConfig> list = gson.fromJson(json, new TypeToken<List<KeyConfig>>() {}.getType());
+                    yield list != null ? list.size() : 0;
+                }
+                case SESSIONS -> {
+                    List<SessionConfig> list = gson.fromJson(json, new TypeToken<List<SessionConfig>>() {}.getType());
+                    yield list != null ? list.size() : 0;
+                }
+            };
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void pruneOldBackups(File backupDir) {
+        File[] files = backupDir.listFiles((dir, name) -> name.startsWith("pre-sync-") && name.endsWith(".zip"));
+        if (files == null || files.length <= AppConstants.CLOUD_SYNC_MAX_LOCAL_BACKUPS) {
+            return;
+        }
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
+        for (int i = AppConstants.CLOUD_SYNC_MAX_LOCAL_BACKUPS; i < files.length; i++) {
+            if (!files[i].delete()) {
+                log.debug("未能清理过期本地同步备份: {}", files[i].getAbsolutePath());
+            }
+        }
+    }
+
+    private static void applyStrictKeyFilePermissions(Path keyPath) {
+        try {
+            if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+                Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
+                Files.setPosixFilePermissions(keyPath, perms);
+                return;
+            }
+        } catch (Exception e) {
+            log.debug("设置 POSIX 0600 密钥权限降级: {}", e.getMessage());
+        }
+        File file = keyPath.toFile();
+        file.setReadable(false, false);
+        file.setReadable(true, true);
+        file.setWritable(false, false);
+        file.setWritable(true, true);
+    }
+
+    private static File resolveTildeFile(String rawPath) {
+        String trimmed = rawPath.trim();
+        if (trimmed.startsWith("~/") || trimmed.startsWith("~\\")) {
+            return new File(System.getProperty("user.home", ""), trimmed.substring(2));
+        }
+        return new File(trimmed);
+    }
+
+    private static String sanitizeFileName(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "id_synced_key";
+        }
+        String sanitized = raw.trim().replaceAll("[^a-zA-Z0-9._-]", "_");
+        return sanitized.isBlank() ? "id_synced_key" : sanitized;
+    }
+}
