@@ -277,6 +277,22 @@ public class AppConfig {
         getTerminal().setCursorBlink(terminalCursorBlink);
     }
 
+    public boolean isTerminalInlineAutocomplete() {
+        return getTerminal().isInlineAutocomplete();
+    }
+
+    public void setTerminalInlineAutocomplete(boolean inlineAutocomplete) {
+        getTerminal().setInlineAutocomplete(inlineAutocomplete);
+    }
+
+    public boolean isTerminalKeywordHighlight() {
+        return getTerminal().isKeywordHighlight();
+    }
+
+    public void setTerminalKeywordHighlight(boolean keywordHighlight) {
+        getTerminal().setKeywordHighlight(keywordHighlight);
+    }
+
     public int getDefaultPort() {
         return getTerminal().getDefaultPort();
     }

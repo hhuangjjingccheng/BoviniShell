@@ -579,4 +579,17 @@ public interface I18nKeys {
     String TERMINAL_RECONNECT_BANNER_DISCONNECTED = "terminal.reconnect.banner.disconnected";
     String TERMINAL_RECONNECT_BANNER_RECONNECTING = "terminal.reconnect.banner.reconnecting";
     String TERMINAL_RECONNECT_ALL_DISCONNECTED = "terminal.reconnect.all_disconnected";
+
+    // 终端内联自动补全与输出语法高亮 (Inline Autocomplete & Keyword Highlighting)
+    String SETTINGS_SECTION_TERMINAL_ASSIST = "settings.section.terminal_assist";
+    String SETTINGS_LABEL_INLINE_AUTOCOMPLETE = "settings.label.inline_autocomplete";
+    String SETTINGS_DESC_INLINE_AUTOCOMPLETE = "settings.desc.inline_autocomplete";
+    String SETTINGS_LABEL_KEYWORD_HIGHLIGHT = "settings.label.keyword_highlight";
+    String SETTINGS_DESC_KEYWORD_HIGHLIGHT = "settings.desc.keyword_highlight";
+    String TERMINAL_AUTOCOMPLETE_MENU_ITEM = "terminal.autocomplete.menu.item";
+    String TERMINAL_HIGHLIGHT_MENU_ITEM = "terminal.highlight.menu.item";
+    String TERMINAL_AUTOCOMPLETE_SOURCE_HISTORY = "terminal.autocomplete.source.history";
+    String TERMINAL_AUTOCOMPLETE_SOURCE_SAVED = "terminal.autocomplete.source.saved";
+    String TERMINAL_AUTOCOMPLETE_SOURCE_BUILTIN = "terminal.autocomplete.source.builtin";
+    String TERMINAL_AUTOCOMPLETE_FOOTER_HINT = "terminal.autocomplete.footer.hint";
 }

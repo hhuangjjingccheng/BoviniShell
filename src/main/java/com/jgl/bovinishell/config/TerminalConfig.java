@@ -73,6 +73,16 @@ public class TerminalConfig {
      */
     private String selectionForegroundColor = "";
 
+    /**
+     * 是否启用终端内联自动补全（光标跟随半透明玻璃补全浮窗，默认开启）。
+     */
+    private boolean inlineAutocomplete = true;
+
+    /**
+     * 是否启用终端输出关键字语法高亮（ERROR/WARN/INFO/IPv4/URL/时间戳，默认开启）。
+     */
+    private boolean keywordHighlight = true;
+
     public TerminalConfig() {
     }
 
@@ -188,6 +198,22 @@ public class TerminalConfig {
         this.selectionForegroundColor = selectionForegroundColor != null ? selectionForegroundColor : "";
     }
 
+    public boolean isInlineAutocomplete() {
+        return inlineAutocomplete;
+    }
+
+    public void setInlineAutocomplete(boolean inlineAutocomplete) {
+        this.inlineAutocomplete = inlineAutocomplete;
+    }
+
+    public boolean isKeywordHighlight() {
+        return keywordHighlight;
+    }
+
+    public void setKeywordHighlight(boolean keywordHighlight) {
+        this.keywordHighlight = keywordHighlight;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -196,6 +222,8 @@ public class TerminalConfig {
         return fontSize == that.fontSize &&
                 cursorBlink == that.cursorBlink &&
                 defaultPort == that.defaultPort &&
+                inlineAutocomplete == that.inlineAutocomplete &&
+                keywordHighlight == that.keywordHighlight &&
                 Float.compare(that.backgroundOpacity, backgroundOpacity) == 0 &&
                 Float.compare(that.selectionOpacity, selectionOpacity) == 0 &&
                 Objects.equals(fontFamily, that.fontFamily) &&
@@ -211,7 +239,8 @@ public class TerminalConfig {
     public int hashCode() {
         return Objects.hash(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort,
                 backgroundImagePath, backgroundOpacity, backgroundStyle,
-                selectionMode, selectionColor, selectionOpacity, selectionForegroundColor);
+                selectionMode, selectionColor, selectionOpacity, selectionForegroundColor,
+                inlineAutocomplete, keywordHighlight);
     }
 
     @Override

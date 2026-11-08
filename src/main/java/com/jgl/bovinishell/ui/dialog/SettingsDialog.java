@@ -188,6 +188,8 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<Integer> termFontSizeSelectBtn;
     private DropdownSelectButton<String> cursorShapeSelectBtn;
     private JCheckBox cursorBlinkCheckBox;
+    private JCheckBox inlineAutocompleteCheckBox;
+    private JCheckBox keywordHighlightCheckBox;
     private JTextField wallpaperPathField;
     private JButton wallpaperBrowseBtn;
     private JButton wallpaperClearBtn;
@@ -2367,6 +2369,39 @@ public class SettingsDialog extends JDialog {
         selectionPreviewCard = createSelectionPreviewCard();
         form.add(selectionPreviewCard, gbc);
 
+        // 5. 智能辅助与输出语法高亮
+        gbc.gridx = 0;
+        gbc.gridy = 20;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(18, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_ASSIST)), gbc);
+
+        gbc.gridy = 21;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        inlineAutocompleteCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_INLINE_AUTOCOMPLETE));
+        inlineAutocompleteCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        inlineAutocompleteCheckBox.setOpaque(false);
+        form.add(inlineAutocompleteCheckBox, gbc);
+
+        gbc.gridy = 22;
+        gbc.insets = new Insets(0, 22, 6, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_INLINE_AUTOCOMPLETE)), gbc);
+
+        gbc.gridy = 23;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        keywordHighlightCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_KEYWORD_HIGHLIGHT));
+        keywordHighlightCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        keywordHighlightCheckBox.setOpaque(false);
+        form.add(keywordHighlightCheckBox, gbc);
+
+        gbc.gridy = 24;
+        gbc.insets = new Insets(0, 22, 10, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEYWORD_HIGHLIGHT)), gbc);
+
         return createFormWrapper(form);
     }
 
@@ -4112,6 +4147,12 @@ public class SettingsDialog extends JDialog {
             cursorShapeSelectBtn.setSelectedIndex(0);
         }
         cursorBlinkCheckBox.setSelected(config.isTerminalCursorBlink());
+        if (inlineAutocompleteCheckBox != null) {
+            inlineAutocompleteCheckBox.setSelected(config.isTerminalInlineAutocomplete());
+        }
+        if (keywordHighlightCheckBox != null) {
+            keywordHighlightCheckBox.setSelected(config.isTerminalKeywordHighlight());
+        }
 
         // 终端背景壁纸初始化
         String wp = config.getTerminalBackgroundImagePath();
@@ -4565,6 +4606,12 @@ public class SettingsDialog extends JDialog {
         termFontSizeSelectBtn.setSelectedItem(13);
         cursorShapeSelectBtn.setSelectedIndex(0);
         cursorBlinkCheckBox.setSelected(true);
+        if (inlineAutocompleteCheckBox != null) {
+            inlineAutocompleteCheckBox.setSelected(true);
+        }
+        if (keywordHighlightCheckBox != null) {
+            keywordHighlightCheckBox.setSelected(true);
+        }
         wallpaperPathField.setText("");
         wallpaperStyleSelectBtn.setSelectedIndex(0);
         wallpaperOpacitySlider.setValue(25);
@@ -4647,6 +4694,12 @@ public class SettingsDialog extends JDialog {
         int cursorIdx = cursorShapeSelectBtn.getSelectedIndex();
         config.setTerminalCursorShape(cursorIdx == 1 ? "UNDERLINE" : (cursorIdx == 2 ? "VERTICAL_BAR" : "BLOCK"));
         config.setTerminalCursorBlink(cursorBlinkCheckBox.isSelected());
+        if (inlineAutocompleteCheckBox != null) {
+            config.setTerminalInlineAutocomplete(inlineAutocompleteCheckBox.isSelected());
+        }
+        if (keywordHighlightCheckBox != null) {
+            config.setTerminalKeywordHighlight(keywordHighlightCheckBox.isSelected());
+        }
 
         // 保存当前正在编辑的主体区域壁纸表单状态
         if (currentSelectedArea != null) {

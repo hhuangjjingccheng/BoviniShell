@@ -2114,6 +2114,29 @@ public class TerminalAreaController {
         broadcastItem.addActionListener(e -> toggleKeyboardBroadcast());
         popup.add(broadcastItem);
 
+        AppConfig currentCfg = AppConfigManager.loadConfig();
+        JCheckBoxMenuItem autocompleteItem = new JCheckBoxMenuItem(
+                I18nUtils.getString(I18nKeys.TERMINAL_AUTOCOMPLETE_MENU_ITEM),
+                currentCfg.isTerminalInlineAutocomplete());
+        autocompleteItem.addActionListener(e -> {
+            AppConfig cfg = AppConfigManager.loadConfig();
+            cfg.setTerminalInlineAutocomplete(autocompleteItem.isSelected());
+            AppConfigManager.saveConfig(cfg);
+            EventBusManager.post(new AppConfigChangedEvent(cfg));
+        });
+        popup.add(autocompleteItem);
+
+        JCheckBoxMenuItem highlightItem = new JCheckBoxMenuItem(
+                I18nUtils.getString(I18nKeys.TERMINAL_HIGHLIGHT_MENU_ITEM),
+                currentCfg.isTerminalKeywordHighlight());
+        highlightItem.addActionListener(e -> {
+            AppConfig cfg = AppConfigManager.loadConfig();
+            cfg.setTerminalKeywordHighlight(highlightItem.isSelected());
+            AppConfigManager.saveConfig(cfg);
+            EventBusManager.post(new AppConfigChangedEvent(cfg));
+        });
+        popup.add(highlightItem);
+
         popup.addSeparator();
 
         TerminalTab activeTab = getActiveTab();

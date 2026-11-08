@@ -9,9 +9,13 @@ import com.jgl.bovinishell.connection.impl.PtyProcessTtyConnector;
 import com.jediterm.terminal.StyledTextConsumer;
 import com.jediterm.terminal.SubstringFinder;
 import com.jediterm.terminal.TerminalColor;
+import com.jediterm.terminal.TerminalDataStream;
+import com.jediterm.terminal.TerminalStarter;
 import com.jediterm.terminal.TextStyle;
+import com.jediterm.terminal.TtyBasedArrayDataStream;
 import com.jediterm.terminal.TtyConnector;
 import com.jediterm.terminal.model.CharBuffer;
+import com.jediterm.terminal.model.JediTerminal;
 import com.jediterm.terminal.model.StyleState;
 import com.jediterm.terminal.model.SubCharBuffer;
 import com.jediterm.terminal.model.TerminalTextBuffer;
@@ -26,6 +30,8 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.connection.TerminalConnection;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.core.AppExecutors;
@@ -33,6 +39,10 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
+import com.jgl.bovinishell.util.TerminalInlineCompletionProvider;
+import com.jgl.bovinishell.util.TerminalInlineCompletionProvider.CompletionCandidate;
+import com.jgl.bovinishell.util.TerminalInputLineTracker;
+import com.jgl.bovinishell.util.TerminalKeywordHighlighter;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -76,8 +86,10 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.text.AttributedCharacterIterator;
 import java.text.AttributedString;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -94,6 +106,8 @@ public class SwingTerminalPanel extends JPanel {
     private static volatile Integer runtimeFontSizeOverride = null;
     private static final ThreadLocal<Boolean> BROADCAST_DISPATCHING = ThreadLocal.withInitial(() -> false);
 
+    private static final int MAX_INLINE_CANDIDATES = 6;
+
     private final JediTermWidget jediTermWidget;
     private SettingsProvider terminalSettingsProvider;
     private final SessionConfig config;
@@ -105,6 +119,18 @@ public class SwingTerminalPanel extends JPanel {
     private Runnable onReconnectRequested;
     private volatile boolean reconnecting = false;
     private Rectangle reconnectBannerBounds = null;
+
+    // 终端内联自动补全与输出关键字语法高亮状态
+    private volatile boolean inlineAutocompleteEnabled = true;
+    private volatile boolean keywordHighlightEnabled = true;
+    private final TerminalInputLineTracker inputLineTracker = new TerminalInputLineTracker();
+    private List<CompletionCandidate> inlineCandidates = Collections.emptyList();
+    private int selectedCandidateIndex = 0;
+    private boolean inlineSelectionTouched = false;
+    private Rectangle inlinePopupBounds = null;
+    private final List<Rectangle> inlineCandidateRowBounds = new ArrayList<>();
+    private volatile int lastCursorCol = 1;
+    private volatile int lastCursorRow = 1;
 
     /**
      * 创建本地终端面板（用于本地 shell）
@@ -186,12 +212,14 @@ public class SwingTerminalPanel extends JPanel {
         setMinimumSize(new Dimension(0, 0));
         setPreferredSize(new Dimension(800, 600));
 
-        // 加载终端背景壁纸并订阅全局配置变更事件实现热更新
+        // 加载终端背景壁纸、智能补全及语法高亮配置，并订阅全局配置变更事件实现热更新
+        reloadAssistConfig();
         reloadWallpaperConfig();
         TerminalWallpaperRenderer.getInstance().addChangeListener(this::applyTheme);
         EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
             runtimeFontSizeOverride = null;
             SwingUtilities.invokeLater(() -> {
+                reloadAssistConfig();
                 reloadWallpaperConfig();
                 refreshFontAndCursor();
                 applyTheme();
@@ -384,11 +412,43 @@ public class SwingTerminalPanel extends JPanel {
                 setupClickToFocus(panel);
                 return panel;
             }
+
+            @Override
+            protected TerminalStarter createTerminalStarter(JediTerminal terminal, TtyConnector connector) {
+                TerminalDataStream dataStream = new TtyBasedArrayDataStream(
+                        connector,
+                        () -> getTypeAheadManager().onTerminalStateChanged()
+                );
+                return new TerminalStarter(
+                        terminal,
+                        connector,
+                        dataStream,
+                        getTypeAheadManager(),
+                        getExecutorServiceManager()
+                ) {
+                    @Override
+                    public void sendBytes(byte[] bytes, boolean userInput) {
+                        super.sendBytes(bytes, userInput);
+                        if (userInput && bytes != null && bytes.length > 0) {
+                            onUserTerminalInput(new String(bytes, StandardCharsets.UTF_8), bytes);
+                        }
+                    }
+
+                    @Override
+                    public void sendString(String string, boolean userInput) {
+                        super.sendString(string, userInput);
+                        if (userInput && string != null && !string.isEmpty()) {
+                            onUserTerminalInput(string, string.getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                };
+            }
         };
     }
 
     private class BoviniTerminalPanel extends TerminalPanel {
         private final InputMethodRequests safeInputMethodRequests = new BoviniInputMethodRequests();
+        private boolean currentRunHasCustomStyle = false;
 
         public BoviniTerminalPanel(SettingsProvider settingsProvider,
                                    TerminalTextBuffer backBuffer,
@@ -398,10 +458,28 @@ public class SwingTerminalPanel extends JPanel {
             MouseAdapter reconnectBannerMouseAdapter = new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {
-                    if (SwingUtilities.isLeftMouseButton(e) && !isConnected() && !reconnecting
-                            && reconnectBannerBounds != null && reconnectBannerBounds.contains(e.getPoint())) {
-                        e.consume();
-                        requestInPlaceReconnect();
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        if (!isConnected() && !reconnecting
+                                && reconnectBannerBounds != null && reconnectBannerBounds.contains(e.getPoint())) {
+                            e.consume();
+                            requestInPlaceReconnect();
+                            return;
+                        }
+                        if (isInlineAutocompleteVisible()) {
+                            if (inlinePopupBounds != null && inlinePopupBounds.contains(e.getPoint())) {
+                                for (int i = 0; i < inlineCandidateRowBounds.size(); i++) {
+                                    if (inlineCandidateRowBounds.get(i).contains(e.getPoint())) {
+                                        e.consume();
+                                        acceptInlineCompletion(i);
+                                        return;
+                                    }
+                                }
+                                e.consume();
+                                return;
+                            } else {
+                                dismissInlineAutocomplete();
+                            }
+                        }
                     }
                 }
 
@@ -410,13 +488,34 @@ public class SwingTerminalPanel extends JPanel {
                     if (!isConnected() && !reconnecting && reconnectBannerBounds != null
                             && reconnectBannerBounds.contains(e.getPoint())) {
                         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                    } else {
-                        setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
+                        return;
                     }
+                    if (isInlineAutocompleteVisible() && inlinePopupBounds != null
+                            && inlinePopupBounds.contains(e.getPoint())) {
+                        for (int i = 0; i < inlineCandidateRowBounds.size(); i++) {
+                            if (inlineCandidateRowBounds.get(i).contains(e.getPoint())) {
+                                if (selectedCandidateIndex != i) {
+                                    selectedCandidateIndex = i;
+                                    inlineSelectionTouched = true;
+                                    repaint();
+                                }
+                                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                                return;
+                            }
+                        }
+                    }
+                    setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
                 }
             };
             addMouseListener(reconnectBannerMouseAdapter);
             addMouseMotionListener(reconnectBannerMouseAdapter);
+        }
+
+        @Override
+        public void setCursor(int x, int y) {
+            super.setCursor(x, y);
+            lastCursorCol = x;
+            lastCursorRow = y;
         }
 
         @Override
@@ -428,6 +527,42 @@ public class SwingTerminalPanel extends JPanel {
                     e.consume();
                     requestInPlaceReconnect();
                     return;
+                }
+            }
+            if (e != null && isInlineAutocompleteVisible() && e.getID() == KeyEvent.KEY_PRESSED) {
+                boolean hasModifier = e.isControlDown() || e.isMetaDown() || e.isAltDown();
+                if (!hasModifier) {
+                    switch (e.getKeyCode()) {
+                        case KeyEvent.VK_ESCAPE -> {
+                            e.consume();
+                            dismissInlineAutocomplete();
+                            return;
+                        }
+                        case KeyEvent.VK_DOWN -> {
+                            e.consume();
+                            moveInlineSelection(1);
+                            return;
+                        }
+                        case KeyEvent.VK_UP -> {
+                            e.consume();
+                            moveInlineSelection(-1);
+                            return;
+                        }
+                        case KeyEvent.VK_TAB -> {
+                            e.consume();
+                            acceptSelectedInlineCompletion();
+                            return;
+                        }
+                        case KeyEvent.VK_ENTER -> {
+                            if (inlineSelectionTouched) {
+                                e.consume();
+                                acceptSelectedInlineCompletion();
+                                return;
+                            }
+                        }
+                        default -> {
+                        }
+                    }
                 }
             }
             super.processKeyEvent(e);
@@ -507,14 +642,203 @@ public class SwingTerminalPanel extends JPanel {
                 Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent);
                 super.paintComponent(proxyG2);
                 if (!isConnected() || reconnecting) {
+                    inlinePopupBounds = null;
+                    inlineCandidateRowBounds.clear();
                     paintReconnectBanner(g2);
                 } else {
                     reconnectBannerBounds = null;
+                    if (isInlineAutocompleteVisible()) {
+                        paintInlineAutocompletePopup(g2);
+                    } else {
+                        inlinePopupBounds = null;
+                        inlineCandidateRowBounds.clear();
+                    }
                 }
             } catch (Exception e) {
                 // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
                 log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
             }
+        }
+
+        /**
+         * 在光标正下方（靠近底部时自动翻转至光标上方）绘制半透明水晶玻璃内联自动补全浮窗（WindTerm 同款）
+         */
+        private void paintInlineAutocompletePopup(Graphics2D g2) {
+            List<CompletionCandidate> candidates = inlineCandidates;
+            if (candidates == null || candidates.isEmpty()) {
+                inlinePopupBounds = null;
+                inlineCandidateRowBounds.clear();
+                return;
+            }
+            int panelW = getWidth();
+            int panelH = getHeight();
+            if (panelW < 160 || panelH < 80) {
+                inlinePopupBounds = null;
+                inlineCandidateRowBounds.clear();
+                return;
+            }
+
+            Graphics2D popG = (Graphics2D) g2.create();
+            try {
+                popG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                popG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                Font cmdFont = FontUtils.getTerminalFont(Font.PLAIN, 12f);
+                Font cmdBoldFont = FontUtils.getTerminalFont(Font.BOLD, 12f);
+                Font metaFont = FontUtils.getUIFont(Font.PLAIN, 11f);
+                Font hintFont = FontUtils.getUIFont(Font.PLAIN, 10.5f);
+
+                FontMetrics cmdFm = popG.getFontMetrics(cmdFont);
+                FontMetrics metaFm = popG.getFontMetrics(metaFont);
+                FontMetrics hintFm = popG.getFontMetrics(hintFont);
+
+                int count = Math.min(MAX_INLINE_CANDIDATES, candidates.size());
+                int rowH = 24;
+                int footerH = 20;
+                int padX = 10;
+                int padY = 5;
+
+                int desiredW = 280;
+                for (int i = 0; i < count; i++) {
+                    CompletionCandidate c = candidates.get(i);
+                    String badge = c.getSource().getBadgeText();
+                    String desc = c.getDescription();
+                    String rightText = (desc != null && !desc.isEmpty()) ? (desc + " · " + badge) : badge;
+                    int rowNeedW = padX * 2 + cmdFm.stringWidth(c.getCommand()) + 24 + metaFm.stringWidth(rightText);
+                    if (rowNeedW > desiredW) {
+                        desiredW = rowNeedW;
+                    }
+                }
+                int maxPopupW = Math.max(160, Math.min(520, panelW - 16));
+                int popupW = Math.min(desiredW, maxPopupW);
+                int popupH = padY * 2 + count * rowH + footerH;
+
+                int charW = (myCharSize != null && myCharSize.width > 0) ? myCharSize.width : 8;
+                int charH = (myCharSize != null && myCharSize.height > 0) ? myCharSize.height : 16;
+                int col = Math.max(1, lastCursorCol);
+                int row = Math.max(1, lastCursorRow);
+
+                int anchorX = getInsetX() + (col - 1) * charW;
+                int belowY = row * charH + 4;
+                int aboveY = (row - 1) * charH - popupH - 4;
+
+                int popupX = Math.max(6, Math.min(anchorX, panelW - popupW - 6));
+                int popupY;
+                if (belowY + popupH <= panelH - 6 || aboveY < 4) {
+                    popupY = Math.min(belowY, Math.max(4, panelH - popupH - 6));
+                } else {
+                    popupY = aboveY;
+                }
+
+                inlinePopupBounds = new Rectangle(popupX, popupY, popupW, popupH);
+                inlineCandidateRowBounds.clear();
+
+                // 1. 轻微投影与半透明微透水晶玻璃面板背景
+                Color shadowColor = isDarkTheme ? new Color(0, 0, 0, 95) : new Color(15, 23, 42, 35);
+                popG.setColor(shadowColor);
+                popG.fillRoundRect(popupX + 1, popupY + 2, popupW, popupH, 10, 10);
+
+                Color glassBg = isDarkTheme ? new Color(26, 30, 38, 238) : new Color(252, 253, 255, 242);
+                Color borderColor = isDarkTheme ? new Color(255, 255, 255, 42) : new Color(15, 23, 42, 36);
+                popG.setColor(glassBg);
+                popG.fillRoundRect(popupX, popupY, popupW, popupH, 10, 10);
+                popG.setColor(borderColor);
+                popG.drawRoundRect(popupX, popupY, popupW - 1, popupH - 1, 10, 10);
+
+                Color selBg = isDarkTheme ? new Color(0x35, 0x74, 0xF0, 58) : new Color(0x35, 0x74, 0xF0, 36);
+                Color accentBlue = isDarkTheme ? new Color(0x60, 0xA5, 0xFA) : new Color(0x25, 0x63, 0xEB);
+                Color normalFg = isDarkTheme ? new Color(225, 228, 234) : new Color(30, 35, 45);
+                Color mutedFg = isDarkTheme ? new Color(148, 156, 170) : new Color(110, 118, 132);
+
+                int selIdx = Math.max(0, Math.min(selectedCandidateIndex, count - 1));
+
+                // 2. 逐行绘制补全候选项
+                for (int i = 0; i < count; i++) {
+                    CompletionCandidate cand = candidates.get(i);
+                    int rowY = popupY + padY + i * rowH;
+                    Rectangle rowRect = new Rectangle(popupX + 4, rowY, popupW - 8, rowH);
+                    inlineCandidateRowBounds.add(rowRect);
+
+                    if (i == selIdx) {
+                        popG.setColor(selBg);
+                        popG.fillRoundRect(rowRect.x, rowRect.y, rowRect.width, rowRect.height, 6, 6);
+                        popG.setColor(accentBlue);
+                        popG.fillRoundRect(rowRect.x + 2, rowRect.y + 4, 3, rowRect.height - 8, 2, 2);
+                    }
+
+                    String badge = cand.getSource().getBadgeText();
+                    String desc = cand.getDescription();
+                    String rightText = (desc != null && !desc.isEmpty()) ? (desc + " · " + badge) : badge;
+                    int rightW = metaFm.stringWidth(rightText);
+                    int maxCmdPixelW = Math.max(60, popupW - padX * 2 - rightW - 18);
+
+                    String cmd = cand.getCommand();
+                    String displayCmd = ellipsizeCommand(cmd, cmdFm, maxCmdPixelW);
+
+                    int textX = popupX + padX + 4;
+                    int cmdBaselineY = rowY + ((rowH - cmdFm.getHeight()) / 2) + cmdFm.getAscent();
+
+                    int matchStart = cand.getMatchStart();
+                    int matchEnd = Math.min(displayCmd.length(), matchStart + cand.getMatchLength());
+                    if (matchStart >= 0 && matchEnd > matchStart && matchStart < displayCmd.length()) {
+                        String pre = displayCmd.substring(0, matchStart);
+                        String hit = displayCmd.substring(matchStart, matchEnd);
+                        String post = displayCmd.substring(matchEnd);
+
+                        int curX = textX;
+                        if (!pre.isEmpty()) {
+                            popG.setFont(cmdFont);
+                            popG.setColor(normalFg);
+                            popG.drawString(pre, curX, cmdBaselineY);
+                            curX += cmdFm.stringWidth(pre);
+                        }
+                        popG.setFont(cmdBoldFont);
+                        popG.setColor(accentBlue);
+                        popG.drawString(hit, curX, cmdBaselineY);
+                        curX += popG.getFontMetrics(cmdBoldFont).stringWidth(hit);
+                        if (!post.isEmpty()) {
+                            popG.setFont(cmdFont);
+                            popG.setColor(normalFg);
+                            popG.drawString(post, curX, cmdBaselineY);
+                        }
+                    } else {
+                        popG.setFont(cmdFont);
+                        popG.setColor(normalFg);
+                        popG.drawString(displayCmd, textX, cmdBaselineY);
+                    }
+
+                    popG.setFont(metaFont);
+                    popG.setColor(mutedFg);
+                    int metaBaselineY = rowY + ((rowH - metaFm.getHeight()) / 2) + metaFm.getAscent();
+                    popG.drawString(rightText, popupX + popupW - padX - rightW, metaBaselineY);
+                }
+
+                // 3. 底部快捷键提示栏
+                int footerTopY = popupY + padY + count * rowH + 2;
+                popG.setColor(isDarkTheme ? new Color(255, 255, 255, 22) : new Color(0, 0, 0, 18));
+                popG.drawLine(popupX + 8, footerTopY, popupX + popupW - 8, footerTopY);
+
+                String hintText = I18nUtils.getString(I18nKeys.TERMINAL_AUTOCOMPLETE_FOOTER_HINT);
+                popG.setFont(hintFont);
+                popG.setColor(mutedFg);
+                int hintBaselineY = footerTopY + ((footerH - hintFm.getHeight()) / 2) + hintFm.getAscent();
+                popG.drawString(hintText, popupX + padX + 2, hintBaselineY);
+            } finally {
+                popG.dispose();
+            }
+        }
+
+        private String ellipsizeCommand(String cmd, FontMetrics fm, int maxWidth) {
+            if (cmd == null || fm.stringWidth(cmd) <= maxWidth) {
+                return cmd != null ? cmd : "";
+            }
+            String ellipsis = "...";
+            int ellipsisW = fm.stringWidth(ellipsis);
+            int len = cmd.length();
+            while (len > 1 && fm.stringWidth(cmd.substring(0, len)) + ellipsisW > maxWidth) {
+                len--;
+            }
+            return cmd.substring(0, Math.max(1, len)) + ellipsis;
         }
 
         /**
@@ -572,6 +896,9 @@ public class SwingTerminalPanel extends JPanel {
 
         private Graphics2D wrapTerminalGraphics(Graphics2D g2, boolean transparent) {
             return new Graphics2DProxy(g2) {
+                private char[] cachedHighlightBuf;
+                private Color[] cachedHighlightColors;
+
                 @Override
                 public void fillRect(int x, int y, int width, int height) {
                     if (transparent) {
@@ -582,6 +909,32 @@ public class SwingTerminalPanel extends JPanel {
                         }
                     }
                     super.fillRect(x, y, width, height);
+                }
+
+                @Override
+                public void drawChars(char[] data, int offset, int length, int x, int y) {
+                    if (keywordHighlightEnabled && !currentRunHasCustomStyle
+                            && data != null && length > 0 && offset >= 0
+                            && TerminalKeywordHighlighter.isDefaultTerminalForeground(getColor(), isDarkTheme)) {
+                        if (data != cachedHighlightBuf) {
+                            cachedHighlightBuf = data;
+                            cachedHighlightColors = TerminalKeywordHighlighter.highlightLine(data, isDarkTheme);
+                        }
+                        if (cachedHighlightColors != null && offset < cachedHighlightColors.length) {
+                            Color hlColor = cachedHighlightColors[offset];
+                            if (hlColor != null) {
+                                Color prevColor = getColor();
+                                super.setColor(hlColor);
+                                try {
+                                    super.drawChars(data, offset, length, x, y);
+                                } finally {
+                                    super.setColor(prevColor);
+                                }
+                                return;
+                            }
+                        }
+                    }
+                    super.drawChars(data, offset, length, x, y);
                 }
 
                 @Override
@@ -702,6 +1055,10 @@ public class SwingTerminalPanel extends JPanel {
 
         @Override
         protected Font getFontToDisplay(char[] text, int start, int end, TextStyle style) {
+            currentRunHasCustomStyle = style != null && (style.hasOption(TextStyle.Option.INVERSE)
+                    || (terminalSettingsProvider != null && !style.equals(terminalSettingsProvider.getDefaultStyle())
+                    && style.getBackground() != null
+                    && !style.getBackground().equals(terminalSettingsProvider.getDefaultStyle().getBackground())));
             Font baseFont = super.getFontToDisplay(text, start, end, style);
             if (text != null && start >= 0 && end > start && start < text.length) {
                 int limit = Math.min(text.length, end);
@@ -870,6 +1227,229 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
+     * 从全局配置同步终端内联自动补全与输出关键字语法高亮开关
+     */
+    public void reloadAssistConfig() {
+        AppConfig appCfg = AppConfigManager.loadConfig();
+        this.inlineAutocompleteEnabled = appCfg.isTerminalInlineAutocomplete();
+        this.keywordHighlightEnabled = appCfg.isTerminalKeywordHighlight();
+        if (!this.inlineAutocompleteEnabled) {
+            dismissInlineAutocomplete();
+        }
+    }
+
+    public boolean isInlineAutocompleteEnabled() {
+        return inlineAutocompleteEnabled;
+    }
+
+    public void setInlineAutocompleteEnabled(boolean enabled) {
+        this.inlineAutocompleteEnabled = enabled;
+        if (!enabled) {
+            dismissInlineAutocomplete();
+        }
+        repaint();
+    }
+
+    public boolean isKeywordHighlightEnabled() {
+        return keywordHighlightEnabled;
+    }
+
+    public void setKeywordHighlightEnabled(boolean enabled) {
+        this.keywordHighlightEnabled = enabled;
+        repaint();
+    }
+
+    /**
+     * 判断当前光标跟随式内联自动补全浮窗是否处于可见状态
+     */
+    public boolean isInlineAutocompleteVisible() {
+        if (!inlineAutocompleteEnabled || !isConnected() || reconnecting) {
+            return false;
+        }
+        if (jediTermWidget != null && jediTermWidget.getTerminalTextBuffer() != null
+                && jediTermWidget.getTerminalTextBuffer().isUsingAlternateBuffer()) {
+            // 处于 vim / htop / less / tmux 等全屏备用缓冲区时自动静默，绝不弹出命令补全浮窗
+            return false;
+        }
+        return inlineCandidates != null && !inlineCandidates.isEmpty();
+    }
+
+    public List<CompletionCandidate> getInlineCandidates() {
+        return inlineCandidates != null ? Collections.unmodifiableList(inlineCandidates) : List.of();
+    }
+
+    public int getSelectedCandidateIndex() {
+        return selectedCandidateIndex;
+    }
+
+    public String getTrackedCurrentInput() {
+        return inputLineTracker.getCurrentInput();
+    }
+
+    /**
+     * 隐藏内联自动补全浮窗
+     */
+    public void dismissInlineAutocomplete() {
+        boolean hadPopup = inlineCandidates != null && !inlineCandidates.isEmpty();
+        this.inlineCandidates = Collections.emptyList();
+        this.selectedCandidateIndex = 0;
+        this.inlineSelectionTouched = false;
+        this.inlinePopupBounds = null;
+        this.inlineCandidateRowBounds.clear();
+        if (hadPopup) {
+            SwingUtilities.invokeLater(this::repaint);
+        }
+    }
+
+    /**
+     * 上下移动内联自动补全选中项
+     */
+    public void moveInlineSelection(int delta) {
+        if (inlineCandidates == null || inlineCandidates.isEmpty()) {
+            return;
+        }
+        int count = Math.min(MAX_INLINE_CANDIDATES, inlineCandidates.size());
+        selectedCandidateIndex = (selectedCandidateIndex + delta + count) % count;
+        inlineSelectionTouched = true;
+        repaint();
+    }
+
+    /**
+     * 采纳当前高亮的补全候选项并写入 TTY
+     */
+    public boolean acceptSelectedInlineCompletion() {
+        return acceptInlineCompletion(selectedCandidateIndex);
+    }
+
+    /**
+     * 采纳指定索引的补全候选项并写入 TTY
+     */
+    public boolean acceptInlineCompletion(int index) {
+        List<CompletionCandidate> candidates = inlineCandidates;
+        if (candidates == null || index < 0 || index >= candidates.size()) {
+            return false;
+        }
+        CompletionCandidate chosen = candidates.get(index);
+        String currentInput = inputLineTracker.getCurrentInput();
+        String payload = TerminalInlineCompletionProvider.computeCompletionWriteString(currentInput, chosen);
+
+        dismissInlineAutocomplete();
+        inputLineTracker.reset();
+        inputLineTracker.feed(chosen.getCommand());
+
+        if (!payload.isEmpty()) {
+            byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
+            TerminalStarter starter = jediTermWidget != null ? jediTermWidget.getTerminalStarter() : null;
+            if (starter != null) {
+                starter.sendString(payload, false);
+                dispatchBroadcastBytes(payloadBytes);
+            } else if (ttyConnector != null) {
+                try {
+                    ttyConnector.write(payload);
+                    dispatchBroadcastBytes(payloadBytes);
+                } catch (IOException e) {
+                    log.debug("Failed to write inline completion to TTY: {}", e.getMessage());
+                }
+            }
+        }
+        requestFocusInTerminal();
+        return true;
+    }
+
+    /**
+     * 供单元测试模拟用户在终端中输入字符序列以验证内联补全浮窗状态
+     */
+    public void simulateUserInputForAutocomplete(String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        onUserTerminalInput(text, null);
+    }
+
+    private void onUserTerminalInput(String text, byte[] rawBytes) {
+        if (rawBytes != null && rawBytes.length > 0) {
+            dispatchBroadcastBytes(rawBytes);
+        }
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        Runnable uiUpdate = () -> {
+            if (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0) {
+                String pendingCmd = inputLineTracker.getCurrentInput();
+                recordExecutedCommandIfEligible(pendingCmd);
+            }
+            inputLineTracker.feed(text);
+            refreshInlineAutocompleteCandidates();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            uiUpdate.run();
+        } else {
+            SwingUtilities.invokeLater(uiUpdate);
+        }
+    }
+
+    private void refreshInlineAutocompleteCandidates() {
+        if (!inlineAutocompleteEnabled || !isConnected() || reconnecting
+                || (jediTermWidget != null && jediTermWidget.getTerminalTextBuffer() != null
+                && jediTermWidget.getTerminalTextBuffer().isUsingAlternateBuffer())) {
+            dismissInlineAutocomplete();
+            return;
+        }
+        String currentInput = inputLineTracker.getCurrentInput();
+        if (currentInput == null || currentInput.isBlank()) {
+            dismissInlineAutocomplete();
+            return;
+        }
+        List<CompletionCandidate> suggestions =
+                TerminalInlineCompletionProvider.suggest(currentInput, MAX_INLINE_CANDIDATES);
+        if (suggestions.isEmpty()) {
+            dismissInlineAutocomplete();
+            return;
+        }
+        this.inlineCandidates = suggestions;
+        this.selectedCandidateIndex = 0;
+        this.inlineSelectionTouched = false;
+        repaint();
+    }
+
+    private void recordExecutedCommandIfEligible(String rawCmd) {
+        if (rawCmd == null) {
+            return;
+        }
+        String cmd = rawCmd.trim();
+        if (cmd.length() < 3 || cmd.length() > 200) {
+            return;
+        }
+        String lower = cmd.toLowerCase(Locale.ROOT);
+        if (lower.contains("password") || lower.contains("passwd")
+                || lower.contains("secret") || lower.contains("token")) {
+            return;
+        }
+        AppExecutors.io().execute(() -> {
+            try {
+                HistoryRepository repo = AppContext.getService(HistoryRepository.class);
+                if (repo != null) {
+                    repo.addHistory(cmd);
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private void dispatchBroadcastBytes(byte[] bytes) {
+        Consumer<byte[]> listener = rawInputBroadcastListener;
+        if (listener != null && bytes != null && bytes.length > 0
+                && !Boolean.TRUE.equals(BROADCAST_DISPATCHING.get())) {
+            BROADCAST_DISPATCHING.set(true);
+            try {
+                listener.accept(bytes);
+            } finally {
+                BROADCAST_DISPATCHING.set(false);
+            }
+        }
+    }
+
+    /**
      * 包装底层 TtyConnector，在 EDT 键盘/IME/粘贴写入时无感分流至多终端键盘广播监听器
      */
     private TtyConnector wrapTtyConnector(TtyConnector delegate) {
@@ -954,6 +1534,8 @@ public class SwingTerminalPanel extends JPanel {
      * 关闭终端并释放资源（按正确依赖倒序释放：JediTerm模拟器 -> TTY管道与通道 -> 底层连接/SSH服务）。
      */
     public void close() {
+        inputLineTracker.reset();
+        dismissInlineAutocomplete();
         // 1. 先优雅停止 JediTerm 运行会话，停止终端调度器，防止后续从流中继续读取或渲染
         if (jediTermWidget != null) {
             try {
@@ -1153,6 +1735,8 @@ public class SwingTerminalPanel extends JPanel {
         this.sshService = newSshService;
         this.ttyConnector = newConnector;
         this.reconnecting = false;
+        this.inputLineTracker.reset();
+        dismissInlineAutocomplete();
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
                 TerminalPanel tp = jediTermWidget.getTerminalPanel();
