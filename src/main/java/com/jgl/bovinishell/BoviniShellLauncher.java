@@ -22,6 +22,7 @@ import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.ui.render.GpuRenderPipeline;
 import com.jgl.bovinishell.updater.AutoUpdateService;
 import com.jgl.bovinishell.updater.ReleaseInfo;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -62,6 +63,9 @@ public class BoviniShellLauncher {
      * @param args 启动命令行参数
      */
     public static void main(String[] args) {
+        // 最先引导跨平台 GPU 硬件加速渲染管线（必须早于任何 AWT/Swing 工具包初始化）
+        GpuRenderPipeline.bootstrapHardwarePipeline();
+
         // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
 

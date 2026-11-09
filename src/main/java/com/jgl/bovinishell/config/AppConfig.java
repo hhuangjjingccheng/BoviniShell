@@ -297,6 +297,30 @@ public class AppConfig {
         getTerminal().setKeywordHighlight(keywordHighlight);
     }
 
+    public boolean isTerminalMmapScrollbackEnabled() {
+        return getTerminal().isMmapScrollbackEnabled();
+    }
+
+    public void setTerminalMmapScrollbackEnabled(boolean enabled) {
+        getTerminal().setMmapScrollbackEnabled(enabled);
+    }
+
+    public int getTerminalMmapScrollbackMaxMb() {
+        return getTerminal().getMmapScrollbackMaxMb();
+    }
+
+    public void setTerminalMmapScrollbackMaxMb(int maxMb) {
+        getTerminal().setMmapScrollbackMaxMb(maxMb);
+    }
+
+    public boolean isTerminalAiErrorInterceptEnabled() {
+        return getTerminal().isAiErrorInterceptEnabled();
+    }
+
+    public void setTerminalAiErrorInterceptEnabled(boolean enabled) {
+        getTerminal().setAiErrorInterceptEnabled(enabled);
+    }
+
     public int getDefaultPort() {
         return getTerminal().getDefaultPort();
     }

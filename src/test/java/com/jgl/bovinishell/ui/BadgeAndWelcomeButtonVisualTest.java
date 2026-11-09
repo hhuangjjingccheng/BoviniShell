@@ -114,8 +114,11 @@ class BadgeAndWelcomeButtonVisualTest {
         Color sampledNewSession = new Color(welcomeImg.getRGB(50, 30), true);
         assertTrue(sampledNewSession.getBlue() > 50, "新建会话按钮应半透明透出底层壁纸蓝色分量，实际为: " + sampledNewSession);
 
-        // 保存离屏渲染快照至 artifact
-        File snapshotFile = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/0b89cdb2-a650-4f7c-a91e-56a59bc296d1/light_card_button_snapshot.png");
+        // 保存离屏渲染快照至临时目录
+        File snapshotFile = tempDir.resolve("light_card_button_snapshot.png").toFile();
+        if (snapshotFile.getParentFile() != null) {
+            snapshotFile.getParentFile().mkdirs();
+        }
         BufferedImage combined = new BufferedImage(320, 180, BufferedImage.TYPE_INT_ARGB);
         Graphics2D gComb = combined.createGraphics();
         gComb.setColor(new Color(20, 22, 28));

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=BoviniShell
+GenericName=SSH & Terminal Client
+Comment=Modern High-Performance SSH/SFTP & Terminal Client
+Icon=bovinishell
+Exec=/opt/bovinishell/bin/BoviniShell %U
+Terminal=false
+Categories=System;TerminalEmulator;Network;FileTransfer;RemoteAccess;
+Keywords=ssh;sftp;terminal;shell;console;pty;k8s;docker;
+StartupWMClass=BoviniShell
+MimeType=x-scheme-handler/ssh;x-scheme-handler/sftp;
+X-GNOME-UsesNotifications=true

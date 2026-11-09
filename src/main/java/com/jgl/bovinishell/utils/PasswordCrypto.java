@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.utils;
 
+import com.jgl.bovinishell.crypto.NationalSmCrypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,6 +12,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 
 /**
@@ -26,6 +28,7 @@ public final class PasswordCrypto {
     private static final Logger log = LoggerFactory.getLogger(PasswordCrypto.class);
 
     public static final String PREFIX = "ENC(";
+    public static final String PREFIX_SM4 = "ENC_SM4(";
     public static final String SUFFIX = ")";
 
     private static final String ALGORITHM = "AES";
@@ -35,6 +38,7 @@ public final class PasswordCrypto {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final SecretKey SECRET_KEY;
+    private static final byte[] SM4_SECRET_KEY;
 
     static {
         try {
@@ -43,6 +47,9 @@ public final class PasswordCrypto {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] keyBytes = digest.digest(seed.getBytes(StandardCharsets.UTF_8));
             SECRET_KEY = new SecretKeySpec(keyBytes, ALGORITHM);
+
+            byte[] sm3Hash = NationalSmCrypto.sm3("BoviniShell:SecuredCredentialSecret:SM4:2026".getBytes(StandardCharsets.UTF_8));
+            SM4_SECRET_KEY = Arrays.copyOf(sm3Hash, 16);
         } catch (Exception e) {
             throw new ExceptionInInitializerError("Failed to initialize PasswordCrypto key: " + e.getMessage());
         }
@@ -59,11 +66,12 @@ public final class PasswordCrypto {
             return false;
         }
         String trimmed = text.trim();
-        return trimmed.startsWith(PREFIX) && trimmed.endsWith(SUFFIX) && trimmed.length() > PREFIX.length() + SUFFIX.length();
+        return (trimmed.startsWith(PREFIX) && trimmed.endsWith(SUFFIX) && trimmed.length() > PREFIX.length() + SUFFIX.length())
+                || (trimmed.startsWith(PREFIX_SM4) && trimmed.endsWith(SUFFIX) && trimmed.length() > PREFIX_SM4.length() + SUFFIX.length());
     }
 
     /**
-     * 加密明文字符串。
+     * 加密明文字符串（国际标准 AES-256-GCM）。
      * 若为 null 或空字符串则原样返回；若已经是密文格式则直接返回（防重复加密）。
      */
     public static String encrypt(String plainText) {
@@ -97,8 +105,43 @@ public final class PasswordCrypto {
     }
 
     /**
+     * 加密明文字符串（国家商用密码标准 SM4-128-GCM）。
+     * 若为 null 或空字符串则原样返回；若已经是密文格式则直接返回。
+     *
+     * @param plainText 明文字符串
+     * @return ENC_SM4(...) 格式密文字符串
+     */
+    public static String encryptSm4(String plainText) {
+        if (plainText == null || plainText.isEmpty()) {
+            return plainText;
+        }
+        if (isEncrypted(plainText)) {
+            return plainText;
+        }
+
+        try {
+            byte[] iv = new byte[GCM_IV_LENGTH];
+            SECURE_RANDOM.nextBytes(iv);
+
+            byte[] cipherBytes = NationalSmCrypto.sm4GcmEncrypt(
+                    SM4_SECRET_KEY, iv, null, plainText.getBytes(StandardCharsets.UTF_8));
+
+            ByteBuffer buffer = ByteBuffer.allocate(iv.length + cipherBytes.length);
+            buffer.put(iv);
+            buffer.put(cipherBytes);
+
+            String base64 = Base64.getEncoder().encodeToString(buffer.array());
+            return PREFIX_SM4 + base64 + SUFFIX;
+        } catch (Exception e) {
+            log.error("SM4 password encryption failed: {}", e.getMessage());
+            throw new IllegalStateException("Failed to encrypt password with SM4: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * 解密密文字符串。
-     * 若为空或空字符串则原样返回；若非 ENC(...) 格式则拒绝并抛出异常。
+     * 支持自适应解密国际标准 ENC(...) 与国密标准 ENC_SM4(...) 密文。
+     * 若为空或空字符串则原样返回；若非合法密文格式则抛出异常。
      */
     public static String decrypt(String cipherText) {
         if (cipherText == null || cipherText.isEmpty()) {
@@ -110,7 +153,9 @@ public final class PasswordCrypto {
         }
 
         try {
-            String payload = trimmed.substring(PREFIX.length(), trimmed.length() - SUFFIX.length()).trim();
+            boolean isSm4 = trimmed.startsWith(PREFIX_SM4);
+            String prefix = isSm4 ? PREFIX_SM4 : PREFIX;
+            String payload = trimmed.substring(prefix.length(), trimmed.length() - SUFFIX.length()).trim();
             byte[] decoded = Base64.getDecoder().decode(payload);
 
             if (decoded.length <= GCM_IV_LENGTH) {
@@ -124,11 +169,15 @@ public final class PasswordCrypto {
             byte[] encryptedBytes = new byte[buffer.remaining()];
             buffer.get(encryptedBytes);
 
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
-            cipher.init(Cipher.DECRYPT_MODE, SECRET_KEY, spec);
-
-            byte[] plainBytes = cipher.doFinal(encryptedBytes);
+            byte[] plainBytes;
+            if (isSm4) {
+                plainBytes = NationalSmCrypto.sm4GcmDecrypt(SM4_SECRET_KEY, iv, null, encryptedBytes);
+            } else {
+                Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+                GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+                cipher.init(Cipher.DECRYPT_MODE, SECRET_KEY, spec);
+                plainBytes = cipher.doFinal(encryptedBytes);
+            }
             return new String(plainBytes, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             throw e;

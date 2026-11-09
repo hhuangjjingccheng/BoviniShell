@@ -52,6 +52,7 @@ public class MainWindow extends JFrame {
     private NotificationPanel notificationPanel;
     private KeyManagerPanel keyManagerPanel;
     private McpMonitorPanel mcpMonitorPanel;
+    private PlaybookPanel playbookPanel;
     private SftpPanelWrapper sftpPanelWrapper;
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
@@ -186,6 +187,7 @@ public class MainWindow extends JFrame {
         notificationPanel = new NotificationPanel();
         keyManagerPanel = new KeyManagerPanel();
         mcpMonitorPanel = new McpMonitorPanel();
+        playbookPanel = new PlaybookPanel(this, null, null);
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
@@ -250,6 +252,7 @@ public class MainWindow extends JFrame {
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("KeyManager", "right", keyManagerPanel);
         toolWindowManager.registerToolWindow("McpMonitor", "right", mcpMonitorPanel);
+        toolWindowManager.registerToolWindow("Playbook", "right", playbookPanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
 
         // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示
@@ -277,6 +280,10 @@ public class MainWindow extends JFrame {
 
     public TerminalAreaController getTerminalAreaController() {
         return terminalAreaController;
+    }
+
+    public SwingTerminalPanel getActiveTerminalPanel() {
+        return terminalAreaController != null ? terminalAreaController.getActiveTerminalPanel() : null;
     }
 
     public TopBarPanel getTopBarPanel() {

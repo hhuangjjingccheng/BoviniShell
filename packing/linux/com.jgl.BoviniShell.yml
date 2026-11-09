@@ -1,0 +1,48 @@
+app-id: com.jgl.BoviniShell
+runtime: org.freedesktop.Platform
+runtime-version: '23.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk21
+command: bovinishell
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --device=all
+  - --filesystem=host
+  - --filesystem=xdg-config
+  - --filesystem=~/.ssh:ro
+  - --env=PATH=/app/jre/bin:/app/bin:/usr/bin:/bin
+
+modules:
+  - name: openjdk21
+    buildsystem: simple
+    build-commands:
+      - /usr/lib/sdk/openjdk21/install.sh
+
+  - name: bovinishell
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 -d /app/share/bovinishell
+      - install -Dm644 target/BoviniShell-*-fat.jar /app/share/bovinishell/BoviniShell-fat.jar
+      - install -Dm755 packing/linux/com.jgl.BoviniShell.desktop /app/share/applications/com.jgl.BoviniShell.desktop
+      - install -Dm644 packing/linux/com.jgl.BoviniShell.metainfo.xml /app/share/metainfo/com.jgl.BoviniShell.metainfo.xml
+      - install -Dm644 src/main/resources/icon/app/bovinishell.png /app/share/icons/hicolor/256x256/apps/bovinishell.png
+      - |
+        cat << 'EOF' > /app/bin/bovinishell
+        #!/bin/sh
+        exec /app/jre/bin/java \
+          -Dfile.encoding=UTF-8 \
+          -Dsun.java2d.opengl=true \
+          -jar /app/share/bovinishell/BoviniShell-fat.jar "$@"
+        EOF
+      - chmod +x /app/bin/bovinishell
+    sources:
+      - type: file
+        path: packing/linux/com.jgl.BoviniShell.desktop
+      - type: file
+        path: packing/linux/com.jgl.BoviniShell.metainfo.xml

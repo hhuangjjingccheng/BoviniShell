@@ -247,6 +247,58 @@ public class AppConstants {
      */
     public static final int CLOUD_SYNC_MAX_UNCOMPRESSED_BYTES = 67_108_864;
     /**
+     * 会话全景录像 (.cast) 默认存放目录 (APP_DATA_DIR/recordings)
+     */
+    public static final String RECORDINGS_DIR = APP_DATA_DIR + File.separator + "recordings";
+    /**
+     * 终端堆外内存映射回滚缓冲缓存目录 (APP_DATA_DIR/scrollback-cache)
+     */
+    public static final String SCROLLBACK_CACHE_DIR = APP_DATA_DIR + File.separator + "scrollback-cache";
+    /**
+     * 自动化运维剧本持久化文件名
+     */
+    public static final String PLAYBOOKS_FILENAME = "playbooks.json";
+    /**
+     * 终端 MMAP 回滚缓冲区默认容量上限（MB）
+     */
+    public static final int DEFAULT_MMAP_SCROLLBACK_MB = 16;
+    /**
+     * 终端 MMAP 回滚缓冲区最小容量上限（MB）
+     */
+    public static final int MIN_MMAP_SCROLLBACK_MB = 4;
+    /**
+     * 终端 MMAP 回滚缓冲区最大容量上限（MB）
+     */
+    public static final int MAX_MMAP_SCROLLBACK_MB = 128;
+    /**
+     * 加密套件标识：国际标准 AES-256-GCM + PBKDF2-HMAC-SHA256
+     */
+    public static final String CIPHER_SUITE_AES_256_GCM = "AES_256_GCM";
+    /**
+     * 加密套件标识：国家商用密码标准 SM4-128-GCM + PBKDF2-HMAC-SM3
+     */
+    public static final String CIPHER_SUITE_GM_SM4_GCM = "GM_SM4_GCM";
+    /**
+     * PKCS#11 硬件安全密钥 URI 协议前缀
+     */
+    public static final String PKCS11_URI_PREFIX = "pkcs11://";
+    /**
+     * 终端实时错误流主动诊断防抖冷却毫秒数
+     */
+    public static final long DEFAULT_AI_DIAGNOSTIC_COOLDOWN_MS = 8_000L;
+    /**
+     * 运维剧本多主机虚拟线程并发度上限默认值
+     */
+    public static final int DEFAULT_PLAYBOOK_MAX_CONCURRENCY = 8;
+    /**
+     * 运维剧本单步默认超时时间（秒）
+     */
+    public static final int DEFAULT_PLAYBOOK_STEP_TIMEOUT_SECONDS = 30;
+    /**
+     * 容器直连默认交互式 Shell 路径
+     */
+    public static final String DEFAULT_CONTAINER_SHELL = "/bin/sh";
+    /**
      * 第三方开源许可证声明完整文本 (从 resources/THIRD_PARTY_LICENSES.txt 加载)
      */
     public static final String THIRD_PARTY_LICENSES = loadThirdPartyLicenses();

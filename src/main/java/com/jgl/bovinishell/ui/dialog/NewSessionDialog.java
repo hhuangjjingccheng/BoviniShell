@@ -136,7 +136,9 @@ public class NewSessionDialog extends JDialog {
         gbc_protocolBox.gridy = 0;
         protocolSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_SSH),
-                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_LOCAL)
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_LOCAL),
+                "Docker 容器直连",
+                "Kubernetes Pod 直连"
         });
         protocolSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         protocolSelectBtn.applyInputFieldStyle();
@@ -476,7 +478,16 @@ public class NewSessionDialog extends JDialog {
             if (existingConfig.getFolderName() != null) {
                 folderSelectBtn.setSelectedItem(existingConfig.getFolderName());
             }
-            if (existingConfig.isLocal()) {
+            if (existingConfig.isDocker()) {
+                protocolSelectBtn.setSelectedIndex(2);
+                hostField.setText(existingConfig.getContainerId());
+                usernameField.setText(existingConfig.getUsername());
+            } else if (existingConfig.isK8s()) {
+                protocolSelectBtn.setSelectedIndex(3);
+                hostField.setText(existingConfig.getK8sPodName());
+                portField.setText(existingConfig.getK8sNamespace());
+                usernameField.setText(existingConfig.getContainerId());
+            } else if (existingConfig.isLocal()) {
                 protocolSelectBtn.setSelectedIndex(1);
                 workingDirField.setText(existingConfig.getWorkingDirectory() != null && !existingConfig.getWorkingDirectory().isBlank()
                         ? existingConfig.getWorkingDirectory() : System.getProperty("user.home"));
@@ -520,28 +531,70 @@ public class NewSessionDialog extends JDialog {
     }
 
     private void updateProtocolVisibility() {
-        boolean isLocal = protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 1;
+        int idx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
+        boolean isSsh = idx == 0;
+        boolean isLocal = idx == 1;
+        boolean isDocker = idx == 2;
+        boolean isK8s = idx == 3;
+
         if (lblWorkingDir != null) lblWorkingDir.setVisible(isLocal);
         if (workingDirPanel != null) workingDirPanel.setVisible(isLocal);
 
-        if (lblHost != null) lblHost.setVisible(!isLocal);
+        if (lblHost != null) {
+            lblHost.setVisible(!isLocal);
+            if (isDocker) {
+                lblHost.setText("容器名称/ID:");
+            } else if (isK8s) {
+                lblHost.setText("Pod 名称:");
+            } else {
+                lblHost.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_HOST));
+            }
+        }
         if (hostField != null) hostField.setVisible(!isLocal);
-        if (lblPort != null) lblPort.setVisible(!isLocal);
-        if (portField != null) portField.setVisible(!isLocal);
-        if (lblUser != null) lblUser.setVisible(!isLocal);
-        if (usernameField != null) usernameField.setVisible(!isLocal);
-        if (lblAuth != null) lblAuth.setVisible(!isLocal);
-        if (authTypeSelectBtn != null) authTypeSelectBtn.setVisible(!isLocal);
-        if (lblCred != null) lblCred.setVisible(!isLocal);
-        if (authCardPanel != null) authCardPanel.setVisible(!isLocal);
-        if (lblJumpHost != null) lblJumpHost.setVisible(!isLocal);
-        if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(!isLocal);
-        if (lblPortForward != null) lblPortForward.setVisible(!isLocal);
-        if (portForwardBtn != null) portForwardBtn.setVisible(!isLocal);
-        if (testBtn != null) testBtn.setVisible(!isLocal);
 
-        if (isLocal && nameField != null && nameField.getText().trim().isEmpty()) {
-            nameField.setText("Local Terminal");
+        if (lblPort != null) {
+            lblPort.setVisible(isSsh || isK8s);
+            if (isK8s) {
+                lblPort.setText("命名空间:");
+            } else {
+                lblPort.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PORT));
+            }
+        }
+        if (portField != null) {
+            portField.setVisible(isSsh || isK8s);
+            if (isK8s && (portField.getText().isBlank() || "22".equals(portField.getText().trim()))) {
+                portField.setText("default");
+            } else if (isSsh && "default".equals(portField.getText().trim())) {
+                portField.setText("22");
+            }
+        }
+
+        if (lblUser != null) {
+            lblUser.setVisible(!isLocal);
+            if (isDocker) {
+                lblUser.setText("执行用户 (可选):");
+            } else if (isK8s) {
+                lblUser.setText("容器名 (可选):");
+            } else {
+                lblUser.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_USERNAME));
+            }
+        }
+        if (usernameField != null) usernameField.setVisible(!isLocal);
+
+        if (lblAuth != null) lblAuth.setVisible(isSsh);
+        if (authTypeSelectBtn != null) authTypeSelectBtn.setVisible(isSsh);
+        if (lblCred != null) lblCred.setVisible(isSsh);
+        if (authCardPanel != null) authCardPanel.setVisible(isSsh);
+        if (lblJumpHost != null) lblJumpHost.setVisible(isSsh);
+        if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(isSsh);
+        if (lblPortForward != null) lblPortForward.setVisible(isSsh);
+        if (portForwardBtn != null) portForwardBtn.setVisible(isSsh);
+        if (testBtn != null) testBtn.setVisible(isSsh);
+
+        if (nameField != null && nameField.getText().trim().isEmpty()) {
+            if (isLocal) nameField.setText("Local Terminal");
+            else if (isDocker) nameField.setText("Docker Container");
+            else if (isK8s) nameField.setText("Kubernetes Pod");
         }
         getContentPane().revalidate();
         getContentPane().repaint();
@@ -675,12 +728,16 @@ public class NewSessionDialog extends JDialog {
     }
 
     private boolean saveSession(SessionConfig existingConfig) {
-        boolean isLocal = protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 1;
+        int idx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
+        boolean isSsh = idx == 0;
+        boolean isLocal = idx == 1;
+        boolean isDocker = idx == 2;
+        boolean isK8s = idx == 3;
         String name = nameField.getText().trim();
         String folder = folderSelectBtn.getSelectedItem();
 
         SessionConfig config = existingConfig != null ? existingConfig : new SessionConfig();
-        config.setName(name.isEmpty() ? (isLocal ? "Local Terminal" : "Unnamed Session") : name);
+        config.setName(name.isEmpty() ? (isLocal ? "Local Terminal" : (isDocker ? "Docker Container" : (isK8s ? "Kubernetes Pod" : "Unnamed Session"))) : name);
         config.setFolderName(folder);
 
         if (isLocal) {
@@ -690,6 +747,38 @@ public class NewSessionDialog extends JDialog {
             config.setHost(null);
             config.setPort(0);
             config.setUsername(null);
+            config.setPassword(null);
+            config.setPrivateKeyPath(null);
+            config.setJumpSessionId(null);
+            config.setPortForwardRules(null);
+        } else if (isDocker) {
+            String container = hostField.getText().trim();
+            if (container.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "请输入目标 Docker 容器名称或 ID", I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            config.setProtocol(SessionConfig.PROTOCOL_DOCKER);
+            config.setContainerId(container);
+            config.setHost(container);
+            config.setPort(0);
+            config.setUsername(usernameField.getText().trim());
+            config.setPassword(null);
+            config.setPrivateKeyPath(null);
+            config.setJumpSessionId(null);
+            config.setPortForwardRules(null);
+        } else if (isK8s) {
+            String pod = hostField.getText().trim();
+            if (pod.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "请输入目标 Kubernetes Pod 名称", I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            config.setProtocol(SessionConfig.PROTOCOL_K8S);
+            config.setK8sPodName(pod);
+            String ns = portField.getText().trim();
+            config.setK8sNamespace(ns.isEmpty() ? "default" : ns);
+            config.setContainerId(usernameField.getText().trim());
+            config.setHost(pod);
+            config.setPort(0);
             config.setPassword(null);
             config.setPrivateKeyPath(null);
             config.setJumpSessionId(null);

@@ -109,6 +109,7 @@ public class CloudSyncSettingsPanel extends JPanel {
     // 端到端加密区控件
     private JPasswordField masterPasswordField;
     private JTextField deviceNameField;
+    private DropdownSelectButton<String> cipherSuiteSelectBtn;
 
     // 同步范围与自动化复选框
     private JCheckBox syncSessionsCheckBox;
@@ -364,9 +365,16 @@ public class CloudSyncSettingsPanel extends JPanel {
 
         masterPasswordField = createPasswordField(280);
         deviceNameField = createTextField(240);
+        cipherSuiteSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_CIPHER_AES256),
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_CIPHER_SM4)
+        });
+        cipherSuiteSelectBtn.setPreferredSize(new Dimension(320, 30));
+        cipherSuiteSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
 
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_MASTER_PASSWORD), wrapPasswordWithEye(masterPasswordField));
         addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_DEVICE_NAME), deviceNameField);
+        addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_LABEL_CIPHER_SUITE), cipherSuiteSelectBtn);
         return p;
     }
 
@@ -473,6 +481,10 @@ public class CloudSyncSettingsPanel extends JPanel {
 
         masterPasswordField.setText(cfg.getMasterPasswordPlain());
         deviceNameField.setText(cfg.getDeviceName());
+        if (cipherSuiteSelectBtn != null) {
+            boolean isSm4 = AppConstants.CIPHER_SUITE_GM_SM4_GCM.equalsIgnoreCase(cfg.getCipherSuite());
+            cipherSuiteSelectBtn.setSelectedIndex(isSm4 ? 1 : 0);
+        }
 
         syncSessionsCheckBox.setSelected(cfg.isSyncSessions());
         syncProjectsCheckBox.setSelected(cfg.isSyncProjects());
@@ -522,6 +534,9 @@ public class CloudSyncSettingsPanel extends JPanel {
         syncHistoryCheckBox.setSelected(false);
         syncOnStartupCheckBox.setSelected(true);
         autoPushOnChangeCheckBox.setSelected(false);
+        if (cipherSuiteSelectBtn != null) {
+            cipherSuiteSelectBtn.setSelectedIndex(0);
+        }
     }
 
     /**
@@ -563,6 +578,11 @@ public class CloudSyncSettingsPanel extends JPanel {
         cfg.setLocalSyncFolderPath(localFolderField.getText().trim());
         cfg.setMasterPasswordPlain(new String(masterPasswordField.getPassword()));
         cfg.setDeviceName(deviceNameField.getText().trim());
+        if (cipherSuiteSelectBtn != null) {
+            cfg.setCipherSuite(cipherSuiteSelectBtn.getSelectedIndex() == 1
+                    ? AppConstants.CIPHER_SUITE_GM_SM4_GCM
+                    : AppConstants.CIPHER_SUITE_AES_256_GCM);
+        }
 
         cfg.setSyncSessions(syncSessionsCheckBox.isSelected());
         cfg.setSyncProjects(syncProjectsCheckBox.isSelected());
@@ -867,6 +887,10 @@ public class CloudSyncSettingsPanel extends JPanel {
 
     public JPasswordField getMasterPasswordField() {
         return masterPasswordField;
+    }
+
+    public DropdownSelectButton<String> getCipherSuiteSelectBtn() {
+        return cipherSuiteSelectBtn;
     }
 
     public JCheckBox getIncludeKeyFilesCheckBox() {

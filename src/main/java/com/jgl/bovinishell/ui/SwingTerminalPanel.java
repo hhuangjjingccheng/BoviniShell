@@ -24,6 +24,9 @@ import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
+import com.jgl.bovinishell.ai.AiDiagnosticService;
+import com.jgl.bovinishell.ai.TerminalErrorInterceptor;
+import com.jgl.bovinishell.ai.TerminalErrorMatch;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -32,8 +35,10 @@ import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.repository.HistoryRepository;
+import com.jgl.bovinishell.recording.SessionCastRecorder;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
+import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
@@ -46,6 +51,8 @@ import com.jgl.bovinishell.util.TerminalKeywordHighlighter;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.BoviniShellLauncher;
+import com.jgl.bovinishell.ui.dialog.AiDiagnosticDialog;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -72,6 +79,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.InputMethodEvent;
 import java.awt.event.KeyEvent;
@@ -84,6 +92,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.text.AttributedCharacterIterator;
 import java.text.AttributedString;
 import java.util.ArrayList;
@@ -91,6 +100,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -120,9 +131,13 @@ public class SwingTerminalPanel extends JPanel {
     private volatile boolean reconnecting = false;
     private Rectangle reconnectBannerBounds = null;
 
-    // 终端内联自动补全与输出关键字语法高亮状态
+    // 终端内联自动补全、输出关键字语法高亮与堆外 MMAP 环形回滚状态
     private volatile boolean inlineAutocompleteEnabled = true;
     private volatile boolean keywordHighlightEnabled = true;
+    private volatile boolean mmapScrollbackEnabled = true;
+    private volatile MmapScrollbackBuffer mmapScrollbackBuffer;
+    private volatile SessionCastRecorder castRecorder;
+    private ScheduledFuture<?> recordingRepaintTask;
     private final TerminalInputLineTracker inputLineTracker = new TerminalInputLineTracker();
     private List<CompletionCandidate> inlineCandidates = Collections.emptyList();
     private int selectedCandidateIndex = 0;
@@ -131,6 +146,14 @@ public class SwingTerminalPanel extends JPanel {
     private final List<Rectangle> inlineCandidateRowBounds = new ArrayList<>();
     private volatile int lastCursorCol = 1;
     private volatile int lastCursorRow = 1;
+
+    // 终端异常错误流主动感知与 AI 智能诊断拦截状态
+    private final TerminalErrorInterceptor errorInterceptor = new TerminalErrorInterceptor();
+    private volatile boolean aiErrorInterceptEnabled = true;
+    private volatile TerminalErrorMatch activeErrorMatch = null;
+    private Rectangle aiDiagnosticCapsuleBounds = null;
+    private Rectangle aiDiagnosticDismissBounds = null;
+    private ScheduledFuture<?> aiDiagnosticDismissTask = null;
 
     /**
      * 创建本地终端面板（用于本地 shell）
@@ -191,6 +214,9 @@ public class SwingTerminalPanel extends JPanel {
             jediTermWidget.getTerminalPanel().enableInputMethods(true);
         }
 
+        // 预加载智能辅助与堆外 MMAP 环形回滚缓冲区，确保首帧 MOTD 输出亦被完整归档
+        reloadAssistConfig();
+
         // 启动终端
         if (ttyConnector != null) {
             jediTermWidget.setTtyConnector(wrapTtyConnector(ttyConnector));
@@ -215,6 +241,12 @@ public class SwingTerminalPanel extends JPanel {
         // 加载终端背景壁纸、智能补全及语法高亮配置，并订阅全局配置变更事件实现热更新
         reloadAssistConfig();
         reloadWallpaperConfig();
+        errorInterceptor.setErrorListener(match -> {
+            if (!aiErrorInterceptEnabled) {
+                return;
+            }
+            SwingUtilities.invokeLater(() -> showAiDiagnosticCapsule(match));
+        });
         TerminalWallpaperRenderer.getInstance().addChangeListener(this::applyTheme);
         EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
             runtimeFontSizeOverride = null;
@@ -459,6 +491,15 @@ public class SwingTerminalPanel extends JPanel {
                 @Override
                 public void mousePressed(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e)) {
+                        if (aiDiagnosticCapsuleBounds != null && aiDiagnosticCapsuleBounds.contains(e.getPoint())) {
+                            e.consume();
+                            if (aiDiagnosticDismissBounds != null && aiDiagnosticDismissBounds.contains(e.getPoint())) {
+                                dismissAiDiagnosticCapsule();
+                            } else {
+                                openAiDiagnosticDialog();
+                            }
+                            return;
+                        }
                         if (!isConnected() && !reconnecting
                                 && reconnectBannerBounds != null && reconnectBannerBounds.contains(e.getPoint())) {
                             e.consume();
@@ -485,6 +526,10 @@ public class SwingTerminalPanel extends JPanel {
 
                 @Override
                 public void mouseMoved(MouseEvent e) {
+                    if (aiDiagnosticCapsuleBounds != null && aiDiagnosticCapsuleBounds.contains(e.getPoint())) {
+                        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                        return;
+                    }
                     if (!isConnected() && !reconnecting && reconnectBannerBounds != null
                             && reconnectBannerBounds.contains(e.getPoint())) {
                         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -641,6 +686,15 @@ public class SwingTerminalPanel extends JPanel {
                 Graphics2D g2 = (Graphics2D) g;
                 Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent);
                 super.paintComponent(proxyG2);
+                if (isRecording()) {
+                    paintRecordingBadge(g2);
+                }
+                if (activeErrorMatch != null) {
+                    paintAiDiagnosticCapsule(g2);
+                } else {
+                    aiDiagnosticCapsuleBounds = null;
+                    aiDiagnosticDismissBounds = null;
+                }
                 if (!isConnected() || reconnecting) {
                     inlinePopupBounds = null;
                     inlineCandidateRowBounds.clear();
@@ -891,6 +945,115 @@ public class SwingTerminalPanel extends JPanel {
                 bannerG.drawString(text, textX, textY);
             } finally {
                 bannerG.dispose();
+            }
+        }
+
+        /**
+         * 当终端处于全景录像状态时，在视口右上角绘制醒目的录像胶囊徽标与呼吸闪烁红点
+         */
+        private void paintRecordingBadge(Graphics2D g2) {
+            SessionCastRecorder rec = castRecorder;
+            if (rec == null || !rec.isRecording()) {
+                return;
+            }
+            int elapsed = (int) Math.round(rec.getElapsedSeconds());
+            int mm = elapsed / 60;
+            int ss = elapsed % 60;
+            String text = String.format(Locale.ROOT, "REC %02d:%02d", mm, ss);
+
+            Graphics2D badgeG = (Graphics2D) g2.create();
+            try {
+                badgeG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                badgeG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                Font font = FontUtils.getTerminalFont(Font.BOLD, 11f);
+                badgeG.setFont(font);
+                FontMetrics fm = badgeG.getFontMetrics();
+                int textW = fm.stringWidth(text);
+                int badgeW = textW + 26;
+                int badgeH = 22;
+                int badgeX = getWidth() - badgeW - 14;
+                int badgeY = 10;
+
+                badgeG.setColor(new Color(220, 38, 38, 220));
+                badgeG.fillRoundRect(badgeX, badgeY, badgeW, badgeH, 10, 10);
+                badgeG.setColor(new Color(255, 255, 255, 60));
+                badgeG.drawRoundRect(badgeX, badgeY, badgeW, badgeH, 10, 10);
+
+                // 呼吸闪烁红点
+                long now = System.currentTimeMillis();
+                boolean dotOn = (now / 500) % 2 == 0;
+                if (dotOn) {
+                    badgeG.setColor(Color.WHITE);
+                    badgeG.fillOval(badgeX + 8, badgeY + 7, 8, 8);
+                }
+
+                badgeG.setColor(Color.WHITE);
+                int textX = badgeX + 20;
+                int textY = badgeY + ((badgeH - fm.getHeight()) / 2) + fm.getAscent();
+                badgeG.drawString(text, textX, textY);
+            } finally {
+                badgeG.dispose();
+            }
+        }
+
+        private void paintAiDiagnosticCapsule(Graphics2D g2) {
+            TerminalErrorMatch match = activeErrorMatch;
+            if (match == null) {
+                aiDiagnosticCapsuleBounds = null;
+                aiDiagnosticDismissBounds = null;
+                return;
+            }
+            Graphics2D cg = (Graphics2D) g2.create();
+            try {
+                cg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                cg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                Font font = FontUtils.getUIFont(Font.BOLD, 12f);
+                cg.setFont(font);
+                FontMetrics fm = cg.getFontMetrics();
+
+                String displayText = "⚡ AI 诊断: " + match.getTitle();
+                int maxTextW = Math.max(160, Math.min(360, getWidth() - 80));
+                if (fm.stringWidth(displayText) > maxTextW) {
+                    while (displayText.length() > 6 && fm.stringWidth(displayText + "...") > maxTextW) {
+                        displayText = displayText.substring(0, displayText.length() - 1);
+                    }
+                    displayText = displayText + "...";
+                }
+
+                int textW = fm.stringWidth(displayText);
+                int capsuleW = textW + 50;
+                int capsuleH = 28;
+                int capsuleX = Math.max(12, getWidth() - capsuleW - 16);
+                int capsuleY = Math.max(12, getHeight() - capsuleH - 14);
+
+                // 胶囊主阴影与毛玻璃深靛蓝背景
+                cg.setColor(new Color(15, 23, 42, 80));
+                cg.fillRoundRect(capsuleX + 1, capsuleY + 2, capsuleW, capsuleH, 14, 14);
+
+                cg.setColor(new Color(79, 70, 229, 235));
+                cg.fillRoundRect(capsuleX, capsuleY, capsuleW, capsuleH, 14, 14);
+
+                cg.setColor(new Color(255, 255, 255, 70));
+                cg.drawRoundRect(capsuleX, capsuleY, capsuleW, capsuleH, 14, 14);
+
+                // 绘制文本
+                cg.setColor(Color.WHITE);
+                int textY = capsuleY + ((capsuleH - fm.getHeight()) / 2) + fm.getAscent();
+                cg.drawString(displayText, capsuleX + 14, textY);
+
+                // 绘制右侧快捷关闭图标 '×'
+                int closeX = capsuleX + capsuleW - 20;
+                cg.setColor(new Color(255, 255, 255, 180));
+                Font closeFont = FontUtils.getUIFont(Font.PLAIN, 13f);
+                cg.setFont(closeFont);
+                cg.drawString("×", closeX + 2, textY);
+
+                aiDiagnosticCapsuleBounds = new Rectangle(capsuleX, capsuleY, capsuleW, capsuleH);
+                aiDiagnosticDismissBounds = new Rectangle(closeX - 2, capsuleY, 20, capsuleH);
+            } finally {
+                cg.dispose();
             }
         }
 
@@ -1227,15 +1390,50 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
-     * 从全局配置同步终端内联自动补全与输出关键字语法高亮开关
+     * 从全局配置同步终端内联自动补全、输出关键字语法高亮与堆外 MMAP 回滚开关
      */
     public void reloadAssistConfig() {
         AppConfig appCfg = AppConfigManager.loadConfig();
         this.inlineAutocompleteEnabled = appCfg.isTerminalInlineAutocomplete();
         this.keywordHighlightEnabled = appCfg.isTerminalKeywordHighlight();
+        this.mmapScrollbackEnabled = appCfg.isTerminalMmapScrollbackEnabled();
+        this.aiErrorInterceptEnabled = appCfg.getTerminal() != null && appCfg.getTerminal().isAiErrorInterceptEnabled();
+        if (!this.aiErrorInterceptEnabled) {
+            dismissAiDiagnosticCapsule();
+        }
+        if (this.mmapScrollbackEnabled && this.mmapScrollbackBuffer == null) {
+            try {
+                String tag = (config != null && config.getName() != null && !config.getName().isBlank())
+                        ? config.getName()
+                        : "local";
+                this.mmapScrollbackBuffer = MmapScrollbackBuffer.createDefault(tag, appCfg.getTerminalMmapScrollbackMaxMb());
+            } catch (Exception e) {
+                log.warn("初始化堆外 MMAP 终端回滚缓冲区失败，自动降级为纯内存回滚: {}", e.getMessage());
+            }
+        }
         if (!this.inlineAutocompleteEnabled) {
             dismissInlineAutocomplete();
         }
+    }
+
+    /**
+     * 获取当前终端挂载的堆外 MMAP 环形回滚缓冲区。
+     *
+     * @return 堆外回滚缓冲区实例（未启用时可能为 null）
+     */
+    public MmapScrollbackBuffer getMmapScrollbackBuffer() {
+        return mmapScrollbackBuffer;
+    }
+
+    /**
+     * 将当前终端堆外环形回滚缓冲区中的全量历史日志导出至指定文件。
+     *
+     * @param targetFile 导出文件路径
+     * @return 导出的总行数
+     */
+    public int exportScrollbackToFile(Path targetFile) {
+        MmapScrollbackBuffer buf = this.mmapScrollbackBuffer;
+        return buf != null ? buf.exportToFile(targetFile) : 0;
     }
 
     public boolean isInlineAutocompleteEnabled() {
@@ -1425,7 +1623,7 @@ public class SwingTerminalPanel extends JPanel {
                 || lower.contains("secret") || lower.contains("token")) {
             return;
         }
-        AppExecutors.io().execute(() -> {
+        AppExecutors.virtualIo().execute(() -> {
             try {
                 HistoryRepository repo = AppContext.getService(HistoryRepository.class);
                 if (repo != null) {
@@ -1434,6 +1632,100 @@ public class SwingTerminalPanel extends JPanel {
             } catch (Exception ignored) {
             }
         });
+    }
+
+    /**
+     * 弹出显示终端 AI 智能诊断浮窗胶囊（防抖并启动 15 秒自动收起定时器）
+     *
+     * @param match 终端捕获的错误特征模型
+     */
+    public void showAiDiagnosticCapsule(TerminalErrorMatch match) {
+        if (match == null) {
+            return;
+        }
+        this.activeErrorMatch = match;
+        if (aiDiagnosticDismissTask != null) {
+            aiDiagnosticDismissTask.cancel(false);
+        }
+        aiDiagnosticDismissTask = AppExecutors.scheduler().schedule(() -> {
+            SwingUtilities.invokeLater(() -> {
+                this.activeErrorMatch = null;
+                this.aiDiagnosticCapsuleBounds = null;
+                this.aiDiagnosticDismissBounds = null;
+                repaint();
+            });
+        }, 15, TimeUnit.SECONDS);
+        repaint();
+    }
+
+    /**
+     * 主动关闭收起 AI 诊断气泡
+     */
+    public void dismissAiDiagnosticCapsule() {
+        this.activeErrorMatch = null;
+        this.aiDiagnosticCapsuleBounds = null;
+        this.aiDiagnosticDismissBounds = null;
+        if (aiDiagnosticDismissTask != null) {
+            aiDiagnosticDismissTask.cancel(false);
+            aiDiagnosticDismissTask = null;
+        }
+        repaint();
+    }
+
+    /**
+     * 点击 AI 诊断气泡唤起详细排障交互弹窗
+     */
+    private void openAiDiagnosticDialog() {
+        TerminalErrorMatch match = activeErrorMatch;
+        dismissAiDiagnosticCapsule();
+        if (match == null) {
+            return;
+        }
+        Window win = SwingUtilities.getWindowAncestor(this);
+        AiDiagnosticService aiService;
+        try {
+            aiService = AppContext.getService(AiDiagnosticService.class);
+            if (aiService == null) {
+                aiService = new AiDiagnosticService();
+            }
+        } catch (Exception ignored) {
+            aiService = new AiDiagnosticService();
+        }
+        AiDiagnosticDialog dialog = new AiDiagnosticDialog(win, match, aiService, this::insertDraftCommand);
+        dialog.setVisible(true);
+    }
+
+    /**
+     * 向终端输入行填入建议修复命令草稿（不带回车，供用户确认或微调）
+     *
+     * @param command 待填入的命令文本
+     */
+    public void insertDraftCommand(String command) {
+        if (ttyConnector != null && command != null && !command.isEmpty()) {
+            try {
+                ttyConnector.write(command.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                log.error("写入建议命令草稿至终端 TTY 失败: {}", e.getMessage(), e);
+            }
+        }
+    }
+
+    /**
+     * 获取终端错误拦截器实例。
+     *
+     * @return 错误拦截器
+     */
+    public TerminalErrorInterceptor getErrorInterceptor() {
+        return errorInterceptor;
+    }
+
+    /**
+     * 获取当前处于活跃展示状态的 AI 诊断错误模型。
+     *
+     * @return 错误模型
+     */
+    public TerminalErrorMatch getActiveErrorMatch() {
+        return activeErrorMatch;
     }
 
     private void dispatchBroadcastBytes(byte[] bytes) {
@@ -1468,7 +1760,22 @@ public class SwingTerminalPanel extends JPanel {
 
         @Override
         public int read(char[] buf, int offset, int length) throws IOException {
-            return delegate.read(buf, offset, length);
+            int n = delegate.read(buf, offset, length);
+            if (n > 0) {
+                MmapScrollbackBuffer scrollback = mmapScrollbackBuffer;
+                if (scrollback != null && mmapScrollbackEnabled) {
+                    scrollback.appendTextChunk(buf, offset, n);
+                }
+                SessionCastRecorder rec = castRecorder;
+                if (rec != null && rec.isRecording()) {
+                    rec.recordOutput(buf, offset, n);
+                }
+                TerminalErrorInterceptor interceptor = errorInterceptor;
+                if (interceptor != null && aiErrorInterceptEnabled) {
+                    interceptor.feedChunk(buf, offset, n);
+                }
+            }
+            return n;
         }
 
         @Override
@@ -1570,6 +1877,75 @@ public class SwingTerminalPanel extends JPanel {
                 log.warn("Error disconnecting sshService", e);
             }
         }
+        MmapScrollbackBuffer scrollback = this.mmapScrollbackBuffer;
+        this.mmapScrollbackBuffer = null;
+        if (scrollback != null) {
+            try {
+                scrollback.close();
+            } catch (Exception e) {
+                log.debug("关闭堆外 MMAP 回滚缓冲区异常: {}", e.getMessage());
+            }
+        }
+        stopRecording();
+    }
+
+    /**
+     * 启动当前会话全景录像（Asciinema v2 .cast 格式）
+     *
+     * @return 录像生成的目标文件路径
+     */
+    public synchronized Path startRecording() {
+        if (castRecorder != null && castRecorder.isRecording()) {
+            return castRecorder.getRecordingFile();
+        }
+        String tag = (config != null && config.getName() != null && !config.getName().isBlank())
+                ? config.getName()
+                : "local";
+        int cols = getTerminalColumns();
+        int rows = getTerminalRows();
+        this.castRecorder = SessionCastRecorder.createDefault(tag, cols, rows);
+        this.castRecorder.start();
+        if (recordingRepaintTask == null || recordingRepaintTask.isDone()) {
+            recordingRepaintTask = AppExecutors.scheduler().scheduleAtFixedRate(
+                    () -> SwingUtilities.invokeLater(this::repaint), 1, 1, TimeUnit.SECONDS);
+        }
+        SwingUtilities.invokeLater(this::repaint);
+        return castRecorder.getRecordingFile();
+    }
+
+    /**
+     * 停止当前会话录像并完整落盘
+     *
+     * @return 录像文件路径（若未在录制则返回 null）
+     */
+    public synchronized Path stopRecording() {
+        if (recordingRepaintTask != null) {
+            recordingRepaintTask.cancel(true);
+            recordingRepaintTask = null;
+        }
+        if (castRecorder != null) {
+            Path file = castRecorder.getRecordingFile();
+            castRecorder.stop();
+            castRecorder.close();
+            castRecorder = null;
+            SwingUtilities.invokeLater(this::repaint);
+            return file;
+        }
+        return null;
+    }
+
+    /**
+     * 判断当前会话是否正处于录像状态
+     */
+    public boolean isRecording() {
+        return castRecorder != null && castRecorder.isRecording();
+    }
+
+    /**
+     * 获取当前挂载的会话录制器实例
+     */
+    public SessionCastRecorder getCastRecorder() {
+        return castRecorder;
     }
 
     /**

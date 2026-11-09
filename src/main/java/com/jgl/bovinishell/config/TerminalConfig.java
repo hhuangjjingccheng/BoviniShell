@@ -83,6 +83,21 @@ public class TerminalConfig {
      */
     private boolean keywordHighlight = true;
 
+    /**
+     * 是否启用堆外直接内存与 MMAP 环形文件回滚缓冲区（零 JVM 堆内存滞留，默认开启）。
+     */
+    private boolean mmapScrollbackEnabled = true;
+
+    /**
+     * 单个终端会话 MMAP 环形回滚缓冲区最大磁盘映射容量（MB，默认 16MB）。
+     */
+    private int mmapScrollbackMaxMb = AppConstants.DEFAULT_MMAP_SCROLLBACK_MB;
+
+    /**
+     * 是否启用终端标准错误/异常输出实时主动感知与 AI 智能诊断气泡（默认开启）。
+     */
+    private boolean aiErrorInterceptEnabled = true;
+
     public TerminalConfig() {
     }
 
@@ -214,6 +229,34 @@ public class TerminalConfig {
         this.keywordHighlight = keywordHighlight;
     }
 
+    public boolean isMmapScrollbackEnabled() {
+        return mmapScrollbackEnabled;
+    }
+
+    public void setMmapScrollbackEnabled(boolean mmapScrollbackEnabled) {
+        this.mmapScrollbackEnabled = mmapScrollbackEnabled;
+    }
+
+    public int getMmapScrollbackMaxMb() {
+        return (mmapScrollbackMaxMb >= 1 && mmapScrollbackMaxMb <= 256)
+                ? mmapScrollbackMaxMb
+                : AppConstants.DEFAULT_MMAP_SCROLLBACK_MB;
+    }
+
+    public void setMmapScrollbackMaxMb(int mmapScrollbackMaxMb) {
+        this.mmapScrollbackMaxMb = (mmapScrollbackMaxMb >= 1 && mmapScrollbackMaxMb <= 256)
+                ? mmapScrollbackMaxMb
+                : AppConstants.DEFAULT_MMAP_SCROLLBACK_MB;
+    }
+
+    public boolean isAiErrorInterceptEnabled() {
+        return aiErrorInterceptEnabled;
+    }
+
+    public void setAiErrorInterceptEnabled(boolean aiErrorInterceptEnabled) {
+        this.aiErrorInterceptEnabled = aiErrorInterceptEnabled;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -224,6 +267,9 @@ public class TerminalConfig {
                 defaultPort == that.defaultPort &&
                 inlineAutocomplete == that.inlineAutocomplete &&
                 keywordHighlight == that.keywordHighlight &&
+                mmapScrollbackEnabled == that.mmapScrollbackEnabled &&
+                mmapScrollbackMaxMb == that.mmapScrollbackMaxMb &&
+                aiErrorInterceptEnabled == that.aiErrorInterceptEnabled &&
                 Float.compare(that.backgroundOpacity, backgroundOpacity) == 0 &&
                 Float.compare(that.selectionOpacity, selectionOpacity) == 0 &&
                 Objects.equals(fontFamily, that.fontFamily) &&
@@ -240,7 +286,8 @@ public class TerminalConfig {
         return Objects.hash(fontFamily, fontSize, cursorShape, cursorBlink, defaultPort,
                 backgroundImagePath, backgroundOpacity, backgroundStyle,
                 selectionMode, selectionColor, selectionOpacity, selectionForegroundColor,
-                inlineAutocomplete, keywordHighlight);
+                inlineAutocomplete, keywordHighlight,
+                mmapScrollbackEnabled, mmapScrollbackMaxMb, aiErrorInterceptEnabled);
     }
 
     @Override

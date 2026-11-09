@@ -13,6 +13,7 @@ import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.keymanager.Pkcs11HardwareKeyService;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -35,10 +36,12 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.nio.file.Paths;
+import java.security.KeyPair;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -186,7 +189,22 @@ public class SshService {
             }
 
             // 第二步：根据配置选择鉴权方式
-            if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
+            if (Pkcs11HardwareKeyService.isPkcs11Uri(config.getPrivateKeyPath())) {
+                // PKCS#11 硬件安全密钥：私钥句柄永不出卡，签名运算在令牌芯片内完成，会话密码字段复用为令牌 PIN
+                char[] pin = config.getPassword() != null ? config.getPassword().toCharArray() : new char[0];
+                try {
+                    List<KeyPair> hardwareKeys = Pkcs11HardwareKeyService.loadKeyPairs(config.getPrivateKeyPath(), pin);
+                    if (hardwareKeys.isEmpty()) {
+                        throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                                "PKCS#11 令牌中未找到可用于 SSH 鉴权的密钥: " + config.getPrivateKeyPath());
+                    }
+                    for (KeyPair kp : hardwareKeys) {
+                        session.addPublicKeyIdentity(kp);
+                    }
+                } finally {
+                    Arrays.fill(pin, '\0');
+                }
+            } else if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
                 try {
                     FileKeyPairProvider provider = new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
@@ -533,7 +551,7 @@ public class SshService {
             task.run();
         } else {
             try {
-                AppExecutors.io().execute(task);
+                AppExecutors.sshVirtualExecutor().execute(task);
             } catch (RuntimeException e) {
                 task.run();
             }
@@ -579,7 +597,7 @@ public class SshService {
             closeTask.run();
         } else {
             try {
-                AppExecutors.io().execute(closeTask);
+                AppExecutors.sshVirtualExecutor().execute(closeTask);
             } catch (RuntimeException ignored) {
                 closeTask.run();
             }

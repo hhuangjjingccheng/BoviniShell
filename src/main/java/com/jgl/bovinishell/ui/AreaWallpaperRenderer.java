@@ -6,6 +6,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.render.GpuRenderPipeline;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -167,7 +168,9 @@ public class AreaWallpaperRenderer {
         AppExecutors.io().execute(() -> {
             try {
                 BufferedImage rawImg = ImageIO.read(file);
-                BufferedImage optimizedImg = prepareOptimizedSourceImage(rawImg, areaType);
+                // 预缩放后转换为屏幕设备兼容的托管图像，使其常驻 GPU 显存纹理（Metal / Direct3D / XRender）
+                BufferedImage optimizedImg = GpuRenderPipeline.toCompatibleAcceleratedImage(
+                        prepareOptimizedSourceImage(rawImg, areaType));
                 synchronized (AreaWallpaperRenderer.this) {
                     if (targetPath.equals(wallpaperPath)) {
                         wallpaperImage = optimizedImg;
@@ -299,7 +302,7 @@ public class AreaWallpaperRenderer {
                     || Float.compare(cachedOpacity, opacity) != 0
                     || !Objects.equals(cachedStyle, style)
                     || cachedBaseBgRgb != baseBg.getRGB()) {
-                rendered = new BufferedImage(pixelW, pixelH, BufferedImage.TYPE_INT_ARGB);
+                rendered = GpuRenderPipeline.createCompatibleTranslucentImage(pixelW, pixelH);
                 Graphics2D gOff = rendered.createGraphics();
                 try {
                     if (sx != 1.0 || sy != 1.0) {

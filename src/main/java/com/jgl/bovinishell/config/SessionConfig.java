@@ -43,19 +43,37 @@ public class SessionConfig {
     private String privateKeyPath;
     public static final String PROTOCOL_LOCAL = "LOCAL";
     public static final String PROTOCOL_SSH = "SSH";
+    public static final String PROTOCOL_DOCKER = "DOCKER";
+    public static final String PROTOCOL_K8S = "K8S";
 
     /**
      * 会话所属的文件夹名称，默认值为 AppConstants.DEFAULT_FOLDER
      */
     private String folderName = AppConstants.DEFAULT_FOLDER;
     /**
-     * 终端协议类型（如 SSH, LOCAL, SERIAL 等，为空时根据 host 自动判定）
+     * 终端协议类型（如 SSH, LOCAL, DOCKER, K8S 等，为空时根据 host 自动判定）
      */
     private String protocol;
     /**
      * 初始工作目录（可选，本地终端或远程终端默认目录）
      */
     private String workingDirectory;
+    /**
+     * 容器直连目标容器名称或哈希 ID (Docker / K8s Container)
+     */
+    private String containerId = "";
+    /**
+     * Kubernetes 命名空间（默认 default）
+     */
+    private String k8sNamespace = "default";
+    /**
+     * Kubernetes 目标 Pod 名称
+     */
+    private String k8sPodName = "";
+    /**
+     * 容器交互式 Shell 路径（如 /bin/sh、/bin/bash 等）
+     */
+    private String containerShell = AppConstants.DEFAULT_CONTAINER_SHELL;
     /**
      * 跳板机（ProxyJump / 堡垒机）关联的会话配置 ID，为空或空白时表示直连
      */
@@ -176,6 +194,50 @@ public class SessionConfig {
 
     public void setWorkingDirectory(String workingDirectory) {
         this.workingDirectory = workingDirectory;
+    }
+
+    public String getContainerId() {
+        return containerId != null ? containerId : "";
+    }
+
+    public void setContainerId(String containerId) {
+        this.containerId = containerId != null ? containerId.trim() : "";
+    }
+
+    public String getK8sNamespace() {
+        return (k8sNamespace != null && !k8sNamespace.isBlank()) ? k8sNamespace.trim() : "default";
+    }
+
+    public void setK8sNamespace(String k8sNamespace) {
+        this.k8sNamespace = (k8sNamespace != null && !k8sNamespace.isBlank()) ? k8sNamespace.trim() : "default";
+    }
+
+    public String getK8sPodName() {
+        return k8sPodName != null ? k8sPodName : "";
+    }
+
+    public void setK8sPodName(String k8sPodName) {
+        this.k8sPodName = k8sPodName != null ? k8sPodName.trim() : "";
+    }
+
+    public String getContainerShell() {
+        return (containerShell != null && !containerShell.isBlank()) ? containerShell.trim() : AppConstants.DEFAULT_CONTAINER_SHELL;
+    }
+
+    public void setContainerShell(String containerShell) {
+        this.containerShell = (containerShell != null && !containerShell.isBlank()) ? containerShell.trim() : AppConstants.DEFAULT_CONTAINER_SHELL;
+    }
+
+    public boolean isDocker() {
+        return PROTOCOL_DOCKER.equalsIgnoreCase(protocol);
+    }
+
+    public boolean isK8s() {
+        return PROTOCOL_K8S.equalsIgnoreCase(protocol);
+    }
+
+    public boolean isContainer() {
+        return isDocker() || isK8s();
     }
 
     /**
@@ -307,6 +369,14 @@ public class SessionConfig {
                     }
                 }
             }
+        } else if (isDocker()) {
+            if (containerId == null || containerId.isBlank()) {
+                result.addError("Container ID/Name cannot be empty for Docker session");
+            }
+        } else if (isK8s()) {
+            if (k8sPodName == null || k8sPodName.isBlank()) {
+                result.addError("Pod Name cannot be empty for Kubernetes session");
+            }
         }
         return result;
     }
@@ -327,6 +397,10 @@ public class SessionConfig {
         clone.protocol = this.protocol;
         clone.workingDirectory = this.workingDirectory;
         clone.jumpSessionId = this.jumpSessionId;
+        clone.containerId = this.containerId;
+        clone.k8sNamespace = this.k8sNamespace;
+        clone.k8sPodName = this.k8sPodName;
+        clone.containerShell = this.containerShell;
         clone.setPortForwardRules(this.portForwardRules);
         return clone;
     }
@@ -358,6 +432,10 @@ public class SessionConfig {
         this.protocol = source.protocol;
         this.workingDirectory = source.workingDirectory;
         this.jumpSessionId = source.jumpSessionId;
+        this.containerId = source.containerId;
+        this.k8sNamespace = source.k8sNamespace;
+        this.k8sPodName = source.k8sPodName;
+        this.containerShell = source.containerShell;
         this.setPortForwardRules(source.portForwardRules);
     }
 
@@ -367,6 +445,12 @@ public class SessionConfig {
     public String getMaskedSummary() {
         if (isLocal()) {
             return getDisplayName() + " [LOCAL]";
+        }
+        if (isDocker()) {
+            return getDisplayName() + " [DOCKER: " + (containerId.isEmpty() ? "unspecified" : containerId) + "]";
+        }
+        if (isK8s()) {
+            return getDisplayName() + " [K8S: " + k8sNamespace + "/" + (k8sPodName.isEmpty() ? "unspecified" : k8sPodName) + "]";
         }
         StringBuilder sb = new StringBuilder();
         if (username != null && !username.isBlank()) {

@@ -16,7 +16,9 @@ import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
 import com.jgl.bovinishell.ui.dialog.AboutDialog;
+import com.jgl.bovinishell.ui.dialog.SessionReplayDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.utils.ToastUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
@@ -34,6 +36,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.beans.Beans;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -626,6 +629,36 @@ public class TopBarPanel extends JPanel {
             EventBusManager.post(new OpenSessionEvent(localConfig));
         });
         menu.add(localTermItem);
+        menu.addSeparator();
+
+        SwingTerminalPanel activeTerm = mainWindow != null ? mainWindow.getActiveTerminalPanel() : null;
+        boolean isRec = activeTerm != null && activeTerm.isRecording();
+        JMenuItem recordItem = new JMenuItem(isRec
+                ? I18nUtils.getString(I18nKeys.RECORDING_MENU_STOP)
+                : I18nUtils.getString(I18nKeys.RECORDING_MENU_START));
+        recordItem.setIcon(AppIcons.RECORD.get(AppIcons.SIZE_SMALL, isRec ? Color.decode("#EF4444") : null));
+        recordItem.setEnabled(activeTerm != null);
+        recordItem.addActionListener(e -> {
+            if (activeTerm == null) return;
+            if (activeTerm.isRecording()) {
+                Path saved = activeTerm.stopRecording();
+                if (saved != null) {
+                    ToastUtils.showToast(mainWindow, I18nUtils.getString(I18nKeys.RECORDING_TOAST_SAVED, saved.getFileName().toString()));
+                }
+            } else {
+                activeTerm.startRecording();
+                ToastUtils.showToast(mainWindow, I18nUtils.getString(I18nKeys.RECORDING_TOAST_STARTED));
+            }
+        });
+        menu.add(recordItem);
+
+        JMenuItem replayItem = new JMenuItem(I18nUtils.getString(I18nKeys.RECORDING_MENU_REPLAY));
+        replayItem.setIcon(AppIcons.PLAY.get(AppIcons.SIZE_SMALL));
+        replayItem.addActionListener(e -> {
+            SessionReplayDialog dlg = new SessionReplayDialog(mainWindow, null);
+            dlg.setVisible(true);
+        });
+        menu.add(replayItem);
         menu.addSeparator();
 
         JMenuItem settingsItem = new JMenuItem(I18nUtils.getString(I18nKeys.SETTINGS_DIALOG_TITLE));

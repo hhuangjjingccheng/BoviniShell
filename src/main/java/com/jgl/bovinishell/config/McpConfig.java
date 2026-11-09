@@ -16,6 +16,9 @@ public class McpConfig {
     private String securityPolicy = AppConstants.DEFAULT_MCP_SECURITY_POLICY;
     private int commandTimeoutSeconds = AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
     private int maxOutputChars = AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
+    private String aiEndpoint = "https://api.openai.com/v1/chat/completions";
+    private String aiApiKey = "";
+    private String aiModel = "gpt-4o-mini";
 
     /**
      * 构造默认 MCP 配置实例。
@@ -165,5 +168,59 @@ public class McpConfig {
         this.maxOutputChars = maxOutputChars > 0
                 ? Math.min(131072, Math.max(1024, maxOutputChars))
                 : AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
+    }
+
+    /**
+     * 获取 AI 诊断模型 REST API 端点 URL。
+     *
+     * @return 端点 URL
+     */
+    public String getAiEndpoint() {
+        return (aiEndpoint != null && !aiEndpoint.isBlank()) ? aiEndpoint.trim() : "https://api.openai.com/v1/chat/completions";
+    }
+
+    /**
+     * 设置 AI 诊断模型 REST API 端点 URL。
+     *
+     * @param aiEndpoint 端点 URL
+     */
+    public void setAiEndpoint(String aiEndpoint) {
+        this.aiEndpoint = (aiEndpoint != null && !aiEndpoint.isBlank()) ? aiEndpoint.trim() : "https://api.openai.com/v1/chat/completions";
+    }
+
+    /**
+     * 获取 AI 诊断模型 API 密钥。
+     *
+     * @return API 密钥（可能为空）
+     */
+    public String getAiApiKey() {
+        return aiApiKey != null ? aiApiKey.trim() : "";
+    }
+
+    /**
+     * 设置 AI 诊断模型 API 密钥。
+     *
+     * @param aiApiKey API 密钥
+     */
+    public void setAiApiKey(String aiApiKey) {
+        this.aiApiKey = aiApiKey != null ? aiApiKey.trim() : "";
+    }
+
+    /**
+     * 获取 AI 诊断模型名称标识。
+     *
+     * @return 模型标识（如 gpt-4o-mini、deepseek-chat 等）
+     */
+    public String getAiModel() {
+        return (aiModel != null && !aiModel.isBlank()) ? aiModel.trim() : "gpt-4o-mini";
+    }
+
+    /**
+     * 设置 AI 诊断模型名称标识。
+     *
+     * @param aiModel 模型标识
+     */
+    public void setAiModel(String aiModel) {
+        this.aiModel = (aiModel != null && !aiModel.isBlank()) ? aiModel.trim() : "gpt-4o-mini";
     }
 }

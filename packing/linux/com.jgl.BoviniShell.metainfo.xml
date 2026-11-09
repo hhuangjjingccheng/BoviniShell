@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.jgl.BoviniShell</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>BoviniShell</name>
+  <summary>Modern High-Performance SSH/SFTP &amp; Terminal Client with AI Diagnostics and Hardware Key Support</summary>
+  
+  <description>
+    <p>
+      BoviniShell is a state-of-the-art terminal and remote access workstation built with Java 21 Virtual Threads,
+      GPU hardware-accelerated rendering, Asciinema session recording, AI-driven real-time error interception,
+      and native PKCS#11 / National Commercial Cryptography (SM2/SM3/SM4) security.
+    </p>
+    <ul>
+      <li>Virtual Thread Full-Link Penetration for massive concurrent sessions</li>
+      <li>Zero JVM heap off-heap MMAP ring buffer for multi-gigabyte scrollback</li>
+      <li>GPU hardware-accelerated rendering pipeline for buttery smooth rendering</li>
+      <li>Native Hardware Security Key support (YubiKey / PKCS#11 smart cards)</li>
+      <li>Asciinema v2 (.cast) panoramic session recording and timeline replay</li>
+      <li>Real-time terminal error stream interception and AI dual-engine diagnostic</li>
+      <li>Automated SRE visual playbook orchestration engine</li>
+      <li>Docker container and Kubernetes Pod direct terminal access via Pty4J</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">com.jgl.BoviniShell.desktop</launchable>
+
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+    <category>Network</category>
+    <category>FileTransfer</category>
+  </categories>
+
+  <developer_name>JGL BoviniShell Team</developer_name>
+  <url type="homepage">https://github.com/hhuangjjingccheng/BoviniShell</url>
+  <url type="bugtracker">https://github.com/hhuangjjingccheng/BoviniShell/issues</url>
+
+  <releases>
+    <release version="1.0.0" date="2026-11-09">
+      <description>
+        <p>BoviniShell 1.0.0 production release with 10 zero-extra-dependency architecture evolutions.</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1"/>
+</component>

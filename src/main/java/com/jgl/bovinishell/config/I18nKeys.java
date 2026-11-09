@@ -680,4 +680,75 @@ public interface I18nKeys {
     String CLOUD_SYNC_SIDEBAR_BACKUPS_TITLE = "cloud_sync.sidebar.backups.title";
     String CLOUD_SYNC_SIDEBAR_BACKUPS_EMPTY = "cloud_sync.sidebar.backups.empty";
     String CLOUD_SYNC_SIDEBAR_BTN_RESTORE = "cloud_sync.sidebar.btn.restore";
+    String CLOUD_SYNC_LABEL_CIPHER_SUITE = "cloud_sync.label.cipher_suite";
+    String CLOUD_SYNC_CIPHER_AES256 = "cloud_sync.cipher.aes256";
+    String CLOUD_SYNC_CIPHER_SM4 = "cloud_sync.cipher.sm4";
+
+    String INDEX_DIALOG_PROTOCOL_DOCKER = "index.dialog.protocol.docker";
+    String INDEX_DIALOG_PROTOCOL_K8S = "index.dialog.protocol.k8s";
+    String INDEX_DIALOG_LABEL_CONTAINER_TARGET = "index.dialog.label.container_target";
+    String INDEX_DIALOG_LABEL_K8S_NAMESPACE = "index.dialog.label.k8s_namespace";
+    String INDEX_DIALOG_LABEL_CONTAINER_SHELL = "index.dialog.label.container_shell";
+    String INDEX_DIALOG_BTN_DISCOVER_CONTAINERS = "index.dialog.btn.discover_containers";
+    String INDEX_DIALOG_TOAST_NO_CONTAINERS = "index.dialog.toast.no_containers";
+
+    String KEYMANAGER_BTN_GENERATE_SM2 = "keymanager.btn.generate_sm2";
+    String KEYMANAGER_BTN_LOAD_PKCS11 = "keymanager.btn.load_pkcs11";
+    String KEYMANAGER_PKCS11_PIN_PROMPT = "keymanager.pkcs11.pin_prompt";
+    String KEYMANAGER_PKCS11_LOADED_TOAST = "keymanager.pkcs11.loaded_toast";
+    String KEYMANAGER_PKCS11_NOT_FOUND = "keymanager.pkcs11.not_found";
+
+    String RECORDING_MENU_START = "recording.menu.start";
+    String RECORDING_MENU_STOP = "recording.menu.stop";
+    String RECORDING_MENU_REPLAY = "recording.menu.replay";
+    String RECORDING_BADGE_REC = "recording.badge.rec";
+    String RECORDING_TOAST_STARTED = "recording.toast.started";
+    String RECORDING_TOAST_SAVED = "recording.toast.saved";
+    String RECORDING_REPLAY_TITLE = "recording.replay.title";
+    String RECORDING_REPLAY_BTN_OPEN = "recording.replay.btn.open";
+    String RECORDING_REPLAY_BTN_PLAY = "recording.replay.btn.play";
+    String RECORDING_REPLAY_BTN_PAUSE = "recording.replay.btn.pause";
+    String RECORDING_REPLAY_SPEED_LABEL = "recording.replay.speed_label";
+    String RECORDING_REPLAY_EMPTY_HINT = "recording.replay.empty_hint";
+
+    String AI_DIAG_BANNER_DETECTED = "ai_diag.banner.detected";
+    String AI_DIAG_DIALOG_TITLE = "ai_diag.dialog.title";
+    String AI_DIAG_LABEL_CATEGORY = "ai_diag.label.category";
+    String AI_DIAG_LABEL_CAUSE = "ai_diag.label.cause";
+    String AI_DIAG_LABEL_SUGGESTION = "ai_diag.label.suggestion";
+    String AI_DIAG_BTN_INSERT_DRAFT = "ai_diag.btn.insert_draft";
+    String AI_DIAG_BTN_DISMISS = "ai_diag.btn.dismiss";
+    String AI_DIAG_BTN_DEEP_ANALYZE = "ai_diag.btn.deep_analyze";
+    String AI_DIAG_ANALYZING = "ai_diag.analyzing";
+
+    String SETTINGS_TERMINAL_AI_ERROR_INTERCEPT = "settings.terminal.ai_error_intercept";
+    String SETTINGS_TERMINAL_AI_ERROR_INTERCEPT_DESC = "settings.terminal.ai_error_intercept.desc";
+    String SETTINGS_TERMINAL_MMAP_SCROLLBACK = "settings.terminal.mmap_scrollback";
+    String SETTINGS_TERMINAL_MMAP_SCROLLBACK_DESC = "settings.terminal.mmap_scrollback.desc";
+    String SETTINGS_TERMINAL_GPU_PIPELINE_STATUS = "settings.terminal.gpu_pipeline_status";
+    String SETTINGS_MCP_AI_ENDPOINT = "settings.mcp.ai_endpoint";
+    String SETTINGS_MCP_AI_API_KEY = "settings.mcp.ai_api_key";
+    String SETTINGS_MCP_AI_MODEL = "settings.mcp.ai_model";
+
+    String PLAYBOOK_NAV_TITLE = "playbook.nav.title";
+    String PLAYBOOK_HEADER_TITLE = "playbook.header.title";
+    String PLAYBOOK_BTN_NEW = "playbook.btn.new";
+    String PLAYBOOK_BTN_DELETE = "playbook.btn.delete";
+    String PLAYBOOK_BTN_SAVE = "playbook.btn.save";
+    String PLAYBOOK_BTN_ADD_STEP = "playbook.btn.add_step";
+    String PLAYBOOK_BTN_RUN = "playbook.btn.run";
+    String PLAYBOOK_BTN_STOP = "playbook.btn.stop";
+    String PLAYBOOK_LABEL_NAME = "playbook.label.name";
+    String PLAYBOOK_LABEL_VARS = "playbook.label.vars";
+    String PLAYBOOK_LABEL_FAIL_POLICY = "playbook.label.fail_policy";
+    String PLAYBOOK_FAIL_POLICY_ABORT = "playbook.fail_policy.abort";
+    String PLAYBOOK_FAIL_POLICY_CONTINUE = "playbook.fail_policy.continue";
+    String PLAYBOOK_STEP_NAME = "playbook.step.name";
+    String PLAYBOOK_STEP_COMMAND = "playbook.step.command";
+    String PLAYBOOK_STEP_PRECHECK = "playbook.step.precheck";
+    String PLAYBOOK_STEP_EXPECT = "playbook.step.expect";
+    String PLAYBOOK_TARGET_ACTIVE = "playbook.target.active";
+    String PLAYBOOK_TARGET_ALL_SSH = "playbook.target.all_ssh";
+    String PLAYBOOK_LOG_READY = "playbook.log.ready";
+    String PLAYBOOK_TOAST_SAVED = "playbook.toast.saved";
 }

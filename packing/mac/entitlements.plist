@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- JDK 21 HotSpot JVM JIT 即时编译必要权限 -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+
+    <!-- 允许 JVM 与 Pty4J/JNA 分配无签名可执行内存映射 (MMAP / Off-heap) -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+
+    <!-- 允许加载第三方原生动态链接库 (libpty.dylib, PKCS#11 动态库 opensc-pkcs11.dylib) -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+
+    <!-- 允许子进程与终端继承 DYLD 环境变量 -->
+    <key>com.apple.security.cs.allow-dyld-environment-variables</key>
+    <true/>
+
+    <!-- 网络客户端出站连接 (SSH / SFTP / MCP / AI REST) -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+
+    <!-- 本地环回网络绑定 (嵌入式 MCP Server 监听) -->
+    <key>com.apple.security.network.server</key>
+    <true/>
+
+    <!-- 硬件安全密钥与智能卡支持 (PKCS#11 / YubiKey 免密登录) -->
+    <key>com.apple.security.smartcard</key>
+    <true/>
+    <key>com.apple.security.device.usb</key>
+    <true/>
+</dict>
+</plist>

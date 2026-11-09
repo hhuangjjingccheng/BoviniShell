@@ -10,6 +10,8 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.keymanager.KeyManagerService;
+import com.jgl.bovinishell.keymanager.Pkcs11HardwareKeyService;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
@@ -40,7 +42,9 @@ import java.beans.Beans;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -70,6 +74,8 @@ public class KeyManagerPanel extends RoundedCardPanel {
     private JButton generateBtn;
     private JButton copyPubBtn;
     private JButton removeBtn;
+    private JButton loadPkcs11Btn;
+    private JButton generateSm2Btn;
 
     private List<KeyConfig> keyList = new ArrayList<>();
     private List<KeyConfig> currentDisplayList = new ArrayList<>();
@@ -313,16 +319,20 @@ public class KeyManagerPanel extends RoundedCardPanel {
         bottomBar.setOpaque(false);
         bottomBar.setBorder(new EmptyBorder(2, 10, 10, 10));
 
-        JPanel gridActions = new JPanel(new GridLayout(2, 2, 6, 6));
+        JPanel gridActions = new JPanel(new GridLayout(0, 2, 6, 6));
         gridActions.setOpaque(false);
 
         importBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_IMPORT), AppIcons.UPLOAD);
         generateBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_GENERATE), AppIcons.KEY);
+        generateSm2Btn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_GENERATE_SM2), AppIcons.SHIELD_KEY);
+        loadPkcs11Btn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_LOAD_PKCS11), AppIcons.SHIELD_KEY);
         copyPubBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_COPY_PUB), AppIcons.FILE);
         removeBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_REMOVE), AppIcons.MINUS);
 
         gridActions.add(importBtn);
         gridActions.add(generateBtn);
+        gridActions.add(generateSm2Btn);
+        gridActions.add(loadPkcs11Btn);
         gridActions.add(copyPubBtn);
         gridActions.add(removeBtn);
         bottomBar.add(gridActions, BorderLayout.CENTER);
@@ -375,6 +385,8 @@ public class KeyManagerPanel extends RoundedCardPanel {
 
         importBtn.addActionListener(e -> importKey());
         generateBtn.addActionListener(e -> generateKey());
+        generateSm2Btn.addActionListener(e -> generateSm2Key());
+        loadPkcs11Btn.addActionListener(e -> loadPkcs11Keys());
         copyPubBtn.addActionListener(e -> copyPublicKey());
         removeBtn.addActionListener(e -> removeSelectedKey());
         closeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
@@ -432,6 +444,12 @@ public class KeyManagerPanel extends RoundedCardPanel {
     private void showPublicKeyFor(KeyConfig k) {
         if (k == null || k.getPath() == null) {
             setPlaceholderText("(Invalid path)");
+            return;
+        }
+        if (Pkcs11HardwareKeyService.isPkcs11Uri(k.getPath())) {
+            setPublicKeyText(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_LOAD_PKCS11) + ": " + k.getName()
+                    + "\nURI: " + k.getPath()
+                    + "\n\n(硬件安全密钥：私钥物理隔离驻留于芯片内部，支持 YubiKey/智能卡免密鉴权)");
             return;
         }
         File pub = new File(k.getPath() + ".pub");
@@ -561,6 +579,34 @@ public class KeyManagerPanel extends RoundedCardPanel {
         }
     }
 
+    /**
+     * 生成国家商用密码标准 SM2 椭圆曲线非对称密钥
+     */
+    private void generateSm2Key() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        String name = JOptionPane.showInputDialog(owner != null ? owner : this,
+                I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_NEW_KEY_NAME), "id_sm2");
+        if (name == null || name.trim().isEmpty()) return;
+        try {
+            KeyManagerService.generateSM2Key(name.trim() + " SM2 Key", name.trim());
+            File privFile = new File(System.getProperty("user.home") + File.separator + ".ssh", name.trim());
+            KeyConfig k = new KeyConfig();
+            k.setName(name.trim() + " (国密 SM2)");
+            k.setPath(privFile.getAbsolutePath());
+            keyList.add(k);
+            if (keyRepository != null) {
+                keyRepository.saveAll(keyList);
+            }
+            refreshTable(keyList);
+            selectKeyByPath(privFile.getAbsolutePath());
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
+        } catch (Exception e) {
+            log.error("Generate SM2 key failed", e);
+            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "生成国密 SM2 密钥失败: " + e.getMessage(), e);
+            ExceptionDialog.showDialog(owner, ex);
+        }
+    }
+
     private void copyPublicKey() {
         String text = publicKeyArea.getText();
         if (text != null && !text.startsWith("(") && !text.startsWith("Please") && !text.isBlank()) {
@@ -585,6 +631,67 @@ public class KeyManagerPanel extends RoundedCardPanel {
             }
             filterTable();
             ToastUtils.showToast(this, "✓ 密钥已移除");
+        }
+    }
+
+    /**
+     * 发现并加载 PKCS#11 硬件安全密钥（YubiKey / 智能卡）
+     */
+    private void loadPkcs11Keys() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        List<Path> discovered = Pkcs11HardwareKeyService.discoverLibraries();
+        String libPath;
+        if (!discovered.isEmpty()) {
+            libPath = discovered.get(0).toString();
+        } else {
+            libPath = JOptionPane.showInputDialog(owner != null ? owner : this,
+                    I18nUtils.getString(I18nKeys.KEYMANAGER_PKCS11_NOT_FOUND) + "\n请输入 PKCS#11 驱动库绝对路径:",
+                    "/Library/OpenSC/lib/opensc-pkcs11.dylib");
+        }
+        if (libPath == null || libPath.isBlank()) {
+            return;
+        }
+
+        JPasswordField pf = new JPasswordField();
+        int ok = JOptionPane.showConfirmDialog(owner != null ? owner : this,
+                new Object[]{I18nUtils.getString(I18nKeys.KEYMANAGER_PKCS11_PIN_PROMPT), pf},
+                I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_LOAD_PKCS11),
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE);
+        if (ok != JOptionPane.OK_OPTION) {
+            return;
+        }
+        char[] pin = pf.getPassword();
+        try {
+            List<Pkcs11HardwareKeyService.HardwareKeyEntry> entries =
+                    Pkcs11HardwareKeyService.loadHardwareKeys(new Pkcs11HardwareKeyService.Pkcs11Uri(libPath.trim(), 0, ""), pin);
+            if (entries.isEmpty()) {
+                ToastUtils.showToast(this, "未在硬件令牌中发现可用密钥");
+                return;
+            }
+            int added = 0;
+            for (Pkcs11HardwareKeyService.HardwareKeyEntry entry : entries) {
+                String uri = Pkcs11HardwareKeyService.buildPkcs11Uri(libPath.trim(), 0, entry.alias());
+                boolean exists = keyList.stream().anyMatch(k -> uri.equals(k.getPath()));
+                if (!exists) {
+                    KeyConfig kc = new KeyConfig();
+                    kc.setName("[HSM] " + entry.alias());
+                    kc.setPath(uri);
+                    keyList.add(kc);
+                    added++;
+                }
+            }
+            if (added > 0 && keyRepository != null) {
+                keyRepository.saveAll(keyList);
+            }
+            refreshTable(keyList);
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_PKCS11_LOADED_TOAST, added));
+        } catch (Exception e) {
+            log.error("加载 PKCS#11 硬件安全密钥异常: {}", e.getMessage(), e);
+            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "加载 PKCS#11 硬件安全密钥失败: " + e.getMessage(), e);
+            ExceptionDialog.showDialog(owner, ex);
+        } finally {
+            Arrays.fill(pin, '\0');
         }
     }
 
@@ -647,6 +754,14 @@ public class KeyManagerPanel extends RoundedCardPanel {
 
     public JButton getGenerateBtn() {
         return generateBtn;
+    }
+
+    public JButton getGenerateSm2Btn() {
+        return generateSm2Btn;
+    }
+
+    public JButton getLoadPkcs11Btn() {
+        return loadPkcs11Btn;
     }
 
     public JButton getCopyPubBtn() {

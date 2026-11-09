@@ -1,8 +1,14 @@
 package com.jgl.bovinishell.ssh;
 
+import com.jgl.bovinishell.core.AppExecutors;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.config.hosts.HostConfigEntryResolver;
+import org.apache.sshd.common.FactoryManager;
+import org.apache.sshd.common.io.AbstractIoServiceFactoryFactory;
+import org.apache.sshd.common.io.IoServiceFactory;
+import org.apache.sshd.common.io.nio2.Nio2ServiceFactory;
 import org.apache.sshd.common.keyprovider.KeyIdentityProvider;
+import org.apache.sshd.common.util.threads.NoCloseExecutor;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,25 +17,34 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 全局 SSH 客户端单例管理器 (SshClientManager)
+ * 全局 SSH 客户端单例管理器 (SshClientManager)。
  * <p>
- * 在 10~20 个会话并发场景下，共享同一个全局 SshClient 实例，
- * 避免每个连接创建独立的 NIO 选择器和线程池，大幅降低内存与 CPU 负载。
+ * 架构级性能优化：
+ * <ul>
+ *   <li>全局单例复用：多会话并发共享同一个 {@link SshClient} 实例与底层 {@code AsynchronousChannelGroup}；</li>
+ *   <li>内核轮询收敛：限制底层 NIO2 内核选择器工作线程数为 2，避免在多核机器上常驻十余个空闲平台线程；</li>
+ *   <li>Project Loom 虚拟线程渗透：定制 {@link VirtualThreadNio2ServiceFactoryFactory}，将所有通道读取恢复（Resume Tasks）
+ *       与上层异步回调全部卸载至 {@link AppExecutors#sshVirtualExecutor()} 轻量虚拟线程，并复用全局定时调度器。</li>
+ * </ul>
  */
 public final class SshClientManager {
     private static final Logger log = LoggerFactory.getLogger(SshClientManager.class);
+    private static final int DEFAULT_NIO_WORKERS = 2;
+
     private static volatile SshClient sharedClient;
-    private static final Object lock = new Object();
+    private static final Object LOCK = new Object();
 
     private SshClientManager() {
     }
 
     /**
-     * 获取或初始化全局共享的 SshClient 实例
+     * 获取或懒初始化全局共享的 {@link SshClient} 实例。
+     *
+     * @return 已启动的全局共享 SshClient
      */
     public static SshClient getClient() {
         if (sharedClient == null || sharedClient.isClosed()) {
-            synchronized (lock) {
+            synchronized (LOCK) {
                 if (sharedClient == null || sharedClient.isClosed()) {
                     sharedClient = createAndStartClient();
                 }
@@ -38,11 +53,26 @@ public final class SshClientManager {
         return sharedClient;
     }
 
+    /**
+     * 判断当前全局 {@link SshClient} 是否已注入虚拟线程增强型 NIO2 传输工厂。
+     *
+     * @return 若已启用虚拟线程传输工厂返回 true
+     */
+    public static boolean isVirtualThreadResumeEnabled() {
+        SshClient client = getClient();
+        return client.getIoServiceFactoryFactory() instanceof VirtualThreadNio2ServiceFactoryFactory;
+    }
+
     private static SshClient createAndStartClient() {
-        log.info("Initializing global shared SshClient instance (NIO workers=2)...");
+        log.info("正在初始化全局共享 SshClient 实例 (NIO2 poller={}, Resume=Java21 VirtualThreads)...", DEFAULT_NIO_WORKERS);
         SshClient client = SshClient.setUpDefaultClient();
-        // 限制 Apache MINA SSHD 底层 NIO 工作线程数为 2（默认按 CPU 核数+1 分配，在 8~16 核 Mac 上会常驻 9~17 个线程）
-        CoreModuleProperties.NIO_WORKERS.set(client, 2);
+        CoreModuleProperties.NIO_WORKERS.set(client, DEFAULT_NIO_WORKERS);
+        // 复用全局单线程定时调度器，消除独立 SessionTimeout 守护线程开销
+        if (!AppExecutors.isShuttingDown()) {
+            client.setScheduledExecutorService(AppExecutors.scheduler(), false);
+        }
+        // 定制 NIO2 工厂：保留 2 个平台线程服务内核 kqueue/epoll/IOCP 轮询（避免 JNI Pinning），将上层通道恢复任务全面穿透至虚拟线程
+        client.setIoServiceFactoryFactory(new VirtualThreadNio2ServiceFactoryFactory());
         client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
         client.setKeyIdentityProvider(KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
         client.setHostConfigEntryResolver(HostConfigEntryResolver.EMPTY);
@@ -51,21 +81,37 @@ public final class SshClientManager {
     }
 
     /**
-     * 应用退出时安全关闭全局 SshClient（采用 close(true) 立即异步中断所有活动通道与 PipedInputStream 泵线程，
-     * 严禁使用阻塞式 close(false) 导致 JVM ShutdownHook 因等待终端管道 EOF 而永久死锁挂起）
+     * 应用退出时安全关闭全局 SshClient（采用 {@code close(true)} 立即异步中断所有活动通道）。
      */
     public static void shutdown() {
-        synchronized (lock) {
+        synchronized (LOCK) {
             if (sharedClient != null && !sharedClient.isClosed()) {
-                log.info("Shutting down global shared SshClient...");
+                log.info("正在关闭全局共享 SshClient...");
                 try {
                     sharedClient.close(true).await(500, TimeUnit.MILLISECONDS);
                 } catch (IOException e) {
-                    log.error("Failed to close shared SshClient: " + e.getMessage(), e);
+                    log.error("关闭全局共享 SshClient 异常: {}", e.getMessage(), e);
                 } finally {
                     sharedClient = null;
                 }
             }
+        }
+    }
+
+    /**
+     * 结合 Java 21 虚拟线程的定制 NIO2 服务工厂生成器。
+     */
+    static final class VirtualThreadNio2ServiceFactoryFactory extends AbstractIoServiceFactoryFactory {
+        VirtualThreadNio2ServiceFactoryFactory() {
+            super(null);
+        }
+
+        @Override
+        public IoServiceFactory create(FactoryManager manager) {
+            NoCloseExecutor virtualResumeExecutor = new NoCloseExecutor(AppExecutors.sshVirtualExecutor());
+            Nio2ServiceFactory factory = new Nio2ServiceFactory(manager, newExecutor(), virtualResumeExecutor);
+            factory.setIoServiceEventListener(manager.getIoServiceEventListener());
+            return factory;
         }
     }
 }

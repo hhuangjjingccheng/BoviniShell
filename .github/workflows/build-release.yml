@@ -1,4 +1,4 @@
-name: Build & Release (Fat JAR + macOS DMG + Windows EXE)
+name: Build & Release (Fat JAR + macOS DMG + Windows EXE + Linux DEB/RPM)
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-latest, windows-latest ]
+        os: [ macos-latest, windows-latest, ubuntu-latest ]
 
     steps:
       - name: Checkout Code
@@ -142,6 +142,30 @@ jobs:
             $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
             Set-Content -Path "$($_.FullName).sha256" -Value "$hash  $($_.Name)" -NoNewline
           }
+
+      - name: Package Linux Native Installers (.deb, .rpm)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update && sudo apt-get install -y fakeroot rpm
+          chmod +x packing/linux/build-linux-packages.sh
+          ./packing/linux/build-linux-packages.sh "${APP_VERSION}"
+
+      - name: Publish Release Assets (Linux DEB / RPM)
+        if: runner.os == 'Linux'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-build.{1}', env.APP_VERSION, github.run_number) }}"
+          name: "${{ github.ref_type == 'tag' && format('BoviniShell {0}', github.ref_name) || format('BoviniShell v{0} (Build #{1})', env.APP_VERSION, github.run_number) }}"
+          generate_release_notes: true
+          files: |
+            target/pkg/*.deb
+            target/pkg/*.deb.sha256
+            target/pkg/*.rpm
+            target/pkg/*.rpm.sha256
+          prerelease: ${{ github.ref_type != 'tag' || contains(github.ref_name, '-') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish Release Assets (macOS DMG + Auto-Update Fat JAR)
         if: runner.os == 'macOS'

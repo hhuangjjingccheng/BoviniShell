@@ -1420,6 +1420,19 @@ public class TerminalAreaController {
         return isTiledMode() ? tiledTerminalPanel.getActiveTerminalPanel() : null;
     }
 
+    /**
+     * 获取当前处于活动激活状态的终端面板（平铺模式取聚焦卡片，标签页模式取选中标签）
+     *
+     * @return 当前活动的 SwingTerminalPanel（无会话时为 null）
+     */
+    public SwingTerminalPanel getActiveTerminalPanel() {
+        if (isTiledMode()) {
+            return tiledTerminalPanel != null ? tiledTerminalPanel.getActiveTerminalPanel() : null;
+        }
+        TerminalTab tab = getActiveTabFromSelection();
+        return tab != null ? tab.getTerminalPanel() : null;
+    }
+
     public TiledTerminalPanel getTiledTerminalPanel() {
         return tiledTerminalPanel;
     }

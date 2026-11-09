@@ -3,11 +3,14 @@ package com.jgl.bovinishell.core;
 import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;
 import com.google.inject.name.Names;
+import com.jgl.bovinishell.ai.AiDiagnosticService;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.connection.ConnectionManager;
 import com.jgl.bovinishell.connection.ConnectionProvider;
+import com.jgl.bovinishell.connection.impl.ContainerConnectionProvider;
 import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.connection.impl.SshConnectionProvider;
+import com.jgl.bovinishell.container.ContainerDiscoveryService;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.mcp.core.McpCapabilityRegistry;
@@ -29,6 +32,9 @@ import com.jgl.bovinishell.mcp.tools.SftpFileTool;
 import com.jgl.bovinishell.mcp.tools.SshBackgroundExecTool;
 import com.jgl.bovinishell.mcp.tools.TerminalReadScreenTool;
 import com.jgl.bovinishell.mcp.tools.TerminalSendCommandTool;
+import com.jgl.bovinishell.playbook.JsonPlaybookRepository;
+import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
+import com.jgl.bovinishell.playbook.PlaybookRepository;
 import com.jgl.bovinishell.repository.*;
 import com.jgl.bovinishell.repository.impl.*;
 import com.jgl.bovinishell.ssh.SftpService;
@@ -65,12 +71,16 @@ public class AppModule extends AbstractModule {
         bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
         bind(CommandRepository.class).to(JsonCommandRepository.class).asEagerSingleton();
         bind(ProjectRepository.class).to(JsonProjectRepository.class).asEagerSingleton();
+        bind(PlaybookRepository.class).to(JsonPlaybookRepository.class).asEagerSingleton();
+        bind(PlaybookExecutionEngine.class).asEagerSingleton();
 
         // 连接引擎策略多重绑定 (Strategy SPI)
         Multibinder<ConnectionProvider> providerBinder = Multibinder.newSetBinder(binder(), ConnectionProvider.class);
         providerBinder.addBinding().to(SshConnectionProvider.class);
         providerBinder.addBinding().to(LocalConnectionProvider.class);
+        providerBinder.addBinding().to(ContainerConnectionProvider.class);
         bind(ConnectionManager.class).asEagerSingleton();
+        bind(ContainerDiscoveryService.class).asEagerSingleton();
 
         // 领域服务绑定
         bind(com.jgl.bovinishell.service.SessionHierarchyService.class)
@@ -118,6 +128,9 @@ public class AppModule extends AbstractModule {
         bind(McpCapabilityRegistry.class).asEagerSingleton();
         bind(McpJsonRpcDispatcher.class).asEagerSingleton();
         bind(EmbeddedMcpHttpServer.class).asEagerSingleton();
+
+        // 终端 AI 智能诊断双擎服务
+        bind(AiDiagnosticService.class).asEagerSingleton();
 
         // 无服务器端到端加密云同步多后端驱动与核心服务
         Multibinder<CloudSyncProvider> cloudSyncProviderBinder =

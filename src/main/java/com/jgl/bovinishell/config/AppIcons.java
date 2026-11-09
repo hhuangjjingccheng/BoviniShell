@@ -28,7 +28,7 @@ public enum AppIcons {
     CHEVRON_DOWN("chevron-down.svg"),
     CLOUD_SYNC("cloud-sync.svg"),
     CLOSE_ROUNDED("close-rounded.svg"),
-    CLOSE_SMALL("close-small.svg"),
+    CLOSE_SMALL("close-rounded.svg"),
     DOWNLOAD("download.svg"),
     EYE("eye.svg"),
     EYE_CLOSE("eye-close.svg"),
@@ -63,7 +63,14 @@ public enum AppIcons {
     UBUNTU("ubuntu.svg"),
     UPLOAD("upload.svg"),
     WINDOW("window.svg"),
-    YAML("yaml.svg");
+    YAML("yaml.svg"),
+    RECORD("record.svg"),
+    PLAY("play.svg"),
+    PAUSE("pause.svg"),
+    STOP("stop.svg"),
+    PLAYBOOK("playbook.svg"),
+    SHIELD_KEY("shield-key.svg"),
+    CONTAINER("container.svg");
 
     /**
      * 图标标准尺寸体系规范

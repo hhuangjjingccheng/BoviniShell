@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.keymanager;
 
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.crypto.NationalSmCrypto;
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceWriter;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyEncryptionContext;
@@ -12,6 +14,7 @@ import java.nio.file.Files;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Security;
+import java.util.Base64;
 import com.jgl.bovinishell.config.AppConstants;
 
 /**
@@ -69,6 +72,59 @@ public class KeyManagerService {
         KeyPair kp = kpg.generateKeyPair();
         writePrivateKey(kp, privFile);
         writePublicKey(kp, comment, pubFile);
+    }
+
+    /**
+     * 生成国家商用密码标准 SM2 椭圆曲线公私钥对（曲线：sm2p256v1）。
+     *
+     * @param comment  注释信息
+     * @param filename 密钥文件名（如 id_sm2）
+     * @throws Exception 如果文件已存在或生成过程中遇到安全异常
+     */
+    public static void generateSM2Key(String comment, String filename) throws Exception {
+        File sshDir = new File(SSH_DIR);
+        if (!sshDir.exists()) sshDir.mkdirs();
+        File privFile = new File(sshDir, filename);
+        File pubFile = new File(sshDir, filename + ".pub");
+        generateSM2Key(comment, privFile, pubFile);
+    }
+
+    /**
+     * 生成国家商用密码标准 SM2 椭圆曲线公私钥对到指定目标文件。
+     *
+     * @param comment  注释信息
+     * @param privFile 私钥目标文件
+     * @param pubFile  公钥目标文件
+     * @throws Exception 如果文件已存在或生成过程中遇到安全异常
+     */
+    public static void generateSM2Key(String comment, File privFile, File pubFile) throws Exception {
+        if (privFile.exists() || pubFile.exists()) {
+            throw new Exception("Key file already exists!");
+        }
+        KeyPair kp = NationalSmCrypto.generateSm2KeyPair();
+        writeSm2PrivateKeyPem(kp, privFile);
+        writeSm2PublicKeyPem(kp, comment, pubFile);
+    }
+
+    private static void writeSm2PrivateKeyPem(KeyPair keyPair, File privFile) throws Exception {
+        String base64 = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keyPair.getPrivate().getEncoded());
+        String pem = "-----BEGIN EC PRIVATE KEY-----\n" + base64 + "\n-----END EC PRIVATE KEY-----\n";
+        Files.writeString(privFile.toPath(), pem);
+        privFile.setReadable(false, false);
+        privFile.setReadable(true, true);
+        privFile.setWritable(false, false);
+        privFile.setWritable(true, true);
+    }
+
+    private static void writeSm2PublicKeyPem(KeyPair keyPair, String comment, File pubFile) throws Exception {
+        String base64 = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keyPair.getPublic().getEncoded());
+        StringBuilder sb = new StringBuilder("-----BEGIN PUBLIC KEY-----\n")
+                .append(base64)
+                .append("\n-----END PUBLIC KEY-----\n");
+        if (comment != null && !comment.isBlank()) {
+            sb.append("# ").append(comment.trim()).append("\n");
+        }
+        Files.writeString(pubFile.toPath(), sb.toString());
     }
 
     /**

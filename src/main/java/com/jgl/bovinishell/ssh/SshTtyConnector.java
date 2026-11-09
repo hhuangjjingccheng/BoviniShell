@@ -127,7 +127,7 @@ public class SshTtyConnector implements TtyConnector {
                 }
             } else {
                 try {
-                    AppExecutors.io().execute(() -> {
+                    AppExecutors.sshVirtualExecutor().execute(() -> {
                         try {
                             ch.close(true);
                         } catch (Exception ignored) {

@@ -2,6 +2,7 @@ package com.jgl.bovinishell.sync.crypto;
 
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.crypto.NationalSmCrypto;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
@@ -68,23 +69,34 @@ public final class SyncVaultCrypto {
     public static SyncVaultEnvelope seal(String plainJson, String canonicalSha256,
                                          char[] masterPassword, long revision, String deviceName) {
         return seal(plainJson, canonicalSha256, masterPassword, revision, deviceName,
-                AppConstants.CLOUD_SYNC_KDF_ITERATIONS);
+                AppConstants.CLOUD_SYNC_KDF_ITERATIONS, AppConstants.CIPHER_SUITE_AES_256_GCM);
     }
 
     /**
-     * 使用指定 PBKDF2 迭代次数封装并加密明文快照 JSON。
-     *
-     * @param plainJson       序列化后的明文快照 JSON
-     * @param canonicalSha256 跨平台规范化内容 SHA-256 摘要
-     * @param masterPassword  用户同步主密码
-     * @param revision        目标云端递增修订号
-     * @param deviceName      当前推送设备名称
-     * @param kdfIterations   PBKDF2 迭代次数
-     * @return 封装完成的端到端加密信封实体
+     * 使用指定 PBKDF2 迭代次数封装并加密明文快照 JSON（默认使用国际标准 AES-256-GCM）。
      */
     public static SyncVaultEnvelope seal(String plainJson, String canonicalSha256,
                                          char[] masterPassword, long revision,
                                          String deviceName, int kdfIterations) {
+        return seal(plainJson, canonicalSha256, masterPassword, revision, deviceName,
+                kdfIterations, AppConstants.CIPHER_SUITE_AES_256_GCM);
+    }
+
+    /**
+     * 使用指定加密套件与 KDF 迭代次数封装并加密明文快照 JSON。
+     *
+     * @param plainJson       序列化后的明文快照 JSON
+     * @param canonicalSha256 跨平台规范化内容摘要
+     * @param masterPassword  用户同步主密码
+     * @param revision        目标云端递增修订号
+     * @param deviceName      当前推送设备名称
+     * @param kdfIterations   KDF 迭代次数
+     * @param cipherSuite     加密套件（AES_256_GCM 或 GM_SM4_GCM）
+     * @return 封装完成的端到端加密信封实体
+     */
+    public static SyncVaultEnvelope seal(String plainJson, String canonicalSha256,
+                                         char[] masterPassword, long revision,
+                                         String deviceName, int kdfIterations, String cipherSuite) {
         if (plainJson == null || plainJson.isBlank()) {
             throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "待加密的同步快照内容不能为空");
         }
@@ -94,6 +106,7 @@ public final class SyncVaultCrypto {
         }
         int effectiveIterations = Math.max(MIN_KDF_ITERATIONS, Math.min(MAX_KDF_ITERATIONS, kdfIterations));
         long effectiveRevision = Math.max(1L, revision);
+        boolean isSm4 = AppConstants.CIPHER_SUITE_GM_SM4_GCM.equalsIgnoreCase(cipherSuite);
 
         try {
             String effectiveSha = (canonicalSha256 != null && !canonicalSha256.isBlank())
@@ -108,14 +121,26 @@ public final class SyncVaultCrypto {
             byte[] iv = new byte[GCM_IV_LENGTH_BYTES];
             SECURE_RANDOM.nextBytes(iv);
 
-            SecretKey secretKey = deriveAesKey(masterPassword, salt, effectiveIterations);
             byte[] aad = buildAadBytes(SyncVaultEnvelope.CURRENT_SCHEMA_VERSION, effectiveRevision, effectiveSha);
+            byte[] cipherBytes;
+            String kdfLabel;
+            String cipherLabel;
 
-            Cipher cipher = Cipher.getInstance(CIPHER_TRANSFORMATION);
-            GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, gcmSpec);
-            cipher.updateAAD(aad);
-            byte[] cipherBytes = cipher.doFinal(compressed);
+            if (isSm4) {
+                byte[] sm4Key = NationalSmCrypto.deriveSm4Key(masterPassword, salt, effectiveIterations);
+                cipherBytes = NationalSmCrypto.sm4GcmEncrypt(sm4Key, iv, aad, compressed);
+                kdfLabel = NationalSmCrypto.KDF_LABEL_SM3;
+                cipherLabel = NationalSmCrypto.CIPHER_LABEL_SM4;
+            } else {
+                SecretKey secretKey = deriveAesKey(masterPassword, salt, effectiveIterations);
+                Cipher cipher = Cipher.getInstance(CIPHER_TRANSFORMATION);
+                GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
+                cipher.init(Cipher.ENCRYPT_MODE, secretKey, gcmSpec);
+                cipher.updateAAD(aad);
+                cipherBytes = cipher.doFinal(compressed);
+                kdfLabel = KDF_LABEL;
+                cipherLabel = CIPHER_LABEL;
+            }
 
             SyncVaultEnvelope envelope = new SyncVaultEnvelope();
             envelope.setSchemaVersion(SyncVaultEnvelope.CURRENT_SCHEMA_VERSION);
@@ -124,10 +149,10 @@ public final class SyncVaultCrypto {
             envelope.setUpdatedAt(Instant.now().toString());
             envelope.setDeviceName(deviceName != null && !deviceName.isBlank() ? deviceName.trim() : "Unknown-Device");
             envelope.setPlainSha256(effectiveSha);
-            envelope.setKdf(KDF_LABEL);
+            envelope.setKdf(kdfLabel);
             envelope.setKdfIterations(effectiveIterations);
             envelope.setKdfSalt(Base64.getEncoder().encodeToString(salt));
-            envelope.setCipher(CIPHER_LABEL);
+            envelope.setCipher(cipherLabel);
             envelope.setIv(Base64.getEncoder().encodeToString(iv));
             envelope.setPayload(Base64.getEncoder().encodeToString(cipherBytes));
             return envelope;
@@ -174,15 +199,24 @@ public final class SyncVaultCrypto {
                         I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_WRONG_MASTER_PASSWORD));
             }
 
-            SecretKey secretKey = deriveAesKey(masterPassword, salt, iterations);
             byte[] aad = buildAadBytes(envelope.getSchemaVersion(), envelope.getRevision(), envelope.getPlainSha256().trim());
+            byte[] compressed;
 
-            Cipher cipher = Cipher.getInstance(CIPHER_TRANSFORMATION);
-            GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec);
-            cipher.updateAAD(aad);
+            String cipher = envelope.getCipher();
+            boolean isSm4 = cipher != null && cipher.toUpperCase().contains("SM4");
 
-            byte[] compressed = cipher.doFinal(cipherBytes);
+            if (isSm4) {
+                byte[] sm4Key = NationalSmCrypto.deriveSm4Key(masterPassword, salt, iterations);
+                compressed = NationalSmCrypto.sm4GcmDecrypt(sm4Key, iv, aad, cipherBytes);
+            } else {
+                SecretKey secretKey = deriveAesKey(masterPassword, salt, iterations);
+                Cipher aesCipher = Cipher.getInstance(CIPHER_TRANSFORMATION);
+                GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
+                aesCipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec);
+                aesCipher.updateAAD(aad);
+                compressed = aesCipher.doFinal(cipherBytes);
+            }
+
             byte[] plainBytes = gzipDecompress(compressed);
             return new String(plainBytes, StandardCharsets.UTF_8);
         } catch (AEADBadTagException e) {

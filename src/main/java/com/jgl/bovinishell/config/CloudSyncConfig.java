@@ -60,6 +60,9 @@ public class CloudSyncConfig {
     private String lastSyncedSha256 = "";
     private String lastSyncedAt = "";
 
+    // 端到端加解密算法套件（AES_256_GCM 国际标准 或 GM_SM4_GCM 国密标准）
+    private String cipherSuite = AppConstants.CIPHER_SUITE_AES_256_GCM;
+
     /**
      * 构造默认云同步配置实例。
      */
@@ -100,6 +103,7 @@ public class CloudSyncConfig {
         c.lastSyncedRevision = this.lastSyncedRevision;
         c.lastSyncedSha256 = this.lastSyncedSha256;
         c.lastSyncedAt = this.lastSyncedAt;
+        c.cipherSuite = this.cipherSuite;
         return c;
     }
 
@@ -528,5 +532,21 @@ public class CloudSyncConfig {
 
     public void setLastSyncedAt(String lastSyncedAt) {
         this.lastSyncedAt = lastSyncedAt != null ? lastSyncedAt.trim() : "";
+    }
+
+    public String getCipherSuite() {
+        return (cipherSuite != null && !cipherSuite.isBlank())
+                ? cipherSuite.trim()
+                : AppConstants.CIPHER_SUITE_AES_256_GCM;
+    }
+
+    public void setCipherSuite(String cipherSuite) {
+        this.cipherSuite = (cipherSuite != null && !cipherSuite.isBlank())
+                ? cipherSuite.trim()
+                : AppConstants.CIPHER_SUITE_AES_256_GCM;
+    }
+
+    public boolean isNationalSmCipherSuite() {
+        return AppConstants.CIPHER_SUITE_GM_SM4_GCM.equalsIgnoreCase(getCipherSuite());
     }
 }

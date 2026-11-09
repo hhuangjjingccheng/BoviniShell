@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jediterm.core.util.TermSize;
-import com.jediterm.terminal.Questioner;
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.model.CommandItem;
@@ -232,11 +231,6 @@ class TerminalAutocompleteAndHighlightTest {
     private static class RecordingTtyConnector implements TtyConnector {
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         private volatile boolean connected = true;
-
-        @Override
-        public boolean init(Questioner q) {
-            return true;
-        }
 
         @Override
         public void close() {

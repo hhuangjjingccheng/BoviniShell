@@ -19,6 +19,7 @@ import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
+import com.jgl.bovinishell.ui.render.GpuRenderPipeline;
 import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -192,6 +193,8 @@ public class SettingsDialog extends JDialog {
     private JCheckBox cursorBlinkCheckBox;
     private JCheckBox inlineAutocompleteCheckBox;
     private JCheckBox keywordHighlightCheckBox;
+    private JCheckBox mmapScrollbackCheckBox;
+    private JCheckBox aiErrorInterceptCheckBox;
     private JTextField wallpaperPathField;
     private JButton wallpaperBrowseBtn;
     private JButton wallpaperClearBtn;
@@ -2409,8 +2412,36 @@ public class SettingsDialog extends JDialog {
         form.add(keywordHighlightCheckBox, gbc);
 
         gbc.gridy = 24;
-        gbc.insets = new Insets(0, 22, 10, 12);
+        gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEYWORD_HIGHLIGHT)), gbc);
+
+        gbc.gridy = 25;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        mmapScrollbackCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK));
+        mmapScrollbackCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        mmapScrollbackCheckBox.setOpaque(false);
+        form.add(mmapScrollbackCheckBox, gbc);
+
+        gbc.gridy = 26;
+        gbc.insets = new Insets(0, 22, 6, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK_DESC)), gbc);
+
+        gbc.gridy = 27;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        aiErrorInterceptCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_AI_ERROR_INTERCEPT));
+        aiErrorInterceptCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        aiErrorInterceptCheckBox.setOpaque(false);
+        form.add(aiErrorInterceptCheckBox, gbc);
+
+        gbc.gridy = 28;
+        gbc.insets = new Insets(0, 22, 6, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_AI_ERROR_INTERCEPT_DESC)), gbc);
+
+        // 6. 当前激活的 GPU 硬件加速渲染管线（只读状态）
+        gbc.gridy = 29;
+        gbc.insets = new Insets(8, 0, 10, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(
+                I18nKeys.SETTINGS_TERMINAL_GPU_PIPELINE_STATUS, GpuRenderPipeline.describeActivePipeline())), gbc);
 
         return createFormWrapper(form);
     }
@@ -4163,6 +4194,12 @@ public class SettingsDialog extends JDialog {
         if (keywordHighlightCheckBox != null) {
             keywordHighlightCheckBox.setSelected(config.isTerminalKeywordHighlight());
         }
+        if (mmapScrollbackCheckBox != null) {
+            mmapScrollbackCheckBox.setSelected(config.isTerminalMmapScrollbackEnabled());
+        }
+        if (aiErrorInterceptCheckBox != null) {
+            aiErrorInterceptCheckBox.setSelected(config.isTerminalAiErrorInterceptEnabled());
+        }
 
         // 终端背景壁纸初始化
         String wp = config.getTerminalBackgroundImagePath();
@@ -4625,6 +4662,12 @@ public class SettingsDialog extends JDialog {
         if (keywordHighlightCheckBox != null) {
             keywordHighlightCheckBox.setSelected(true);
         }
+        if (mmapScrollbackCheckBox != null) {
+            mmapScrollbackCheckBox.setSelected(true);
+        }
+        if (aiErrorInterceptCheckBox != null) {
+            aiErrorInterceptCheckBox.setSelected(true);
+        }
         wallpaperPathField.setText("");
         wallpaperStyleSelectBtn.setSelectedIndex(0);
         wallpaperOpacitySlider.setValue(25);
@@ -4713,6 +4756,12 @@ public class SettingsDialog extends JDialog {
         }
         if (keywordHighlightCheckBox != null) {
             config.setTerminalKeywordHighlight(keywordHighlightCheckBox.isSelected());
+        }
+        if (mmapScrollbackCheckBox != null) {
+            config.setTerminalMmapScrollbackEnabled(mmapScrollbackCheckBox.isSelected());
+        }
+        if (aiErrorInterceptCheckBox != null) {
+            config.setTerminalAiErrorInterceptEnabled(aiErrorInterceptCheckBox.isSelected());
         }
 
         // 保存当前正在编辑的主体区域壁纸表单状态

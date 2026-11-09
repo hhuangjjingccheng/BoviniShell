@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jediterm.core.util.TermSize;
-import com.jediterm.terminal.Questioner;
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -156,11 +155,6 @@ class LiveBroadcastAndReconnectTest {
 
         RecordingTtyConnector(boolean connected) {
             this.connected = connected;
-        }
-
-        @Override
-        public boolean init(Questioner q) {
-            return true;
         }
 
         @Override
