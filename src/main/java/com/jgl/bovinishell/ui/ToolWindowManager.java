@@ -16,26 +16,38 @@ public class ToolWindowManager {
     private final JPanel leftAnchor;
     private final JPanel rightAnchor;
     private final JPanel bottomAnchor;
+    private MainWindow mainWindow;
     private final Map<String, JComponent> registeredWindows = new HashMap<>();
     private final Map<String, String> windowPositions = new HashMap<>();
+    private final Map<String, Integer> lastLeftPanelWidths = new HashMap<>();
     private String activeLeftWindow = null;
     private String activeRightWindow = null;
     private String activeBottomWindow = null;
 
     public ToolWindowManager(JSplitPane mainSplit, JSplitPane horizSplit, JSplitPane verticalSplit,
                              JPanel leftAnchor, JPanel rightAnchor, JPanel bottomAnchor) {
+        this(mainSplit, horizSplit, verticalSplit, leftAnchor, rightAnchor, bottomAnchor, null);
+    }
+
+    public ToolWindowManager(JSplitPane mainSplit, JSplitPane horizSplit, JSplitPane verticalSplit,
+                             JPanel leftAnchor, JPanel rightAnchor, JPanel bottomAnchor, MainWindow mainWindow) {
         this.mainSplit = mainSplit;
         this.horizSplit = horizSplit;
         this.verticalSplit = verticalSplit;
         this.leftAnchor = leftAnchor;
         this.rightAnchor = rightAnchor;
         this.bottomAnchor = bottomAnchor;
+        this.mainWindow = mainWindow;
         EventBusManager.subscribe(ToggleToolWindowEvent.class, event -> {
             SwingUtilities.invokeLater(() -> toggleToolWindow(event.getToolWindowId()));
         });
         // Initially hide right and bottom to remove empty space and dividers
         hideRight();
         hideBottom();
+    }
+
+    public void setMainWindow(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
     }
 
     public void registerToolWindow(String id, String position, JComponent component) {
@@ -70,21 +82,37 @@ public class ToolWindowManager {
     public void showLeft(String id) {
         JComponent comp = registeredWindows.get(id);
         if (comp == null) return;
+        if (activeLeftWindow != null && !activeLeftWindow.equals(id) && mainSplit.getDividerLocation() > 0) {
+            lastLeftPanelWidths.put(activeLeftWindow, mainSplit.getDividerLocation());
+        }
         leftAnchor.removeAll();
         leftAnchor.add(comp, BorderLayout.CENTER);
         leftAnchor.setVisible(true);
         activeLeftWindow = id;
         mainSplit.setDividerSize(4);
-        mainSplit.setDividerLocation(AppConstants.DEFAULT_LEFT_PANEL_WIDTH);
+        int defaultWidth = "CloudSync".equalsIgnoreCase(id)
+                ? AppConstants.DEFAULT_CLOUD_SYNC_PANEL_WIDTH
+                : AppConstants.DEFAULT_LEFT_PANEL_WIDTH;
+        int targetWidth = lastLeftPanelWidths.getOrDefault(id, defaultWidth);
+        mainSplit.setDividerLocation(targetWidth);
+        if (mainWindow != null) {
+            mainWindow.updateLeftAnchorGap(true);
+        }
         mainSplit.revalidate();
         mainSplit.repaint();
     }
 
     public void hideLeft() {
+        if (activeLeftWindow != null && mainSplit.getDividerLocation() > 0) {
+            lastLeftPanelWidths.put(activeLeftWindow, mainSplit.getDividerLocation());
+        }
         leftAnchor.setVisible(false);
         activeLeftWindow = null;
         mainSplit.setDividerSize(0);
         mainSplit.setDividerLocation(0);
+        if (mainWindow != null) {
+            mainWindow.updateLeftAnchorGap(false);
+        }
         mainSplit.revalidate();
         mainSplit.repaint();
     }

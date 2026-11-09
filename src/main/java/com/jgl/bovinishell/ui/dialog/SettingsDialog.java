@@ -136,6 +136,16 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<String> uiFontSelectBtn;
     private DropdownSelectButton<Integer> uiFontSizeSelectBtn;
     private JCheckBox compactModeCheckBox;
+    private String currentFrameColorHex = "";
+    private int currentFrameTransparency = 100;
+    private boolean suppressFrameTranslucencySync = false;
+    private final List<Runnable> frameTranslucencyUiSyncCallbacks = new ArrayList<>();
+    private JSlider frameTransparencySlider;
+    private JButton frameColorBtn;
+    private JSpinner frameRedSpinner;
+    private JSpinner frameGreenSpinner;
+    private JSpinner frameBlueSpinner;
+    private JButton frameResetDefaultBtn;
 
     // 1.1 主体多区域背景壁纸组件与状态（按 左 -> 中 -> 右 -> 下 空间直觉顺序排列）
     private static final AreaType[] ORDERED_AREA_TYPES = {
@@ -563,17 +573,17 @@ public class SettingsDialog extends JDialog {
         // 1. 外观与行为
         String appearanceBehaviorTitle = I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR);
         DefaultMutableTreeNode appearanceCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(appearanceBehaviorTitle, null, CARD_APPEARANCE, "theme language appearance ui font"));
+                new NavNodeUserObject(appearanceBehaviorTitle, null, CARD_APPEARANCE, "theme language appearance ui font translucency transparency rgb color 透明度 颜色 四边 毛玻璃"));
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), appearanceBehaviorTitle, CARD_APPEARANCE, "theme language dark light")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), appearanceBehaviorTitle, CARD_APPEARANCE, "theme language dark light translucency transparency rgb color 透明度 颜色 四边 毛玻璃")));
 
         // 1.1 区域背景（下设「主体」与「弹框」两个子节点）
         String areaBgTitle = I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_WALLPAPERS);
         String areaBgParentBreadcrumb = appearanceBehaviorTitle + "  ›  " + areaBgTitle;
         DefaultMutableTreeNode areaBgCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(areaBgTitle, appearanceBehaviorTitle, CARD_AREA_WALLPAPERS, "wallpaper background image theme area 区域背景 壁纸"));
+                new NavNodeUserObject(areaBgTitle, appearanceBehaviorTitle, CARD_AREA_WALLPAPERS, "wallpaper background image theme area translucency transparency rgb color 区域背景 壁纸 透明度 颜色 四边"));
         areaBgCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_MAIN), areaBgParentBreadcrumb, CARD_AREA_WALLPAPERS, "wallpaper background image theme area explorer sftp terminal system 主体 左中右下 壁纸")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_MAIN), areaBgParentBreadcrumb, CARD_AREA_WALLPAPERS, "wallpaper background image theme area explorer sftp terminal system translucency transparency rgb color 主体 左中右下 壁纸 透明度 颜色 四边")));
         areaBgCategory.add(new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_DIALOG), areaBgParentBreadcrumb, CARD_DIALOG_WALLPAPER, "wallpaper background image dialog popup menu modal 弹框 弹窗 菜单 壁纸")));
         appearanceCategory.add(areaBgCategory);
@@ -760,6 +770,9 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_COMPACT_MODE)), gbc);
 
+        // 4. 四边半透明与 RGB 颜色
+        appendFrameTranslucencySection(form, 11);
+
         return createFormWrapper(form);
     }
 
@@ -932,7 +945,221 @@ public class SettingsDialog extends JDialog {
         opacityRow.add(areaWpOpacityValLabel);
         form.add(opacityRow, gbc);
 
+        // 7. 四边半透明与 RGB 颜色（与「外观」面板双向实时联动）
+        appendFrameTranslucencySection(form, 7);
+
         return createFormWrapper(form);
+    }
+
+    /**
+     * 解析当前表单正在编辑的四边边框 RGB 颜色（未自定义时返回当前主题默认底色）。
+     */
+    private Color resolveCurrentFrameColor() {
+        boolean isDark = themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0;
+        Color fallback = isDark ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0);
+        return ThemeUtils.parseHexColor(currentFrameColorHex, fallback);
+    }
+
+    /**
+     * 同步刷新所有挂载了「四边半透明与 RGB 颜色」区块的滑块、色块与 R/G/B 数值微调框。
+     */
+    private void syncFrameTranslucencyControls() {
+        if (suppressFrameTranslucencySync) {
+            return;
+        }
+        suppressFrameTranslucencySync = true;
+        try {
+            for (Runnable callback : frameTranslucencyUiSyncCallbacks) {
+                callback.run();
+            }
+            if (areaWpPreviewCard != null) {
+                areaWpPreviewCard.repaint();
+            }
+        } finally {
+            suppressFrameTranslucencySync = false;
+        }
+    }
+
+    /**
+     * 向目标设置表单追加「四边半透明与 RGB 颜色」配置区块（支持透明度 0%~100% 滑块、JColorChooser 拾色器及 R/G/B 0-255 精确微调）。
+     */
+    private void appendFrameTranslucencySection(JPanel form, int startRow) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = startRow;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.insets = new Insets(18, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FRAME_TRANSLUCENCY)), gbc);
+
+        // 1. 四边半透明度滑块 (0% ~ 100%) + 恢复默认毛玻璃按钮
+        gbc.gridy = startRow + 1;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FRAME_TRANSPARENCY)), gbc);
+
+        gbc.gridx = 1;
+        JPanel transRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        transRow.setOpaque(false);
+
+        JSlider slider = new JSlider(0, 100, currentFrameTransparency);
+        slider.setPreferredSize(new Dimension(180, 30));
+        slider.setOpaque(false);
+
+        JLabel valLabel = new JLabel(currentFrameTransparency + "%");
+        valLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        valLabel.setPreferredSize(new Dimension(45, 30));
+
+        JButton resetBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_FRAME_COLOR_RESET));
+        resetBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        resetBtn.setFocusable(false);
+        resetBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        resetBtn.addActionListener(e -> {
+            currentFrameColorHex = "";
+            currentFrameTransparency = 100;
+            syncFrameTranslucencyControls();
+        });
+
+        slider.addChangeListener(e -> {
+            valLabel.setText(slider.getValue() + "%");
+            if (suppressFrameTranslucencySync) {
+                return;
+            }
+            currentFrameTransparency = slider.getValue();
+            syncFrameTranslucencyControls();
+        });
+
+        transRow.add(slider);
+        transRow.add(valLabel);
+        transRow.add(resetBtn);
+        form.add(transRow, gbc);
+
+        // 2. 四边 RGB 颜色调节 (拾色器按钮 + Hex 预览 + R / G / B 三个 0~255 数值调节器)
+        gbc.gridx = 0;
+        gbc.gridy = startRow + 2;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FRAME_COLOR)), gbc);
+
+        gbc.gridx = 1;
+        JPanel rgbRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        rgbRow.setOpaque(false);
+
+        Color initColor = resolveCurrentFrameColor();
+        JButton colorBtn = new JButton() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color c = resolveCurrentFrameColor();
+                    int w = getWidth();
+                    int h = getHeight();
+                    g2.setColor(c);
+                    g2.fillRoundRect(4, 4, w - 8, h - 8, 4, 4);
+                    g2.setColor(new Color(0, 0, 0, 50));
+                    g2.drawRoundRect(4, 4, w - 8, h - 8, 4, 4);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        colorBtn.setPreferredSize(new Dimension(36, 26));
+        colorBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        colorBtn.setFocusable(false);
+        colorBtn.setToolTipText(I18nUtils.getString(I18nKeys.SETTINGS_FRAME_COLOR_CHOOSER_TITLE));
+
+        JLabel hexLabel = new JLabel(String.format("#%02X%02X%02X", initColor.getRed(), initColor.getGreen(), initColor.getBlue()));
+        hexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        hexLabel.setPreferredSize(new Dimension(64, 26));
+
+        JSpinner rSpinner = new JSpinner(new SpinnerNumberModel(initColor.getRed(), 0, 255, 1));
+        JSpinner gSpinner = new JSpinner(new SpinnerNumberModel(initColor.getGreen(), 0, 255, 1));
+        JSpinner bSpinner = new JSpinner(new SpinnerNumberModel(initColor.getBlue(), 0, 255, 1));
+        Dimension spinnerDim = new Dimension(58, 26);
+        rSpinner.setPreferredSize(spinnerDim);
+        gSpinner.setPreferredSize(spinnerDim);
+        bSpinner.setPreferredSize(spinnerDim);
+        rSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        gSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        bSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+
+        colorBtn.addActionListener(e -> {
+            Color initial = resolveCurrentFrameColor();
+            Color chosen = JColorChooser.showDialog(this,
+                    I18nUtils.getString(I18nKeys.SETTINGS_FRAME_COLOR_CHOOSER_TITLE), initial);
+            if (chosen != null) {
+                currentFrameColorHex = String.format("#%02X%02X%02X", chosen.getRed(), chosen.getGreen(), chosen.getBlue());
+                if (currentFrameTransparency == 100) {
+                    currentFrameTransparency = 65;
+                }
+                syncFrameTranslucencyControls();
+            }
+        });
+
+        javax.swing.event.ChangeListener rgbSpinnerListener = e -> {
+            if (suppressFrameTranslucencySync) {
+                return;
+            }
+            int r = ((Number) rSpinner.getValue()).intValue();
+            int gVal = ((Number) gSpinner.getValue()).intValue();
+            int b = ((Number) bSpinner.getValue()).intValue();
+            currentFrameColorHex = String.format("#%02X%02X%02X", r, gVal, b);
+            if (currentFrameTransparency == 100) {
+                currentFrameTransparency = 65;
+            }
+            syncFrameTranslucencyControls();
+        };
+        rSpinner.addChangeListener(rgbSpinnerListener);
+        gSpinner.addChangeListener(rgbSpinnerListener);
+        bSpinner.addChangeListener(rgbSpinnerListener);
+
+        JLabel rLabel = new JLabel("R:");
+        rLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        JLabel gLabel = new JLabel("G:");
+        gLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        JLabel bLabel = new JLabel("B:");
+        bLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+
+        rgbRow.add(colorBtn);
+        rgbRow.add(hexLabel);
+        rgbRow.add(rLabel);
+        rgbRow.add(rSpinner);
+        rgbRow.add(gLabel);
+        rgbRow.add(gSpinner);
+        rgbRow.add(bLabel);
+        rgbRow.add(bSpinner);
+        form.add(rgbRow, gbc);
+
+        // 3. 说明提示
+        gbc.gridx = 0;
+        gbc.gridy = startRow + 3;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_FRAME_TRANSLUCENCY)), gbc);
+
+        if (this.frameTransparencySlider == null) {
+            this.frameTransparencySlider = slider;
+            this.frameColorBtn = colorBtn;
+            this.frameRedSpinner = rSpinner;
+            this.frameGreenSpinner = gSpinner;
+            this.frameBlueSpinner = bSpinner;
+            this.frameResetDefaultBtn = resetBtn;
+        }
+
+        frameTranslucencyUiSyncCallbacks.add(() -> {
+            Color c = resolveCurrentFrameColor();
+            slider.setValue(currentFrameTransparency);
+            valLabel.setText(currentFrameTransparency + "%");
+            rSpinner.setValue(c.getRed());
+            gSpinner.setValue(c.getGreen());
+            bSpinner.setValue(c.getBlue());
+            hexLabel.setText(String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue()));
+            colorBtn.repaint();
+        });
     }
 
     /**
@@ -1624,11 +1851,17 @@ public class SettingsDialog extends JDialog {
                     boolean isDark = themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0;
                     boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
 
-                    // 1. 绘制微缩主窗口外框与顶部标题栏 (macOS 红绿灯 + 布局说明，弹框壁纸开启时采用微透水晶玻璃质感)
+                    // 1. 绘制微缩主窗口外框与顶部标题栏 (macOS 红绿灯 + 布局说明，实时预览四边自定义 RGB 与透明度)
                     boolean hasDialogWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
-                    Color winFrameBg = hasDialogWp
+                    Color customBase = resolveCurrentFrameColor();
+                    int previewAlpha = currentFrameTransparency < 100
+                            ? Math.max(45, Math.round(255 * (100 - currentFrameTransparency) / 100.0f))
+                            : (hasDialogWp ? ThemeUtils.getGlassCardBackground().getAlpha() : 255);
+                    Color winFrameBg = (!currentFrameColorHex.isBlank() || currentFrameTransparency < 100)
+                            ? new Color(customBase.getRed(), customBase.getGreen(), customBase.getBlue(), previewAlpha)
+                            : (hasDialogWp
                             ? ThemeUtils.getGlassCardBackground()
-                            : (isDark ? new Color(20, 21, 24) : new Color(238, 241, 246));
+                            : (isDark ? new Color(20, 21, 24) : new Color(238, 241, 246)));
                     Color winBorderColor = hasDialogWp
                             ? ThemeUtils.getGlassBorderColor()
                             : (isDark ? new Color(62, 65, 72) : new Color(200, 206, 216));
@@ -4156,6 +4389,9 @@ public class SettingsDialog extends JDialog {
         uiFontSizeSelectBtn.setSelectedItem(config.getUiFontSize() > 0 ? config.getUiFontSize() : 13);
 
         compactModeCheckBox.setSelected(config.isCompactMode());
+        currentFrameColorHex = config.getFrameBackgroundColor();
+        currentFrameTransparency = config.getFrameBackgroundTransparency();
+        syncFrameTranslucencyControls();
 
         // 2. 系统
         restoreSessionsCheckBox.setSelected(config.isRestoreActiveSessions());
@@ -4647,6 +4883,9 @@ public class SettingsDialog extends JDialog {
         uiFontSelectBtn.setSelectedItem(FontUtils.DEFAULT_FONT_OPTION);
         uiFontSizeSelectBtn.setSelectedItem(13);
         compactModeCheckBox.setSelected(false);
+        currentFrameColorHex = "";
+        currentFrameTransparency = 100;
+        syncFrameTranslucencyControls();
         restoreSessionsCheckBox.setSelected(true);
         confirmExitCheckBox.setSelected(true);
         if (autoCheckUpdateCheckBox != null) {
@@ -4735,6 +4974,8 @@ public class SettingsDialog extends JDialog {
         Integer uiSize = uiFontSizeSelectBtn.getSelectedItem();
         config.setUiFontSize(uiSize != null ? uiSize : 13);
         config.setCompactMode(compactModeCheckBox.isSelected());
+        config.setFrameBackgroundColor(currentFrameColorHex);
+        config.setFrameBackgroundTransparency(currentFrameTransparency);
 
         // 系统
         config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
@@ -5056,5 +5297,33 @@ public class SettingsDialog extends JDialog {
 
     public JButton getMcpCopyConfigBtn() {
         return mcpCopyConfigBtn;
+    }
+
+    public JSlider getFrameTransparencySlider() {
+        return frameTransparencySlider;
+    }
+
+    public JButton getFrameColorBtn() {
+        return frameColorBtn;
+    }
+
+    public JSpinner getFrameRedSpinner() {
+        return frameRedSpinner;
+    }
+
+    public JSpinner getFrameGreenSpinner() {
+        return frameGreenSpinner;
+    }
+
+    public JSpinner getFrameBlueSpinner() {
+        return frameBlueSpinner;
+    }
+
+    public JButton getFrameResetDefaultBtn() {
+        return frameResetDefaultBtn;
+    }
+
+    public String getCurrentFrameColorHex() {
+        return currentFrameColorHex;
     }
 }

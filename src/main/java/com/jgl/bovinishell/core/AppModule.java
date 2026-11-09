@@ -44,9 +44,11 @@ import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.impl.CloudSyncServiceImpl;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.GistCloudSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.GitNativeSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.LocalFolderCloudSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.WebDavCloudSyncProvider;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 
 /**
@@ -133,10 +135,12 @@ public class AppModule extends AbstractModule {
         bind(AiDiagnosticService.class).asEagerSingleton();
 
         // 无服务器端到端加密云同步多后端驱动与核心服务
+        bind(GitEnvironmentService.class).asEagerSingleton();
         Multibinder<CloudSyncProvider> cloudSyncProviderBinder =
                 Multibinder.newSetBinder(binder(), CloudSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(GistCloudSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(GitRepoContentsSyncProvider.class);
+        cloudSyncProviderBinder.addBinding().to(GitNativeSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(WebDavCloudSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(LocalFolderCloudSyncProvider.class);
         bind(SyncSnapshotAssembler.class).asEagerSingleton();

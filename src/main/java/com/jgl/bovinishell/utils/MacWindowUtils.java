@@ -756,11 +756,12 @@ public final class MacWindowUtils {
                         Pointer utf8 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{clsObj, sel_UTF8String});
                         if (utf8 != null && "NSVisualEffectView".equals(utf8.getString(0))) {
                             cachedVisualEffectView = view;
-                            // 动态更新已挂载视图的材质与透光度
+                            // 动态更新已挂载视图的材质、外观与透光度
                             Pointer sel_setMaterial = getSelector("setMaterial:");
                             objc_msgSend.invoke(void.class, new Object[]{view, sel_setMaterial, AppConstants.DEFAULT_MAC_EFFECT_VIEW_MATERIAL});
                             Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
                             objc_msgSend.invoke(void.class, new Object[]{view, sel_setAlphaValue, AppConstants.DEFAULT_MAC_EFFECT_VIEW_ALPHA});
+                            syncWindowAppearance(view);
                             return; // 已挂载，直接复用并更新
                         }
                     }
@@ -804,6 +805,9 @@ public final class MacWindowUtils {
             // 5. 设置毛玻璃视图的 Alpha 通道 (减薄深色磨砂遮罩，让桌面壁纸高光与色彩充分透出)
             Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
             objc_msgSend.invoke(void.class, new Object[]{vev, sel_setAlphaValue, AppConstants.DEFAULT_MAC_EFFECT_VIEW_ALPHA});
+
+            // 5.1 同步 NSAppearance 深浅外观至毛玻璃视图，防止系统浅色模式下毛玻璃退化为灰白底
+            syncWindowAppearance(vev);
 
             // 6. 插入到 themeFrame 中 contentView 的下方 (NSWindowBelow = -1)
             Pointer sel_addSubviewPositioned = getSelector("addSubview:positioned:relativeTo:");
@@ -1407,6 +1411,9 @@ public final class MacWindowUtils {
             if (appearance != null) {
                 Pointer sel_setAppearance = getSelector("setAppearance:");
                 objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_setAppearance, appearance});
+                if (cachedVisualEffectView != null && windowPtr.equals(cachedMainWindowPtr)) {
+                    objc_msgSend.invoke(void.class, new Object[]{cachedVisualEffectView, sel_setAppearance, appearance});
+                }
             }
         } catch (Throwable t) {
             log.debug("同步 NSAppearance 外观模式跳过: {}", t.getMessage());
@@ -1506,7 +1513,10 @@ public final class MacWindowUtils {
                 }
             }
 
-            if (window != null && !window.equals(activeJavaWindow) && nonMainCandidate != null) {
+            if (window != null && activeJavaWindow != null && !window.equals(activeJavaWindow)) {
+                return nonMainCandidate;
+            }
+            if (window instanceof Dialog) {
                 return nonMainCandidate;
             }
             return firstVisible;

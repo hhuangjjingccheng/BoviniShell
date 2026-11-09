@@ -143,9 +143,19 @@ public class MainWindow extends JFrame {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
-                    // 纯净毛玻璃：完全透通至底层 NSVisualEffectView，彻底释放桌面壁纸原生物理高斯模糊与鲜亮光感
+                    // 1. 始终先使用 AlphaComposite.Clear 清空 Swing 后备缓冲区默认灰底 (#EEEEEE)，
+                    //    彻底恢复底层 macOS 原生 NSVisualEffectView 高斯模糊毛玻璃的透光效果
                     g2.setComposite(AlphaComposite.Clear);
                     g2.fillRect(0, 0, getWidth(), getHeight());
+
+                    // 2. 若用户在设置中调节了四边透明度（透明度 < 100%，alpha > 0）与自定义 RGB 颜色，
+                    //    则在透明毛玻璃基底之上叠加对应的半透明 RGB 着色层
+                    Color tint = ThemeUtils.getTranslucentMainBackgroundColor();
+                    if (tint.getAlpha() > 0) {
+                        g2.setComposite(AlphaComposite.SrcOver);
+                        g2.setColor(tint);
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                    }
                 } finally {
                     g2.dispose();
                 }
@@ -157,6 +167,9 @@ public class MainWindow extends JFrame {
         setContentPane(contentPane);
 
         getRootPane().setOpaque(false);
+        if (getLayeredPane() != null) {
+            getLayeredPane().setOpaque(false);
+        }
 
         // 1. 顶栏
         topBarPanel = new TopBarPanel(this);
@@ -244,7 +257,7 @@ public class MainWindow extends JFrame {
 
     private void initToolWindows() {
         toolWindowManager = new ToolWindowManager(mainSplit, horizSplit, verticalSplit,
-                leftAnchor, rightAnchor, bottomAnchor);
+                leftAnchor, rightAnchor, bottomAnchor, this);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
         toolWindowManager.registerToolWindow("CloudSync", "left", cloudSyncSidePanel);
         toolWindowManager.registerToolWindow("Sftp", "bottom", sftpPanelWrapper);
@@ -357,9 +370,40 @@ public class MainWindow extends JFrame {
             SwingUtilities.invokeLater(() -> {
                 if (event != null && event.getConfig() != null) {
                     applyCompactMode(event.getConfig().isCompactMode());
+                    refreshFrameTranslucency();
                 }
             });
         });
+    }
+
+    /**
+     * 刷新主窗口四边半透明背景与自定义 RGB 着色配置，确保在系统设置中点击「应用」后即时热更新生效。
+     */
+    public void refreshFrameTranslucency() {
+        Color gapColor = ThemeUtils.getMainBackgroundColor();
+        if (getContentPane() != null) {
+            getContentPane().setBackground(gapColor);
+        }
+        if (northPanel != null) {
+            northPanel.setBackground(gapColor);
+        }
+        if (farLeftBarPanel != null) {
+            farLeftBarPanel.setBackground(gapColor);
+        }
+        if (farRightBarPanel != null) {
+            farRightBarPanel.setBackground(gapColor);
+        }
+        if (statusBarPanel != null) {
+            statusBarPanel.setBackground(gapColor);
+        }
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, gapColor);
+        if (MacWindowUtils.isMac()) {
+            MacWindowUtils.enableWindowTranslucency(this);
+        }
+        if (getContentPane() != null) {
+            getContentPane().repaint();
+        }
+        repaint();
     }
 
     private void initGlobalShortcuts() {
@@ -472,7 +516,13 @@ public class MainWindow extends JFrame {
         System.exit(0);
     }
 
+    private Boolean lastCompactMode = null;
+
     public void applyCompactMode(boolean compact) {
+        if (lastCompactMode != null && lastCompactMode.booleanValue() == compact) {
+            return;
+        }
+        lastCompactMode = compact;
         if (topBarPanel != null) topBarPanel.applyCompactMode(compact);
         if (farLeftBarPanel != null) farLeftBarPanel.applyCompactMode(compact);
         if (farRightBarPanel != null) farRightBarPanel.applyCompactMode(compact);
@@ -483,6 +533,22 @@ public class MainWindow extends JFrame {
         }
         revalidate();
         repaint();
+    }
+
+    /**
+     * 保持中间工作区卡片容器四边统一的半透明外边距。
+     *
+     * @param leftVisible 左侧停靠抽屉是否处于展开可见状态
+     */
+    public void updateLeftAnchorGap(boolean leftVisible) {
+        if (centerWrapper != null) {
+            AppConfig config = AppConfigManager.loadConfig();
+            boolean compact = config != null && config.isCompactMode();
+            int gap = compact ? 2 : 4;
+            centerWrapper.setBorder(new EmptyBorder(0, gap, gap, gap));
+            centerWrapper.revalidate();
+            centerWrapper.repaint();
+        }
     }
 
     /**

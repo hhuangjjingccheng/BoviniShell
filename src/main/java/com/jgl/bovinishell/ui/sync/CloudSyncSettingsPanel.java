@@ -13,11 +13,15 @@ import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.CloudSyncService;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
+import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncStatus;
+import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
+import com.jgl.bovinishell.ui.dialog.GitCommitDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -62,6 +66,7 @@ import java.util.function.Consumer;
 public class CloudSyncSettingsPanel extends JPanel {
     private static final String SUBCARD_GIST = "subcard_gist";
     private static final String SUBCARD_REPO = "subcard_repo";
+    private static final String SUBCARD_GIT_NATIVE = "subcard_git_native";
     private static final String SUBCARD_WEBDAV = "subcard_webdav";
     private static final String SUBCARD_LOCAL = "subcard_local";
 
@@ -88,12 +93,27 @@ public class CloudSyncSettingsPanel extends JPanel {
     private JPasswordField gistTokenField;
     private JTextField gistIdField;
 
-    // 私有 Git 仓库表单控件
+    // 私有 Git 仓库表单控件 (REST API)
     private JPasswordField repoTokenField;
     private JTextField repoOwnerField;
     private JTextField repoNameField;
     private JTextField repoBranchField;
     private JTextField repoPathField;
+
+    // 通用原生 Git 仓库表单控件 (SSH / HTTPS / Local CLI)
+    private JTextField gitRemoteUrlField;
+    private JTextField gitNativeBranchField;
+    private JTextField gitLocalDirField;
+    private JButton browseGitLocalDirBtn;
+
+    // 本机 Git 运行环境检测卡片控件（参考 IDEA Git 架构）
+    private JTextField gitExecPathField;
+    private JButton browseGitExecBtn;
+    private JButton testGitBtn;
+    private JLabel gitStatusBadgeLabel;
+    private JTextField gitAuthorField;
+    private JTextField gitCommitTemplateField;
+    private JCheckBox gitShowCommitDialogCheckBox;
 
     // WebDAV 表单控件
     private JTextField webDavUrlField;
@@ -188,12 +208,22 @@ public class CloudSyncSettingsPanel extends JPanel {
         ));
         providerCardsPanel.add(createGistSubForm(), SUBCARD_GIST);
         providerCardsPanel.add(createRepoSubForm(), SUBCARD_REPO);
+        providerCardsPanel.add(createGitNativeSubForm(), SUBCARD_GIT_NATIVE);
         providerCardsPanel.add(createWebDavSubForm(), SUBCARD_WEBDAV);
         providerCardsPanel.add(createLocalFolderSubForm(), SUBCARD_LOCAL);
 
         gbc.gridy = row++;
         gbc.insets = new Insets(2, 0, 8, 0);
         form.add(providerCardsPanel, gbc);
+
+        // ==================== 2.1 本机 Git 运行环境（参考 IDEA Git 架构） ====================
+        gbc.gridy = row++;
+        gbc.insets = new Insets(8, 0, 6, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_SECTION_TITLE)), gbc);
+
+        gbc.gridy = row++;
+        gbc.insets = new Insets(2, 0, 8, 0);
+        form.add(createGitEnvCard(), gbc);
 
         // ==================== 3. 零知识端到端加密 ====================
         gbc.gridy = row++;
@@ -294,11 +324,22 @@ public class CloudSyncSettingsPanel extends JPanel {
 
         repoTokenField = createPasswordField(320);
         repoOwnerField = createTextField(180);
+        repoOwnerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "如: username");
         repoNameField = createTextField(180);
+        repoNameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "如: repo 或完整 URL");
         repoBranchField = createTextField(140);
         repoBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
         repoPathField = createTextField(260);
         repoPathField.setText(AppConstants.CLOUD_SYNC_VAULT_FILENAME);
+
+        java.awt.event.FocusAdapter repoUrlAdapter = new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                splitRepoUrlIfNeeded();
+            }
+        };
+        repoOwnerField.addFocusListener(repoUrlAdapter);
+        repoNameField.addFocusListener(repoUrlAdapter);
 
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_TOKEN), wrapPasswordWithEye(repoTokenField));
         addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_OWNER), repoOwnerField);
@@ -306,6 +347,124 @@ public class CloudSyncSettingsPanel extends JPanel {
         addFormRow(p, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), repoBranchField);
         addFormRow(p, 4, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_PATH), repoPathField);
         return p;
+    }
+
+    private JPanel createGitNativeSubForm() {
+        JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false);
+
+        gitRemoteUrlField = createTextField(340);
+        gitRemoteUrlField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
+                "git@github.com:username/bovini-vault.git 或 https://...");
+        gitNativeBranchField = createTextField(140);
+        gitNativeBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
+
+        gitLocalDirField = createTextField(240);
+        gitLocalDirField.setText(AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);
+
+        browseGitLocalDirBtn = new JButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BROWSE));
+        browseGitLocalDirBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        browseGitLocalDirBtn.setFocusable(false);
+
+        JPanel localDirBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        localDirBox.setOpaque(false);
+        localDirBox.add(gitLocalDirField);
+        localDirBox.add(browseGitLocalDirBtn);
+
+        addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL), gitRemoteUrlField);
+
+        GridBagConstraints hint1Gbc = new GridBagConstraints();
+        hint1Gbc.gridx = 1;
+        hint1Gbc.gridy = 1;
+        hint1Gbc.weightx = 1.0;
+        hint1Gbc.fill = GridBagConstraints.HORIZONTAL;
+        hint1Gbc.anchor = GridBagConstraints.WEST;
+        hint1Gbc.insets = new Insets(0, 0, 4, 0);
+        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL_HINT)), hint1Gbc);
+
+        addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), gitNativeBranchField);
+        addFormRow(p, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR), localDirBox);
+
+        GridBagConstraints hint2Gbc = new GridBagConstraints();
+        hint2Gbc.gridx = 1;
+        hint2Gbc.gridy = 4;
+        hint2Gbc.weightx = 1.0;
+        hint2Gbc.fill = GridBagConstraints.HORIZONTAL;
+        hint2Gbc.anchor = GridBagConstraints.WEST;
+        hint2Gbc.insets = new Insets(0, 0, 4, 0);
+        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR_HINT)), hint2Gbc);
+
+        return p;
+    }
+
+    private JPanel createGitEnvCard() {
+        JPanel card = new JPanel(new GridBagLayout());
+        card.setOpaque(false);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                new EmptyBorder(8, 12, 8, 12)
+        ));
+
+        // 行 0: Git 可执行路径输入框 + 浏览 + 测试按钮
+        gitExecPathField = createTextField(240);
+        gitExecPathField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "/usr/bin/git 或自动探测");
+
+        browseGitExecBtn = new JButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BROWSE));
+        browseGitExecBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        browseGitExecBtn.setFocusable(false);
+
+        testGitBtn = new JButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_BTN_TEST));
+        testGitBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+        testGitBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        testGitBtn.setFocusable(false);
+        testGitBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        JPanel execPathBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        execPathBox.setOpaque(false);
+        execPathBox.add(gitExecPathField);
+        execPathBox.add(browseGitExecBtn);
+        execPathBox.add(testGitBtn);
+
+        addFormRow(card, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_EXECUTABLE), execPathBox);
+
+        // 行 1: Git 探活状态徽标显示行 (仿 IDEA Test 结果高亮呈现)
+        gitStatusBadgeLabel = new JLabel("正在检测本机 Git 环境...");
+        gitStatusBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        gitStatusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+
+        GridBagConstraints badgeGbc = new GridBagConstraints();
+        badgeGbc.gridx = 1;
+        badgeGbc.gridy = 1;
+        badgeGbc.weightx = 1.0;
+        badgeGbc.fill = GridBagConstraints.HORIZONTAL;
+        badgeGbc.anchor = GridBagConstraints.WEST;
+        badgeGbc.insets = new Insets(0, 0, 6, 0);
+        card.add(gitStatusBadgeLabel, badgeGbc);
+
+        // 行 2: 提交者身份 (Author)
+        gitAuthorField = createTextField(260);
+        gitAuthorField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Name <email@example.com>");
+        addFormRow(card, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_AUTHOR), gitAuthorField);
+
+        // 行 3: 提交信息模板
+        gitCommitTemplateField = createTextField(340);
+        gitCommitTemplateField.setText(AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE);
+        addFormRow(card, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_COMMIT_TEMPLATE), gitCommitTemplateField);
+
+        // 行 4: 推送前显示 IDEA 风格提交对话框
+        gitShowCommitDialogCheckBox = createStyledCheckBox(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_SHOW_DIALOG));
+        gitShowCommitDialogCheckBox.setSelected(true);
+
+        GridBagConstraints cbGbc = new GridBagConstraints();
+        cbGbc.gridx = 1;
+        cbGbc.gridy = 4;
+        cbGbc.weightx = 1.0;
+        cbGbc.fill = GridBagConstraints.HORIZONTAL;
+        cbGbc.anchor = GridBagConstraints.WEST;
+        cbGbc.insets = new Insets(2, 0, 2, 0);
+        card.add(gitShowCommitDialogCheckBox, cbGbc);
+
+        return card;
     }
 
     private JPanel createWebDavSubForm() {
@@ -439,6 +598,33 @@ public class CloudSyncSettingsPanel extends JPanel {
                     I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_ICLOUD_LOCATED, detected));
         });
 
+        browseGitExecBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+            String cur = gitExecPathField.getText().trim();
+            if (!cur.isEmpty()) {
+                chooser.setSelectedFile(new File(cur));
+            }
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
+                gitExecPathField.setText(chooser.getSelectedFile().getAbsolutePath());
+                runTestGitEnv();
+            }
+        });
+
+        testGitBtn.addActionListener(e -> runTestGitEnv());
+
+        browseGitLocalDirBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            String cur = gitLocalDirField.getText().trim();
+            if (!cur.isEmpty()) {
+                chooser.setSelectedFile(new File(cur));
+            }
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
+                gitLocalDirField.setText(chooser.getSelectedFile().getAbsolutePath());
+            }
+        });
+
         testConnBtn.addActionListener(e -> runTestConnection());
         smartSyncBtn.addActionListener(e -> runSmartSync());
         pushBtn.addActionListener(e -> runPushNow());
@@ -471,6 +657,15 @@ public class CloudSyncSettingsPanel extends JPanel {
         repoBranchField.setText(cfg.getRepoBranch());
         repoPathField.setText(cfg.getRepoFilePath());
 
+        gitRemoteUrlField.setText(cfg.getGitRemoteUrl());
+        gitNativeBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
+        gitLocalDirField.setText(cfg.getGitLocalRepoDir());
+
+        gitExecPathField.setText(cfg.getGitExecutablePath());
+        gitAuthorField.setText(formatAuthorDisplay(cfg.getGitAuthorName(), cfg.getGitAuthorEmail()));
+        gitCommitTemplateField.setText(cfg.getGitCommitMessageTemplate());
+        gitShowCommitDialogCheckBox.setSelected(cfg.isGitShowCommitDialog());
+
         webDavUrlField.setText(cfg.getWebDavUrl());
         webDavUserField.setText(cfg.getWebDavUsername());
         webDavPassField.setText(cfg.getWebDavPasswordPlain());
@@ -500,6 +695,8 @@ public class CloudSyncSettingsPanel extends JPanel {
         if (service != null) {
             refreshStatusBadge(service.getCurrentStatus(), service.getLastStatusMessage());
         }
+
+        runTestGitEnv();
     }
 
     /**
@@ -524,6 +721,12 @@ public class CloudSyncSettingsPanel extends JPanel {
         switchSubFormByProvider(CloudSyncProviderType.GITHUB_GIST);
         repoBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
         repoPathField.setText(AppConstants.CLOUD_SYNC_VAULT_FILENAME);
+        gitRemoteUrlField.setText("");
+        gitNativeBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
+        gitLocalDirField.setText(AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);
+        gitExecPathField.setText("");
+        gitCommitTemplateField.setText(AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE);
+        gitShowCommitDialogCheckBox.setSelected(true);
         webDavDirField.setText(AppConstants.DEFAULT_CLOUD_SYNC_WEBDAV_DIR);
         syncSessionsCheckBox.setSelected(true);
         syncProjectsCheckBox.setSelected(true);
@@ -550,8 +753,36 @@ public class CloudSyncSettingsPanel extends JPanel {
         return draft;
     }
 
+    private void splitRepoUrlIfNeeded() {
+        if (repoOwnerField == null || repoNameField == null) {
+            return;
+        }
+        String ownerText = repoOwnerField.getText().trim();
+        String repoText = repoNameField.getText().trim();
+
+        if (ownerText.contains("/") || ownerText.contains("://") || ownerText.contains("@")) {
+            String[] parts = CloudSyncConfig.parseOwnerAndRepo(ownerText);
+            if (!parts[0].isBlank()) {
+                repoOwnerField.setText(parts[0]);
+            }
+            if (!parts[1].isBlank() && repoText.isBlank()) {
+                repoNameField.setText(parts[1]);
+            }
+        }
+        if (repoText.contains("/") || repoText.contains("://") || repoText.contains("@")) {
+            String[] parts = CloudSyncConfig.parseOwnerAndRepo(repoText);
+            if (!parts[0].isBlank() && (repoOwnerField.getText().trim().isBlank() || repoOwnerField.getText().trim().equals(parts[1]))) {
+                repoOwnerField.setText(parts[0]);
+            }
+            if (!parts[1].isBlank()) {
+                repoNameField.setText(parts[1]);
+            }
+        }
+    }
+
     private void populateSyncConfigFromForm(CloudSyncConfig cfg) {
         cfg.setEnabled(enabledCheckBox.isSelected());
+        splitRepoUrlIfNeeded();
         CloudSyncProviderType selectedType = providerSelectBtn.getSelectedItem();
         if (selectedType == null) {
             selectedType = CloudSyncProviderType.GITHUB_GIST;
@@ -567,8 +798,19 @@ public class CloudSyncSettingsPanel extends JPanel {
         cfg.setGistId(gistIdField.getText().trim());
         cfg.setRepoOwner(repoOwnerField.getText().trim());
         cfg.setRepoName(repoNameField.getText().trim());
-        cfg.setRepoBranch(repoBranchField.getText().trim());
+        if (selectedType == CloudSyncProviderType.GIT_NATIVE) {
+            cfg.setRepoBranch(gitNativeBranchField.getText().trim());
+        } else {
+            cfg.setRepoBranch(repoBranchField.getText().trim());
+        }
         cfg.setRepoFilePath(repoPathField.getText().trim());
+
+        cfg.setGitRemoteUrl(gitRemoteUrlField.getText().trim());
+        cfg.setGitLocalRepoDir(gitLocalDirField.getText().trim());
+        cfg.setGitExecutablePath(gitExecPathField.getText().trim());
+        cfg.setGitCommitMessageTemplate(gitCommitTemplateField.getText().trim());
+        cfg.setGitShowCommitDialog(gitShowCommitDialogCheckBox.isSelected());
+        parseAuthorToConfig(gitAuthorField.getText().trim(), cfg);
 
         cfg.setWebDavUrl(webDavUrlField.getText().trim());
         cfg.setWebDavUsername(webDavUserField.getText().trim());
@@ -640,6 +882,53 @@ public class CloudSyncSettingsPanel extends JPanel {
             return;
         }
         flushFormToPersistentConfig();
+        CloudSyncConfig cfg = AppConfigManager.loadConfig().getCloudSync();
+
+        CloudSyncProviderType type = cfg.getProviderTypeEnum();
+        boolean isGitBackend = (type == CloudSyncProviderType.GIT_NATIVE
+                || type == CloudSyncProviderType.GITHUB_REPO
+                || type == CloudSyncProviderType.GITEE_REPO);
+
+        if (isGitBackend && cfg.isGitShowCommitDialog()) {
+            SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
+            SyncPlainSnapshot snapshot = assembler != null ? assembler.buildLocalSnapshot(cfg) : null;
+            long nextRev = cfg.getLastSyncedRevision() + 1L;
+            boolean allowCommitOnly = (type == CloudSyncProviderType.GIT_NATIVE);
+
+            Window parentWindow = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
+            GitCommitDialog.GitCommitDecision decision = GitCommitDialog.showCommitDialog(
+                    parentWindow, cfg, snapshot, nextRev, allowCommitOnly
+            );
+
+            if (decision.action() == GitCommitDialog.Action.CANCEL) {
+                return;
+            }
+
+            if (!decision.authorName().isBlank()) {
+                cfg.setGitAuthorName(decision.authorName());
+            }
+            if (!decision.authorEmail().isBlank()) {
+                cfg.setGitAuthorEmail(decision.authorEmail());
+            }
+
+            setButtonsBusy(true);
+            if (decision.action() == GitCommitDialog.Action.COMMIT_ONLY) {
+                service.commitLocallyAsync(decision.commitMessage())
+                        .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
+                            setButtonsBusy(false);
+                            handleSyncResultToast(res, ex);
+                        }));
+            } else {
+                service.pushNowAsync(true, decision.commitMessage())
+                        .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
+                            setButtonsBusy(false);
+                            reloadGistIdFromConfig();
+                            handleSyncResultToast(res, ex);
+                        }));
+            }
+            return;
+        }
+
         setButtonsBusy(true);
         service.pushNowAsync(true).whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
             setButtonsBusy(false);
@@ -766,6 +1055,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         switch (type) {
             case GITHUB_GIST, GITEE_GIST -> providerCardLayout.show(providerCardsPanel, SUBCARD_GIST);
             case GITHUB_REPO, GITEE_REPO -> providerCardLayout.show(providerCardsPanel, SUBCARD_REPO);
+            case GIT_NATIVE -> providerCardLayout.show(providerCardsPanel, SUBCARD_GIT_NATIVE);
             case WEBDAV -> providerCardLayout.show(providerCardsPanel, SUBCARD_WEBDAV);
             case LOCAL_FOLDER -> providerCardLayout.show(providerCardsPanel, SUBCARD_LOCAL);
         }
@@ -895,5 +1185,109 @@ public class CloudSyncSettingsPanel extends JPanel {
 
     public JCheckBox getIncludeKeyFilesCheckBox() {
         return includeKeyFilesCheckBox;
+    }
+
+    public JTextField getGitExecPathField() {
+        return gitExecPathField;
+    }
+
+    public JButton getTestGitBtn() {
+        return testGitBtn;
+    }
+
+    public JLabel getGitStatusBadgeLabel() {
+        return gitStatusBadgeLabel;
+    }
+
+    public JTextField getGitAuthorField() {
+        return gitAuthorField;
+    }
+
+    public JTextField getGitRemoteUrlField() {
+        return gitRemoteUrlField;
+    }
+
+    public JTextField getGitCommitTemplateField() {
+        return gitCommitTemplateField;
+    }
+
+    public JCheckBox getGitShowCommitDialogCheckBox() {
+        return gitShowCommitDialogCheckBox;
+    }
+
+    private void runTestGitEnv() {
+        GitEnvironmentService gitService = getGitEnvServiceSafely();
+        if (gitService == null) {
+            if (gitStatusBadgeLabel != null) gitStatusBadgeLabel.setText("Git 服务未就绪");
+            return;
+        }
+        if (testGitBtn != null) testGitBtn.setEnabled(false);
+        if (gitStatusBadgeLabel != null) {
+            gitStatusBadgeLabel.setText("正在执行 Git 探活与配置探测...");
+            gitStatusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+
+        String pathInput = gitExecPathField != null ? gitExecPathField.getText().trim() : "";
+        gitService.testGitAsync(pathInput).whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
+            if (testGitBtn != null) testGitBtn.setEnabled(true);
+            if (gitStatusBadgeLabel == null) return;
+            if (ex != null || res == null || !res.available()) {
+                gitStatusBadgeLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getDangerColor()));
+                gitStatusBadgeLabel.setForeground(ThemeUtils.getDangerColor());
+                gitStatusBadgeLabel.setText(res != null ? res.getFormattedSummary() : "Git 检测失败: " + (ex != null ? ex.getMessage() : ""));
+            } else {
+                gitStatusBadgeLabel.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getSuccessColor()));
+                gitStatusBadgeLabel.setForeground(ThemeUtils.getSuccessColor());
+                gitStatusBadgeLabel.setText(res.getFormattedSummary());
+                if (gitExecPathField != null && gitExecPathField.getText().trim().isEmpty() && !res.executablePath().isBlank()) {
+                    gitExecPathField.setText(res.executablePath());
+                }
+                if (gitAuthorField != null && gitAuthorField.getText().trim().isEmpty() && !res.getAuthorIdentity().isBlank()) {
+                    gitAuthorField.setText(res.getAuthorIdentity());
+                }
+            }
+        }));
+    }
+
+    private static String formatAuthorDisplay(String name, String email) {
+        if (name == null || name.isBlank()) return email != null ? email.trim() : "";
+        if (email == null || email.isBlank()) return name.trim();
+        return name.trim() + " <" + email.trim() + ">";
+    }
+
+    private static void parseAuthorToConfig(String raw, CloudSyncConfig cfg) {
+        if (raw == null || raw.isBlank()) {
+            cfg.setGitAuthorName("");
+            cfg.setGitAuthorEmail("");
+            return;
+        }
+        int lt = raw.indexOf('<');
+        int gt = raw.indexOf('>');
+        if (lt >= 0 && gt > lt) {
+            cfg.setGitAuthorName(raw.substring(0, lt).trim());
+            cfg.setGitAuthorEmail(raw.substring(lt + 1, gt).trim());
+        } else if (raw.contains("@")) {
+            cfg.setGitAuthorName("");
+            cfg.setGitAuthorEmail(raw.trim());
+        } else {
+            cfg.setGitAuthorName(raw.trim());
+            cfg.setGitAuthorEmail("");
+        }
+    }
+
+    private static SyncSnapshotAssembler getSnapshotAssemblerSafely() {
+        try {
+            return AppContext.getService(SyncSnapshotAssembler.class);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static GitEnvironmentService getGitEnvServiceSafely() {
+        try {
+            return AppContext.getService(GitEnvironmentService.class);
+        } catch (Exception ignored) {
+            return new GitEnvironmentService();
+        }
     }
 }

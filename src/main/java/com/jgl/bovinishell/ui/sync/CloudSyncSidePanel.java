@@ -14,13 +14,17 @@ import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.CloudSyncService;
+import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
+import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncResult.ActionType;
 import com.jgl.bovinishell.sync.model.SyncStatus;
+import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
+import com.jgl.bovinishell.ui.dialog.GitCommitDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -121,11 +125,14 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
 
-        // 1. 顶部标题栏（左右严格对称 8px 内边距，对齐 ExplorerPanel / McpMonitorPanel 标准头部）
+        // 1. 顶部标题栏（左右严格对称 SIDE_PADDING 内边距，对齐 ExplorerPanel / McpMonitorPanel 标准头部）
         JPanel topHeader = new JPanel(new BorderLayout(6, 0));
         topHeader.setOpaque(false);
         topHeader.setPreferredSize(new Dimension(0, ThemeUtils.getHeaderHeight()));
-        topHeader.setBorder(ThemeUtils.createHeaderBorder());
+        topHeader.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                BorderFactory.createEmptyBorder(0, SIDE_PADDING, 0, SIDE_PADDING)
+        ));
 
         JPanel headerLeft = new JPanel(new BorderLayout(6, 0));
         headerLeft.setOpaque(false);
@@ -181,6 +188,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         providerMetaLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         providerMetaLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         providerMetaLabel.setMinimumSize(new Dimension(0, 16));
+        providerMetaLabel.setPreferredSize(new Dimension(0, 16));
         statusCard.add(providerMetaLabel, BorderLayout.SOUTH);
 
         GridBagConstraints gbcCard = createFullWidthGbc(0, new Insets(0, 0, 10, 0));
@@ -242,15 +250,32 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         // 2.4 本地安全还原点分栏标题行（左标题 + 右数量徽标）
         JPanel backupsHeaderRow = new JPanel(new BorderLayout(6, 0));
         backupsHeaderRow.setOpaque(false);
+        backupsHeaderRow.setBorder(new EmptyBorder(2, 2, 2, 2));
 
         backupsTitleLabel = new JLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_SIDEBAR_BACKUPS_TITLE));
         backupsTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         backupsTitleLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         backupsHeaderRow.add(backupsTitleLabel, BorderLayout.WEST);
 
-        backupsCountLabel = new JLabel("0");
+        backupsCountLabel = new JLabel("0") {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (!"0".equals(getText())) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 20) : new Color(0, 0, 0, 15));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
         backupsCountLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         backupsCountLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        backupsCountLabel.setBorder(new EmptyBorder(1, 6, 1, 6));
         backupsHeaderRow.add(backupsCountLabel, BorderLayout.EAST);
 
         GridBagConstraints gbcBackupTitle = createFullWidthGbc(3, new Insets(0, 0, 2, 0));
@@ -458,6 +483,41 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             return;
         }
         Window owner = resolveOwnerWindow();
+        AppConfig appConfig = AppConfigManager.loadConfig();
+        CloudSyncConfig cfg = appConfig != null ? appConfig.getCloudSync() : null;
+
+        if (cfg != null && cfg.isEnabled()) {
+            CloudSyncProviderType type = cfg.getProviderTypeEnum();
+            boolean isGitBackend = (type == CloudSyncProviderType.GIT_NATIVE
+                    || type == CloudSyncProviderType.GITHUB_REPO
+                    || type == CloudSyncProviderType.GITEE_REPO);
+
+            if (isGitBackend && cfg.isGitShowCommitDialog()) {
+                SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
+                SyncPlainSnapshot snapshot = assembler != null ? assembler.buildLocalSnapshot(cfg) : null;
+                long nextRev = cfg.getLastSyncedRevision() + 1L;
+                boolean allowCommitOnly = (type == CloudSyncProviderType.GIT_NATIVE);
+
+                GitCommitDialog.GitCommitDecision decision = GitCommitDialog.showCommitDialog(
+                        owner, cfg, snapshot, nextRev, allowCommitOnly
+                );
+
+                if (decision.action() == GitCommitDialog.Action.CANCEL) {
+                    return;
+                }
+
+                if (decision.action() == GitCommitDialog.Action.COMMIT_ONLY) {
+                    service.commitLocallyAsync(decision.commitMessage())
+                            .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> handleSyncCompletion(owner, res, ex)));
+                    return;
+                }
+
+                service.pushNowAsync(false, decision.commitMessage())
+                        .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> handleSyncCompletion(owner, res, ex)));
+                return;
+            }
+        }
+
         service.pushNowAsync(false)
                 .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> handleSyncCompletion(owner, res, ex)));
     }
@@ -520,6 +580,14 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private static CloudSyncService getSyncServiceSafely() {
         try {
             return AppContext.getService(CloudSyncService.class);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static SyncSnapshotAssembler getSnapshotAssemblerSafely() {
+        try {
+            return AppContext.getService(SyncSnapshotAssembler.class);
         } catch (Exception ignored) {
             return null;
         }

@@ -278,6 +278,12 @@ public interface I18nKeys {
     String SETTINGS_SECTION_THEME_LANG = "settings.section.theme_lang";
     String SETTINGS_SECTION_UI_FONT = "settings.section.ui_font";
     String SETTINGS_SECTION_UI_OPTIONS = "settings.section.ui_options";
+    String SETTINGS_SECTION_FRAME_TRANSLUCENCY = "settings.section.frame_translucency";
+    String SETTINGS_LABEL_FRAME_TRANSPARENCY = "settings.label.frame_transparency";
+    String SETTINGS_LABEL_FRAME_COLOR = "settings.label.frame_color";
+    String SETTINGS_BTN_FRAME_COLOR_RESET = "settings.btn.frame_color_reset";
+    String SETTINGS_DESC_FRAME_TRANSLUCENCY = "settings.desc.frame_translucency";
+    String SETTINGS_FRAME_COLOR_CHOOSER_TITLE = "settings.frame.color_chooser_title";
     String SETTINGS_SHFMT_CHOOSER_TITLE = "settings.shfmt.chooser_title";
     String SETTINGS_SHFMT_CUSTOM_AVAILABLE = "settings.shfmt.custom_available";
     String SETTINGS_SHFMT_CUSTOM_UNAVAILABLE = "settings.shfmt.custom_unavailable";
@@ -620,6 +626,7 @@ public interface I18nKeys {
     String CLOUD_SYNC_PROVIDER_GITEE_GIST = "cloud_sync.provider.gitee_gist";
     String CLOUD_SYNC_PROVIDER_GITHUB_REPO = "cloud_sync.provider.github_repo";
     String CLOUD_SYNC_PROVIDER_GITEE_REPO = "cloud_sync.provider.gitee_repo";
+    String CLOUD_SYNC_PROVIDER_GIT_NATIVE = "cloud_sync.provider.git_native";
     String CLOUD_SYNC_PROVIDER_WEBDAV = "cloud_sync.provider.webdav";
     String CLOUD_SYNC_PROVIDER_LOCAL_FOLDER = "cloud_sync.provider.local_folder";
     String CLOUD_SYNC_FIELD_TOKEN = "cloud_sync.field.token";
@@ -683,6 +690,43 @@ public interface I18nKeys {
     String CLOUD_SYNC_LABEL_CIPHER_SUITE = "cloud_sync.label.cipher_suite";
     String CLOUD_SYNC_CIPHER_AES256 = "cloud_sync.cipher.aes256";
     String CLOUD_SYNC_CIPHER_SM4 = "cloud_sync.cipher.sm4";
+
+    // --- 本机 Git 环境与 IDEA 风格提交对话框常量 ---
+    String CLOUD_SYNC_GIT_SECTION_TITLE = "cloud_sync.git.section.title";
+    String CLOUD_SYNC_GIT_FIELD_EXECUTABLE = "cloud_sync.git.field.executable";
+    String CLOUD_SYNC_GIT_BTN_TEST = "cloud_sync.git.btn.test";
+    String CLOUD_SYNC_GIT_BTN_DETECT = "cloud_sync.git.btn.detect";
+    String CLOUD_SYNC_GIT_STATUS_DETECTED = "cloud_sync.git.status.detected";
+    String CLOUD_SYNC_GIT_STATUS_NOT_FOUND = "cloud_sync.git.status.not_found";
+    String CLOUD_SYNC_GIT_FIELD_AUTHOR = "cloud_sync.git.field.author";
+    String CLOUD_SYNC_GIT_AUTHOR_HINT = "cloud_sync.git.author.hint";
+    String CLOUD_SYNC_GIT_FIELD_COMMIT_TEMPLATE = "cloud_sync.git.field.commit_template";
+    String CLOUD_SYNC_GIT_FIELD_SHOW_DIALOG = "cloud_sync.git.field.show_dialog";
+    String CLOUD_SYNC_GIT_FIELD_REMOTE_URL = "cloud_sync.git.field.remote_url";
+    String CLOUD_SYNC_GIT_FIELD_REMOTE_URL_HINT = "cloud_sync.git.field.remote_url_hint";
+    String CLOUD_SYNC_GIT_FIELD_LOCAL_DIR = "cloud_sync.git.field.local_dir";
+    String CLOUD_SYNC_GIT_FIELD_LOCAL_DIR_HINT = "cloud_sync.git.field.local_dir_hint";
+    String CLOUD_SYNC_DIALOG_COMMIT_TITLE = "cloud_sync.dialog.commit.title";
+    String CLOUD_SYNC_DIALOG_COMMIT_SECTION_SUMMARY = "cloud_sync.dialog.commit.section.summary";
+    String CLOUD_SYNC_DIALOG_COMMIT_SECTION_MESSAGE = "cloud_sync.dialog.commit.section.message";
+    String CLOUD_SYNC_DIALOG_COMMIT_SECTION_AUTHOR = "cloud_sync.dialog.commit.section.author";
+    String CLOUD_SYNC_DIALOG_COMMIT_BTN_COMMIT_AND_PUSH = "cloud_sync.dialog.commit.btn.commit_and_push";
+    String CLOUD_SYNC_DIALOG_COMMIT_BTN_COMMIT = "cloud_sync.dialog.commit.btn.commit";
+    String CLOUD_SYNC_DIALOG_COMMIT_BTN_CANCEL = "cloud_sync.dialog.commit.btn.cancel";
+    String CLOUD_SYNC_DIALOG_COMMIT_PRESET_SYNC = "cloud_sync.dialog.commit.preset.sync";
+    String CLOUD_SYNC_DIALOG_COMMIT_PRESET_BACKUP = "cloud_sync.dialog.commit.preset.backup";
+    String CLOUD_SYNC_DIALOG_COMMIT_PRESET_UPDATE = "cloud_sync.dialog.commit.preset.update";
+    String CLOUD_SYNC_DIALOG_COMMIT_SCOPE_SESSIONS = "cloud_sync.dialog.commit.scope.sessions";
+    String CLOUD_SYNC_DIALOG_COMMIT_SCOPE_PROJECTS = "cloud_sync.dialog.commit.scope.projects";
+    String CLOUD_SYNC_DIALOG_COMMIT_SCOPE_KEYS = "cloud_sync.dialog.commit.scope.keys";
+    String CLOUD_SYNC_DIALOG_COMMIT_SCOPE_COMMANDS = "cloud_sync.dialog.commit.scope.commands";
+    String CLOUD_SYNC_DIALOG_COMMIT_SCOPE_HISTORY = "cloud_sync.dialog.commit.scope.history";
+    String CLOUD_SYNC_DIALOG_COMMIT_REV_BUMP = "cloud_sync.dialog.commit.rev_bump";
+    String CLOUD_SYNC_DIALOG_COMMIT_TARGET_BRANCH = "cloud_sync.dialog.commit.target_branch";
+    String CLOUD_SYNC_DIALOG_COMMIT_TARGET_REMOTE = "cloud_sync.dialog.commit.target_remote";
+    String CLOUD_SYNC_TOAST_COMMITTED_LOCALLY = "cloud_sync.toast.committed_locally";
+    String CLOUD_SYNC_ERR_GIT_NOT_FOUND = "cloud_sync.err.git_not_found";
+    String CLOUD_SYNC_ERR_GIT_REMOTE_FAILED = "cloud_sync.err.git_remote_failed";
 
     String INDEX_DIALOG_PROTOCOL_DOCKER = "index.dialog.protocol.docker";
     String INDEX_DIALOG_PROTOCOL_K8S = "index.dialog.protocol.k8s";

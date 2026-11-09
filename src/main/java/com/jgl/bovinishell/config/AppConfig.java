@@ -85,6 +85,14 @@ public class AppConfig {
     private float floatingPopoverBackgroundOpacity = 0.25f;
     private String floatingPopoverBackgroundStyle = "COVER";
     /**
+     * 主窗口四边半透明边框自定义 RGB 颜色（#RRGGBB 十六进制格式，留空则跟随主题默认色）。
+     */
+    private String frameBackgroundColor = "";
+    /**
+     * 主窗口四边半透明边框透明度百分比（0 ~ 100，默认 100 表示 100% 纯净毛玻璃透光）。
+     */
+    private int frameBackgroundTransparency = 100;
+    /**
      * SSH 连接超时时间（秒）。
      */
     private int sshTimeoutSeconds = 15;
@@ -439,6 +447,22 @@ public class AppConfig {
 
     public void setCustomShfmtPath(String customShfmtPath) {
         this.customShfmtPath = customShfmtPath;
+    }
+
+    public String getFrameBackgroundColor() {
+        return frameBackgroundColor != null ? frameBackgroundColor.trim() : "";
+    }
+
+    public void setFrameBackgroundColor(String frameBackgroundColor) {
+        this.frameBackgroundColor = frameBackgroundColor != null ? frameBackgroundColor.trim() : "";
+    }
+
+    public int getFrameBackgroundTransparency() {
+        return Math.max(0, Math.min(100, frameBackgroundTransparency));
+    }
+
+    public void setFrameBackgroundTransparency(int frameBackgroundTransparency) {
+        this.frameBackgroundTransparency = Math.max(0, Math.min(100, frameBackgroundTransparency));
     }
 
     public String getExplorerBackgroundImagePath() {

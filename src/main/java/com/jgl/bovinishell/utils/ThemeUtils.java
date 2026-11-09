@@ -42,19 +42,68 @@ public class ThemeUtils {
     }
 
     /**
-     * 获取主工作台与卡片外区域的半透明调和色 (纯净毛玻璃：完全透通，alpha = 0)，
-     * 专供主窗口 contentPane 作为纯净透通底色与底层 NSVisualEffectView 原生融合。
+     * 获取主工作台与卡片外区域的半透明调和色 (默认纯净毛玻璃：完全透通，alpha = 0；支持用户调节透明度与 RGB 颜色)，
+     * 专供主窗口 contentPane 作为透通/着色底色与底层 NSVisualEffectView 原生融合。
      */
     public static Color getTranslucentMainBackgroundColor() {
         Color base = getOpaqueMainBackgroundColor();
-        return new Color(base.getRed(), base.getGreen(), base.getBlue(), AppConstants.DEFAULT_MAIN_BG_ALPHA);
+        int transparency = 100;
+        try {
+            AppConfig config = AppConfigManager.loadConfig();
+            if (config != null) {
+                transparency = config.getFrameBackgroundTransparency();
+            }
+        } catch (Throwable ignored) {
+        }
+        int clampedTransparency = Math.max(0, Math.min(100, transparency));
+        int alpha = Math.round(255 * (100 - clampedTransparency) / 100.0f);
+        return new Color(base.getRed(), base.getGreen(), base.getBlue(), alpha);
     }
 
     /**
-     * 获取主工作台与外层主体背景色的纯不透明版本 (深色 #2B2D30，浅色 #EBECF0)。
+     * 获取主题默认的四边纯不透明背景基色 (深色 #2B2D30，浅色 #EBECF0)。
+     */
+    public static Color getDefaultOpaqueMainBackgroundColor() {
+        return isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0);
+    }
+
+    /**
+     * 获取主工作台与外层主体背景色的纯不透明版本 (若用户自定义了四边 RGB 颜色则优先使用，否则深色 #2B2D30，浅色 #EBECF0)。
      */
     public static Color getOpaqueMainBackgroundColor() {
-        return isDark() ? new Color(0x2B, 0x2D, 0x30) : new Color(0xEB, 0xEC, 0xF0);
+        Color fallback = getDefaultOpaqueMainBackgroundColor();
+        try {
+            AppConfig config = AppConfigManager.loadConfig();
+            if (config != null) {
+                String customHex = config.getFrameBackgroundColor();
+                if (customHex != null && !customHex.isBlank()) {
+                    return parseHexColor(customHex, fallback);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    /**
+     * 解析 #RRGGBB 格式的十六进制颜色字符串，解析失败时安全回退至默认值。
+     */
+    public static Color parseHexColor(String hex, Color fallback) {
+        if (hex == null || hex.isBlank()) {
+            return fallback;
+        }
+        String clean = hex.trim();
+        if (clean.startsWith("#")) {
+            clean = clean.substring(1);
+        }
+        if (clean.length() == 6) {
+            try {
+                int rgb = Integer.parseInt(clean, 16);
+                return new Color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return fallback;
     }
 
     /**

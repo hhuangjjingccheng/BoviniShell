@@ -69,8 +69,7 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
         HttpRequest req = baseRequest(repoUrl, token, isGitee).GET().build();
         HttpResponse<String> resp = sendRequest(req);
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
-                    "私有仓库访问校验失败 (HTTP " + resp.statusCode() + "): " + abbreviate(resp.body()));
+            handleHttpError("私有仓库访问校验", resp, isGitee);
         }
     }
 
@@ -87,8 +86,7 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
             return Optional.empty();
         }
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
-                    "拉取仓库同步文件失败 (HTTP " + resp.statusCode() + "): " + abbreviate(resp.body()));
+            handleHttpError("拉取仓库同步文件", resp, isGitee);
         }
 
         JsonElement parsed = JsonParser.parseString(resp.body());
@@ -137,13 +135,20 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
 
         SyncVaultEnvelope parsedEnv = gson.fromJson(envelopeJson, SyncVaultEnvelope.class);
         long rev = parsedEnv != null ? parsedEnv.getRevision() : 1L;
+        String commitMessage = config.resolveCommitMessage(rev);
 
         JsonObject body = new JsonObject();
-        body.addProperty("message", "chore(sync): update BoviniShell vault rev #" + rev);
+        body.addProperty("message", commitMessage);
         body.addProperty("content", Base64.getEncoder().encodeToString(envelopeJson.getBytes(StandardCharsets.UTF_8)));
         body.addProperty("branch", config.getRepoBranch());
         if (!effectiveSha.isEmpty()) {
             body.addProperty("sha", effectiveSha);
+        }
+        if (!config.getGitAuthorName().isBlank() && !config.getGitAuthorEmail().isBlank()) {
+            JsonObject committer = new JsonObject();
+            committer.addProperty("name", config.getGitAuthorName());
+            committer.addProperty("email", config.getGitAuthorEmail());
+            body.add("committer", committer);
         }
         String requestJson = gson.toJson(body);
 
@@ -156,8 +161,7 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
 
         HttpResponse<String> resp = sendRequest(req);
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
-                    "提交加密保险箱至 Git 仓库失败 (HTTP " + resp.statusCode() + "): " + abbreviate(resp.body()));
+            handleHttpError("提交加密保险箱至 Git 仓库", resp, isGitee);
         }
 
         String newSha = "";
@@ -243,6 +247,39 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
 
     private static String encodeSegment(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static void handleHttpError(String action, HttpResponse<String> resp, boolean isGitee) {
+        int code = resp.statusCode();
+        String body = resp.body() != null ? resp.body() : "";
+        if (code == 401) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                    action + "失败 (HTTP 401)：访问令牌 (Token) 无效或已过期，请核对后重试。");
+        }
+        if (code == 403) {
+            if (body.contains("Resource not accessible by personal access token")) {
+                throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                        action + "失败 (HTTP 403)：GitHub Fine-grained Token 缺少「Contents」读写权限！\n\n"
+                                + "【修复步骤】\n"
+                                + "1. 登录 GitHub 进入 Settings -> Developer Settings -> Personal access tokens -> Fine-grained tokens；\n"
+                                + "2. 点击当前 Token 进入编辑页面；\n"
+                                + "3. 展开「Repository permissions」，找到「Contents」权限项；\n"
+                                + "4. 将 Access 从「Read-only」修改为「Read and write」并保存；\n"
+                                + "5. 或改用 GitHub「Tokens (classic)」，勾选「repo」完整读写权限。");
+            }
+            if (body.contains("rate limit")) {
+                throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                        action + "失败 (HTTP 403)：GitHub API 请求频率达到上限，请稍后重试。");
+            }
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                    action + "失败 (HTTP 403)：权限不足被拒绝，请确认 Token 拥有该仓库的读写权限。\n" + abbreviate(body));
+        }
+        if (code == 404) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                    action + "失败 (HTTP 404)：未找到该 Git 仓库或文件，请检查「仓库所属者」与「仓库名称」是否正确，以及 Token 是否已被授权访问该私有仓库。");
+        }
+        throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                action + "失败 (HTTP " + code + "): " + abbreviate(body));
     }
 
     private static String abbreviate(String body) {

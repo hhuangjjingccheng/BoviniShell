@@ -1,7 +1,13 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.CloudSyncConfig;
+import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
+import com.jgl.bovinishell.ui.dialog.GitCommitDialog;
+import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
@@ -128,5 +134,57 @@ public class WindowTranslucencyTest {
         assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectAlpha(-1.0), "越界负数 Alpha 不应抛出异常");
         assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectAlpha(2.0), "越界正数 Alpha 不应抛出异常");
         assertDoesNotThrow(() -> MacWindowUtils.setVisualEffectMaterial(7L), "动态设置 Material 不应抛出异常");
+    }
+
+    @Test
+    @DisplayName("验证四边自定义 RGB 颜色与透明度配置以及 GitCommitDialog 提交信息区微透水晶玻璃化")
+    void testCustomFrameRgbAndTransparencyAndGitCommitGlassStyle() {
+        AppConfig config = AppConfigManager.loadConfig();
+        String origHex = config.getFrameBackgroundColor();
+        int origTrans = config.getFrameBackgroundTransparency();
+        try {
+            config.setFrameBackgroundColor("#1E3C5A");
+            config.setFrameBackgroundTransparency(60);
+            AppConfigManager.saveConfig(config);
+
+            Color opaque = ThemeUtils.getOpaqueMainBackgroundColor();
+            assertEquals(0x1E, opaque.getRed());
+            assertEquals(0x3C, opaque.getGreen());
+            assertEquals(0x5A, opaque.getBlue());
+            assertEquals(255, opaque.getAlpha());
+
+            Color translucent = ThemeUtils.getTranslucentMainBackgroundColor();
+            assertEquals(0x1E, translucent.getRed());
+            assertEquals(0x3C, translucent.getGreen());
+            assertEquals(0x5A, translucent.getBlue());
+            assertEquals(Math.round(255 * 0.40f), translucent.getAlpha());
+
+            if (!GraphicsEnvironment.isHeadless()) {
+                SettingsDialog settingsDialog = new SettingsDialog(null);
+                try {
+                    assertNotNull(settingsDialog.getFrameTransparencySlider());
+                    assertEquals(60, settingsDialog.getFrameTransparencySlider().getValue());
+                    assertNotNull(settingsDialog.getFrameRedSpinner());
+                    assertEquals(0x1E, ((Number) settingsDialog.getFrameRedSpinner().getValue()).intValue());
+                    assertEquals(0x3C, ((Number) settingsDialog.getFrameGreenSpinner().getValue()).intValue());
+                    assertEquals(0x5A, ((Number) settingsDialog.getFrameBlueSpinner().getValue()).intValue());
+                } finally {
+                    settingsDialog.dispose();
+                }
+
+                GitCommitDialog commitDialog = new GitCommitDialog(null, new CloudSyncConfig(), new SyncPlainSnapshot(), 3L, true);
+                try {
+                    assertNotNull(commitDialog.getMessageTextArea());
+                    assertFalse(commitDialog.getMessageTextArea().isOpaque(),
+                            "提交信息多行输入框必须为非不透明 (opaque=false)，以呈现方案 A 微透水晶玻璃卡片效果并消除黑色区域");
+                } finally {
+                    commitDialog.dispose();
+                }
+            }
+        } finally {
+            config.setFrameBackgroundColor(origHex);
+            config.setFrameBackgroundTransparency(origTrans);
+            AppConfigManager.saveConfig(config);
+        }
     }
 }

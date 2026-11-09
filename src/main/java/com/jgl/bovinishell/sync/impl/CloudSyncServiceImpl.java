@@ -31,6 +31,7 @@ import com.jgl.bovinishell.sync.model.SyncResult.ActionType;
 import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.GitNativeSyncProvider;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider.RemoteUploadResult;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider.RemoteVaultRecord;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
@@ -250,10 +251,18 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     @Override
     public SyncResult pushNow(boolean forceOverwriteRemote) {
+        return pushNow(forceOverwriteRemote, null);
+    }
+
+    @Override
+    public SyncResult pushNow(boolean forceOverwriteRemote, String customCommitMessage) {
         syncLock.lock();
         try {
             AppConfig appConfig = configRepository.loadConfig();
             CloudSyncConfig cfg = appConfig.getCloudSync();
+            if (customCommitMessage != null && !customCommitMessage.isBlank()) {
+                cfg.setPendingCommitMessage(customCommitMessage);
+            }
             char[] masterPassword = requireMasterPassword(cfg);
             CloudSyncProvider provider = resolveProvider(cfg);
 
@@ -291,7 +300,61 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     @Override
     public CompletableFuture<SyncResult> pushNowAsync(boolean forceOverwriteRemote) {
-        return CompletableFuture.supplyAsync(() -> pushNow(forceOverwriteRemote), AppExecutors.virtualExecutor());
+        return pushNowAsync(forceOverwriteRemote, null);
+    }
+
+    @Override
+    public CompletableFuture<SyncResult> pushNowAsync(boolean forceOverwriteRemote, String customCommitMessage) {
+        return CompletableFuture.supplyAsync(() -> pushNow(forceOverwriteRemote, customCommitMessage), AppExecutors.virtualExecutor());
+    }
+
+    @Override
+    public SyncResult commitLocally(String customCommitMessage) {
+        syncLock.lock();
+        try {
+            AppConfig appConfig = configRepository.loadConfig();
+            CloudSyncConfig cfg = appConfig.getCloudSync();
+            if (customCommitMessage != null && !customCommitMessage.isBlank()) {
+                cfg.setPendingCommitMessage(customCommitMessage);
+            }
+            char[] masterPassword = requireMasterPassword(cfg);
+            CloudSyncProvider provider = resolveProvider(cfg);
+            if (!(provider instanceof GitNativeSyncProvider nativeGitProvider)) {
+                return pushNow(true, customCommitMessage);
+            }
+
+            SyncPlainSnapshot localSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
+            long targetRev = cfg.getLastSyncedRevision() + 1L;
+            String plainJson = snapshotAssembler.toJson(localSnapshot);
+            SyncVaultEnvelope envelope = SyncVaultCrypto.seal(
+                    plainJson,
+                    localSnapshot.getCanonicalSha256(),
+                    masterPassword,
+                    targetRev,
+                    cfg.getDeviceName(),
+                    kdfIterations,
+                    cfg.getCipherSuite()
+            );
+            String envelopeJson = envelopeGson.toJson(envelope);
+            RemoteUploadResult uploadResult = nativeGitProvider.commitLocally(cfg, envelopeJson);
+
+            String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
+            persistSyncCursor(appConfig, cfg, targetRev, localSnapshot.getCanonicalSha256(), nowStr);
+            String toastMsg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_COMMITTED_LOCALLY,
+                    uploadResult.versionToken().length() > 8 ? uploadResult.versionToken().substring(0, 8) : uploadResult.versionToken());
+            updateStatus(SyncStatus.UP_TO_DATE, targetRev, toastMsg);
+            Map<ConfigFileType, Integer> counts = snapshotAssembler.inspectRecordCounts(localSnapshot);
+            return SyncResult.ok(ActionType.PUSHED, targetRev, counts.size(), counts, toastMsg);
+        } catch (Exception e) {
+            return handleSyncException(e);
+        } finally {
+            syncLock.unlock();
+        }
+    }
+
+    @Override
+    public CompletableFuture<SyncResult> commitLocallyAsync(String customCommitMessage) {
+        return CompletableFuture.supplyAsync(() -> commitLocally(customCommitMessage), AppExecutors.virtualExecutor());
     }
 
     @Override

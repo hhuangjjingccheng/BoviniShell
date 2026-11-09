@@ -24,6 +24,10 @@ public enum CloudSyncProviderType {
      */
     GITEE_REPO(I18nKeys.CLOUD_SYNC_PROVIDER_GITEE_REPO),
     /**
+     * 通用 Git 仓库 (本机 Git 引擎 / 支持 SSH / 任意远端)
+     */
+    GIT_NATIVE(I18nKeys.CLOUD_SYNC_PROVIDER_GIT_NATIVE),
+    /**
      * 标准 WebDAV 存储（坚果云 / Nextcloud / 群晖 / Alist）
      */
     WEBDAV(I18nKeys.CLOUD_SYNC_PROVIDER_WEBDAV),

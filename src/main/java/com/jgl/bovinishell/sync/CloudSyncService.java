@@ -73,12 +73,46 @@ public interface CloudSyncService {
     SyncResult pushNow(boolean forceOverwriteRemote);
 
     /**
+     * 立即将本机当前配置打包加密并使用自定义提交信息推送到云端（支持 IDEA 风格 Git Commit）。
+     *
+     * @param forceOverwriteRemote 是否强制覆盖远端
+     * @param customCommitMessage  自定义提交信息
+     * @return 同步执行结果
+     */
+    SyncResult pushNow(boolean forceOverwriteRemote, String customCommitMessage);
+
+    /**
      * 异步将本机当前配置打包加密并推送到云端。
      *
      * @param forceOverwriteRemote 是否强制覆盖远端
      * @return 异步同步结果
      */
     CompletableFuture<SyncResult> pushNowAsync(boolean forceOverwriteRemote);
+
+    /**
+     * 异步将本机当前配置打包加密并使用自定义提交信息推送到云端。
+     *
+     * @param forceOverwriteRemote 是否强制覆盖远端
+     * @param customCommitMessage  自定义提交信息
+     * @return 异步同步结果
+     */
+    CompletableFuture<SyncResult> pushNowAsync(boolean forceOverwriteRemote, String customCommitMessage);
+
+    /**
+     * 仅将当前加密保险箱提交到本地 Git 仓库（不执行远程 push）。
+     *
+     * @param customCommitMessage 自定义提交信息
+     * @return 同步执行结果
+     */
+    SyncResult commitLocally(String customCommitMessage);
+
+    /**
+     * 异步仅将当前加密保险箱提交到本地 Git 仓库。
+     *
+     * @param customCommitMessage 自定义提交信息
+     * @return 异步同步结果
+     */
+    CompletableFuture<SyncResult> commitLocallyAsync(String customCommitMessage);
 
     /**
      * 立即从云端下载加密保险箱、验证主密码并应用到本机。

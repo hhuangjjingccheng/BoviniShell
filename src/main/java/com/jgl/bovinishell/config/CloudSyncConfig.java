@@ -54,6 +54,16 @@ public class CloudSyncConfig {
     // iCloud Drive / 本地同步目录路径
     private String localSyncFolderPath = "";
 
+    // 本机 Git 运行环境与原生 Git 仓库配置（参考 IDEA Git 集成架构）
+    private String gitExecutablePath = "";
+    private String gitAuthorName = "";
+    private String gitAuthorEmail = "";
+    private String gitRemoteUrl = "";
+    private String gitLocalRepoDir = AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+    private String gitCommitMessageTemplate = AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE;
+    private boolean gitShowCommitDialog = true;
+    private transient String pendingCommitMessage = "";
+
     // 设备标识与三路同步基准游标
     private String deviceName = detectDefaultDeviceName();
     private long lastSyncedRevision = 0L;
@@ -99,6 +109,14 @@ public class CloudSyncConfig {
         c.webDavUsername = this.webDavUsername;
         c.webDavRemoteDir = this.webDavRemoteDir;
         c.localSyncFolderPath = this.localSyncFolderPath;
+        c.gitExecutablePath = this.gitExecutablePath;
+        c.gitAuthorName = this.gitAuthorName;
+        c.gitAuthorEmail = this.gitAuthorEmail;
+        c.gitRemoteUrl = this.gitRemoteUrl;
+        c.gitLocalRepoDir = this.gitLocalRepoDir;
+        c.gitCommitMessageTemplate = this.gitCommitMessageTemplate;
+        c.gitShowCommitDialog = this.gitShowCommitDialog;
+        c.pendingCommitMessage = this.pendingCommitMessage;
         c.deviceName = this.deviceName;
         c.lastSyncedRevision = this.lastSyncedRevision;
         c.lastSyncedSha256 = this.lastSyncedSha256;
@@ -413,20 +431,99 @@ public class CloudSyncConfig {
         this.gistId = gistId != null ? gistId.trim() : "";
     }
 
+    /**
+     * 智能解析 Git 仓库所属者与仓库名。
+     * 支持完整 URL（如 https://github.com/owner/repo.git、git@github.com:owner/repo.git）与简写（owner/repo）。
+     *
+     * @param raw 原始输入字符串
+     * @return 长度为 2 的数组 [owner, repo]
+     */
+    public static String[] parseOwnerAndRepo(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return new String[]{"", ""};
+        }
+        String s = raw.trim();
+        while (s.endsWith("/")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        if (s.endsWith(".git")) {
+            s = s.substring(0, s.length() - 4);
+        }
+        if (s.contains("@") && s.contains(":")) {
+            int colonIdx = s.indexOf(':');
+            s = s.substring(colonIdx + 1);
+        } else if (s.contains("://")) {
+            int protoIdx = s.indexOf("://");
+            s = s.substring(protoIdx + 3);
+            int slashIdx = s.indexOf('/');
+            if (slashIdx >= 0) {
+                s = s.substring(slashIdx + 1);
+            }
+        }
+        while (s.startsWith("/")) {
+            s = s.substring(1);
+        }
+        String[] parts = s.split("/");
+        if (parts.length >= 2) {
+            return new String[]{parts[0].trim(), parts[1].trim()};
+        } else if (parts.length == 1 && !parts[0].isBlank()) {
+            return new String[]{"", parts[0].trim()};
+        }
+        return new String[]{"", ""};
+    }
+
     public String getRepoOwner() {
-        return repoOwner != null ? repoOwner.trim() : "";
+        String owner = repoOwner != null ? repoOwner.trim() : "";
+        if (!owner.isBlank()) {
+            String[] parts = parseOwnerAndRepo(owner);
+            if (!parts[0].isBlank()) {
+                return parts[0];
+            }
+            return owner;
+        }
+        String repo = repoName != null ? repoName.trim() : "";
+        if (!repo.isBlank()) {
+            String[] parts = parseOwnerAndRepo(repo);
+            if (!parts[0].isBlank()) {
+                return parts[0];
+            }
+        }
+        return "";
     }
 
     public void setRepoOwner(String repoOwner) {
-        this.repoOwner = repoOwner != null ? repoOwner.trim() : "";
+        String clean = repoOwner != null ? repoOwner.trim() : "";
+        String[] parts = parseOwnerAndRepo(clean);
+        if (!parts[0].isBlank()) {
+            this.repoOwner = parts[0];
+            if (!parts[1].isBlank() && (this.repoName == null || this.repoName.isBlank())) {
+                this.repoName = parts[1];
+            }
+        } else {
+            this.repoOwner = clean;
+        }
     }
 
     public String getRepoName() {
-        return repoName != null ? repoName.trim() : "";
+        String repo = repoName != null ? repoName.trim() : "";
+        String[] parts = parseOwnerAndRepo(repo);
+        if (!parts[1].isBlank()) {
+            return parts[1];
+        }
+        return repo;
     }
 
     public void setRepoName(String repoName) {
-        this.repoName = repoName != null ? repoName.trim() : "";
+        String clean = repoName != null ? repoName.trim() : "";
+        String[] parts = parseOwnerAndRepo(clean);
+        if (!parts[0].isBlank() && (this.repoOwner == null || this.repoOwner.isBlank())) {
+            this.repoOwner = parts[0];
+        }
+        if (!parts[1].isBlank()) {
+            this.repoName = parts[1];
+        } else {
+            this.repoName = clean;
+        }
     }
 
     public String getRepoBranch() {
@@ -548,5 +645,105 @@ public class CloudSyncConfig {
 
     public boolean isNationalSmCipherSuite() {
         return AppConstants.CIPHER_SUITE_GM_SM4_GCM.equalsIgnoreCase(getCipherSuite());
+    }
+
+    // ==================== 本机 Git 运行环境与提交配置 ====================
+
+    /**
+     * 解析本次提交的有效 Commit Message。
+     * 若设置了单次临时消息（如来自 IDEA 风格 Commit 对话框），则消费并重置；
+     * 否则根据模板替换 {rev}、{deviceName} 与 {date} 变量。
+     *
+     * @param rev 目标版本号
+     * @return 格式化后的 Commit Message 字符串
+     */
+    public String resolveCommitMessage(long rev) {
+        if (pendingCommitMessage != null && !pendingCommitMessage.isBlank()) {
+            String msg = pendingCommitMessage.trim();
+            pendingCommitMessage = "";
+            return msg;
+        }
+        String template = (gitCommitMessageTemplate != null && !gitCommitMessageTemplate.isBlank())
+                ? gitCommitMessageTemplate
+                : AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE;
+        String nowStr = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        return template
+                .replace("{rev}", String.valueOf(rev))
+                .replace("{deviceName}", getDeviceName())
+                .replace("{date}", nowStr);
+    }
+
+    public String getGitExecutablePath() {
+        return gitExecutablePath != null ? gitExecutablePath.trim() : "";
+    }
+
+    public void setGitExecutablePath(String gitExecutablePath) {
+        this.gitExecutablePath = gitExecutablePath != null ? gitExecutablePath.trim() : "";
+    }
+
+    public String getGitAuthorName() {
+        return gitAuthorName != null ? gitAuthorName.trim() : "";
+    }
+
+    public void setGitAuthorName(String gitAuthorName) {
+        this.gitAuthorName = gitAuthorName != null ? gitAuthorName.trim() : "";
+    }
+
+    public String getGitAuthorEmail() {
+        return gitAuthorEmail != null ? gitAuthorEmail.trim() : "";
+    }
+
+    public void setGitAuthorEmail(String gitAuthorEmail) {
+        this.gitAuthorEmail = gitAuthorEmail != null ? gitAuthorEmail.trim() : "";
+    }
+
+    public String getGitRemoteUrl() {
+        return gitRemoteUrl != null ? gitRemoteUrl.trim() : "";
+    }
+
+    public void setGitRemoteUrl(String gitRemoteUrl) {
+        this.gitRemoteUrl = gitRemoteUrl != null ? gitRemoteUrl.trim() : "";
+    }
+
+    public String getGitLocalRepoDir() {
+        if (gitLocalRepoDir == null || gitLocalRepoDir.isBlank()) {
+            return AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+        }
+        return gitLocalRepoDir.trim();
+    }
+
+    public void setGitLocalRepoDir(String gitLocalRepoDir) {
+        this.gitLocalRepoDir = (gitLocalRepoDir != null && !gitLocalRepoDir.isBlank())
+                ? gitLocalRepoDir.trim()
+                : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+    }
+
+    public String getGitCommitMessageTemplate() {
+        if (gitCommitMessageTemplate == null || gitCommitMessageTemplate.isBlank()) {
+            return AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE;
+        }
+        return gitCommitMessageTemplate.trim();
+    }
+
+    public void setGitCommitMessageTemplate(String gitCommitMessageTemplate) {
+        this.gitCommitMessageTemplate = (gitCommitMessageTemplate != null && !gitCommitMessageTemplate.isBlank())
+                ? gitCommitMessageTemplate.trim()
+                : AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE;
+    }
+
+    public boolean isGitShowCommitDialog() {
+        return gitShowCommitDialog;
+    }
+
+    public void setGitShowCommitDialog(boolean gitShowCommitDialog) {
+        this.gitShowCommitDialog = gitShowCommitDialog;
+    }
+
+    public String getPendingCommitMessage() {
+        return pendingCommitMessage != null ? pendingCommitMessage : "";
+    }
+
+    public void setPendingCommitMessage(String pendingCommitMessage) {
+        this.pendingCommitMessage = pendingCommitMessage != null ? pendingCommitMessage.trim() : "";
     }
 }

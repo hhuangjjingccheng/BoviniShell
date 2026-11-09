@@ -82,6 +82,10 @@ public class AppConstants {
      */
     public static final int DEFAULT_LEFT_PANEL_WIDTH = 160;
     /**
+     * 左侧无服务器云端同步抽屉面板默认宽度
+     */
+    public static final int DEFAULT_CLOUD_SYNC_PANEL_WIDTH = 290;
+    /**
      * 右侧工具面板（通知 / 同步状态）默认宽度
      */
     public static final int DEFAULT_RIGHT_PANEL_WIDTH = 260;
@@ -246,6 +250,18 @@ public class AppConstants {
      * 云同步解压载荷最大允许字节数上限（64 MB，防御压缩炸弹）
      */
     public static final int CLOUD_SYNC_MAX_UNCOMPRESSED_BYTES = 67_108_864;
+    /**
+     * 云同步原生 Git 默认本地检出工作区目录 (APP_DATA_DIR/git-vault)
+     */
+    public static final String DEFAULT_GIT_LOCAL_REPO_DIR = APP_DATA_DIR + File.separator + "git-vault";
+    /**
+     * 云同步原生 Git 默认提交信息模板（支持 {rev}, {deviceName}, {date} 变量）
+     */
+    public static final String DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE = "chore(sync): update BoviniShell vault rev #{rev} ({deviceName})";
+    /**
+     * 云同步原生 Git 进程执行命令超时时间（秒）
+     */
+    public static final int CLOUD_SYNC_GIT_TIMEOUT_SECONDS = 15;
     /**
      * 会话全景录像 (.cast) 默认存放目录 (APP_DATA_DIR/recordings)
      */

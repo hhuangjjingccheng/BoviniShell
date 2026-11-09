@@ -27,6 +27,8 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.plaf.basic.BasicSplitPaneDivider;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,7 +68,9 @@ public class PlaybookPanel extends RoundedCardPanel {
     private JComboBox<String> targetSelectorComboBox;
     private JButton runBtn;
     private JButton stopBtn;
+    private JButton clearConsoleBtn;
     private JTextArea executionConsole;
+    private JSplitPane splitPane;
 
     private Playbook currentPlaybook;
     private volatile boolean isRunning = false;
@@ -94,12 +98,16 @@ public class PlaybookPanel extends RoundedCardPanel {
         loadData();
     }
 
+    public JSplitPane getSplitPane() {
+        return splitPane;
+    }
+
     /**
      * 第一阶段：面板样式与尺寸策略
      */
     private void initStyle() {
-        setLayout(new BorderLayout(0, 8));
-        setBorder(new EmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(0, 0));
+        setBorder(null);
         setPreferredSize(new Dimension(340, 0));
         setMinimumSize(new Dimension(280, 0));
         setOpaque(false);
@@ -109,15 +117,25 @@ public class PlaybookPanel extends RoundedCardPanel {
      * 第二阶段：UI 界面组件构建
      */
     private void initComponents() {
-        // 1. 顶部 Header
+        // 1. 顶部综合标题与工具栏容器 (NORTH)
+        JPanel northContainer = new JPanel();
+        northContainer.setLayout(new BoxLayout(northContainer, BoxLayout.Y_AXIS));
+        northContainer.setOpaque(false);
+        northContainer.setAlignmentX(Component.LEFT_ALIGNMENT);
+        northContainer.setBorder(new EmptyBorder(10, 10, 6, 10));
+
+        // 1.1 顶部 Header (标题 + 徽标 + 关闭按钮)
         JPanel headerPanel = new JPanel(new BorderLayout(8, 0));
         headerPanel.setOpaque(false);
+        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        headerPanel.setPreferredSize(new Dimension(-1, 30));
+        headerPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
 
         JPanel leftTitleGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         leftTitleGroup.setOpaque(false);
 
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_HEADER_TITLE));
-        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 13.5f));
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 13f));
         titleLabel.setIcon(AppIcons.PLAYBOOK.get(AppIcons.SIZE_MEDIUM));
         leftTitleGroup.add(titleLabel);
 
@@ -133,16 +151,16 @@ public class PlaybookPanel extends RoundedCardPanel {
         closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         closeBtn.setFocusable(false);
         headerPanel.add(closeBtn, BorderLayout.EAST);
-        add(headerPanel, BorderLayout.NORTH);
+        northContainer.add(headerPanel);
+        northContainer.add(Box.createVerticalStrut(6));
 
-        // 2. 中部核心主面板 (卡片堆叠)
-        JPanel centerPanel = new JPanel();
-        centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
-        centerPanel.setOpaque(false);
-
-        // 2.1 剧本选择与操作栏
+        // 1.2 剧本选择与操作栏
         JPanel selectBar = new JPanel(new BorderLayout(6, 0));
         selectBar.setOpaque(false);
+        selectBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        selectBar.setPreferredSize(new Dimension(-1, 28));
+        selectBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+
         playbookComboBox = new JComboBox<>();
         playbookComboBox.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         ComboBoxUtils.styleComboBox(playbookComboBox, item -> item != null ? item.toString() : "");
@@ -166,14 +184,19 @@ public class PlaybookPanel extends RoundedCardPanel {
         selectActions.add(deletePlaybookBtn);
         selectActions.add(savePlaybookBtn);
         selectBar.add(selectActions, BorderLayout.EAST);
-        centerPanel.add(selectBar);
-        centerPanel.add(Box.createVerticalStrut(6));
+        northContainer.add(selectBar);
+        northContainer.add(Box.createVerticalStrut(6));
 
-        // 2.2 剧本基础属性 (名称 + 失败策略)
+        // 1.3 剧本属性配置行 (名称 + 失败策略)
         JPanel metaRow = new JPanel(new BorderLayout(6, 0));
         metaRow.setOpaque(false);
+        metaRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        metaRow.setPreferredSize(new Dimension(-1, 28));
+        metaRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+
         nameField = new JTextField();
         nameField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        nameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "剧本名称 (Playbook Name)");
         nameField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         metaRow.add(nameField, BorderLayout.CENTER);
 
@@ -182,14 +205,29 @@ public class PlaybookPanel extends RoundedCardPanel {
                 I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_CONTINUE)
         });
         failurePolicyComboBox.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        failurePolicyComboBox.setPreferredSize(new Dimension(112, 28));
         ComboBoxUtils.styleComboBox(failurePolicyComboBox);
         metaRow.add(failurePolicyComboBox, BorderLayout.EAST);
-        centerPanel.add(metaRow);
-        centerPanel.add(Box.createVerticalStrut(6));
+        northContainer.add(metaRow);
 
-        // 2.3 步骤表格与控制栏
+        add(northContainer, BorderLayout.NORTH);
+
+        // 2. 中部核心工作区分割面板 (JSplitPane - 支撑步骤表/控制区与日志控制台之间上下灵活拉伸)
+        // 2.1 上半工作区：步骤表格与目标环境/执行操作控制栏
+        JPanel topWorkArea = new JPanel(new BorderLayout(0, 6));
+        topWorkArea.setOpaque(false);
+        topWorkArea.setMinimumSize(new Dimension(0, 160));
+        topWorkArea.setBorder(new EmptyBorder(0, 10, 4, 10));
+
+        JPanel stepsPanel = new JPanel(new BorderLayout(0, 4));
+        stepsPanel.setOpaque(false);
+
+        // 步骤表头与工具栏
         JPanel stepsHeader = new JPanel(new BorderLayout(4, 0));
         stepsHeader.setOpaque(false);
+        stepsHeader.setPreferredSize(new Dimension(-1, 24));
+        stepsHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+
         JLabel stepsTitle = new JLabel("编排步骤清单 (" + I18nUtils.getString(I18nKeys.PLAYBOOK_STEP_NAME) + "):");
         stepsTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         stepsTitle.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
@@ -197,13 +235,20 @@ public class PlaybookPanel extends RoundedCardPanel {
 
         JPanel stepBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         stepBtns.setOpaque(false);
-        addStepBtn = new JButton("+", AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_TINY));
+        addStepBtn = new JButton(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_TINY));
+        addStepBtn.setToolTipText(I18nUtils.getString(I18nKeys.PLAYBOOK_BTN_ADD_STEP));
         addStepBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        removeStepBtn = new JButton("-", AppIcons.MINUS.get(AppIcons.SIZE_TINY));
+
+        removeStepBtn = new JButton(AppIcons.MINUS.get(AppIcons.SIZE_TINY));
+        removeStepBtn.setToolTipText(I18nUtils.getString(I18nKeys.COMMON_DELETE));
         removeStepBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+
         moveUpBtn = new JButton(AppIcons.ARROW_UP.get(AppIcons.SIZE_TINY));
+        moveUpBtn.setToolTipText("上移步骤");
         moveUpBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+
         moveDownBtn = new JButton(AppIcons.ARROW_DOWN.get(AppIcons.SIZE_TINY));
+        moveDownBtn.setToolTipText("下移步骤");
         moveDownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
 
         stepBtns.add(addStepBtn);
@@ -211,9 +256,9 @@ public class PlaybookPanel extends RoundedCardPanel {
         stepBtns.add(moveUpBtn);
         stepBtns.add(moveDownBtn);
         stepsHeader.add(stepBtns, BorderLayout.EAST);
-        centerPanel.add(stepsHeader);
-        centerPanel.add(Box.createVerticalStrut(4));
+        stepsPanel.add(stepsHeader, BorderLayout.NORTH);
 
+        // 步骤数据表格
         stepsTableModel = new DefaultTableModel(new Object[]{"#", "名称", "命令 (Command)"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -280,15 +325,30 @@ public class PlaybookPanel extends RoundedCardPanel {
         if (tableScrollPane.getColumnHeader() != null) {
             tableScrollPane.getColumnHeader().setOpaque(false);
         }
-        tableScrollPane.setPreferredSize(new Dimension(300, 130));
+        tableScrollPane.setMinimumSize(new Dimension(0, 60));
+        tableScrollPane.setPreferredSize(new Dimension(300, 180));
         tableScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
-        centerPanel.add(tableScrollPane);
-        centerPanel.add(Box.createVerticalStrut(8));
+        stepsPanel.add(tableScrollPane, BorderLayout.CENTER);
+        topWorkArea.add(stepsPanel, BorderLayout.CENTER);
 
-        // 2.4 目标环境选择与执行按钮栏
-        JPanel execBar = new JPanel(new BorderLayout(6, 0));
-        execBar.setOpaque(false);
+        // 目标环境与执行操作控制区 (固定高度，置于上半工作区底部)
+        JPanel execControlPanel = new JPanel();
+        execControlPanel.setLayout(new BoxLayout(execControlPanel, BoxLayout.Y_AXIS));
+        execControlPanel.setOpaque(false);
+        execControlPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        // 目标环境选择行
+        JPanel targetRow = new JPanel(new BorderLayout(6, 0));
+        targetRow.setOpaque(false);
+        targetRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        targetRow.setPreferredSize(new Dimension(-1, 28));
+        targetRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+
+        JLabel targetLabel = new JLabel("目标环境:");
+        targetLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        targetLabel.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
+        targetRow.add(targetLabel, BorderLayout.WEST);
 
         targetSelectorComboBox = new JComboBox<>(new String[]{
                 I18nUtils.getString(I18nKeys.PLAYBOOK_TARGET_ACTIVE),
@@ -296,35 +356,60 @@ public class PlaybookPanel extends RoundedCardPanel {
         });
         targetSelectorComboBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         ComboBoxUtils.styleComboBox(targetSelectorComboBox);
-        execBar.add(targetSelectorComboBox, BorderLayout.CENTER);
+        targetRow.add(targetSelectorComboBox, BorderLayout.CENTER);
+        execControlPanel.add(targetRow);
+        execControlPanel.add(Box.createVerticalStrut(6));
 
-        JPanel execBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        execBtns.setOpaque(false);
+        // 执行操作按钮栏 (左右等分网格布局)
+        JPanel execBtnsRow = new JPanel(new GridLayout(1, 2, 8, 0));
+        execBtnsRow.setOpaque(false);
+        execBtnsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        execBtnsRow.setPreferredSize(new Dimension(-1, 30));
+        execBtnsRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+
         runBtn = new JButton(I18nUtils.getString(I18nKeys.PLAYBOOK_BTN_RUN), AppIcons.PLAY.get(AppIcons.SIZE_SMALL));
         runBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        runBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         runBtn.putClientProperty(FlatClientProperties.STYLE, "background: #16A34A; foreground: #FFFFFF; arc: 6;");
 
         stopBtn = new JButton(I18nUtils.getString(I18nKeys.PLAYBOOK_BTN_STOP), AppIcons.STOP.get(AppIcons.SIZE_SMALL));
         stopBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         stopBtn.setEnabled(false);
+        stopBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         stopBtn.putClientProperty(FlatClientProperties.STYLE, "background: #DC2626; foreground: #FFFFFF; arc: 6;");
 
-        execBtns.add(runBtn);
-        execBtns.add(stopBtn);
-        execBar.add(execBtns, BorderLayout.EAST);
-        centerPanel.add(execBar);
-        centerPanel.add(Box.createVerticalStrut(6));
+        execBtnsRow.add(runBtn);
+        execBtnsRow.add(stopBtn);
+        execControlPanel.add(execBtnsRow);
+        topWorkArea.add(execControlPanel, BorderLayout.SOUTH);
 
-        // 2.5 剧本控制台回显监视区
+        // 2.2 下半日志回显区：日志标题与滚动控制台 (支持随 SplitPane 拖拽扩展)
+        JPanel logConsoleArea = new JPanel(new BorderLayout(0, 4));
+        logConsoleArea.setOpaque(false);
+        logConsoleArea.setMinimumSize(new Dimension(0, 70));
+        logConsoleArea.setBorder(new EmptyBorder(6, 10, 10, 10));
+
+        // 执行日志监视栏与清空动作
         JPanel consoleHeader = new JPanel(new BorderLayout(4, 0));
         consoleHeader.setOpaque(false);
+        consoleHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
+        consoleHeader.setPreferredSize(new Dimension(-1, 22));
+        consoleHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+
         JLabel consoleTitle = new JLabel("执行日志监视:");
         consoleTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         consoleTitle.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
         consoleHeader.add(consoleTitle, BorderLayout.WEST);
-        centerPanel.add(consoleHeader);
-        centerPanel.add(Box.createVerticalStrut(4));
 
+        clearConsoleBtn = new JButton("清空");
+        clearConsoleBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        clearConsoleBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        clearConsoleBtn.setForeground(ThemeUtils.getInfoColor());
+        clearConsoleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        consoleHeader.add(clearConsoleBtn, BorderLayout.EAST);
+        logConsoleArea.add(consoleHeader, BorderLayout.NORTH);
+
+        // 日志控制台
         executionConsole = new JTextArea();
         executionConsole.setUI(new FallbackTextAreaUI());
         executionConsole.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
@@ -354,12 +439,48 @@ public class PlaybookPanel extends RoundedCardPanel {
         consoleScrollPane.setOpaque(false);
         consoleScrollPane.getViewport().setOpaque(false);
         consoleScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-        consoleScrollPane.setPreferredSize(new Dimension(300, 150));
+        consoleScrollPane.setPreferredSize(new Dimension(300, 130));
+        consoleScrollPane.setMinimumSize(new Dimension(0, 50));
         consoleScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(consoleScrollPane);
-        centerPanel.add(consoleScrollPane);
+        logConsoleArea.add(consoleScrollPane, BorderLayout.CENTER);
 
-        add(centerPanel, BorderLayout.CENTER);
+        // 2.3 竖向分割面板组装 (放置于执行按钮下方、日志监视标题上方)
+        splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, topWorkArea, logConsoleArea);
+        splitPane.setOpaque(false);
+        splitPane.setBackground(new Color(0, 0, 0, 0));
+        splitPane.setBorder(BorderFactory.createEmptyBorder());
+        splitPane.setDividerSize(6);
+        splitPane.setContinuousLayout(true);
+        splitPane.setResizeWeight(0.65);
+        splitPane.putClientProperty("JSplitPane.style", "plain");
+        splitPane.putClientProperty("JSplitPane.gripDotCount", 0);
+        splitPane.putClientProperty("SplitPane.style", "plain");
+
+        splitPane.setUI(new BasicSplitPaneUI() {
+            @Override
+            public BasicSplitPaneDivider createDefaultDivider() {
+                BasicSplitPaneDivider divider = new BasicSplitPaneDivider(this) {
+                    @Override
+                    public void paint(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        try {
+                            g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                            int y = getHeight() / 2;
+                            g2.drawLine(0, y, getWidth(), y);
+                        } finally {
+                            g2.dispose();
+                        }
+                    }
+                };
+                divider.setBorder(null);
+                divider.setBackground(new Color(0, 0, 0, 0));
+                divider.setCursor(Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR));
+                return divider;
+            }
+        });
+
+        add(splitPane, BorderLayout.CENTER);
     }
 
     /**
@@ -423,6 +544,11 @@ public class PlaybookPanel extends RoundedCardPanel {
             if (currentPlaybook == null || row < 0 || row >= currentPlaybook.getSteps().size()) return;
             currentPlaybook.getSteps().remove(row);
             refreshStepsTable();
+            int remaining = currentPlaybook.getSteps().size();
+            if (remaining > 0) {
+                int nextSel = Math.min(row, remaining - 1);
+                stepsTable.setRowSelectionInterval(nextSel, nextSel);
+            }
         });
 
         moveUpBtn.addActionListener(e -> {
@@ -451,6 +577,8 @@ public class PlaybookPanel extends RoundedCardPanel {
                 appendConsoleLog("⚠️ 正在向引擎发送终止信号...\n");
             }
         });
+
+        clearConsoleBtn.addActionListener(e -> executionConsole.setText(""));
     }
 
     private void syncAndSaveCurrentPlaybook() {

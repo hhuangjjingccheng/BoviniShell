@@ -176,4 +176,41 @@ public class SyncPlainSnapshot {
     public void setPathToKeyIdMap(Map<String, String> pathToKeyIdMap) {
         this.pathToKeyIdMap = pathToKeyIdMap != null ? pathToKeyIdMap : new LinkedHashMap<>();
     }
+
+    /**
+     * 汇总当前快照中各类配置实体的数量，供 UI 变更预览与同步指标统计。
+     *
+     * @return 实体类型与计数映射字典
+     */
+    public Map<String, Integer> summarize() {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        int sessions = countJsonArray(configFiles.get("session_management.json"));
+        int projects = countJsonArray(configFiles.get("project_management.json"));
+        int keys = countJsonArray(configFiles.get("key_management.json"));
+        int commands = countJsonArray(configFiles.get("commands.json"));
+        int history = countJsonArray(configFiles.get("history.json"));
+
+        result.put("sessions", sessions);
+        result.put("projects", projects);
+        result.put("keys", keys);
+        result.put("commands", commands);
+        result.put("history", history);
+        result.put("key_files", keyBlobs != null ? keyBlobs.size() : 0);
+        return result;
+    }
+
+    private static int countJsonArray(String json) {
+        if (json == null || json.isBlank()) return 0;
+        try {
+            com.google.gson.JsonElement el = com.google.gson.JsonParser.parseString(json);
+            if (el.isJsonArray()) {
+                return el.getAsJsonArray().size();
+            }
+            if (el.isJsonObject()) {
+                return el.getAsJsonObject().size();
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
 }

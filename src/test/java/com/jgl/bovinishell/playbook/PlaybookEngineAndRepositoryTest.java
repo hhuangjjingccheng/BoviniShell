@@ -6,6 +6,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.awt.Component;
+import java.awt.Container;
+import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -188,5 +191,64 @@ class PlaybookEngineAndRepositoryTest {
         java.awt.Graphics2D g2 = img.createGraphics();
         assertDoesNotThrow(() -> panel.paint(g2), "在壁纸与无壁纸场景下均应正常离屏绘制");
         g2.dispose();
+    }
+
+    @Test
+    @DisplayName("测试运维剧本面板紧凑布局与按钮视觉优化（防异常纵向拉伸与双重字符）")
+    void testPlaybookPanelLayoutAndButtonHierarchy(@TempDir Path tempDir) {
+        File storageFile = tempDir.resolve("playbooks.json").toFile();
+        JsonPlaybookRepository repository = new JsonPlaybookRepository(storageFile);
+        PlaybookExecutionEngine engine = new PlaybookExecutionEngine();
+
+        com.jgl.bovinishell.ui.PlaybookPanel panel = new com.jgl.bovinishell.ui.PlaybookPanel(null, repository, engine);
+        panel.setSize(340, 800);
+        panel.doLayout();
+        for (Component c : panel.getComponents()) {
+            if (c instanceof Container container) {
+                container.doLayout();
+            }
+        }
+
+        List<JComboBox> comboBoxes = findComponents(panel, JComboBox.class);
+        assertFalse(comboBoxes.isEmpty(), "面板中应包含下拉框控件");
+        for (JComboBox<?> cb : comboBoxes) {
+            assertTrue(cb.getHeight() <= 36, "下拉框不应被纵向拉伸，当前高度: " + cb.getHeight());
+        }
+
+        List<JTextField> textFields = findComponents(panel, JTextField.class);
+        assertFalse(textFields.isEmpty(), "面板中应包含剧本名称输入框");
+        for (JTextField tf : textFields) {
+            assertTrue(tf.getHeight() <= 36, "单行输入框不应被纵向拉伸，当前高度: " + tf.getHeight());
+        }
+
+        List<JButton> buttons = findComponents(panel, JButton.class);
+        for (JButton btn : buttons) {
+            if (btn.getIcon() != null && (btn.getText() == null || btn.getText().isEmpty())) {
+                assertNotEquals("+", btn.getText(), "步骤新增按钮不应渲染多余的双重加号字符");
+                assertNotEquals("-", btn.getText(), "步骤删除按钮不应渲染多余的双重减号字符");
+            }
+        }
+
+        List<JTable> tables = findComponents(panel, JTable.class);
+        assertFalse(tables.isEmpty(), "面板中应包含步骤清单表格");
+
+        assertNotNull(panel.getSplitPane(), "面板应包含支持上下拖拽的 JSplitPane 分割面板");
+        assertEquals(JSplitPane.VERTICAL_SPLIT, panel.getSplitPane().getOrientation(), "分割面板应为纵向上下分割");
+        assertNotNull(panel.getSplitPane().getTopComponent(), "分割面板上半部应挂载步骤表与操作区");
+        assertNotNull(panel.getSplitPane().getBottomComponent(), "分割面板下半部应挂载执行日志监视区");
+        assertEquals(panel.getWidth(), panel.getSplitPane().getWidth(), "分割面板应充满整个容器宽度，确保分割线左右均贯通到达边缘");
+    }
+
+    private <T extends Component> List<T> findComponents(Container root, Class<T> clazz) {
+        List<T> result = new ArrayList<>();
+        for (Component c : root.getComponents()) {
+            if (clazz.isInstance(c)) {
+                result.add(clazz.cast(c));
+            }
+            if (c instanceof Container sub) {
+                result.addAll(findComponents(sub, clazz));
+            }
+        }
+        return result;
     }
 }

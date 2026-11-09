@@ -171,6 +171,33 @@ public class CloudSyncProvidersAndServiceTest {
     }
 
     @Test
+    @DisplayName("验证 Git 仓库配置对完整 URL、SSH 格式与简写的智能解析与容错自愈能力")
+    void testIntelligentGitRepoUrlParsing() {
+        // 1. 标准完整 HTTPS 地址
+        CloudSyncConfig cfg1 = new CloudSyncConfig();
+        cfg1.setRepoName("https://github.com/hhuangjjingccheng/vps.git");
+        assertEquals("hhuangjjingccheng", cfg1.getRepoOwner());
+        assertEquals("vps", cfg1.getRepoName());
+
+        // 2. 带尾部斜杠的 URL
+        CloudSyncConfig cfg2 = new CloudSyncConfig();
+        cfg2.setRepoName("https://gitee.com/team-alpha/my-repo/");
+        assertEquals("team-alpha", cfg2.getRepoOwner());
+        assertEquals("my-repo", cfg2.getRepoName());
+
+        // 3. SSH 格式地址
+        CloudSyncConfig cfg3 = new CloudSyncConfig();
+        cfg3.setRepoOwner("git@github.com:octocat/Hello-World.git");
+        assertEquals("octocat", cfg3.getRepoOwner());
+        assertEquals("Hello-World", cfg3.getRepoName());
+
+        // 4. 用户/仓库 简写
+        String[] parts = CloudSyncConfig.parseOwnerAndRepo("bovini-org/vault");
+        assertEquals("bovini-org", parts[0]);
+        assertEquals("vault", parts[1]);
+    }
+
+    @Test
     @DisplayName("验证 WebDAV 后端：PROPFIND 鉴权探活、MKCOL 自动建目录与 GET/PUT 密文同步")
     void testWebDavProviderLifecycle() {
         WebDavCloudSyncProvider provider = new WebDavCloudSyncProvider();
@@ -321,6 +348,23 @@ public class CloudSyncProvidersAndServiceTest {
         assertTrue(cfg.getCloudSync().isEnabled());
         assertEquals(CloudSyncProviderType.WEBDAV, cfg.getCloudSync().getProviderTypeEnum());
         assertEquals("UiTestMaster#99", cfg.getCloudSync().getMasterPasswordPlain());
+
+        // 测试切换到 GIT_NATIVE 存储后端并设置 Git 专属环境参数（仿 IDEA Git 架构）
+        panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.GIT_NATIVE);
+        panel.getGitRemoteUrlField().setText("git@github.com:bovinishell/sync-vault.git");
+        panel.getGitAuthorField().setText("Architect <arch@example.com>");
+        panel.getGitCommitTemplateField().setText("chore(sync): vault rev #{rev}");
+        panel.getGitShowCommitDialogCheckBox().setSelected(true);
+
+        AppConfig gitCfg = new AppConfig();
+        panel.applyToConfig(gitCfg);
+        assertEquals(CloudSyncProviderType.GIT_NATIVE, gitCfg.getCloudSync().getProviderTypeEnum());
+        assertEquals("git@github.com:bovinishell/sync-vault.git", gitCfg.getCloudSync().getGitRemoteUrl());
+        assertEquals("Architect", gitCfg.getCloudSync().getGitAuthorName());
+        assertEquals("arch@example.com", gitCfg.getCloudSync().getGitAuthorEmail());
+        assertEquals("chore(sync): vault rev #{rev}", gitCfg.getCloudSync().getGitCommitMessageTemplate());
+        assertTrue(gitCfg.getCloudSync().isGitShowCommitDialog());
+
         dialog.dispose();
     }
 
@@ -349,12 +393,14 @@ public class CloudSyncProvidersAndServiceTest {
         projRepo.resetToDefault();
 
         AppConfig appCfg = cfgRepo.loadConfig();
-        CloudSyncConfig syncCfg = appCfg.getCloudSync();
+        CloudSyncConfig syncCfg = new CloudSyncConfig();
+        appCfg.setCloudSync(syncCfg);
         syncCfg.setEnabled(true);
         syncCfg.setProviderTypeEnum(CloudSyncProviderType.LOCAL_FOLDER);
         syncCfg.setLocalSyncFolderPath(sharedCloudFolder.toAbsolutePath().toString());
         syncCfg.setMasterPasswordPlain("SharedE2EE#MasterKey2026");
         syncCfg.setDeviceName(deviceName);
+        syncCfg.setGitShowCommitDialog(false);
         cfgRepo.saveConfig(appCfg);
 
         ConfigImportExportService impExp = new ConfigImportExportServiceImpl(
