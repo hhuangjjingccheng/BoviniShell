@@ -439,6 +439,9 @@ public final class DialogWallpaperSupport {
                             || view instanceof JEditorPane) {
                         scrollPane.setOpaque(false);
                         scrollPane.getViewport().setOpaque(false);
+                        if (scrollPane.getColumnHeader() != null) {
+                            scrollPane.getColumnHeader().setOpaque(false);
+                        }
                     }
                 }
             }
@@ -520,7 +523,7 @@ public final class DialogWallpaperSupport {
         String origStyle = getSavedOriginalStyle(comboBox);
         if (hasWallpaper) {
             comboBox.setOpaque(false);
-            comboBox.setBackground(new ColorUIResource(ThemeUtils.getGlassInputBackground()));
+            comboBox.setBackground(new ColorUIResource(ThemeUtils.isDark() ? new Color(255, 255, 255, 26) : new Color(255, 255, 255, 168)));
             comboBox.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassComboBoxStyle()));
         } else {
             Boolean origOpaque = (Boolean) comboBox.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
@@ -538,8 +541,8 @@ public final class DialogWallpaperSupport {
         String origStyle = getSavedOriginalStyle(button);
         Object btnType = button.getClientProperty("JButton.buttonType");
 
-        // 若按钮标记了 JButton.buttonType = "default"，确保挂载为当前 RootPane 的 DefaultButton（呈现主操作宝石蓝质感）
-        if ("default".equals(btnType)) {
+        // 仅在 JDialog 模态/非模态对话框内且按钮标记了 JButton.buttonType = "default" 时，挂载为当前 RootPane 的 DefaultButton
+        if ("default".equals(btnType) && SwingUtilities.getWindowAncestor(button) instanceof JDialog) {
             JRootPane rp = SwingUtilities.getRootPane(button);
             if (rp != null && rp.getDefaultButton() == null) {
                 rp.setDefaultButton(button);
@@ -557,22 +560,16 @@ public final class DialogWallpaperSupport {
             return;
         }
 
-        boolean isDanger = origStyle != null && (origStyle.contains("#D9383A") || origStyle.contains("#FF453A"));
-        boolean isPrimary = "default".equals(btnType) || button.isDefaultButton();
-
         if (hasWallpaper) {
             button.setOpaque(false);
-            if (isDanger) {
-                String dangerGlass = "background: #DC2626CC; hoverBackground: #EF4444DC; pressedBackground: #B91C1CE6; foreground: #FFFFFF; borderColor: #F8717166; arc: 6;";
-                button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, dangerGlass));
-            } else if (isPrimary) {
-                button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassPrimaryButtonStyle()));
-            } else {
-                button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassSecondaryButtonStyle()));
-            }
+            button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassSecondaryButtonStyle()));
         } else {
             Boolean origOpaque = (Boolean) button.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
+            Color origBg = (Color) button.getClientProperty(CLIENT_PROP_ORIG_BG);
             button.setOpaque(origOpaque != null ? origOpaque : true);
+            if (origBg != null) {
+                button.setBackground(origBg);
+            }
             button.putClientProperty(FlatClientProperties.STYLE, origStyle);
         }
     }
@@ -589,7 +586,10 @@ public final class DialogWallpaperSupport {
             table.setBackground(new Color(0, 0, 0, 0));
             if (header != null) {
                 header.setOpaque(false);
-                header.setBackground(ThemeUtils.getGlassCardHeaderBackground());
+                Boolean origHeaderOpaque = (Boolean) header.getClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE);
+                header.setBackground(Boolean.FALSE.equals(origHeaderOpaque)
+                        ? new Color(0, 0, 0, 0)
+                        : ThemeUtils.getGlassCardHeaderBackground());
             }
         } else {
             Boolean origOpaque = (Boolean) table.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);

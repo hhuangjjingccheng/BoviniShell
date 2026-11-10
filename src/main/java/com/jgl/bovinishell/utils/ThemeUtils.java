@@ -220,8 +220,8 @@ public class ThemeUtils {
      */
     public static String getGlassComboBoxStyle() {
         return isDark()
-                ? "background: #10121860; focusedBackground: #1012188C; buttonBackground: #00000000; borderColor: #FFFFFF2A; focusedBorderColor: #3574F0; arc: 6;"
-                : "background: #FFFFFF96; focusedBackground: #FFFFFFC8; buttonBackground: #00000000; borderColor: #00000026; focusedBorderColor: #3574F0; arc: 6;";
+                ? "background: #FFFFFF1A; focusedBackground: #FFFFFF2E; buttonBackground: #00000000; borderColor: #FFFFFF2E; focusedBorderColor: #5C98FFB8; arc: 6;"
+                : "background: #FFFFFFA8; focusedBackground: #FFFFFFCC; buttonBackground: #00000000; borderColor: #00000026; focusedBorderColor: #3574F0; arc: 6;";
     }
 
     /**
@@ -229,24 +229,27 @@ public class ThemeUtils {
      */
     public static String getGlassDropdownStyle() {
         return isDark()
-                ? "background: #10121860; hoverBackground: #181C2678; pressedBackground: #1E243090; borderColor: #FFFFFF2A; hoverBorderColor: #5C98FFB8; focusedBorderColor: #3574F0; borderWidth: 1; arc: 6; margin: 2,8,2,8;"
-                : "background: #FFFFFF96; hoverBackground: #FFFFFFB8; pressedBackground: #FFFFFFD8; borderColor: #00000026; hoverBorderColor: #3574F0B8; focusedBorderColor: #3574F0; borderWidth: 1; arc: 6; margin: 2,8,2,8;";
+                ? "background: #FFFFFF1A; hoverBackground: #FFFFFF2E; pressedBackground: #FFFFFF40; focusedBackground: #FFFFFF24; disabledBackground: #FFFFFF12; borderColor: #FFFFFF2E; hoverBorderColor: #FFFFFF4D; focusedBorderColor: #5C98FFB8; disabledBorderColor: #FFFFFF1A; borderWidth: 1; arc: 6; margin: 2,8,2,8;"
+                : "background: #FFFFFFA8; hoverBackground: #FFFFFFCC; pressedBackground: #FFFFFFE6; focusedBackground: #FFFFFFB8; disabledBackground: #FFFFFF78; borderColor: #00000026; hoverBorderColor: #00000040; focusedBorderColor: #3574F0; disabledBorderColor: #00000018; borderWidth: 1; arc: 6; margin: 2,8,2,8;";
     }
 
     /**
-     * 获取方案 A 微透水晶玻璃次级操作按钮 (取消、应用、浏览、清除壁纸等) 的 FlatLaf 样式声明。
+     * 获取方案 A 统一浅色微透水晶玻璃操作按钮的 FlatLaf 样式声明。
+     * <p>
+     * 注意：FlatLaf 中默认按钮相关属性均为 {@code @Styleable(dot = true)}，样式键必须使用点号写法
+     * （如 {@code default.background}），写成 {@code defaultBackground} 会抛出 {@code UnknownStyleException}。
      */
     public static String getGlassSecondaryButtonStyle() {
         return isDark()
-                ? "background: #FFFFFF1A; hoverBackground: #FFFFFF2E; pressedBackground: #FFFFFF40; borderColor: #FFFFFF2E; hoverBorderColor: #FFFFFF4D; focusedBorderColor: #5C98FFB8; arc: 6;"
-                : "background: #FFFFFFA8; hoverBackground: #FFFFFFCC; pressedBackground: #FFFFFFE6; borderColor: #00000026; hoverBorderColor: #00000040; focusedBorderColor: #3574F0; arc: 6;";
+                ? "background: #FFFFFF1A; hoverBackground: #FFFFFF2E; pressedBackground: #FFFFFF40; focusedBackground: #FFFFFF24; disabledBackground: #FFFFFF12; foreground: #F0F2F5; borderColor: #FFFFFF2E; hoverBorderColor: #FFFFFF4D; focusedBorderColor: #5C98FFB8; disabledBorderColor: #FFFFFF1A; default.background: #FFFFFF1A; default.hoverBackground: #FFFFFF2E; default.pressedBackground: #FFFFFF40; default.focusedBackground: #FFFFFF24; default.foreground: #F0F2F5; default.borderColor: #FFFFFF2E; default.hoverBorderColor: #FFFFFF4D; default.focusedBorderColor: #5C98FFB8; arc: 6;"
+                : "background: #FFFFFFA8; hoverBackground: #FFFFFFCC; pressedBackground: #FFFFFFE6; focusedBackground: #FFFFFFB8; disabledBackground: #FFFFFF78; foreground: #1E1F22; borderColor: #00000026; hoverBorderColor: #00000040; focusedBorderColor: #3574F0; disabledBorderColor: #00000018; default.background: #FFFFFFA8; default.hoverBackground: #FFFFFFCC; default.pressedBackground: #FFFFFFE6; default.focusedBackground: #FFFFFFB8; default.foreground: #1E1F22; default.borderColor: #00000026; default.hoverBorderColor: #00000040; default.focusedBorderColor: #3574F0; arc: 6;";
     }
 
     /**
-     * 获取方案 A 半透宝石蓝主操作按钮 (确定、连接 & 保存、打开等) 的 FlatLaf 样式声明。
+     * 获取方案 A 主操作按钮的 FlatLaf 样式声明（壁纸模式下与普通按钮统一使用浅色微透水晶玻璃样式）。
      */
     public static String getGlassPrimaryButtonStyle() {
-        return "background: #2563EBCC; hoverBackground: #3B82F6DC; pressedBackground: #1D4ED8E6; foreground: #FFFFFF; borderColor: #60A5FA66; hoverBorderColor: #93C5FD99; focusedBorderColor: #93C5FD; arc: 6;";
+        return getGlassSecondaryButtonStyle();
     }
 
     /**

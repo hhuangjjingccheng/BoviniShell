@@ -60,6 +60,8 @@ public class SftpFileEditorPanel extends JPanel {
     private final String remotePath;
     private final String fileName;
     private final long fileSize;
+    private final java.io.File localFile;
+    private final Runnable onSavedCallback;
 
     private JTextArea textArea;
     private JScrollPane scrollPane;
@@ -84,11 +86,43 @@ public class SftpFileEditorPanel extends JPanel {
 
     public SftpFileEditorPanel(SshService sshService, SessionConfig sessionConfig, String remotePath, String fileName, long fileSize) {
         this.sshService = sshService;
-        this.sftpService = new SftpServiceImpl(sshService);
+        this.sftpService = sshService != null ? new SftpServiceImpl(sshService) : null;
         this.sessionConfig = sessionConfig;
         this.remotePath = remotePath;
         this.fileName = fileName;
         this.fileSize = fileSize;
+        this.localFile = null;
+        this.onSavedCallback = null;
+
+        setLayout(new BorderLayout());
+        setBackground(ThemeUtils.getCardBackgroundColor());
+        setOpaque(false);
+
+        initComponents();
+        setupShortcuts();
+        DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+        TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+            DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+            repaint();
+        });
+        loadFile();
+    }
+
+    /**
+     * 构造本地文件（如 Git 工作区 JSON 配置文件）在线查看与编辑器面板。
+     *
+     * @param localFile       本地文件
+     * @param onSavedCallback 保存成功后的回调（可为空）
+     */
+    public SftpFileEditorPanel(java.io.File localFile, Runnable onSavedCallback) {
+        this.sshService = null;
+        this.sftpService = null;
+        this.sessionConfig = null;
+        this.localFile = localFile;
+        this.onSavedCallback = onSavedCallback;
+        this.remotePath = localFile != null ? localFile.getAbsolutePath() : "";
+        this.fileName = localFile != null ? localFile.getName() : "";
+        this.fileSize = (localFile != null && localFile.isFile()) ? localFile.length() : 0L;
 
         setLayout(new BorderLayout());
         setBackground(ThemeUtils.getCardBackgroundColor());
@@ -419,6 +453,27 @@ public class SftpFileEditorPanel extends JPanel {
 
     public void loadFile() {
         if (isLoading) return;
+        if (localFile != null) {
+            isLoading = true;
+            try {
+                String content = localFile.isFile()
+                        ? java.nio.file.Files.readString(localFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)
+                        : "";
+                textArea.setText(content);
+                textArea.setCaretPosition(0);
+                undoManager.discardAllEdits();
+                setDirty(false);
+                saveBtn.setEnabled(true);
+                reloadBtn.setEnabled(true);
+                statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
+                updateCaretPosition();
+            } catch (Exception ex) {
+                statusLabel.setText("加载文件失败: " + ex.getMessage());
+            } finally {
+                isLoading = false;
+            }
+            return;
+        }
         if (sshService == null || !sshService.isConnected()) {
             statusLabel.setText("未连接远程会话");
             return;
@@ -454,8 +509,21 @@ public class SftpFileEditorPanel extends JPanel {
         });
     }
 
+    /**
+     * 当编辑器无未保存修改时，静默从磁盘重新加载最新内容。
+     */
+    public void reloadIfClean() {
+        if (!dirty) {
+            loadFile();
+        }
+    }
+
     public void saveFile() {
         if (isLoading) return;
+        if (localFile != null) {
+            saveFileSync();
+            return;
+        }
         if (sshService == null || !sshService.isConnected()) {
             ToastUtils.showToast(this, "未连接远程会话，无法保存");
             return;
@@ -537,6 +605,24 @@ public class SftpFileEditorPanel extends JPanel {
      * @return true 保存成功；false 保存失败
      */
     public boolean saveFileSync() {
+        if (localFile != null) {
+            try {
+                String content = textArea.getText();
+                java.nio.file.Files.writeString(localFile.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
+                setDirty(false);
+                String timeStr = LocalTime.now().format(TIME_FMT);
+                statusLabel.setText("保存成功 (" + timeStr + ")");
+                if (onSavedCallback != null) {
+                    onSavedCallback.run();
+                }
+                ToastUtils.showToast(this, "文件已保存: " + fileName);
+                return true;
+            } catch (Exception ex) {
+                statusLabel.setText("保存失败: " + ex.getMessage());
+                ToastUtils.showError(this, "保存文件失败: " + ex.getMessage());
+                return false;
+            }
+        }
         if (sshService == null || !sshService.isConnected()) {
             ToastUtils.showToast(this, "未连接远程会话，无法保存");
             return false;

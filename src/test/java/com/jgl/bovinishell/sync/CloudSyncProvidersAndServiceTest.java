@@ -33,11 +33,18 @@ import com.jgl.bovinishell.sync.provider.impl.GistCloudSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.LocalFolderCloudSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.WebDavCloudSyncProvider;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitBranchInfo;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.FarLeftBarPanel;
+import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
 import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
+import com.jgl.bovinishell.ui.sync.GitLogPanel;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -366,6 +373,220 @@ public class CloudSyncProvidersAndServiceTest {
         assertTrue(gitCfg.getCloudSync().isGitShowCommitDialog());
 
         dialog.dispose();
+    }
+
+    @Test
+    @DisplayName("验证 1:1 复刻 IDEA Git Commit / Git Log / Side-by-Side Diff 全链路功能")
+    void testIdeaGitCommitLogAndSideBySideDiffWorkflow() throws Exception {
+        // 1. 验证设置页下拉框仅保留 5 种 Git 存储后端（剔除 WebDAV 与 iCloud Drive）
+        if (!GraphicsEnvironment.isHeadless()) {
+            CloudSyncSettingsPanel settingsPanel = new CloudSyncSettingsPanel(null);
+            assertEquals(5, settingsPanel.getProviderSelectBtn().getItemCount(),
+                    "存储后端下拉列表应仅展示 5 种 Git 后端（不含 WebDAV 与本地云盘）");
+
+            CloudSyncSidePanel commitPanel = new CloudSyncSidePanel();
+            assertNotNull(commitPanel.getMasterChangesCheckBox(), "Commit 面板必须包含 Changes 全选复选框");
+            assertNotNull(commitPanel.getAmendCheckBox(), "Commit 面板必须包含 Amend 复选框");
+            assertNotNull(commitPanel.getCommitMessageArea(), "Commit 面板必须包含多行 Commit Message 编辑器");
+
+            GitLogPanel logPanel = new GitLogPanel(null);
+            assertNotNull(logPanel.getCommitTable(), "Git Log 面板必须包含中央提交图谱表格");
+            assertNotNull(logPanel.getBranchTree(), "Git Log 面板必须包含左侧分支树");
+        }
+
+        // 2. 验证双栏 Side-by-Side Diff LCS 行级对齐算法
+        List<GitDiffDialog.AlignedDiffRow> diffRows = GitDiffDialog.computeAlignedDiff(
+                "line1\noldLine2\nline3\nremovedLine",
+                "line1\nnewLine2\nline3\naddedLine1\naddedLine2"
+        );
+        assertFalse(diffRows.isEmpty());
+        assertEquals(GitDiffDialog.DiffRowType.EQUAL, diffRows.get(0).type());
+        assertEquals(GitDiffDialog.DiffRowType.MODIFY, diffRows.get(1).type());
+        assertEquals("oldLine2", diffRows.get(1).leftText());
+        assertEquals("newLine2", diffRows.get(1).rightText());
+
+        // 3. 验证 GitEnvironmentService 精细化暂存、Amend、Rollback、Log 图谱与 Console 日志
+        GitEnvironmentService gitService = new GitEnvironmentService();
+        String gitPath = gitService.detectGitExecutable("");
+        if (gitPath.isEmpty()) {
+            return;
+        }
+        File repoDir = tempRoot.resolve("idea-git-workflow-repo").toFile();
+        gitService.ensureRepository(gitPath, repoDir, "", "main");
+
+        File sessionsFile = new File(repoDir, "sessions.json");
+        File commandsFile = new File(repoDir, "command_management.json");
+        java.nio.file.Files.writeString(sessionsFile.toPath(), "[\n  {\"name\": \"prod-01\"}\n]\n");
+        java.nio.file.Files.writeString(commandsFile.toPath(), "[\n  {\"name\": \"restart-nginx\"}\n]\n");
+
+        List<GitFileChange> workingChanges = gitService.getWorkingTreeChanges(gitPath, repoDir);
+        assertEquals(2, workingChanges.size(), "工作区应检测到 2 个未跟踪变更文件");
+
+        // 仅勾选提交 sessions.json
+        String sha1 = gitService.commitSelectedFiles(
+                gitPath, repoDir, List.of("sessions.json"),
+                "feat(sessions): add prod-01 session", "Tester", "tester@example.com", false
+        );
+        assertFalse(sha1.isBlank());
+
+        List<GitFileChange> remainingChanges = gitService.getWorkingTreeChanges(gitPath, repoDir);
+        assertEquals(1, remainingChanges.size(), "部分提交后工作区应仅剩 command_management.json 未提交");
+        assertEquals("command_management.json", remainingChanges.get(0).getFileName());
+
+        // 修改 sessions.json 并测试 Rollback 回滚至 HEAD
+        java.nio.file.Files.writeString(sessionsFile.toPath(), "[\n  {\"name\": \"dirty-edit\"}\n]\n");
+        gitService.rollbackFiles(gitPath, repoDir, List.of("sessions.json"));
+        String restoredContent = gitService.getWorkingTreeFileContent(repoDir, "sessions.json");
+        assertTrue(restoredContent.contains("prod-01"), "Rollback 后文件内容必须恢复为 HEAD 版本");
+
+        // 提交剩余文件并测试 Amend 修正提交说明
+        gitService.commitSelectedFiles(
+                gitPath, repoDir, List.of("command_management.json"),
+                "feat(cmd): add command", "Tester", "tester@example.com", false
+        );
+        gitService.commitSelectedFiles(
+                gitPath, repoDir, List.of(),
+                "feat(cmd): add restart-nginx command (amended)", "Tester", "tester@example.com", true
+        );
+        assertEquals("feat(cmd): add restart-nginx command (amended)",
+                gitService.getLastCommitMessage(gitPath, repoDir));
+
+        // 查询 Git Log 与提交变更文件清单
+        List<GitCommitRecord> logRecords = gitService.getCommitLog(gitPath, repoDir, "All", null, null, null, 20);
+        assertEquals(2, logRecords.size(), "Git Log 应包含 2 条提交记录（Amend 覆盖了第 2 条）");
+        List<GitFileChange> commitFiles = gitService.getCommitChangedFiles(gitPath, repoDir, logRecords.get(0).hash());
+        assertEquals(1, commitFiles.size());
+        assertEquals("command_management.json", commitFiles.get(0).getFileName());
+        assertEquals(GitChangeStatus.ADDED, commitFiles.get(0).status());
+
+        GitBranchInfo branchInfo = gitService.getBranchesAndTags(gitPath, repoDir);
+        assertFalse(branchInfo.localBranches().isEmpty(), "应能读取本地分支列表");
+        assertFalse(GitEnvironmentService.getCommandLogs().isEmpty(), "Git Console 应记录所有执行过的原生 Git 命令");
+    }
+
+    @Test
+    @DisplayName("验证分割线贴边、Commit Message 与 Log 表头去黑底、点击 JSON 文件在主体 Terminal 区域打开编辑器")
+    void testEdgeToEdgeDividersGlassAreasAndOpenJsonInTerminalArea() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        File jsonFile = tempRoot.resolve("sessions.json").toFile();
+        java.nio.file.Files.writeString(jsonFile.toPath(), "[\n  {\"name\": \"prod-01\"}\n]\n");
+
+        java.util.concurrent.atomic.AtomicReference<com.jgl.bovinishell.core.event.OpenLocalFileEvent> captured =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        SwingUtilities.invokeAndWait(() -> {
+            // 1. 左侧 Commit 面板：中部分割线必须 100% 贴边，且无双线边框
+            CloudSyncSidePanel sidePanel = new CloudSyncSidePanel();
+            sidePanel.setSize(260, 640);
+            layoutHierarchy(sidePanel);
+            javax.swing.JSplitPane centerSplit = findFirst(sidePanel, javax.swing.JSplitPane.class);
+            assertNotNull(centerSplit, "Commit 面板必须包含 Changes / Commit Message 上下分栏");
+            javax.swing.plaf.basic.BasicSplitPaneDivider divider =
+                    ((javax.swing.plaf.basic.BasicSplitPaneUI) centerSplit.getUI()).getDivider();
+            Point dividerPos = SwingUtilities.convertPoint(divider.getParent(), divider.getLocation(), sidePanel);
+            assertEquals(0, dividerPos.x, "Commit 面板分割线必须从左边缘开始");
+            assertEquals(sidePanel.getWidth(), divider.getWidth(), "Commit 面板分割线必须延伸到右边缘");
+            java.awt.Insets dividerInsets = divider.getBorder() != null
+                    ? divider.getBorder().getBorderInsets(divider) : new java.awt.Insets(0, 0, 0, 0);
+            assertEquals(new java.awt.Insets(0, 0, 0, 0), dividerInsets, "分割线不得带默认边框（避免双线）");
+
+            // 2. Commit Message 编辑器不得再是实心黑色矩形
+            assertFalse(sidePanel.getCommitMessageArea().isOpaque(), "Commit Message 编辑器必须为透明微透玻璃样式");
+            javax.swing.JScrollPane editorScroll = (javax.swing.JScrollPane) SwingUtilities.getAncestorOfClass(
+                    javax.swing.JScrollPane.class, sidePanel.getCommitMessageArea());
+            assertNotNull(editorScroll);
+            assertFalse(editorScroll.isOpaque(), "Commit Message 滚动容器必须透明");
+            assertFalse(editorScroll.getViewport().isOpaque(), "Commit Message 视口必须透明");
+
+            // 3. 底部 Git Log 面板：右栏上下分割线贴边 + 表头透明
+            GitLogPanel logPanel = new GitLogPanel(null);
+            logPanel.setSize(1000, 300);
+            layoutHierarchy(logPanel);
+            javax.swing.table.JTableHeader header = logPanel.getCommitTable().getTableHeader();
+            assertFalse(header.isOpaque(), "Git Log 表头必须透明，不得出现黑色表头条");
+            javax.swing.JScrollPane commitScroll = (javax.swing.JScrollPane) SwingUtilities.getAncestorOfClass(
+                    javax.swing.JScrollPane.class, logPanel.getCommitTable());
+            // JTable 仅在 addNotify 时才把表头挂到 columnHeader 视口，此处模拟挂载以校验透明重写逻辑
+            commitScroll.setColumnHeaderView(header);
+            assertNotNull(commitScroll.getColumnHeader());
+            assertFalse(commitScroll.getColumnHeader().isOpaque(), "Git Log 表头视口必须透明");
+
+            List<javax.swing.JSplitPane> splits = new java.util.ArrayList<>();
+            collectAll(logPanel, javax.swing.JSplitPane.class, splits);
+            javax.swing.JSplitPane rightVert = splits.stream()
+                    .filter(sp -> sp.getOrientation() == javax.swing.JSplitPane.VERTICAL_SPLIT)
+                    .findFirst().orElse(null);
+            assertNotNull(rightVert, "Git Log 右栏必须包含 Changes / Commit Details 上下分栏");
+            Container rightPane = rightVert.getParent();
+            assertEquals(0, rightVert.getX(), "右栏分割线必须贴近左侧竖向分割线");
+            assertEquals(rightPane.getWidth(), rightVert.getWidth(), "右栏分割线必须延伸到面板右边缘");
+            javax.swing.plaf.basic.BasicSplitPaneDivider rightDivider =
+                    ((javax.swing.plaf.basic.BasicSplitPaneUI) rightVert.getUI()).getDivider();
+            assertEquals(rightVert.getWidth(), rightDivider.getWidth(), "右栏分割线宽度必须铺满");
+
+            // 4. 单击左侧 JSON 文件：投递 OpenLocalFileEvent，在主体 Terminal 区域打开
+            var sub = com.jgl.bovinishell.core.EventBusManager.subscribe(
+                    com.jgl.bovinishell.core.event.OpenLocalFileEvent.class, captured::set,
+                    com.jgl.bovinishell.core.EventBusManager.ThreadMode.BACKGROUND);
+            try {
+                sidePanel.openFileInMainTerminalEditor(
+                        new GitFileChange("sessions.json", GitChangeStatus.MODIFIED, 1, 0));
+            } finally {
+                sub.unsubscribe();
+            }
+        });
+
+        assertNotNull(captured.get(), "单击 JSON 文件应投递 OpenLocalFileEvent");
+        assertEquals("sessions.json", captured.get().getLocalFile().getName());
+        assertNotNull(captured.get().getOnSavedCallback(), "保存回调必须存在，用于回写仓储并刷新 Changes");
+
+        // 5. TerminalSessionManager 收到事件后在中央 Terminal 区域打开 / 复用文件编辑器标签
+        com.jgl.bovinishell.ui.TerminalAreaController[] holder = new com.jgl.bovinishell.ui.TerminalAreaController[1];
+        SwingUtilities.invokeAndWait(() -> {
+            holder[0] = new com.jgl.bovinishell.ui.TerminalAreaController(null);
+            holder[0].getSessionManager().onOpenLocalFile(
+                    new com.jgl.bovinishell.core.event.OpenLocalFileEvent(jsonFile));
+        });
+        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JTabbedPane tabs = holder[0].getTerminalTabbedPane();
+            assertEquals(1, tabs.getTabCount(), "应在主体 Terminal 区域新增 1 个文件标签");
+            assertTrue(tabs.getComponentAt(0) instanceof com.jgl.bovinishell.ui.editor.SftpFileEditorPanel,
+                    "文件标签内容必须为带行号与语法高亮的编辑器");
+            holder[0].getSessionManager().onOpenLocalFile(
+                    new com.jgl.bovinishell.core.event.OpenLocalFileEvent(jsonFile));
+        });
+        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() ->
+                assertEquals(1, holder[0].getTerminalTabbedPane().getTabCount(), "重复点击同一文件应复用已打开的标签"));
+    }
+
+    private static <T extends Component> T findFirst(Container root, Class<T> type) {
+        for (Component c : root.getComponents()) {
+            if (type.isInstance(c)) {
+                return type.cast(c);
+            }
+            if (c instanceof Container sub) {
+                T found = findFirst(sub, type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Component> void collectAll(Container root, Class<T> type, List<T> out) {
+        for (Component c : root.getComponents()) {
+            if (type.isInstance(c)) {
+                out.add(type.cast(c));
+            }
+            if (c instanceof Container sub) {
+                collectAll(sub, type, out);
+            }
+        }
     }
 
     private record DeviceStack(

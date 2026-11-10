@@ -77,6 +77,7 @@ public class TerminalSessionManager {
         // 订阅事件
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
         EventBusManager.subscribe(OpenRemoteFileEvent.class, this::onOpenRemoteFile);
+        EventBusManager.subscribe(OpenLocalFileEvent.class, this::onOpenLocalFile);
         EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatus);
         EventBusManager.subscribe(ConnectionStateChangedEvent.class, this::onConnectionStateChanged);
         EventBusManager.subscribe(CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
@@ -404,6 +405,49 @@ public class TerminalSessionManager {
                 insertTabToUI(folderName, fileTab, insertIndex);
             } catch (Exception e) {
                 log.error("Failed to open remote file in editor tab: {}", event.getRemotePath(), e);
+            }
+        });
+    }
+
+    /**
+     * 响应打开本地文件（如左侧 Commit 面板中的 JSON 配置文件）事件：在中央 Terminal 区域展示文件具体内容。
+     */
+    public void onOpenLocalFile(OpenLocalFileEvent event) {
+        if (event == null || event.getLocalFile() == null) return;
+        SwingUtilities.invokeLater(() -> {
+            try {
+                File localFile = event.getLocalFile();
+                String absPath = localFile.getAbsolutePath();
+                String folderName = model.getCurrentFolder();
+                model.getFolderTabsMap().computeIfAbsent(folderName, k -> new ArrayList<>());
+
+                TerminalTab existingTab = model.findFileTab(folderName, absPath, null);
+                if (existingTab != null) {
+                    if (existingTab.getContentComponent() instanceof SftpFileEditorPanel editorPanel) {
+                        editorPanel.reloadIfClean();
+                    }
+                    selectTab(existingTab);
+                    return;
+                }
+
+                SftpFileEditorPanel editorPanel = new SftpFileEditorPanel(localFile, event.getOnSavedCallback());
+                TerminalTab fileTab = new TerminalTab(localFile.getName(), null, editorPanel, true);
+                fileTab.setRemoteFilePath(absPath);
+                fileTab.setOnClose(() -> closeTab(fileTab));
+                editorPanel.setOnDirtyStateChanged(fileTab::setDirty);
+
+                List<TerminalTab> tabs = model.getFolderTabsMap().get(folderName);
+                int currentSelectedIdx = terminalTabbedPane.getSelectedIndex();
+                int insertIndex;
+                if (currentSelectedIdx >= 0 && tabs != null && currentSelectedIdx < tabs.size()) {
+                    insertIndex = currentSelectedIdx + 1;
+                } else {
+                    insertIndex = tabs != null ? tabs.size() : 0;
+                }
+
+                insertTabToUI(folderName, fileTab, insertIndex);
+            } catch (Exception e) {
+                log.error("Failed to open local file in editor tab: {}", event.getLocalFile(), e);
             }
         });
     }

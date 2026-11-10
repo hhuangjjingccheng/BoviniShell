@@ -744,4 +744,105 @@ public class SyncSnapshotAssembler {
         String sanitized = raw.trim().replaceAll("[^a-zA-Z0-9._-]", "_");
         return sanitized.isBlank() ? "id_synced_key" : sanitized;
     }
+
+    /**
+     * 将本机当前各配置仓储导出为格式化（Pretty-Printed）的独立 JSON 文件并同步写入 Git 工作区目录，
+     * 从而支持 IDEA 风格的细粒度行级 Git Diff 与单文件勾选提交（敏感密码字段保持 AES-GCM 密文存储）。
+     *
+     * @param repoDir    本地 Git 仓库工作区目录
+     * @param syncConfig 云同步配置
+     */
+    public void syncWorkingTreeFromRepositories(File repoDir, CloudSyncConfig syncConfig) {
+        if (repoDir == null) {
+            return;
+        }
+        if (!repoDir.exists() && !repoDir.mkdirs()) {
+            return;
+        }
+        CloudSyncConfig cfg = syncConfig != null ? syncConfig : new CloudSyncConfig();
+        Set<ConfigFileType> selectedTypes = cfg.getSelectedConfigTypes();
+        Gson prettyGson = new GsonBuilder()
+                .setPrettyPrinting()
+                .disableHtmlEscaping()
+                .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
+                .create();
+
+        for (ConfigFileType type : selectedTypes) {
+            try {
+                String json = switch (type) {
+                    case COMMANDS -> prettyGson.toJson(commandRepository.findAll());
+                    case HISTORY -> prettyGson.toJson(historyRepository.loadHistory());
+                    case KEYS -> prettyGson.toJson(keyRepository.findAll());
+                    case PROJECTS -> prettyGson.toJson(projectRepository.findAll());
+                    case SESSIONS -> {
+                        List<SessionConfig> allSessions = sessionRepository.findAll();
+                        List<SessionConfig> encryptedSessions = new ArrayList<>(allSessions.size());
+                        for (SessionConfig s : allSessions) {
+                            if (s == null) continue;
+                            SessionConfig copy = s.copy();
+                            copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                            encryptedSessions.add(copy);
+                        }
+                        yield prettyGson.toJson(encryptedSessions);
+                    }
+                };
+                writeIfChanged(new File(repoDir, type.getFileName()), json + "\n");
+            } catch (Exception e) {
+                log.debug("同步配置模块 {} 至 Git 工作区失败: {}", type, e.getMessage());
+            }
+        }
+
+        // 同步 playbooks.json 与 app_config.json（若存在于数据目录）
+        for (String extraFile : List.of(AppConstants.PLAYBOOKS_FILENAME, "app_config.json")) {
+            File src = new File(baseDir, extraFile);
+            if (src.isFile()) {
+                try {
+                    String content = Files.readString(src.toPath(), StandardCharsets.UTF_8);
+                    writeIfChanged(new File(repoDir, extraFile), content);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * 将 Git 工作区中回滚或检出的 JSON 配置文件重新应用回本机内存与磁盘仓储。
+     *
+     * @param repoDir       本地 Git 仓库工作区目录
+     * @param relativePaths 待应用的文件相对路径列表
+     */
+    public void applyWorkingTreeFilesToRepositories(File repoDir, List<String> relativePaths) {
+        if (repoDir == null || relativePaths == null || relativePaths.isEmpty()) {
+            return;
+        }
+        for (String relPath : relativePaths) {
+            if (relPath == null || relPath.isBlank()) continue;
+            File file = new File(repoDir, relPath);
+            if (!file.isFile()) continue;
+            ConfigFileType type = ConfigFileType.fromFileName(file.getName());
+            if (type != null) {
+                try {
+                    importExportService.importSingle(type, file, ImportStrategy.OVERWRITE);
+                } catch (Exception e) {
+                    log.warn("从 Git 工作区恢复配置 {} 失败: {}", relPath, e.getMessage());
+                }
+            } else if (AppConstants.PLAYBOOKS_FILENAME.equals(file.getName()) || "app_config.json".equals(file.getName())) {
+                try {
+                    Files.copy(file.toPath(), new File(baseDir, file.getName()).toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private static void writeIfChanged(File target, String newContent) throws Exception {
+        if (target.isFile()) {
+            String existing = Files.readString(target.toPath(), StandardCharsets.UTF_8);
+            if (existing.equals(newContent)) {
+                return;
+            }
+        }
+        Files.writeString(target.toPath(), newContent, StandardCharsets.UTF_8);
+    }
 }

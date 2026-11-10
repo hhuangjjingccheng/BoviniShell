@@ -441,6 +441,25 @@ public class AreaWallpaperTest {
             JButton button = findFirstComponent(dialog.getContentPane(), JButton.class);
             assertNotNull(button, "JOptionPane 应包含操作按钮");
             assertFalse(button.isOpaque(), "方案A激活时按钮应设为非不透明以消除实心底框");
+            String btnStyle = String.valueOf(button.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE));
+            assertTrue(btnStyle.contains("#FFFFFF1A") || btnStyle.contains("#FFFFFFA8"),
+                    "壁纸模式下所有按钮应使用统一的浅色微透水晶玻璃底色，实际: " + btnStyle);
+            assertTrue(btnStyle.contains("default.background: #FFFFFF1A") || btnStyle.contains("default.background: #FFFFFFA8"),
+                    "壁纸模式下默认主按钮也应统一覆盖 default.background 为浅色微透玻璃，实际: " + btnStyle);
+            assertFalse(btnStyle.contains("#2563EBCC"), "壁纸模式下不应再出现蓝色主按钮背景");
+
+            // 校验按钮玻璃样式中的每一个样式键均为 FlatButtonUI 可识别的合法键，杜绝 UnknownStyleException
+            if (button.getUI() instanceof com.formdev.flatlaf.ui.FlatButtonUI flatButtonUI) {
+                java.util.Map<String, Class<?>> styleableInfos = flatButtonUI.getStyleableInfos(button);
+                java.util.Map<String, Object> parsed = com.formdev.flatlaf.ui.FlatStylingSupport.parse(
+                        com.jgl.bovinishell.utils.ThemeUtils.getGlassSecondaryButtonStyle());
+                for (String key : parsed.keySet()) {
+                    // background / foreground 属于 JComponent 通用属性，由 FlatLaf 回退为组件属性赋值，不在 StyleableInfos 中
+                    boolean componentProperty = "background".equals(key) || "foreground".equals(key);
+                    assertTrue(componentProperty || styleableInfos.containsKey(key),
+                            "按钮玻璃样式包含 FlatLaf 无法识别的样式键: " + key);
+                }
+            }
 
             // 验证无边框内联 JTextField（如 TerminalAreaController.searchOverlay 内的 searchField）不会因缺少 StyleableObject 边框而抛 UnknownStyleException
             JPanel searchOverlay = new JPanel();

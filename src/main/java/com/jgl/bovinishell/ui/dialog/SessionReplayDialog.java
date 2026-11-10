@@ -162,6 +162,7 @@ public class SessionReplayDialog extends JDialog {
         rootPanel.add(bottomPanel, BorderLayout.SOUTH);
 
         getContentPane().add(rootPanel, BorderLayout.CENTER);
+        DialogWallpaperSupport.install(this);
     }
 
     private void initData() {
@@ -222,7 +223,7 @@ public class SessionReplayDialog extends JDialog {
         }
         try {
             this.player = new SessionCastPlayer(castPath);
-            titleLabel.setText(castPath.getFileName().toString() + " (" + player.getHeader().getTitle() + ")");
+            titleLabel.setText(castPath.getFileName().toString());
             terminalDisplayArea.setText("");
             updateControlsState(true);
 

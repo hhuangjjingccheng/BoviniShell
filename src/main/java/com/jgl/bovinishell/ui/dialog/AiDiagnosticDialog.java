@@ -205,6 +205,7 @@ public class AiDiagnosticDialog extends JDialog {
         rootPanel.add(bottomBar, BorderLayout.SOUTH);
 
         setContentPane(rootPanel);
+        DialogWallpaperSupport.install(this);
     }
 
     private JPanel createCardSection(String sectionTitle) {

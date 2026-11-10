@@ -5,8 +5,13 @@
     "host": "192.168.20.230",
     "port": 22,
     "username": "root",
-    "password": "ENC(k2M7N++ithJaAr1s5g1Ew5ODxXmQ+QkaKWUrxHCwRz9BZ546)",
-    "folderName": "测试"
+    "password": "ENC(9af5V9KK3KK0mMcMMwNdgRVpJkKzYZu291c5gtHIoaGA8azY)",
+    "folderName": "测试",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "a98d233b-1e00-438f-b35f-272c525953ce",
@@ -14,8 +19,13 @@
     "host": "8.209.62.165",
     "port": 22,
     "username": "root",
-    "password": "ENC(uid3eNRMjoItOCc494zY9W/PZfSx1AJHPCtekfX7vuBOsXVY)",
-    "folderName": "default"
+    "password": "ENC(sAPRkA9lA0VGOshiNh67KTqVO92FdYqBS8hNQpKWai0R+dVW)",
+    "folderName": "default",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "c1ed79df-bba4-4702-bc65-3b7c0984c8c6",
@@ -23,8 +33,13 @@
     "host": "47.116.42.175",
     "port": 22,
     "username": "root",
-    "password": "ENC(GdFpag6w8XB2aAH3S4lbq7zXKWIWyL1J2JTXaEQPUk8Nqm/pPbbFLSFE)",
-    "folderName": "default"
+    "password": "ENC(TpVhtLcraYpAmv2yAlVYoRAxre2NvSLpq381pMVJY9fu/weO3CaVp1/c)",
+    "folderName": "default",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "ad7bb3ec-c93c-4b3f-9400-89cd2a99e49f",
@@ -32,8 +47,13 @@
     "host": "8.209.62.165",
     "port": 22,
     "username": "root",
-    "password": "ENC(xKefLakE4oQUD2DF8MkuJmNkxWnIuXTeXdzpPpoCutUyeITx)",
-    "folderName": "装潢2D"
+    "password": "ENC(U9XeuTHdGJB2DIpV63goqC0pwAoy58EGShGEpaZODoNIhgCk)",
+    "folderName": "装潢2D",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "2b00f1d9-41a6-4772-9a3e-425a35cd598c",
@@ -41,8 +61,13 @@
     "host": "43.112.68.39",
     "port": 22,
     "username": "root",
-    "password": "ENC(d+HyG6OSlenOalB9F8oJljtYJlQQQxoo/xSieRzZuHbuRi+/)",
-    "folderName": "装潢2D"
+    "password": "ENC(Z6lqijZNbF6NRNL/cxlM9oFlUTHoCU5Ln/c7uWREjAdBAzZF)",
+    "folderName": "装潢2D",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "61b90afc-08f1-48e9-973d-1e99a0912b5e",
@@ -50,9 +75,14 @@
     "host": "47.99.33.228",
     "port": 22,
     "username": "root",
-    "password": "ENC(QVIqlUK6EdexoJEUVL3CgN40jxhg1nXKE16f8htyoyiL37TdsJgx)",
+    "password": "ENC(hr4mGcbOM+zuAJHnOMBtmBABATSE/Sn3FoFo3X1TRmMxUZvrkn83)",
     "folderName": "和亿",
-    "protocol": "SSH"
+    "protocol": "SSH",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "3fa34b84-cbd2-43dd-9d8d-379b17ddf11e",
@@ -60,9 +90,14 @@
     "host": "47.98.179.188",
     "port": 22,
     "username": "root",
-    "password": "ENC(eCJ+Jy0lzn+eCmIcxE/o+1uNEUWTCK0pfoympqQlR0ij4LvSROxakyo=)",
+    "password": "ENC(u4KTI1s/fE2DivsbmHEh5kuC2AmZx1+VoZn4Bzl1oJWuNX90i0sP4IE=)",
     "folderName": "和亿",
-    "protocol": "SSH"
+    "protocol": "SSH",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "22064ce4-5f45-4943-8cea-8d74bfd14e1b",
@@ -70,9 +105,14 @@
     "host": "121.40.219.143",
     "port": 22,
     "username": "root",
-    "password": "ENC(xddWwcIYYJQcAVMiy0sjcznXrwZPuznU0DqXnopWrayst9hdPA==)",
+    "password": "ENC(yvQ8escStCNy9LqcU7hAVDNVzWyyVUV5N1lJJ33tvWPISYw+mg==)",
     "folderName": "和亿",
-    "protocol": "SSH"
+    "protocol": "SSH",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   },
   {
     "id": "42a1a158-2d10-4a4c-9777-e072b1d9188b",
@@ -80,8 +120,13 @@
     "host": "120.27.236.184",
     "port": 22,
     "username": "root",
-    "password": "ENC(NyzNU0nHAZtVmQCLHkh/ZPpsdEDHMl5T/V9djvsWD97voTIYIQta)",
+    "password": "ENC(H/cGxeckimImVvZI9LYKRXZU2zK03IO/jjItWt6f2pdODKIEa1LV)",
     "folderName": "和亿",
-    "protocol": "SSH"
+    "protocol": "SSH",
+    "containerId": "",
+    "k8sNamespace": "default",
+    "k8sPodName": "",
+    "containerShell": "/bin/sh",
+    "portForwardRules": []
   }
 ]

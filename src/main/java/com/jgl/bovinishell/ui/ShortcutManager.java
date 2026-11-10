@@ -81,10 +81,10 @@ public class ShortcutManager implements KeyEventDispatcher {
     }
 
     /**
-     * 获取工具窗口切换快捷键提示后缀，如 " (⌘1)" 或 " (Alt+1)"
+     * 获取工具窗口切换快捷键提示后缀
      */
     public static String getToolWindowShortcutHint(int number) {
-        return MacWindowUtils.isMac() ? " (⌘" + number + ")" : " (Alt+" + number + ")";
+        return "";
     }
 
     /**

@@ -193,7 +193,13 @@ public class CloudSyncSettingsPanel extends JPanel {
         providerLabel.setPreferredSize(new Dimension(145, 30));
         providerSelectorRow.add(providerLabel);
 
-        providerSelectBtn = new DropdownSelectButton<>(CloudSyncProviderType.values());
+        providerSelectBtn = new DropdownSelectButton<>(new CloudSyncProviderType[]{
+                CloudSyncProviderType.GIT_NATIVE,
+                CloudSyncProviderType.GITHUB_REPO,
+                CloudSyncProviderType.GITEE_REPO,
+                CloudSyncProviderType.GITHUB_GIST,
+                CloudSyncProviderType.GITEE_GIST
+        });
         providerSelectBtn.setPreferredSize(new Dimension(340, 30));
         providerSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         providerSelectorRow.add(providerSelectBtn);

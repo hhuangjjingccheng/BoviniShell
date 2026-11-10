@@ -660,13 +660,21 @@ public class CommandEditorPanel extends RoundedCardPanel {
                     boolean hovered = model.isRollover();
                     boolean pressed = model.isPressed();
 
+                    boolean hasWallpaper = AreaWallpaperRenderer.forArea(AreaType.SFTP).hasWallpaper();
                     Color bg;
                     Color border;
                     if (isSelected) {
-                        border = new Color(0x35, 0x74, 0xF0);
-                        bg = isDark
-                                ? (pressed ? new Color(53, 116, 240, 80) : (hovered ? new Color(53, 116, 240, 65) : new Color(53, 116, 240, 48)))
-                                : (hovered ? new Color(210, 230, 255) : new Color(235, 242, 255));
+                        if (hasWallpaper) {
+                            border = isDark ? new Color(255, 255, 255, 96) : new Color(0, 0, 0, 72);
+                            bg = isDark
+                                    ? (pressed ? new Color(255, 255, 255, 64) : (hovered ? new Color(255, 255, 255, 52) : new Color(255, 255, 255, 40)))
+                                    : (pressed ? new Color(255, 255, 255, 235) : (hovered ? new Color(255, 255, 255, 220) : new Color(255, 255, 255, 200)));
+                        } else {
+                            border = new Color(0x35, 0x74, 0xF0);
+                            bg = isDark
+                                    ? (pressed ? new Color(53, 116, 240, 80) : (hovered ? new Color(53, 116, 240, 65) : new Color(53, 116, 240, 48)))
+                                    : (hovered ? new Color(210, 230, 255) : new Color(235, 242, 255));
+                        }
                     } else {
                         // 对标右侧通知面板卡片的浅色半透明背景
                         if (isDark) {

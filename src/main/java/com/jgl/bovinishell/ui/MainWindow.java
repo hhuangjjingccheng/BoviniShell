@@ -18,6 +18,7 @@ import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
+import com.jgl.bovinishell.ui.sync.GitLogPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -47,6 +48,7 @@ public class MainWindow extends JFrame {
     private StatusBarPanel statusBarPanel;
     private ExplorerPanel explorerPanel;
     private CloudSyncSidePanel cloudSyncSidePanel;
+    private GitLogPanel gitLogPanel;
     private CommandEditorPanel commandEditorPanel;
     private SystemInfoPanel systemInfoPanel;
     private NotificationPanel notificationPanel;
@@ -195,6 +197,7 @@ public class MainWindow extends JFrame {
 
         explorerPanel = new ExplorerPanel(this);
         cloudSyncSidePanel = new CloudSyncSidePanel(this);
+        gitLogPanel = new GitLogPanel(this);
         commandEditorPanel = new CommandEditorPanel(this);
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
@@ -260,6 +263,7 @@ public class MainWindow extends JFrame {
                 leftAnchor, rightAnchor, bottomAnchor, this);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
         toolWindowManager.registerToolWindow("CloudSync", "left", cloudSyncSidePanel);
+        toolWindowManager.registerToolWindow("GitLog", "bottom", gitLogPanel);
         toolWindowManager.registerToolWindow("Sftp", "bottom", sftpPanelWrapper);
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);

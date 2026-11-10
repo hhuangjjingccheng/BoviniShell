@@ -17,10 +17,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -96,6 +106,149 @@ public class GitEnvironmentService {
             if (out.isEmpty()) return err;
             if (err.isEmpty()) return out;
             return out + "\n" + err;
+        }
+    }
+
+    /**
+     * Git 工作区或提交中的文件变更状态枚举（对标 IntelliJ IDEA VCS 文件状态色彩规范）。
+     */
+    public enum GitChangeStatus {
+        MODIFIED("M"),
+        ADDED("A"),
+        DELETED("D"),
+        RENAMED("R"),
+        UNTRACKED("?");
+
+        private final String code;
+
+        GitChangeStatus(String code) {
+            this.code = code;
+        }
+
+        public String getCode() {
+            return code;
+        }
+
+        public String getDisplayName() {
+            return name();
+        }
+    }
+
+    /**
+     * 单个文件的 Git 变更记录（含行数增删统计）。
+     */
+    public record GitFileChange(
+            String path,
+            GitChangeStatus status,
+            int addedLines,
+            int deletedLines
+    ) {
+        public String relativePath() {
+            return path != null ? path : "";
+        }
+
+        public String getFileName() {
+            if (path == null) return "";
+            int idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+            return idx >= 0 ? path.substring(idx + 1) : path;
+        }
+
+        public String getParentDir() {
+            if (path == null) return "";
+            int idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+            return idx > 0 ? path.substring(0, idx) : "";
+        }
+    }
+
+    /**
+     * Git 提交历史记录模型（对应 IDEA Git Log 表的一行）。
+     */
+    public record GitCommitRecord(
+            String hash,
+            String shortHash,
+            List<String> parentHashes,
+            String authorName,
+            String authorEmail,
+            String dateIso,
+            String formattedDate,
+            String subject,
+            String body,
+            List<String> refs
+    ) {
+    }
+
+    /**
+     * Git 仓库分支与标签拓扑快照（对应 IDEA Git Log 左侧分支树）。
+     */
+    public record GitBranchInfo(
+            String currentBranch,
+            List<String> localBranches,
+            List<String> remoteBranches,
+            List<String> tags
+    ) {
+    }
+
+    /**
+     * Git 命令行执行审计日志条目（对应 IDEA Git Console 标签页）。
+     */
+    public record GitCommandLogEntry(
+            long timestampMs,
+            String commandLine,
+            int exitCode,
+            String output,
+            long durationMs
+    ) {
+    }
+
+    private static final int MAX_COMMAND_LOGS = 200;
+    private static final List<GitCommandLogEntry> COMMAND_LOGS = new CopyOnWriteArrayList<>();
+    private static final List<Runnable> COMMAND_LOG_LISTENERS = new CopyOnWriteArrayList<>();
+
+    public static List<GitCommandLogEntry> getCommandLogs() {
+        return Collections.unmodifiableList(new ArrayList<>(COMMAND_LOGS));
+    }
+
+    public static void clearCommandLogs() {
+        COMMAND_LOGS.clear();
+        notifyCommandLogListeners();
+    }
+
+    public static void addCommandLogListener(Runnable listener) {
+        if (listener != null) {
+            COMMAND_LOG_LISTENERS.add(listener);
+        }
+    }
+
+    public static void removeCommandLogListener(Runnable listener) {
+        COMMAND_LOG_LISTENERS.remove(listener);
+    }
+
+    private static void recordCommandLog(List<String> args, int exitCode, String output, long durationMs) {
+        if (args == null || args.isEmpty()) {
+            return;
+        }
+        String first = args.get(0);
+        // 避免高频后台只读查询刷屏 Console，仅记录用户可感知的仓库操作与探活命令
+        boolean noisyRead = "rev-parse".equals(first)
+                || ("config".equals(first) && args.contains("--get"))
+                || "--version".equals(first);
+        if (noisyRead) {
+            return;
+        }
+        String cmdStr = "git " + String.join(" ", args);
+        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, output, durationMs));
+        while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
+            COMMAND_LOGS.remove(0);
+        }
+        notifyCommandLogListeners();
+    }
+
+    private static void notifyCommandLogListeners() {
+        for (Runnable r : COMMAND_LOG_LISTENERS) {
+            try {
+                r.run();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -206,6 +359,7 @@ public class GitEnvironmentService {
         pb.environment().put("GIT_TERMINAL_PROMPT", "0");
         pb.environment().put("LC_ALL", "en_US.UTF-8");
 
+        long startNs = System.nanoTime();
         try {
             Process process = pb.start();
             StringBuilder stdoutBuf = new StringBuilder();
@@ -235,13 +389,18 @@ public class GitEnvironmentService {
             boolean finished = process.waitFor(effectiveTimeout, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+                recordCommandLog(args, -1, "Timed out after " + effectiveTimeout + "s", elapsedMs);
                 return new GitExecResult(-1, stdoutBuf.toString(), "Git execution timed out after " + effectiveTimeout + "s");
             }
 
             outThread.join(1000);
             errThread.join(1000);
 
-            return new GitExecResult(process.exitValue(), stdoutBuf.toString().trim(), stderrBuf.toString().trim());
+            GitExecResult res = new GitExecResult(process.exitValue(), stdoutBuf.toString().trim(), stderrBuf.toString().trim());
+            long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+            recordCommandLog(args, res.exitCode(), res.getMergedOutput(), elapsedMs);
+            return res;
         } catch (Exception e) {
             log.error("Failed to execute git command {}: {}", command, e.getMessage());
             return new GitExecResult(-1, "", e.getMessage());
@@ -362,15 +521,466 @@ public class GitEnvironmentService {
      * 查询指定文件或仓库当前的最新 Commit SHA。
      */
     public String getLastCommitSha(String gitPath, File repoDir, String filename) {
-        GitExecResult logRes = execGit(gitPath, repoDir, List.of("log", "-1", "--format=%H", "--", filename), 4);
-        if (logRes.isSuccess() && !logRes.stdout().isBlank()) {
-            return logRes.stdout().trim();
+        if (filename != null && !filename.isBlank()) {
+            GitExecResult logRes = execGit(gitPath, repoDir, List.of("log", "-1", "--format=%H", "--", filename), 4);
+            if (logRes.isSuccess() && !logRes.stdout().isBlank()) {
+                return logRes.stdout().trim();
+            }
         }
         GitExecResult revRes = execGit(gitPath, repoDir, List.of("rev-parse", "HEAD"), 4);
         if (revRes.isSuccess() && !revRes.stdout().isBlank()) {
             return revRes.stdout().trim();
         }
         return "";
+    }
+
+    /**
+     * 获取最近一次提交的完整提交信息（用于勾选 Amend 时自动回填）。
+     */
+    public String getLastCommitMessage(String gitPath, File repoDir) {
+        if (repoDir == null || !new File(repoDir, ".git").exists()) {
+            return "";
+        }
+        GitExecResult res = execGit(gitPath, repoDir, List.of("log", "-1", "--format=%B"), 4);
+        return res.isSuccess() ? res.stdout().trim() : "";
+    }
+
+    /**
+     * 扫描本地 Git 工作区所有未提交变更文件列表及每个文件的增删行数（对应 IDEA Commit 面板的 Changes 树）。
+     */
+    public List<GitFileChange> getWorkingTreeChanges(String gitPath, File repoDir) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return List.of();
+        }
+        GitExecResult statusRes = execGit(gitPath, repoDir, List.of("status", "--porcelain", "-uall"), 6);
+        if (!statusRes.isSuccess() || statusRes.stdout().isBlank()) {
+            return List.of();
+        }
+
+        // 解析行数统计 (numstat)
+        Map<String, int[]> lineStats = new LinkedHashMap<>();
+        boolean hasHead = !getLastCommitSha(gitPath, repoDir, null).isBlank();
+        GitExecResult numStatRes = hasHead
+                ? execGit(gitPath, repoDir, List.of("diff", "HEAD", "--numstat"), 5)
+                : execGit(gitPath, repoDir, List.of("diff", "--numstat"), 5);
+        if (numStatRes.isSuccess() && !numStatRes.stdout().isBlank()) {
+            parseNumStatInto(numStatRes.stdout(), lineStats);
+        }
+        if (!hasHead) {
+            GitExecResult cachedStatRes = execGit(gitPath, repoDir, List.of("diff", "--cached", "--numstat"), 5);
+            if (cachedStatRes.isSuccess() && !cachedStatRes.stdout().isBlank()) {
+                parseNumStatInto(cachedStatRes.stdout(), lineStats);
+            }
+        }
+
+        List<GitFileChange> changes = new ArrayList<>();
+        String[] lines = statusRes.stdout().split("\r?\n");
+        for (String rawLine : lines) {
+            if (rawLine == null || rawLine.length() < 3) {
+                continue;
+            }
+            // git status --porcelain 每行前两字符为 XY 状态，第 3 字符为空格，后续为路径
+            // 注意 execGit 对整体 stdout 调用了 trim()，若首行第一个字符原本是空格可能会被裁切
+            String codePart;
+            String pathPart;
+            if (rawLine.length() >= 4 && rawLine.charAt(2) == ' ') {
+                codePart = rawLine.substring(0, 2);
+                pathPart = rawLine.substring(3).trim();
+            } else {
+                int sp = rawLine.indexOf(' ');
+                if (sp <= 0) continue;
+                codePart = rawLine.substring(0, sp);
+                pathPart = rawLine.substring(sp + 1).trim();
+            }
+
+            if (pathPart.contains(" -> ")) {
+                pathPart = pathPart.substring(pathPart.indexOf(" -> ") + 4).trim();
+            }
+            if (pathPart.startsWith("\"") && pathPart.endsWith("\"") && pathPart.length() > 2) {
+                pathPart = pathPart.substring(1, pathPart.length() - 1);
+            }
+            if (pathPart.startsWith(".vault.tmp")) {
+                continue;
+            }
+
+            GitChangeStatus status;
+            if (codePart.contains("?")) {
+                status = GitChangeStatus.UNTRACKED;
+            } else if (codePart.contains("A")) {
+                status = GitChangeStatus.ADDED;
+            } else if (codePart.contains("D")) {
+                status = GitChangeStatus.DELETED;
+            } else if (codePart.contains("R")) {
+                status = GitChangeStatus.RENAMED;
+            } else {
+                status = GitChangeStatus.MODIFIED;
+            }
+
+            int[] stats = lineStats.get(pathPart);
+            int added = stats != null ? stats[0] : 0;
+            int deleted = stats != null ? stats[1] : 0;
+            if (stats == null && (status == GitChangeStatus.UNTRACKED || status == GitChangeStatus.ADDED)) {
+                File f = new File(repoDir, pathPart);
+                if (f.isFile()) {
+                    try {
+                        added = (int) Files.lines(f.toPath(), StandardCharsets.UTF_8).count();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            changes.add(new GitFileChange(pathPart, status, added, deleted));
+        }
+        return changes;
+    }
+
+    private static void parseNumStatInto(String stdout, Map<String, int[]> map) {
+        for (String line : stdout.split("\r?\n")) {
+            String[] parts = line.trim().split("\\t+");
+            if (parts.length >= 3) {
+                int add = parsePositiveInt(parts[0]);
+                int del = parsePositiveInt(parts[1]);
+                String path = parts[2].trim();
+                map.put(path, new int[]{add, del});
+            }
+        }
+    }
+
+    private static int parsePositiveInt(String s) {
+        try {
+            return Math.max(0, Integer.parseInt(s.trim()));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * 按用户在 IDEA Changes 树中勾选的文件列表进行精准暂存并提交（支持 Amend 追加提交）。
+     *
+     * @param gitPath       Git 可执行文件路径
+     * @param repoDir       本地仓库目录
+     * @param selectedFiles 勾选的相对文件路径列表
+     * @param commitMessage 提交信息
+     * @param authorName    提交者姓名
+     * @param authorEmail   提交者邮箱
+     * @param amend         是否追加修改上一次提交 (--amend)
+     * @return 最新生成的 Commit SHA
+     */
+    public String commitSelectedFiles(String gitPath, File repoDir, List<String> selectedFiles,
+                                      String commitMessage, String authorName, String authorEmail, boolean amend) {
+        if ((selectedFiles == null || selectedFiles.isEmpty()) && !amend) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "请至少勾选一个要提交的变更文件");
+        }
+
+        boolean hasHead = !getLastCommitSha(gitPath, repoDir, null).isBlank();
+        if (hasHead) {
+            execGit(gitPath, repoDir, List.of("reset", "HEAD", "--", "."), 5);
+        }
+
+        if (selectedFiles != null && !selectedFiles.isEmpty()) {
+            List<String> addArgs = new ArrayList<>();
+            addArgs.add("add");
+            addArgs.add("--");
+            addArgs.addAll(selectedFiles);
+            execGit(gitPath, repoDir, addArgs, 6);
+        }
+
+        List<String> commitArgs = new ArrayList<>();
+        commitArgs.add("commit");
+        if (amend && hasHead) {
+            commitArgs.add("--amend");
+        }
+        commitArgs.add("-m");
+        commitArgs.add(commitMessage != null && !commitMessage.isBlank()
+                ? commitMessage.trim() : "chore(sync): update BoviniShell configuration");
+
+        if (authorName != null && !authorName.isBlank() && authorEmail != null && !authorEmail.isBlank()) {
+            commitArgs.add("--author=" + authorName.trim() + " <" + authorEmail.trim() + ">");
+        }
+
+        GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 8);
+        if (!cRes.isSuccess()) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                    "Git Commit 失败: " + cRes.getMergedOutput());
+        }
+        return getLastCommitSha(gitPath, repoDir, null);
+    }
+
+    /**
+     * 回滚（还原）指定工作区文件的未提交修改（对应 IDEA Commit 面板的 Rollback 功能）。
+     */
+    public void rollbackFiles(String gitPath, File repoDir, List<String> relativePaths) {
+        if (relativePaths == null || relativePaths.isEmpty() || repoDir == null) {
+            return;
+        }
+        boolean hasHead = !getLastCommitSha(gitPath, repoDir, null).isBlank();
+        for (String path : relativePaths) {
+            if (path == null || path.isBlank()) continue;
+            if (hasHead) {
+                GitExecResult checkHead = execGit(gitPath, repoDir, List.of("cat-file", "-e", "HEAD:" + path), 3);
+                if (checkHead.isSuccess()) {
+                    execGit(gitPath, repoDir, List.of("checkout", "HEAD", "--", path), 4);
+                    continue;
+                }
+            }
+            // 未在 HEAD 中的新增或未跟踪文件：从暂存区移除并删除工作区文件
+            execGit(gitPath, repoDir, List.of("rm", "-f", "--cached", "--", path), 3);
+            try {
+                Files.deleteIfExists(new File(repoDir, path).toPath());
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /**
+     * 读取指定 Git 版本（如 {@code HEAD}、{@code commitHash} 或 {@code commitHash~1}）下的文件内容。
+     */
+    public String getFileContentAtRevision(String gitPath, File repoDir, String revision, String relativePath) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || revision == null || relativePath == null) {
+            return "";
+        }
+        String cleanPath = relativePath.replace('\\', '/');
+        GitExecResult res = execGit(gitPath, repoDir, List.of("show", revision.trim() + ":" + cleanPath), 5);
+        return res.isSuccess() ? res.stdout() : "";
+    }
+
+    /**
+     * 读取当前本地 Git 工作区磁盘上的文件内容。
+     */
+    public String getWorkingTreeFileContent(File repoDir, String relativePath) {
+        if (repoDir == null || relativePath == null) {
+            return "";
+        }
+        File target = new File(repoDir, relativePath);
+        if (!target.isFile()) {
+            return "";
+        }
+        try {
+            return Files.readString(target.toPath(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * 查询 Git 提交历史记录（对应 IDEA Git Log 工具窗口中间的提交图谱表）。
+     */
+    public List<GitCommitRecord> getCommitLog(String gitPath, File repoDir,
+                                              String branchFilter, String textFilter,
+                                              String authorFilter, String sinceFilter, int maxCount) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return List.of();
+        }
+        if (getLastCommitSha(gitPath, repoDir, null).isBlank()) {
+            return List.of();
+        }
+
+        List<String> args = new ArrayList<>();
+        args.add("log");
+        if (branchFilter == null || branchFilter.isBlank() || "All".equalsIgnoreCase(branchFilter) || "全部".equals(branchFilter)) {
+            args.add("--all");
+        } else {
+            args.add(branchFilter.trim());
+        }
+        args.add("--topo-order");
+        args.add("-n");
+        args.add(String.valueOf(maxCount > 0 ? maxCount : 200));
+        args.add("--date=iso");
+        if (textFilter != null && !textFilter.isBlank()) {
+            args.add("--grep=" + textFilter.trim());
+            args.add("-i");
+        }
+        if (authorFilter != null && !authorFilter.isBlank()
+                && !"All".equalsIgnoreCase(authorFilter) && !"全部".equals(authorFilter)) {
+            args.add("--author=" + authorFilter.trim());
+        }
+        if (sinceFilter != null && !sinceFilter.isBlank()
+                && !"All".equalsIgnoreCase(sinceFilter) && !"全部".equals(sinceFilter)) {
+            args.add("--since=" + sinceFilter.trim());
+        }
+        args.add("--format=%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%ad%x1f%D%x1f%s%x1f%b%x1e");
+
+        GitExecResult res = execGit(gitPath, repoDir, args, 8);
+        if (!res.isSuccess() || res.stdout().isBlank()) {
+            return List.of();
+        }
+
+        List<GitCommitRecord> commits = new ArrayList<>();
+        String[] entries = res.stdout().split("\u001e");
+        for (String entry : entries) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) continue;
+            String[] fields = trimmed.split("\u001f", -1);
+            if (fields.length < 8) continue;
+
+            String hash = fields[0].trim();
+            String shortHash = fields[1].trim();
+            String parentsRaw = fields[2].trim();
+            List<String> parents = parentsRaw.isEmpty()
+                    ? List.of()
+                    : Arrays.asList(parentsRaw.split("\\s+"));
+            String authorName = fields[3].trim();
+            String authorEmail = fields[4].trim();
+            String dateIso = fields[5].trim();
+            String formattedDate = formatIdeaCommitDate(dateIso);
+            String refsRaw = fields[6].trim();
+            List<String> refs = parseRefsList(refsRaw);
+            String subject = fields[7].trim();
+            String body = fields.length >= 9 ? fields[8].trim() : "";
+
+            // 如果用户输入的是 Commit Hash 前缀且未命中 grep，支持二级过滤
+            commits.add(new GitCommitRecord(
+                    hash, shortHash, parents, authorName, authorEmail,
+                    dateIso, formattedDate, subject, body, refs
+            ));
+        }
+        return commits;
+    }
+
+    private static List<String> parseRefsList(String refsRaw) {
+        if (refsRaw == null || refsRaw.isBlank()) {
+            return List.of();
+        }
+        List<String> list = new ArrayList<>();
+        for (String part : refsRaw.split(",")) {
+            String clean = part.trim();
+            if (clean.isEmpty()) continue;
+            if (clean.startsWith("HEAD -> ")) {
+                list.add(clean.substring("HEAD -> ".length()).trim());
+            } else if (clean.startsWith("tag: ")) {
+                list.add(clean.substring("tag: ".length()).trim());
+            } else if (!"HEAD".equals(clean)) {
+                list.add(clean);
+            }
+        }
+        return list;
+    }
+
+    private static String formatIdeaCommitDate(String isoStr) {
+        if (isoStr == null || isoStr.isBlank()) {
+            return "";
+        }
+        try {
+            // git --date=iso 格式如 "2026-11-09 15:29:10 +0800"
+            DateTimeFormatter gitIsoFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT);
+            OffsetDateTime odt = OffsetDateTime.parse(isoStr.trim(), gitIsoFmt);
+            LocalDate commitDate = odt.toLocalDate();
+            LocalDate today = LocalDate.now();
+            String timePart = odt.format(DateTimeFormatter.ofPattern("HH:mm"));
+            if (commitDate.equals(today)) {
+                return "Today " + timePart;
+            } else if (commitDate.equals(today.minusDays(1))) {
+                return "Yesterday " + timePart;
+            }
+            return odt.format(DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
+        } catch (Exception e) {
+            return isoStr.length() >= 16 ? isoStr.substring(0, 16) : isoStr;
+        }
+    }
+
+    /**
+     * 查询某次特定 Commit 中包含的变更文件列表及增删行数（对应 IDEA Git Log 右上角文件树）。
+     */
+    public List<GitFileChange> getCommitChangedFiles(String gitPath, File repoDir, String commitHash) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || commitHash == null || commitHash.isBlank()) {
+            return List.of();
+        }
+        GitExecResult statusRes = execGit(gitPath, repoDir,
+                List.of("show", "--name-status", "--format=", commitHash.trim()), 5);
+        GitExecResult numRes = execGit(gitPath, repoDir,
+                List.of("show", "--numstat", "--format=", commitHash.trim()), 5);
+
+        Map<String, int[]> lineStats = new LinkedHashMap<>();
+        if (numRes.isSuccess() && !numRes.stdout().isBlank()) {
+            parseNumStatInto(numRes.stdout(), lineStats);
+        }
+
+        List<GitFileChange> files = new ArrayList<>();
+        if (statusRes.isSuccess() && !statusRes.stdout().isBlank()) {
+            for (String line : statusRes.stdout().split("\r?\n")) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                String[] parts = trimmed.split("\\t+");
+                if (parts.length < 2) continue;
+                String code = parts[0].trim();
+                String path = parts[parts.length - 1].trim();
+                GitChangeStatus status;
+                if (code.startsWith("A")) {
+                    status = GitChangeStatus.ADDED;
+                } else if (code.startsWith("D")) {
+                    status = GitChangeStatus.DELETED;
+                } else if (code.startsWith("R")) {
+                    status = GitChangeStatus.RENAMED;
+                } else {
+                    status = GitChangeStatus.MODIFIED;
+                }
+                int[] st = lineStats.get(path);
+                files.add(new GitFileChange(path, status, st != null ? st[0] : 0, st != null ? st[1] : 0));
+            }
+        }
+        return files;
+    }
+
+    /**
+     * 查询仓库的当前分支、本地分支、远程分支与标签列表（对应 IDEA Git Log 左侧分支树）。
+     */
+    public GitBranchInfo getBranchesAndTags(String gitPath, File repoDir) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return new GitBranchInfo("main", List.of("main"), List.of(), List.of());
+        }
+        String currentBranch = "main";
+        GitExecResult curRes = execGit(gitPath, repoDir, List.of("branch", "--show-current"), 3);
+        if (curRes.isSuccess() && !curRes.stdout().isBlank()) {
+            currentBranch = curRes.stdout().trim();
+        }
+
+        Set<String> localBranches = new LinkedHashSet<>();
+        GitExecResult locRes = execGit(gitPath, repoDir, List.of("for-each-ref", "--format=%(refname:short)", "refs/heads/"), 3);
+        if (locRes.isSuccess() && !locRes.stdout().isBlank()) {
+            for (String b : locRes.stdout().split("\r?\n")) {
+                if (!b.isBlank()) localBranches.add(b.trim());
+            }
+        }
+        if (localBranches.isEmpty()) {
+            localBranches.add(currentBranch);
+        }
+
+        List<String> remoteBranches = new ArrayList<>();
+        GitExecResult remRes = execGit(gitPath, repoDir, List.of("for-each-ref", "--format=%(refname:short)", "refs/remotes/"), 3);
+        if (remRes.isSuccess() && !remRes.stdout().isBlank()) {
+            for (String b : remRes.stdout().split("\r?\n")) {
+                String clean = b.trim();
+                if (!clean.isEmpty() && !clean.endsWith("/HEAD") && !clean.equals("origin")) {
+                    remoteBranches.add(clean);
+                }
+            }
+        }
+
+        List<String> tags = new ArrayList<>();
+        GitExecResult tagRes = execGit(gitPath, repoDir, List.of("tag", "-l"), 3);
+        if (tagRes.isSuccess() && !tagRes.stdout().isBlank()) {
+            for (String t : tagRes.stdout().split("\r?\n")) {
+                if (!t.isBlank()) tags.add(t.trim());
+            }
+        }
+
+        return new GitBranchInfo(currentBranch, new ArrayList<>(localBranches), remoteBranches, tags);
+    }
+
+    /**
+     * 切换或新建分支。
+     */
+    public GitExecResult checkoutBranch(String gitPath, File repoDir, String branchName, boolean createNew) {
+        if (createNew) {
+            return execGit(gitPath, repoDir, List.of("checkout", "-b", branchName.trim()), 5);
+        }
+        return execGit(gitPath, repoDir, List.of("checkout", branchName.trim()), 5);
+    }
+
+    /**
+     * 从远程 Origin 抓取最新引用（git fetch）。
+     */
+    public GitExecResult fetch(String gitPath, File repoDir) {
+        return execGit(gitPath, repoDir, List.of("fetch", "--all", "--prune"), 15);
     }
 
     // ==================== 跨平台路径扫描支撑 ====================

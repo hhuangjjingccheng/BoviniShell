@@ -96,9 +96,9 @@
     "gitCommitMessageTemplate": "chore(sync): update BoviniShell vault rev #{rev} ({deviceName})",
     "gitShowCommitDialog": true,
     "deviceName": "dafangjuecichengdeMacBook-Air",
-    "lastSyncedRevision": 2,
+    "lastSyncedRevision": 3,
     "lastSyncedSha256": "1d9863668696f8c24691ee58c724f1a9e298dfb0814ff49f6be1a17e3e053249",
-    "lastSyncedAt": "2026-11-09 15:25:10",
+    "lastSyncedAt": "2026-11-10 12:36:46",
     "cipherSuite": "AES_256_GCM"
   }
 }

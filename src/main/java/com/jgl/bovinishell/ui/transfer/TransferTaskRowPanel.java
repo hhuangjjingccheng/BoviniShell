@@ -67,7 +67,7 @@ public class TransferTaskRowPanel extends JPanel {
 
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         String defaultTip = (task.isDirectory() ? "点击打开本地文件夹: " : "点击打开本地文件: ")
-                + task.getLocalPath() + " (右键更多操作)";
+                + task.getLocalPath();
         setToolTipText(defaultTip);
 
         MouseAdapter rowMouseListener = new MouseAdapter() {
@@ -293,7 +293,7 @@ public class TransferTaskRowPanel extends JPanel {
             itemRow.setPreferredSize(new Dimension(-1, 20));
             itemRow.setBorder(new EmptyBorder(1, 4, 1, 2));
             itemRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            String subTip = "点击打开本地项: " + subLocalFile.getAbsolutePath() + " (右键更多操作)";
+            String subTip = "点击打开本地项: " + subLocalFile.getAbsolutePath();
             itemRow.setToolTipText(subTip);
 
             JLabel nameLbl = new JLabel(item.getName());

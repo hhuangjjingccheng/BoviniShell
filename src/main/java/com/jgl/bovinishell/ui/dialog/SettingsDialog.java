@@ -1399,8 +1399,8 @@ public class SettingsDialog extends JDialog {
                     g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
                     g2.setColor(isDark ? new Color(175, 182, 194) : new Color(80, 86, 98));
                     String headerTitle = isEn
-                            ? "Dialog & Menu Preview (Click Zone to Switch · Double-Click to Browse)"
-                            : "弹框与菜单 1:1 布局预览（点击区块切换配置 · 双击区块直接选图）";
+                            ? "Dialog & Menu Preview"
+                            : "弹框与菜单 1:1 布局预览";
                     FontMetrics hfm = g2.getFontMetrics();
                     g2.drawString(headerTitle, Math.max(48, (w - hfm.stringWidth(headerTitle)) / 2), 16);
 
@@ -1545,7 +1545,7 @@ public class SettingsDialog extends JDialog {
 
                 g2.setFont(FontUtils.getUIFont(isSelected ? Font.BOLD : Font.PLAIN, 10.5f));
                 g2.setColor(fg);
-                g2.drawString(isEn ? "Modal Dialog (Settings / Session)" : "独立对话框（设置 / 新建会话）", r.x + 25, r.y + 14);
+                g2.drawString(isEn ? "Modal Dialog" : "独立对话框", r.x + 25, r.y + 14);
 
                 int sideW = 70;
                 g2.setColor(ThemeUtils.getHeaderSeparatorColor());
@@ -1888,8 +1888,8 @@ public class SettingsDialog extends JDialog {
                     g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
                     g2.setColor(isDark ? new Color(175, 182, 194) : new Color(80, 86, 98));
                     String headerTitle = isEn
-                            ? "BoviniShell 1:1 Layout Mini-Map (Click Zone to Switch · Double-Click to Browse)"
-                            : "BoviniShell 1:1 窗口布局预览（点击区块切换配置 · 双击区块直接选图）";
+                            ? "BoviniShell 1:1 Layout Mini-Map"
+                            : "BoviniShell 1:1 窗口布局预览";
                     FontMetrics hfm = g2.getFontMetrics();
                     g2.drawString(headerTitle, Math.max(48, (w - hfm.stringWidth(headerTitle)) / 2), 16);
 
@@ -2242,7 +2242,7 @@ public class SettingsDialog extends JDialog {
         dataPathValueLabel = new JLabel(configDir.getAbsolutePath());
         dataPathValueLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         dataPathValueLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        dataPathValueLabel.setToolTipText(configDir.getAbsolutePath() + " (点击在文件管理器中打开)");
+        dataPathValueLabel.setToolTipText(configDir.getAbsolutePath());
         dataPathValueLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dataPathValueLabel.addMouseListener(new MouseAdapter() {
             @Override
@@ -2695,7 +2695,7 @@ public class SettingsDialog extends JDialog {
             };
             if (selectionOpacitySlider != null) selectionOpacitySlider.setValue(targetOpacity);
             if (selectionOpacityValLabel != null) {
-                selectionOpacityValLabel.setText(targetOpacity + "%" + (idx == 0 ? " (自适应)" : ""));
+                selectionOpacityValLabel.setText(targetOpacity + "%");
             }
         } else {
             if (selectionOpacityValLabel != null && selectionOpacitySlider != null) {
@@ -2902,7 +2902,7 @@ public class SettingsDialog extends JDialog {
                         g2.setColor(UIManager.getColor("Label.disabledForeground"));
                         g2.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
                         FontMetrics fm = g2.getFontMetrics();
-                        String txt = "无壁纸（纯色背景）";
+                        String txt = "无壁纸";
                         g2.drawString(txt, (w - fm.stringWidth(txt)) / 2, (h + fm.getAscent() - fm.getDescent()) / 2);
                     }
                 } finally {
@@ -3402,7 +3402,7 @@ public class SettingsDialog extends JDialog {
         // 3. 自动更新与版本升级區塊 (GitHub Releases 方案 B)
         gbc.gridy = 2;
         gbc.insets = new Insets(4, 0, 8, 16);
-        form.add(new TitledSeparator(isEn ? "Software Update (GitHub Releases)" : "版本更新与自动升级 (GitHub Releases)"), gbc);
+        form.add(new TitledSeparator(isEn ? "Software Update" : "版本更新与自动升级"), gbc);
 
         gbc.gridy = 3;
         gbc.insets = new Insets(2, 4, 6, 16);
