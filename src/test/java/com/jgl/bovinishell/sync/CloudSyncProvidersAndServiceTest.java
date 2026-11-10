@@ -323,11 +323,8 @@ public class CloudSyncProvidersAndServiceTest {
         assertNotNull(sidePanel.getConfigureBtn());
         assertNotNull(sidePanel.getSmartSyncBtn());
 
-        // 严格校验左侧云同步面板内部各核心模块左右边距 100% 像素级对称
-        Point cardPos = SwingUtilities.convertPoint(sidePanel.getStatusCard().getParent(),
-                sidePanel.getStatusCard().getLocation(), sidePanel);
-        int cardRightGap = sidePanel.getWidth() - (cardPos.x + sidePanel.getStatusCard().getWidth());
-        assertEquals(cardPos.x, cardRightGap, "状态概览卡片左右外边距必须严格对称");
+        // 验证冗余状态卡片已按需求删除，顶部紧贴 Changes 树
+        org.junit.jupiter.api.Assertions.assertNull(sidePanel.getStatusCard(), "顶部状态卡片已移除，由下方提交区域承载");
 
         Point btnPos = SwingUtilities.convertPoint(sidePanel.getSmartSyncBtn().getParent(),
                 sidePanel.getSmartSyncBtn().getLocation(), sidePanel);

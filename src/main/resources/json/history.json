@@ -1,5 +1,7 @@
 [
+  "./con",
   "ls -l",
+  "cd /usr/show/jars/contract_return@9011",
   "docker ps",
   "bianxie",
   "codex",

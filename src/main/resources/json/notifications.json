@@ -1,5 +1,29 @@
 [
   {
+    "title": "SFTP 文件上传完成",
+    "subtitle": "成功上传 contract-return-1.0.0.jar (57.9 MB) 到远程目录 /usr/show/jars/contract_return@9011/contract-return-1.0.0.jar",
+    "time": "2026/11/10 14:21",
+    "type": "INFO"
+  },
+  {
+    "title": "SFTP 重命名成功",
+    "subtitle": "已将 \"contract-return-1.0.0.jar\" 重命名为 \"contract-return-1.0.0.jar.bak\"",
+    "time": "2026/11/10 14:20",
+    "type": "INFO"
+  },
+  {
+    "title": "SFTP 删除成功",
+    "subtitle": "已成功删除 \"/usr/show/jars/contract_return@9011/contract-return-1.0.0.jar.bak\"",
+    "time": "2026/11/10 14:20",
+    "type": "INFO"
+  },
+  {
+    "title": "SSH 连接成功",
+    "subtitle": "已成功建立与 root@47.99.33.228 的安全终端连接",
+    "time": "2026/11/10 14:20",
+    "type": "SUCCESS"
+  },
+  {
     "title": "连接已断开",
     "subtitle": "与服务器 47.116.42.175 的连接已断开",
     "time": "2026/11/9 21:14",

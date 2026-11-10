@@ -116,19 +116,13 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private final MainWindow mainWindow;
     private final GitEnvironmentService fallbackGitService = new GitEnvironmentService();
 
-    // 顶部栏与状态卡
+    // 顶部栏
     private JLabel titleLabel;
     private JButton refreshChangesBtn;
     private JButton rollbackBtn;
     private JButton diffBtn;
     private JButton gitLogBtn;
     private JButton configureBtn;
-
-    private JPanel statusCard;
-    private StatusDotIcon statusDotIcon;
-    private JLabel statusTextLabel;
-    private JLabel revisionBadgeLabel;
-    private JLabel providerMetaLabel;
 
     // 中部 Changes 列表区
     private JCheckBox masterChangesCheckBox;
@@ -227,50 +221,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         headerToolbar.add(gitLogBtn);
         headerToolbar.add(configureBtn);
         topHeader.add(headerToolbar, BorderLayout.EAST);
+        add(topHeader, BorderLayout.NORTH);
 
-        // ==================== 2. 顶部对称状态卡片区 ====================
-        JPanel topControlSection = new JPanel(new GridBagLayout());
-        topControlSection.setOpaque(false);
-        topControlSection.setBorder(new EmptyBorder(8, SIDE_PADDING, 4, SIDE_PADDING));
-
-        statusCard = new InnerGlassCardPanel();
-        statusCard.setLayout(new BorderLayout(0, 3));
-        statusCard.setBorder(new EmptyBorder(6, 10, 6, 10));
-
-        JPanel statusTopRow = new JPanel(new BorderLayout(6, 0));
-        statusTopRow.setOpaque(false);
-
-        statusDotIcon = new StatusDotIcon(UIManager.getColor("Label.disabledForeground"));
-        statusTextLabel = new JLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED), statusDotIcon, SwingConstants.LEFT);
-        statusTextLabel.setIconTextGap(6);
-        statusTextLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
-        statusTextLabel.setForeground(UIManager.getColor("Label.foreground"));
-        statusTextLabel.setMinimumSize(new Dimension(0, 16));
-        statusTopRow.add(statusTextLabel, BorderLayout.CENTER);
-
-        revisionBadgeLabel = new JLabel("");
-        revisionBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-        revisionBadgeLabel.setForeground(ThemeUtils.getInfoColor());
-        statusTopRow.add(revisionBadgeLabel, BorderLayout.EAST);
-        statusCard.add(statusTopRow, BorderLayout.NORTH);
-
-        providerMetaLabel = new JLabel("");
-        providerMetaLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-        providerMetaLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        providerMetaLabel.setMinimumSize(new Dimension(0, 15));
-        providerMetaLabel.setPreferredSize(new Dimension(0, 15));
-        statusCard.add(providerMetaLabel, BorderLayout.SOUTH);
-
-        GridBagConstraints gbcCard = createFullWidthGbc(0, new Insets(0, 0, 0, 0));
-        topControlSection.add(statusCard, gbcCard);
-
-        JPanel northWrapper = new JPanel(new BorderLayout());
-        northWrapper.setOpaque(false);
-        northWrapper.add(topHeader, BorderLayout.NORTH);
-        northWrapper.add(topControlSection, BorderLayout.CENTER);
-        add(northWrapper, BorderLayout.NORTH);
-
-        // ==================== 3. 中部上下分栏（Changes 树 + Commit Message 编辑器） ====================
+        // ==================== 2. 中部上下分栏（Changes 树 + Commit Message 编辑器） ====================
         JPanel changesPane = buildChangesSectionPanel();
         JPanel commitMsgPane = buildCommitMessageSectionPanel();
 
@@ -557,9 +510,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         String branch = syncCfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : syncCfg.getRepoBranch();
         String providerLabel = syncCfg.getProviderTypeEnum().getDisplayName();
-        String metaText = "⎇ " + branch + " · " + providerLabel + " · " + syncCfg.getDeviceName();
-        providerMetaLabel.setText(metaText);
-        providerMetaLabel.setToolTipText(metaText);
+        String metaText = "Commit (" + branch + " · " + providerLabel + ")";
+        titleLabel.setToolTipText(metaText);
 
         CloudSyncService service = getSyncServiceSafely();
         if (service != null) {
@@ -575,26 +527,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             SwingUtilities.invokeLater(() -> updateStatusDisplay(status, revision, detailMessage));
             return;
         }
-        Color dotColor = switch (status) {
-            case UP_TO_DATE -> ThemeUtils.getSuccessColor();
-            case SYNCING, REMOTE_AHEAD -> ThemeUtils.getInfoColor();
-            case CONFLICT -> ThemeUtils.getWarningColor();
-            case ERROR -> ThemeUtils.getDangerColor();
-            case DISABLED, IDLE -> ThemeUtils.getInfoColor();
-        };
-        statusDotIcon.setColor(dotColor);
-        String msg = (detailMessage != null && !detailMessage.isBlank())
-                ? detailMessage
-                : I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_IDLE);
-        statusTextLabel.setText(msg);
-        statusTextLabel.setToolTipText(msg);
-        revisionBadgeLabel.setText(revision > 0 ? "#" + revision : "");
-
         boolean busy = status == SyncStatus.SYNCING;
         smartSyncBtn.setEnabled(!busy);
         pushBtn.setEnabled(!busy);
         pullBtn.setEnabled(!busy);
-        statusCard.repaint();
     }
 
     /**
@@ -1220,7 +1156,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     public JPanel getStatusCard() {
-        return statusCard;
+        return null;
     }
 
     public JPanel getSubBtnRow() {
@@ -1321,43 +1257,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                 g2.dispose();
             }
             super.paintComponent(g);
-        }
-    }
-
-    /**
-     * 抗锯齿纯矢量圆形状态指示点图标。
-     */
-    private static final class StatusDotIcon implements Icon {
-        private Color color;
-
-        private StatusDotIcon(Color color) {
-            this.color = color;
-        }
-
-        private void setColor(Color color) {
-            this.color = color;
-        }
-
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(color != null ? color : Color.GRAY);
-                g2.fillOval(x, y, STATUS_DOT_SIZE, STATUS_DOT_SIZE);
-            } finally {
-                g2.dispose();
-            }
-        }
-
-        @Override
-        public int getIconWidth() {
-            return STATUS_DOT_SIZE;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return STATUS_DOT_SIZE;
         }
     }
 
