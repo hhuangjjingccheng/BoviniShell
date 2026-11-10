@@ -641,10 +641,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     private JPanel createChangeFileRow(GitFileChange change) {
-        boolean isSelectedRow = change.relativePath().equals(selectedHighlightPath);
         JPanel row = new JPanel(new BorderLayout(4, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
+                boolean isSelectedRow = change.relativePath().equals(selectedHighlightPath);
                 if (isSelectedRow) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
@@ -699,21 +699,48 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         row.add(centerBox, BorderLayout.CENTER);
 
         MouseAdapter rowMouseListener = new MouseAdapter() {
+            private boolean popupTriggered = false;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    triggerPopup(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    triggerPopup(e);
+                }
+            }
+
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e)) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    if (!popupTriggered) {
+                        triggerPopup(e);
+                    }
+                    popupTriggered = false;
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    popupTriggered = false;
                     selectedHighlightPath = change.relativePath();
-                    renderChangesRows();
+                    changesListPanel.repaint();
                     if (e.getClickCount() == 1) {
                         openFileInMainTerminalEditor(change);
                     } else if (e.getClickCount() == 2) {
                         openDiffForSelectedOrChecked(change.relativePath());
                     }
-                } else if (SwingUtilities.isRightMouseButton(e)) {
-                    selectedHighlightPath = change.relativePath();
-                    renderChangesRows();
-                    showChangeRowContextMenu(row, e.getX(), e.getY(), change);
                 }
+            }
+
+            private void triggerPopup(MouseEvent e) {
+                selectedHighlightPath = change.relativePath();
+                changesListPanel.repaint();
+                Component comp = (e.getComponent() != null && e.getComponent().isShowing()) ? e.getComponent() : row;
+                showChangeRowContextMenu(comp, e.getX(), e.getY(), change);
             }
         };
         row.addMouseListener(rowMouseListener);
@@ -724,6 +751,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     private void showChangeRowContextMenu(Component invoker, int x, int y, GitFileChange change) {
+        Component target = (invoker != null && invoker.isShowing()) ? invoker : changesListPanel;
+        if (target == null || !target.isShowing()) {
+            return;
+        }
         JPopupMenu menu = new JPopupMenu();
 
         JMenuItem openEditorItem = new JMenuItem("Open in Editor", AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
@@ -744,7 +775,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         logItem.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
         menu.add(logItem);
 
-        menu.show(invoker, x, y);
+        menu.show(target, x, y);
     }
 
     /**
@@ -951,7 +982,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             }
         }
 
-        menu.show(lastCommitBtn, 0, lastCommitBtn.getHeight() + 2);
+        if (lastCommitBtn != null && lastCommitBtn.isShowing()) {
+            menu.show(lastCommitBtn, 0, lastCommitBtn.getHeight() + 2);
+        }
     }
 
     private String buildAutoCommitSummary() {

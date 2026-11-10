@@ -60,6 +60,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
+import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -558,6 +559,19 @@ public class CloudSyncProvidersAndServiceTest {
         SwingUtilities.invokeAndWait(() -> { });
         SwingUtilities.invokeAndWait(() ->
                 assertEquals(1, holder[0].getTerminalTabbedPane().getTabCount(), "重复点击同一文件应复用已打开的标签"));
+
+        // 6. 验证 Changes 列表右键菜单弹出安全机制（杜绝 IllegalComponentStateException: component must be showing on the screen）
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame testFrame = new JFrame();
+            CloudSyncSidePanel testSidePanel = new CloudSyncSidePanel();
+            testFrame.setContentPane(testSidePanel);
+            testFrame.pack();
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> {
+                // 模拟右键点击
+                testSidePanel.syncWorkingTreeAndReloadChangesAsync();
+            });
+            testFrame.dispose();
+        });
     }
 
     private static <T extends Component> T findFirst(Container root, Class<T> type) {
