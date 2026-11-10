@@ -945,12 +945,26 @@ public class GitEnvironmentService {
         }
 
         List<String> remoteBranches = new ArrayList<>();
-        GitExecResult remRes = execGit(gitPath, repoDir, List.of("for-each-ref", "--format=%(refname:short)", "refs/remotes/"), 3);
+        GitExecResult remRes = execGit(gitPath, repoDir, List.of("for-each-ref", "--format=%(refname:short)", "refs/remotes/"), 5);
         if (remRes.isSuccess() && !remRes.stdout().isBlank()) {
             for (String b : remRes.stdout().split("\r?\n")) {
                 String clean = b.trim();
-                if (!clean.isEmpty() && !clean.endsWith("/HEAD") && !clean.equals("origin")) {
+                if (!clean.isEmpty() && clean.contains("/") && !clean.endsWith("/HEAD")) {
                     remoteBranches.add(clean);
+                }
+            }
+        }
+        if (remoteBranches.isEmpty()) {
+            GitExecResult rRes = execGit(gitPath, repoDir, List.of("branch", "-r"), 5);
+            if (rRes.isSuccess() && !rRes.stdout().isBlank()) {
+                for (String line : rRes.stdout().split("\r?\n")) {
+                    String clean = line.trim();
+                    if (clean.contains("->")) {
+                        clean = clean.substring(0, clean.indexOf("->")).trim();
+                    }
+                    if (!clean.isEmpty() && clean.contains("/") && !clean.endsWith("/HEAD")) {
+                        remoteBranches.add(clean);
+                    }
                 }
             }
         }
@@ -981,6 +995,24 @@ public class GitEnvironmentService {
      */
     public GitExecResult fetch(String gitPath, File repoDir) {
         return execGit(gitPath, repoDir, List.of("fetch", "--all", "--prune"), 15);
+    }
+
+    /**
+     * 检查本地仓库是否已关联指定的远程名称（如 origin）。
+     */
+    public boolean hasRemote(String gitPath, File repoDir, String remoteName) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return false;
+        }
+        GitExecResult remotes = execGit(gitPath, repoDir, List.of("remote"), 3);
+        if (remotes.isSuccess() && !remotes.stdout().isBlank()) {
+            for (String r : remotes.stdout().split("\r?\n")) {
+                if (r.trim().equals(remoteName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // ==================== 跨平台路径扫描支撑 ====================

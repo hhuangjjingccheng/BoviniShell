@@ -125,10 +125,16 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private JButton configureBtn;
 
     // 中部 Changes 列表区
+    private JSplitPane centerSplit;
+    private JPanel changesPane;
+    private JButton collapseToggleBtn;
     private JCheckBox masterChangesCheckBox;
+    private JLabel changesTitleLabel;
     private JLabel changesCountLabel;
     private ViewportWidthListPanel changesListPanel;
     private JScrollPane changesScrollPane;
+    private boolean changesCollapsed = false;
+    private int lastExpandedDividerLocation = 160;
 
     // 中部 Commit Message 编辑区
     private JCheckBox amendCheckBox;
@@ -228,6 +234,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         JPanel commitMsgPane = buildCommitMessageSectionPanel();
 
         JSplitPane centerSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, changesPane, commitMsgPane);
+        this.centerSplit = centerSplit;
         centerSplit.setOpaque(false);
         centerSplit.setBorder(BorderFactory.createEmptyBorder());
         centerSplit.setDividerSize(5);
@@ -308,23 +315,38 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     private JPanel buildChangesSectionPanel() {
-        JPanel panel = new JPanel(new BorderLayout(0, 2));
-        panel.setOpaque(false);
-        panel.setMinimumSize(new Dimension(0, 110));
+        changesPane = new JPanel(new BorderLayout(0, 2));
+        changesPane.setOpaque(false);
+        changesPane.setMinimumSize(new Dimension(0, 110));
 
-        // IDEA 风格 "☑ Changes  N files" 标题栏
+        // IDEA 风格 "∨ ☑ Changes  N files" 标题栏（可点击折叠/展开）
         JPanel headerRow = new JPanel(new BorderLayout(6, 0));
         headerRow.setOpaque(false);
         headerRow.setBorder(new EmptyBorder(2, SIDE_PADDING, 2, SIDE_PADDING));
+        headerRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JPanel leftCheckGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         leftCheckGroup.setOpaque(false);
 
-        masterChangesCheckBox = new JCheckBox("Changes", true);
+        collapseToggleBtn = new JButton(AppIcons.ARROW.getRotated(90, 11));
+        collapseToggleBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        collapseToggleBtn.setFocusable(false);
+        collapseToggleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        collapseToggleBtn.setMargin(new Insets(0, 0, 0, 0));
+        collapseToggleBtn.setPreferredSize(new Dimension(16, 16));
+        collapseToggleBtn.setToolTipText("折叠/展开变更列表");
+        collapseToggleBtn.addActionListener(e -> toggleChangesCollapsed());
+        leftCheckGroup.add(collapseToggleBtn);
+
+        masterChangesCheckBox = new JCheckBox("", true);
         masterChangesCheckBox.setOpaque(false);
         masterChangesCheckBox.setFocusable(false);
-        masterChangesCheckBox.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        masterChangesCheckBox.setToolTipText("全部暂存 / 取消暂存");
         leftCheckGroup.add(masterChangesCheckBox);
+
+        changesTitleLabel = new JLabel("Changes");
+        changesTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        leftCheckGroup.add(changesTitleLabel);
 
         changesCountLabel = new JLabel("0 files");
         changesCountLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
@@ -332,7 +354,20 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         leftCheckGroup.add(changesCountLabel);
 
         headerRow.add(leftCheckGroup, BorderLayout.WEST);
-        panel.add(headerRow, BorderLayout.NORTH);
+
+        MouseAdapter headerToggleListener = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    toggleChangesCollapsed();
+                }
+            }
+        };
+        headerRow.addMouseListener(headerToggleListener);
+        changesTitleLabel.addMouseListener(headerToggleListener);
+        changesCountLabel.addMouseListener(headerToggleListener);
+
+        changesPane.add(headerRow, BorderLayout.NORTH);
 
         changesListPanel = new ViewportWidthListPanel();
         changesListPanel.setBorder(new EmptyBorder(2, SIDE_PADDING, 4, SIDE_PADDING));
@@ -343,9 +378,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         changesScrollPane.getViewport().setOpaque(false);
         changesScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         ScrollBarUtils.applyIdeaScrollBar(changesScrollPane);
-        panel.add(changesScrollPane, BorderLayout.CENTER);
+        changesPane.add(changesScrollPane, BorderLayout.CENTER);
 
-        return panel;
+        return changesPane;
     }
 
     private JPanel buildCommitMessageSectionPanel() {
@@ -1214,6 +1249,64 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
     public JTextArea getCommitMessageArea() {
         return commitMessageArea;
+    }
+
+    public void toggleChangesCollapsed() {
+        setChangesCollapsed(!changesCollapsed);
+    }
+
+    public void setChangesCollapsed(boolean collapsed) {
+        if (this.changesCollapsed == collapsed) {
+            return;
+        }
+        this.changesCollapsed = collapsed;
+        if (collapsed) {
+            if (centerSplit != null) {
+                int currentLoc = centerSplit.getDividerLocation();
+                if (currentLoc > 40) {
+                    lastExpandedDividerLocation = currentLoc;
+                }
+            }
+            if (collapseToggleBtn != null) {
+                collapseToggleBtn.setIcon(AppIcons.ARROW.get(11));
+            }
+            if (changesScrollPane != null) {
+                changesScrollPane.setVisible(false);
+            }
+            if (changesPane != null) {
+                changesPane.setMinimumSize(new Dimension(0, 26));
+                changesPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+            }
+            if (centerSplit != null) {
+                centerSplit.setDividerLocation(28);
+            }
+        } else {
+            if (collapseToggleBtn != null) {
+                collapseToggleBtn.setIcon(AppIcons.ARROW.getRotated(90, 11));
+            }
+            if (changesScrollPane != null) {
+                changesScrollPane.setVisible(true);
+            }
+            if (changesPane != null) {
+                changesPane.setMinimumSize(new Dimension(0, 110));
+                changesPane.setMaximumSize(null);
+            }
+            if (centerSplit != null) {
+                centerSplit.setDividerLocation(Math.max(lastExpandedDividerLocation, 120));
+            }
+        }
+        if (centerSplit != null) {
+            centerSplit.revalidate();
+            centerSplit.repaint();
+        }
+    }
+
+    public boolean isChangesCollapsed() {
+        return changesCollapsed;
+    }
+
+    public JButton getCollapseToggleBtn() {
+        return collapseToggleBtn;
     }
 
     public List<GitFileChange> getCurrentChanges() {

@@ -663,7 +663,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         repoBranchField.setText(cfg.getRepoBranch());
         repoPathField.setText(cfg.getRepoFilePath());
 
-        gitRemoteUrlField.setText(cfg.getGitRemoteUrl());
+        gitRemoteUrlField.setText(cfg.getRawGitRemoteUrl());
         gitNativeBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
         gitLocalDirField.setText(cfg.getGitLocalRepoDir());
 

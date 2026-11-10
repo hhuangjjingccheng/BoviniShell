@@ -698,7 +698,31 @@ public class CloudSyncConfig {
     }
 
     public String getGitRemoteUrl() {
+        if (gitRemoteUrl != null && !gitRemoteUrl.isBlank()) {
+            return gitRemoteUrl.trim();
+        }
+        return getEffectiveGitRemoteUrl();
+    }
+
+    /**
+     * 获取用户在配置中显式填写的原始 Git Remote URL。
+     */
+    public String getRawGitRemoteUrl() {
         return gitRemoteUrl != null ? gitRemoteUrl.trim() : "";
+    }
+
+    /**
+     * 智能解析并推导当前配置下实际生效的 Git 远端仓库 URL（兼容通用 Git 与 GitHub/Gitee 仓库）。
+     */
+    public String getEffectiveGitRemoteUrl() {
+        if (gitRemoteUrl != null && !gitRemoteUrl.isBlank()) {
+            return gitRemoteUrl.trim();
+        }
+        if (repoOwner != null && !repoOwner.isBlank() && repoName != null && !repoName.isBlank()) {
+            String host = (providerType != null && providerType.toLowerCase().contains("gitee")) ? "gitee.com" : "github.com";
+            return "https://" + host + "/" + repoOwner.trim() + "/" + repoName.trim() + ".git";
+        }
+        return "";
     }
 
     public void setGitRemoteUrl(String gitRemoteUrl) {

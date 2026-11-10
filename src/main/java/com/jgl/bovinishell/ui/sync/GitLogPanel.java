@@ -34,6 +34,8 @@ import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
@@ -513,7 +515,14 @@ public class GitLogPanel extends RoundedCardPanel {
             String raw = String.valueOf(node.getUserObject());
             String branch = extractCleanBranchName(raw);
             if (!branch.isBlank()) {
-                selectedBranchFilter = "HEAD (Current Branch)".equals(raw) ? "HEAD" : branch;
+                if ("HEAD (Current Branch)".equals(raw)) {
+                    selectedBranchFilter = "HEAD";
+                } else if (isRemoteBranchNode(path)) {
+                    String remoteName = getRemoteNameFromPath(path);
+                    selectedBranchFilter = remoteName + "/" + branch;
+                } else {
+                    selectedBranchFilter = branch;
+                }
                 reloadCommitsAsync();
             }
         });
@@ -642,7 +651,8 @@ public class GitLogPanel extends RoundedCardPanel {
                 return;
             }
             File repoDir = resolveRepoDir(cfg);
-            gitService.ensureRepository(gitPath, repoDir, cfg.getGitRemoteUrl(), cfg.getRepoBranch());
+            String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
+            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
             SyncSnapshotAssembler assembler = getAssemblerSafely();
             if (assembler != null) {
                 assembler.syncWorkingTreeFromRepositories(repoDir, cfg);
@@ -664,6 +674,29 @@ public class GitLogPanel extends RoundedCardPanel {
                 }
                 refreshConsoleText();
             });
+
+            // 自动加载远端分支：若本地尚未有 Remote 分支记录，但在有效仓库配置下，异步触发静默 fetch
+            if (branchInfo.remoteBranches().isEmpty() && (!effectiveRemote.isBlank() || gitService.hasRemote(gitPath, repoDir, "origin"))) {
+                fetchRemoteBranchesAsync(gitPath, repoDir, gitService);
+            }
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void fetchRemoteBranchesAsync(String gitPath, File repoDir, GitEnvironmentService gitService) {
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService.GitExecResult fetchRes = gitService.fetch(gitPath, repoDir);
+            if (fetchRes.isSuccess()) {
+                GitBranchInfo updated = gitService.getBranchesAndTags(gitPath, repoDir);
+                if (!updated.remoteBranches().isEmpty()) {
+                    List<GitCommitRecord> updatedCommits = queryFilteredCommits(gitService, gitPath, repoDir);
+                    SwingUtilities.invokeLater(() -> {
+                        this.currentBranchInfo = updated;
+                        rebuildBranchTree(updated, branchSearchField.getText());
+                        updateFilterDropdownOptions(updated, updatedCommits);
+                        commitTableModel.setCommits(updatedCommits);
+                    });
+                }
+            }
         }, AppExecutors.virtualExecutor());
     }
 
@@ -729,14 +762,34 @@ public class GitLogPanel extends RoundedCardPanel {
         branchRootNode.add(localGroup);
 
         DefaultMutableTreeNode remoteGroup = new DefaultMutableTreeNode("Remote");
-        DefaultMutableTreeNode originNode = new DefaultMutableTreeNode("origin");
+        Map<String, DefaultMutableTreeNode> remoteNodes = new LinkedHashMap<>();
         for (String rb : info.remoteBranches()) {
-            if (kw.isEmpty() || rb.toLowerCase().contains(kw)) {
-                originNode.add(new DefaultMutableTreeNode(rb));
+            if (!kw.isEmpty() && !rb.toLowerCase().contains(kw)) {
+                continue;
             }
+            String remoteName = "origin";
+            String branchName = rb;
+            int slashIdx = rb.indexOf('/');
+            if (slashIdx > 0) {
+                remoteName = rb.substring(0, slashIdx);
+                branchName = rb.substring(slashIdx + 1);
+            }
+            if ("HEAD".equals(branchName)) {
+                continue;
+            }
+            DefaultMutableTreeNode rNode = remoteNodes.computeIfAbsent(remoteName, DefaultMutableTreeNode::new);
+            String label = branchName.equals(info.currentBranch()) ? ("★ " + branchName) : branchName;
+            rNode.add(new DefaultMutableTreeNode(label));
         }
-        if (originNode.getChildCount() > 0) {
-            remoteGroup.add(originNode);
+        for (DefaultMutableTreeNode rNode : remoteNodes.values()) {
+            remoteGroup.add(rNode);
+        }
+        // 如果远端暂无分支数据，但在仓库配置中有有效远程，展示 origin 节点与 IDEA 对齐
+        if (remoteNodes.isEmpty()) {
+            CloudSyncConfig cfg = loadSyncConfig();
+            if (!cfg.getEffectiveGitRemoteUrl().isBlank()) {
+                remoteGroup.add(new DefaultMutableTreeNode("origin"));
+            }
         }
         branchRootNode.add(remoteGroup);
 
@@ -870,6 +923,8 @@ public class GitLogPanel extends RoundedCardPanel {
                 return;
             }
             File repoDir = resolveRepoDir(cfg);
+            String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
+            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
             String branch = currentBranchInfo.currentBranch();
             GitEnvironmentService.GitExecResult res;
             if (isFetch) {
@@ -954,6 +1009,18 @@ public class GitLogPanel extends RoundedCardPanel {
             clean = clean.substring(2).trim();
         }
         return clean;
+    }
+
+    private static boolean isRemoteBranchNode(TreePath path) {
+        if (path == null || path.getPathCount() < 4) return false;
+        Object groupNode = path.getPathComponent(1);
+        return groupNode != null && "Remote".equals(String.valueOf(((DefaultMutableTreeNode) groupNode).getUserObject()));
+    }
+
+    private static String getRemoteNameFromPath(TreePath path) {
+        if (path == null || path.getPathCount() < 4) return "origin";
+        Object remoteNode = path.getPathComponent(2);
+        return remoteNode != null ? String.valueOf(((DefaultMutableTreeNode) remoteNode).getUserObject()) : "origin";
     }
 
     // ==================== 辅助 UI 工厂与渲染器 ====================

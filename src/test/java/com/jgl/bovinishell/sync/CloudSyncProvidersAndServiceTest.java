@@ -384,6 +384,12 @@ public class CloudSyncProvidersAndServiceTest {
 
             CloudSyncSidePanel commitPanel = new CloudSyncSidePanel();
             assertNotNull(commitPanel.getMasterChangesCheckBox(), "Commit 面板必须包含 Changes 全选复选框");
+            assertNotNull(commitPanel.getCollapseToggleBtn(), "Commit 面板必须包含 Changes 折叠/展开按钮");
+            assertFalse(commitPanel.isChangesCollapsed(), "初始状态 Changes 列表默认展开");
+            commitPanel.toggleChangesCollapsed();
+            assertTrue(commitPanel.isChangesCollapsed(), "点击折叠按钮后 Changes 列表应收起");
+            commitPanel.toggleChangesCollapsed();
+            assertFalse(commitPanel.isChangesCollapsed(), "再次点击后 Changes 列表应展开");
             assertNotNull(commitPanel.getAmendCheckBox(), "Commit 面板必须包含 Amend 复选框");
             assertNotNull(commitPanel.getCommitMessageArea(), "Commit 面板必须包含多行 Commit Message 编辑器");
 
@@ -460,6 +466,19 @@ public class CloudSyncProvidersAndServiceTest {
         GitBranchInfo branchInfo = gitService.getBranchesAndTags(gitPath, repoDir);
         assertFalse(branchInfo.localBranches().isEmpty(), "应能读取本地分支列表");
         assertFalse(GitEnvironmentService.getCommandLogs().isEmpty(), "Git Console 应记录所有执行过的原生 Git 命令");
+
+        // 验证远程仓库 URL 智能推导与 Remote 关联检验
+        CloudSyncConfig testCfg = new CloudSyncConfig();
+        testCfg.setProviderTypeEnum(CloudSyncProviderType.GITHUB_REPO);
+        testCfg.setRepoOwner("hhuangjjingccheng");
+        testCfg.setRepoName("vps");
+        assertEquals("https://github.com/hhuangjjingccheng/vps.git", testCfg.getEffectiveGitRemoteUrl(),
+                "未填写 gitRemoteUrl 时应自动根据 repoOwner 与 repoName 推导 GitHub 仓库 URL");
+        assertEquals("https://github.com/hhuangjjingccheng/vps.git", testCfg.getGitRemoteUrl(),
+                "getGitRemoteUrl 亦应无缝返回推导后的有效 URL");
+
+        gitService.ensureRepository(gitPath, repoDir, testCfg.getEffectiveGitRemoteUrl(), "main");
+        assertTrue(gitService.hasRemote(gitPath, repoDir, "origin"), "ensureRepository 后应成功绑定 origin 远端");
     }
 
     @Test
