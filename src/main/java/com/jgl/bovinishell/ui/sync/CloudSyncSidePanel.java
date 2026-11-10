@@ -71,6 +71,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
@@ -680,11 +681,16 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 boolean isSelectedRow = change.relativePath().equals(selectedHighlightPath);
-                if (isSelectedRow) {
+                boolean isHovered = Boolean.TRUE.equals(getClientProperty("rowHovered"));
+                if (isSelectedRow || isHovered) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
                         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                        if (isSelectedRow) {
+                            g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                        } else {
+                            g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
+                        }
                         g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
                     } finally {
                         g2.dispose();
@@ -695,7 +701,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         };
         row.setOpaque(false);
         row.setPreferredSize(new Dimension(0, CHANGE_ROW_HEIGHT));
-        row.setBorder(new EmptyBorder(2, 4, 2, 6));
+        // 对齐 IDEA 树形缩进规范：左侧留出 24px 缩进，使子项复选框精准对齐父级 Changes 复选框列
+        row.setBorder(new EmptyBorder(2, 24, 2, 6));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JCheckBox cb = new JCheckBox();
@@ -735,6 +742,21 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
         MouseAdapter rowMouseListener = new MouseAdapter() {
             private boolean popupTriggered = false;
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                row.putClientProperty("rowHovered", Boolean.TRUE);
+                row.repaint();
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), row);
+                if (p.x < 0 || p.x >= row.getWidth() || p.y < 0 || p.y >= row.getHeight()) {
+                    row.putClientProperty("rowHovered", Boolean.FALSE);
+                    row.repaint();
+                }
+            }
 
             @Override
             public void mousePressed(MouseEvent e) {
