@@ -112,6 +112,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private static final int PRIMARY_BTN_HEIGHT = 30;
     private static final int SECONDARY_BTN_HEIGHT = 28;
     private static final int CHANGE_ROW_HEIGHT = 28;
+    private static final int CHILD_ROW_INDENT = 44; // 对齐 IDEA VCS 树形缩进规范：子项复选框对齐父级 Changes 标题文本起始列
     private static final int STATUS_DOT_SIZE = 8;
 
     private final MainWindow mainWindow;
@@ -321,7 +322,23 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         changesPane.setMinimumSize(new Dimension(0, 110));
 
         // IDEA 风格 "∨ ☑ Changes  N files" 标题栏（可点击折叠/展开）
-        JPanel headerRow = new JPanel(new BorderLayout(6, 0));
+        JPanel headerRow = new JPanel(new BorderLayout(6, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                boolean isHovered = Boolean.TRUE.equals(getClientProperty("headerHovered"));
+                if (isHovered) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
         headerRow.setOpaque(false);
         headerRow.setBorder(new EmptyBorder(2, SIDE_PADDING, 2, SIDE_PADDING));
         headerRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -342,6 +359,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         masterChangesCheckBox = new JCheckBox("", true);
         masterChangesCheckBox.setOpaque(false);
         masterChangesCheckBox.setFocusable(false);
+        masterChangesCheckBox.setMargin(new Insets(0, 0, 0, 0));
         masterChangesCheckBox.setToolTipText("全部暂存 / 取消暂存");
         leftCheckGroup.add(masterChangesCheckBox);
 
@@ -357,6 +375,21 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         headerRow.add(leftCheckGroup, BorderLayout.WEST);
 
         MouseAdapter headerToggleListener = new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                headerRow.putClientProperty("headerHovered", Boolean.TRUE);
+                headerRow.repaint();
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), headerRow);
+                if (p.x < 0 || p.x >= headerRow.getWidth() || p.y < 0 || p.y >= headerRow.getHeight()) {
+                    headerRow.putClientProperty("headerHovered", Boolean.FALSE);
+                    headerRow.repaint();
+                }
+            }
+
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
@@ -701,13 +734,14 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         };
         row.setOpaque(false);
         row.setPreferredSize(new Dimension(0, CHANGE_ROW_HEIGHT));
-        // 对齐 IDEA 树形缩进规范：左侧留出 24px 缩进，使子项复选框精准对齐父级 Changes 复选框列
-        row.setBorder(new EmptyBorder(2, 24, 2, 6));
+        // 对齐 IDEA 树形缩进规范：左侧留出 44px 缩进，使子项复选框精准垂直对齐父级 Changes 标题文本起始列
+        row.setBorder(new EmptyBorder(2, CHILD_ROW_INDENT, 2, 6));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JCheckBox cb = new JCheckBox();
         cb.setOpaque(false);
         cb.setFocusable(false);
+        cb.setMargin(new Insets(0, 0, 0, 0));
         cb.setSelected(checkedPaths.contains(change.relativePath()));
         cb.addActionListener(e -> {
             if (cb.isSelected()) {
@@ -1263,6 +1297,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
     public JCheckBox getMasterChangesCheckBox() {
         return masterChangesCheckBox;
+    }
+
+    public JLabel getChangesTitleLabel() {
+        return changesTitleLabel;
     }
 
     public JCheckBox getAmendCheckBox() {
