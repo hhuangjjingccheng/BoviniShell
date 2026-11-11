@@ -50,6 +50,9 @@ import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -604,20 +607,57 @@ public class GitLogPanel extends RoundedCardPanel {
         });
 
         branchTree.addMouseListener(new MouseAdapter() {
+            private boolean popupTriggered = false;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    handleBranchTreePopup(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    handleBranchTreePopup(e);
+                }
+            }
+
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2) {
-                    TreePath path = branchTree.getPathForLocation(e.getX(), e.getY());
-                    if (path == null) return;
-                    DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
-                    if (node != null && node.isLeaf()) {
-                        String raw = String.valueOf(node.getUserObject());
-                        if (!"HEAD (Current Branch)".equals(raw)) {
-                            String branch = extractCleanBranchName(raw);
-                            checkoutBranchAsync(branch, false);
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    if (!popupTriggered) {
+                        handleBranchTreePopup(e);
+                    }
+                    popupTriggered = false;
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    popupTriggered = false;
+                    if (e.getClickCount() == 2) {
+                        TreePath path = branchTree.getPathForLocation(e.getX(), e.getY());
+                        if (path == null) return;
+                        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+                        if (node != null && node.isLeaf()) {
+                            String raw = String.valueOf(node.getUserObject());
+                            if (!"HEAD (Current Branch)".equals(raw)) {
+                                String branch = extractCleanBranchName(raw);
+                                if (isRemoteBranchNode(path)) {
+                                    checkoutRemoteBranch(getRemoteNameFromPath(path) + "/" + branch);
+                                } else {
+                                    checkoutBranchAsync(branch, false);
+                                }
+                            }
                         }
                     }
                 }
+            }
+
+            private void handleBranchTreePopup(MouseEvent e) {
+                TreePath path = branchTree.getPathForLocation(e.getX(), e.getY());
+                if (path == null) return;
+                branchTree.setSelectionPath(path);
+                showBranchTreeContextMenu(branchTree, e.getX(), e.getY(), path);
             }
         });
 
@@ -684,11 +724,78 @@ public class GitLogPanel extends RoundedCardPanel {
             }
         });
 
-        openCommitDiffBtn.addActionListener(e -> openDiffForSelectedCommitFile());
-        commitFilesList.addMouseListener(new MouseAdapter() {
+        commitTable.addMouseListener(new MouseAdapter() {
+            private boolean popupTriggered = false;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    handleTablePopup(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    handleTablePopup(e);
+                }
+            }
+
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e)) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    if (!popupTriggered) {
+                        handleTablePopup(e);
+                    }
+                    popupTriggered = false;
+                }
+            }
+
+            private void handleTablePopup(MouseEvent e) {
+                int row = commitTable.rowAtPoint(e.getPoint());
+                if (row >= 0 && row < commitTable.getRowCount()) {
+                    if (!commitTable.isRowSelected(row)) {
+                        commitTable.setRowSelectionInterval(row, row);
+                    }
+                    GitCommitRecord commit = commitTableModel.getCommitAt(row);
+                    if (commit != null) {
+                        showCommitTableContextMenu(commitTable, e.getX(), e.getY(), commit);
+                    }
+                }
+            }
+        });
+
+        openCommitDiffBtn.addActionListener(e -> openDiffForSelectedCommitFile());
+        commitFilesList.addMouseListener(new MouseAdapter() {
+            private boolean popupTriggered = false;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    handleListPopup(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    popupTriggered = true;
+                    handleListPopup(e);
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    if (!popupTriggered) {
+                        handleListPopup(e);
+                    }
+                    popupTriggered = false;
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    popupTriggered = false;
                     if (e.getClickCount() == 1) {
                         GitFileChange selected = commitFilesList.getSelectedValue();
                         if (selected != null) {
@@ -700,6 +807,17 @@ public class GitLogPanel extends RoundedCardPanel {
                         }
                     } else if (e.getClickCount() == 2) {
                         openDiffForSelectedCommitFile();
+                    }
+                }
+            }
+
+            private void handleListPopup(MouseEvent e) {
+                int idx = commitFilesList.locationToIndex(e.getPoint());
+                if (idx >= 0 && idx < commitFilesListModel.size()) {
+                    commitFilesList.setSelectedIndex(idx);
+                    GitFileChange change = commitFilesListModel.getElementAt(idx);
+                    if (change != null) {
+                        showCommitFilesContextMenu(commitFilesList, e.getX(), e.getY(), change);
                     }
                 }
             }
@@ -1052,6 +1170,7 @@ public class GitLogPanel extends RoundedCardPanel {
             GitEnvironmentService.GitExecResult res = gitService.checkoutBranch(gitPath, repoDir, branchName, createNew);
             SwingUtilities.invokeLater(() -> {
                 if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
                     ToastUtils.showSuccess(owner, "Switched to branch " + branchName);
                     refreshAllAsync();
                 } else {
@@ -1059,6 +1178,670 @@ public class GitLogPanel extends RoundedCardPanel {
                 }
             });
         }, AppExecutors.virtualExecutor());
+    }
+
+    private void syncWorkingTreeToLocalRepoSafely(File repoDir) {
+        SyncSnapshotAssembler assembler = getAssemblerSafely();
+        if (assembler != null) {
+            assembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
+                    "sessions.json", "command_management.json", "key_management.json",
+                    "project_management.json", "history.json", "playbooks.json"
+            ));
+        }
+        if (mainWindow != null) {
+            mainWindow.refreshData();
+        }
+        EventBusManager.post(new LocalDataSavedEvent("GitSync"));
+    }
+
+    private static JMenuItem createMenuItem(String text, Icon icon, Runnable action) {
+        JMenuItem item = new JMenuItem(text, icon);
+        item.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        if (action != null) {
+            item.addActionListener(e -> action.run());
+        }
+        return item;
+    }
+
+    private static JMenuItem createMenuItem(String text, Icon icon, KeyStroke accelerator, Runnable action) {
+        JMenuItem item = createMenuItem(text, icon, action);
+        if (accelerator != null) {
+            item.setAccelerator(accelerator);
+        }
+        return item;
+    }
+
+    private void openDiffWithWorkingTree(String ref) {
+        if (ref == null || ref.isBlank()) return;
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            if (gitPath.isBlank()) {
+                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Git executable not found"));
+                return;
+            }
+            File repoDir = resolveRepoDir(cfg);
+            List<String> changedFiles = gitService.getDiffFileList(gitPath, repoDir, ref, null);
+            if (changedFiles.isEmpty()) {
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(owner, "No differences between '" + ref + "' and Working Tree"));
+                return;
+            }
+
+            List<DiffFileItem> diffItems = new ArrayList<>();
+            for (String file : changedFiles) {
+                String before = gitService.getFileContentAtRevision(gitPath, repoDir, ref, file);
+                String after = gitService.getWorkingTreeFileContent(repoDir, file);
+                String leftTitle = ref + " (" + (ref.length() > 7 ? ref.substring(0, 7) : ref) + ")";
+                String rightTitle = "Working Tree";
+                diffItems.add(new DiffFileItem(file, leftTitle, before, rightTitle, after));
+            }
+
+            SwingUtilities.invokeLater(() -> GitDiffDialog.showDiff(owner, diffItems, 0));
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void openCompareWithBranch(String targetRef, String currentBranch) {
+        if (targetRef == null || currentBranch == null) return;
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            if (gitPath.isBlank()) {
+                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Git executable not found"));
+                return;
+            }
+            File repoDir = resolveRepoDir(cfg);
+            List<String> changedFiles = gitService.getDiffFileList(gitPath, repoDir, currentBranch, targetRef);
+            if (changedFiles.isEmpty()) {
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(owner, "Branches '" + currentBranch + "' and '" + targetRef + "' are identical"));
+                return;
+            }
+
+            List<DiffFileItem> diffItems = new ArrayList<>();
+            for (String file : changedFiles) {
+                String leftContent = gitService.getFileContentAtRevision(gitPath, repoDir, currentBranch, file);
+                String rightContent = gitService.getFileContentAtRevision(gitPath, repoDir, targetRef, file);
+                diffItems.add(new DiffFileItem(file, currentBranch, leftContent, targetRef, rightContent));
+            }
+
+            SwingUtilities.invokeLater(() -> GitDiffDialog.showDiff(owner, diffItems, 0));
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptNewBranchFrom(String baseRef) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String title = "New Branch from '" + baseRef + "'";
+        String name = JOptionPane.showInputDialog(owner, "Enter new branch name:", title, JOptionPane.PLAIN_MESSAGE);
+        if (name == null || name.isBlank()) return;
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", name.trim(), baseRef.trim()), 10);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showSuccess(owner, "Created and switched to branch " + name.trim());
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Failed to create branch: " + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void checkoutAndRebaseOnto(String branchToCheckout, String ontoBranch) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult coRes;
+            if (branchToCheckout.contains("/")) {
+                String localName = branchToCheckout.substring(branchToCheckout.indexOf('/') + 1);
+                coRes = gitService.execGit(gitPath, repoDir, List.of("checkout", "-B", localName, branchToCheckout), 10);
+            } else {
+                coRes = gitService.execGit(gitPath, repoDir, List.of("checkout", branchToCheckout), 10);
+            }
+            if (!coRes.isSuccess()) {
+                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Checkout failed: " + coRes.getMergedOutput()));
+                return;
+            }
+            GitEnvironmentService.GitExecResult rbRes = gitService.rebase(gitPath, repoDir, ontoBranch);
+            SwingUtilities.invokeLater(() -> {
+                if (rbRes.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showToast(owner, "Checked out and rebased onto " + ontoBranch);
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Rebase failed:\n" + rbRes.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void checkoutRemoteBranch(String fullRemoteBranch) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            String localName = fullRemoteBranch.contains("/")
+                    ? fullRemoteBranch.substring(fullRemoteBranch.indexOf('/') + 1)
+                    : fullRemoteBranch;
+            boolean localExists = currentBranchInfo.localBranches().contains(localName);
+            GitEnvironmentService.GitExecResult res;
+            if (localExists) {
+                res = gitService.checkoutBranch(gitPath, repoDir, localName, false);
+            } else {
+                res = gitService.execGit(gitPath, repoDir, List.of("checkout", "--track", fullRemoteBranch), 10);
+                if (!res.isSuccess()) {
+                    res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", localName, fullRemoteBranch), 10);
+                }
+            }
+            GitEnvironmentService.GitExecResult finalRes = res;
+            SwingUtilities.invokeLater(() -> {
+                if (finalRes.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showSuccess(owner, "Switched to branch " + localName);
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, finalRes.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptMergeIntoCurrent(String targetRef) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String currentBranch = currentBranchInfo.currentBranch();
+        int opt = JOptionPane.showConfirmDialog(owner,
+                "Merge '" + targetRef + "' into current branch '" + currentBranch + "'?",
+                "Merge",
+                JOptionPane.YES_NO_OPTION);
+        if (opt != JOptionPane.YES_OPTION) return;
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.merge(gitPath, repoDir, targetRef);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showToast(owner, "Merged '" + targetRef + "' into '" + currentBranch + "'");
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Merge failed:\n" + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptRebaseCurrentOnto(String targetRef) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String currentBranch = currentBranchInfo.currentBranch();
+        int opt = JOptionPane.showConfirmDialog(owner,
+                "Rebase current branch '" + currentBranch + "' onto '" + targetRef + "'?",
+                "Rebase",
+                JOptionPane.YES_NO_OPTION);
+        if (opt != JOptionPane.YES_OPTION) return;
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.rebase(gitPath, repoDir, targetRef);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showToast(owner, "Rebased '" + currentBranch + "' onto '" + targetRef + "'");
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Rebase failed:\n" + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void pullIntoCurrent(String remote, String branch, boolean rebase) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String currentBranch = currentBranchInfo.currentBranch();
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.pullBranch(gitPath, repoDir, remote, branch, rebase);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showToast(owner, "Pulled " + remote + "/" + branch + " into " + currentBranch + (rebase ? " (Rebase)" : " (Merge)"));
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Pull failed:\n" + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptNewWorktree(String ref) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("New Worktree from '" + ref + "'");
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
+            File selectedDir = chooser.getSelectedFile();
+            if (selectedDir != null) {
+                CompletableFuture.runAsync(() -> {
+                    GitEnvironmentService gitService = getGitService();
+                    CloudSyncConfig cfg = loadSyncConfig();
+                    String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+                    File repoDir = resolveRepoDir(cfg);
+                    GitEnvironmentService.GitExecResult res = gitService.addWorktree(gitPath, repoDir, selectedDir.getAbsolutePath(), ref);
+                    SwingUtilities.invokeLater(() -> {
+                        if (res.isSuccess()) {
+                            ToastUtils.showToast(owner, "Worktree created at " + selectedDir.getName());
+                            refreshAllAsync();
+                        } else {
+                            ToastUtils.showError(owner, "Failed to create worktree: " + res.getMergedOutput());
+                        }
+                    });
+                }, AppExecutors.virtualExecutor());
+            }
+        }
+    }
+
+    private void promptRenameBranch(String oldName) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String newName = JOptionPane.showInputDialog(owner, "Rename branch '" + oldName + "' to:", oldName);
+        if (newName == null || newName.isBlank() || newName.trim().equals(oldName)) {
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.renameBranch(gitPath, repoDir, oldName, newName.trim());
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    ToastUtils.showToast(owner, "Renamed branch to '" + newName.trim() + "'");
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Failed to rename: " + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptDelete(String name, boolean isRemote, String remoteName, boolean isTag) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String targetDesc = isTag ? ("tag '" + name + "'") : (isRemote ? ("remote branch '" + remoteName + "/" + name + "'") : ("branch '" + name + "'"));
+        int opt = JOptionPane.showConfirmDialog(owner,
+                "Are you sure you want to delete " + targetDesc + "?",
+                "Delete " + (isTag ? "Tag" : "Branch"),
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (opt != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res;
+            if (isTag) {
+                res = gitService.deleteTag(gitPath, repoDir, name);
+            } else if (isRemote) {
+                res = gitService.deleteRemoteBranch(gitPath, repoDir, remoteName, name);
+            } else {
+                res = gitService.deleteBranch(gitPath, repoDir, name, false);
+                if (!res.isSuccess() && res.getMergedOutput().contains("not fully merged")) {
+                    int forceOpt = JOptionPane.showConfirmDialog(owner,
+                            "Branch '" + name + "' is not fully merged. Force delete (-D)?",
+                            "Force Delete",
+                            JOptionPane.YES_NO_OPTION,
+                            JOptionPane.WARNING_MESSAGE);
+                    if (forceOpt == JOptionPane.YES_OPTION) {
+                        res = gitService.deleteBranch(gitPath, repoDir, name, true);
+                    }
+                }
+            }
+
+            GitEnvironmentService.GitExecResult finalRes = res;
+            SwingUtilities.invokeLater(() -> {
+                if (finalRes.isSuccess()) {
+                    ToastUtils.showToast(owner, "Deleted " + targetDesc);
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Failed to delete: " + finalRes.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void pushTagToOrigin(String tagName) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.pushTag(gitPath, repoDir, "origin", tagName);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    ToastUtils.showToast(owner, "Pushed tag '" + tagName + "' to origin");
+                } else {
+                    ToastUtils.showError(owner, "Failed to push tag: " + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptResetCurrentBranch(String targetSha) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String[] options = {"Mixed (Keep local changes)", "Soft (Keep staged changes)", "Hard (Discard all changes)"};
+        int choice = JOptionPane.showOptionDialog(owner,
+                "Reset current branch to revision " + (targetSha.length() > 7 ? targetSha.substring(0, 7) : targetSha) + "?",
+                "Reset Current Branch",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                options,
+                options[0]);
+        if (choice < 0 || choice > 2) return;
+        String mode = switch (choice) {
+            case 1 -> "soft";
+            case 2 -> "hard";
+            default -> "mixed";
+        };
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.reset(gitPath, repoDir, mode, targetSha);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showToast(owner, "Reset current branch (" + mode + ") to " + (targetSha.length() > 7 ? targetSha.substring(0, 7) : targetSha));
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Reset failed: " + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptRevertCommit(String targetSha) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String shortSha = targetSha.length() > 7 ? targetSha.substring(0, 7) : targetSha;
+        int opt = JOptionPane.showConfirmDialog(owner,
+                "Revert commit " + shortSha + "?",
+                "Revert Commit",
+                JOptionPane.YES_NO_OPTION);
+        if (opt != JOptionPane.YES_OPTION) return;
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.revert(gitPath, repoDir, targetSha);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                    ToastUtils.showToast(owner, "Reverted commit " + shortSha);
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Revert failed:\n" + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void promptCreateTag(String targetSha) {
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        String tagName = JOptionPane.showInputDialog(owner, "Enter tag name:", "New Tag", JOptionPane.PLAIN_MESSAGE);
+        if (tagName == null || tagName.isBlank()) return;
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.createTag(gitPath, repoDir, tagName.trim(), targetSha);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    ToastUtils.showToast(owner, "Created tag '" + tagName.trim() + "'");
+                    refreshAllAsync();
+                } else {
+                    ToastUtils.showError(owner, "Failed to create tag: " + res.getMergedOutput());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void copyToClipboard(String text, String successMsg) {
+        if (text == null || text.isBlank()) return;
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        ToastUtils.showToast(owner, successMsg);
+    }
+
+    private void showBranchTreeContextMenu(Component invoker, int x, int y, TreePath path) {
+        if (invoker == null || !invoker.isShowing() || path == null) return;
+        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+        if (node == null) return;
+        String raw = String.valueOf(node.getUserObject());
+
+        if (isLocalBranchNode(path)) {
+            String branch = extractCleanBranchName(raw);
+            String currentBranch = currentBranchInfo.currentBranch();
+            boolean isCurrent = branch.equals(currentBranch);
+            showLocalBranchMenu(invoker, x, y, branch, isCurrent);
+        } else if (isRemoteBranchNode(path)) {
+            String branch = extractCleanBranchName(raw);
+            String remoteName = getRemoteNameFromPath(path);
+            showRemoteBranchMenu(invoker, x, y, remoteName, branch);
+        } else if (isTagNode(path)) {
+            showTagMenu(invoker, x, y, raw);
+        } else if (isHeadNode(path)) {
+            String currentBranch = currentBranchInfo.currentBranch();
+            showLocalBranchMenu(invoker, x, y, currentBranch.isBlank() ? "HEAD" : currentBranch, true);
+        } else if (path.getPathCount() == 3 && "Remote".equals(String.valueOf(((DefaultMutableTreeNode) path.getPathComponent(1)).getUserObject()))) {
+            JPopupMenu menu = new JPopupMenu();
+            menu.add(createMenuItem("Fetch", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> runGitRemoteAction("Fetch", true, false, false)));
+            CloudSyncConfig cfg = loadSyncConfig();
+            if (!cfg.getEffectiveGitRemoteUrl().isBlank()) {
+                menu.add(createMenuItem("Remote URL: " + cfg.getEffectiveGitRemoteUrl(), AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), null));
+            }
+            menu.show(invoker, x, y);
+        }
+    }
+
+    private void showLocalBranchMenu(Component invoker, int x, int y, String branch, boolean isCurrent) {
+        JPopupMenu menu = new JPopupMenu();
+        String currentBranch = currentBranchInfo.currentBranch();
+
+        if (isCurrent) {
+            menu.add(createMenuItem("New Branch from '" + branch + "'...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(branch)));
+            menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(branch)));
+            menu.add(createMenuItem("New Worktree from '" + branch + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(branch)));
+            menu.addSeparator();
+            menu.add(createMenuItem("Update", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> runGitRemoteAction("Pull", false, true, false)));
+            menu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_K, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.SHIFT_DOWN_MASK),
+                    () -> runGitRemoteAction("Push", false, false, true)));
+
+            CloudSyncConfig cfg = loadSyncConfig();
+            String effectiveRemote = "origin";
+            JMenu trackedMenu = new JMenu("Tracked Branch '" + effectiveRemote + "/" + branch + "'");
+            trackedMenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+            trackedMenu.setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL));
+            JMenuItem retrackItem = createMenuItem("Set Upstream to '" + effectiveRemote + "/" + branch + "'", null, () -> {
+                CompletableFuture.runAsync(() -> {
+                    GitEnvironmentService gitService = getGitService();
+                    String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+                    File repoDir = resolveRepoDir(cfg);
+                    gitService.execGit(gitPath, repoDir, List.of("branch", "--set-upstream-to=" + effectiveRemote + "/" + branch, branch), 5);
+                    SwingUtilities.invokeLater(() -> ToastUtils.showToast(invoker, "Upstream set to " + effectiveRemote + "/" + branch));
+                }, AppExecutors.virtualExecutor());
+            });
+            trackedMenu.add(retrackItem);
+            menu.add(trackedMenu);
+
+            menu.addSeparator();
+            menu.add(createMenuItem("Rename...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0),
+                    () -> promptRenameBranch(branch)));
+        } else {
+            menu.add(createMenuItem("Checkout", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutBranchAsync(branch, false)));
+            menu.add(createMenuItem("New Branch from '" + branch + "'...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(branch)));
+            menu.add(createMenuItem("Checkout and Rebase onto '" + currentBranch + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> checkoutAndRebaseOnto(branch, currentBranch)));
+            menu.addSeparator();
+            menu.add(createMenuItem("Compare with '" + currentBranch + "'", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openCompareWithBranch(branch, currentBranch)));
+            menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(branch)));
+            menu.addSeparator();
+            menu.add(createMenuItem("Rebase '" + currentBranch + "' onto '" + branch + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> promptRebaseCurrentOnto(branch)));
+            menu.add(createMenuItem("Merge '" + branch + "' into '" + currentBranch + "'", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptMergeIntoCurrent(branch)));
+            menu.addSeparator();
+            menu.add(createMenuItem("New Worktree from '" + branch + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(branch)));
+            menu.addSeparator();
+            menu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_K, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.SHIFT_DOWN_MASK),
+                    () -> {
+                        CompletableFuture.runAsync(() -> {
+                            GitEnvironmentService gitService = getGitService();
+                            CloudSyncConfig c = loadSyncConfig();
+                            String gp = gitService.detectGitExecutable(c.getGitExecutablePath());
+                            File rd = resolveRepoDir(c);
+                            gitService.push(gp, rd, branch);
+                            SwingUtilities.invokeLater(() -> ToastUtils.showToast(invoker, "Pushed branch " + branch));
+                        }, AppExecutors.virtualExecutor());
+                    }));
+            menu.addSeparator();
+            menu.add(createMenuItem("Rename...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0),
+                    () -> promptRenameBranch(branch)));
+            menu.add(createMenuItem("Delete", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0),
+                    () -> promptDelete(branch, false, "", false)));
+        }
+
+        menu.show(invoker, x, y);
+    }
+
+    private void showRemoteBranchMenu(Component invoker, int x, int y, String remoteName, String branchName) {
+        JPopupMenu menu = new JPopupMenu();
+        String fullRemote = remoteName + "/" + branchName;
+        String currentBranch = currentBranchInfo.currentBranch();
+
+        menu.add(createMenuItem("Checkout", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutRemoteBranch(fullRemote)));
+        menu.add(createMenuItem("New Branch from '" + fullRemote + "'...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(fullRemote)));
+        menu.add(createMenuItem("Checkout and Rebase onto '" + currentBranch + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> checkoutAndRebaseOnto(fullRemote, currentBranch)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Compare with '" + currentBranch + "'", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openCompareWithBranch(fullRemote, currentBranch)));
+        menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(fullRemote)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Rebase '" + currentBranch + "' onto '" + fullRemote + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> promptRebaseCurrentOnto(fullRemote)));
+        menu.add(createMenuItem("Merge '" + fullRemote + "' into '" + currentBranch + "'", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptMergeIntoCurrent(fullRemote)));
+        menu.addSeparator();
+        menu.add(createMenuItem("New Worktree from '" + fullRemote + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(fullRemote)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Pull into '" + currentBranch + "' Using Rebase", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> pullIntoCurrent(remoteName, branchName, true)));
+        menu.add(createMenuItem("Pull into '" + currentBranch + "' Using Merge", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> pullIntoCurrent(remoteName, branchName, false)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Delete", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL), () -> promptDelete(branchName, true, remoteName, false)));
+
+        menu.show(invoker, x, y);
+    }
+
+    private void showTagMenu(Component invoker, int x, int y, String tagName) {
+        JPopupMenu menu = new JPopupMenu();
+        String currentBranch = currentBranchInfo.currentBranch();
+
+        menu.add(createMenuItem("Checkout", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutBranchAsync(tagName, false)));
+        menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(tagName)));
+        menu.add(createMenuItem("Merge '" + tagName + "' into '" + currentBranch + "'", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptMergeIntoCurrent(tagName)));
+        menu.add(createMenuItem("New Worktree from '" + tagName + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(tagName)));
+        menu.add(createMenuItem("Push to origin", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL), () -> pushTagToOrigin(tagName)));
+        menu.add(createMenuItem("Delete", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL), () -> promptDelete(tagName, false, "", true)));
+
+        menu.show(invoker, x, y);
+    }
+
+    private void showCommitTableContextMenu(Component invoker, int x, int y, GitCommitRecord commit) {
+        if (invoker == null || !invoker.isShowing() || commit == null) return;
+        JPopupMenu menu = new JPopupMenu();
+        String shortHash = commit.shortHash();
+        String fullHash = commit.hash();
+
+        menu.add(createMenuItem("Checkout Revision '" + shortHash + "'", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutBranchAsync(fullHash, false)));
+        menu.add(createMenuItem("New Branch from Here...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(fullHash)));
+        menu.add(createMenuItem("New Tag...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL), () -> promptCreateTag(fullHash)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(fullHash)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Reset Current Branch to Here...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> promptResetCurrentBranch(fullHash)));
+        menu.add(createMenuItem("Revert Commit", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL), () -> promptRevertCommit(fullHash)));
+        menu.addSeparator();
+        menu.add(createMenuItem("Copy Revision Number", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> copyToClipboard(fullHash, "Copied revision number " + shortHash)));
+        menu.add(createMenuItem("Copy Commit Message", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> copyToClipboard(commit.subject() + (commit.body() != null && !commit.body().isBlank() ? ("\n\n" + commit.body()) : ""), "Copied commit message")));
+
+        menu.show(invoker, x, y);
+    }
+
+    private void showCommitFilesContextMenu(Component invoker, int x, int y, GitFileChange change) {
+        if (invoker == null || !invoker.isShowing() || change == null) return;
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0),
+                this::openDiffForSelectedCommitFile));
+        menu.add(createMenuItem("Open in Editor", AppIcons.EDIT.get(AppIcons.SIZE_SMALL), () -> {
+            File repoDir = resolveRepoDir(loadSyncConfig());
+            File workingFile = new File(repoDir, change.relativePath());
+            if (workingFile.exists()) {
+                EventBusManager.post(new OpenLocalFileEvent(workingFile));
+            } else {
+                ToastUtils.showToast(invoker, "File does not exist in working tree");
+            }
+        }));
+        menu.addSeparator();
+        menu.add(createMenuItem("Copy File Path", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> copyToClipboard(change.relativePath(), "Copied file path: " + change.relativePath())));
+
+        menu.show(invoker, x, y);
+    }
+
+    private static boolean isLocalBranchNode(TreePath path) {
+        if (path == null || path.getPathCount() != 3) return false;
+        Object groupNode = path.getPathComponent(1);
+        return groupNode instanceof DefaultMutableTreeNode dmt && "Local".equals(String.valueOf(dmt.getUserObject()));
+    }
+
+    private static boolean isTagNode(TreePath path) {
+        if (path == null || path.getPathCount() != 3) return false;
+        Object groupNode = path.getPathComponent(1);
+        return groupNode instanceof DefaultMutableTreeNode dmt && "Tags".equals(String.valueOf(dmt.getUserObject()));
+    }
+
+    private static boolean isHeadNode(TreePath path) {
+        if (path == null || path.getPathCount() < 2) return false;
+        Object node = path.getPathComponent(1);
+        return node instanceof DefaultMutableTreeNode dmt && String.valueOf(dmt.getUserObject()).startsWith("HEAD");
     }
 
     private void refreshConsoleText() {

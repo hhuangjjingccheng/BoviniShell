@@ -1015,6 +1015,127 @@ public class GitEnvironmentService {
         return false;
     }
 
+    /**
+     * 合并指定分支或 Tag 到当前分支。
+     */
+    public GitExecResult merge(String gitPath, File repoDir, String ref) {
+        return execGit(gitPath, repoDir, List.of("merge", ref.trim()), 20);
+    }
+
+    /**
+     * 变基当前分支到指定分支或目标。
+     */
+    public GitExecResult rebase(String gitPath, File repoDir, String ref) {
+        return execGit(gitPath, repoDir, List.of("rebase", ref.trim()), 25);
+    }
+
+    /**
+     * 从远程指定分支拉取（支持 rebase 或 merge 模式）。
+     */
+    public GitExecResult pullBranch(String gitPath, File repoDir, String remote, String branch, boolean rebase) {
+        List<String> args = new ArrayList<>();
+        args.add("pull");
+        args.add(rebase ? "--rebase" : "--no-rebase");
+        if (remote != null && !remote.isBlank()) {
+            args.add(remote.trim());
+        }
+        if (branch != null && !branch.isBlank()) {
+            args.add(branch.trim());
+        }
+        return execGit(gitPath, repoDir, args, 30);
+    }
+
+    /**
+     * 重命名本地分支。
+     */
+    public GitExecResult renameBranch(String gitPath, File repoDir, String oldName, String newName) {
+        return execGit(gitPath, repoDir, List.of("branch", "-m", oldName.trim(), newName.trim()), 5);
+    }
+
+    /**
+     * 删除本地分支（force = true 时使用 -D 强制删除未合并分支）。
+     */
+    public GitExecResult deleteBranch(String gitPath, File repoDir, String branchName, boolean force) {
+        return execGit(gitPath, repoDir, List.of("branch", force ? "-D" : "-d", branchName.trim()), 5);
+    }
+
+    /**
+     * 删除远程分支（git push <remote> --delete <branch>）。
+     */
+    public GitExecResult deleteRemoteBranch(String gitPath, File repoDir, String remoteName, String branchName) {
+        return execGit(gitPath, repoDir, List.of("push", remoteName.trim(), "--delete", branchName.trim()), 25);
+    }
+
+    /**
+     * 删除标签（git tag -d <tag>）。
+     */
+    public GitExecResult deleteTag(String gitPath, File repoDir, String tagName) {
+        return execGit(gitPath, repoDir, List.of("tag", "-d", tagName.trim()), 5);
+    }
+
+    /**
+     * 推送单个标签到远程。
+     */
+    public GitExecResult pushTag(String gitPath, File repoDir, String remoteName, String tagName) {
+        return execGit(gitPath, repoDir, List.of("push", remoteName.trim(), tagName.trim()), 25);
+    }
+
+    /**
+     * 创建标签。
+     */
+    public GitExecResult createTag(String gitPath, File repoDir, String tagName, String targetSha) {
+        if (targetSha != null && !targetSha.isBlank()) {
+            return execGit(gitPath, repoDir, List.of("tag", tagName.trim(), targetSha.trim()), 5);
+        }
+        return execGit(gitPath, repoDir, List.of("tag", tagName.trim()), 5);
+    }
+
+    /**
+     * 重置当前分支 HEAD 指针（soft, mixed, hard）。
+     */
+    public GitExecResult reset(String gitPath, File repoDir, String mode, String targetSha) {
+        return execGit(gitPath, repoDir, List.of("reset", "--" + mode.toLowerCase().trim(), targetSha.trim()), 10);
+    }
+
+    /**
+     * 回滚指定 Commit（git revert --no-edit <sha>）。
+     */
+    public GitExecResult revert(String gitPath, File repoDir, String targetSha) {
+        return execGit(gitPath, repoDir, List.of("revert", "--no-edit", targetSha.trim()), 15);
+    }
+
+    /**
+     * 创建并添加 Git Worktree。
+     */
+    public GitExecResult addWorktree(String gitPath, File repoDir, String worktreePath, String ref) {
+        return execGit(gitPath, repoDir, List.of("worktree", "add", worktreePath.trim(), ref.trim()), 15);
+    }
+
+    /**
+     * 获取指定引用与工作区（或两个引用之间）的差异变更文件清单。
+     */
+    public List<String> getDiffFileList(String gitPath, File repoDir, String baseRef, String targetRef) {
+        List<String> args = new ArrayList<>();
+        args.add("diff");
+        args.add("--name-only");
+        if (targetRef != null && !targetRef.isBlank()) {
+            args.add(baseRef.trim() + ".." + targetRef.trim());
+        } else {
+            args.add(baseRef.trim());
+        }
+        GitExecResult res = execGit(gitPath, repoDir, args, 10);
+        List<String> files = new ArrayList<>();
+        if (res.isSuccess() && !res.stdout().isBlank()) {
+            for (String line : res.stdout().split("\r?\n")) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    files.add(trimmed);
+                }
+            }
+        }
+        return files;
+    }
+
     // ==================== 跨平台路径扫描支撑 ====================
 
     private static String probeGitFromPathCommand() {

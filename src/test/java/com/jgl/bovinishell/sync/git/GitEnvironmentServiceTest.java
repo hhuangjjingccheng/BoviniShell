@@ -96,5 +96,23 @@ public class GitEnvironmentServiceTest {
 
         String retrievedSha = gitService.getLastCommitSha(gitPath, repoDir, testFile.getName());
         assertEquals(commitSha1, retrievedSha, "查询最新提交哈希应与返回的提交 SHA 严格一致");
+
+        // 测试分支创建与重命名
+        GitEnvironmentService.GitExecResult branchRes = gitService.checkoutBranch(gitPath, repoDir, "feature-test", true);
+        assertTrue(branchRes.isSuccess(), "新建分支必须成功");
+
+        GitEnvironmentService.GitExecResult renameRes = gitService.renameBranch(gitPath, repoDir, "feature-test", "feature-renamed");
+        assertTrue(renameRes.isSuccess(), "重命名分支必须成功");
+
+        // 测试标签创建与删除
+        GitEnvironmentService.GitExecResult tagRes = gitService.createTag(gitPath, repoDir, "v1.0.0-test", commitSha1);
+        assertTrue(tagRes.isSuccess(), "创建标签必须成功");
+
+        GitEnvironmentService.GitExecResult delTagRes = gitService.deleteTag(gitPath, repoDir, "v1.0.0-test");
+        assertTrue(delTagRes.isSuccess(), "删除标签必须成功");
+
+        // 测试获取差异列表
+        List<String> diffList = gitService.getDiffFileList(gitPath, repoDir, "main", "feature-renamed");
+        assertNotNull(diffList);
     }
 }
