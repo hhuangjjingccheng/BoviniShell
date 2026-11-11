@@ -101,11 +101,6 @@ public class GitLogPanel extends RoundedCardPanel {
     // 顶栏与标签切换
     private JButton logTabBtn;
     private JButton consoleTabBtn;
-    private JButton refreshBtn;
-    private JButton fetchBtn;
-    private JButton pullBtn;
-    private JButton pushBtn;
-    private JButton newBranchBtn;
     private JButton minimizeBtn;
     private CardLayout centerCardLayout;
     private JPanel centerCardsPanel;
@@ -193,37 +188,39 @@ public class GitLogPanel extends RoundedCardPanel {
         headerBar.setPreferredSize(new Dimension(0, ThemeUtils.getHeaderHeight()));
         headerBar.setBorder(ThemeUtils.createHeaderBorder());
 
-        JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel leftHeader = new JPanel(new GridBagLayout());
         leftHeader.setOpaque(false);
 
-        JLabel gitTitleLabel = new JLabel("Git", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), SwingConstants.LEFT);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(0, 0, 0, 8);
+
+        JLabel gitTitleLabel = new JLabel("Git", SwingConstants.LEFT);
         gitTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
-        leftHeader.add(gitTitleLabel);
+        leftHeader.add(gitTitleLabel, gbc);
 
-        leftHeader.add(createVerticalDivider());
+        gbc.insets = new Insets(0, 0, 0, 8);
+        leftHeader.add(createVerticalDivider(), gbc);
 
+        gbc.insets = new Insets(0, 0, 0, 6);
         logTabBtn = createTabButton("Log: main", true);
         consoleTabBtn = createTabButton("Console", false);
-        leftHeader.add(logTabBtn);
-        leftHeader.add(consoleTabBtn);
+        leftHeader.add(logTabBtn, gbc);
+
+        gbc.insets = new Insets(0, 0, 0, 0);
+        leftHeader.add(consoleTabBtn, gbc);
         headerBar.add(leftHeader, BorderLayout.WEST);
 
-        JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        JPanel rightHeader = new JPanel(new GridBagLayout());
         rightHeader.setOpaque(false);
 
-        refreshBtn = createIconToolbarBtn(AppIcons.REFRESH, "Refresh Git Log");
-        fetchBtn = createTextToolbarBtn("Fetch", AppIcons.DOWNLOAD);
-        pullBtn = createTextToolbarBtn("Pull", AppIcons.ARROW_DOWN);
-        pushBtn = createTextToolbarBtn("Push", AppIcons.UPLOAD);
-        newBranchBtn = createTextToolbarBtn("Branch...", AppIcons.ADD_ROUNDED);
-        minimizeBtn = createIconToolbarBtn(AppIcons.MINIMIZE, "Minimize");
-
-        rightHeader.add(refreshBtn);
-        rightHeader.add(fetchBtn);
-        rightHeader.add(pullBtn);
-        rightHeader.add(pushBtn);
-        rightHeader.add(newBranchBtn);
-        rightHeader.add(minimizeBtn);
+        minimizeBtn = createIconToolbarBtn(AppIcons.MINUS, "Minimize");
+        GridBagConstraints gbcRight = new GridBagConstraints();
+        gbcRight.gridx = 0;
+        gbcRight.gridy = 0;
+        gbcRight.anchor = GridBagConstraints.CENTER;
+        rightHeader.add(minimizeBtn, gbcRight);
         headerBar.add(rightHeader, BorderLayout.EAST);
 
         add(headerBar, BorderLayout.NORTH);
@@ -276,14 +273,14 @@ public class GitLogPanel extends RoundedCardPanel {
         branchesPane.add(branchScroll, BorderLayout.CENTER);
 
         // 2. 中栏：过滤栏 + Git Graph 提交历史表格
-        JPanel commitsPane = new JPanel(new BorderLayout(0, 4));
+        JPanel commitsPane = new JPanel(new BorderLayout(0, 0));
         commitsPane.setOpaque(false);
         commitsPane.setMinimumSize(new Dimension(320, 80));
         commitsPane.setBorder(BorderFactory.createEmptyBorder());
 
         JPanel filterBar = new JPanel(new BorderLayout(6, 0));
         filterBar.setOpaque(false);
-        filterBar.setBorder(new EmptyBorder(6, 6, 2, 6));
+        filterBar.setBorder(new EmptyBorder(6, 6, 4, 6));
 
         logSearchField = new JTextField();
         logSearchField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
@@ -373,6 +370,7 @@ public class GitLogPanel extends RoundedCardPanel {
         commitTable.setShowGrid(false);
         commitTable.setIntercellSpacing(new Dimension(0, 0));
         commitTable.setOpaque(false);
+        commitTable.setFillsViewportHeight(true);
         commitTable.setSelectionBackground(new Color(0, 0, 0, 0));
         commitTable.putClientProperty(FlatClientProperties.STYLE,
                 "selectionBackground: #00000000; " +
@@ -399,10 +397,7 @@ public class GitLogPanel extends RoundedCardPanel {
                 setForeground(UIManager.getColor("Label.disabledForeground"));
                 setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
                 setHorizontalAlignment(SwingConstants.LEFT);
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
-                        new EmptyBorder(4, 8, 4, 8)
-                ));
+                setBorder(new EmptyBorder(4, 8, 4, 8));
                 return this;
             }
         };
@@ -441,16 +436,24 @@ public class GitLogPanel extends RoundedCardPanel {
         commitTable.getColumnModel().getColumn(2).setPreferredWidth(125);
         commitTable.getColumnModel().getColumn(2).setMaxWidth(160);
 
-        JScrollPane commitScroll = new JScrollPane(commitTable) {
+        JScrollPane commitScroll = new JScrollPane(commitTable);
+        JViewport headerViewport = new JViewport() {
             @Override
-            public void setColumnHeaderView(Component view) {
-                super.setColumnHeaderView(view);
-                if (getColumnHeader() != null) {
-                    getColumnHeader().setOpaque(false);
-                    getColumnHeader().setBackground(new Color(0, 0, 0, 0));
+            protected void paintChildren(Graphics g) {
+                super.paintChildren(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                } finally {
+                    g2.dispose();
                 }
             }
         };
+        headerViewport.setOpaque(false);
+        headerViewport.setBackground(new Color(0, 0, 0, 0));
+        commitScroll.setColumnHeader(headerViewport);
+        commitScroll.setColumnHeaderView(tableHeader);
         commitScroll.setBorder(BorderFactory.createEmptyBorder());
         commitScroll.setOpaque(false);
         commitScroll.getViewport().setOpaque(false);
@@ -575,11 +578,6 @@ public class GitLogPanel extends RoundedCardPanel {
             refreshConsoleText();
         });
 
-        refreshBtn.addActionListener(e -> refreshAllAsync());
-        fetchBtn.addActionListener(e -> runGitRemoteAction("Fetch", true, false, false));
-        pullBtn.addActionListener(e -> runGitRemoteAction("Pull", false, true, false));
-        pushBtn.addActionListener(e -> runGitRemoteAction("Push", false, false, true));
-        newBranchBtn.addActionListener(e -> promptNewBranch());
         minimizeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
 
         clearConsoleBtn.addActionListener(e -> GitEnvironmentService.clearCommandLogs());
@@ -1901,6 +1899,11 @@ public class GitLogPanel extends RoundedCardPanel {
     private static JButton createIconToolbarBtn(AppIcons icon, String tooltip) {
         JButton btn = new JButton(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
+        btn.setPreferredSize(new Dimension(22, 22));
+        btn.setMinimumSize(new Dimension(22, 22));
+        btn.setMaximumSize(new Dimension(22, 22));
+        btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setToolTipText(tooltip);
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -2215,21 +2218,19 @@ public class GitLogPanel extends RoundedCardPanel {
             setBackgroundSelectionColor(new Color(0, 0, 0, 0));
             setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
             setBorderSelectionColor(null);
+            setIcon(null);
             String text = String.valueOf(value);
-            if (!leaf) {
+            if ("origin".equals(text) || (value instanceof DefaultMutableTreeNode node
+                    && node.getParent() instanceof DefaultMutableTreeNode pNode
+                    && "Remote".equals(String.valueOf(pNode.getUserObject())))) {
                 setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY));
-                setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
-                setForeground(isSelected
-                        ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
-                        : UIManager.getColor("Label.foreground"));
-            } else {
-                setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_TINY,
-                        text.startsWith("★") ? new Color(0xE0, 0xA8, 0x2E) : ThemeUtils.getInfoColor()));
-                setFont(FontUtils.getUIFont(text.startsWith("★") ? Font.BOLD : Font.PLAIN, 12f));
-                setForeground(isSelected
-                        ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
-                        : UIManager.getColor("Label.foreground"));
             }
+            boolean isBold = "Local".equals(text) || "Remote".equals(text)
+                    || "HEAD (Current Branch)".equals(text) || "Tags".equals(text) || text.startsWith("★");
+            setFont(FontUtils.getUIFont(isBold ? Font.BOLD : Font.PLAIN, 12f));
+            setForeground(isSelected
+                    ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
+                    : UIManager.getColor("Label.foreground"));
             return this;
         }
 

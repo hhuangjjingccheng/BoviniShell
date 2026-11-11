@@ -9,10 +9,16 @@ import java.awt.*;
 public class RotatedIcon implements Icon {
     private final Icon icon;
     private final double angleDegrees;
+    private final int fixedSize;
 
     public RotatedIcon(Icon icon, double angleDegrees) {
+        this(icon, angleDegrees, 0);
+    }
+
+    public RotatedIcon(Icon icon, double angleDegrees, int fixedSize) {
         this.icon = icon;
         this.angleDegrees = angleDegrees;
+        this.fixedSize = fixedSize;
     }
 
     @Override
@@ -38,6 +44,7 @@ public class RotatedIcon implements Icon {
 
     @Override
     public int getIconWidth() {
+        if (fixedSize > 0) return fixedSize;
         if (icon == null) return 0;
         if (Math.abs(angleDegrees % 180) == 90) {
             return icon.getIconHeight();
@@ -47,6 +54,7 @@ public class RotatedIcon implements Icon {
 
     @Override
     public int getIconHeight() {
+        if (fixedSize > 0) return fixedSize;
         if (icon == null) return 0;
         if (Math.abs(angleDegrees % 180) == 90) {
             return icon.getIconWidth();

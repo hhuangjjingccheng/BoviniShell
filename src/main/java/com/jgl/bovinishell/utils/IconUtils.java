@@ -117,21 +117,27 @@ public final class IconUtils {
     public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int width, int height) {
         int srcWidth = width;
         int srcHeight = height;
-        if (icon == AppIcons.ARROW && Math.abs(angleDegrees % 180) == 90) {
+        if (icon == AppIcons.ARROW) {
             // arrow.svg 原始 viewBox 比例为 12:24 (1:2)
-            // 旋转 90/270 度时严格保持 1:2 比例加载源 SVG，确保原始 90 度尖角开合角度绝不失真拉伸
+            // 无论是旋转 90/270 度（上下）还是 0/180 度（左右），均严格保持 1:2 源比例加载，确保 90 度尖角开合角度与笔触绝不失真拉伸
             if (width == height || width > height) {
-                srcHeight = width;
-                srcWidth = Math.max(1, width / 2);
+                if (Math.abs(angleDegrees % 180) == 90) {
+                    srcHeight = width;
+                    srcWidth = Math.max(1, width / 2);
+                } else {
+                    srcHeight = height;
+                    srcWidth = Math.max(1, height / 2);
+                }
             }
         }
-        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + srcWidth + "x" + srcHeight + "_rot" + (int) angleDegrees;
+        int fixedSize = (width == height) ? width : 0;
+        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + width + "x" + height + "_rot" + (int) angleDegrees;
         Icon existing = ICON_CACHE.get(cacheKey);
         if (existing != null) {
             return existing;
         }
         Icon baseIcon = getIcon(icon, srcWidth, srcHeight);
-        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(baseIcon, angleDegrees));
+        return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(baseIcon, angleDegrees, fixedSize));
     }
 
     /**

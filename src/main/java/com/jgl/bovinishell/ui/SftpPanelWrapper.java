@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -358,11 +359,12 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         btn.setIcon(icon.get(AppIcons.SIZE_SMALL));
         btn.setToolTipText(tooltip);
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
         btn.setFocusable(false);
-        btn.setPreferredSize(new Dimension(24, 24));
-        btn.setMinimumSize(new Dimension(24, 24));
-        btn.setMaximumSize(new Dimension(24, 24));
-        btn.setMargin(new Insets(2, 2, 2, 2));
+        btn.setPreferredSize(new Dimension(22, 22));
+        btn.setMinimumSize(new Dimension(22, 22));
+        btn.setMaximumSize(new Dimension(22, 22));
+        btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
     }

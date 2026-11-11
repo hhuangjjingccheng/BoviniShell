@@ -36,6 +36,8 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -43,8 +45,11 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -63,6 +68,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.datatransfer.StringSelection;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -112,23 +120,22 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private static final int PRIMARY_BTN_HEIGHT = 30;
     private static final int SECONDARY_BTN_HEIGHT = 28;
     private static final int CHANGE_ROW_HEIGHT = 28;
-    private static final int CHILD_ROW_INDENT = 44; // 对齐 IDEA VCS 树形缩进规范：子项复选框对齐父级 Changes 标题文本起始列
+    private static final int CHILD_ROW_INDENT = 40; // 对齐 IDEA VCS 树形缩进规范：子项复选框对齐父级 Changes 标题文本起始列
     private static final int STATUS_DOT_SIZE = 8;
+    private static final Logger log = LoggerFactory.getLogger(CloudSyncSidePanel.class);
 
     private final MainWindow mainWindow;
     private final GitEnvironmentService fallbackGitService = new GitEnvironmentService();
 
     // 顶部栏
     private JLabel titleLabel;
-    private JButton refreshChangesBtn;
-    private JButton rollbackBtn;
-    private JButton diffBtn;
-    private JButton gitLogBtn;
-    private JButton configureBtn;
+    private JButton minimizeBtn;
+    private JButton configureBtn = new JButton();
 
     // 中部 Changes 列表区
     private JSplitPane centerSplit;
     private JPanel changesPane;
+    private JPanel headerRow;
     private JButton collapseToggleBtn;
     private JCheckBox masterChangesCheckBox;
     private JLabel changesTitleLabel;
@@ -136,7 +143,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private ViewportWidthListPanel changesListPanel;
     private JScrollPane changesScrollPane;
     private boolean changesCollapsed = false;
-    private int lastExpandedDividerLocation = 160;
 
     // 中部 Commit Message 编辑区
     private JCheckBox amendCheckBox;
@@ -193,41 +199,17 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                 BorderFactory.createEmptyBorder(0, SIDE_PADDING, 0, SIDE_PADDING)
         ));
 
-        JPanel headerLeft = new JPanel(new BorderLayout(6, 0));
-        headerLeft.setOpaque(false);
-        JLabel headerIcon = new JLabel(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL));
-        headerLeft.add(headerIcon, BorderLayout.WEST);
-
         titleLabel = new JLabel("Commit");
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
-        headerLeft.add(titleLabel, BorderLayout.CENTER);
-        topHeader.add(headerLeft, BorderLayout.WEST);
+        topHeader.add(titleLabel, BorderLayout.WEST);
 
         JPanel headerToolbar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         headerToolbar.setOpaque(false);
 
-        refreshChangesBtn = createHeaderIconButton(AppIcons.REFRESH, "Refresh Changes");
-        rollbackBtn = createHeaderIconButton(AppIcons.SWITCH_LEFT, "Rollback Checked Files");
-        diffBtn = createHeaderIconButton(AppIcons.EYE, "Show Side-by-Side Diff");
-        gitLogBtn = createHeaderIconButton(AppIcons.ARRANGE, "Open Git Log & Console");
-
-        configureBtn = new JButton(
-                I18nUtils.getString(I18nKeys.CLOUD_SYNC_SIDEBAR_BTN_CONFIGURE),
-                AppIcons.SETTING.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor())
-        );
-        configureBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        configureBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 1,4,1,4;");
-        configureBtn.setFocusable(false);
-        configureBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        configureBtn.setForeground(ThemeUtils.getInfoColor());
-        configureBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        headerToolbar.add(refreshChangesBtn);
-        headerToolbar.add(rollbackBtn);
-        headerToolbar.add(diffBtn);
-        headerToolbar.add(gitLogBtn);
-        headerToolbar.add(configureBtn);
+        minimizeBtn = createHeaderIconButton(AppIcons.MINUS, "Hide");
+        minimizeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CloudSync")));
+        headerToolbar.add(minimizeBtn);
         topHeader.add(headerToolbar, BorderLayout.EAST);
         add(topHeader, BorderLayout.NORTH);
 
@@ -322,16 +304,21 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         changesPane.setMinimumSize(new Dimension(0, 110));
 
         // IDEA 风格 "∨ ☑ Changes  N files" 标题栏（可点击折叠/展开）
-        JPanel headerRow = new JPanel(new BorderLayout(6, 0)) {
+        headerRow = new JPanel(new BorderLayout(6, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
+                boolean isSelected = "CHANGES_HEADER".equals(selectedHighlightPath);
                 boolean isHovered = Boolean.TRUE.equals(getClientProperty("headerHovered"));
-                if (isHovered) {
+                if (isSelected || isHovered) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
                         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
-                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                        if (isSelected) {
+                            g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                        } else {
+                            g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
+                        }
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                     } finally {
                         g2.dispose();
                     }
@@ -340,37 +327,59 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             }
         };
         headerRow.setOpaque(false);
-        headerRow.setBorder(new EmptyBorder(2, SIDE_PADDING, 2, SIDE_PADDING));
+        headerRow.setPreferredSize(new Dimension(0, CHANGE_ROW_HEIGHT));
+        headerRow.setBorder(new EmptyBorder(0, 0, 0, 4));
         headerRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        JPanel leftCheckGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel leftCheckGroup = new JPanel(new GridBagLayout());
         leftCheckGroup.setOpaque(false);
 
-        collapseToggleBtn = new JButton(AppIcons.ARROW.getRotated(90, 11));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+
+        collapseToggleBtn = new JButton(AppIcons.ARROW.getRotated(90, 14));
         collapseToggleBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        collapseToggleBtn.setContentAreaFilled(false);
+        collapseToggleBtn.setBorderPainted(false);
+        collapseToggleBtn.setFocusPainted(false);
+        collapseToggleBtn.setOpaque(false);
         collapseToggleBtn.setFocusable(false);
         collapseToggleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         collapseToggleBtn.setMargin(new Insets(0, 0, 0, 0));
-        collapseToggleBtn.setPreferredSize(new Dimension(16, 16));
+        collapseToggleBtn.setBorder(BorderFactory.createEmptyBorder());
+        collapseToggleBtn.setPreferredSize(new Dimension(14, 14));
         collapseToggleBtn.setToolTipText("折叠/展开变更列表");
-        collapseToggleBtn.addActionListener(e -> toggleChangesCollapsed());
-        leftCheckGroup.add(collapseToggleBtn);
+        collapseToggleBtn.addActionListener(e -> {
+            toggleChangesCollapsed();
+            if (headerRow != null) {
+                headerRow.putClientProperty("headerHovered", Boolean.FALSE);
+                headerRow.repaint();
+            }
+        });
+        gbc.insets = new Insets(0, 0, 0, 0);
+        leftCheckGroup.add(collapseToggleBtn, gbc);
 
         masterChangesCheckBox = new JCheckBox("", true);
         masterChangesCheckBox.setOpaque(false);
         masterChangesCheckBox.setFocusable(false);
         masterChangesCheckBox.setMargin(new Insets(0, 0, 0, 0));
+        masterChangesCheckBox.setBorder(new EmptyBorder(0, 5, 0, 5));
         masterChangesCheckBox.setToolTipText("全部暂存 / 取消暂存");
-        leftCheckGroup.add(masterChangesCheckBox);
+        gbc.insets = new Insets(0, 0, 0, 0);
+        leftCheckGroup.add(masterChangesCheckBox, gbc);
 
         changesTitleLabel = new JLabel("Changes");
         changesTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        leftCheckGroup.add(changesTitleLabel);
+        gbc.insets = new Insets(0, 0, 0, 0);
+        leftCheckGroup.add(changesTitleLabel, gbc);
 
         changesCountLabel = new JLabel("0 files");
         changesCountLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         changesCountLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        leftCheckGroup.add(changesCountLabel);
+        changesCountLabel.setBorder(new EmptyBorder(0, 5, 0, 0));
+        gbc.insets = new Insets(0, 0, 0, 0);
+        leftCheckGroup.add(changesCountLabel, gbc);
 
         headerRow.add(leftCheckGroup, BorderLayout.WEST);
 
@@ -393,18 +402,44 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
+                    selectedHighlightPath = "CHANGES_HEADER";
                     toggleChangesCollapsed();
+                    if (changesListPanel != null) {
+                        changesListPanel.repaint();
+                    }
+                    headerRow.repaint();
+                } else if (SwingUtilities.isRightMouseButton(e)) {
+                    selectedHighlightPath = "CHANGES_HEADER";
+                    if (changesListPanel != null) {
+                        changesListPanel.repaint();
+                    }
+                    headerRow.repaint();
+                    showChangeRowContextMenu(headerRow, e.getX(), e.getY(), null);
                 }
             }
         };
         headerRow.addMouseListener(headerToggleListener);
+        leftCheckGroup.addMouseListener(headerToggleListener);
         changesTitleLabel.addMouseListener(headerToggleListener);
         changesCountLabel.addMouseListener(headerToggleListener);
 
-        changesPane.add(headerRow, BorderLayout.NORTH);
+        JPanel headerWrapper = new JPanel(new BorderLayout());
+        headerWrapper.setOpaque(false);
+        headerWrapper.setBorder(new EmptyBorder(2, SIDE_PADDING, 2, SIDE_PADDING));
+        headerWrapper.add(headerRow, BorderLayout.CENTER);
+
+        changesPane.add(headerWrapper, BorderLayout.NORTH);
 
         changesListPanel = new ViewportWidthListPanel();
         changesListPanel.setBorder(new EmptyBorder(2, SIDE_PADDING, 4, SIDE_PADDING));
+        changesListPanel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    showChangeRowContextMenu(changesListPanel, e.getX(), e.getY(), null);
+                }
+            }
+        });
 
         changesScrollPane = new JScrollPane(changesListPanel);
         changesScrollPane.setBorder(BorderFactory.createEmptyBorder());
@@ -485,6 +520,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             @Override
             public void focusGained(FocusEvent e) {
                 commitEditorCard.setFocused(true);
+                if (headerRow != null) {
+                    headerRow.putClientProperty("headerHovered", Boolean.FALSE);
+                    headerRow.repaint();
+                }
             }
 
             @Override
@@ -505,7 +544,11 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private static JButton createHeaderIconButton(AppIcons icon, String tooltip) {
         JButton btn = new JButton(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,3,2,3;");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
+        btn.setPreferredSize(new Dimension(22, 22));
+        btn.setMinimumSize(new Dimension(22, 22));
+        btn.setMaximumSize(new Dimension(22, 22));
+        btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setFocusable(false);
         btn.setToolTipText(tooltip);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -525,10 +568,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
     private void initEvents() {
         configureBtn.addActionListener(e -> openCloudSyncSettings());
-        refreshChangesBtn.addActionListener(e -> syncWorkingTreeAndReloadChangesAsync());
-        rollbackBtn.addActionListener(e -> rollbackCheckedFiles());
-        diffBtn.addActionListener(e -> openDiffForSelectedOrChecked(selectedHighlightPath));
-        gitLogBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
 
         masterChangesCheckBox.addActionListener(e -> {
             if (updatingMasterCheck) {
@@ -661,7 +700,17 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         masterChangesCheckBox.setSelected(total > 0 && checkedPaths.size() == total);
         updatingMasterCheck = false;
 
-        if (currentChanges.isEmpty()) {
+        if (changesCollapsed) {
+            GridBagConstraints glue = new GridBagConstraints();
+            glue.gridx = 0;
+            glue.gridy = 0;
+            glue.weightx = 1.0;
+            glue.weighty = 1.0;
+            glue.fill = GridBagConstraints.BOTH;
+            JPanel spacer = new JPanel();
+            spacer.setOpaque(false);
+            changesListPanel.add(spacer, glue);
+        } else if (currentChanges.isEmpty()) {
             JPanel emptyBox = new InnerGlassCardPanel();
             emptyBox.setLayout(new GridBagLayout());
             emptyBox.setBorder(new EmptyBorder(16, 10, 16, 10));
@@ -734,8 +783,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         };
         row.setOpaque(false);
         row.setPreferredSize(new Dimension(0, CHANGE_ROW_HEIGHT));
-        // 对齐 IDEA 树形缩进规范：左侧留出 44px 缩进，使子项复选框精准垂直对齐父级 Changes 标题文本起始列
-        row.setBorder(new EmptyBorder(2, CHILD_ROW_INDENT, 2, 6));
+        // 对齐 IDEA 树形缩进规范：左侧留出 CHILD_ROW_INDENT 缩进，使子项复选框精准垂直对齐父级 Changes 标题文本起始列
+        row.setBorder(new EmptyBorder(0, CHILD_ROW_INDENT, 0, 6));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JCheckBox cb = new JCheckBox();
@@ -817,6 +866,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     popupTriggered = false;
                     selectedHighlightPath = change.relativePath();
                     changesListPanel.repaint();
+                    if (headerRow != null) {
+                        headerRow.repaint();
+                    }
                     if (e.getClickCount() == 1) {
                         openFileInMainTerminalEditor(change);
                     } else if (e.getClickCount() == 2) {
@@ -828,6 +880,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             private void triggerPopup(MouseEvent e) {
                 selectedHighlightPath = change.relativePath();
                 changesListPanel.repaint();
+                if (headerRow != null) {
+                    headerRow.repaint();
+                }
                 Component comp = (e.getComponent() != null && e.getComponent().isShowing()) ? e.getComponent() : row;
                 showChangeRowContextMenu(comp, e.getX(), e.getY(), change);
             }
@@ -845,25 +900,338 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         }
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem openEditorItem = new JMenuItem("Open in Editor", AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
-        openEditorItem.addActionListener(e -> openFileInMainTerminalEditor(change));
-        menu.add(openEditorItem);
+        if (change != null) {
+            // 1. Commit Files...
+            menu.add(createMenuItem("Commit Files...", AppIcons.GIT_COMMIT.get(AppIcons.SIZE_SMALL), () -> {
+                checkedPaths.add(change.relativePath());
+                masterChangesCheckBox.setSelected(!currentChanges.isEmpty() && checkedPaths.size() == currentChanges.size());
+                changesListPanel.repaint();
+                commitMessageArea.requestFocusInWindow();
+            }));
 
-        JMenuItem diffItem = new JMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL));
-        diffItem.addActionListener(e -> openDiffForSelectedOrChecked(change.relativePath()));
-        menu.add(diffItem);
+            // 2. Rollback... (⌥⌘Z)
+            menu.add(createMenuItem("Rollback...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
+                    () -> rollbackSpecificFiles(List.of(change.relativePath()))));
 
-        JMenuItem rollbackItem = new JMenuItem("Rollback File", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL));
-        rollbackItem.addActionListener(e -> rollbackSpecificFiles(List.of(change.relativePath())));
-        menu.add(rollbackItem);
+            // 3. Move Files to Another Changelist... (⇧⌥M)
+            menu.add(createMenuItem("Move Files to Another Changelist...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_M, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.SHIFT_DOWN_MASK | InputEvent.ALT_DOWN_MASK),
+                    () -> ToastUtils.showToast(target, "Active changelist: Changes")));
 
-        menu.addSeparator();
+            menu.addSeparator();
 
-        JMenuItem logItem = new JMenuItem("Open Git Log", AppIcons.ARRANGE.get(AppIcons.SIZE_SMALL));
-        logItem.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
-        menu.add(logItem);
+            // 4. Show Diff (⌘D)
+            menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_D, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    () -> openDiffForSelectedOrChecked(change.relativePath())));
+
+            // 5. Show Diff in a New Tab
+            menu.add(createMenuItem("Show Diff in a New Tab", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
+                    () -> openDiffForSelectedOrChecked(change.relativePath())));
+
+            // 6. Jump to Source (⌘↓)
+            menu.add(createMenuItem("Jump to Source", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    () -> openFileInMainTerminalEditor(change)));
+
+            // 7. Copy Path/Reference... >
+            JMenu copyMenu = new JMenu("Copy Path/Reference...");
+            copyMenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+            copyMenu.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+            copyMenu.add(createMenuItem("Absolute Path", null, () -> {
+                File repoDir = resolveLocalRepoDir(loadSyncConfig());
+                File file = new File(repoDir, change.relativePath());
+                copyToClipboard(file.getAbsolutePath(), "Copied absolute path: " + file.getAbsolutePath());
+            }));
+            copyMenu.add(createMenuItem("File Name", null, () -> {
+                copyToClipboard(change.getFileName(), "Copied file name: " + change.getFileName());
+            }));
+            copyMenu.add(createMenuItem("Path From Repository Root", null, () -> {
+                copyToClipboard(change.relativePath(), "Copied path: " + change.relativePath());
+            }));
+            menu.add(copyMenu);
+
+            menu.addSeparator();
+
+            // 8. Delete... (⌫)
+            menu.add(createMenuItem("Delete...", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0),
+                    () -> promptDeleteFile(change)));
+
+            // 9. Add to VCS (⌥⌘A)
+            menu.add(createMenuItem("Add to VCS", AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
+                    () -> addFileToVcs(change)));
+
+            menu.addSeparator();
+
+            // 10. Create Patch from Local Changes...
+            menu.add(createMenuItem("Create Patch from Local Changes...", AppIcons.FORMAT.get(AppIcons.SIZE_SMALL),
+                    () -> createPatchForFile(change)));
+
+            // 11. Copy as Patch to Clipboard
+            menu.add(createMenuItem("Copy as Patch to Clipboard", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
+                    () -> copyPatchToClipboard(change)));
+
+            // 12. Shelve Changes...
+            menu.add(createMenuItem("Shelve Changes...", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL),
+                    () -> stashFileChanges(change)));
+
+            menu.addSeparator();
+
+            // 13. Refresh
+            menu.add(createMenuItem("Refresh", AppIcons.REFRESH.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_R, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    this::syncWorkingTreeAndReloadChangesAsync));
+
+            // 14. Git > Submenu
+            JMenu gitSubmenu = new JMenu("Git");
+            gitSubmenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+            gitSubmenu.setIcon(AppIcons.GIT.get(AppIcons.SIZE_SMALL));
+
+            gitSubmenu.add(createMenuItem("Open Git Log", AppIcons.GIT.get(AppIcons.SIZE_SMALL),
+                    () -> EventBusManager.post(new ToggleToolWindowEvent("GitLog"))));
+            gitSubmenu.add(createMenuItem("Revert File...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL),
+                    () -> rollbackSpecificFiles(List.of(change.relativePath()))));
+            gitSubmenu.add(createMenuItem("Show History for File", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> {
+                EventBusManager.post(new ToggleToolWindowEvent("GitLog"));
+            }));
+            gitSubmenu.add(createMenuItem("Diff with HEAD", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
+                    () -> openDiffForSelectedOrChecked(change.relativePath())));
+
+            menu.add(gitSubmenu);
+        } else {
+            // Context menu when clicked on Changes header or blank area
+            menu.add(createMenuItem("Commit Checked Files...", AppIcons.GIT_COMMIT.get(AppIcons.SIZE_SMALL), () -> {
+                commitMessageArea.requestFocusInWindow();
+            }));
+            menu.add(createMenuItem("Rollback Checked Files...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
+                    this::rollbackCheckedFiles));
+            menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_D, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    () -> openDiffForSelectedOrChecked(selectedHighlightPath)));
+
+            menu.addSeparator();
+
+            menu.add(createMenuItem("Add All to VCS", AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
+                    this::addAllChangesToVcs));
+
+            menu.add(createMenuItem("Copy All Patches to Clipboard", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
+                    this::copyAllPatchesToClipboard));
+
+            menu.addSeparator();
+
+            menu.add(createMenuItem("Refresh", AppIcons.REFRESH.get(AppIcons.SIZE_SMALL),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_R, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    this::syncWorkingTreeAndReloadChangesAsync));
+
+            JMenu gitSubmenu = new JMenu("Git");
+            gitSubmenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+            gitSubmenu.setIcon(AppIcons.GIT.get(AppIcons.SIZE_SMALL));
+            gitSubmenu.add(createMenuItem("Open Git Log", AppIcons.GIT.get(AppIcons.SIZE_SMALL),
+                    () -> EventBusManager.post(new ToggleToolWindowEvent("GitLog"))));
+            gitSubmenu.add(createMenuItem("Fetch", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> {
+                CompletableFuture.runAsync(() -> {
+                    CloudSyncConfig cfg = loadSyncConfig();
+                    GitEnvironmentService gitService = getGitServiceSafely();
+                    String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+                    File repoDir = resolveLocalRepoDir(cfg);
+                    GitEnvironmentService.GitExecResult res = gitService.fetch(gitPath, repoDir);
+                    SwingUtilities.invokeLater(() -> {
+                        if (res.isSuccess()) {
+                            ToastUtils.showSuccess(target, "Git fetch completed");
+                            syncWorkingTreeAndReloadChangesAsync();
+                        } else {
+                            ToastUtils.showError(target, "Fetch failed: " + res.stderr());
+                        }
+                    });
+                }, AppExecutors.virtualExecutor());
+            }));
+            gitSubmenu.add(createMenuItem("Pull", AppIcons.ARROW_DOWN.get(AppIcons.SIZE_SMALL), this::triggerSmartSync));
+            gitSubmenu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL), () -> executeIdeaCommit(true)));
+            menu.add(gitSubmenu);
+        }
 
         menu.show(target, x, y);
+    }
+
+    private static JMenuItem createMenuItem(String text, Icon icon, Runnable action) {
+        JMenuItem item = new JMenuItem(text, icon);
+        item.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        if (action != null) {
+            item.addActionListener(e -> action.run());
+        }
+        return item;
+    }
+
+    private static JMenuItem createMenuItem(String text, Icon icon, KeyStroke accelerator, Runnable action) {
+        JMenuItem item = createMenuItem(text, icon, action);
+        if (accelerator != null) {
+            item.setAccelerator(accelerator);
+        }
+        return item;
+    }
+
+    private CloudSyncConfig loadSyncConfig() {
+        AppConfig appCfg = AppConfigManager.loadConfig();
+        return appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
+    }
+
+    private void copyToClipboard(String text, String successMsg) {
+        if (text == null) return;
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            ToastUtils.showToast(this, successMsg);
+        } catch (Exception ex) {
+            log.warn("Failed to copy to clipboard", ex);
+        }
+    }
+
+    private void promptDeleteFile(GitFileChange change) {
+        if (change == null) return;
+        int opt = JOptionPane.showConfirmDialog(
+                this,
+                "Are you sure you want to delete file '" + change.relativePath() + "' from disk?\nThis operation cannot be undone.",
+                "Delete File",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (opt == JOptionPane.YES_OPTION) {
+            File repoDir = resolveLocalRepoDir(loadSyncConfig());
+            File targetFile = new File(repoDir, change.relativePath());
+            if (targetFile.exists() && targetFile.delete()) {
+                syncWorkingTreeAndReloadChangesAsync();
+                ToastUtils.showToast(this, "Deleted file: " + change.relativePath());
+            } else {
+                ToastUtils.showError(this, "Failed to delete file from disk");
+            }
+        }
+    }
+
+    private void addFileToVcs(GitFileChange change) {
+        if (change == null) return;
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitServiceSafely();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveLocalRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("add", change.relativePath()), 10);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeAndReloadChangesAsync();
+                    ToastUtils.showSuccess(this, "Added " + change.relativePath() + " to VCS");
+                } else {
+                    ToastUtils.showError(this, "Add to VCS failed: " + res.stderr());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void addAllChangesToVcs() {
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitServiceSafely();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveLocalRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("add", "-A"), 15);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeAndReloadChangesAsync();
+                    ToastUtils.showSuccess(this, "Added all changes to VCS");
+                } else {
+                    ToastUtils.showError(this, "Add all to VCS failed: " + res.stderr());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void copyPatchToClipboard(GitFileChange change) {
+        if (change == null) return;
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitServiceSafely();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveLocalRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("diff", change.relativePath()), 10);
+            String patchText = res.stdout();
+            if (patchText == null || patchText.isBlank()) {
+                patchText = "# No diff changes detected for " + change.relativePath();
+            }
+            String finalPatch = patchText;
+            SwingUtilities.invokeLater(() -> copyToClipboard(finalPatch, "Copied diff patch to clipboard"));
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void copyAllPatchesToClipboard() {
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitServiceSafely();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveLocalRepoDir(cfg);
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("diff"), 15);
+            String patchText = res.stdout();
+            if (patchText == null || patchText.isBlank()) {
+                patchText = "# Working tree clean, no patch content";
+            }
+            String finalPatch = patchText;
+            SwingUtilities.invokeLater(() -> copyToClipboard(finalPatch, "Copied all diff patches to clipboard"));
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void createPatchForFile(GitFileChange change) {
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitServiceSafely();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveLocalRepoDir(cfg);
+            List<String> args = change != null ? List.of("diff", change.relativePath()) : List.of("diff");
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, args, 10);
+            String patchText = res.stdout();
+            SwingUtilities.invokeLater(() -> {
+                if (patchText == null || patchText.isBlank()) {
+                    ToastUtils.showToast(this, "No diff changes to create patch");
+                    return;
+                }
+                JFileChooser chooser = new JFileChooser();
+                chooser.setDialogTitle("Save Patch");
+                chooser.setSelectedFile(new File(repoDir, (change != null ? change.getFileName() : "changes") + ".patch"));
+                int ret = chooser.showSaveDialog(this);
+                if (ret == JFileChooser.APPROVE_OPTION) {
+                    try {
+                        Files.writeString(chooser.getSelectedFile().toPath(), patchText, StandardCharsets.UTF_8);
+                        ToastUtils.showSuccess(this, "Patch saved: " + chooser.getSelectedFile().getName());
+                    } catch (Exception ex) {
+                        log.error("Failed to save patch", ex);
+                        ToastUtils.showError(this, "Failed to save patch file: " + ex.getMessage());
+                    }
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    private void stashFileChanges(GitFileChange change) {
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitServiceSafely();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveLocalRepoDir(cfg);
+            String msg = change != null ? ("Stash: " + change.relativePath()) : "Stash from Commit ToolWindow";
+            List<String> args = change != null
+                    ? List.of("stash", "push", "-m", msg, change.relativePath())
+                    : List.of("stash", "push", "-m", msg);
+            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, args, 10);
+            SwingUtilities.invokeLater(() -> {
+                if (res.isSuccess()) {
+                    syncWorkingTreeAndReloadChangesAsync();
+                    ToastUtils.showToast(this, "Changes stashed successfully");
+                } else {
+                    ToastUtils.showError(this, "Stash failed: " + res.stderr());
+                }
+            });
+        }, AppExecutors.virtualExecutor());
     }
 
     /**
@@ -1317,45 +1685,14 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             return;
         }
         this.changesCollapsed = collapsed;
-        if (collapsed) {
-            if (centerSplit != null) {
-                int currentLoc = centerSplit.getDividerLocation();
-                if (currentLoc > 40) {
-                    lastExpandedDividerLocation = currentLoc;
-                }
-            }
-            if (collapseToggleBtn != null) {
-                collapseToggleBtn.setIcon(AppIcons.ARROW.get(11));
-            }
-            if (changesScrollPane != null) {
-                changesScrollPane.setVisible(false);
-            }
-            if (changesPane != null) {
-                changesPane.setMinimumSize(new Dimension(0, 26));
-                changesPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
-            }
-            if (centerSplit != null) {
-                centerSplit.setDividerLocation(28);
-            }
-        } else {
-            if (collapseToggleBtn != null) {
-                collapseToggleBtn.setIcon(AppIcons.ARROW.getRotated(90, 11));
-            }
-            if (changesScrollPane != null) {
-                changesScrollPane.setVisible(true);
-            }
-            if (changesPane != null) {
-                changesPane.setMinimumSize(new Dimension(0, 110));
-                changesPane.setMaximumSize(null);
-            }
-            if (centerSplit != null) {
-                centerSplit.setDividerLocation(Math.max(lastExpandedDividerLocation, 120));
-            }
+        if (collapseToggleBtn != null) {
+            collapseToggleBtn.setIcon(collapsed ? AppIcons.ARROW.getRotated(0, 14) : AppIcons.ARROW.getRotated(90, 14));
         }
-        if (centerSplit != null) {
-            centerSplit.revalidate();
-            centerSplit.repaint();
+        if (headerRow != null) {
+            headerRow.putClientProperty("headerHovered", Boolean.FALSE);
+            headerRow.repaint();
         }
+        renderChangesRows();
     }
 
     public boolean isChangesCollapsed() {

@@ -100,7 +100,7 @@ public class FarLeftBarPanel extends JPanel {
         gbc_explorer.insets = new Insets(28, 0, 4, 0);
         topGroup.add(explorerIcon, gbc_explorer);
 
-        cloudSyncIcon = new ToolIconButton(AppIcons.CLOUD_SYNC,
+        cloudSyncIcon = new ToolIconButton(AppIcons.GIT_COMMIT,
                 I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE)) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -129,7 +129,7 @@ public class FarLeftBarPanel extends JPanel {
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
 
-        gitLogIcon = new ToolIconButton(AppIcons.ARRANGE, "Git Log & Console");
+        gitLogIcon = new ToolIconButton(AppIcons.GIT, "Git Log & Console");
         GridBagConstraints gbc_gitLog = new GridBagConstraints();
         gbc_gitLog.gridx = 0;
         gbc_gitLog.gridy = 0;
