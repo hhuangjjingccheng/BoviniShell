@@ -755,24 +755,22 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         });
         row.add(cb, BorderLayout.WEST);
 
-        JPanel centerBox = new JPanel(new BorderLayout(6, 0));
-        centerBox.setOpaque(false);
-
         JLabel nameLabel = new JLabel(change.getFileName(), AppIcons.FILE.get(13, resolveStatusColor(change.status())), SwingConstants.LEFT);
         nameLabel.setIconTextGap(5);
         nameLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         nameLabel.setForeground(resolveStatusColor(change.status()));
-        nameLabel.setToolTipText(change.relativePath() + " [" + change.status().getDisplayName() + "] (Double-click to Show Diff)");
-        centerBox.add(nameLabel, BorderLayout.CENTER);
 
         String moduleDesc = describeSyncFile(change.getFileName());
         String statText = buildLineStatBadge(change, moduleDesc);
-        JLabel rightMetaLabel = new JLabel(statText);
-        rightMetaLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
-        rightMetaLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        centerBox.add(rightMetaLabel, BorderLayout.EAST);
+        StringBuilder tooltip = new StringBuilder(change.relativePath());
+        tooltip.append(" [").append(change.status().getDisplayName()).append("]");
+        if (!statText.isEmpty()) {
+            tooltip.append(" (").append(statText).append(")");
+        }
+        tooltip.append(" · Double-click to Show Diff");
+        nameLabel.setToolTipText(tooltip.toString());
 
-        row.add(centerBox, BorderLayout.CENTER);
+        row.add(nameLabel, BorderLayout.CENTER);
 
         MouseAdapter rowMouseListener = new MouseAdapter() {
             private boolean popupTriggered = false;
@@ -835,7 +833,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             }
         };
         row.addMouseListener(rowMouseListener);
-        centerBox.addMouseListener(rowMouseListener);
         nameLabel.addMouseListener(rowMouseListener);
 
         return row;

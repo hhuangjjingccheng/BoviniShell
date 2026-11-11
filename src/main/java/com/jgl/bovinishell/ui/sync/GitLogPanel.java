@@ -52,6 +52,7 @@ import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.io.File;
@@ -259,6 +260,7 @@ public class GitLogPanel extends RoundedCardPanel {
         branchTree.setShowsRootHandles(true);
         branchTree.setRowHeight(22);
         branchTree.setOpaque(false);
+        branchTree.putClientProperty("JTree.wideSelection", false);
         branchTree.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         branchTree.setCellRenderer(new BranchTreeCellRenderer());
 
@@ -308,11 +310,73 @@ public class GitLogPanel extends RoundedCardPanel {
         commitsPane.add(filterBar, BorderLayout.NORTH);
 
         commitTableModel = new CommitLogTableModel();
-        commitTable = new JTable(commitTableModel);
+        commitTable = new JTable(commitTableModel) {
+            private int hoveredRow = -1;
+
+            {
+                addMouseMotionListener(new MouseMotionAdapter() {
+                    @Override
+                    public void mouseMoved(MouseEvent e) {
+                        int r = rowAtPoint(e.getPoint());
+                        if (r != hoveredRow) {
+                            hoveredRow = r;
+                            repaint();
+                        }
+                    }
+                });
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        if (hoveredRow != -1) {
+                            hoveredRow = -1;
+                            repaint();
+                        }
+                    }
+                });
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int[] selRows = getSelectedRows();
+                    int w = getWidth() - 4;
+                    if (w > 0) {
+                        // 1. 悬停高亮（未选中的行）
+                        if (hoveredRow >= 0 && hoveredRow < getRowCount() && !isRowSelected(hoveredRow)) {
+                            Rectangle hr = getCellRect(hoveredRow, 0, true);
+                            g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
+                            g2.fillRoundRect(2, hr.y + 1, w, hr.height - 2, 6, 6);
+                        }
+                        // 2. 选中高亮（以左侧 Commit 为标准：四角圆润 arc: 6，淡雅半透明质感）
+                        if (selRows != null) {
+                            g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                            for (int r : selRows) {
+                                if (r >= 0 && r < getRowCount()) {
+                                    Rectangle sr = getCellRect(r, 0, true);
+                                    g2.fillRoundRect(2, sr.y + 1, w, sr.height - 2, 6, 6);
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         commitTable.setRowHeight(24);
         commitTable.setShowGrid(false);
         commitTable.setIntercellSpacing(new Dimension(0, 0));
         commitTable.setOpaque(false);
+        commitTable.setSelectionBackground(new Color(0, 0, 0, 0));
+        commitTable.putClientProperty(FlatClientProperties.STYLE,
+                "selectionBackground: #00000000; " +
+                "selectionInactiveBackground: #00000000; " +
+                "showHorizontalLines: false; " +
+                "showVerticalLines: false; " +
+                "intercellSpacing: 0,0;");
         commitTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         commitTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
 
@@ -350,11 +414,20 @@ public class GitLogPanel extends RoundedCardPanel {
                                                            boolean isSelected, boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 setBorder(new EmptyBorder(0, 8, 0, 8));
-                setOpaque(isSelected);
-                if (!isSelected) {
+                setOpaque(false);
+                setBackground(new Color(0, 0, 0, 0));
+                if (isSelected) {
+                    setForeground(ThemeUtils.isDark() ? new Color(0xDF, 0xE1, 0xE5) : new Color(0x47, 0x55, 0x69));
+                } else {
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 return this;
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                setOpaque(false);
+                super.paintComponent(g);
             }
         };
         commitTable.getColumnModel().getColumn(1).setCellRenderer(metaRenderer);
@@ -411,9 +484,12 @@ public class GitLogPanel extends RoundedCardPanel {
         filesPanel.add(filesHeader, BorderLayout.NORTH);
 
         commitFilesListModel = new DefaultListModel<>();
-        commitFilesList = new JList<>(commitFilesListModel);
+        commitFilesList = new HoverableList<>(commitFilesListModel);
         commitFilesList.setOpaque(false);
-        commitFilesList.setFixedCellHeight(22);
+        commitFilesList.setSelectionBackground(new Color(0, 0, 0, 0));
+        commitFilesList.putClientProperty(FlatClientProperties.STYLE,
+                "selectionBackground: #00000000; selectionInactiveBackground: #00000000;");
+        commitFilesList.setFixedCellHeight(24);
         commitFilesList.setCellRenderer(new CommitFileListCellRenderer());
 
         JScrollPane filesScroll = new JScrollPane(commitFilesList);
@@ -1255,10 +1331,7 @@ public class GitLogPanel extends RoundedCardPanel {
             this.rowIndex = row;
             this.laneIndex = commitTableModel.getLaneAt(row);
             this.selected = isSelected;
-            setOpaque(isSelected);
-            if (isSelected) {
-                setBackground(table.getSelectionBackground());
-            }
+            setOpaque(false);
             return this;
         }
 
@@ -1296,6 +1369,10 @@ public class GitLogPanel extends RoundedCardPanel {
 
                 int cursorX = 32 + Math.min(laneIndex, 3) * laneSpacing;
 
+                Color textColor = selected
+                        ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
+                        : UIManager.getColor("Label.foreground");
+
                 // 绘制分支与 Tag 引用胶囊徽标（如 main, origin/main）
                 g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
                 FontMetrics badgeFm = g2.getFontMetrics();
@@ -1319,7 +1396,7 @@ public class GitLogPanel extends RoundedCardPanel {
                     g2.setStroke(new BasicStroke(1f));
                     g2.draw(new RoundRectangle2D.Float(cursorX, pillY, pillW, pillH, 6, 6));
 
-                    g2.setColor(selected ? Color.WHITE : UIManager.getColor("Label.foreground"));
+                    g2.setColor(textColor);
                     g2.drawString(ref, cursorX + 6, pillY + badgeFm.getAscent() + 1);
                     cursorX += pillW + 6;
                 }
@@ -1327,7 +1404,7 @@ public class GitLogPanel extends RoundedCardPanel {
                 // 绘制提交标题 Subject
                 g2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
                 FontMetrics fm = g2.getFontMetrics();
-                g2.setColor(selected ? Color.WHITE : UIManager.getColor("Label.foreground"));
+                g2.setColor(textColor);
                 g2.drawString(commit.subject(), cursorX, (h + fm.getAscent() - fm.getDescent()) / 2);
             } finally {
                 g2.dispose();
@@ -1336,33 +1413,106 @@ public class GitLogPanel extends RoundedCardPanel {
     }
 
     private static final class BranchTreeCellRenderer extends DefaultTreeCellRenderer {
+        private boolean isSelected;
+
+        BranchTreeCellRenderer() {
+            setOpaque(false);
+            setBorderSelectionColor(null);
+            setBackgroundSelectionColor(new Color(0, 0, 0, 0));
+            setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
+            setBorder(new EmptyBorder(1, 4, 1, 6));
+        }
+
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel,
                                                       boolean expanded, boolean leaf, int row, boolean hasFocus) {
             super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+            this.isSelected = sel;
             setOpaque(false);
+            setBackgroundSelectionColor(new Color(0, 0, 0, 0));
             setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
+            setBorderSelectionColor(null);
             String text = String.valueOf(value);
             if (!leaf) {
                 setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY));
                 setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+                setForeground(isSelected
+                        ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
+                        : UIManager.getColor("Label.foreground"));
             } else {
                 setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_TINY,
                         text.startsWith("★") ? new Color(0xE0, 0xA8, 0x2E) : ThemeUtils.getInfoColor()));
                 setFont(FontUtils.getUIFont(text.startsWith("★") ? Font.BOLD : Font.PLAIN, 12f));
+                setForeground(isSelected
+                        ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
+                        : UIManager.getColor("Label.foreground"));
             }
             return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (isSelected) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                    g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 6, 6);
+                } finally {
+                    g2.dispose();
+                }
+            }
+            super.paintComponent(g);
+        }
+    }
+
+    private static class HoverableList<T> extends JList<T> {
+        private int hoveredIndex = -1;
+
+        HoverableList(ListModel<T> dataModel) {
+            super(dataModel);
+            addMouseMotionListener(new MouseMotionAdapter() {
+                @Override
+                public void mouseMoved(MouseEvent e) {
+                    int idx = locationToIndex(e.getPoint());
+                    if (idx >= 0) {
+                        Rectangle r = getCellBounds(idx, idx);
+                        if (r == null || !r.contains(e.getPoint())) {
+                            idx = -1;
+                        }
+                    }
+                    if (idx != hoveredIndex) {
+                        hoveredIndex = idx;
+                        repaint();
+                    }
+                }
+            });
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    if (hoveredIndex != -1) {
+                        hoveredIndex = -1;
+                        repaint();
+                    }
+                }
+            });
+        }
+
+        public int getHoveredIndex() {
+            return hoveredIndex;
         }
     }
 
     private static final class CommitFileListCellRenderer extends JPanel implements ListCellRenderer<GitFileChange> {
         private final JLabel nameLabel = new JLabel();
         private final JLabel statsLabel = new JLabel();
+        private boolean isSelected;
+        private boolean isHovered;
 
         private CommitFileListCellRenderer() {
             super(new BorderLayout(6, 0));
             setOpaque(false);
-            setBorder(new EmptyBorder(2, 6, 2, 6));
+            setBorder(new EmptyBorder(2, 8, 2, 8));
             nameLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
             statsLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
             add(nameLabel, BorderLayout.CENTER);
@@ -1372,16 +1522,15 @@ public class GitLogPanel extends RoundedCardPanel {
         @Override
         public Component getListCellRendererComponent(JList<? extends GitFileChange> list, GitFileChange value,
                                                       int index, boolean isSelected, boolean cellHasFocus) {
-            setOpaque(isSelected);
-            if (isSelected) {
-                setBackground(list.getSelectionBackground());
-            }
+            this.isSelected = isSelected;
+            this.isHovered = (list instanceof HoverableList<?> hl) && (index == hl.getHoveredIndex()) && !isSelected;
+            setOpaque(false);
             if (value != null) {
-                nameLabel.setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY));
+                nameLabel.setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY, resolveGitStatusColor(value.status())));
                 nameLabel.setText(value.getFileName());
                 if (isSelected) {
-                    nameLabel.setForeground(Color.WHITE);
-                    statsLabel.setForeground(Color.WHITE);
+                    nameLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : resolveGitStatusColor(value.status()));
+                    statsLabel.setForeground(ThemeUtils.isDark() ? new Color(0xDF, 0xE1, 0xE5) : UIManager.getColor("Label.disabledForeground"));
                 } else {
                     nameLabel.setForeground(resolveGitStatusColor(value.status()));
                     statsLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
@@ -1389,6 +1538,25 @@ public class GitLogPanel extends RoundedCardPanel {
                 statsLabel.setText("+" + value.addedLines() + " -" + value.deletedLines());
             }
             return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (isSelected || isHovered) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    if (isSelected) {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                    } else {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
+                    }
+                    g2.fillRoundRect(2, 1, getWidth() - 4, getHeight() - 2, 6, 6);
+                } finally {
+                    g2.dispose();
+                }
+            }
+            super.paintComponent(g);
         }
 
         static Color resolveGitStatusColor(GitChangeStatus status) {
