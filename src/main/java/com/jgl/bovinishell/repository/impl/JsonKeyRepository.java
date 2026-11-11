@@ -122,7 +122,7 @@ public class JsonKeyRepository implements KeyRepository {
         ensureLoaded();
         List<KeyConfig> copy = new ArrayList<>();
         for (KeyConfig k : cache) {
-            copy.add(new KeyConfig(k.getName(), k.getPath()));
+            copy.add(k.copy());
         }
         return Collections.unmodifiableList(copy);
     }
@@ -136,7 +136,7 @@ public class JsonKeyRepository implements KeyRepository {
         return cache.stream()
                 .filter(k -> name.trim().equals(k.getName()))
                 .findFirst()
-                .map(k -> new KeyConfig(k.getName(), k.getPath()));
+                .map(KeyConfig::copy);
     }
 
     @Override
@@ -146,7 +146,7 @@ public class JsonKeyRepository implements KeyRepository {
         if (keys != null) {
             for (KeyConfig k : keys) {
                 if (k != null && k.getName() != null && !k.getName().trim().isEmpty()) {
-                    newCache.add(new KeyConfig(k.getName(), k.getPath()));
+                    newCache.add(k.copy());
                 }
             }
         }
@@ -165,7 +165,7 @@ public class JsonKeyRepository implements KeyRepository {
             return;
         }
         ensureLoaded();
-        KeyConfig copy = new KeyConfig(key.getName().trim(), key.getPath());
+        KeyConfig copy = key.copy();
         List<KeyConfig> snapshot;
         long v;
         synchronized (ioLock) {

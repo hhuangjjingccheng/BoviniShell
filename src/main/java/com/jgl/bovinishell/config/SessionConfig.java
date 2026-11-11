@@ -1,7 +1,14 @@
 package com.jgl.bovinishell.config;
 
+import com.google.gson.TypeAdapter;
+import com.google.gson.annotations.JsonAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import com.google.gson.stream.JsonWriter;
 import com.jgl.bovinishell.model.domain.ValidationResult;
+import com.jgl.bovinishell.utils.PasswordCrypto;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -22,19 +29,21 @@ public class SessionConfig {
      */
     private String name;
     /**
-     * 目标服务器的 IP 地址或域名
+     * 目标服务器的 IP 地址或域名（支持明文与 ENC(...) 密文存储）
      */
     private String host;
     /**
-     * SSH 连接端口，默认为全局常量设定的 22
+     * SSH 连接端口，默认为全局常量设定的 22。
+     * 支持纯数值 (22) 或密文字符串 (ENC(...)) 透明序列化与反序列化。
      */
-    private int port = AppConstants.DEFAULT_SSH_PORT;
+    @JsonAdapter(SessionPortTypeAdapter.class)
+    private String port = String.valueOf(AppConstants.DEFAULT_SSH_PORT);
     /**
-     * 登录用户名
+     * 登录用户名（支持明文与 ENC(...) 密文存储）
      */
     private String username;
     /**
-     * 登录密码
+     * 登录密码（支持明文与 ENC(...) 密文存储）
      */
     private String password;
     /**
@@ -115,9 +124,19 @@ public class SessionConfig {
     }
 
     /**
-     * 获取 Host 的值。
+     * 获取 Host 的值（自动解密 ENC 密文）。
      */
     public String getHost() {
+        if (host != null && PasswordCrypto.isEncrypted(host)) {
+            try {
+                return PasswordCrypto.decrypt(host);
+            } catch (Exception ignored) {
+            }
+        }
+        return host;
+    }
+
+    public String getRawHost() {
         return host;
     }
 
@@ -125,25 +144,65 @@ public class SessionConfig {
         this.host = host;
     }
 
+    public void setRawHost(String host) {
+        this.host = host;
+    }
+
     /**
-     * 获取 Port 的值。
+     * 获取 Port 的值（自动解密 ENC 密文为整数）。
      */
     public int getPort() {
-        return port;
+        if (port == null || port.isBlank()) {
+            return AppConstants.DEFAULT_SSH_PORT;
+        }
+        if (PasswordCrypto.isEncrypted(port)) {
+            try {
+                return Integer.parseInt(PasswordCrypto.decrypt(port));
+            } catch (Exception e) {
+                return AppConstants.DEFAULT_SSH_PORT;
+            }
+        }
+        try {
+            return Integer.parseInt(port.trim());
+        } catch (Exception e) {
+            return AppConstants.DEFAULT_SSH_PORT;
+        }
     }
 
     public void setPort(int port) {
+        this.port = String.valueOf(port);
+    }
+
+    public String getRawPort() {
+        return port;
+    }
+
+    public void setRawPort(String port) {
         this.port = port;
     }
 
     /**
-     * 获取 Username 的值。
+     * 获取 Username 的值（自动解密 ENC 密文）。
      */
     public String getUsername() {
+        if (username != null && PasswordCrypto.isEncrypted(username)) {
+            try {
+                return PasswordCrypto.decrypt(username);
+            } catch (Exception ignored) {
+            }
+        }
+        return username;
+    }
+
+    public String getRawUsername() {
         return username;
     }
 
     public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public void setRawUsername(String username) {
         this.username = username;
     }
 
@@ -154,7 +213,15 @@ public class SessionConfig {
         return password;
     }
 
+    public String getRawPassword() {
+        return password;
+    }
+
     public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public void setRawPassword(String password) {
         this.password = password;
     }
 
@@ -341,7 +408,8 @@ public class SessionConfig {
      * 获取有效端口号（缺省回退至默认 22 端口）
      */
     public int getEffectivePort() {
-        return (port > 0 && port <= 65535) ? port : AppConstants.DEFAULT_SSH_PORT;
+        int p = getPort();
+        return (p > 0 && p <= 65535) ? p : AppConstants.DEFAULT_SSH_PORT;
     }
 
     /**
@@ -353,7 +421,8 @@ public class SessionConfig {
             if (host == null || host.trim().isEmpty()) {
                 result.addError("Host address cannot be empty");
             }
-            if (port <= 0 || port > 65535) {
+            int p = getPort();
+            if (p <= 0 || p > 65535) {
                 result.addError("Port must be between 1 and 65535");
             }
             if (id != null && !id.isBlank() && id.equals(jumpSessionId)) {
@@ -464,5 +533,45 @@ public class SessionConfig {
             sb.append(" [SSH]");
         }
         return sb.toString();
+    }
+
+    /**
+     * 针对 port 字段的 Gson 自定义类型适配器。
+     * 保证在明文时写出原生 JSON 数值（如 22），在加密时写出 ENC(...) 密文字符串；
+     * 读取时同时兼容纯数值与密文字符串。
+     */
+    public static class SessionPortTypeAdapter extends TypeAdapter<String> {
+        @Override
+        public void write(JsonWriter out, String value) throws IOException {
+            if (value == null || value.isBlank()) {
+                out.value(AppConstants.DEFAULT_SSH_PORT);
+                return;
+            }
+            if (PasswordCrypto.isEncrypted(value)) {
+                out.value(value);
+            } else {
+                try {
+                    out.value(Integer.parseInt(value.trim()));
+                } catch (Exception e) {
+                    out.value(value);
+                }
+            }
+        }
+
+        @Override
+        public String read(JsonReader in) throws IOException {
+            JsonToken token = in.peek();
+            if (token == JsonToken.NUMBER) {
+                return String.valueOf(in.nextInt());
+            } else if (token == JsonToken.STRING) {
+                return in.nextString();
+            } else if (token == JsonToken.NULL) {
+                in.nextNull();
+                return String.valueOf(AppConstants.DEFAULT_SSH_PORT);
+            } else {
+                in.skipValue();
+                return String.valueOf(AppConstants.DEFAULT_SSH_PORT);
+            }
+        }
     }
 }

@@ -157,6 +157,98 @@ public class SyncSnapshotKeyRemapTest {
                 "跨设备路径重映射后，规范化内容指纹必须保持 100% 一致以避免产生伪冲突");
     }
 
+    @Test
+    @DisplayName("原生 Git 模块化同步验证：快捷指令等保持原 JSON，主机密码与私钥密文存储，且具备重入稳定性与异机恢复能力")
+    void testModularWorkingTreeSyncAndSensitiveFieldEncryption() throws Exception {
+        Path machineADir = tempRoot.resolve("modularA-mac");
+        Path machineBDir = tempRoot.resolve("modularB-linux");
+        Path gitRepoDir = tempRoot.resolve("remote-git-vault");
+        Path externalSshDir = tempRoot.resolve("external-keys-modular");
+        Files.createDirectories(machineADir);
+        Files.createDirectories(machineBDir);
+        Files.createDirectories(gitRepoDir);
+        Files.createDirectories(externalSshDir);
+
+        Path privKeyFile = externalSshDir.resolve("id_rsa_corp");
+        String rawKeyContent = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0...\n-----END RSA PRIVATE KEY-----\n";
+        Files.writeString(privKeyFile, rawKeyContent, StandardCharsets.UTF_8);
+
+        WorkspaceEnv envA = createIsolatedWorkspace(machineADir);
+        envA.keyRepo.saveAll(List.of(new KeyConfig("corp-key", privKeyFile.toString())));
+        SessionConfig session = new SessionConfig();
+        session.setId("corp-host-01");
+        session.setName("Corp-Bastion");
+        session.setHost("192.168.1.100");
+        session.setUsername("admin");
+        session.setPassword("SuperSecret123!");
+        session.setPrivateKeyPath(privKeyFile.toString());
+        envA.sessionRepo.saveAll(List.of(session));
+
+        envA.commandRepo.saveAll(List.of(
+                new CommandCategory("Docker", List.of(new CommandItem("清理镜像", "docker system prune -af", true)))
+        ));
+
+        CloudSyncConfig syncCfg = new CloudSyncConfig();
+        syncCfg.setEnabled(true);
+        syncCfg.setIncludePrivateKeyFiles(true);
+
+        // 1. 同步工作区：生成各模块独立 JSON 文件
+        envA.assembler.syncWorkingTreeFromRepositories(gitRepoDir.toFile(), syncCfg);
+
+        // 2. 校验快捷指令文件 command_management.json 为纯正明文 JSON
+        Path cmdFile = gitRepoDir.resolve("command_management.json");
+        assertTrue(Files.isRegularFile(cmdFile), "快捷指令文件必须存在于 Git 仓库中");
+        String cmdJson = Files.readString(cmdFile, StandardCharsets.UTF_8);
+        assertTrue(cmdJson.contains("docker system prune -af"), "快捷指令必须以原 JSON 格式直接保存");
+
+        // 3. 校验主机会话 sessions.json 中的密码、主机 IP、端口、用户名均已安全加密为 ENC(...)
+        Path sessFile = gitRepoDir.resolve("sessions.json");
+        assertTrue(Files.isRegularFile(sessFile), "会话文件必须存在于 Git 仓库中");
+        String sessJson = Files.readString(sessFile, StandardCharsets.UTF_8);
+        assertFalse(sessJson.contains("SuperSecret123!"), "远程 Git 仓库中绝对不能包含明文密码");
+        assertFalse(sessJson.contains("192.168.1.100"), "远程 Git 仓库中绝对不能包含明文主机 IP");
+        assertFalse(sessJson.contains("\"admin\""), "远程 Git 仓库中绝对不能包含明文用户名");
+        assertTrue(sessJson.contains("\"password\": \"ENC("), "主机会话密码必须加密为 ENC(...) 格式");
+        assertTrue(sessJson.contains("\"host\": \"ENC("), "主机会话主机 IP 必须加密为 ENC(...) 格式");
+        assertTrue(sessJson.contains("\"port\": \"ENC("), "主机会话端口必须加密为 ENC(...) 格式");
+        assertTrue(sessJson.contains("\"username\": \"ENC("), "主机会话用户名必须加密为 ENC(...) 格式");
+        assertTrue(sessJson.contains("Corp-Bastion"), "会话名称等非敏感元数据保持可读");
+
+        // 4. 校验密钥配置 key_management.json 中的私钥载荷已加密为 ENC(...)
+        Path keyFile = gitRepoDir.resolve("key_management.json");
+        assertTrue(Files.isRegularFile(keyFile), "密钥配置文件必须存在于 Git 仓库中");
+        String keyJson = Files.readString(keyFile, StandardCharsets.UTF_8);
+        assertFalse(keyJson.contains(rawKeyContent), "远程 Git 仓库中绝对不能包含明文私钥内容");
+        assertTrue(keyJson.contains("\"encryptedPrivateKey\": \"ENC("), "私钥载荷必须加密为 ENC(...) 格式");
+
+        // 5. 密文稳定性校验：连续多次触发同步，文件内容必须字节级保持一致（避免 AES-GCM 随机 IV 引发 Git 伪变更）
+        envA.assembler.syncWorkingTreeFromRepositories(gitRepoDir.toFile(), syncCfg);
+        assertEquals(sessJson, Files.readString(sessFile, StandardCharsets.UTF_8), "会话文件重入同步必须复用稳定密文，避免 Git 伪变更");
+        assertEquals(keyJson, Files.readString(keyFile, StandardCharsets.UTF_8), "密钥文件重入同步必须复用稳定密文，避免 Git 伪变更");
+
+        // 6. 异机应用校验：删除原始私钥文件以模拟异机构建，在环境 B 中恢复，私钥自动解密落盘至 synced-keys 且会话密码自动解密
+        Files.delete(privKeyFile);
+        assertFalse(Files.exists(privKeyFile));
+
+        WorkspaceEnv envB = createIsolatedWorkspace(machineBDir);
+        envB.assembler.applyWorkingTreeFilesToRepositories(gitRepoDir.toFile(),
+                List.of("command_management.json", "sessions.json", "key_management.json"));
+
+        List<KeyConfig> keysOnB = envB.keyRepo.findAll();
+        assertEquals(1, keysOnB.size());
+        KeyConfig restoredKey = keysOnB.get(0);
+        assertTrue(restoredKey.getPath().contains("synced-keys"), "恢复的私钥路径应落盘于受管 synced-keys 目录");
+        assertEquals(rawKeyContent, Files.readString(Path.of(restoredKey.getPath()), StandardCharsets.UTF_8), "落盘的私钥内容必须与原始明文完全一致");
+
+        List<SessionConfig> sessionsOnB = envB.sessionRepo.findAll();
+        assertEquals(1, sessionsOnB.size());
+        SessionConfig restoredSess = sessionsOnB.get(0);
+        assertEquals("SuperSecret123!", restoredSess.getPassword(), "环境 B 中恢复的会话在内存中必须成功解密为原始明文密码");
+        assertEquals("192.168.1.100", restoredSess.getHost(), "环境 B 中恢复的会话在内存中必须成功解密为原始主机 IP");
+        assertEquals(22, restoredSess.getPort(), "环境 B 中恢复的会话在内存中必须成功解密为原始端口");
+        assertEquals("admin", restoredSess.getUsername(), "环境 B 中恢复的会话在内存中必须成功解密为原始用户名");
+    }
+
     private record WorkspaceEnv(
             ProjectRepository projectRepo,
             KeyRepository keyRepo,

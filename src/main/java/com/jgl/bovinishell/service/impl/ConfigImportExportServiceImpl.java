@@ -551,6 +551,29 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             case KEYS -> {
                 List<KeyConfig> imported = gson.fromJson(json, new TypeToken<List<KeyConfig>>() {}.getType());
                 if (imported == null) imported = new ArrayList<>();
+                File syncedKeysDir = new File(baseDir, "synced-keys");
+                if (!syncedKeysDir.exists()) syncedKeysDir.mkdirs();
+                for (KeyConfig k : imported) {
+                    if (k != null && k.getEncryptedPrivateKey() != null && PasswordCrypto.isEncrypted(k.getEncryptedPrivateKey())) {
+                        try {
+                            String rawPem = PasswordCrypto.decrypt(k.getEncryptedPrivateKey());
+                            File localFile = (k.getPath() != null && !k.getPath().isBlank())
+                                    ? new File(k.getPath().startsWith("~/") || k.getPath().startsWith("~\\")
+                                            ? System.getProperty("user.home", "") + File.separator + k.getPath().substring(2)
+                                            : k.getPath())
+                                    : null;
+                            if (localFile == null || !localFile.isFile()) {
+                                String safeName = k.getName() != null ? k.getName().trim().replaceAll("[^a-zA-Z0-9._-]", "_") : "key";
+                                if (safeName.isBlank()) safeName = "id_synced_key";
+                                String shortHash = Integer.toHexString(rawPem.hashCode());
+                                File targetKey = new File(syncedKeysDir, safeName + "-" + shortHash + ".pem");
+                                Files.writeString(targetKey.toPath(), rawPem, StandardCharsets.UTF_8);
+                                k.setPath(targetKey.getAbsolutePath());
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
                 if (strategy == ImportStrategy.OVERWRITE) {
                     keyRepository.saveAll(imported);
                     count = imported.size();
@@ -592,10 +615,24 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             case SESSIONS -> {
                 List<SessionConfig> imported = gson.fromJson(json, new TypeToken<List<SessionConfig>>() {}.getType());
                 if (imported == null) imported = new ArrayList<>();
-                // 解密还原内存明文凭据
+                // 解密还原内存明文凭据（密码、主机 IP、端口、用户名）
                 for (SessionConfig imp : imported) {
-                    if (imp != null && imp.getPassword() != null) {
-                        imp.setPassword(PasswordCrypto.decrypt(imp.getPassword()));
+                    if (imp != null) {
+                        if (imp.getPassword() != null && !imp.getPassword().isEmpty()) {
+                            imp.setPassword(PasswordCrypto.decrypt(imp.getPassword()));
+                        }
+                        if (imp.getRawHost() != null && PasswordCrypto.isEncrypted(imp.getRawHost())) {
+                            imp.setHost(PasswordCrypto.decrypt(imp.getRawHost()));
+                        }
+                        if (imp.getRawUsername() != null && PasswordCrypto.isEncrypted(imp.getRawUsername())) {
+                            imp.setUsername(PasswordCrypto.decrypt(imp.getRawUsername()));
+                        }
+                        if (imp.getRawPort() != null && PasswordCrypto.isEncrypted(imp.getRawPort())) {
+                            try {
+                                imp.setPort(Integer.parseInt(PasswordCrypto.decrypt(imp.getRawPort())));
+                            } catch (Exception ignored) {
+                            }
+                        }
                     }
                 }
                 if (strategy == ImportStrategy.OVERWRITE) {

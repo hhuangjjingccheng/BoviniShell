@@ -99,10 +99,24 @@ public class JsonSessionRepository implements SessionRepository {
             if (list == null) {
                 return new ArrayList<>();
             }
-            // 遍历解密密码字段，确保在业务内存中始终为真实明文
+            // 遍历解密密码与主机敏感字段，确保在业务内存中始终为真实明文
             for (SessionConfig s : list) {
-                if (s != null && s.getPassword() != null) {
-                    s.setPassword(PasswordCrypto.decrypt(s.getPassword()));
+                if (s != null) {
+                    if (s.getPassword() != null && !s.getPassword().isEmpty()) {
+                        s.setPassword(PasswordCrypto.decrypt(s.getPassword()));
+                    }
+                    if (s.getRawHost() != null && PasswordCrypto.isEncrypted(s.getRawHost())) {
+                        s.setHost(PasswordCrypto.decrypt(s.getRawHost()));
+                    }
+                    if (s.getRawUsername() != null && PasswordCrypto.isEncrypted(s.getRawUsername())) {
+                        s.setUsername(PasswordCrypto.decrypt(s.getRawUsername()));
+                    }
+                    if (s.getRawPort() != null && PasswordCrypto.isEncrypted(s.getRawPort())) {
+                        try {
+                            s.setPort(Integer.parseInt(PasswordCrypto.decrypt(s.getRawPort())));
+                        } catch (Exception ignored) {
+                        }
+                    }
                 }
             }
             return list;

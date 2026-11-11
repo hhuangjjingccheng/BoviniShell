@@ -16,6 +16,7 @@ import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
@@ -129,7 +130,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
     // 顶部栏
     private JLabel titleLabel;
-    private JButton minimizeBtn;
+    private JButton refreshBtn;
     private JButton configureBtn = new JButton();
 
     // 中部 Changes 列表区
@@ -199,18 +200,30 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                 BorderFactory.createEmptyBorder(0, SIDE_PADDING, 0, SIDE_PADDING)
         ));
 
+        JPanel leftHeader = new JPanel(new GridBagLayout());
+        leftHeader.setOpaque(false);
+        GridBagConstraints gbcLeft = new GridBagConstraints();
+        gbcLeft.gridx = 0;
+        gbcLeft.gridy = 0;
+        gbcLeft.anchor = GridBagConstraints.CENTER;
+
         titleLabel = new JLabel("Commit");
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
-        topHeader.add(titleLabel, BorderLayout.WEST);
+        leftHeader.add(titleLabel, gbcLeft);
+        topHeader.add(leftHeader, BorderLayout.WEST);
 
-        JPanel headerToolbar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-        headerToolbar.setOpaque(false);
+        JPanel rightHeader = new JPanel(new GridBagLayout());
+        rightHeader.setOpaque(false);
 
-        minimizeBtn = createHeaderIconButton(AppIcons.MINUS, "Hide");
-        minimizeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CloudSync")));
-        headerToolbar.add(minimizeBtn);
-        topHeader.add(headerToolbar, BorderLayout.EAST);
+        refreshBtn = createHeaderIconButton(AppIcons.REFRESH, "Refresh (⌘R)");
+        refreshBtn.addActionListener(e -> syncWorkingTreeAndReloadChangesAsync());
+        GridBagConstraints gbcRight = new GridBagConstraints();
+        gbcRight.gridx = 0;
+        gbcRight.gridy = 0;
+        gbcRight.anchor = GridBagConstraints.CENTER;
+        rightHeader.add(refreshBtn, gbcRight);
+        topHeader.add(rightHeader, BorderLayout.EAST);
         add(topHeader, BorderLayout.NORTH);
 
         // ==================== 2. 中部上下分栏（Changes 树 + Commit Message 编辑器） ====================
@@ -1504,13 +1517,22 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     gitPath, repoDir, filesToCommit, finalCommitMsg, authorName, authorEmail, amend);
 
             if (pushAfterCommit) {
-                CloudSyncService syncService = getSyncServiceSafely();
-                if (syncService != null && syncCfg.isEnabled() && !syncCfg.getMasterPasswordPlain().isBlank()) {
-                    return syncService.pushNow(false, finalCommitMsg);
-                } else if (!syncCfg.getGitRemoteUrl().isBlank()) {
+                if (!syncCfg.getGitRemoteUrl().isBlank()) {
                     GitEnvironmentService.GitExecResult pushRes = gitService.push(gitPath, repoDir, branch);
+                    if (!pushRes.isSuccess() && pushRes.getMergedOutput().contains("non-fast-forward")) {
+                        log.info("Push rejected due to remote updates, attempting automatic pull --rebase...");
+                        GitEnvironmentService.GitExecResult pullRes = gitService.pullRebase(gitPath, repoDir, branch);
+                        if (pullRes.isSuccess()) {
+                            pushRes = gitService.push(gitPath, repoDir, branch);
+                        }
+                    }
                     if (!pushRes.isSuccess()) {
                         throw new IllegalStateException("Git Push 失败: " + pushRes.getMergedOutput());
+                    }
+                } else {
+                    CloudSyncService syncService = getSyncServiceSafely();
+                    if (syncService != null && syncCfg.isEnabled() && !syncCfg.getMasterPasswordPlain().isBlank()) {
+                        return syncService.pushNow(false, finalCommitMsg);
                     }
                 }
             }
@@ -1559,13 +1581,27 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                 if (!gitPath.isEmpty()) {
                     File repoDir = resolveLocalRepoDir(syncCfg);
                     String branch = syncCfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : syncCfg.getRepoBranch();
-                    gitService.pullRebase(gitPath, repoDir, branch);
+                    GitEnvironmentService.GitExecResult pullRes = gitService.pullRebase(gitPath, repoDir, branch);
+                    if (!pullRes.isSuccess()) {
+                        throw new IllegalStateException("Git Pull 失败: " + pullRes.getMergedOutput());
+                    }
+                    SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
+                    if (assembler != null) {
+                        List<String> allRelPaths = new ArrayList<>();
+                        for (ConfigFileType t : ConfigFileType.values()) {
+                            allRelPaths.add(t.getFileName());
+                        }
+                        allRelPaths.add(AppConstants.PLAYBOOKS_FILENAME);
+                        allRelPaths.add("app_config.json");
+                        assembler.applyWorkingTreeFilesToRepositories(repoDir, allRelPaths);
+                    }
                 }
             }, AppExecutors.virtualExecutor()).whenComplete((v, ex) -> SwingUtilities.invokeLater(() -> {
                 if (ex != null) {
-                    ToastUtils.showError(owner, ex.getMessage());
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    ToastUtils.showError(owner, cause.getMessage());
                 } else {
-                    ToastUtils.showSuccess(owner, "Git Pull 完成");
+                    ToastUtils.showSuccess(owner, "Git 同步已完成");
                     syncWorkingTreeAndReloadChangesAsync();
                 }
             }));

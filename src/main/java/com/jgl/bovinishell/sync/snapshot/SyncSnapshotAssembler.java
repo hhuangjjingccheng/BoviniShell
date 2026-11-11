@@ -163,7 +163,10 @@ public class SyncSnapshotAssembler {
                             continue;
                         }
                         SessionConfig copy = s.copy();
-                        copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                        copy.setRawPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                        copy.setRawHost(PasswordCrypto.encrypt(copy.getHost()));
+                        copy.setRawUsername(PasswordCrypto.encrypt(copy.getUsername()));
+                        copy.setRawPort(PasswordCrypto.encrypt(String.valueOf(copy.getPort())));
                         encryptedSessions.add(copy);
                     }
                     yield gson.toJson(encryptedSessions);
@@ -491,6 +494,10 @@ public class SyncSnapshotAssembler {
                 if (s == null) {
                     continue;
                 }
+                // 还原可能加密的 host, username, port 到明文参与指纹计算
+                s.setHost(s.getHost());
+                s.setUsername(s.getUsername());
+                s.setPort(s.getPort());
                 if (s.getPassword() != null && PasswordCrypto.isEncrypted(s.getPassword())) {
                     try {
                         String plainPwd = PasswordCrypto.decrypt(s.getPassword());
@@ -772,15 +779,96 @@ public class SyncSnapshotAssembler {
                 String json = switch (type) {
                     case COMMANDS -> prettyGson.toJson(commandRepository.findAll());
                     case HISTORY -> prettyGson.toJson(historyRepository.loadHistory());
-                    case KEYS -> prettyGson.toJson(keyRepository.findAll());
+                    case KEYS -> {
+                        List<KeyConfig> allKeys = keyRepository.findAll();
+                        File targetKeysFile = new File(repoDir, type.getFileName());
+                        Map<String, String> existingEncryptedKeyMap = new LinkedHashMap<>();
+                        if (targetKeysFile.isFile()) {
+                            try {
+                                String existingJson = Files.readString(targetKeysFile.toPath(), StandardCharsets.UTF_8);
+                                List<KeyConfig> existingList = gson.fromJson(existingJson, new TypeToken<List<KeyConfig>>() {}.getType());
+                                if (existingList != null) {
+                                    for (KeyConfig ek : existingList) {
+                                        if (ek != null && ek.getName() != null && ek.getEncryptedPrivateKey() != null && PasswordCrypto.isEncrypted(ek.getEncryptedPrivateKey())) {
+                                            existingEncryptedKeyMap.put(ek.getName(), ek.getEncryptedPrivateKey());
+                                        }
+                                    }
+                                }
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        List<KeyConfig> encryptedKeys = new ArrayList<>(allKeys.size());
+                        for (KeyConfig k : allKeys) {
+                            if (k == null) continue;
+                            KeyConfig copy = k.copy();
+                            if (cfg.isIncludePrivateKeyFiles() && copy.getPath() != null && !copy.getPath().isBlank()) {
+                                try {
+                                    File keyFile = resolveTildeFile(copy.getPath());
+                                    if (keyFile.isFile() && keyFile.canRead() && keyFile.length() <= AppConstants.CLOUD_SYNC_MAX_KEY_FILE_BYTES) {
+                                        String rawPem = Files.readString(keyFile.toPath(), StandardCharsets.UTF_8);
+                                        String existingEnc = existingEncryptedKeyMap.get(copy.getName());
+                                        copy.setEncryptedPrivateKey(resolveStableCiphertext(rawPem, existingEnc));
+                                    }
+                                } catch (Exception e) {
+                                    log.debug("读取私钥文件并加密打包失败 [{}]: {}", copy.getPath(), e.getMessage());
+                                }
+                            }
+                            encryptedKeys.add(copy);
+                        }
+                        yield prettyGson.toJson(encryptedKeys);
+                    }
                     case PROJECTS -> prettyGson.toJson(projectRepository.findAll());
                     case SESSIONS -> {
                         List<SessionConfig> allSessions = sessionRepository.findAll();
+                        File targetSessionsFile = new File(repoDir, type.getFileName());
+                        Map<String, SessionConfig> existingSessionMap = new LinkedHashMap<>();
+                        if (targetSessionsFile.isFile()) {
+                            try {
+                                String existingJson = Files.readString(targetSessionsFile.toPath(), StandardCharsets.UTF_8);
+                                List<SessionConfig> existingList = gson.fromJson(existingJson, new TypeToken<List<SessionConfig>>() {}.getType());
+                                if (existingList != null) {
+                                    for (SessionConfig es : existingList) {
+                                        if (es != null && es.getId() != null) {
+                                            existingSessionMap.put(es.getId(), es);
+                                        }
+                                    }
+                                }
+                            } catch (Exception ignored) {
+                            }
+                        }
                         List<SessionConfig> encryptedSessions = new ArrayList<>(allSessions.size());
                         for (SessionConfig s : allSessions) {
                             if (s == null) continue;
                             SessionConfig copy = s.copy();
-                            copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                            SessionConfig existing = existingSessionMap.get(copy.getId());
+
+                            // 1. Password
+                            String rawPwd = s.getPassword();
+                            if (rawPwd != null && !rawPwd.isEmpty()) {
+                                String existingEnc = (existing != null) ? existing.getRawPassword() : null;
+                                copy.setRawPassword(resolveStableCiphertext(rawPwd, existingEnc));
+                            }
+
+                            // 2. Host (IP 或域名)
+                            String rawHost = s.getHost();
+                            if (rawHost != null && !rawHost.isEmpty()) {
+                                String existingEnc = (existing != null) ? existing.getRawHost() : null;
+                                copy.setRawHost(resolveStableCiphertext(rawHost, existingEnc));
+                            }
+
+                            // 3. Username
+                            String rawUser = s.getUsername();
+                            if (rawUser != null && !rawUser.isEmpty()) {
+                                String existingEnc = (existing != null) ? existing.getRawUsername() : null;
+                                copy.setRawUsername(resolveStableCiphertext(rawUser, existingEnc));
+                            }
+
+                            // 4. Port
+                            int rawPort = s.getPort();
+                            String portStr = String.valueOf(rawPort);
+                            String existingEnc = (existing != null) ? existing.getRawPort() : null;
+                            copy.setRawPort(resolveStableCiphertext(portStr, existingEnc));
+
                             encryptedSessions.add(copy);
                         }
                         yield prettyGson.toJson(encryptedSessions);
@@ -803,6 +891,15 @@ public class SyncSnapshotAssembler {
                 }
             }
         }
+
+        // 清理已废弃的单体加密包 bovinishell-vault.json，确保原生 Git 仓库仅追踪各模块清晰的独立 JSON 文件
+        File obsoleteVault = new File(repoDir, AppConstants.CLOUD_SYNC_VAULT_FILENAME);
+        if (obsoleteVault.exists()) {
+            try {
+                Files.deleteIfExists(obsoleteVault.toPath());
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /**
@@ -821,10 +918,43 @@ public class SyncSnapshotAssembler {
             if (!file.isFile()) continue;
             ConfigFileType type = ConfigFileType.fromFileName(file.getName());
             if (type != null) {
-                try {
-                    importExportService.importSingle(type, file, ImportStrategy.OVERWRITE);
-                } catch (Exception e) {
-                    log.warn("从 Git 工作区恢复配置 {} 失败: {}", relPath, e.getMessage());
+                if (type == ConfigFileType.KEYS) {
+                    try {
+                        String keysJson = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                        List<KeyConfig> importedKeys = gson.fromJson(keysJson, new TypeToken<List<KeyConfig>>() {}.getType());
+                        if (importedKeys != null) {
+                            File syncedKeysDir = new File(baseDir, SYNCED_KEYS_DIR_NAME);
+                            if (!syncedKeysDir.exists()) syncedKeysDir.mkdirs();
+                            for (KeyConfig k : importedKeys) {
+                                if (k == null) continue;
+                                if (k.getEncryptedPrivateKey() != null && PasswordCrypto.isEncrypted(k.getEncryptedPrivateKey())) {
+                                    try {
+                                        String rawPem = PasswordCrypto.decrypt(k.getEncryptedPrivateKey());
+                                        File localFile = k.getPath() != null ? resolveTildeFile(k.getPath()) : null;
+                                        if (localFile == null || !localFile.isFile()) {
+                                            String safeName = sanitizeFileName(k.getName());
+                                            String shortHash = SyncVaultCrypto.sha256Hex(rawPem.getBytes(StandardCharsets.UTF_8)).substring(0, 8);
+                                            File targetKey = new File(syncedKeysDir, safeName + "-" + shortHash + ".pem");
+                                            Files.writeString(targetKey.toPath(), rawPem, StandardCharsets.UTF_8);
+                                            applyStrictKeyFilePermissions(targetKey.toPath());
+                                            k.setPath(targetKey.getAbsolutePath());
+                                        }
+                                    } catch (Exception e) {
+                                        log.warn("解密并落地恢复私钥条目 [{}] 失败: {}", k.getName(), e.getMessage());
+                                    }
+                                }
+                            }
+                            keyRepository.saveAll(importedKeys);
+                        }
+                    } catch (Exception e) {
+                        log.warn("从 Git 工作区恢复密钥配置 {} 失败: {}", relPath, e.getMessage());
+                    }
+                } else {
+                    try {
+                        importExportService.importSingle(type, file, ImportStrategy.OVERWRITE);
+                    } catch (Exception e) {
+                        log.warn("从 Git 工作区恢复配置 {} 失败: {}", relPath, e.getMessage());
+                    }
                 }
             } else if (AppConstants.PLAYBOOKS_FILENAME.equals(file.getName()) || "app_config.json".equals(file.getName())) {
                 try {
@@ -844,5 +974,21 @@ public class SyncSnapshotAssembler {
             }
         }
         Files.writeString(target.toPath(), newContent, StandardCharsets.UTF_8);
+    }
+
+    private static String resolveStableCiphertext(String rawPlain, String existingEnc) {
+        if (rawPlain == null) {
+            return null;
+        }
+        if (existingEnc != null && PasswordCrypto.isEncrypted(existingEnc)) {
+            try {
+                String decrypted = PasswordCrypto.decrypt(existingEnc);
+                if (rawPlain.equals(decrypted)) {
+                    return existingEnc; // 复用稳定密文，避免 AES-GCM / SM4-GCM 随机 IV 导致 Git 伪变更
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return PasswordCrypto.encrypt(rawPlain);
     }
 }
