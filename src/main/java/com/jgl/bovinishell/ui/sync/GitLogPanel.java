@@ -194,14 +194,11 @@ public class GitLogPanel extends RoundedCardPanel {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridy = 0;
         gbc.anchor = GridBagConstraints.CENTER;
-        gbc.insets = new Insets(0, 0, 0, 8);
+        gbc.insets = new Insets(0, 0, 0, 16);
 
         JLabel gitTitleLabel = new JLabel("Git", SwingConstants.LEFT);
         gitTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         leftHeader.add(gitTitleLabel, gbc);
-
-        gbc.insets = new Insets(0, 0, 0, 8);
-        leftHeader.add(createVerticalDivider(), gbc);
 
         gbc.insets = new Insets(0, 0, 0, 6);
         logTabBtn = createTabButton("Log: main", true);
@@ -1884,19 +1881,6 @@ public class GitLogPanel extends RoundedCardPanel {
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
-    }
-
-    private static JComponent createVerticalDivider() {
-        JPanel div = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                g.setColor(ThemeUtils.getHeaderSeparatorColor());
-                g.drawLine(0, 2, 0, getHeight() - 3);
-            }
-        };
-        div.setOpaque(false);
-        div.setPreferredSize(new Dimension(1, 16));
-        return div;
     }
 
     private static JSplitPane createStyledSplitPane(int orientation, Component left, Component right) {

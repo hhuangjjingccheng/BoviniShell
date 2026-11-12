@@ -323,22 +323,17 @@ public class CloudSyncProvidersAndServiceTest {
         sidePanel.setSize(220, 600);
         layoutHierarchy(sidePanel);
         assertNotNull(sidePanel.getConfigureBtn());
-        assertNotNull(sidePanel.getSmartSyncBtn());
+        assertNull(sidePanel.getSmartSyncBtn(), "左侧 Pull / 智能同步按钮已按需求删除");
 
         // 验证冗余状态卡片已按需求删除，顶部紧贴 Changes 树
         org.junit.jupiter.api.Assertions.assertNull(sidePanel.getStatusCard(), "顶部状态卡片已移除，由下方提交区域承载");
 
-        Point btnPos = SwingUtilities.convertPoint(sidePanel.getSmartSyncBtn().getParent(),
-                sidePanel.getSmartSyncBtn().getLocation(), sidePanel);
-        int btnRightGap = sidePanel.getWidth() - (btnPos.x + sidePanel.getSmartSyncBtn().getWidth());
-        assertEquals(btnPos.x, btnRightGap, "主操作『智能同步』按钮左右外边距必须严格对称");
-
         Point subPos = SwingUtilities.convertPoint(sidePanel.getSubBtnRow().getParent(),
                 sidePanel.getSubBtnRow().getLocation(), sidePanel);
         int subRightGap = sidePanel.getWidth() - (subPos.x + sidePanel.getSubBtnRow().getWidth());
-        assertEquals(subPos.x, subRightGap, "副操作『上传 / 拉取』双列按钮组左右外边距必须严格对称");
+        assertEquals(subPos.x, subRightGap, "操作『Commit / Commit and Push…』双列按钮组左右外边距必须严格对称");
         assertEquals(sidePanel.getPushBtn().getWidth(), sidePanel.getPullBtn().getWidth(),
-                "上传与拉取按钮宽度必须严格相等");
+                "Commit 与 Commit and Push 按钮宽度必须严格相等");
 
         SettingsDialog dialog = new SettingsDialog(null);
         dialog.selectCard(SettingsDialog.CARD_CLOUD_SYNC);

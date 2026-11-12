@@ -112,7 +112,7 @@ import java.util.concurrent.CompletableFuture;
  *   <li>状态卡片：实时显示当前 Git 分支、仓库同步状态指示灯与版本信息；</li>
  *   <li>中部上区：{@code ☑ Changes N files} 勾选文件列表，按 IDEA VCS 标准配色高亮状态（Modified 蓝、Added 绿、Deleted 灰/红），双击任意文件直接弹出双栏行级 Diff 对比窗口；</li>
  *   <li>中部下区：{@code ☐ Amend} + {@code last commit ▾} 历史消息下拉 + 多行 {@code Commit Message} 编辑器（支持 {@code ⌘+Enter} 快捷提交）；</li>
- *   <li>底部操作区：严格对称排布的 {@code Commit} / {@code Commit and Push…} 双按钮与 {@code Pull / 智能同步} 主按钮。</li>
+ *   <li>底部操作区：严格对称排布的 {@code Commit} / {@code Commit and Push…} 双按钮。</li>
  * </ul>
  */
 public class CloudSyncSidePanel extends RoundedCardPanel {
@@ -154,7 +154,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     private JPanel subBtnRow;
     private JButton pullBtn; // 对应 IDEA 左按钮 "Commit"
     private JButton pushBtn; // 对应 IDEA 右按钮 "Commit and Push..."
-    private JButton smartSyncBtn; // 对应全宽 "Pull / 智能同步"
 
     // 内部状态
     private final List<GitFileChange> currentChanges = new ArrayList<>();
@@ -289,24 +288,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         subBtnRow.add(pullBtn);
         subBtnRow.add(pushBtn);
 
-        GridBagConstraints gbcSub = createFullWidthGbc(0, new Insets(0, 0, 6, 0));
+        GridBagConstraints gbcSub = createFullWidthGbc(0, new Insets(0, 0, 0, 0));
         bottomControlSection.add(subBtnRow, gbcSub);
-
-        // 4.2 全宽 Pull / 智能同步按钮
-        Color fg = UIManager.getColor("Button.foreground");
-        smartSyncBtn = new JButton(
-                "Pull / " + I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_SMART_SYNC),
-                AppIcons.REFRESH.get(AppIcons.SIZE_SMALL, fg)
-        );
-        smartSyncBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
-        smartSyncBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        smartSyncBtn.setFocusable(false);
-        smartSyncBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        smartSyncBtn.setPreferredSize(new Dimension(0, PRIMARY_BTN_HEIGHT));
-        smartSyncBtn.setMinimumSize(new Dimension(0, PRIMARY_BTN_HEIGHT));
-
-        GridBagConstraints gbcPrimary = createFullWidthGbc(1, new Insets(0, 0, 0, 0));
-        bottomControlSection.add(smartSyncBtn, gbcPrimary);
 
         add(bottomControlSection, BorderLayout.SOUTH);
     }
@@ -606,7 +589,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
         pullBtn.addActionListener(e -> executeIdeaCommit(false));
         pushBtn.addActionListener(e -> executeIdeaCommit(true));
-        smartSyncBtn.addActionListener(e -> triggerSmartSync());
 
         EventBusManager.subscribe(CloudSyncStateEvent.class, event -> {
             if (event != null) {
@@ -649,7 +631,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             return;
         }
         boolean busy = status == SyncStatus.SYNCING;
-        smartSyncBtn.setEnabled(!busy);
         pushBtn.setEnabled(!busy);
         pullBtn.setEnabled(!busy);
     }
@@ -1063,7 +1044,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     });
                 }, AppExecutors.virtualExecutor());
             }));
-            gitSubmenu.add(createMenuItem("Pull", AppIcons.ARROW_DOWN.get(AppIcons.SIZE_SMALL), this::triggerSmartSync));
             gitSubmenu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL), () -> executeIdeaCommit(true)));
             menu.add(gitSubmenu);
         }
@@ -1558,59 +1538,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         }));
     }
 
-    private void triggerSmartSync() {
-        CloudSyncService service = getSyncServiceSafely();
-        Window owner = resolveOwnerWindow();
-        AppConfig appCfg = AppConfigManager.loadConfig();
-        CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
-
-        if (service != null && syncCfg.isEnabled() && !syncCfg.getMasterPasswordPlain().isBlank()) {
-            service.syncSmartAsync(info -> CloudSyncConflictDialog.showAndResolve(this, info))
-                    .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
-                        handleSyncCompletion(owner, res, ex);
-                        syncWorkingTreeAndReloadChangesAsync();
-                    }));
-            return;
-        }
-
-        // 若未开启加密云端保险箱但配置了 Git 远程仓库，则直接执行 git pull --rebase 并刷新本地仓储
-        if (!syncCfg.getGitRemoteUrl().isBlank()) {
-            CompletableFuture.runAsync(() -> {
-                GitEnvironmentService gitService = getGitServiceSafely();
-                String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
-                if (!gitPath.isEmpty()) {
-                    File repoDir = resolveLocalRepoDir(syncCfg);
-                    String branch = syncCfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : syncCfg.getRepoBranch();
-                    GitEnvironmentService.GitExecResult pullRes = gitService.pullRebase(gitPath, repoDir, branch);
-                    if (!pullRes.isSuccess()) {
-                        throw new IllegalStateException("Git Pull 失败: " + pullRes.getMergedOutput());
-                    }
-                    SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
-                    if (assembler != null) {
-                        List<String> allRelPaths = new ArrayList<>();
-                        for (ConfigFileType t : ConfigFileType.values()) {
-                            allRelPaths.add(t.getFileName());
-                        }
-                        allRelPaths.add(AppConstants.PLAYBOOKS_FILENAME);
-                        allRelPaths.add("app_config.json");
-                        assembler.applyWorkingTreeFilesToRepositories(repoDir, allRelPaths);
-                    }
-                }
-            }, AppExecutors.virtualExecutor()).whenComplete((v, ex) -> SwingUtilities.invokeLater(() -> {
-                if (ex != null) {
-                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    ToastUtils.showError(owner, cause.getMessage());
-                } else {
-                    ToastUtils.showSuccess(owner, "Git 同步已完成");
-                    syncWorkingTreeAndReloadChangesAsync();
-                }
-            }));
-            return;
-        }
-
-        openCloudSyncSettings();
-    }
-
     private void handleSyncCompletion(Window owner, SyncResult res, Throwable ex) {
         if (ex != null) {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
@@ -1677,7 +1604,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     public JButton getSmartSyncBtn() {
-        return smartSyncBtn;
+        return null;
     }
 
     public JPanel getStatusCard() {

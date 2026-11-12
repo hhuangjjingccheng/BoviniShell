@@ -1,5 +1,17 @@
 [
   {
+    "title": "错误",
+    "subtitle": "SSH 连接建立失败: 远程服务器主动断开连接，可能触发了服务器安全防护（如 fail2ban/云安全中心/MaxStartups）或 SSH 服务异常。",
+    "time": "2026/11/12 12:32",
+    "type": "ERROR"
+  },
+  {
+    "title": "错误",
+    "subtitle": "SSH 连接建立失败: 远程服务器主动断开连接，可能触发了服务器安全防护（如 fail2ban/云安全中心/MaxStartups）或 SSH 服务异常。",
+    "time": "2026/11/12 12:31",
+    "type": "ERROR"
+  },
+  {
     "title": "SFTP 文件上传完成",
     "subtitle": "成功上传 contract-return-1.0.0.jar (57.9 MB) 到远程目录 /usr/show/jars/contract_return@9011/contract-return-1.0.0.jar",
     "time": "2026/11/10 14:21",
