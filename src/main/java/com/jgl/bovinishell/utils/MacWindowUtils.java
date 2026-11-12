@@ -379,6 +379,46 @@ public final class MacWindowUtils {
     }
 
     /**
+     * 触发 macOS 原生平滑窗口缩放（performZoom:，完全对标系统原生双击标题栏缩放行为）。
+     *
+     * @param window 目标 Swing 窗口
+     */
+    public static void toggleNativeZoom(Window window) {
+        if (!IS_MAC || !nativeInitialized || window == null) {
+            fallbackZoom(window);
+            return;
+        }
+        if (mainQueue != null) {
+            LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
+                try {
+                    Pointer winPtr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
+                    if (winPtr != null) {
+                        Pointer sel_performZoom = getSelector("performZoom:");
+                        objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_performZoom, null});
+                        return;
+                    }
+                } catch (Throwable t) {
+                    log.debug("调用原生 performZoom 失败: {}", t.getMessage());
+                }
+                SwingUtilities.invokeLater(() -> fallbackZoom(window));
+            });
+        } else {
+            fallbackZoom(window);
+        }
+    }
+
+    private static void fallbackZoom(Window window) {
+        if (window instanceof Frame frame) {
+            int state = frame.getExtendedState();
+            if ((state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH) {
+                frame.setExtendedState(Frame.NORMAL);
+            } else {
+                frame.setExtendedState(Frame.MAXIMIZED_BOTH);
+            }
+        }
+    }
+
+    /**
      * 为指定的 Swing 顶层窗口配置 macOS 原生深色模式、红绿灯对齐与 IDEA 全屏控制引擎。
      *
      * @param window  Swing 窗口对象 (如 MainWindow / JFrame)
@@ -1138,102 +1178,47 @@ public final class MacWindowUtils {
     }
 
     private static synchronized void removeFullScreenButtons(Pointer win) {
-        if (fullScreenButtonsView != null) {
-            try {
-                // 1. 立即设置 setHidden:YES，切断当前渲染管线
-                Pointer sel_setHidden = getSelector("setHidden:");
-                objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_setHidden, (byte) 1});
-
-                // 2. 切断 CoreAnimation 图层关联
-                Pointer sel_layer = getSelector("layer");
-                Pointer layer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_layer});
-                if (layer != null) {
-                    Pointer sel_removeFromSuperlayer = getSelector("removeFromSuperlayer");
-                    objc_msgSend.invoke(void.class, new Object[]{layer, sel_removeFromSuperlayer});
-                }
-
-                // 3. 移除绑定的所有 NSTrackingArea，杜绝事件追踪残留
-                Pointer sel_trackingAreas = getSelector("trackingAreas");
-                Pointer trackingAreas = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_trackingAreas});
-                if (trackingAreas != null) {
-                    Pointer sel_count = getSelector("count");
-                    long tCount = ((Number) objc_msgSend.invoke(long.class, new Object[]{trackingAreas, sel_count})).longValue();
-                    Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
-                    Pointer sel_removeTrackingArea = getSelector("removeTrackingArea:");
-                    for (long t = tCount - 1; t >= 0; t--) {
-                        Pointer ta = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{trackingAreas, sel_objectAtIndex, t});
-                        if (ta != null) {
-                            objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_removeTrackingArea, ta});
-                        }
-                    }
-                }
-
-                // 4. 从父视图移除
-                Pointer sel_removeFromSuperview = getSelector("removeFromSuperview");
-                objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_removeFromSuperview});
-                log.info("已彻底移除全屏嵌入式红绿灯控制器");
-            } catch (Throwable t) {
-                log.debug("移除全屏红绿灯控制器失败: {}", t.getMessage());
-            } finally {
-                fullScreenButtonsView = null;
-                fsButtonsHovered = false;
-            }
+        if (fullScreenButtonsView == null) {
+            return;
         }
-        // 5. 彻底清空 contentView 中所有的 BoviniFSButtonsView 实例，杜绝任何孤儿残留
-        if (win != null) {
-            try {
-                Pointer sel_contentView = getSelector("contentView");
-                Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{win, sel_contentView});
-                if (contentView != null) {
-                    Pointer sel_subviews = getSelector("subviews");
-                    Pointer subviews = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_subviews});
-                    if (subviews != null) {
-                        Pointer sel_count = getSelector("count");
-                        long count = ((Number) objc_msgSend.invoke(long.class, new Object[]{subviews, sel_count})).longValue();
-                        Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
-                        Pointer sel_className = getSelector("className");
-                        Pointer sel_UTF8String = getSelector("UTF8String");
-                        Pointer sel_removeFromSuperview = getSelector("removeFromSuperview");
-                        Pointer sel_setHidden = getSelector("setHidden:");
-
-                        for (long i = count - 1; i >= 0; i--) {
-                            Pointer sv = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{subviews, sel_objectAtIndex, i});
-                            if (sv != null) {
-                                Pointer cNameObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{sv, sel_className});
-                                Pointer utf8 = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{cNameObj, sel_UTF8String});
-                                String cName = (utf8 != null) ? utf8.getString(0) : "";
-                                if (cName.contains("BoviniFSButtonsView")) {
-                                    objc_msgSend.invoke(void.class, new Object[]{sv, sel_setHidden, (byte) 1});
-                                    Pointer sel_layer = getSelector("layer");
-                                    Pointer svLayer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{sv, sel_layer});
-                                    if (svLayer != null) {
-                                        Pointer sel_removeFromSuperlayer = getSelector("removeFromSuperlayer");
-                                        objc_msgSend.invoke(void.class, new Object[]{svLayer, sel_removeFromSuperlayer});
-                                    }
-                                    objc_msgSend.invoke(void.class, new Object[]{sv, sel_removeFromSuperview});
-                                    log.info("已从 contentView 中深度清除残留全屏红绿灯控制器: {}", sv);
-                                }
-                            }
-                        }
-                    }
-
-                    // 6. 刷新重绘
-                    Pointer sel_setNeedsDisplay = getSelector("setNeedsDisplay:");
-                    objc_msgSend.invoke(void.class, new Object[]{contentView, sel_setNeedsDisplay, (byte) 1});
-                }
-            } catch (Throwable t) {
-                log.debug("深度清理全屏红绿灯残留失败: {}", t.getMessage());
-            }
-        }
-
-        // 7. 强制刷新 CATransaction，立即将图层树提交至 WindowServer
         try {
-            Pointer clsCATransaction = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"CATransaction"});
-            if (clsCATransaction != null) {
-                Pointer sel_flush = getSelector("flush");
-                objc_msgSend.invoke(void.class, new Object[]{clsCATransaction, sel_flush});
+            // 1. 立即设置 setHidden:YES，切断当前渲染管线
+            Pointer sel_setHidden = getSelector("setHidden:");
+            objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_setHidden, (byte) 1});
+
+            // 2. 切断 CoreAnimation 图层关联
+            Pointer sel_layer = getSelector("layer");
+            Pointer layer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_layer});
+            if (layer != null) {
+                Pointer sel_removeFromSuperlayer = getSelector("removeFromSuperlayer");
+                objc_msgSend.invoke(void.class, new Object[]{layer, sel_removeFromSuperlayer});
             }
-        } catch (Throwable ignored) {
+
+            // 3. 移除绑定的所有 NSTrackingArea，杜绝事件追踪残留
+            Pointer sel_trackingAreas = getSelector("trackingAreas");
+            Pointer trackingAreas = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{fullScreenButtonsView, sel_trackingAreas});
+            if (trackingAreas != null) {
+                Pointer sel_count = getSelector("count");
+                long tCount = ((Number) objc_msgSend.invoke(long.class, new Object[]{trackingAreas, sel_count})).longValue();
+                Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+                Pointer sel_removeTrackingArea = getSelector("removeTrackingArea:");
+                for (long t = tCount - 1; t >= 0; t--) {
+                    Pointer ta = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{trackingAreas, sel_objectAtIndex, t});
+                    if (ta != null) {
+                        objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_removeTrackingArea, ta});
+                    }
+                }
+            }
+
+            // 4. 从父视图移除
+            Pointer sel_removeFromSuperview = getSelector("removeFromSuperview");
+            objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_removeFromSuperview});
+            log.info("已彻底移除全屏嵌入式红绿灯控制器");
+        } catch (Throwable t) {
+            log.debug("移除全屏红绿灯控制器失败: {}", t.getMessage());
+        } finally {
+            fullScreenButtonsView = null;
+            fsButtonsHovered = false;
         }
     }
 
@@ -1292,10 +1277,6 @@ public final class MacWindowUtils {
             if (windowPtr == null) {
                 return;
             }
-
-            // 当系统回调 NSTitlebarView layout 时，说明当前处于普通窗口模式
-            // 无条件确保主窗口 contentView 内没有任何全屏红绿灯残留，杜绝重叠显示
-            removeFullScreenButtons(windowPtr);
 
             Pointer sel_standardWindowButton = getSelector("standardWindowButton:");
             Pointer sel_setTranslates = getSelector("setTranslatesAutoresizingMaskIntoConstraints:");
@@ -1375,9 +1356,6 @@ public final class MacWindowUtils {
      */
     private static void adjustWindowButtonsDirectly(Pointer windowPtr) {
         try {
-            if (windowPtr != null) {
-                removeFullScreenButtons(windowPtr);
-            }
             Pointer sel_standardWindowButton = getSelector("standardWindowButton:");
             Pointer sel_superview = getSelector("superview");
 

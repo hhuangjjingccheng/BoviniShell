@@ -175,7 +175,26 @@ public class MainWindow extends JFrame {
 
         // 1. 顶栏
         topBarPanel = new TopBarPanel(this);
-        northPanel = new JPanel();
+        northPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setComposite(AlphaComposite.Clear);
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+
+                    Color tint = ThemeUtils.getTranslucentMainBackgroundColor();
+                    if (tint.getAlpha() > 0) {
+                        g2.setComposite(AlphaComposite.SrcOver);
+                        g2.setColor(tint);
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         northPanel.setBackground(gapColor);
         northPanel.setOpaque(false);
         northPanel.setLayout(new BoxLayout(northPanel, BoxLayout.Y_AXIS));
@@ -292,6 +311,13 @@ public class MainWindow extends JFrame {
         getRootPane().addPropertyChangeListener("apple.awt.fullscreenMode", e -> {
             boolean isFullScreen = Boolean.TRUE.equals(e.getNewValue());
             topBarPanel.updateMacPadding(isFullScreen);
+            MacWindowUtils.onFullScreenChanged(this, isFullScreen);
+            SwingUtilities.invokeLater(() -> {
+                topBarPanel.revalidate();
+                topBarPanel.repaint();
+                getContentPane().revalidate();
+                getContentPane().repaint();
+            });
         });
     }
 

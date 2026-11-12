@@ -123,8 +123,10 @@ public class JsonConfigRepository implements ConfigRepository {
                     if (obj.has("terminalCursorShape")) tc.setCursorShape(obj.get("terminalCursorShape").getAsString());
                     if (obj.has("terminalCursorBlink")) tc.setCursorBlink(obj.get("terminalCursorBlink").getAsBoolean());
                     if (obj.has("defaultPort")) tc.setDefaultPort(obj.get("defaultPort").getAsInt());
-                    storageService.saveData(CONFIG_FILE_NAME, config);
-                    log.info("Successfully migrated legacy flat terminal config to nested terminal object");
+                    if (!AppConstants.isUnitTestEnvironment() || devFileOverride != null || !AppConstants.APP_DATA_DIR.equals(baseDir)) {
+                        storageService.saveData(CONFIG_FILE_NAME, config);
+                        log.info("Successfully migrated legacy flat terminal config to nested terminal object");
+                    }
                 }
             }
         } catch (Exception e) {
@@ -139,7 +141,10 @@ public class JsonConfigRepository implements ConfigRepository {
             cachedConfig = toSave;
             try {
                 // 1. 标准运行时持久化到系统用户数据目录 (APP_DATA_DIR)
-                storageService.saveData(CONFIG_FILE_NAME, toSave);
+                // 单元测试沙箱隔离保障：在单测环境且未指定显式覆盖时，严禁污染系统用户真实目录 (APP_DATA_DIR)，防止覆盖真实壁纸配置
+                if (!AppConstants.isUnitTestEnvironment() || devFileOverride != null || !AppConstants.APP_DATA_DIR.equals(baseDir)) {
+                    storageService.saveData(CONFIG_FILE_NAME, toSave);
+                }
 
                 // 2. 开发态智能双轨同步到工程源码 src/main/resources/json/app_config.json
                 syncToDevWorkspace(toSave);

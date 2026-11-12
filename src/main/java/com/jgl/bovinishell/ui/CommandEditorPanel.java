@@ -1149,16 +1149,24 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
-        if (renderer.hasWallpaper()) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
-            } finally {
-                g2.dispose();
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            boolean isDark = ThemeUtils.isDark();
+            int w = getWidth();
+            int h = getHeight();
+            int arc = getArc();
+            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
+            if (renderer.hasWallpaper()) {
+                renderer.paintWallpaper(g2, w, h, arc, isDark);
+                if (isDark) {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(255, 255, 255, 12));
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                }
             }
-        } else {
-            super.paintComponent(g);
+        } finally {
+            g2.dispose();
         }
     }
 }

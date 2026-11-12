@@ -61,6 +61,16 @@ public class AreaWallpaperRenderer {
         return INSTANCES.get(areaType);
     }
 
+    /**
+     * 应用程序冷启动阶段全局预热预加载所有已配置区域背景壁纸。
+     * 在后台 IO 线程池并发解码并提前生成 GPU 显存纹理，确保窗口首帧呈现即具有完备壁纸视效，杜绝首次绘制竞争与卡顿。
+     */
+    public static void preloadAllConfiguredWallpapers() {
+        for (AreaWallpaperRenderer renderer : INSTANCES.values()) {
+            renderer.reloadWallpaperConfig();
+        }
+    }
+
     private final AreaType areaType;
     private volatile String wallpaperPath = "";
     private volatile float wallpaperOpacity = 0.25f;
@@ -80,10 +90,14 @@ public class AreaWallpaperRenderer {
     private volatile float cachedOpacity = -1f;
     private volatile String cachedStyle = "";
     private volatile int cachedBaseBgRgb = 0;
+    private volatile int lastLogicW = -1;
+    private volatile int lastLogicH = -1;
 
     private void invalidateRenderCache() {
         cachedRenderedWallpaper = null;
         cachedSourceImage = null;
+        lastLogicW = -1;
+        lastLogicH = -1;
     }
 
     private AreaWallpaperRenderer(AreaType areaType) {
@@ -168,6 +182,17 @@ public class AreaWallpaperRenderer {
         AppExecutors.io().execute(() -> {
             try {
                 BufferedImage rawImg = ImageIO.read(file);
+                if (rawImg == null) {
+                    log.warn("[{}] 背景壁纸文件无法被 ImageIO 解析解码 (返回 null，格式不受支持或文件损坏): {}", areaType, targetPath);
+                    synchronized (AreaWallpaperRenderer.this) {
+                        if (targetPath.equals(wallpaperPath)) {
+                            wallpaperImage = null;
+                            invalidateRenderCache();
+                        }
+                    }
+                    notifyChange();
+                    return;
+                }
                 // 预缩放后转换为屏幕设备兼容的托管图像，使其常驻 GPU 显存纹理（Metal / Direct3D / XRender）
                 BufferedImage optimizedImg = GpuRenderPipeline.toCompatibleAcceleratedImage(
                         prepareOptimizedSourceImage(rawImg, areaType));
@@ -289,41 +314,63 @@ public class AreaWallpaperRenderer {
         int pixelW = Math.max(1, (int) Math.round(w * sx));
         int pixelH = Math.max(1, (int) Math.round(h * sy));
 
+        boolean sizeChanged = (lastLogicW != w || lastLogicH != h);
+        lastLogicW = w;
+        lastLogicH = h;
+
         if (pixelW <= 4096 && pixelH <= 4096) {
             BufferedImage rendered = cachedRenderedWallpaper;
-            if (rendered == null
-                    || cachedSourceImage != img
-                    || cachedPixelW != pixelW
-                    || cachedPixelH != pixelH
-                    || cachedLogicW != w
-                    || cachedLogicH != h
-                    || cachedArc != arc
-                    || cachedDark != isDark
-                    || Float.compare(cachedOpacity, opacity) != 0
-                    || !Objects.equals(cachedStyle, style)
-                    || cachedBaseBgRgb != baseBg.getRGB()) {
-                rendered = GpuRenderPipeline.createCompatibleTranslucentImage(pixelW, pixelH);
-                Graphics2D gOff = rendered.createGraphics();
-                try {
-                    if (sx != 1.0 || sy != 1.0) {
-                        gOff.scale(sx, sy);
-                    }
-                    renderWallpaperDirect(gOff, w, h, arc, baseBg, img, style, opacity);
-                } finally {
-                    gOff.dispose();
-                }
-                cachedSourceImage = img;
-                cachedPixelW = pixelW;
-                cachedPixelH = pixelH;
-                cachedLogicW = w;
-                cachedLogicH = h;
-                cachedArc = arc;
-                cachedDark = isDark;
-                cachedOpacity = opacity;
-                cachedStyle = style;
-                cachedBaseBgRgb = baseBg.getRGB();
-                cachedRenderedWallpaper = rendered;
+            boolean paramsMatch = (rendered != null
+                    && cachedSourceImage == img
+                    && cachedPixelW == pixelW
+                    && cachedPixelH == pixelH
+                    && cachedLogicW == w
+                    && cachedLogicH == h
+                    && cachedArc == arc
+                    && cachedDark == isDark
+                    && Float.compare(cachedOpacity, opacity) == 0
+                    && Objects.equals(cachedStyle, style)
+                    && cachedBaseBgRgb == baseBg.getRGB());
+
+            if (paramsMatch) {
+                g.drawImage(rendered, 0, 0, w, h, null);
+                return;
             }
+
+            // 动态拖拽或双击窗口缩放过渡期：尺寸持续快速变动，直接利用 Metal/GPU 硬件纹理快速上屏，彻底消除每帧 20MB 缓冲分配与 GC 掉帧
+            if (sizeChanged) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    renderWallpaperDirect(g2, w, h, arc, baseBg, img, style, opacity);
+                } finally {
+                    g2.dispose();
+                }
+                return;
+            }
+
+            // 窗口尺寸稳定后：生成当前静态尺寸的托管显存离屏缓冲，供后续高频局部刷新极速复用
+            rendered = GpuRenderPipeline.createCompatibleTranslucentImage(pixelW, pixelH);
+            Graphics2D gOff = rendered.createGraphics();
+            try {
+                if (sx != 1.0 || sy != 1.0) {
+                    gOff.scale(sx, sy);
+                }
+                renderWallpaperDirect(gOff, w, h, arc, baseBg, img, style, opacity);
+            } finally {
+                gOff.dispose();
+            }
+            cachedSourceImage = img;
+            cachedPixelW = pixelW;
+            cachedPixelH = pixelH;
+            cachedLogicW = w;
+            cachedLogicH = h;
+            cachedArc = arc;
+            cachedDark = isDark;
+            cachedOpacity = opacity;
+            cachedStyle = style;
+            cachedBaseBgRgb = baseBg.getRGB();
+            cachedRenderedWallpaper = rendered;
+
             g.drawImage(rendered, 0, 0, w, h, null);
             return;
         }

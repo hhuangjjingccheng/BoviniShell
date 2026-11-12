@@ -25,6 +25,7 @@ import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.PinyinUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -159,6 +160,26 @@ public class TopBarPanel extends JPanel {
             public Dimension getMinimumSize() {
                 Dimension d = super.getMinimumSize();
                 return new Dimension(d.width, TOOLBAR_BTN_SIZE);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    // 深度清空背景区域脏像素，防止全屏或重绘时的抗锯齿字符/图标边缘残影叠加
+                    g2.setComposite(AlphaComposite.Clear);
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+
+                    Color tint = ThemeUtils.getTranslucentMainBackgroundColor();
+                    if (tint.getAlpha() > 0) {
+                        g2.setComposite(AlphaComposite.SrcOver);
+                        g2.setColor(tint);
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
             }
         };
         projectDropdownBtn.setLayout(new BoxLayout(projectDropdownBtn, BoxLayout.X_AXIS));
@@ -403,23 +424,39 @@ public class TopBarPanel extends JPanel {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(event.getFolderName()));
         });
 
-        // 双击顶部空白区域触发 macOS 原生窗口缩放（最大化/恢复）
+        // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（performZoom:）
         MouseAdapter doubleClickListener = new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
                     if (mainWindow != null) {
-                        int state = mainWindow.getExtendedState();
-                        if ((state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH) {
-                            mainWindow.setExtendedState(Frame.NORMAL);
-                        } else {
-                            mainWindow.setExtendedState(Frame.MAXIMIZED_BOTH);
-                        }
+                        MacWindowUtils.toggleNativeZoom(mainWindow);
                     }
                 }
             }
         };
         addMouseListener(doubleClickListener);
+        centerBox.addMouseListener(doubleClickListener);
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            // 彻底清除顶栏区域历史脏像素，杜绝全屏切换、窗口重塑与悬停重绘时的文本/图标残影
+            g2.setComposite(AlphaComposite.Clear);
+            g2.fillRect(0, 0, getWidth(), getHeight());
+
+            Color tint = ThemeUtils.getTranslucentMainBackgroundColor();
+            if (tint.getAlpha() > 0) {
+                g2.setComposite(AlphaComposite.SrcOver);
+                g2.setColor(tint);
+                g2.fillRect(0, 0, getWidth(), getHeight());
+            }
+        } finally {
+            g2.dispose();
+        }
+        super.paintComponent(g);
     }
 
     public void updateMacPadding(boolean isFullScreen) {

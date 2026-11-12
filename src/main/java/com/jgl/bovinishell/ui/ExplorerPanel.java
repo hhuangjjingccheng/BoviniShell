@@ -16,6 +16,7 @@ import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -107,7 +108,17 @@ public class ExplorerPanel extends RoundedCardPanel {
         initData();
         if (!Beans.isDesignTime()) {
             initEvents();
-            AreaWallpaperRenderer.forArea(AreaType.EXPLORER).addChangeListener(this::repaint);
+            DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.EXPLORER);
+            AreaWallpaperRenderer.forArea(AreaType.EXPLORER).addChangeListener(() -> {
+                DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.EXPLORER);
+                if (sessionTree != null) {
+                    sessionTree.repaint();
+                }
+                if (scrollPane != null) {
+                    scrollPane.repaint();
+                }
+                repaint();
+            });
         }
     }
 
@@ -561,16 +572,28 @@ public class ExplorerPanel extends RoundedCardPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.EXPLORER);
-        if (renderer.hasWallpaper()) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
-            } finally {
-                g2.dispose();
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            boolean isDark = ThemeUtils.isDark();
+            int w = getWidth();
+            int h = getHeight();
+            int arc = getArc();
+
+            // 1. 始终先绘制标准的圆角浮动卡片基底与微立体阴影，确保冷启动阶段或壁纸解码期间具有坚实的暗色遮光基础，杜绝透明度穿透到底层 NSVisualEffectView
+            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+
+            // 2. 若壁纸已就绪，覆盖绘制区域壁纸与暗色模式物理高光
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.EXPLORER);
+            if (renderer.hasWallpaper()) {
+                renderer.paintWallpaper(g2, w, h, arc, isDark);
+                if (isDark) {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(255, 255, 255, 12));
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                }
             }
-        } else {
-            super.paintComponent(g);
+        } finally {
+            g2.dispose();
         }
     }
 }

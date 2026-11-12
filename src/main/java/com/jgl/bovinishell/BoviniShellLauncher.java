@@ -19,6 +19,7 @@ import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.model.SyncResult;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
@@ -68,6 +69,10 @@ public class BoviniShellLauncher {
 
         // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
+
+        // 核心架构优化：在启动主流程最早阶段并发预热与预加载所有已配置的区域壁纸（IO 线程池多核并行解码并加速为 GPU 纹理），
+        // 杜绝首次冷启动窗口渲染竞争、白底闪烁或卡顿延迟
+        AreaWallpaperRenderer.preloadAllConfiguredWallpapers();
 
         // 立即从持久化配置中读取并初始化全局语言环境，确保在任何 UI、字体与组件加载之前生效
         AppConfig startupConfig = AppConfigManager.loadConfig();

@@ -253,8 +253,8 @@ public class GitLogPanel extends RoundedCardPanel {
         branchSearchField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         branchesPane.add(branchSearchField, BorderLayout.NORTH);
 
-        branchRootNode = new DefaultMutableTreeNode("Root");
-        branchTreeModel = new DefaultTreeModel(branchRootNode);
+        branchRootNode = new DefaultMutableTreeNode("Root", true);
+        branchTreeModel = new DefaultTreeModel(branchRootNode, true);
         branchTree = new JTree(branchTreeModel);
         branchTree.setRootVisible(false);
         branchTree.setShowsRootHandles(true);
@@ -380,28 +380,7 @@ public class GitLogPanel extends RoundedCardPanel {
                 "intercellSpacing: 0,0;");
         commitTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         commitTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-
-        JTableHeader tableHeader = commitTable.getTableHeader();
-        tableHeader.setReorderingAllowed(false);
-        tableHeader.setOpaque(false);
-        tableHeader.setBackground(new Color(0, 0, 0, 0));
-        tableHeader.putClientProperty(FlatClientProperties.STYLE,
-                "separatorColor: #00000000; bottomSeparatorColor: #00000000;");
-        DefaultTableCellRenderer headerRenderer = new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value,
-                                                           boolean isSelected, boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(false);
-                setBackground(new Color(0, 0, 0, 0));
-                setForeground(UIManager.getColor("Label.disabledForeground"));
-                setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
-                setHorizontalAlignment(SwingConstants.LEFT);
-                setBorder(new EmptyBorder(4, 8, 4, 8));
-                return this;
-            }
-        };
-        tableHeader.setDefaultRenderer(headerRenderer);
+        commitTable.setTableHeader(null);
 
         commitTable.getColumnModel().getColumn(0).setCellRenderer(new GitGraphSubjectCellRenderer());
         commitTable.getColumnModel().getColumn(0).setPreferredWidth(420);
@@ -437,30 +416,9 @@ public class GitLogPanel extends RoundedCardPanel {
         commitTable.getColumnModel().getColumn(2).setMaxWidth(160);
 
         JScrollPane commitScroll = new JScrollPane(commitTable);
-        JViewport headerViewport = new JViewport() {
-            @Override
-            protected void paintChildren(Graphics g) {
-                super.paintChildren(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
-                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
-                } finally {
-                    g2.dispose();
-                }
-            }
-        };
-        headerViewport.setOpaque(false);
-        headerViewport.setBackground(new Color(0, 0, 0, 0));
-        commitScroll.setColumnHeader(headerViewport);
-        commitScroll.setColumnHeaderView(tableHeader);
         commitScroll.setBorder(BorderFactory.createEmptyBorder());
         commitScroll.setOpaque(false);
         commitScroll.getViewport().setOpaque(false);
-        if (commitScroll.getColumnHeader() != null) {
-            commitScroll.getColumnHeader().setOpaque(false);
-            commitScroll.getColumnHeader().setBackground(new Color(0, 0, 0, 0));
-        }
         ScrollBarUtils.applyIdeaScrollBar(commitScroll);
         commitsPane.add(commitScroll, BorderLayout.CENTER);
 
@@ -941,19 +899,19 @@ public class GitLogPanel extends RoundedCardPanel {
         branchRootNode.removeAllChildren();
         String kw = filterText != null ? filterText.trim().toLowerCase() : "";
 
-        DefaultMutableTreeNode headNode = new DefaultMutableTreeNode("HEAD (Current Branch)");
+        DefaultMutableTreeNode headNode = new DefaultMutableTreeNode("HEAD (Current Branch)", false);
         branchRootNode.add(headNode);
 
-        DefaultMutableTreeNode localGroup = new DefaultMutableTreeNode("Local");
+        DefaultMutableTreeNode localGroup = new DefaultMutableTreeNode("Local", true);
         for (String b : info.localBranches()) {
             if (kw.isEmpty() || b.toLowerCase().contains(kw)) {
                 String label = b.equals(info.currentBranch()) ? ("★ " + b) : b;
-                localGroup.add(new DefaultMutableTreeNode(label));
+                localGroup.add(new DefaultMutableTreeNode(label, false));
             }
         }
         branchRootNode.add(localGroup);
 
-        DefaultMutableTreeNode remoteGroup = new DefaultMutableTreeNode("Remote");
+        DefaultMutableTreeNode remoteGroup = new DefaultMutableTreeNode("Remote", true);
         Map<String, DefaultMutableTreeNode> remoteNodes = new LinkedHashMap<>();
         for (String rb : info.remoteBranches()) {
             if (!kw.isEmpty() && !rb.toLowerCase().contains(kw)) {
@@ -969,9 +927,9 @@ public class GitLogPanel extends RoundedCardPanel {
             if ("HEAD".equals(branchName)) {
                 continue;
             }
-            DefaultMutableTreeNode rNode = remoteNodes.computeIfAbsent(remoteName, DefaultMutableTreeNode::new);
+            DefaultMutableTreeNode rNode = remoteNodes.computeIfAbsent(remoteName, k -> new DefaultMutableTreeNode(k, true));
             String label = branchName.equals(info.currentBranch()) ? ("★ " + branchName) : branchName;
-            rNode.add(new DefaultMutableTreeNode(label));
+            rNode.add(new DefaultMutableTreeNode(label, false));
         }
         for (DefaultMutableTreeNode rNode : remoteNodes.values()) {
             remoteGroup.add(rNode);
@@ -980,22 +938,31 @@ public class GitLogPanel extends RoundedCardPanel {
         if (remoteNodes.isEmpty()) {
             CloudSyncConfig cfg = loadSyncConfig();
             if (!cfg.getEffectiveGitRemoteUrl().isBlank()) {
-                remoteGroup.add(new DefaultMutableTreeNode("origin"));
+                remoteGroup.add(new DefaultMutableTreeNode("origin", true));
             }
         }
         branchRootNode.add(remoteGroup);
 
-        DefaultMutableTreeNode tagGroup = new DefaultMutableTreeNode("Tags");
+        DefaultMutableTreeNode tagGroup = new DefaultMutableTreeNode("Tags", true);
         for (String t : info.tags()) {
             if (kw.isEmpty() || t.toLowerCase().contains(kw)) {
-                tagGroup.add(new DefaultMutableTreeNode(t));
+                tagGroup.add(new DefaultMutableTreeNode(t, false));
             }
         }
         branchRootNode.add(tagGroup);
 
         branchTreeModel.reload();
+        // 展开 Local、Remote 及其远端子组；Tags 若有标签条目则展开，空时保持同级折叠 (> Tags)
         for (int i = 0; i < branchTree.getRowCount(); i++) {
-            branchTree.expandRow(i);
+            TreePath p = branchTree.getPathForRow(i);
+            if (p != null) {
+                Object comp = p.getLastPathComponent();
+                if (comp == localGroup || comp == remoteGroup || remoteNodes.containsValue(comp)) {
+                    branchTree.expandPath(p);
+                } else if (comp == tagGroup && !info.tags().isEmpty()) {
+                    branchTree.expandPath(p);
+                }
+            }
         }
     }
 
@@ -1965,16 +1932,24 @@ public class GitLogPanel extends RoundedCardPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
-        if (renderer.hasWallpaper()) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                renderer.paintWallpaper(g2, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
-            } finally {
-                g2.dispose();
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            boolean isDark = ThemeUtils.isDark();
+            int w = getWidth();
+            int h = getHeight();
+            int arc = getArc();
+            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
+            if (renderer.hasWallpaper()) {
+                renderer.paintWallpaper(g2, w, h, arc, isDark);
+                if (isDark) {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(255, 255, 255, 12));
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                }
             }
-        } else {
-            super.paintComponent(g);
+        } finally {
+            g2.dispose();
         }
     }
 

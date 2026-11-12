@@ -76,6 +76,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -517,18 +518,15 @@ public class CloudSyncProvidersAndServiceTest {
             assertFalse(editorScroll.isOpaque(), "Commit Message 滚动容器必须透明");
             assertFalse(editorScroll.getViewport().isOpaque(), "Commit Message 视口必须透明");
 
-            // 3. 底部 Git Log 面板：右栏上下分割线贴边 + 表头透明
+            // 3. 底部 Git Log 面板：表头与虚线删除、内容上移；右栏上下分割线贴边
             GitLogPanel logPanel = new GitLogPanel(null);
             logPanel.setSize(1000, 300);
             layoutHierarchy(logPanel);
-            javax.swing.table.JTableHeader header = logPanel.getCommitTable().getTableHeader();
-            assertFalse(header.isOpaque(), "Git Log 表头必须透明，不得出现黑色表头条");
+            assertNull(logPanel.getCommitTable().getTableHeader(), "Git Log 提交列表表头与虚线已删除，内容上移");
             javax.swing.JScrollPane commitScroll = (javax.swing.JScrollPane) SwingUtilities.getAncestorOfClass(
                     javax.swing.JScrollPane.class, logPanel.getCommitTable());
-            // JTable 仅在 addNotify 时才把表头挂到 columnHeader 视口，此处模拟挂载以校验透明重写逻辑
-            commitScroll.setColumnHeaderView(header);
-            assertNotNull(commitScroll.getColumnHeader());
-            assertFalse(commitScroll.getColumnHeader().isOpaque(), "Git Log 表头视口必须透明");
+            assertNotNull(commitScroll);
+            assertNull(commitScroll.getColumnHeader(), "Git Log 提交列表滚动容器不得挂载列头视口，内容直接置顶");
 
             List<javax.swing.JSplitPane> splits = new java.util.ArrayList<>();
             collectAll(logPanel, javax.swing.JSplitPane.class, splits);
