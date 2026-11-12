@@ -83,6 +83,10 @@ public class GitDiffDialog extends JDialog {
     private boolean syncingScroll = false;
 
     public GitDiffDialog(Window owner, List<DiffFileItem> items, int initialIndex) {
+        this(owner, items, initialIndex, -1);
+    }
+
+    public GitDiffDialog(Window owner, List<DiffFileItem> items, int initialIndex, int targetRightLine) {
         super(owner, "Diff", ModalityType.MODELESS);
         this.items = (items != null && !items.isEmpty())
                 ? new ArrayList<>(items)
@@ -91,7 +95,7 @@ public class GitDiffDialog extends JDialog {
 
         initComponents();
         initEvents();
-        loadFileItem(this.currentFileIndex);
+        loadFileItem(this.currentFileIndex, targetRightLine);
 
         setSize(980, 640);
         setMinimumSize(new Dimension(720, 440));
@@ -99,7 +103,11 @@ public class GitDiffDialog extends JDialog {
     }
 
     public static void showDiff(Window owner, List<DiffFileItem> items, int initialIndex) {
-        GitDiffDialog dialog = new GitDiffDialog(owner, items, initialIndex);
+        showDiff(owner, items, initialIndex, -1);
+    }
+
+    public static void showDiff(Window owner, List<DiffFileItem> items, int initialIndex, int targetRightLine) {
+        GitDiffDialog dialog = new GitDiffDialog(owner, items, initialIndex, targetRightLine);
         dialog.setVisible(true);
     }
 
@@ -253,6 +261,10 @@ public class GitDiffDialog extends JDialog {
     }
 
     private void loadFileItem(int index) {
+        loadFileItem(index, -1);
+    }
+
+    private void loadFileItem(int index, int targetRightLine) {
         this.currentFileIndex = index;
         DiffFileItem item = items.get(index);
         setTitle("Diff: " + item.filePath());
@@ -296,7 +308,22 @@ public class GitDiffDialog extends JDialog {
         connectorGutter.repaint();
 
         currentChunkIndex = chunkStartRows.isEmpty() ? -1 : 0;
-        if (currentChunkIndex >= 0) {
+        if (targetRightLine > 0) {
+            int matchedRow = -1;
+            for (int i = 0; i < currentRows.size(); i++) {
+                AlignedDiffRow r = currentRows.get(i);
+                if (r.rightLineNum() != null && r.rightLineNum() >= targetRightLine) {
+                    matchedRow = i;
+                    break;
+                }
+            }
+            if (matchedRow >= 0) {
+                final int rowToScroll = matchedRow;
+                SwingUtilities.invokeLater(() -> scrollToRow(rowToScroll));
+            } else if (currentChunkIndex >= 0) {
+                SwingUtilities.invokeLater(() -> scrollToRow(chunkStartRows.get(0)));
+            }
+        } else if (currentChunkIndex >= 0) {
             SwingUtilities.invokeLater(() -> scrollToRow(chunkStartRows.get(0)));
         }
     }

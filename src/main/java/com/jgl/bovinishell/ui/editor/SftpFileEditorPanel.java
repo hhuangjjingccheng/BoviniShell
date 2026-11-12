@@ -1,17 +1,24 @@
 package com.jgl.bovinishell.ui.editor;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
+import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -83,6 +90,13 @@ public class SftpFileEditorPanel extends JPanel {
     private boolean isLoading = false;
     private Consumer<Boolean> onDirtyStateChanged;
     private Runnable onRequestClose;
+
+    private String baseContent = "";
+    private boolean isGitTracked = false;
+    private java.io.File gitRepoDir = null;
+    private String gitRelativePath = null;
+    private javax.swing.Timer diffDebounceTimer;
+    private GutterDiffPopup currentDiffPopup;
 
     public SftpFileEditorPanel(SshService sshService, SessionConfig sessionConfig, String remotePath, String fileName, long fileSize) {
         this.sshService = sshService;
@@ -230,7 +244,12 @@ public class SftpFileEditorPanel extends JPanel {
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
 
+        diffDebounceTimer = new javax.swing.Timer(150, e -> doRecomputeDiff());
+        diffDebounceTimer.setRepeats(false);
+
         gutter = new LineNumberGutter(textArea);
+        gutter.setOnChunkClicked(this::showGutterDiffPopup);
+        gutter.setOnChunkDoubleClicked(this::openFullDiffDialog);
         scrollPane.setRowHeaderView(gutter);
         if (scrollPane.getRowHeader() != null) {
             scrollPane.getRowHeader().setOpaque(false);
@@ -467,6 +486,7 @@ public class SftpFileEditorPanel extends JPanel {
                 reloadBtn.setEnabled(true);
                 statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
                 updateCaretPosition();
+                findAndInitGitTracking(content);
             } catch (Exception ex) {
                 statusLabel.setText("加载文件失败: " + ex.getMessage());
             } finally {
@@ -494,6 +514,7 @@ public class SftpFileEditorPanel extends JPanel {
                 reloadBtn.setEnabled(true);
                 statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
                 updateCaretPosition();
+                findAndInitGitTracking(content);
             });
         }).exceptionally(ex -> {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
@@ -538,6 +559,10 @@ public class SftpFileEditorPanel extends JPanel {
                 saveBtn.setEnabled(true);
                 String timeStr = LocalTime.now().format(TIME_FMT);
                 statusLabel.setText("保存成功 (" + timeStr + ")");
+                if (!isGitTracked) {
+                    this.baseContent = content;
+                }
+                triggerRecomputeDiff();
                 ToastUtils.showToast(this, "文件已保存至服务器: " + fileName);
             });
         }).exceptionally(ex -> {
@@ -615,6 +640,10 @@ public class SftpFileEditorPanel extends JPanel {
                 if (onSavedCallback != null) {
                     onSavedCallback.run();
                 }
+                if (!isGitTracked) {
+                    this.baseContent = content;
+                }
+                triggerRecomputeDiff();
                 ToastUtils.showToast(this, "文件已保存: " + fileName);
                 return true;
             } catch (Exception ex) {
@@ -634,6 +663,10 @@ public class SftpFileEditorPanel extends JPanel {
             setDirty(false);
             String timeStr = LocalTime.now().format(TIME_FMT);
             statusLabel.setText("保存成功 (" + timeStr + ")");
+            if (!isGitTracked) {
+                this.baseContent = content;
+            }
+            triggerRecomputeDiff();
             ToastUtils.showToast(this, "文件已保存至服务器: " + fileName);
             return true;
         } catch (Exception ex) {
@@ -704,6 +737,7 @@ public class SftpFileEditorPanel extends JPanel {
         if (!dirty) {
             setDirty(true);
         }
+        triggerRecomputeDiff();
     }
 
     public boolean isDirty() {
@@ -788,5 +822,247 @@ public class SftpFileEditorPanel extends JPanel {
         if (textArea != null) {
             SwingUtilities.invokeLater(() -> textArea.requestFocusInWindow());
         }
+    }
+
+    // ================= VCS & Diff Tracking =================
+
+    public static java.io.File findGitRepo(java.io.File file) {
+        if (file == null) return null;
+        java.io.File cur = file.isDirectory() ? file : file.getParentFile();
+        while (cur != null) {
+            java.io.File gitDir = new java.io.File(cur, ".git");
+            if (gitDir.exists()) {
+                return cur;
+            }
+            cur = cur.getParentFile();
+        }
+        return null;
+    }
+
+    private GitEnvironmentService getGitServiceSafely() {
+        try {
+            GitEnvironmentService s = AppContext.getService(GitEnvironmentService.class);
+            return s != null ? s : new GitEnvironmentService();
+        } catch (Exception ignored) {
+            return new GitEnvironmentService();
+        }
+    }
+
+    private void findAndInitGitTracking(String loadedContent) {
+        if (localFile != null) {
+            java.io.File repo = findGitRepo(localFile);
+            if (repo != null) {
+                try {
+                    GitEnvironmentService gitService = getGitServiceSafely();
+                    AppConfig appCfg = AppConfigManager.loadConfig();
+                    CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
+                    String gitPath = gitService.detectGitExecutable(syncCfg != null ? syncCfg.getGitExecutablePath() : null);
+                    if (gitPath != null && !gitPath.isBlank()) {
+                        String relPath = repo.toPath().relativize(localFile.toPath()).toString().replace('\\', '/');
+                        String headContent = gitService.getFileContentAtRevision(gitPath, repo, "HEAD", relPath);
+                        this.isGitTracked = true;
+                        this.gitRepoDir = repo;
+                        this.gitRelativePath = relPath;
+                        this.baseContent = (headContent != null) ? headContent : "";
+                        triggerRecomputeDiff();
+                        return;
+                    }
+                } catch (Exception ex) {
+                    log.debug("Git tracking init failed for {}: {}", localFile, ex.getMessage());
+                }
+            }
+        }
+        this.isGitTracked = false;
+        this.gitRepoDir = null;
+        this.gitRelativePath = null;
+        this.baseContent = (loadedContent != null) ? loadedContent : "";
+        triggerRecomputeDiff();
+    }
+
+    public void triggerRecomputeDiff() {
+        if (diffDebounceTimer != null) {
+            diffDebounceTimer.restart();
+        } else {
+            doRecomputeDiff();
+        }
+    }
+
+    private void doRecomputeDiff() {
+        String current = (textArea != null) ? textArea.getText() : "";
+        String base = (this.baseContent != null) ? this.baseContent : "";
+        AppExecutors.io().execute(() -> {
+            java.util.List<GutterChangeChunk> chunks = GutterDiffComputer.computeChunks(base, current);
+            SwingUtilities.invokeLater(() -> {
+                if (gutter != null) {
+                    gutter.setChangeChunks(chunks);
+                }
+            });
+        });
+    }
+
+    private void showGutterDiffPopup(GutterChangeChunk chunk, Point point) {
+        if (chunk == null) return;
+        if (currentDiffPopup != null && currentDiffPopup.isVisible()) {
+            currentDiffPopup.setVisible(false);
+        }
+        currentDiffPopup = new GutterDiffPopup(chunk, new GutterDiffPopup.PopupCallback() {
+            @Override
+            public void onShowDiff(GutterChangeChunk c) {
+                openFullDiffDialog(c);
+            }
+
+            @Override
+            public void onRollback(GutterChangeChunk c) {
+                rollbackChunk(c);
+            }
+
+            @Override
+            public void onNavigatePrev(GutterChangeChunk c) {
+                navigateToChunk(c, -1);
+            }
+
+            @Override
+            public void onNavigateNext(GutterChangeChunk c) {
+                navigateToChunk(c, 1);
+            }
+        });
+
+        int popupY = Math.max(0, point != null ? point.y : 0);
+        currentDiffPopup.show(gutter, gutter.getWidth() + 2, popupY);
+    }
+
+    private void navigateToChunk(GutterChangeChunk current, int delta) {
+        java.util.List<GutterChangeChunk> list = gutter.getChangeChunks();
+        if (list.isEmpty()) return;
+        int curIdx = list.indexOf(current);
+        if (curIdx < 0) curIdx = 0;
+        int nextIdx = (curIdx + delta + list.size()) % list.size();
+        GutterChangeChunk target = list.get(nextIdx);
+
+        scrollToLine(target.startLine());
+
+        SwingUtilities.invokeLater(() -> {
+            Rectangle bounds = gutter.getChunkBounds(target);
+            int y = bounds != null ? bounds.y : 0;
+            showGutterDiffPopup(target, new Point(0, y));
+        });
+    }
+
+    public void scrollToLine(int line) {
+        try {
+            javax.swing.text.Element root = textArea.getDocument().getDefaultRootElement();
+            int total = root.getElementCount();
+            int lineIdx = Math.max(0, Math.min(total - 1, line - 1));
+            int offset = root.getElement(lineIdx).getStartOffset();
+            textArea.setCaretPosition(offset);
+            Rectangle r = textArea.modelToView2D(offset).getBounds();
+            textArea.scrollRectToVisible(r);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void openFullDiffDialog(GutterChangeChunk targetChunk) {
+        java.util.List<GitDiffDialog.DiffFileItem> items = new java.util.ArrayList<>();
+        int initIdx = 0;
+        Window owner = SwingUtilities.getWindowAncestor(this);
+
+        if (isGitTracked && gitRepoDir != null) {
+            try {
+                AppConfig appCfg = AppConfigManager.loadConfig();
+                CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
+                GitEnvironmentService gitService = getGitServiceSafely();
+                String gitPath = gitService.detectGitExecutable(syncCfg != null ? syncCfg.getGitExecutablePath() : null);
+
+                java.util.List<GitEnvironmentService.GitFileChange> changes = gitService.getWorkingTreeChanges(gitPath, gitRepoDir);
+                for (int i = 0; i < changes.size(); i++) {
+                    GitEnvironmentService.GitFileChange ch = changes.get(i);
+                    if (ch.relativePath().equals(gitRelativePath)) {
+                        initIdx = i;
+                    }
+                    String left = (ch.status() == GitEnvironmentService.GitChangeStatus.ADDED || ch.status() == GitEnvironmentService.GitChangeStatus.UNTRACKED)
+                            ? ""
+                            : gitService.getFileContentAtRevision(gitPath, gitRepoDir, "HEAD", ch.relativePath());
+                    String right = ch.relativePath().equals(gitRelativePath)
+                            ? textArea.getText()
+                            : gitService.getWorkingTreeFileContent(gitRepoDir, ch.relativePath());
+                    items.add(new GitDiffDialog.DiffFileItem(
+                            ch.relativePath(),
+                            "HEAD (" + ch.relativePath() + ")",
+                            left,
+                            "Working Tree (" + ch.relativePath() + ")",
+                            right
+                    ));
+                }
+            } catch (Exception ex) {
+                log.error("Failed to query working tree changes for diff dialog: {}", ex.getMessage(), ex);
+            }
+        }
+
+        if (items.isEmpty()) {
+            String baseTitle = isGitTracked ? "HEAD (" + fileName + ")" : "Original (" + fileName + ")";
+            String curTitle = isGitTracked ? "Working Tree (" + fileName + ")" : "Edited (" + fileName + ")";
+            items.add(new GitDiffDialog.DiffFileItem(
+                    fileName,
+                    baseTitle,
+                    baseContent,
+                    curTitle,
+                    textArea.getText()
+            ));
+            initIdx = 0;
+        }
+
+        int targetLine = (targetChunk != null) ? targetChunk.startLine() : 1;
+        GitDiffDialog.showDiff(owner, items, initIdx, targetLine);
+    }
+
+    public void rollbackChunk(GutterChangeChunk chunk) {
+        if (chunk == null) return;
+        try {
+            javax.swing.text.Element root = textArea.getDocument().getDefaultRootElement();
+            int totalLines = root.getElementCount();
+            if (chunk.type() == GutterChangeType.INSERT) {
+                int startIdx = Math.max(1, chunk.startLine()) - 1;
+                int endIdx = Math.min(totalLines, chunk.endLine()) - 1;
+                int startOffset = root.getElement(startIdx).getStartOffset();
+                int endOffset = (endIdx + 1 < totalLines)
+                        ? root.getElement(endIdx + 1).getStartOffset()
+                        : root.getElement(endIdx).getEndOffset();
+                textArea.getDocument().remove(startOffset, endOffset - startOffset);
+            } else if (chunk.type() == GutterChangeType.MODIFY) {
+                int startIdx = Math.max(1, chunk.startLine()) - 1;
+                int endIdx = Math.min(totalLines, chunk.endLine()) - 1;
+                int startOffset = root.getElement(startIdx).getStartOffset();
+                int endOffset = (endIdx + 1 < totalLines)
+                        ? root.getElement(endIdx + 1).getStartOffset()
+                        : root.getElement(endIdx).getEndOffset();
+                String replacement = String.join("\n", chunk.baseLines());
+                if (endIdx + 1 < totalLines) {
+                    replacement += "\n";
+                }
+                textArea.replaceRange(replacement, startOffset, endOffset);
+            } else if (chunk.type() == GutterChangeType.DELETE) {
+                int lineIdx = Math.min(totalLines - 1, Math.max(0, chunk.startLine() - 1));
+                int offset = root.getElement(lineIdx).getStartOffset();
+                String insertion = String.join("\n", chunk.baseLines()) + "\n";
+                textArea.getDocument().insertString(offset, insertion, null);
+            }
+            triggerRecomputeDiff();
+            ToastUtils.showToast(this, "已回滚第 " + chunk.startLine() + " 行修改");
+        } catch (Exception ex) {
+            log.error("Failed to rollback chunk: {}", ex.getMessage(), ex);
+        }
+    }
+
+    public LineNumberGutter getGutter() {
+        return gutter;
+    }
+
+    public String getBaseContent() {
+        return baseContent;
+    }
+
+    public void setBaseContent(String baseContent) {
+        this.baseContent = (baseContent != null) ? baseContent : "";
+        triggerRecomputeDiff();
     }
 }

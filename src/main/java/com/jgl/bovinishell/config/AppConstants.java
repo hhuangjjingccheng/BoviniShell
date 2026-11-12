@@ -185,7 +185,7 @@ public class AppConstants {
     /**
      * MCP 服务默认监听端口
      */
-    public static final int DEFAULT_MCP_PORT = 18080;
+    public static final int DEFAULT_MCP_PORT = 1997;
     /**
      * MCP 命令执行默认超时时间（秒）
      */

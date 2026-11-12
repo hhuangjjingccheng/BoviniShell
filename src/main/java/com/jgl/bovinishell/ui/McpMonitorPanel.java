@@ -74,7 +74,6 @@ import java.util.List;
 public class McpMonitorPanel extends RoundedCardPanel {
     private JLabel titleLabel;
     private JLabel statusBadgeLabel;
-    private JButton copyConfigBtn;
     private JLabel auditTitleLabel;
     private JButton clearBtn;
     private JPanel listPanel;
@@ -101,7 +100,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
 
-        // 1. 顶部主标题栏 ("AI 与 MCP 服务"，严格对齐 NotificationPanel 标题条结构)
+        // 1. 顶部主标题栏 ("MCP 服务"，严格对齐 NotificationPanel 标题条结构)
         JPanel topHeader = new JPanel(new BorderLayout());
         topHeader.setOpaque(false);
         topHeader.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
@@ -112,7 +111,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         topHeader.add(titleLabel, BorderLayout.WEST);
 
-        // 2. 标题区域下方独立状态与配置操作行 (左侧: 运行状态徽标，右侧: "配置" 按钮)
+        // 2. 标题区域下方独立状态行 (运行状态徽标)
         JPanel statusHeader = new JPanel(new BorderLayout());
         statusHeader.setOpaque(false);
         statusHeader.setPreferredSize(new Dimension(-1, 28));
@@ -123,15 +122,6 @@ public class McpMonitorPanel extends RoundedCardPanel {
         statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         statusBadgeLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         statusHeader.add(statusBadgeLabel, BorderLayout.WEST);
-
-        copyConfigBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_BTN_COPY_CONFIG));
-        copyConfigBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        copyConfigBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 4; margin: 1,4,1,4;");
-        copyConfigBtn.setFocusable(false);
-        copyConfigBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        copyConfigBtn.setForeground(ThemeUtils.getInfoColor());
-        copyConfigBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        statusHeader.add(copyConfigBtn, BorderLayout.EAST);
 
         // 3. 下方审计日志操作工具栏 (左侧: "MCP 实时调用审计日志", 右侧: "清空日志")
         JPanel subHeader = new JPanel(new BorderLayout());
@@ -221,7 +211,6 @@ public class McpMonitorPanel extends RoundedCardPanel {
      * 绑定运行时按钮与 EventBus 订阅事件
      */
     private void initEvents() {
-        copyConfigBtn.addActionListener(e -> copyClientConfigToClipboard());
         clearBtn.addActionListener(e -> clearAuditLogs());
         statusBadgeLabel.addMouseListener(new MouseAdapter() {
             @Override
@@ -303,20 +292,6 @@ public class McpMonitorPanel extends RoundedCardPanel {
     }
 
     /**
-     * 复制标准 MCP 客户端接入 JSON 到系统剪贴板
-     */
-    public void copyClientConfigToClipboard() {
-        AppConfig appConfig = AppConfigManager.loadConfig();
-        McpConfig mcpConfig = appConfig != null ? appConfig.getMcp() : new McpConfig();
-        String json = EmbeddedMcpHttpServer.buildClientConfigJson(mcpConfig.getPort(), mcpConfig.getAuthToken());
-        try {
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
-            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_COPY_CONFIG_SUCCESS));
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /**
      * 追加一条新的安全审计日志卡片
      *
      * @param record 审计日志记录
@@ -361,10 +336,6 @@ public class McpMonitorPanel extends RoundedCardPanel {
 
     public JLabel getStatusBadgeLabel() {
         return statusBadgeLabel;
-    }
-
-    public JButton getCopyConfigBtn() {
-        return copyConfigBtn;
     }
 
     public JButton getClearBtn() {

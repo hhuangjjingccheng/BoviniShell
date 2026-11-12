@@ -30,6 +30,8 @@ public enum AppIcons {
     CLOSE_ROUNDED("close-rounded.svg"),
     CLOSE_SMALL("close-rounded.svg"),
     DOWNLOAD("download.svg"),
+    DIFF("diff.svg"),
+    ROLLBACK("rollback.svg"),
     EYE("eye.svg"),
     EYE_CLOSE("eye-close.svg"),
     FILE("file.svg"),

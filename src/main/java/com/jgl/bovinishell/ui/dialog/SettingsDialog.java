@@ -245,7 +245,7 @@ public class SettingsDialog extends JDialog {
     private JButton shfmtDetectBtn;
     private JLabel shfmtStatusLabel;
 
-    // 6.1 AI 与 MCP 服务组件
+    // 6.1 MCP 服务组件
     private JCheckBox mcpEnabledCheckBox;
     private JTextField mcpPortField;
     private JTextField mcpAuthTokenField;
@@ -620,7 +620,7 @@ public class SettingsDialog extends JDialog {
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SCRIPT_OPTIONS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), CARD_SCRIPT_EDITOR, "script send cr clear format shfmt")));
         root.add(editorCategory);
 
-        // 5.1 AI 与 MCP 服务（一级顶级分类）
+        // 5.1 MCP 服务（一级顶级分类）
         DefaultMutableTreeNode mcpCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.MCP_NAV_TITLE), null, CARD_MCP_SERVER, "mcp ai claude cursor windsurf agent server token security"));
         root.add(mcpCategory);
@@ -3223,7 +3223,7 @@ public class SettingsDialog extends JDialog {
     }
 
     /**
-     * 6.1 AI 与 MCP 服务配置面板 (McpServerPanel)
+     * 6.1 MCP 服务配置面板 (McpServerPanel)
      */
     private JPanel createMcpServerPanel() {
         JPanel form = new JPanel(new GridBagLayout());
@@ -4525,7 +4525,7 @@ public class SettingsDialog extends JDialog {
         shfmtPathField.setText(config.getCustomShfmtPath());
         updateShfmtValidationStatus(config.getCustomShfmtPath());
 
-        // 6.1 AI 与 MCP 服务
+        // 6.1 MCP 服务
         McpConfig mcp = config.getMcp();
         if (mcpEnabledCheckBox != null) {
             mcpEnabledCheckBox.setSelected(mcp.isEnabled());

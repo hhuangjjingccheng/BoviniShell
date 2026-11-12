@@ -9,6 +9,8 @@ import com.google.inject.name.Names;
 import com.google.inject.util.Modules;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
@@ -30,6 +32,7 @@ import com.jgl.bovinishell.ui.FarRightBarPanel;
 import com.jgl.bovinishell.ui.McpMonitorPanel;
 import com.jgl.bovinishell.ui.NotificationPanel;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -379,23 +382,17 @@ class McpServerAndSecurityTest {
         layoutRecursively(monitorPanel);
         layoutRecursively(notificationPanel);
 
-        Point mcpBtnCenter = SwingUtilities.convertPoint(
-                monitorPanel.getCopyConfigBtn(),
-                monitorPanel.getCopyConfigBtn().getWidth() / 2,
-                monitorPanel.getCopyConfigBtn().getHeight() / 2,
-                monitorPanel);
         Point mcpBadgeCenter = SwingUtilities.convertPoint(
                 monitorPanel.getStatusBadgeLabel(),
                 monitorPanel.getStatusBadgeLabel().getWidth() / 2,
                 monitorPanel.getStatusBadgeLabel().getHeight() / 2,
                 monitorPanel);
-        assertEquals(mcpBadgeCenter.y, mcpBtnCenter.y, 1.0,
-                "标题下方状态标签与右侧'配置'按钮的垂直中心线必须对齐");
         assertTrue(mcpBadgeCenter.y > 30,
-                "状态标签与'配置'按钮应位于标题区域 (30px) 下方另起一行");
-        assertTrue(monitorPanel.getStatusBadgeLabel().getX() + monitorPanel.getStatusBadgeLabel().getWidth()
-                        < monitorPanel.getCopyConfigBtn().getX(),
-                "窄宽度 (260px) 侧边栏运行态下左侧状态标签与右侧'配置'按钮绝不发生重叠");
+                "状态标签应位于标题区域 (30px) 下方另起一行");
+        assertEquals("MCP 服务", I18nUtils.getString(I18nKeys.MCP_TITLE),
+                "MCP 服务主标题应为'MCP 服务'");
+        assertEquals(1997, AppConstants.DEFAULT_MCP_PORT,
+                "MCP 默认端口应为 1997");
 
         // 导出离屏渲染快照以验证视觉效果
         BufferedImage snap = new BufferedImage(260, 420, BufferedImage.TYPE_INT_ARGB);

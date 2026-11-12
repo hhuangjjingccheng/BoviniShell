@@ -16,17 +16,37 @@ import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Element;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * 现代极简代码编辑器行号边栏组件 (LineNumberGutter)
  * <p>
- * 遵循 IntelliJ IDEA 行号设计规范：等宽右对齐排版、自适应宽度拓展、当前行高亮与微细分割线。
+ * 遵循 IntelliJ IDEA 行号设计规范：
+ * <ul>
+ *   <li>等宽右对齐排版、自适应宽度拓展、当前行高亮与微细分割线；</li>
+ *   <li>左边缘高保真 VCS 差异变更条绘制 (INSERT 鲜绿 / MODIFY 专注蓝 / DELETE 楔形折角)；</li>
+ *   <li>悬停高亮指针与点击交互弹出差异对比。</li>
+ * </ul>
  */
 public class LineNumberGutter extends JComponent implements DocumentListener, CaretListener {
-    private static final int HORIZONTAL_PADDING = 8;
+    public static final int MARKER_WIDTH = 4;
+    private static final int LEFT_PADDING = 10;
+    private static final int RIGHT_PADDING = 8;
+
     private final JTextArea textArea;
     private int lastDigits = 0;
     private int lastHeight = 0;
+
+    private List<GutterChangeChunk> chunks = Collections.emptyList();
+    private BiConsumer<GutterChangeChunk, Point> onChunkClicked;
+    private Consumer<GutterChangeChunk> onChunkDoubleClicked;
 
     public LineNumberGutter(JTextArea textArea) {
         this.textArea = textArea;
@@ -35,12 +55,101 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         setOpaque(false);
 
         Border lineBorder = new MatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor());
-        Border emptyBorder = new EmptyBorder(textArea.getInsets().top, HORIZONTAL_PADDING, textArea.getInsets().bottom, HORIZONTAL_PADDING);
+        Border emptyBorder = new EmptyBorder(textArea.getInsets().top, LEFT_PADDING, textArea.getInsets().bottom, RIGHT_PADDING);
         setBorder(new CompoundBorder(lineBorder, emptyBorder));
 
         textArea.getDocument().addDocumentListener(this);
         textArea.addCaretListener(this);
+        initMouseInteractions();
         updatePreferredSize();
+    }
+
+    private void initMouseInteractions() {
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                GutterChangeChunk chunk = findChunkAtPoint(e.getPoint());
+                if (chunk != null) {
+                    if (e.getClickCount() == 2) {
+                        if (onChunkDoubleClicked != null) {
+                            onChunkDoubleClicked.accept(chunk);
+                        }
+                    } else if (e.getClickCount() == 1) {
+                        if (onChunkClicked != null) {
+                            onChunkClicked.accept(chunk, e.getPoint());
+                        }
+                    }
+                }
+            }
+        });
+
+        addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                GutterChangeChunk chunk = findChunkAtPoint(e.getPoint());
+                if (chunk != null) {
+                    setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    String tip = chunk.type().getDisplayName() + ": 第 " + chunk.startLine()
+                            + (chunk.getLineCount() > 1 ? ("-" + chunk.endLine()) : "")
+                            + " 行 (点击跳转对比 / 回滚)";
+                    setToolTipText(tip);
+                } else {
+                    setCursor(Cursor.getDefaultCursor());
+                    setToolTipText(null);
+                }
+            }
+        });
+    }
+
+    public void setChangeChunks(List<GutterChangeChunk> newChunks) {
+        this.chunks = (newChunks != null) ? new ArrayList<>(newChunks) : Collections.emptyList();
+        repaint();
+    }
+
+    public List<GutterChangeChunk> getChangeChunks() {
+        return Collections.unmodifiableList(chunks);
+    }
+
+    public void setOnChunkClicked(BiConsumer<GutterChangeChunk, Point> onChunkClicked) {
+        this.onChunkClicked = onChunkClicked;
+    }
+
+    public void setOnChunkDoubleClicked(Consumer<GutterChangeChunk> onChunkDoubleClicked) {
+        this.onChunkDoubleClicked = onChunkDoubleClicked;
+    }
+
+    public GutterChangeChunk findChunkAtPoint(Point p) {
+        if (chunks.isEmpty() || p == null) return null;
+        for (GutterChangeChunk chunk : chunks) {
+            Rectangle r = getChunkBounds(chunk);
+            if (r != null && r.contains(p)) {
+                return chunk;
+            }
+        }
+        return null;
+    }
+
+    public Rectangle getChunkBounds(GutterChangeChunk chunk) {
+        if (chunk == null) return null;
+        try {
+            Element root = textArea.getDocument().getDefaultRootElement();
+            int total = root.getElementCount();
+            if (chunk.type() == GutterChangeType.DELETE) {
+                int lineIdx = Math.min(total - 1, Math.max(0, chunk.startLine() - 1));
+                Rectangle r = textArea.modelToView2D(root.getElement(lineIdx).getStartOffset()).getBounds();
+                return new Rectangle(0, r.y + r.height - 4, getWidth(), 8);
+            } else {
+                int startIdx = Math.min(total - 1, Math.max(0, chunk.startLine() - 1));
+                int endIdx = Math.min(total - 1, Math.max(0, chunk.endLine() - 1));
+                Rectangle r1 = textArea.modelToView2D(root.getElement(startIdx).getStartOffset()).getBounds();
+                Rectangle r2 = textArea.modelToView2D(root.getElement(endIdx).getStartOffset()).getBounds();
+                int y1 = r1.y;
+                int y2 = r2.y + r2.height;
+                return new Rectangle(0, y1, getWidth(), Math.max(r1.height, y2 - y1));
+            }
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void updatePreferredSize() {
@@ -52,7 +161,7 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
             lastDigits = digits;
             lastHeight = textArea.getHeight();
             FontMetrics fm = getFontMetrics(getFont());
-            int width = fm.charWidth('0') * digits + HORIZONTAL_PADDING * 2 + 1;
+            int width = fm.charWidth('0') * digits + LEFT_PADDING + RIGHT_PADDING + 1;
             Dimension d = new Dimension(width, Math.max(textArea.getHeight(), 100));
             setPreferredSize(d);
             setSize(d);
@@ -67,16 +176,40 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
                 g2.setColor(ThemeUtils.getCardBackgroundColor());
                 g2.fillRect(0, 0, getWidth(), getHeight());
             }
 
+            Rectangle clip = g2.getClipBounds();
+            if (clip == null) {
+                clip = new Rectangle(0, 0, getWidth(), getHeight());
+            }
+
+            // 1. 绘制左侧边缘差异标记 (VCS Gutter Markers)
+            if (!chunks.isEmpty()) {
+                for (GutterChangeChunk chunk : chunks) {
+                    Rectangle r = getChunkBounds(chunk);
+                    if (r == null || !clip.intersects(r)) continue;
+
+                    g2.setColor(chunk.type().getColor());
+                    if (chunk.type() == GutterChangeType.DELETE) {
+                        int triY = r.y + r.height / 2;
+                        int[] xPoints = {1, 6, 1};
+                        int[] yPoints = {triY - 3, triY, triY + 3};
+                        g2.fillPolygon(xPoints, yPoints, 3);
+                    } else {
+                        g2.fillRoundRect(2, r.y, MARKER_WIDTH, r.height, 2, 2);
+                    }
+                }
+            }
+
+            // 2. 绘制行号文本
             g2.setFont(getFont());
             FontMetrics fm = g2.getFontMetrics();
             int fontAscent = fm.getAscent();
 
-            Rectangle clip = g2.getClipBounds();
             Element root = textArea.getDocument().getDefaultRootElement();
             int totalLines = root.getElementCount();
 
@@ -102,7 +235,7 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
                     int y = lineRect.y + fontAscent;
                     String lineStr = String.valueOf(line + 1);
                     int strWidth = fm.stringWidth(lineStr);
-                    int x = getWidth() - HORIZONTAL_PADDING - strWidth - 1;
+                    int x = getWidth() - RIGHT_PADDING - strWidth - 1;
 
                     if (line == caretLine) {
                         g2.setColor(activeColor);

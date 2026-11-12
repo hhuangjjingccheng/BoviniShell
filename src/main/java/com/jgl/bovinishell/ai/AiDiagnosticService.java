@@ -70,7 +70,7 @@ public class AiDiagnosticService {
                 ```
                 
                 > [!TIP]
-                > 提示：可在“全局设置 -> AI 与 MCP 服务”中配置 OpenAI / DeepSeek API 密钥，点击【深度 AI 分析】获取多维云端大模型综合会诊。
+                > 提示：可在“全局设置 -> MCP 服务”中配置 OpenAI / DeepSeek API 密钥，点击【深度 AI 分析】获取多维云端大模型综合会诊。
                 """.formatted(
                 match.getTitle(),
                 match.getRootCauseZh(),
@@ -113,7 +113,7 @@ public class AiDiagnosticService {
             return CompletableFuture.completedFuture("""
                     未检测到已配置的 AI API Key。
                     
-                    请前往【全局设置 -> AI 与 MCP 服务】配置 OpenAI / DeepSeek / Ollama 的端点与访问密钥，即可开启云端实时大模型深度全栈排障！
+                    请前往【全局设置 -> MCP 服务】配置 OpenAI / DeepSeek / Ollama 的端点与访问密钥，即可开启云端实时大模型深度全栈排障！
                     """);
         }
 
