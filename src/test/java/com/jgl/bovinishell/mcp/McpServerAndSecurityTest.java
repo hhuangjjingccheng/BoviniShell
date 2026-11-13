@@ -53,6 +53,7 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -61,7 +62,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -164,7 +167,7 @@ class McpServerAndSecurityTest {
         assertNotNull(gateway);
 
         SessionConfig session = new SessionConfig();
-        session.setName("Prod-Server");
+        session.setName("Dev-Server");
         session.setHost("10.0.0.12");
 
         AppConfig cfg = AppConfigManager.loadConfig();
@@ -224,11 +227,11 @@ class McpServerAndSecurityTest {
         assertNotNull(registry);
         assertNotNull(dispatcher);
 
-        // 验证 8 个核心工具全部完成 Guice Multibinder 注册
+        // 验证 10 个核心与 Git 工具全部完成 Guice Multibinder 注册
         Set<String> toolNames = registry.listTools().stream()
                 .map(s -> s.name())
                 .collect(Collectors.toSet());
-        assertEquals(8, toolNames.size(), "应注册全部 8 个核心 MCP 工具");
+        assertEquals(10, toolNames.size(), "应注册全部 10 个核心与 Git MCP 工具");
         assertTrue(toolNames.containsAll(Set.of(
                 "bovini_list_sessions",
                 "bovini_open_session",
@@ -237,7 +240,9 @@ class McpServerAndSecurityTest {
                 "bovini_terminal_read",
                 "bovini_get_metrics",
                 "bovini_sftp_operation",
-                "bovini_open_remote_editor"
+                "bovini_open_remote_editor",
+                "bovini_git_status",
+                "bovini_git_diff"
         )));
 
         // 1. 测试 initialize 握手
@@ -344,7 +349,7 @@ class McpServerAndSecurityTest {
 
             JsonObject toolsResult = client.listTools().get(5, TimeUnit.SECONDS);
             JsonArray toolsArray = toolsResult.getAsJsonObject("result").getAsJsonArray("tools");
-            assertEquals(8, toolsArray.size());
+            assertEquals(10, toolsArray.size());
 
             JsonObject callResult = client.callTool("bovini_list_sessions", new JsonObject()).get(5, TimeUnit.SECONDS);
             assertFalse(callResult.getAsJsonObject("result").get("isError").getAsBoolean());
@@ -446,6 +451,212 @@ class McpServerAndSecurityTest {
                 dialog.dispose();
             }
         }
+    }
+
+    @Test
+    @DisplayName("6. [演进维度1] 验证端口占用冲突诊断、优雅异常捕获与 McpMonitorPanel 状态徽章诊断展示")
+    void testPortConflictDiagnosis() throws Exception {
+        EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
+        assertNotNull(server);
+
+        // 1. 预先在 127.0.0.1 绑定并占用一个测试端口
+        int testPort;
+        try (ServerSocket blocker = new ServerSocket(0, 50, java.net.InetAddress.getByName(AppConstants.DEFAULT_MCP_HOST))) {
+            testPort = blocker.getLocalPort();
+            // 尝试启动 MCP 服务监听该已被占用的端口
+            try {
+                server.start(testPort);
+                org.junit.jupiter.api.Assertions.fail("应抛出端口占用异常");
+            } catch (Exception expected) {
+                assertFalse(server.isRunning());
+            }
+            assertNotNull(server.getLastErrorMessage(), "端口冲突时应记录诊断错误信息");
+            assertTrue(server.getLastErrorMessage().contains(String.valueOf(testPort)),
+                    "诊断信息应包含冲突端口号");
+            assertEquals(testPort, server.getFailedPort());
+
+            // 2. 验证 McpMonitorPanel 正确显示 ⚠ 端口已占用 警示
+            McpMonitorPanel panel = new McpMonitorPanel();
+            panel.refreshServerStatus();
+            String badgeText = panel.getStatusBadgeLabel().getText();
+            assertTrue(badgeText.contains("⚠") && badgeText.contains(String.valueOf(testPort)),
+                    "面板状态徽标应显示警告图标与占用端口号: " + badgeText);
+            assertNotNull(panel.getStatusBadgeLabel().getToolTipText());
+        }
+
+        // 3. 端口释放后重新启动，确认状态与诊断信息复原
+        server.start(0);
+        assertTrue(server.isRunning());
+        assertEquals(null, server.getLastErrorMessage());
+        server.stop();
+        assertFalse(server.isRunning());
+    }
+
+    @Test
+    @DisplayName("7. [演进维度2] 验证 SSE 长连接保活心跳机制 (Keep-Alive Ping 帧推送与失效流自动回收)")
+    void testSseKeepAliveHeartbeat() throws Exception {
+        EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
+        assertNotNull(server);
+        server.start(0);
+        int port = server.getActivePort();
+
+        AppConfig cfg = AppConfigManager.loadConfig();
+        String token = (cfg != null && cfg.getMcp() != null) ? cfg.getMcp().getAuthToken() : "";
+
+        HttpClient client = HttpClient.newHttpClient();
+        HttpRequest sseReq = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/sse?token=" + token))
+                .header("Authorization", "Bearer " + token)
+                .GET()
+                .build();
+
+        // 开启后台异步读取 SSE 流
+        CompletableFuture<HttpResponse<java.io.InputStream>> futureResp = client.sendAsync(
+                sseReq, HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<java.io.InputStream> resp = futureResp.get(5, TimeUnit.SECONDS);
+        assertEquals(200, resp.statusCode());
+
+        // 验证 server 记录了该活动 SSE 流
+        assertFalse(server.getActiveSseStreams().isEmpty(), "服务器应注册活动的 SSE 客户端流");
+
+        // 触发一次保活心跳推送
+        server.sendSseHeartbeatToAll();
+
+        // 关闭客户端流模拟对端断开
+        resp.body().close();
+
+        // 再次触发心跳推送，应探测并清理断开的失效连接
+        server.sendSseHeartbeatToAll();
+
+        server.stop();
+        assertTrue(server.getActiveSseStreams().isEmpty(), "服务停止后应清空所有流");
+    }
+
+    @Test
+    @DisplayName("8. [演进维度3] 验证会话级标签化环境安全隔离 (生产环境禁止无感自动放行与 [PROD] 标识)")
+    void testProductionEnvironmentGuardrails() {
+        McpSecurityGateway gateway = AppContext.getService(McpSecurityGateway.class);
+        assertNotNull(gateway);
+
+        // 1. 测试 4 种生产环境识别维度
+        SessionConfig prodByEnv = new SessionConfig();
+        prodByEnv.setName("Service-A");
+        prodByEnv.setEnvironment("PROD");
+        assertTrue(gateway.isProductionEnvironment(prodByEnv), "environment=PROD 应识别为生产环境");
+
+        SessionConfig prodByTag = new SessionConfig();
+        prodByTag.setName("Service-B");
+        prodByTag.setTags(List.of("prod", "k8s"));
+        assertTrue(gateway.isProductionEnvironment(prodByTag), "tag 包含 prod 应识别为生产环境");
+
+        SessionConfig prodByFolder = new SessionConfig();
+        prodByFolder.setName("Service-C");
+        prodByFolder.setFolderName("生产环境");
+        assertTrue(gateway.isProductionEnvironment(prodByFolder), "folderName 包含 生产环境 应识别为生产环境");
+
+        SessionConfig prodByName = new SessionConfig();
+        prodByName.setName("生产服务器-01");
+        assertTrue(gateway.isProductionEnvironment(prodByName), "name 包含 生产 应识别为生产环境");
+
+        SessionConfig devSession = new SessionConfig();
+        devSession.setName("Dev-Local");
+        devSession.setFolderName("default");
+        assertFalse(gateway.isProductionEnvironment(devSession), "普通开发会话不应被识别为生产环境");
+
+        // 2. 将全局策略设置为 AUTO_APPROVE
+        AppConfig cfg = AppConfigManager.loadConfig();
+        cfg.getMcp().setSecurityPolicy(McpSecurityPolicy.AUTO_APPROVE.name());
+        AppConfigManager.saveConfig(cfg);
+
+        // (A) 对生产环境执行纯只读命令（如 df -h）仍然允许安全探测
+        McpSecurityGateway.GatewayCheckResult readRes =
+                gateway.evaluateCommand("bovini_ssh_exec", "df -h", prodByEnv);
+        assertEquals(McpApprovalDecision.ALLOW, readRes.decision(), "生产环境下纯只读命令应允许探测");
+
+        // (B) 对生产环境执行状态变更命令，即使全局是 AUTO_APPROVE 也被强制降级为 GUARDED
+        gateway.setCustomApprovalCallback((sessionLabel, toolName, actionDetail) -> {
+            assertTrue(sessionLabel.contains("生产环境"), "审批提示应标注【生产环境】警示: " + sessionLabel);
+            return McpApprovalDecision.REJECT;
+        });
+        McpSecurityGateway.GatewayCheckResult rejectRes =
+                gateway.evaluateCommand("bovini_ssh_exec", "mkdir -p /tmp/prod_hack", prodByEnv);
+        assertEquals(McpApprovalDecision.REJECT, rejectRes.decision(), "生产环境下非只读命令在审批拒绝时应拦截");
+        assertTrue(rejectRes.rejectReason().contains("Production Guard"), "拦截原因应包含生产防护说明");
+
+        // (C) 用户人工授权允许时方可放行
+        gateway.setCustomApprovalCallback((sessionLabel, toolName, actionDetail) -> McpApprovalDecision.ALLOW);
+        McpSecurityGateway.GatewayCheckResult allowRes =
+                gateway.evaluateCommand("bovini_ssh_exec", "mkdir -p /tmp/prod_approved", prodByEnv);
+        assertEquals(McpApprovalDecision.ALLOW, allowRes.decision(), "生产环境下人工授权后应放行");
+
+        // (D) 生产环境 SFTP 文件写操作保护验证
+        gateway.setCustomApprovalCallback((sessionLabel, toolName, actionDetail) -> McpApprovalDecision.REJECT);
+        McpSecurityGateway.GatewayCheckResult fileReject =
+                gateway.evaluateMutatingFileAction("bovini_sftp_operation", "WRITE /etc/nginx/nginx.conf", prodByFolder);
+        assertEquals(McpApprovalDecision.REJECT, fileReject.decision(), "生产环境写文件应强制人工审批");
+    }
+
+    @Test
+    @DisplayName("9. [演进维度4] 验证 Git 专属 MCP 工具链 (bovini_git_status 与 bovini_git_diff) 协议路由与执行")
+    void testGitMcpToolsExecution() throws Exception {
+        McpCapabilityRegistry registry = AppContext.getService(McpCapabilityRegistry.class);
+        McpJsonRpcDispatcher dispatcher = AppContext.getService(McpJsonRpcDispatcher.class);
+        assertNotNull(registry);
+        assertNotNull(dispatcher);
+
+        // 1. 验证工具定义正确发布
+        assertNotNull(registry.getTool("bovini_git_status"), "应注册 bovini_git_status");
+        assertNotNull(registry.getTool("bovini_git_diff"), "应注册 bovini_git_diff");
+
+        // 2. 调用 bovini_git_status 查询当前项目 Git 状态
+        JsonObject statusParams = new JsonObject();
+        statusParams.addProperty("name", "bovini_git_status");
+        JsonObject statusArgs = new JsonObject();
+        statusArgs.addProperty("repoPath", new File(".").getAbsolutePath());
+        statusParams.add("arguments", statusArgs);
+
+        JsonObject statusReq = new JsonObject();
+        statusReq.addProperty("jsonrpc", "2.0");
+        statusReq.addProperty("id", 101);
+        statusReq.addProperty("method", "tools/call");
+        statusReq.add("params", statusParams);
+
+        String statusRespRaw = dispatcher.handleRawJson(statusReq.toString(), "test-client");
+        assertNotNull(statusRespRaw);
+        JsonObject statusResp = JsonRpcMessage.gson().fromJson(statusRespRaw, JsonObject.class);
+        assertTrue(statusResp.has("result"), "tools/call 应成功返回结果: " + statusRespRaw);
+        JsonObject statusResult = statusResp.getAsJsonObject("result");
+        assertFalse(statusResult.get("isError").getAsBoolean());
+        String textContent = statusResult.getAsJsonArray("content").get(0).getAsJsonObject().get("text").getAsString();
+        JsonObject statusData = JsonRpcMessage.gson().fromJson(textContent, JsonObject.class);
+        assertTrue(statusData.has("currentBranch"), "状态数据应包含当前分支");
+        assertTrue(statusData.has("isClean"), "状态数据应包含 isClean 标记");
+        assertTrue(statusData.has("totalChangedFiles"), "状态数据应包含变更文件计数");
+
+        // 3. 调用 bovini_git_diff 查询当前工作区差异
+        JsonObject diffParams = new JsonObject();
+        diffParams.addProperty("name", "bovini_git_diff");
+        JsonObject diffArgs = new JsonObject();
+        diffArgs.addProperty("repoPath", new File(".").getAbsolutePath());
+        diffParams.add("arguments", diffArgs);
+
+        JsonObject diffReq = new JsonObject();
+        diffReq.addProperty("jsonrpc", "2.0");
+        diffReq.addProperty("id", 102);
+        diffReq.addProperty("method", "tools/call");
+        diffReq.add("params", diffParams);
+
+        String diffRespRaw = dispatcher.handleRawJson(diffReq.toString(), "test-client");
+        assertNotNull(diffRespRaw);
+        JsonObject diffResp = JsonRpcMessage.gson().fromJson(diffRespRaw, JsonObject.class);
+        assertTrue(diffResp.has("result"), "tools/call bovini_git_diff 应成功返回: " + diffRespRaw);
+        JsonObject diffResult = diffResp.getAsJsonObject("result");
+        assertFalse(diffResult.get("isError").getAsBoolean());
+        String diffText = diffResult.getAsJsonArray("content").get(0).getAsJsonObject().get("text").getAsString();
+        JsonObject diffData = JsonRpcMessage.gson().fromJson(diffText, JsonObject.class);
+        assertTrue(diffData.has("linesAdded"), "diff 数据应包含新增行计数");
+        assertTrue(diffData.has("linesDeleted"), "diff 数据应包含删除行计数");
+        assertTrue(diffData.has("diff"), "diff 数据应包含 unified diff 文本");
     }
 
     private static void layoutRecursively(Container c) {

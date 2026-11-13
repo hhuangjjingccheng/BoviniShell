@@ -253,11 +253,15 @@ public class McpMonitorPanel extends RoundedCardPanel {
     public void refreshServerStatus() {
         boolean running = false;
         int port = AppConstants.DEFAULT_MCP_PORT;
+        String errorMessage = null;
+        int failedPort = 0;
         try {
             EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
             if (server != null) {
                 running = server.isRunning();
                 port = server.getActivePort();
+                errorMessage = server.getLastErrorMessage();
+                failedPort = server.getFailedPort();
             }
         } catch (Throwable ignored) {
         }
@@ -265,6 +269,11 @@ public class McpMonitorPanel extends RoundedCardPanel {
             statusBadgeLabel.setText("● " + I18nUtils.getString(I18nKeys.MCP_STATUS_RUNNING, String.valueOf(port)));
             statusBadgeLabel.setForeground(ThemeUtils.getSuccessColor());
             statusBadgeLabel.setToolTipText("http://" + AppConstants.DEFAULT_MCP_HOST + ":" + port + "/mcp");
+        } else if (errorMessage != null && !errorMessage.isBlank()) {
+            int displayPort = failedPort > 0 ? failedPort : port;
+            statusBadgeLabel.setText("⚠ " + I18nUtils.getString(I18nKeys.MCP_STATUS_PORT_OCCUPIED, String.valueOf(displayPort)));
+            statusBadgeLabel.setForeground(ThemeUtils.getWarningColor());
+            statusBadgeLabel.setToolTipText(I18nUtils.getString(I18nKeys.MCP_STATUS_PORT_OCCUPIED_TIP, String.valueOf(displayPort)));
         } else {
             statusBadgeLabel.setText("○ " + I18nUtils.getString(I18nKeys.MCP_STATUS_STOPPED));
             statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));

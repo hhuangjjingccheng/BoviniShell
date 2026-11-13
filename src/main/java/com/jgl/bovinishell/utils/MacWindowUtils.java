@@ -439,7 +439,15 @@ public final class MacWindowUtils {
             }
         });
 
-        // 2. 物理尺寸事件：普通窗口尺寸变化时在主线程微调原生红绿灯位置
+        // 2. 窗口首次物理打开事件 (windowOpened) 再次确保无缝完成透明度与红绿灯校准
+        window.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e) {
+                triggerInitialAdjustment(window);
+            }
+        });
+
+        // 3. 物理尺寸事件：普通窗口尺寸变化时在主线程微调原生红绿灯位置
         window.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
@@ -453,7 +461,7 @@ public final class MacWindowUtils {
             }
         });
 
-        if (window.isShowing()) {
+        if (window.isShowing() || window.isDisplayable()) {
             SwingUtilities.invokeLater(() -> triggerInitialAdjustment(window));
         }
     }
@@ -549,10 +557,44 @@ public final class MacWindowUtils {
      * 派发至 macOS 原生主线程 (Thread 0 / AppKit RunLoop) 执行初始化与 Swizzle 挂载。
      */
     private static void triggerInitialAdjustment(Window window) {
-        if (mainQueue == null) {
+        if (mainQueue == null || window == null) {
             return;
         }
+        // 1. 立即派发至主线程执行
         LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> doInitOnMainThread(window));
+
+        // 2. 安装多阶段无延迟极速预热重试，确保当 Metal CALayer 异步挂载完成时立即锁定透明度与重绘
+        scheduleEarlyTranslucencyWarmup(window);
+    }
+
+    /**
+     * 极速预热调度：在窗口刚映射后的关键微秒周期内（25ms, 75ms, 150ms, 300ms），
+     * 确保 OpenJDK Metal 渲染管线建立后第一时间将 CALayer 设为透光并刷新 Swing 渲染，杜绝任何黑框滞留。
+     */
+    private static void scheduleEarlyTranslucencyWarmup(Window window) {
+        long[] delaysMs = {25, 75, 150, 300};
+        for (long delay : delaysMs) {
+            fsScheduler.schedule(() -> {
+                if (mainQueue != null && window != null && window.isDisplayable()) {
+                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+                        Pointer ptr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
+                        if (ptr != null) {
+                            if (cachedMainWindowPtr == null) {
+                                cachedMainWindowPtr = ptr;
+                            }
+                            enableWindowTranslucency(ptr);
+                            adjustWindowButtonsDirectly(ptr);
+                            SwingUtilities.invokeLater(() -> {
+                                if (window instanceof MainWindow mw && mw.getContentPane() != null) {
+                                    mw.getContentPane().repaint();
+                                }
+                                window.repaint();
+                            });
+                        }
+                    });
+                }
+            }, delay, TimeUnit.MILLISECONDS);
+        }
     }
 
     /**
@@ -584,6 +626,16 @@ public final class MacWindowUtils {
 
             // 6. 开启 macOS 底层 NSWindow 原生透明度支持 (配合 Java 60% Alpha 渲染穿透)
             enableWindowTranslucency(windowPtr);
+
+            // 7. 立即在 Swing 队列触发一次精确重绘，使首帧透通像素即刻透射毛玻璃
+            SwingUtilities.invokeLater(() -> {
+                if (window != null) {
+                    if (window instanceof MainWindow mw && mw.getContentPane() != null) {
+                        mw.getContentPane().repaint();
+                    }
+                    window.repaint();
+                }
+            });
 
         } catch (Throwable t) {
             log.debug("macOS 窗口控制器初始化跳过: {}", t.getMessage());
@@ -747,10 +799,31 @@ public final class MacWindowUtils {
             Pointer sel_contentView = getSelector("contentView");
             Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowPtr, sel_contentView});
             if (contentView != null) {
+                Pointer sel_setWantsLayer = getSelector("setWantsLayer:");
+                objc_msgSend.invoke(void.class, new Object[]{contentView, sel_setWantsLayer, (byte) 1});
+
                 Pointer sel_layer = getSelector("layer");
                 Pointer layer = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_layer});
                 if (layer != null) {
                     objc_msgSend.invoke(void.class, new Object[]{layer, sel_setOpaque, (byte) 0});
+                    Pointer sel_setBackgroundColorLayer = getSelector("setBackgroundColor:");
+                    objc_msgSend.invoke(void.class, new Object[]{layer, sel_setBackgroundColorLayer, (Pointer) null});
+
+                    // 穿透配置所有 sublayers (针对 OpenJDK 21/Metal CAMetalLayer)
+                    Pointer sel_sublayers = getSelector("sublayers");
+                    Pointer sublayers = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{layer, sel_sublayers});
+                    if (sublayers != null) {
+                        Pointer sel_count = getSelector("count");
+                        long subCount = ((Number) objc_msgSend.invoke(long.class, new Object[]{sublayers, sel_count})).longValue();
+                        Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+                        for (long s = 0; s < subCount; s++) {
+                            Pointer sub = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{sublayers, sel_objectAtIndex, s});
+                            if (sub != null) {
+                                objc_msgSend.invoke(void.class, new Object[]{sub, sel_setOpaque, (byte) 0});
+                                objc_msgSend.invoke(void.class, new Object[]{sub, sel_setBackgroundColorLayer, (Pointer) null});
+                            }
+                        }
+                    }
                 }
 
                 Pointer sel_cglLayer = getSelector("cglLayer");
@@ -762,6 +835,9 @@ public final class MacWindowUtils {
                 // 3. 挂载 macOS 微信同款 NSVisualEffectView 毛玻璃视图
                 installVisualEffectBackground(contentView);
             }
+
+            Pointer sel_invalidateShadow = getSelector("invalidateShadow");
+            objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_invalidateShadow});
 
             log.info("已成功配置 macOS 底层 NSWindow 原生窗口透明度与 NSVisualEffectView 毛玻璃视效");
         } catch (Throwable t) {
@@ -1464,12 +1540,8 @@ public final class MacWindowUtils {
                         continue;
                     }
 
-                    boolean visible = ((Number) objc_msgSend.invoke(byte.class, new Object[]{win, sel_isVisible})).byteValue() != 0;
-                    if (!visible && count > 1) {
-                        continue;
-                    }
-
-                    // 若设置了标题且匹配，则为最精确目标
+                    // 1. 若设置了标题且匹配，则为最精确目标（此时无论底层窗口是否已完成显示映射直接返回，
+                    // 确保在 addNotify() 阶段即可提前绑定透明度与毛玻璃，彻底杜绝首帧纯黑闪屏）
                     if (expectedTitle != null && !expectedTitle.isEmpty()) {
                         Pointer titleObj = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{win, sel_title});
                         if (titleObj != null) {
@@ -1478,6 +1550,11 @@ public final class MacWindowUtils {
                                 return win;
                             }
                         }
+                    }
+
+                    boolean visible = ((Number) objc_msgSend.invoke(byte.class, new Object[]{win, sel_isVisible})).byteValue() != 0;
+                    if (!visible && count > 1) {
+                        continue;
                     }
 
                     if (firstVisible == null) {

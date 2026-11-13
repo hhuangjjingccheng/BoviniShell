@@ -512,8 +512,7 @@ public class GitLogPanel extends RoundedCardPanel {
         consoleTextArea = new JTextArea();
         consoleTextArea.setUI(new FallbackTextAreaUI());
         consoleTextArea.setEditable(false);
-        consoleTextArea.setLineWrap(true);
-        consoleTextArea.setWrapStyleWord(true);
+        consoleTextArea.setLineWrap(false);
         consoleTextArea.setOpaque(false);
         consoleTextArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
 
@@ -1811,7 +1810,9 @@ public class GitLogPanel extends RoundedCardPanel {
         List<GitCommandLogEntry> logs = GitEnvironmentService.getCommandLogs();
         StringBuilder sb = new StringBuilder();
         SimpleDateFormat fmt = new SimpleDateFormat("HH:mm:ss");
-        for (GitCommandLogEntry entry : logs) {
+        int start = Math.max(0, logs.size() - 100);
+        for (int i = start; i < logs.size(); i++) {
+            GitCommandLogEntry entry = logs.get(i);
             sb.append("[").append(fmt.format(new Date(entry.timestampMs()))).append("] ")
                     .append(entry.commandLine())
                     .append("  (").append(entry.durationMs()).append("ms, exit=").append(entry.exitCode()).append(")\n");

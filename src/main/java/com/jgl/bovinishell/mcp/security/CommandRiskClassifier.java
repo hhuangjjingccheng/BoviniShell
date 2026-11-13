@@ -127,8 +127,16 @@ public final class CommandRiskClassifier {
                     .contains(tokens[idx + 1]);
         }
         if ("git".equals(cmd)) {
-            return idx + 1 < tokens.length && Set.of("status", "log", "diff", "show", "branch", "tag", "remote", "rev-parse")
-                    .contains(tokens[idx + 1]);
+            int subIdx = idx + 1;
+            while (subIdx < tokens.length && tokens[subIdx].startsWith("-")) {
+                if ("-C".equals(tokens[subIdx]) || "-c".equals(tokens[subIdx])) {
+                    subIdx += 2;
+                } else {
+                    subIdx++;
+                }
+            }
+            return subIdx < tokens.length && Set.of("status", "log", "diff", "show", "branch", "tag", "remote", "rev-parse")
+                    .contains(tokens[subIdx]);
         }
         if ("find".equals(cmd)) {
             // find 命令若带有 -delete / -exec / -execdir / -ok 则视为修改操作

@@ -331,8 +331,16 @@ public final class DialogWallpaperSupport {
             }
             if (!Boolean.TRUE.equals(rootPane.getClientProperty(CLIENT_PROP_AUTO_TITLEBAR))) {
                 rootPane.putClientProperty(CLIENT_PROP_AUTO_TITLEBAR, Boolean.TRUE);
-                if (containsChildOfType(contentPane, JOptionPane.class)) {
+                if (containsChildOfType(contentPane, JOptionPane.class)
+                        || containsChildOfType(contentPane, JColorChooser.class)
+                        || containsChildOfType(contentPane, JFileChooser.class)
+                        || dialog.getWidth() <= 150
+                        || dialog.getHeight() <= 100) {
                     dialog.pack();
+                    Window owner = dialog.getOwner();
+                    if (owner != null && owner.isShowing()) {
+                        dialog.setLocationRelativeTo(owner);
+                    }
                 } else if (dialog.getHeight() > 0) {
                     dialog.setSize(dialog.getWidth(), dialog.getHeight() + DialogTitleBarPanel.DEFAULT_HEIGHT);
                 }

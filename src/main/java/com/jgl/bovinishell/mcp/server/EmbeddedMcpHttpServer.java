@@ -6,6 +6,7 @@ import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -17,6 +18,7 @@ import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,9 +27,13 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 本地嵌入式 MCP HTTP/SSE 服务器 (`EmbeddedMcpHttpServer`)。
@@ -45,6 +51,12 @@ public class EmbeddedMcpHttpServer {
     private HttpServer httpServer;
     private volatile boolean running = false;
     private volatile int activePort = AppConstants.DEFAULT_MCP_PORT;
+    private volatile String lastErrorMessage = null;
+    private volatile int failedPort = 0;
+
+    private ScheduledExecutorService heartbeatExecutor;
+    private static final int SSE_HEARTBEAT_INTERVAL_SECONDS = 15;
+    private static final byte[] SSE_PING_FRAME = ": ping\n\n".getBytes(StandardCharsets.UTF_8);
 
     /**
      * 构造嵌入式 MCP HTTP 服务器并订阅全局配置热更新事件。
@@ -117,10 +129,22 @@ public class EmbeddedMcpHttpServer {
             httpServer.start();
             this.activePort = httpServer.getAddress().getPort();
             this.running = true;
+            this.lastErrorMessage = null;
+            this.failedPort = 0;
+            startKeepAliveHeartbeat();
             log.info("Embedded MCP Server started on http://{}:{}/mcp", AppConstants.DEFAULT_MCP_HOST, activePort);
             EventBusManager.post(new McpServerStateEvent(true, activePort));
         } catch (IOException e) {
             this.running = false;
+            this.failedPort = port;
+            boolean isBindConflict = e instanceof java.net.BindException
+                    || (e.getMessage() != null && (e.getMessage().contains("Address already in use") || e.getMessage().contains("already in use")));
+            if (isBindConflict) {
+                this.lastErrorMessage = I18nUtils.getString(I18nKeys.MCP_STATUS_PORT_OCCUPIED, String.valueOf(port));
+            } else {
+                this.lastErrorMessage = e.getMessage() != null ? e.getMessage() : "Failed to start MCP server";
+            }
+            EventBusManager.post(new McpServerStateEvent(false, port, this.lastErrorMessage));
             throw new ServerException(ErrorCode.SERVER_MCP_SERVICE_ERROR,
                     "Failed to bind MCP Server on 127.0.0.1:" + port + " - " + e.getMessage(), e);
         }
@@ -130,6 +154,7 @@ public class EmbeddedMcpHttpServer {
      * 安全停止嵌入式 MCP Server 并释放所有活动的 SSE 流与套接字资源。
      */
     public synchronized void stop() {
+        stopKeepAliveHeartbeat();
         for (OutputStream os : activeSseStreams.values()) {
             try {
                 os.close();
@@ -149,10 +174,86 @@ public class EmbeddedMcpHttpServer {
         }
         boolean wasRunning = this.running;
         this.running = false;
+        this.lastErrorMessage = null;
+        this.failedPort = 0;
         if (wasRunning) {
             log.info("Embedded MCP Server stopped.");
             EventBusManager.post(new McpServerStateEvent(false, activePort));
         }
+    }
+
+    private synchronized void startKeepAliveHeartbeat() {
+        stopKeepAliveHeartbeat();
+        heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "mcp-sse-heartbeat");
+            t.setDaemon(true);
+            return t;
+        });
+        heartbeatExecutor.scheduleWithFixedDelay(this::sendSseHeartbeatToAll,
+                SSE_HEARTBEAT_INTERVAL_SECONDS, SSE_HEARTBEAT_INTERVAL_SECONDS, TimeUnit.SECONDS);
+    }
+
+    private synchronized void stopKeepAliveHeartbeat() {
+        if (heartbeatExecutor != null) {
+            heartbeatExecutor.shutdownNow();
+            heartbeatExecutor = null;
+        }
+    }
+
+    /**
+     * 向所有活动的 SSE 客户端连接批量推送 keepalive 注释帧。
+     * <p>
+     * 遵循 W3C SSE 规范中以冒号开头的注释行不触发客户端 message 事件的定义，
+     * 同时有效探测并回收对端已断开的失效 Socket。
+     */
+    public void sendSseHeartbeatToAll() {
+        if (!running || activeSseStreams.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, OutputStream> entry : activeSseStreams.entrySet()) {
+            String sessionId = entry.getKey();
+            OutputStream os = entry.getValue();
+            try {
+                synchronized (os) {
+                    os.write(SSE_PING_FRAME);
+                    os.flush();
+                }
+            } catch (IOException e) {
+                log.debug("SSE 心跳保活探测到死连接，清理 session: {}", sessionId);
+                activeSseStreams.remove(sessionId);
+                try {
+                    os.close();
+                } catch (IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * 获取最近一次启动失败的诊断提示信息。
+     *
+     * @return 错误提示信息，若正常则返回 null
+     */
+    public String getLastErrorMessage() {
+        return lastErrorMessage;
+    }
+
+    /**
+     * 获取最近一次尝试绑定失败的端口号。
+     *
+     * @return 端口号
+     */
+    public int getFailedPort() {
+        return failedPort;
+    }
+
+    /**
+     * 获取当前活动的 SSE 客户端流映射快照（用于测试与状态检查）。
+     *
+     * @return 活动流只读映射
+     */
+    public Map<String, OutputStream> getActiveSseStreams() {
+        return Collections.unmodifiableMap(activeSseStreams);
     }
 
     /**

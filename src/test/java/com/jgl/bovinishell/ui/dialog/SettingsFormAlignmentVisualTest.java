@@ -1,0 +1,241 @@
+package com.jgl.bovinishell.ui.dialog;
+
+import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
+import org.junit.jupiter.api.Test;
+
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.lang.reflect.Field;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+public class SettingsFormAlignmentVisualTest {
+
+    @Test
+    public void testRenderSettingsPanelsVisuals() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                SettingsDialog dialog = new SettingsDialog(null);
+                dialog.pack();
+                int w = 860;
+                int h = 640;
+                dialog.setSize(w, h);
+                dialog.validate();
+
+                // 1. 外观面板
+                dialog.selectCard("card_appearance");
+                renderAndSave(dialog, "settings_appearance_aligned.png");
+                verifyAppearanceAlignment(dialog);
+
+                // 2. 区域背景面板
+                dialog.selectCard("card_area_wallpapers");
+                renderAndSave(dialog, "settings_area_wallpapers_aligned.png");
+                verifyAreaWallpapersAlignment(dialog);
+
+                // 3. MCP 服务面板
+                dialog.selectCard("card_mcp_server");
+                renderAndSave(dialog, "settings_mcp_server_aligned.png");
+                verifyMcpServerAlignment(dialog);
+
+                // 4. 终端外观面板
+                dialog.selectCard("card_terminal_display");
+                renderAndSave(dialog, "settings_terminal_display_aligned.png");
+                verifyTerminalDisplayAlignment(dialog);
+
+                // 5. 云端同步面板
+                dialog.selectCard("card_cloud_sync");
+                renderAndSave(dialog, "settings_cloud_sync_aligned.png");
+                verifyCloudSyncAlignment(dialog);
+
+                dialog.dispose();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    private void verifyAppearanceAlignment(SettingsDialog dialog) throws Exception {
+        Component theme = getField(dialog, "themeSelectBtn");
+        Component lang = getField(dialog, "langSelectBtn");
+        Component font = getField(dialog, "uiFontSelectBtn");
+        Component fontSize = getField(dialog, "uiFontSizeSelectBtn");
+        Component slider = getField(dialog, "frameTransparencySlider");
+        Component colorBtn = getField(dialog, "frameColorBtn");
+
+        Point ptTheme = SwingUtilities.convertPoint(theme, 0, 0, dialog);
+        Point ptLang = SwingUtilities.convertPoint(lang, 0, 0, dialog);
+        Point ptFont = SwingUtilities.convertPoint(font, 0, 0, dialog);
+        Point ptFontSize = SwingUtilities.convertPoint(fontSize, 0, 0, dialog);
+        Point ptSlider = SwingUtilities.convertPoint(slider, 0, 0, dialog);
+        Point ptColorBtn = SwingUtilities.convertPoint(colorBtn, 0, 0, dialog);
+
+        System.out.println("=== AppearancePanel Alignment ===");
+        System.out.println("themeSelectBtn X: " + ptTheme.x);
+        System.out.println("langSelectBtn X: " + ptLang.x);
+        System.out.println("uiFontSelectBtn X: " + ptFont.x);
+        System.out.println("uiFontSizeSelectBtn X: " + ptFontSize.x);
+        System.out.println("frameTransparencySlider X: " + ptSlider.x);
+        System.out.println("frameColorBtn X: " + ptColorBtn.x);
+
+        assertEquals(ptTheme.x, ptLang.x, "theme 与 lang 必须左对齐");
+        assertEquals(ptTheme.x, ptFont.x, "theme 与 font 必须左对齐");
+        assertEquals(ptTheme.x, ptFontSize.x, "theme 与 fontSize 必须左对齐");
+        assertEquals(ptTheme.x, ptSlider.x, "theme 与 四边半透明度滑块 必须左对齐");
+        assertEquals(ptTheme.x, ptColorBtn.x, "theme 与 四边 RGB 色块 必须左对齐");
+    }
+
+    private void verifyAreaWallpapersAlignment(SettingsDialog dialog) throws Exception {
+        Component areaSel = getField(dialog, "areaSelectorBtn");
+        Component styleSel = getField(dialog, "areaWpStyleSelectBtn");
+        Component wpField = getField(dialog, "areaWpPathField");
+
+        Point ptArea = SwingUtilities.convertPoint(areaSel, 0, 0, dialog);
+        Point ptStyle = SwingUtilities.convertPoint(styleSel, 0, 0, dialog);
+        Point ptField = SwingUtilities.convertPoint(wpField, 0, 0, dialog);
+
+        System.out.println("=== AreaWallpapersPanel Alignment ===");
+        System.out.println("areaSelectorBtn X: " + ptArea.x + ", Width: " + areaSel.getWidth());
+        System.out.println("areaWpPathField X: " + ptField.x);
+        System.out.println("areaWpStyleSelectBtn X: " + ptStyle.x + ", Width: " + styleSel.getWidth());
+
+        assertEquals(ptArea.x, ptStyle.x, "areaSelectorBtn 与 areaWpStyleSelectBtn 的左边缘必须完全对齐");
+        assertEquals(ptArea.x, ptField.x, "areaWpPathField 的左边缘必须与下拉框完全对齐");
+        assertEquals(areaSel.getWidth(), styleSel.getWidth(), "areaSelectorBtn 与 areaWpStyleSelectBtn 的宽度必须完全一致 (320px)");
+    }
+
+    private void verifyMcpServerAlignment(SettingsDialog dialog) throws Exception {
+        Component port = getField(dialog, "mcpPortField");
+        Component token = getField(dialog, "mcpAuthTokenField");
+        Component copyBtn = getField(dialog, "mcpCopyConfigBtn");
+        Component policy = getField(dialog, "mcpPolicySelectBtn");
+        Component timeout = getField(dialog, "mcpTimeoutSelectBtn");
+        Component maxOut = getField(dialog, "mcpMaxOutputSelectBtn");
+
+        Point ptPort = SwingUtilities.convertPoint(port, 0, 0, dialog);
+        Point ptToken = SwingUtilities.convertPoint(token, 0, 0, dialog);
+        Point ptCopy = SwingUtilities.convertPoint(copyBtn, 0, 0, dialog);
+        Point ptPolicy = SwingUtilities.convertPoint(policy, 0, 0, dialog);
+        Point ptTimeout = SwingUtilities.convertPoint(timeout, 0, 0, dialog);
+        Point ptMaxOut = SwingUtilities.convertPoint(maxOut, 0, 0, dialog);
+
+        System.out.println("=== McpServerPanel Alignment ===");
+        System.out.println("mcpPortField X: " + ptPort.x);
+        System.out.println("mcpAuthTokenField X: " + ptToken.x);
+        System.out.println("mcpCopyConfigBtn X: " + ptCopy.x);
+        System.out.println("mcpPolicySelectBtn X: " + ptPolicy.x);
+        System.out.println("mcpTimeoutSelectBtn X: " + ptTimeout.x);
+        System.out.println("mcpMaxOutputSelectBtn X: " + ptMaxOut.x);
+
+        assertEquals(ptPort.x, ptToken.x, "Port 输入框与 Token 输入框左边缘必须完全对齐");
+        assertEquals(ptPort.x, ptCopy.x, "复制客户端配置按钮左边缘必须与输入框完全对齐 (不再悬浮孤立)");
+        assertEquals(ptPort.x, ptPolicy.x, "安全策略下拉框左边缘必须与输入框完全对齐");
+        assertEquals(ptPort.x, ptTimeout.x, "超时下拉框左边缘必须与输入框完全对齐");
+        assertEquals(ptPort.x, ptMaxOut.x, "最大字符下拉框左边缘必须与输入框完全对齐");
+    }
+
+    private void verifyTerminalDisplayAlignment(SettingsDialog dialog) throws Exception {
+        Component termFont = getField(dialog, "termFontSelectBtn");
+        Component termFontSize = getField(dialog, "termFontSizeSelectBtn");
+        Component selMode = getField(dialog, "selectionModeSelectBtn");
+        Component selColor = getField(dialog, "selectionColorBtn");
+        Component selOpacity = getField(dialog, "selectionOpacitySlider");
+
+        Point ptTermFont = SwingUtilities.convertPoint(termFont, 0, 0, dialog);
+        Point ptTermFontSize = SwingUtilities.convertPoint(termFontSize, 0, 0, dialog);
+        Point ptSelMode = SwingUtilities.convertPoint(selMode, 0, 0, dialog);
+        Point ptSelColor = SwingUtilities.convertPoint(selColor, 0, 0, dialog);
+        Point ptSelOpacity = SwingUtilities.convertPoint(selOpacity, 0, 0, dialog);
+
+        System.out.println("=== TerminalDisplayPanel Alignment ===");
+        System.out.println("termFontSelectBtn X: " + ptTermFont.x);
+        System.out.println("termFontSizeSelectBtn X: " + ptTermFontSize.x);
+        System.out.println("selectionModeSelectBtn X: " + ptSelMode.x);
+        System.out.println("selectionColorBtn X: " + ptSelColor.x);
+        System.out.println("selectionOpacitySlider X: " + ptSelOpacity.x);
+
+        assertEquals(ptTermFont.x, ptTermFontSize.x, "termFont 与 termFontSize 必须左对齐");
+        assertEquals(ptTermFont.x, ptSelMode.x, "termFont 与 selectionMode 必须左对齐");
+        assertEquals(ptTermFont.x, ptSelColor.x, "termFont 与 selectionColorBtn 必须左对齐");
+        assertEquals(ptTermFont.x, ptSelOpacity.x, "termFont 与 selectionOpacitySlider 必须左对齐");
+    }
+
+    private void verifyCloudSyncAlignment(SettingsDialog dialog) throws Exception {
+        Field fSync = SettingsDialog.class.getDeclaredField("cloudSyncSettingsPanel");
+        fSync.setAccessible(true);
+        CloudSyncSettingsPanel syncPanel = (CloudSyncSettingsPanel) fSync.get(dialog);
+        assertNotNull(syncPanel);
+
+        Component providerSel = getField(syncPanel, "providerSelectBtn");
+        Component gistToken = getField(syncPanel, "gistTokenField");
+        Component gistId = getField(syncPanel, "gistIdField");
+        Component gitExec = getField(syncPanel, "gitExecPathField");
+        Component masterPwd = getField(syncPanel, "masterPasswordField");
+        Component deviceName = getField(syncPanel, "deviceNameField");
+        Component cipher = getField(syncPanel, "cipherSuiteSelectBtn");
+
+        Point ptProv = SwingUtilities.convertPoint(providerSel, 0, 0, dialog);
+        Point ptToken = SwingUtilities.convertPoint(gistToken, 0, 0, dialog);
+        Point ptId = SwingUtilities.convertPoint(gistId, 0, 0, dialog);
+        Point ptExec = SwingUtilities.convertPoint(gitExec, 0, 0, dialog);
+        Point ptPwd = SwingUtilities.convertPoint(masterPwd, 0, 0, dialog);
+        Point ptDev = SwingUtilities.convertPoint(deviceName, 0, 0, dialog);
+        Point ptCipher = SwingUtilities.convertPoint(cipher, 0, 0, dialog);
+
+        System.out.println("=== CloudSyncSettingsPanel Alignment ===");
+        System.out.println("providerSelectBtn X: " + ptProv.x);
+        System.out.println("gistToken X: " + ptToken.x);
+        System.out.println("gistIdField X: " + ptId.x);
+        System.out.println("gitExec X: " + ptExec.x);
+        System.out.println("masterPwd X: " + ptPwd.x);
+        System.out.println("deviceNameField X: " + ptDev.x);
+        System.out.println("cipherSuiteSelectBtn X: " + ptCipher.x);
+
+        assertEquals(ptProv.x, ptToken.x, "providerSelectBtn 与 个人访问令牌 容器必须对齐");
+        assertEquals(ptProv.x, ptId.x, "providerSelectBtn 与 Gist ID 输入框必须对齐");
+        assertEquals(ptProv.x, ptExec.x, "Git 可执行路径 必须与后端选择框对齐");
+        assertEquals(ptProv.x, ptPwd.x, "同步主密码 必须与后端选择框对齐");
+        assertEquals(ptProv.x, ptDev.x, "本机设备标识 必须与后端选择框对齐");
+        assertEquals(ptProv.x, ptCipher.x, "加密套件选择 必须与后端选择框对齐");
+    }
+
+    private Component getField(Object obj, String fieldName) throws Exception {
+        Class<?> clazz = obj.getClass();
+        while (clazz != null) {
+            try {
+                Field f = clazz.getDeclaredField(fieldName);
+                f.setAccessible(true);
+                return (Component) f.get(obj);
+            } catch (NoSuchFieldException e) {
+                clazz = clazz.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(fieldName);
+    }
+
+    private void renderAndSave(SettingsDialog dialog, String fileName) throws Exception {
+        int w = dialog.getWidth();
+        int h = dialog.getHeight();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = image.createGraphics();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            dialog.getRootPane().paint(g2);
+        } finally {
+            g2.dispose();
+        }
+
+        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/" + fileName);
+        ImageIO.write(image, "png", out);
+        System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
+    }
+}

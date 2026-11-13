@@ -28,6 +28,7 @@ import com.jgl.bovinishell.updater.AutoUpdateService;
 import com.jgl.bovinishell.updater.ReleaseInfo;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -144,6 +145,12 @@ public class BoviniShellLauncher {
         SwingUtilities.invokeLater(() -> {
             try {
                 MainWindow mainWindow = new MainWindow();
+                // macOS 预创建 AWT Peer 并立即打通底层 NSWindow 原生透明度与毛玻璃视图，
+                // 彻底杜绝首次启动在 setVisible(true) 到异步主线程初始化之间的纯黑底色闪烁与延迟
+                if (MacWindowUtils.isMac()) {
+                    mainWindow.addNotify();
+                    MacWindowUtils.enableWindowTranslucency(mainWindow);
+                }
                 mainWindow.setVisible(true);
 
                 // 启动完成后延迟 3 秒触发内存优化周期：

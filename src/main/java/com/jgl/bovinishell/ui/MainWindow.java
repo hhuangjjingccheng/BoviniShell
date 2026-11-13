@@ -73,6 +73,7 @@ public class MainWindow extends JFrame {
      * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
      */
     public MainWindow() throws Exception {
+        setTitle("BoviniShell");
         loadConfigAndLocale();
         initLookAndFeel();
         initMacWindowStyle();
@@ -85,7 +86,6 @@ public class MainWindow extends JFrame {
             toolWindowManager.showLeft("Explorer");
             restoreActiveSessionsIfNeeded();
         }
-        setTitle("BoviniShell");
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override

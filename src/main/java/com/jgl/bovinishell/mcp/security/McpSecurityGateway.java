@@ -28,6 +28,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 
 /**
  * MCP 统一安全护栏与审计网关。
@@ -39,6 +40,9 @@ import java.util.concurrent.atomic.AtomicReference;
 public class McpSecurityGateway {
     private static final Logger log = LoggerFactory.getLogger(McpSecurityGateway.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final Pattern PROD_PATTERN = Pattern.compile(
+            "(?i)\\b(prod|production|prd|online)\\b|生产|线上|核心"
+    );
 
     /**
      * 人工审批回调接口（支持在 UI 模式弹窗确认或在单测环境中注入可编程断言策略）。
@@ -130,25 +134,73 @@ public class McpSecurityGateway {
             return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
         }
 
-        // 3. 非只读命令按当前配置的 McpSecurityPolicy 决策
+        // 3. 生产环境隔离保护：生产环境严禁无感自动放行状态变更命令（AUTO_APPROVE 强制降级为 GUARDED）
+        boolean isProd = isProductionEnvironment(sessionConfig);
         McpSecurityPolicy policy = loadCurrentPolicy();
+        if (isProd && policy == McpSecurityPolicy.AUTO_APPROVE) {
+            log.warn("[MCP Security] Target session [{}] is in PRODUCTION environment. Downgrading policy from AUTO_APPROVE to GUARDED.", sessionLabel);
+            policy = McpSecurityPolicy.GUARDED;
+        }
+
         if (policy == McpSecurityPolicy.READ_ONLY) {
             String reason = "Blocked by MCP READ_ONLY policy: mutating command is not permitted (" + processed + ")";
-            recordAudit(toolName, sessionLabel, processed, "BLOCKED", 0L);
+            recordAudit(toolName, sessionLabel, (isProd ? "[PROD] " : "") + processed, "BLOCKED", 0L);
             return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, reason);
         }
         if (policy == McpSecurityPolicy.AUTO_APPROVE) {
             return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
         }
 
-        // 4. GUARDED 模式下触发人工审批
-        McpApprovalDecision decision = promptUserApproval(sessionLabel, toolName, processed);
+        // 4. GUARDED 模式下触发人工审批（生产环境带上明确警示标识）
+        String promptLabel = isProd ? "【生产环境】" + sessionLabel : sessionLabel;
+        McpApprovalDecision decision = promptUserApproval(promptLabel, toolName, processed);
         if (decision == McpApprovalDecision.REJECT) {
-            String reason = "Rejected by user in GUARDED mode: " + processed;
-            recordAudit(toolName, sessionLabel, processed, "BLOCKED", 0L);
+            String reason = "Rejected by user in GUARDED mode" + (isProd ? " (Production Guard)" : "") + ": " + processed;
+            recordAudit(toolName, sessionLabel, (isProd ? "[PROD] " : "") + processed, "BLOCKED", 0L);
             return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, reason);
         }
         return new GatewayCheckResult(decision, processed, null);
+    }
+
+    /**
+     * 判定目标会话是否属于生产或高敏感环境。
+     * <p>
+     * 自动从 4 个维度识别生产环境：
+     * 1. 会话显式环境标识 (environment 字段含 prod/production/prd/online/生产/线上)
+     * 2. 会话标签列表 (tags 集合中包含 prod/production/生产/线上 等)
+     * 3. 会话所属分组/项目目录名称 (folderName 包含 生产环境/Production/prod 等)
+     * 4. 会话名称 (name 明确标记为 生产/线上/[PROD]/PRD 等)
+     *
+     * @param session 会话配置实体
+     * @return 若判定为生产环境返回 true，否则返回 false
+     */
+    public boolean isProductionEnvironment(SessionConfig session) {
+        if (session == null) {
+            return false;
+        }
+        if (session.getEnvironment() != null && !session.getEnvironment().isBlank()) {
+            if (PROD_PATTERN.matcher(session.getEnvironment()).find()) {
+                return true;
+            }
+        }
+        if (session.getTags() != null) {
+            for (String tag : session.getTags()) {
+                if (tag != null && PROD_PATTERN.matcher(tag).find()) {
+                    return true;
+                }
+            }
+        }
+        if (session.getFolderName() != null && !session.getFolderName().isBlank()) {
+            if (PROD_PATTERN.matcher(session.getFolderName()).find()) {
+                return true;
+            }
+        }
+        if (session.getName() != null && !session.getName().isBlank()) {
+            if (PROD_PATTERN.matcher(session.getName()).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -161,20 +213,27 @@ public class McpSecurityGateway {
      */
     public GatewayCheckResult evaluateMutatingFileAction(String toolName, String actionSummary, SessionConfig sessionConfig) {
         String sessionLabel = resolveSessionLabel(sessionConfig);
+        boolean isProd = isProductionEnvironment(sessionConfig);
         McpSecurityPolicy policy = loadCurrentPolicy();
+        if (isProd && policy == McpSecurityPolicy.AUTO_APPROVE) {
+            log.warn("[MCP Security] Target session [{}] is in PRODUCTION environment. Downgrading file mutation policy from AUTO_APPROVE to GUARDED.", sessionLabel);
+            policy = McpSecurityPolicy.GUARDED;
+        }
+
         if (policy == McpSecurityPolicy.READ_ONLY) {
             String reason = "Blocked by MCP READ_ONLY policy: file modification is not permitted (" + actionSummary + ")";
-            recordAudit(toolName, sessionLabel, actionSummary, "BLOCKED", 0L);
+            recordAudit(toolName, sessionLabel, (isProd ? "[PROD] " : "") + actionSummary, "BLOCKED", 0L);
             return new GatewayCheckResult(McpApprovalDecision.REJECT, actionSummary, reason);
         }
         if (policy == McpSecurityPolicy.AUTO_APPROVE) {
             return new GatewayCheckResult(McpApprovalDecision.ALLOW, actionSummary, null);
         }
 
-        McpApprovalDecision decision = promptUserApproval(sessionLabel, toolName, actionSummary);
+        String promptLabel = isProd ? "【生产环境】" + sessionLabel : sessionLabel;
+        McpApprovalDecision decision = promptUserApproval(promptLabel, toolName, actionSummary);
         if (decision != McpApprovalDecision.ALLOW) {
-            String reason = "File modification rejected by user: " + actionSummary;
-            recordAudit(toolName, sessionLabel, actionSummary, "BLOCKED", 0L);
+            String reason = "File modification rejected by user" + (isProd ? " (Production Guard)" : "") + ": " + actionSummary;
+            recordAudit(toolName, sessionLabel, (isProd ? "[PROD] " : "") + actionSummary, "BLOCKED", 0L);
             return new GatewayCheckResult(McpApprovalDecision.REJECT, actionSummary, reason);
         }
         return new GatewayCheckResult(McpApprovalDecision.ALLOW, actionSummary, null);

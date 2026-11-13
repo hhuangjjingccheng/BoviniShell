@@ -91,6 +91,14 @@ public class SessionConfig {
      * 关联的 SSH 端口转发隧道规则列表（支持 -L 本地转发、-R 远程转发、-D 动态 SOCKS5 代理）
      */
     private List<PortForwardRule> portForwardRules = new ArrayList<>();
+    /**
+     * 会话所属环境标识（如 PROD / STAGING / DEV / TEST / LOCAL，或自定义标签）
+     */
+    private String environment = "";
+    /**
+     * 会话自定义标签列表（例如 ["prod", "db", "k8s"]）
+     */
+    private List<String> tags = new ArrayList<>();
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -352,6 +360,44 @@ public class SessionConfig {
         }
     }
 
+    /**
+     * 获取会话所属环境标识（如 PROD / STAGING / DEV / TEST）。
+     */
+    public String getEnvironment() {
+        return environment != null ? environment : "";
+    }
+
+    /**
+     * 设置会话所属环境标识。
+     */
+    public void setEnvironment(String environment) {
+        this.environment = (environment != null && !environment.isBlank()) ? environment.trim() : "";
+    }
+
+    /**
+     * 获取会话标签列表（确保非 null）。
+     */
+    public List<String> getTags() {
+        if (tags == null) {
+            tags = new ArrayList<>();
+        }
+        return tags;
+    }
+
+    /**
+     * 设置会话标签列表。
+     */
+    public void setTags(List<String> tags) {
+        this.tags = new ArrayList<>();
+        if (tags != null) {
+            for (String t : tags) {
+                if (t != null && !t.isBlank()) {
+                    this.tags.add(t.trim());
+                }
+            }
+        }
+    }
+
     public static SessionConfig createLocalSession() {
         SessionConfig config = new SessionConfig();
         config.setName("Local Terminal");
@@ -471,6 +517,8 @@ public class SessionConfig {
         clone.k8sPodName = this.k8sPodName;
         clone.containerShell = this.containerShell;
         clone.setPortForwardRules(this.portForwardRules);
+        clone.environment = this.environment;
+        clone.setTags(this.tags);
         return clone;
     }
 
@@ -506,6 +554,8 @@ public class SessionConfig {
         this.k8sPodName = source.k8sPodName;
         this.containerShell = source.containerShell;
         this.setPortForwardRules(source.portForwardRules);
+        this.environment = source.environment;
+        this.setTags(source.tags);
     }
 
     /**

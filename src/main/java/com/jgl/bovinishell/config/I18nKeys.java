@@ -529,10 +529,14 @@ public interface I18nKeys {
     String MCP_TIMEOUT_LABEL = "mcp.timeout.label";
     String MCP_MAX_OUTPUT_LABEL = "mcp.max_output.label";
     String MCP_SECTION_INTEGRATION = "mcp.section.integration";
+    String MCP_CLIENT_CONFIG_LABEL = "mcp.client_config.label";
     String MCP_BTN_COPY_CONFIG = "mcp.btn.copy_config";
     String MCP_COPY_CONFIG_SUCCESS = "mcp.copy_config.success";
     String MCP_STATUS_RUNNING = "mcp.status.running";
     String MCP_STATUS_STOPPED = "mcp.status.stopped";
+    String MCP_STATUS_PORT_OCCUPIED = "mcp.status.port_occupied";
+    String MCP_STATUS_PORT_OCCUPIED_TIP = "mcp.status.port_occupied_tip";
+    String MCP_APPROVAL_PROD_WARN = "mcp.approval.prod.warn";
     String MCP_AUDIT_TITLE = "mcp.audit.title";
     String MCP_AUDIT_EMPTY = "mcp.audit.empty";
     String MCP_AUDIT_CLEAR = "mcp.audit.clear";

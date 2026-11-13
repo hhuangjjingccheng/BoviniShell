@@ -24,6 +24,8 @@ import com.jgl.bovinishell.mcp.prompts.TerminalErrorExplainPromptProvider;
 import com.jgl.bovinishell.mcp.resources.BoviniWorkspaceResourceProvider;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
+import com.jgl.bovinishell.mcp.tools.GitDiffTool;
+import com.jgl.bovinishell.mcp.tools.GitStatusTool;
 import com.jgl.bovinishell.mcp.tools.OpenRemoteEditorTool;
 import com.jgl.bovinishell.mcp.tools.ServerMetricsTool;
 import com.jgl.bovinishell.mcp.tools.SessionConnectTool;
@@ -119,6 +121,8 @@ public class AppModule extends AbstractModule {
         mcpToolBinder.addBinding().to(ServerMetricsTool.class);
         mcpToolBinder.addBinding().to(SftpFileTool.class);
         mcpToolBinder.addBinding().to(OpenRemoteEditorTool.class);
+        mcpToolBinder.addBinding().to(GitStatusTool.class);
+        mcpToolBinder.addBinding().to(GitDiffTool.class);
 
         Multibinder<McpResourceProvider> mcpResourceBinder = Multibinder.newSetBinder(binder(), McpResourceProvider.class);
         mcpResourceBinder.addBinding().to(BoviniWorkspaceResourceProvider.class);

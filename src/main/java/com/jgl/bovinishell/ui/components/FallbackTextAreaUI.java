@@ -94,11 +94,6 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
 
     @Override
     public View create(Element elem) {
-        Document doc = elem.getDocument();
-        Object i18nFlag = doc.getProperty("i18n");
-        if (Boolean.TRUE.equals(i18nFlag)) {
-            return super.create(elem);
-        }
         JTextComponent c = getComponent();
         if (c instanceof JTextArea textArea && textArea.getLineWrap()) {
             return new FallbackWrappedPlainView(elem, textArea.getWrapStyleWord());

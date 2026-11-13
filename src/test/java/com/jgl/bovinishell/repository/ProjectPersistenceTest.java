@@ -89,7 +89,7 @@ public class ProjectPersistenceTest {
             if (file.exists()) {
                 try {
                     content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-                    if (condition == null || condition.test(content)) {
+                    if (!content.isBlank() && (condition == null || condition.test(content))) {
                         return content;
                     }
                 } catch (Exception ignored) {
@@ -120,6 +120,7 @@ public class ProjectPersistenceTest {
     void testDeleteProjectWithFallback() throws Exception {
         repository.addProject("Temp-Group");
         assertTrue(repository.exists("Temp-Group"));
+        awaitFileCondition(mockDevJsonFile, s -> s.contains("Temp-Group"), 2500L);
 
         repository.deleteProject("Temp-Group", AppConstants.DEFAULT_FOLDER);
         assertFalse(repository.exists("Temp-Group"));
@@ -129,7 +130,7 @@ public class ProjectPersistenceTest {
         repository.deleteProject(AppConstants.DEFAULT_FOLDER, AppConstants.DEFAULT_FOLDER);
         assertTrue(repository.exists(AppConstants.DEFAULT_FOLDER));
 
-        String content = awaitFileCondition(mockDevJsonFile, s -> !s.contains("Temp-Group"), 2500L);
+        String content = awaitFileCondition(mockDevJsonFile, s -> s.contains(AppConstants.DEFAULT_FOLDER) && !s.contains("Temp-Group"), 2500L);
         assertFalse(content.contains("Temp-Group"));
         assertTrue(content.contains(AppConstants.DEFAULT_FOLDER));
     }

@@ -54,6 +54,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Locale;
 import javax.swing.border.EmptyBorder;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -96,6 +98,12 @@ public class SettingsDialog extends JDialog {
     private static final float TITLE_FONT_SIZE = 13.5f;
     private static final float LABEL_FONT_SIZE = 12.5f;
     private static final float DESC_FONT_SIZE = 11.5f;
+
+    // 标准化表单栅格尺寸常数 (遵循 macOS HIG 与 IntelliJ IDEA 严苛对齐体系)
+    private static final int STANDARD_LABEL_WIDTH = 130;
+    private static final int STANDARD_FIELD_WIDTH = 320;
+    private static final int MEDIUM_FIELD_WIDTH = 200;
+    private static final int COMPACT_FIELD_WIDTH = 140;
 
     // 卡片面板键名
     private static final String CARD_APPEARANCE = "card_appearance";
@@ -504,6 +512,26 @@ public class SettingsDialog extends JDialog {
         cardsPanel = new JPanel(cardLayout);
         cardsPanel.setOpaque(false);
         cardsPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        cardsPanel.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                for (Component comp : cardsPanel.getComponents()) {
+                    if (comp.isVisible() && comp instanceof JScrollPane sp) {
+                        JViewport vp = sp.getViewport();
+                        if (vp != null) {
+                            Point pos = vp.getViewPosition();
+                            Dimension extent = vp.getExtentSize();
+                            Dimension view = vp.getViewSize();
+                            if (extent.height >= view.height) {
+                                vp.setViewPosition(new Point(0, 0));
+                            } else if (pos.y > 0 && pos.y + extent.height > view.height) {
+                                vp.setViewPosition(new Point(0, Math.max(0, view.height - extent.height)));
+                            }
+                        }
+                    }
+                }
+            }
+        });
 
         // 构造各个分类的独立设置子面板
         cardsPanel.add(createScrollablePanel(createAppearancePanel()), CARD_APPEARANCE);
@@ -641,20 +669,56 @@ public class SettingsDialog extends JDialog {
         root.add(aboutCategory);
     }
 
+    private static class ScrollableFormWrapper extends JPanel implements Scrollable {
+        public ScrollableFormWrapper(LayoutManager layout) {
+            super(layout);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 20;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 60;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            Container parent = getParent();
+            if (parent instanceof JViewport vp) {
+                return vp.getWidth() > getPreferredSize().width;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
     private JScrollPane createScrollablePanel(JPanel content) {
         JScrollPane scroll = new JScrollPane(content);
         scroll.setBorder(null);
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
+        scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         ScrollBarUtils.applyIdeaScrollBar(scroll);
         return scroll;
     }
 
     private JPanel createFormWrapper(JPanel formContent) {
-        JPanel wrapper = new JPanel(new BorderLayout());
+        ScrollableFormWrapper wrapper = new ScrollableFormWrapper(new BorderLayout());
         wrapper.setOpaque(false);
-        wrapper.setBorder(new EmptyBorder(4, 16, 16, 0));
+        wrapper.setBorder(new EmptyBorder(4, 16, 12, 0));
         wrapper.add(formContent, BorderLayout.NORTH);
         return wrapper;
     }
@@ -687,7 +751,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         themeSelectBtn = new DropdownSelectButton<>(new String[]{"Dark", "Light"});
-        themeSelectBtn.setPreferredSize(new Dimension(300, 30));
+        themeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         themeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         themeSelectBtn.addSelectionListener(item -> {
             if (selectionPreviewCard != null) {
@@ -702,7 +766,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         langSelectBtn = new DropdownSelectButton<>(new String[]{"简体中文", "English"});
-        langSelectBtn.setPreferredSize(new Dimension(300, 30));
+        langSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(langSelectBtn, gbc);
 
@@ -730,7 +794,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         uiFontSelectBtn = new DropdownSelectButton<>();
-        uiFontSelectBtn.setPreferredSize(new Dimension(300, 30));
+        uiFontSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         uiFontSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(uiFontSelectBtn, gbc);
 
@@ -740,7 +804,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         uiFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{11, 12, 13, 14, 15, 16, 18});
-        uiFontSizeSelectBtn.setPreferredSize(new Dimension(140, 30));
+        uiFontSizeSelectBtn.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
         uiFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(uiFontSizeSelectBtn, gbc);
 
@@ -784,7 +848,7 @@ public class SettingsDialog extends JDialog {
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.insets = new Insets(4, 0, 4, 12);
         gbc.anchor = GridBagConstraints.WEST;
 
         // 1. 区域选择与说明
@@ -793,20 +857,20 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 6, 0);
+        gbc.insets = new Insets(2, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_AREA_WALLPAPERS)), gbc);
 
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 0, 8, 12);
+        gbc.insets = new Insets(0, 0, 6, 12);
         form.add(createDescriptionLabel("✦ " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_AREA_WALLPAPER_HINT)), gbc);
 
         // 2. 1:1 窗口微缩布局交互预览图 (Mini-Map：支持左/中/右/下点击秒切、双击选图与四区同屏壁纸预览)
         gbc.gridx = 0;
         gbc.gridy = 2;
         gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(4, 0, 10, 12);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(2, 0, 8, 12);
         areaWpPreviewCard = createAreaWallpaperPreviewCard();
         form.add(areaWpPreviewCard, gbc);
 
@@ -816,7 +880,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.insets = new Insets(4, 0, 4, 12);
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECT_AREA)), gbc);
 
         gbc.gridx = 1;
@@ -827,7 +891,8 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_AREA_SFTP)         // 下
         };
         areaSelectorBtn = new DropdownSelectButton<>(areaNames);
-        areaSelectorBtn.setPreferredSize(new Dimension(280, 30));
+        areaSelectorBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        areaSelectorBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         areaSelectorBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         areaSelectorBtn.addSelectionListener(selected -> {
             if (suppressAreaSelectorEvent) return;
@@ -844,17 +909,22 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
 
         gbc.gridx = 1;
-        JPanel wpRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel wpRow = new JPanel(new BorderLayout(6, 0));
         wpRow.setOpaque(false);
+        wpRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wpRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wpRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         areaWpPathField = new JTextField();
-        areaWpPathField.setPreferredSize(new Dimension(240, 30));
+        areaWpPathField.setPreferredSize(new Dimension(180, 30));
+        areaWpPathField.setMinimumSize(new Dimension(100, 30));
         areaWpPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         areaWpPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         areaWpPathField.setEditable(false);
 
         areaWpBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
         areaWpBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        areaWpBrowseBtn.setPreferredSize(new Dimension(64, 30));
         areaWpBrowseBtn.setFocusable(false);
         areaWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         areaWpBrowseBtn.addActionListener(e -> {
@@ -876,6 +946,7 @@ public class SettingsDialog extends JDialog {
 
         areaWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         areaWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        areaWpClearBtn.setPreferredSize(new Dimension(64, 30));
         areaWpClearBtn.setFocusable(false);
         areaWpClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         areaWpClearBtn.addActionListener(e -> {
@@ -889,9 +960,13 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        wpRow.add(areaWpPathField);
-        wpRow.add(areaWpBrowseBtn);
-        wpRow.add(areaWpClearBtn);
+        JPanel wpBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        wpBtns.setOpaque(false);
+        wpBtns.add(areaWpBrowseBtn);
+        wpBtns.add(areaWpClearBtn);
+
+        wpRow.add(areaWpPathField, BorderLayout.CENTER);
+        wpRow.add(wpBtns, BorderLayout.EAST);
         form.add(wpRow, gbc);
 
         // 5. 适应模式
@@ -906,7 +981,8 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_STRETCH),
                 I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CENTER)
         });
-        areaWpStyleSelectBtn.setPreferredSize(new Dimension(240, 30));
+        areaWpStyleSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        areaWpStyleSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         areaWpStyleSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         areaWpStyleSelectBtn.addSelectionListener(selected -> {
             AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
@@ -924,14 +1000,17 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel opacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel opacityRow = new JPanel(new BorderLayout(8, 0));
         opacityRow.setOpaque(false);
+        opacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         areaWpOpacitySlider = new JSlider(5, 95, 25);
-        areaWpOpacitySlider.setPreferredSize(new Dimension(180, 30));
         areaWpOpacitySlider.setOpaque(false);
         areaWpOpacityValLabel = new JLabel("25%");
         areaWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         areaWpOpacityValLabel.setPreferredSize(new Dimension(45, 30));
+        areaWpOpacityValLabel.setMinimumSize(new Dimension(45, 30));
         areaWpOpacitySlider.addChangeListener(e -> {
             areaWpOpacityValLabel.setText(areaWpOpacitySlider.getValue() + "%");
             AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
@@ -941,8 +1020,8 @@ public class SettingsDialog extends JDialog {
             }
             if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
         });
-        opacityRow.add(areaWpOpacitySlider);
-        opacityRow.add(areaWpOpacityValLabel);
+        opacityRow.add(areaWpOpacitySlider, BorderLayout.CENTER);
+        opacityRow.add(areaWpOpacityValLabel, BorderLayout.EAST);
         form.add(opacityRow, gbc);
 
         // 7. 四边半透明与 RGB 颜色（与「外观」面板双向实时联动）
@@ -991,7 +1070,7 @@ public class SettingsDialog extends JDialog {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.anchor = GridBagConstraints.WEST;
-        gbc.insets = new Insets(18, 0, 8, 0);
+        gbc.insets = new Insets(12, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FRAME_TRANSLUCENCY)), gbc);
 
         // 1. 四边半透明度滑块 (0% ~ 100%) + 恢复默认毛玻璃按钮
@@ -999,15 +1078,17 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.insets = new Insets(4, 0, 4, 12);
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FRAME_TRANSPARENCY)), gbc);
 
         gbc.gridx = 1;
-        JPanel transRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel transRow = new JPanel(new BorderLayout(8, 0));
         transRow.setOpaque(false);
+        transRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        transRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        transRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         JSlider slider = new JSlider(0, 100, currentFrameTransparency);
-        slider.setPreferredSize(new Dimension(180, 30));
         slider.setOpaque(false);
 
         JLabel valLabel = new JLabel(currentFrameTransparency + "%");
@@ -1033,9 +1114,15 @@ public class SettingsDialog extends JDialog {
             syncFrameTranslucencyControls();
         });
 
-        transRow.add(slider);
-        transRow.add(valLabel);
-        transRow.add(resetBtn);
+        JPanel transEast = new JPanel();
+        transEast.setLayout(new BoxLayout(transEast, BoxLayout.X_AXIS));
+        transEast.setOpaque(false);
+        transEast.add(valLabel);
+        transEast.add(Box.createHorizontalStrut(6));
+        transEast.add(resetBtn);
+
+        transRow.add(slider, BorderLayout.CENTER);
+        transRow.add(transEast, BorderLayout.EAST);
         form.add(transRow, gbc);
 
         // 2. 四边 RGB 颜色调节 (拾色器按钮 + Hex 预览 + R / G / B 三个 0~255 数值调节器)
@@ -1044,7 +1131,8 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FRAME_COLOR)), gbc);
 
         gbc.gridx = 1;
-        JPanel rgbRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel rgbRow = new JPanel();
+        rgbRow.setLayout(new BoxLayout(rgbRow, BoxLayout.X_AXIS));
         rgbRow.setOpaque(false);
 
         Color initColor = resolveCurrentFrameColor();
@@ -1125,12 +1213,19 @@ public class SettingsDialog extends JDialog {
         bLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
 
         rgbRow.add(colorBtn);
+        rgbRow.add(Box.createHorizontalStrut(8));
         rgbRow.add(hexLabel);
+        rgbRow.add(Box.createHorizontalStrut(8));
         rgbRow.add(rLabel);
+        rgbRow.add(Box.createHorizontalStrut(4));
         rgbRow.add(rSpinner);
+        rgbRow.add(Box.createHorizontalStrut(6));
         rgbRow.add(gLabel);
+        rgbRow.add(Box.createHorizontalStrut(4));
         rgbRow.add(gSpinner);
+        rgbRow.add(Box.createHorizontalStrut(6));
         rgbRow.add(bLabel);
+        rgbRow.add(Box.createHorizontalStrut(4));
         rgbRow.add(bSpinner);
         form.add(rgbRow, gbc);
 
@@ -1138,8 +1233,15 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 0;
         gbc.gridy = startRow + 3;
         gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 6, 12);
+        gbc.insets = new Insets(2, 0, 4, 12);
         form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_FRAME_TRANSLUCENCY)), gbc);
+
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridy = startRow + 4;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         if (this.frameTransparencySlider == null) {
             this.frameTransparencySlider = slider;
@@ -1169,7 +1271,7 @@ public class SettingsDialog extends JDialog {
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.insets = new Insets(4, 0, 4, 12);
         gbc.anchor = GridBagConstraints.WEST;
 
         // 1. 分组标题与说明
@@ -1178,20 +1280,20 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 6, 0);
+        gbc.insets = new Insets(2, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DIALOG_WALLPAPER)), gbc);
 
         gbc.gridy = 1;
-        gbc.insets = new Insets(2, 0, 8, 12);
+        gbc.insets = new Insets(0, 0, 6, 12);
         form.add(createDescriptionLabel("✦ " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_DIALOG_WALLPAPER_HINT)), gbc);
 
         // 2. 1:1 弹框与菜单三合一拟真预览画板（模态窗口 + 右键菜单 + 传输记录浮窗，双击直接选图）
         gbc.gridx = 0;
         gbc.gridy = 2;
         gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(4, 0, 10, 12);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(2, 0, 8, 12);
         dialogWpPreviewCard = createDialogWallpaperPreviewCard();
         form.add(dialogWpPreviewCard, gbc);
 
@@ -1201,7 +1303,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.insets = new Insets(4, 0, 4, 12);
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECT_AREA)), gbc);
 
         gbc.gridx = 1;
@@ -1211,7 +1313,8 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_AREA_FLOATING_POPOVER)  // 浮：悬浮卡片
         };
         dialogAreaSelectorBtn = new DropdownSelectButton<>(dialogAreaNames);
-        dialogAreaSelectorBtn.setPreferredSize(new Dimension(280, 30));
+        dialogAreaSelectorBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        dialogAreaSelectorBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         dialogAreaSelectorBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         dialogAreaSelectorBtn.addSelectionListener(selected -> {
             if (suppressDialogSelectorEvent) return;
@@ -1228,17 +1331,22 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
 
         gbc.gridx = 1;
-        JPanel wpRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel wpRow = new JPanel(new BorderLayout(6, 0));
         wpRow.setOpaque(false);
+        wpRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wpRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wpRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         dialogWpPathField = new JTextField();
-        dialogWpPathField.setPreferredSize(new Dimension(240, 30));
+        dialogWpPathField.setPreferredSize(new Dimension(180, 30));
+        dialogWpPathField.setMinimumSize(new Dimension(100, 30));
         dialogWpPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         dialogWpPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         dialogWpPathField.setEditable(false);
 
         dialogWpBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
         dialogWpBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        dialogWpBrowseBtn.setPreferredSize(new Dimension(64, 30));
         dialogWpBrowseBtn.setFocusable(false);
         dialogWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dialogWpBrowseBtn.addActionListener(e -> {
@@ -1256,6 +1364,7 @@ public class SettingsDialog extends JDialog {
 
         dialogWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         dialogWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        dialogWpClearBtn.setPreferredSize(new Dimension(64, 30));
         dialogWpClearBtn.setFocusable(false);
         dialogWpClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dialogWpClearBtn.addActionListener(e -> {
@@ -1265,9 +1374,13 @@ public class SettingsDialog extends JDialog {
             updateAreaWallpaperPreview(currentSelectedDialogArea, "");
         });
 
-        wpRow.add(dialogWpPathField);
-        wpRow.add(dialogWpBrowseBtn);
-        wpRow.add(dialogWpClearBtn);
+        JPanel wpBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        wpBtns.setOpaque(false);
+        wpBtns.add(dialogWpBrowseBtn);
+        wpBtns.add(dialogWpClearBtn);
+
+        wpRow.add(dialogWpPathField, BorderLayout.CENTER);
+        wpRow.add(wpBtns, BorderLayout.EAST);
         form.add(wpRow, gbc);
 
         // 5. 适应模式
@@ -1282,7 +1395,8 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_STRETCH),
                 I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CENTER)
         });
-        dialogWpStyleSelectBtn.setPreferredSize(new Dimension(240, 30));
+        dialogWpStyleSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        dialogWpStyleSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         dialogWpStyleSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         dialogWpStyleSelectBtn.addSelectionListener(selected -> {
             AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
@@ -1297,10 +1411,13 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel opacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel opacityRow = new JPanel(new BorderLayout(8, 0));
         opacityRow.setOpaque(false);
+        opacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+
         dialogWpOpacitySlider = new JSlider(5, 95, 25);
-        dialogWpOpacitySlider.setPreferredSize(new Dimension(180, 30));
         dialogWpOpacitySlider.setOpaque(false);
         dialogWpOpacityValLabel = new JLabel("25%");
         dialogWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
@@ -1311,9 +1428,18 @@ public class SettingsDialog extends JDialog {
             state.opacity = dialogWpOpacitySlider.getValue();
             if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
         });
-        opacityRow.add(dialogWpOpacitySlider);
-        opacityRow.add(dialogWpOpacityValLabel);
+        opacityRow.add(dialogWpOpacitySlider, BorderLayout.CENTER);
+        opacityRow.add(dialogWpOpacityValLabel, BorderLayout.EAST);
         form.add(opacityRow, gbc);
+
+        // 7. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 7;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         return createFormWrapper(form);
     }
@@ -1326,13 +1452,13 @@ public class SettingsDialog extends JDialog {
         int pad = 8;
         int gap = 8;
         int topY = 30;
-        int availW = Math.max(160, w - pad * 2);
-        int availH = Math.max(100, h - topY - pad);
+        int availW = Math.max(380, w - pad * 2);
+        int availH = Math.max(170, h - topY - pad);
 
         int leftW = Math.round(availW * 0.56f);
         int rightW = Math.max(80, availW - leftW - gap);
-        int menuH = Math.round(availH * 0.52f);
-        int popoverH = Math.max(40, availH - menuH - gap);
+        int menuH = Math.max(65, Math.round(availH * 0.52f));
+        int popoverH = Math.max(45, availH - menuH - gap);
 
         map.put(AreaType.DIALOG, new Rectangle(pad, topY, leftW, availH));
         map.put(AreaType.POPUP_MENU, new Rectangle(pad + leftW + gap, topY, rightW, menuH));
@@ -1422,8 +1548,9 @@ public class SettingsDialog extends JDialog {
             }
         };
 
-        card.setPreferredSize(new Dimension(486, 218));
-        card.setMinimumSize(new Dimension(440, 200));
+        card.setPreferredSize(new Dimension(540, 218));
+        card.setMinimumSize(new Dimension(440, 218));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 218));
         card.setOpaque(false);
 
         card.addMouseMotionListener(new MouseMotionAdapter() {
@@ -1802,11 +1929,11 @@ public class SettingsDialog extends JDialog {
         int pad = 8;
         int gap = 6;
         int topY = 28;
-        int availW = Math.max(120, w - pad * 2);
-        int availH = Math.max(80, h - topY - pad);
+        int availW = Math.max(380, w - pad * 2);
+        int availH = Math.max(170, h - topY - pad);
 
-        int topH = Math.round(availH * 0.63f);
-        int botH = Math.max(36, availH - topH - gap);
+        int topH = Math.max(85, Math.round(availH * 0.63f));
+        int botH = Math.max(45, availH - topH - gap);
 
         int leftW = Math.round(availW * 0.22f);
         int rightW = Math.round(availW * 0.24f);
@@ -1911,8 +2038,9 @@ public class SettingsDialog extends JDialog {
             }
         };
 
-        card.setPreferredSize(new Dimension(486, 218));
-        card.setMinimumSize(new Dimension(440, 200));
+        card.setPreferredSize(new Dimension(540, 218));
+        card.setMinimumSize(new Dimension(440, 218));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 218));
         card.setOpaque(false);
 
         card.addMouseMotionListener(new MouseMotionAdapter() {
@@ -2234,7 +2362,8 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridy = 6;
         gbc.insets = new Insets(4, 0, 2, 12);
-        JPanel pathRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel pathRow = new JPanel();
+        pathRow.setLayout(new BoxLayout(pathRow, BoxLayout.X_AXIS));
         pathRow.setOpaque(false);
         JLabel pLbl = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_DATA_PATH));
         pLbl.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
@@ -2258,12 +2387,22 @@ public class SettingsDialog extends JDialog {
             }
         });
         pathRow.add(pLbl);
+        pathRow.add(Box.createHorizontalStrut(6));
         pathRow.add(dataPathValueLabel);
         form.add(pathRow, gbc);
 
         gbc.gridy = 7;
         gbc.insets = new Insets(2, 0, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_DATA_STORAGE)), gbc);
+
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 8;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         return createFormWrapper(form);
     }
@@ -2276,7 +2415,7 @@ public class SettingsDialog extends JDialog {
         form.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
 
         // 1. 终端字体
         gbc.gridx = 0;
@@ -2296,7 +2435,8 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         termFontSelectBtn = new DropdownSelectButton<>();
-        termFontSelectBtn.setPreferredSize(new Dimension(300, 30));
+        termFontSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        termFontSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         termFontSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(termFontSelectBtn, gbc);
 
@@ -2306,7 +2446,8 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         termFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{12, 13, 14, 15, 16, 18, 20});
-        termFontSizeSelectBtn.setPreferredSize(new Dimension(140, 30));
+        termFontSizeSelectBtn.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
+        termFontSizeSelectBtn.setMinimumSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
         termFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(termFontSizeSelectBtn, gbc);
 
@@ -2338,7 +2479,8 @@ public class SettingsDialog extends JDialog {
                 "UNDERLINE",
                 "VERTICAL_BAR"
         });
-        cursorShapeSelectBtn.setPreferredSize(new Dimension(200, 30));
+        cursorShapeSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        cursorShapeSelectBtn.setMinimumSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
         cursorShapeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(cursorShapeSelectBtn, gbc);
 
@@ -2373,17 +2515,22 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
 
         gbc.gridx = 1;
-        JPanel wpRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel wpRow = new JPanel(new BorderLayout(6, 0));
         wpRow.setOpaque(false);
+        wpRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wpRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wpRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         wallpaperPathField = new JTextField();
-        wallpaperPathField.setPreferredSize(new Dimension(240, 30));
+        wallpaperPathField.setPreferredSize(new Dimension(180, 30));
+        wallpaperPathField.setMinimumSize(new Dimension(100, 30));
         wallpaperPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         wallpaperPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         wallpaperPathField.setEditable(false);
 
         wallpaperBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
         wallpaperBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        wallpaperBrowseBtn.setPreferredSize(new Dimension(64, 30));
         wallpaperBrowseBtn.setFocusable(false);
         wallpaperBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         wallpaperBrowseBtn.addActionListener(e -> {
@@ -2406,6 +2553,7 @@ public class SettingsDialog extends JDialog {
 
         wallpaperClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         wallpaperClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        wallpaperClearBtn.setPreferredSize(new Dimension(64, 30));
         wallpaperClearBtn.setFocusable(false);
         wallpaperClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         wallpaperClearBtn.addActionListener(e -> {
@@ -2420,9 +2568,13 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        wpRow.add(wallpaperPathField);
-        wpRow.add(wallpaperBrowseBtn);
-        wpRow.add(wallpaperClearBtn);
+        JPanel wpBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        wpBtns.setOpaque(false);
+        wpBtns.add(wallpaperBrowseBtn);
+        wpBtns.add(wallpaperClearBtn);
+
+        wpRow.add(wallpaperPathField, BorderLayout.CENTER);
+        wpRow.add(wpBtns, BorderLayout.EAST);
         form.add(wpRow, gbc);
 
         // 3.2 适应模式
@@ -2437,7 +2589,8 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_STRETCH),
                 I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_STYLE_CENTER)
         });
-        wallpaperStyleSelectBtn.setPreferredSize(new Dimension(240, 30));
+        wallpaperStyleSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wallpaperStyleSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         wallpaperStyleSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         wallpaperStyleSelectBtn.addActionListener(e -> {
             if (wallpaperPreviewCard != null) {
@@ -2458,10 +2611,13 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel opacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel opacityRow = new JPanel(new BorderLayout(8, 0));
         opacityRow.setOpaque(false);
+        opacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+
         wallpaperOpacitySlider = new JSlider(5, 95, 25);
-        wallpaperOpacitySlider.setPreferredSize(new Dimension(180, 30));
         wallpaperOpacitySlider.setOpaque(false);
         wallpaperOpacityValLabel = new JLabel("25%");
         wallpaperOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
@@ -2479,8 +2635,8 @@ public class SettingsDialog extends JDialog {
                 if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
             }
         });
-        opacityRow.add(wallpaperOpacitySlider);
-        opacityRow.add(wallpaperOpacityValLabel);
+        opacityRow.add(wallpaperOpacitySlider, BorderLayout.CENTER);
+        opacityRow.add(wallpaperOpacityValLabel, BorderLayout.EAST);
         form.add(opacityRow, gbc);
 
         // 3.4 提示说明
@@ -2521,7 +2677,8 @@ public class SettingsDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_FROST_WHITE),
                 I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_MODE_CUSTOM)
         });
-        selectionModeSelectBtn.setPreferredSize(new Dimension(320, 30));
+        selectionModeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        selectionModeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         selectionModeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         selectionModeSelectBtn.addActionListener(e -> updateSelectionControlsState());
         selectionModeSelectBtn.addSelectionListener(item -> updateSelectionControlsState());
@@ -2533,7 +2690,8 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_COLOR)), gbc);
 
         gbc.gridx = 1;
-        JPanel colorRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel colorRow = new JPanel();
+        colorRow.setLayout(new BoxLayout(colorRow, BoxLayout.X_AXIS));
         colorRow.setOpaque(false);
 
         selectionColorBtn = new JButton() {
@@ -2575,6 +2733,7 @@ public class SettingsDialog extends JDialog {
         selectionColorHexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
 
         colorRow.add(selectionColorBtn);
+        colorRow.add(Box.createHorizontalStrut(8));
         colorRow.add(selectionColorHexLabel);
         form.add(colorRow, gbc);
 
@@ -2584,22 +2743,25 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel selOpacityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel selOpacityRow = new JPanel(new BorderLayout(8, 0));
         selOpacityRow.setOpaque(false);
+        selOpacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        selOpacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        selOpacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+
         selectionOpacitySlider = new JSlider(5, 100, 65);
-        selectionOpacitySlider.setPreferredSize(new Dimension(180, 30));
         selectionOpacitySlider.setOpaque(false);
         selectionOpacityValLabel = new JLabel("65%");
         selectionOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        selectionOpacityValLabel.setPreferredSize(new Dimension(100, 30));
+        selectionOpacityValLabel.setPreferredSize(new Dimension(45, 30));
         selectionOpacitySlider.addChangeListener(e -> {
             selectionOpacityValLabel.setText(selectionOpacitySlider.getValue() + "%");
             if (selectionPreviewCard != null) {
                 selectionPreviewCard.repaint();
             }
         });
-        selOpacityRow.add(selectionOpacitySlider);
-        selOpacityRow.add(selectionOpacityValLabel);
+        selOpacityRow.add(selectionOpacitySlider, BorderLayout.CENTER);
+        selOpacityRow.add(selectionOpacityValLabel, BorderLayout.EAST);
         form.add(selOpacityRow, gbc);
 
         // 4.4 提示说明
@@ -2675,6 +2837,15 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(8, 0, 10, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(
                 I18nKeys.SETTINGS_TERMINAL_GPU_PIPELINE_STATUS, GpuRenderPipeline.describeActivePipeline())), gbc);
+
+        // 7. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 30;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         return createFormWrapper(form);
     }
@@ -2981,7 +3152,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         defaultPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
-        defaultPortField.setPreferredSize(new Dimension(140, 30));
+        defaultPortField.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
         defaultPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         defaultPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         form.add(defaultPortField, gbc);
@@ -2992,7 +3163,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         timeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60});
-        timeoutSelectBtn.setPreferredSize(new Dimension(200, 30));
+        timeoutSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
         timeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(timeoutSelectBtn, gbc);
 
@@ -3002,7 +3173,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         keepAliveSelectBtn = new DropdownSelectButton<>(new Integer[]{15, 30, 60, 120});
-        keepAliveSelectBtn.setPreferredSize(new Dimension(200, 30));
+        keepAliveSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
         keepAliveSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(keepAliveSelectBtn, gbc);
 
@@ -3011,6 +3182,14 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.insets = new Insets(6, 0, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEEPALIVE)), gbc);
+
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 5;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         return createFormWrapper(form);
     }
@@ -3061,7 +3240,7 @@ public class SettingsDialog extends JDialog {
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JAVA_HOME)), gbc);
 
         gbc.gridy = 3;
-        gbc.insets = new Insets(6, 0, 6, 16);
+        gbc.insets = new Insets(6, 0, 6, 12);
         JPanel customHomePanel = new JPanel(new BorderLayout(8, 0));
         customHomePanel.setOpaque(false);
 
@@ -3081,7 +3260,7 @@ public class SettingsDialog extends JDialog {
 
         // 3. 快速选择与自动检测
         gbc.gridy = 4;
-        gbc.insets = new Insets(6, 0, 6, 16);
+        gbc.insets = new Insets(6, 0, 6, 12);
         JPanel quickSelectPanel = new JPanel(new BorderLayout(8, 0));
         quickSelectPanel.setOpaque(false);
 
@@ -3107,6 +3286,15 @@ public class SettingsDialog extends JDialog {
         gbc.gridy = 6;
         gbc.insets = new Insets(0, 0, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_JAVA_RESTART)), gbc);
+
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 7;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         return createFormWrapper(form);
     }
@@ -3158,7 +3346,7 @@ public class SettingsDialog extends JDialog {
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FORMATTING_ENGINE)), gbc);
 
         gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 4, 16);
+        gbc.insets = new Insets(4, 0, 4, 12);
         JPanel shfmtInputPanel = new JPanel(new BorderLayout(8, 0));
         shfmtInputPanel.setOpaque(false);
 
@@ -3219,6 +3407,14 @@ public class SettingsDialog extends JDialog {
         shortcutBox.add(sc3);
         form.add(shortcutBox, gbc);
 
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 11;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
+
         return createFormWrapper(form);
     }
 
@@ -3261,7 +3457,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         mcpPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
-        mcpPortField.setPreferredSize(new Dimension(140, 30));
+        mcpPortField.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
         mcpPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         mcpPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         form.add(mcpPortField, gbc);
@@ -3271,35 +3467,43 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_TOKEN_LABEL)), gbc);
 
         gbc.gridx = 1;
-        JPanel tokenRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel tokenRow = new JPanel(new BorderLayout(6, 0));
         tokenRow.setOpaque(false);
+        tokenRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        tokenRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        tokenRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+
         mcpAuthTokenField = new JTextField();
-        mcpAuthTokenField.setPreferredSize(new Dimension(260, 30));
         mcpAuthTokenField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         mcpAuthTokenField.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
 
         mcpRegenTokenBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_TOKEN_REGENERATE));
         mcpRegenTokenBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        mcpRegenTokenBtn.setPreferredSize(new Dimension(100, 30));
+        mcpRegenTokenBtn.setPreferredSize(new Dimension(90, 30));
+        mcpRegenTokenBtn.setMinimumSize(new Dimension(90, 30));
         mcpRegenTokenBtn.setFocusable(false);
 
-        tokenRow.add(mcpAuthTokenField);
-        tokenRow.add(mcpRegenTokenBtn);
+        tokenRow.add(mcpAuthTokenField, BorderLayout.CENTER);
+        tokenRow.add(mcpRegenTokenBtn, BorderLayout.EAST);
         form.add(tokenRow, gbc);
 
         gbc.gridx = 0;
         gbc.gridy = 4;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(4, 0, 4, 12);
+        gbc.gridwidth = 1;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_CLIENT_CONFIG_LABEL)), gbc);
+
+        gbc.gridx = 1;
         mcpCopyConfigBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_BTN_COPY_CONFIG));
         mcpCopyConfigBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        mcpCopyConfigBtn.setPreferredSize(new Dimension(150, 30));
         mcpCopyConfigBtn.setFocusable(false);
-        JPanel copyBtnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        copyBtnRow.setOpaque(false);
-        copyBtnRow.add(mcpCopyConfigBtn);
-        form.add(copyBtnRow, gbc);
+        mcpCopyConfigBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        form.add(mcpCopyConfigBtn, gbc);
 
+        gbc.gridx = 0;
         gbc.gridy = 5;
+        gbc.gridwidth = 2;
         gbc.insets = new Insets(2, 0, 8, 12);
         form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.MCP_DESC_SERVER)), gbc);
 
@@ -3335,7 +3539,7 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         mcpTimeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60, 120});
-        mcpTimeoutSelectBtn.setPreferredSize(new Dimension(180, 30));
+        mcpTimeoutSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
         mcpTimeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(mcpTimeoutSelectBtn, gbc);
 
@@ -3345,9 +3549,19 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         mcpMaxOutputSelectBtn = new DropdownSelectButton<>(new Integer[]{4096, 8192, 16384, 32768, 65536});
-        mcpMaxOutputSelectBtn.setPreferredSize(new Dimension(180, 30));
+        mcpMaxOutputSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        mcpMaxOutputSelectBtn.setMinimumSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
         mcpMaxOutputSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(mcpMaxOutputSelectBtn, gbc);
+
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        gbc.gridx = 0;
+        gbc.gridy = 10;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        form.add(Box.createGlue(), gbc);
 
         return createFormWrapper(form);
     }
@@ -3415,7 +3629,8 @@ public class SettingsDialog extends JDialog {
         // 按钮操作栏
         gbc.gridy = 4;
         gbc.insets = new Insets(2, 0, 6, 16);
-        JPanel updateBtnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel updateBtnRow = new JPanel();
+        updateBtnRow.setLayout(new BoxLayout(updateBtnRow, BoxLayout.X_AXIS));
         updateBtnRow.setOpaque(false);
 
         checkUpdateBtn = new JButton(isEn ? "Check for Updates" : "检查更新");
@@ -3458,8 +3673,11 @@ public class SettingsDialog extends JDialog {
         });
 
         updateBtnRow.add(checkUpdateBtn);
+        updateBtnRow.add(Box.createHorizontalStrut(8));
         updateBtnRow.add(downloadUpdateBtn);
+        updateBtnRow.add(Box.createHorizontalStrut(8));
         updateBtnRow.add(applyUpdateBtn);
+        updateBtnRow.add(Box.createHorizontalStrut(8));
         updateBtnRow.add(openReleasePageBtn);
         form.add(updateBtnRow, gbc);
 
@@ -3855,7 +4073,8 @@ public class SettingsDialog extends JDialog {
         JPanel exportActionBox = new JPanel(new BorderLayout());
         exportActionBox.setOpaque(false);
 
-        JPanel selectToggleBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel selectToggleBox = new JPanel();
+        selectToggleBox.setLayout(new BoxLayout(selectToggleBox, BoxLayout.X_AXIS));
         selectToggleBox.setOpaque(false);
         JButton selectAllBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_SELECT_ALL));
         selectAllBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -3870,6 +4089,7 @@ public class SettingsDialog extends JDialog {
         deselectAllBtn.addActionListener(e -> checkBoxes.values().forEach(c -> c.setSelected(false)));
 
         selectToggleBox.add(selectAllBtn);
+        selectToggleBox.add(Box.createHorizontalStrut(8));
         selectToggleBox.add(deselectAllBtn);
         exportActionBox.add(selectToggleBox, BorderLayout.WEST);
 
@@ -3929,14 +4149,18 @@ public class SettingsDialog extends JDialog {
         strategyGroup.add(overwriteRadio);
         strategyGroup.add(mergeRadio);
 
-        JPanel overwriteRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel overwriteRow = new JPanel();
+        overwriteRow.setLayout(new BoxLayout(overwriteRow, BoxLayout.X_AXIS));
         overwriteRow.setOpaque(false);
         overwriteRow.add(overwriteRadio);
+        overwriteRow.add(Box.createHorizontalStrut(4));
         overwriteRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE_DESC)));
 
-        JPanel mergeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel mergeRow = new JPanel();
+        mergeRow.setLayout(new BoxLayout(mergeRow, BoxLayout.X_AXIS));
         mergeRow.setOpaque(false);
         mergeRow.add(mergeRadio);
+        mergeRow.add(Box.createHorizontalStrut(4));
         mergeRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE_DESC)));
 
         strategyPanel.add(overwriteRow);
@@ -3946,7 +4170,8 @@ public class SettingsDialog extends JDialog {
         // 导入按钮区
         gbc.gridy = 7;
         gbc.insets = new Insets(12, 0, 8, 16);
-        JPanel importButtonsBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel importButtonsBox = new JPanel();
+        importButtonsBox.setLayout(new BoxLayout(importButtonsBox, BoxLayout.X_AXIS));
         importButtonsBox.setOpaque(false);
 
         JButton importZipBtn = new JButton("📦 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_IMPORT_ZIP));
@@ -3968,6 +4193,7 @@ public class SettingsDialog extends JDialog {
         });
 
         importButtonsBox.add(importZipBtn);
+        importButtonsBox.add(Box.createHorizontalStrut(10));
         importButtonsBox.add(importJsonBtn);
         form.add(importButtonsBox, gbc);
 
@@ -4331,6 +4557,8 @@ public class SettingsDialog extends JDialog {
     private JLabel createFormLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        label.setPreferredSize(new Dimension(STANDARD_LABEL_WIDTH, 30));
+        label.setMinimumSize(new Dimension(STANDARD_LABEL_WIDTH, 30));
         return label;
     }
 
@@ -4572,6 +4800,18 @@ public class SettingsDialog extends JDialog {
             DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
             if (node == null || !(node.getUserObject() instanceof NavNodeUserObject userObj)) return;
 
+            // 若选中的节点存在子节点（如顶级分类「终端设置」「外观与行为」「运行环境」「编辑器与脚本」等），
+            // 遵循 IntelliJ IDEA New UI 交互规范：自动级联选中并展开其第一个有效子配置页面，避免展示空白父级或空落差
+            if (!node.isLeaf() && node.getChildCount() > 0) {
+                DefaultMutableTreeNode firstChild = (DefaultMutableTreeNode) node.getFirstChild();
+                TreePath childPath = new TreePath(firstChild.getPath());
+                SwingUtilities.invokeLater(() -> {
+                    navTree.setSelectionPath(childPath);
+                    navTree.scrollPathToVisible(childPath);
+                });
+                return;
+            }
+
             // 更新顶部面包屑
             if (userObj.getParentCategory() != null) {
                 breadcrumbLabel.setText(userObj.getParentCategory() + "  ›  " + userObj.getTitle());
@@ -4582,6 +4822,7 @@ public class SettingsDialog extends JDialog {
             // 切换右侧卡片
             if (userObj.getCardKey() != null) {
                 cardLayout.show(cardsPanel, userObj.getCardKey());
+                resetActiveCardScroll();
             }
         });
 
@@ -5200,7 +5441,20 @@ public class SettingsDialog extends JDialog {
                 TreePath path = new TreePath(node.getPath());
                 navTree.setSelectionPath(path);
                 navTree.scrollPathToVisible(path);
+                resetActiveCardScroll();
                 return;
+            }
+        }
+    }
+
+    private void resetActiveCardScroll() {
+        if (cardsPanel == null) return;
+        for (Component comp : cardsPanel.getComponents()) {
+            if (comp.isVisible() && comp instanceof JScrollPane sp) {
+                JViewport vp = sp.getViewport();
+                if (vp != null) {
+                    vp.setViewPosition(new Point(0, 0));
+                }
             }
         }
     }
