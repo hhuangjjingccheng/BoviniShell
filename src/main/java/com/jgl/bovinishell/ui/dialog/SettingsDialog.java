@@ -16,6 +16,7 @@ import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.ui.ShortcutManager;
+import com.jgl.bovinishell.ui.components.AlignedSliderUI;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
@@ -1006,6 +1007,7 @@ public class SettingsDialog extends JDialog {
         opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         areaWpOpacitySlider = new JSlider(5, 95, 25);
+        areaWpOpacitySlider.setUI(new AlignedSliderUI());
         areaWpOpacitySlider.setOpaque(false);
         areaWpOpacityValLabel = new JLabel("25%");
         areaWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
@@ -1089,6 +1091,7 @@ public class SettingsDialog extends JDialog {
         transRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         JSlider slider = new JSlider(0, 100, currentFrameTransparency);
+        slider.setUI(new AlignedSliderUI());
         slider.setOpaque(false);
 
         JLabel valLabel = new JLabel(currentFrameTransparency + "%");
@@ -1139,23 +1142,38 @@ public class SettingsDialog extends JDialog {
         JButton colorBtn = new JButton() {
             @Override
             protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     Color c = resolveCurrentFrameColor();
                     int w = getWidth();
                     int h = getHeight();
+                    int size = Math.min(w, h);
+                    int x = (w - size) / 2;
+                    int y = (h - size) / 2;
+
+                    // 1. 绘制纯色方形（精致 4px 微圆角）
                     g2.setColor(c);
-                    g2.fillRoundRect(4, 4, w - 8, h - 8, 4, 4);
-                    g2.setColor(new Color(0, 0, 0, 50));
-                    g2.drawRoundRect(4, 4, w - 8, h - 8, 4, 4);
+                    g2.fillRoundRect(x + 1, y + 1, size - 2, size - 2, 4, 4);
+
+                    // 2. 精致双重边框（内亮白高光 + 外黑暗边缘，保证深浅色下边界清晰不泛糊）
+                    g2.setColor(new Color(255, 255, 255, 45));
+                    g2.drawRoundRect(x + 1, y + 1, size - 3, size - 3, 4, 4);
+                    g2.setColor(new Color(0, 0, 0, 80));
+                    g2.drawRoundRect(x, y, size - 1, size - 1, 4, 4);
                 } finally {
                     g2.dispose();
                 }
             }
         };
-        colorBtn.setPreferredSize(new Dimension(36, 26));
+        colorBtn.setContentAreaFilled(false);
+        colorBtn.setBorderPainted(false);
+        colorBtn.setFocusPainted(false);
+        colorBtn.setOpaque(false);
+        Dimension swatchSize = new Dimension(26, 26);
+        colorBtn.setPreferredSize(swatchSize);
+        colorBtn.setMinimumSize(swatchSize);
+        colorBtn.setMaximumSize(swatchSize);
         colorBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         colorBtn.setFocusable(false);
         colorBtn.setToolTipText(I18nUtils.getString(I18nKeys.SETTINGS_FRAME_COLOR_CHOOSER_TITLE));
@@ -1418,6 +1436,7 @@ public class SettingsDialog extends JDialog {
         opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         dialogWpOpacitySlider = new JSlider(5, 95, 25);
+        dialogWpOpacitySlider.setUI(new AlignedSliderUI());
         dialogWpOpacitySlider.setOpaque(false);
         dialogWpOpacityValLabel = new JLabel("25%");
         dialogWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
@@ -2618,6 +2637,7 @@ public class SettingsDialog extends JDialog {
         opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         wallpaperOpacitySlider = new JSlider(5, 95, 25);
+        wallpaperOpacitySlider.setUI(new AlignedSliderUI());
         wallpaperOpacitySlider.setOpaque(false);
         wallpaperOpacityValLabel = new JLabel("25%");
         wallpaperOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
@@ -2697,23 +2717,38 @@ public class SettingsDialog extends JDialog {
         selectionColorBtn = new JButton() {
             @Override
             protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     int[] rgb = TerminalSelectionColorResolver.parseHexRgb(currentCustomColorHex, new int[]{37, 85, 160});
                     int w = getWidth();
                     int h = getHeight();
+                    int size = Math.min(w, h);
+                    int x = (w - size) / 2;
+                    int y = (h - size) / 2;
+
+                    // 1. 绘制纯色方形（精致 4px 微圆角）
                     g2.setColor(new Color(rgb[0], rgb[1], rgb[2]));
-                    g2.fillRoundRect(4, 4, w - 8, h - 8, 4, 4);
-                    g2.setColor(new Color(0, 0, 0, 40));
-                    g2.drawRoundRect(4, 4, w - 8, h - 8, 4, 4);
+                    g2.fillRoundRect(x + 1, y + 1, size - 2, size - 2, 4, 4);
+
+                    // 2. 精致双重边框（内亮白高光 + 外黑暗边缘，保证深浅色下边界清晰不泛糊）
+                    g2.setColor(new Color(255, 255, 255, 45));
+                    g2.drawRoundRect(x + 1, y + 1, size - 3, size - 3, 4, 4);
+                    g2.setColor(new Color(0, 0, 0, 80));
+                    g2.drawRoundRect(x, y, size - 1, size - 1, 4, 4);
                 } finally {
                     g2.dispose();
                 }
             }
         };
-        selectionColorBtn.setPreferredSize(new Dimension(36, 26));
+        selectionColorBtn.setContentAreaFilled(false);
+        selectionColorBtn.setBorderPainted(false);
+        selectionColorBtn.setFocusPainted(false);
+        selectionColorBtn.setOpaque(false);
+        Dimension swatchSize = new Dimension(26, 26);
+        selectionColorBtn.setPreferredSize(swatchSize);
+        selectionColorBtn.setMinimumSize(swatchSize);
+        selectionColorBtn.setMaximumSize(swatchSize);
         selectionColorBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         selectionColorBtn.setFocusable(false);
         selectionColorBtn.setToolTipText(I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_COLOR_CHOOSER_TITLE));
@@ -2750,6 +2785,7 @@ public class SettingsDialog extends JDialog {
         selOpacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         selectionOpacitySlider = new JSlider(5, 100, 65);
+        selectionOpacitySlider.setUI(new AlignedSliderUI());
         selectionOpacitySlider.setOpaque(false);
         selectionOpacityValLabel = new JLabel("65%");
         selectionOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));

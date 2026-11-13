@@ -23,10 +23,11 @@ public class SettingsFormAlignmentVisualTest {
 
         SwingUtilities.invokeAndWait(() -> {
             try {
+                com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
                 SettingsDialog dialog = new SettingsDialog(null);
                 dialog.pack();
                 int w = 860;
-                int h = 640;
+                int h = 960;
                 dialog.setSize(w, h);
                 dialog.validate();
 
@@ -82,8 +83,12 @@ public class SettingsFormAlignmentVisualTest {
         System.out.println("langSelectBtn X: " + ptLang.x);
         System.out.println("uiFontSelectBtn X: " + ptFont.x);
         System.out.println("uiFontSizeSelectBtn X: " + ptFontSize.x);
-        System.out.println("frameTransparencySlider X: " + ptSlider.x);
-        System.out.println("frameColorBtn X: " + ptColorBtn.x);
+        System.out.println("frameTransparencySlider: (" + ptSlider.x + ", " + ptSlider.y + ") size: " + slider.getSize());
+        System.out.println("frameColorBtn: (" + ptColorBtn.x + ", " + ptColorBtn.y + ") size: " + colorBtn.getSize());
+        System.out.println("frameColorBtn bounds: " + colorBtn.getBounds());
+        System.out.println("frameColorBtn prefSize: " + colorBtn.getPreferredSize());
+        System.out.println("frameColorBtn minSize: " + colorBtn.getMinimumSize());
+        System.out.println("frameColorBtn maxSize: " + colorBtn.getMaximumSize());
 
         assertEquals(ptTheme.x, ptLang.x, "theme 与 lang 必须左对齐");
         assertEquals(ptTheme.x, ptFont.x, "theme 与 font 必须左对齐");
@@ -96,19 +101,31 @@ public class SettingsFormAlignmentVisualTest {
         Component areaSel = getField(dialog, "areaSelectorBtn");
         Component styleSel = getField(dialog, "areaWpStyleSelectBtn");
         Component wpField = getField(dialog, "areaWpPathField");
+        Component opacitySlider = getField(dialog, "areaWpOpacitySlider");
+        Component frameSlider = getField(dialog, "frameTransparencySlider");
+        Component frameColor = getField(dialog, "frameColorBtn");
 
         Point ptArea = SwingUtilities.convertPoint(areaSel, 0, 0, dialog);
         Point ptStyle = SwingUtilities.convertPoint(styleSel, 0, 0, dialog);
         Point ptField = SwingUtilities.convertPoint(wpField, 0, 0, dialog);
+        Point ptOpacity = SwingUtilities.convertPoint(opacitySlider, 0, 0, dialog);
+        Point ptFrameSlider = SwingUtilities.convertPoint(frameSlider, 0, 0, dialog);
+        Point ptFrameColor = SwingUtilities.convertPoint(frameColor, 0, 0, dialog);
 
         System.out.println("=== AreaWallpapersPanel Alignment ===");
         System.out.println("areaSelectorBtn X: " + ptArea.x + ", Width: " + areaSel.getWidth());
         System.out.println("areaWpPathField X: " + ptField.x);
         System.out.println("areaWpStyleSelectBtn X: " + ptStyle.x + ", Width: " + styleSel.getWidth());
+        System.out.println("areaWpOpacitySlider: (" + ptOpacity.x + ", " + ptOpacity.y + ") size: " + opacitySlider.getSize());
+        System.out.println("frameTransparencySlider: (" + ptFrameSlider.x + ", " + ptFrameSlider.y + ") size: " + frameSlider.getSize());
+        System.out.println("frameColorBtn: (" + ptFrameColor.x + ", " + ptFrameColor.y + ") size: " + frameColor.getSize());
 
         assertEquals(ptArea.x, ptStyle.x, "areaSelectorBtn 与 areaWpStyleSelectBtn 的左边缘必须完全对齐");
         assertEquals(ptArea.x, ptField.x, "areaWpPathField 的左边缘必须与下拉框完全对齐");
         assertEquals(areaSel.getWidth(), styleSel.getWidth(), "areaSelectorBtn 与 areaWpStyleSelectBtn 的宽度必须完全一致 (320px)");
+        assertEquals(ptArea.x, ptOpacity.x, "areaSelectorBtn 与 areaWpOpacitySlider 必须左对齐");
+        assertEquals(ptArea.x, ptFrameSlider.x, "areaSelectorBtn 与 frameTransparencySlider 必须左对齐");
+        assertEquals(ptArea.x, ptFrameColor.x, "areaSelectorBtn 与 frameColorBtn 必须左对齐");
     }
 
     private void verifyMcpServerAlignment(SettingsDialog dialog) throws Exception {
@@ -158,8 +175,8 @@ public class SettingsFormAlignmentVisualTest {
         System.out.println("termFontSelectBtn X: " + ptTermFont.x);
         System.out.println("termFontSizeSelectBtn X: " + ptTermFontSize.x);
         System.out.println("selectionModeSelectBtn X: " + ptSelMode.x);
-        System.out.println("selectionColorBtn X: " + ptSelColor.x);
-        System.out.println("selectionOpacitySlider X: " + ptSelOpacity.x);
+        System.out.println("selectionColorBtn: (" + ptSelColor.x + ", " + ptSelColor.y + ") size: " + selColor.getSize());
+        System.out.println("selectionOpacitySlider: (" + ptSelOpacity.x + ", " + ptSelOpacity.y + ") size: " + selOpacity.getSize());
 
         assertEquals(ptTermFont.x, ptTermFontSize.x, "termFont 与 termFontSize 必须左对齐");
         assertEquals(ptTermFont.x, ptSelMode.x, "termFont 与 selectionMode 必须左对齐");
