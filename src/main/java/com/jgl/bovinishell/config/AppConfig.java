@@ -117,6 +117,11 @@ public class AppConfig {
      */
     private boolean appendCR = true;
     /**
+     * 运维剧本执行默认失败策略 (ABORT / CONTINUE)。
+     * 默认值为 ABORT (遇错立即中止)。
+     */
+    private String playbookFailurePolicy = "ABORT";
+    /**
      * 用户自定义的 shfmt Shell 脚本格式化工具路径。
      */
     private String customShfmtPath = "";
@@ -439,6 +444,19 @@ public class AppConfig {
 
     public void setAppendCR(boolean appendCR) {
         this.appendCR = appendCR;
+    }
+
+    public String getPlaybookFailurePolicy() {
+        if (playbookFailurePolicy == null || playbookFailurePolicy.isBlank()) {
+            return "ABORT";
+        }
+        return playbookFailurePolicy.trim().toUpperCase();
+    }
+
+    public void setPlaybookFailurePolicy(String playbookFailurePolicy) {
+        this.playbookFailurePolicy = (playbookFailurePolicy != null && !playbookFailurePolicy.isBlank())
+                ? playbookFailurePolicy.trim().toUpperCase()
+                : "ABORT";
     }
 
     public String getCustomShfmtPath() {

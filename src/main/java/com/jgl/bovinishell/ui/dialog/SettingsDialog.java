@@ -253,6 +253,7 @@ public class SettingsDialog extends JDialog {
     private JButton shfmtBrowseBtn;
     private JButton shfmtDetectBtn;
     private JLabel shfmtStatusLabel;
+    private DropdownSelectButton<String> playbookPolicySelectBtn;
 
     // 6.1 MCP 服务组件
     private JCheckBox mcpEnabledCheckBox;
@@ -644,9 +645,9 @@ public class SettingsDialog extends JDialog {
 
         // 5. 编辑器与脚本
         DefaultMutableTreeNode editorCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut format shfmt"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut format shfmt playbook 剧本 策略"));
         editorCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SCRIPT_OPTIONS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), CARD_SCRIPT_EDITOR, "script send cr clear format shfmt")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SCRIPT_OPTIONS), I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), CARD_SCRIPT_EDITOR, "script send cr clear format shfmt playbook policy 剧本 策略")));
         root.add(editorCategory);
 
         // 5.1 MCP 服务（一级顶级分类）
@@ -3443,9 +3444,34 @@ public class SettingsDialog extends JDialog {
         shortcutBox.add(sc3);
         form.add(shortcutBox, gbc);
 
+        // 4. 运维自动化剧本 (Playbook) 策略
+        gbc.gridy = 11;
+        gbc.insets = new Insets(14, 0, 8, 0);
+        form.add(new TitledSeparator("运维剧本编排策略"), gbc);
+
+        gbc.gridy = 12;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        JPanel policyRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        policyRow.setOpaque(false);
+        JLabel policyLabel = createFormLabel("失败阻断策略: ");
+        policyLabel.setPreferredSize(new Dimension(100, 30));
+        playbookPolicySelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_ABORT),
+                I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_CONTINUE)
+        });
+        playbookPolicySelectBtn.setPreferredSize(new Dimension(240, 30));
+        playbookPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        policyRow.add(policyLabel);
+        policyRow.add(playbookPolicySelectBtn);
+        form.add(policyRow, gbc);
+
+        gbc.gridy = 13;
+        gbc.insets = new Insets(0, 0, 12, 12);
+        form.add(createDescriptionLabel("💡 运维剧本任一步骤执行失败或退出码非 0 时的全局默认阻断调度行为。"), gbc);
+
         // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
-        gbc.gridy = 11;
+        gbc.gridy = 14;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
         gbc.fill = GridBagConstraints.BOTH;
@@ -4783,11 +4809,15 @@ public class SettingsDialog extends JDialog {
         updateJavaValidationStatus(config.getJavaHome());
         loadDetectedJavaEnvironments(config.getJavaHome());
 
-        // 6. 脚本编辑器
+        // 6. 脚本编辑器与剧本策略
         clearAfterSendCheckBox.setSelected(config.isClearAfterSend());
         appendCRCheckBox.setSelected(config.isAppendCR());
         shfmtPathField.setText(config.getCustomShfmtPath());
         updateShfmtValidationStatus(config.getCustomShfmtPath());
+        if (playbookPolicySelectBtn != null) {
+            boolean isAbort = !"CONTINUE".equalsIgnoreCase(config.getPlaybookFailurePolicy());
+            playbookPolicySelectBtn.setSelectedIndex(isAbort ? 0 : 1);
+        }
 
         // 6.1 MCP 服务
         McpConfig mcp = config.getMcp();
@@ -5221,6 +5251,9 @@ public class SettingsDialog extends JDialog {
         appendCRCheckBox.setSelected(true);
         shfmtPathField.setText("");
         updateShfmtValidationStatus("");
+        if (playbookPolicySelectBtn != null) {
+            playbookPolicySelectBtn.setSelectedIndex(0);
+        }
         if (mcpEnabledCheckBox != null) mcpEnabledCheckBox.setSelected(true);
         if (mcpPortField != null) mcpPortField.setText(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
         if (mcpPolicySelectBtn != null) mcpPolicySelectBtn.setSelectedIndex(1);
@@ -5348,10 +5381,13 @@ public class SettingsDialog extends JDialog {
         String customJava = javaHomeField.getText().trim();
         config.setJavaHome(customJava);
 
-        // 脚本
+        // 脚本与运维剧本
         config.setClearAfterSend(clearAfterSendCheckBox.isSelected());
         config.setAppendCR(appendCRCheckBox.isSelected());
         config.setCustomShfmtPath(shfmtPathField.getText().trim());
+        if (playbookPolicySelectBtn != null) {
+            config.setPlaybookFailurePolicy(playbookPolicySelectBtn.getSelectedIndex() == 0 ? "ABORT" : "CONTINUE");
+        }
 
         // MCP 服务配置
         McpConfig mcp = config.getMcp();

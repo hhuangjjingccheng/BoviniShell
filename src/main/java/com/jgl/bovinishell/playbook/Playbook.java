@@ -67,7 +67,11 @@ public class Playbook {
 
     public String getFailurePolicy() {
         if (failurePolicy == null || failurePolicy.isBlank()) {
-            return POLICY_ABORT;
+            try {
+                return com.jgl.bovinishell.config.AppConfigManager.loadConfig().getPlaybookFailurePolicy();
+            } catch (Throwable ignored) {
+                return POLICY_ABORT;
+            }
         }
         return failurePolicy.trim().toUpperCase();
     }

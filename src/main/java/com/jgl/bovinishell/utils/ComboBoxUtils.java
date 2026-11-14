@@ -104,10 +104,9 @@ public final class ComboBoxUtils {
     /**
      * 标准下拉列表单元格渲染器，支持矢量对勾与微圆角悬停反馈。
      */
-    public static class StandardComboBoxRenderer<T> extends JPanel implements ListCellRenderer<T> {
+    public static class StandardComboBoxRenderer<T> extends DefaultListCellRenderer {
         private final JComboBox<T> comboBox;
         private final Function<T, String> textExtractor;
-        private final JLabel textLabel = new JLabel();
         private boolean isCurrentSelected = false;
         private boolean isHovered = false;
         private boolean inPopup = false;
@@ -115,12 +114,8 @@ public final class ComboBoxUtils {
         public StandardComboBoxRenderer(JComboBox<T> comboBox, Function<T, String> textExtractor) {
             this.comboBox = comboBox;
             this.textExtractor = textExtractor != null ? textExtractor : (item -> item != null ? item.toString() : "");
-            setLayout(new BorderLayout());
             setOpaque(false);
-
-            textLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-            textLabel.setForeground(UIManager.getColor("Label.foreground"));
-            add(textLabel, BorderLayout.CENTER);
+            setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         }
 
         public StandardComboBoxRenderer(JComboBox<T> comboBox) {
@@ -128,15 +123,17 @@ public final class ComboBoxUtils {
         }
 
         @Override
-        public Component getListCellRendererComponent(JList<? extends T> list, T value, int index,
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index,
                                                       boolean isSelected, boolean cellHasFocus) {
+            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             this.inPopup = index >= 0;
             this.isHovered = isSelected;
             Object current = comboBox != null ? comboBox.getSelectedItem() : null;
             this.isCurrentSelected = value != null && value.equals(current);
 
-            String text = textExtractor.apply(value);
-            textLabel.setText(text);
+            @SuppressWarnings("unchecked")
+            String text = textExtractor.apply((T) value);
+            setText(text != null ? text : "");
 
             if (inPopup) {
                 // 下拉弹窗列表项：左侧预留边距绘制对勾，右侧预留边距
@@ -147,10 +144,10 @@ public final class ComboBoxUtils {
             }
 
             if (isSelected) {
-                textLabel.setForeground(Color.WHITE);
+                setForeground(Color.WHITE);
             } else {
                 Color fg = UIManager.getColor("Label.foreground");
-                textLabel.setForeground(fg != null ? fg : Color.WHITE);
+                setForeground(fg != null ? fg : Color.WHITE);
             }
 
             return this;

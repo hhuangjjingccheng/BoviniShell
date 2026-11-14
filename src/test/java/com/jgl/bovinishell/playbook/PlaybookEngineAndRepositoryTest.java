@@ -211,15 +211,13 @@ class PlaybookEngineAndRepositoryTest {
 
         List<JComboBox> comboBoxes = findComponents(panel, JComboBox.class);
         assertFalse(comboBoxes.isEmpty(), "面板中应包含下拉框控件");
+        assertEquals(2, comboBoxes.size(), "面板中应仅包含剧本切换与目标环境两个下拉框，策略下拉框已移至全局设置");
         for (JComboBox<?> cb : comboBoxes) {
             assertTrue(cb.getHeight() <= 36, "下拉框不应被纵向拉伸，当前高度: " + cb.getHeight());
         }
 
         List<JTextField> textFields = findComponents(panel, JTextField.class);
-        assertFalse(textFields.isEmpty(), "面板中应包含剧本名称输入框");
-        for (JTextField tf : textFields) {
-            assertTrue(tf.getHeight() <= 36, "单行输入框不应被纵向拉伸，当前高度: " + tf.getHeight());
-        }
+        assertTrue(textFields.isEmpty(), "面板中已彻底移除冗余重复的剧本名称输入框");
 
         List<JButton> buttons = findComponents(panel, JButton.class);
         for (JButton btn : buttons) {

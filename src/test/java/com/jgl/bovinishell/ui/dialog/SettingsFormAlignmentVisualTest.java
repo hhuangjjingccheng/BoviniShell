@@ -56,6 +56,10 @@ public class SettingsFormAlignmentVisualTest {
                 renderAndSave(dialog, "settings_cloud_sync_aligned.png");
                 verifyCloudSyncAlignment(dialog);
 
+                // 6. 脚本与剧本策略面板
+                dialog.selectCard("card_script_editor");
+                renderAndSave(dialog, "settings_script_editor_playbook_policy.png");
+
                 dialog.dispose();
             } catch (Exception e) {
                 throw new RuntimeException(e);
