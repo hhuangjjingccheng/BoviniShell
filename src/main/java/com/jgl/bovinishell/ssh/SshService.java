@@ -18,6 +18,8 @@ import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
+import org.apache.sshd.client.channel.ChannelExec;
+import org.apache.sshd.client.channel.ClientChannelEvent;
 import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.client.session.forward.ExplicitPortForwardingTracker;
 import org.apache.sshd.common.SshConstants;
@@ -33,8 +35,10 @@ import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.security.KeyPair;
 import java.time.Duration;
@@ -42,12 +46,14 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
@@ -502,6 +508,43 @@ public class SshService {
             throw new IOException("SSH Session is not active.");
         }
         return session.executeRemoteCommand(command);
+    }
+
+    /**
+     * 远程执行一条 Bash 命令，并同时获取输出与退出码。
+     *
+     * @param command        要执行的命令
+     * @param timeoutSeconds 超时限制（秒）
+     * @return 远端执行的输出与退出状态码
+     * @throws IOException 如果网络异常或会话已断开
+     */
+    public RemoteExecResult executeRemoteCommandWithExitCode(String command, int timeoutSeconds) throws IOException {
+        if (session == null || !session.isOpen()) {
+            throw new IOException("SSH Session is not active.");
+        }
+        int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : 60;
+        try (ChannelExec channel = session.createExecChannel(command)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            channel.setOut(out);
+            channel.setErr(out);
+            channel.open().verify(Math.min(10, effectiveTimeout), TimeUnit.SECONDS);
+            Set<ClientChannelEvent> events = channel.waitFor(
+                    EnumSet.of(ClientChannelEvent.CLOSED),
+                    TimeUnit.SECONDS.toMillis(effectiveTimeout)
+            );
+            if (events.contains(ClientChannelEvent.TIMEOUT)) {
+                return new RemoteExecResult(-1, "执行超时 (" + effectiveTimeout + "s)");
+            }
+            Integer exitStatus = channel.getExitStatus();
+            int exitCode = (exitStatus != null) ? exitStatus : 0;
+            return new RemoteExecResult(exitCode, out.toString(StandardCharsets.UTF_8).trim());
+        }
+    }
+
+    /**
+     * 远程执行结果封装结构体
+     */
+    public record RemoteExecResult(int exitCode, String output) {
     }
 
     private void cleanupJumpAndForwardsSync() {

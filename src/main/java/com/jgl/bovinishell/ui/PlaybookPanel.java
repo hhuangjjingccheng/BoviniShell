@@ -3,23 +3,29 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.playbook.Playbook;
 import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
 import com.jgl.bovinishell.playbook.PlaybookRepository;
 import com.jgl.bovinishell.playbook.PlaybookStep;
+import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
+import com.jgl.bovinishell.ui.dialog.PlaybookStepEditDialog;
 import com.jgl.bovinishell.utils.ComboBoxUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,6 +36,10 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -227,11 +237,11 @@ public class PlaybookPanel extends RoundedCardPanel {
         stepsHeader.add(stepBtns, BorderLayout.EAST);
         stepsPanel.add(stepsHeader, BorderLayout.NORTH);
 
-        // 步骤数据表格
+        // 步骤数据表格 (双击名称或命令弹出大屏编辑弹窗，禁用局促的单元格行内编辑)
         stepsTableModel = new DefaultTableModel(new Object[]{"#", "名称", "命令 (Command)"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
-                return column > 0;
+                return false;
             }
         };
         stepsTable = new JTable(stepsTableModel);
@@ -563,6 +573,65 @@ public class PlaybookPanel extends RoundedCardPanel {
         });
 
         clearConsoleBtn.addActionListener(e -> executionConsole.setText(""));
+
+        // 双击步骤名称或命令时弹出可视化编辑弹窗
+        stepsTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    int row = stepsTable.rowAtPoint(e.getPoint());
+                    int col = stepsTable.columnAtPoint(e.getPoint());
+                    if (row >= 0 && currentPlaybook != null && row < currentPlaybook.getSteps().size()) {
+                        openStepEditDialog(row, col);
+                    }
+                }
+            }
+        });
+
+        // 支持键盘 Enter 键快速打开选中步骤编辑弹窗
+        stepsTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "editSelectedStep");
+        stepsTable.getActionMap().put("editSelectedStep", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int row = stepsTable.getSelectedRow();
+                if (row >= 0 && currentPlaybook != null && row < currentPlaybook.getSteps().size()) {
+                    int col = stepsTable.getSelectedColumn();
+                    openStepEditDialog(row, col > 0 ? col : 1);
+                }
+            }
+        });
+    }
+
+    /**
+     * 打开指定步骤的可视化编辑弹窗。
+     *
+     * @param row 步骤行号（0-based）
+     * @param col 触发列（1: 名称，2: 命令）
+     */
+    private void openStepEditDialog(int row, int col) {
+        if (currentPlaybook == null || row < 0 || row >= currentPlaybook.getSteps().size()) {
+            return;
+        }
+        PlaybookStep step = currentPlaybook.getSteps().get(row);
+        Window owner = WindowUtils.findDialogOwner(this);
+        boolean modified = PlaybookStepEditDialog.showDialog(
+                owner,
+                step,
+                row + 1,
+                currentPlaybook.getSteps().size(),
+                col
+        );
+        if (modified) {
+            refreshStepsTable();
+            if (row < stepsTable.getRowCount()) {
+                stepsTable.setRowSelectionInterval(row, row);
+            }
+            if (playbookRepository != null) {
+                playbookRepository.save(currentPlaybook);
+            }
+            ToastUtils.showToast(this, "步骤已更新");
+        }
     }
 
     private void syncAndSaveCurrentPlaybook() {
@@ -619,13 +688,53 @@ public class PlaybookPanel extends RoundedCardPanel {
         if (currentPlaybook == null || isRunning) return;
         syncAndSaveCurrentPlaybook();
 
+        int targetIndex = (targetSelectorComboBox != null) ? targetSelectorComboBox.getSelectedIndex() : 0;
+        boolean isRemoteSsh = (targetIndex == 0);
+
+        SwingTerminalPanel activeTerm = resolveActiveTerminalPanel();
+        SshService sshService = (activeTerm != null) ? activeTerm.getSshService() : null;
+        SessionConfig sessionConfig = (activeTerm != null) ? activeTerm.getSessionConfig() : null;
+        boolean hasValidSsh = (sshService != null && sshService.isConnected());
+
+        // 1. 严格安全拦截：当目标选定为远程 SSH 且当前无有效活跃连接时，禁止偷跑本地命令，立即拦截阻断
+        if (isRemoteSsh && !hasValidSsh) {
+            executionConsole.setText("");
+            appendConsoleLog("🛑 剧本执行已被安全拦截！\n");
+            appendConsoleLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+            appendConsoleLog("❌ 拦截原因: 目标环境已选定为「当前焦点 SSH 会话」，但当前主窗口未检测到任何处于连接状态的活跃远程终端。\n\n");
+            appendConsoleLog("💡 解决指引:\n");
+            appendConsoleLog("  1. 请在左侧会话列表中双击目标 Linux 服务器，建立活动终端连接；\n");
+            appendConsoleLog("  2. 若需在本地机器执行，请将上方「目标环境」切换为「本地系统终端 (Local Shell)」。\n");
+            appendConsoleLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+            ToastUtils.showToast(this, "无活跃 SSH 连接，剧本已安全拦截！");
+            return;
+        }
+
         setRunningState(true);
         executionConsole.setText("");
         appendConsoleLog("🚀 正在启动剧本: " + currentPlaybook.getName() + " (共 " + currentPlaybook.getSteps().size() + " 个步骤)\n");
 
+        if (isRemoteSsh) {
+            String hostLabel = (sessionConfig != null && sessionConfig.getDisplayName() != null)
+                    ? (sessionConfig.getDisplayName() + " [" + sessionConfig.getHost() + "]")
+                    : "远程 SSH 活跃终端";
+            appendConsoleLog("🌐 目标环境: " + hostLabel + " (远程 SSH 通道)\n");
+        } else {
+            String osName = System.getProperty("os.name", "Local");
+            appendConsoleLog("💻 目标环境: 本地系统终端 (" + osName + " Shell)\n");
+        }
+
         PlaybookExecutionEngine.CommandRunner runner = (command, timeoutSeconds) -> {
-            // 本地执行或向活跃终端下发执行
-            return runCommandLocally(command, timeoutSeconds);
+            if (isRemoteSsh) {
+                try {
+                    SshService.RemoteExecResult res = sshService.executeRemoteCommandWithExitCode(command, timeoutSeconds);
+                    return new PlaybookExecutionEngine.StepExecutionResult(res.exitCode(), res.output());
+                } catch (Exception e) {
+                    return new PlaybookExecutionEngine.StepExecutionResult(-1, "SSH 执行异常: " + e.getMessage());
+                }
+            } else {
+                return runCommandLocally(command, timeoutSeconds);
+            }
         };
 
         if (executionEngine != null) {
@@ -702,6 +811,31 @@ public class PlaybookPanel extends RoundedCardPanel {
             return new PlaybookExecutionEngine.StepExecutionResult(-1, "执行超时 (" + timeoutSeconds + "s)");
         }
         return new PlaybookExecutionEngine.StepExecutionResult(p.exitValue(), out.toString().trim());
+    }
+
+    /**
+     * 智能解析当前处于焦点或活动状态的终端面板。
+     *
+     * @return 当前活动的 SwingTerminalPanel，若无或未连接则返回 null
+     */
+    private SwingTerminalPanel resolveActiveTerminalPanel() {
+        if (mainWindow != null) {
+            SwingTerminalPanel panel = mainWindow.getActiveTerminalPanel();
+            if (panel != null) {
+                return panel;
+            }
+        }
+        try {
+            McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
+            if (bridge != null) {
+                TerminalTab tab = bridge.getActiveTerminalTab();
+                if (tab != null && tab.getTerminalPanel() != null) {
+                    return tab.getTerminalPanel();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private void appendConsoleLog(String text) {

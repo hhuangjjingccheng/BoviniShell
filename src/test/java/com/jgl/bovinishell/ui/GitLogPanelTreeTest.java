@@ -123,18 +123,26 @@ public class GitLogPanelTreeTest {
         );
         setCommitsMethod.invoke(tableModel, List.of(dummy));
 
-        JFrame frame = new JFrame();
-        frame.setContentPane(panel);
-        frame.setSize(1000, 300);
-        frame.addNotify();
-        frame.validate();
+        if (!GraphicsEnvironment.isHeadless()) {
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    JFrame frame = new JFrame();
+                    frame.setContentPane(panel);
+                    frame.setSize(1000, 300);
+                    frame.addNotify();
+                    frame.validate();
 
-        BufferedImage bi = new BufferedImage(1000, 300, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = bi.createGraphics();
-        panel.paint(g2);
-        g2.dispose();
-        frame.dispose();
+                    BufferedImage bi = new BufferedImage(1000, 300, BufferedImage.TYPE_INT_ARGB);
+                    Graphics2D g2 = bi.createGraphics();
+                    panel.paint(g2);
+                    g2.dispose();
+                    frame.dispose();
 
-        ImageIO.write(bi, "png", new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/gitlog_panel_verified.png"));
+                    ImageIO.write(bi, "png", new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/gitlog_panel_verified.png"));
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
     }
 }
