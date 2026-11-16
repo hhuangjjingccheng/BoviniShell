@@ -157,13 +157,15 @@ public class PtyProcessTtyConnector implements TtyConnector {
             if (writer != null) {
                 writer.close();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("关闭 PTY writer 异常: {}", e.getMessage());
         }
         try {
             if (reader != null) {
                 reader.close();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("关闭 PTY reader 异常: {}", e.getMessage());
         }
         if (ptyProcess != null && ptyProcess.isAlive()) {
             try {
@@ -174,7 +176,8 @@ public class PtyProcessTtyConnector implements TtyConnector {
                 log.debug("Failed to destroy child processes gracefully, forcing: {}", e.getMessage());
                 try {
                     ptyProcess.destroyForcibly();
-                } catch (Exception ignored) {
+                } catch (Exception ex) {
+                    log.trace("强制销毁 PTY 进程异常: {}", ex.getMessage());
                 }
             }
         }

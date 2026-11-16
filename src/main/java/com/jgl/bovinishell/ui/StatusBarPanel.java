@@ -3,6 +3,8 @@ package com.jgl.bovinishell.ui;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ClearStatusBarEvent;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -15,6 +17,7 @@ import java.beans.Beans;
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class StatusBarPanel extends JPanel {
+    private static final Logger log = LoggerFactory.getLogger(StatusBarPanel.class);
     private MainWindow mainWindow;
     private JLabel statusTextLabel;
     private JProgressBar progressBar;
@@ -97,7 +100,8 @@ public class StatusBarPanel extends JPanel {
                     }
                     cardRightX = Math.max(0, w - farRightW - 4);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("计算卡片右边界异常: {}", e.getMessage());
             }
         }
         return cardRightX;
@@ -136,7 +140,8 @@ public class StatusBarPanel extends JPanel {
                 Point p = SwingUtilities.convertPoint(mainWindow.getCenterWrapper(), 0,
                         mainWindow.getCenterWrapper().getHeight() - insets.bottom, this);
                 cardBottomY = p.y;
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("计算卡片底边界坐标异常: {}", e.getMessage());
             }
         }
 

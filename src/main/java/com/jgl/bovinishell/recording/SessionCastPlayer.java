@@ -246,7 +246,8 @@ public class SessionCastPlayer implements AutoCloseable {
         for (Consumer<PlayerState> l : stateListeners) {
             try {
                 l.accept(newState);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("状态监听器处理异常: {}", e.getMessage());
             }
         }
     }
@@ -255,7 +256,8 @@ public class SessionCastPlayer implements AutoCloseable {
         for (Consumer<String> l : outputListeners) {
             try {
                 l.accept(data);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("输出监听器处理异常: {}", e.getMessage());
             }
         }
     }
@@ -264,7 +266,8 @@ public class SessionCastPlayer implements AutoCloseable {
         for (BiConsumer<Double, Double> l : progressListeners) {
             try {
                 l.accept(cur, total);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("进度监听器处理异常: {}", e.getMessage());
             }
         }
     }

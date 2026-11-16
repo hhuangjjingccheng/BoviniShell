@@ -20,8 +20,10 @@ import org.slf4j.LoggerFactory;
 import java.io.*;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 /**
@@ -36,7 +38,7 @@ public class JsonFileDataStorageService implements DataStorageService {
     private final String baseDir;
     private final EventBusManager eventBusManager;
     private final Gson gson;
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
 
     @Inject
     public JsonFileDataStorageService(@Named("app.data.dir") String baseDir, EventBusManager eventBusManager) {
@@ -66,7 +68,8 @@ public class JsonFileDataStorageService implements DataStorageService {
         if (!file.exists()) {
             return defaultVal != null ? defaultVal.get() : null;
         }
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             try (InputStreamReader isr = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
                 return gson.fromJson(isr, typeToken.getType());
             } catch (JsonSyntaxException | JsonIOException e) {
@@ -77,6 +80,8 @@ public class JsonFileDataStorageService implements DataStorageService {
                 log.error("I/O error while reading [{}]: {}", fileName, e.getMessage());
                 return defaultVal != null ? defaultVal.get() : null;
             }
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -86,7 +91,8 @@ public class JsonFileDataStorageService implements DataStorageService {
         if (!file.exists()) {
             return defaultVal != null ? defaultVal.get() : null;
         }
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             try (InputStreamReader isr = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
                 return gson.fromJson(isr, clazz);
             } catch (JsonSyntaxException | JsonIOException e) {
@@ -97,13 +103,16 @@ public class JsonFileDataStorageService implements DataStorageService {
                 log.error("I/O error while reading [{}]: {}", fileName, e.getMessage());
                 return defaultVal != null ? defaultVal.get() : null;
             }
+        } finally {
+            ioLock.unlock();
         }
     }
 
     @Override
     public void saveData(String fileName, Object data) {
         boolean saved = false;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             try {
                 File dir = new File(baseDir);
                 if (!dir.exists() && !dir.mkdirs()) {
@@ -131,6 +140,8 @@ public class JsonFileDataStorageService implements DataStorageService {
                 log.error("Failed to save local data [{}]", fileName,
                         new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Config save failed: " + fileName, e));
             }
+        } finally {
+            ioLock.unlock();
         }
         if (saved && eventBusManager != null && ConfigFileType.fromFileName(fileName) != null) {
             try {

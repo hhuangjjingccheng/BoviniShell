@@ -142,7 +142,8 @@ public class GitStatusTool implements McpToolHandler {
             if (dir.exists()) {
                 return dir;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("解析默认 Git 仓库目录异常: {}", t.getMessage());
         }
         return new File(".");
     }

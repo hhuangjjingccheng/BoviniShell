@@ -10,6 +10,8 @@ import com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog;
 import com.jgl.bovinishell.ui.transfer.TransferProgressPopup;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.plaf.ColorUIResource;
@@ -48,6 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </ol>
  */
 public final class DialogWallpaperSupport {
+    private static final Logger log = LoggerFactory.getLogger(DialogWallpaperSupport.class);
 
     /**
      * 全应用弹框五级标准分类枚举
@@ -241,7 +244,8 @@ public final class DialogWallpaperSupport {
                         }
                     }
                 }, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.HIERARCHY_EVENT_MASK);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("安装全局 AWT 窗口壁纸监听器异常: {}", e.getMessage());
             }
         }
     }

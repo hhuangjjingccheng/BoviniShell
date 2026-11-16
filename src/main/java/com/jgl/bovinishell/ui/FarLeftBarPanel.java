@@ -10,6 +10,8 @@ import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -23,6 +25,7 @@ import java.beans.Beans;
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class FarLeftBarPanel extends JPanel {
+    private static final Logger log = LoggerFactory.getLogger(FarLeftBarPanel.class);
     private MainWindow mainWindow;
     private ToolIconButton explorerIcon;
     private ToolIconButton cloudSyncIcon;
@@ -182,7 +185,8 @@ public class FarLeftBarPanel extends JPanel {
             if (service != null) {
                 updateCloudSyncIndicator(service.getCurrentStatus(), service.getLastStatusMessage());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("刷新初始云同步状态指示异常: {}", e.getMessage());
         }
     }
 

@@ -258,7 +258,8 @@ public class JsonCommandRepository implements CommandRepository {
                     if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                         try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                             data = gson.fromJson(isr, new TypeToken<List<CommandCategory>>() {}.getType());
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            log.debug("从开发目录解析 command_management.json 异常: {}", e.getMessage());
                         }
                     }
                     if (data == null) {
@@ -385,7 +386,8 @@ public class JsonCommandRepository implements CommandRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 command_management.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -396,7 +398,8 @@ public class JsonCommandRepository implements CommandRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes command_management.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/command_management.json");
         return targetFile.exists() ? targetFile : null;

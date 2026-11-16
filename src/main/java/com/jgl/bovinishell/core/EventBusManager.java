@@ -5,6 +5,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -56,6 +59,28 @@ public class EventBusManager {
     }
 
     /**
+     * 弱引用订阅事件（指定拥有者对象，如 UI 面板或控制器）。
+     * 当拥有者被 GC 回收后，事件发布时会自动剔除失效订阅，彻底防止因未显式调用 unsubscribe 而造成的内存泄漏。
+     */
+    public static <T> Subscription subscribeWeak(Object owner, Class<T> eventType, Consumer<T> listener) {
+        return subscribeWeak(owner, eventType, listener, ThreadMode.MAIN);
+    }
+
+    /**
+     * 弱引用订阅事件，指定拥有者与线程模式。
+     */
+    public static <T> Subscription subscribeWeak(Object owner, Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
+        return AppContext.getService(EventBusManager.class).doSubscribeWeak(owner, eventType, listener, threadMode);
+    }
+
+    /**
+     * 便捷重载：当第一个参数为拥有者时，默认采用弱引用订阅。
+     */
+    public static <T> Subscription subscribe(Object owner, Class<T> eventType, Consumer<T> listener) {
+        return subscribeWeak(owner, eventType, listener, ThreadMode.MAIN);
+    }
+
+    /**
      * 发布事件。
      */
     public static void post(Object event) {
@@ -65,7 +90,12 @@ public class EventBusManager {
 
     @SuppressWarnings("unchecked")
     public <T> Subscription doSubscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
-        EventSubscription<T> subscription = new EventSubscription<>(listener, threadMode);
+        return doSubscribeWeak(null, eventType, listener, threadMode);
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> Subscription doSubscribeWeak(Object owner, Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
+        EventSubscription<T> subscription = new EventSubscription<>(listener, threadMode, owner);
         listeners.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>())
                 .add((EventSubscription<Object>) subscription);
 
@@ -84,8 +114,22 @@ public class EventBusManager {
         Class<?> eventType = event.getClass();
         CopyOnWriteArrayList<EventSubscription<?>> subscriptions = listeners.get(eventType);
         if (subscriptions != null) {
+            List<EventSubscription<?>> deadSubscriptions = null;
             for (EventSubscription<?> subscription : subscriptions) {
-                dispatch(event, subscription);
+                if (subscription.isDead()) {
+                    if (deadSubscriptions == null) {
+                        deadSubscriptions = new ArrayList<>();
+                    }
+                    deadSubscriptions.add(subscription);
+                } else {
+                    dispatch(event, subscription);
+                }
+            }
+            if (deadSubscriptions != null) {
+                subscriptions.removeAll(deadSubscriptions);
+                if (subscriptions.isEmpty()) {
+                    listeners.remove(eventType, subscriptions);
+                }
             }
         }
     }
@@ -118,15 +162,21 @@ public class EventBusManager {
     }
 
     /**
-     * 内部订阅包装类
+     * 内部订阅包装类（支持弱引用拥有者生命周期感应）
      */
     private static class EventSubscription<T> {
         final Consumer<T> listener;
         final ThreadMode threadMode;
+        final WeakReference<Object> ownerRef;
 
-        EventSubscription(Consumer<T> listener, ThreadMode threadMode) {
+        EventSubscription(Consumer<T> listener, ThreadMode threadMode, Object owner) {
             this.listener = listener;
             this.threadMode = threadMode;
+            this.ownerRef = owner != null ? new WeakReference<>(owner) : null;
+        }
+
+        boolean isDead() {
+            return ownerRef != null && ownerRef.get() == null;
         }
     }
 }

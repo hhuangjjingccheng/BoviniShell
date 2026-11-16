@@ -592,8 +592,14 @@ public class SystemInfoPanel extends RoundedCardPanel {
         this.currentSshService = sshService;
         statusDot.setForeground(ThemeUtils.getSuccessColor());
         try {
-            monitorFuture = AppExecutors.scheduler().scheduleAtFixedRate(
-                    new SystemMonitorTask(currentSshService, this::updateUIWithMetrics),
+            SystemMonitorTask monitorTask = new SystemMonitorTask(currentSshService, this::updateUIWithMetrics);
+            // [P0-CONC-01] 监控探测与 SSH 核心心跳调度彻底解耦：使用独立 MONITOR_SCHEDULER，且每次探测异步下发至虚拟线程池
+            monitorFuture = AppExecutors.monitorScheduler().scheduleWithFixedDelay(
+                    () -> {
+                        if (!AppExecutors.isShuttingDown() && currentSshService != null && currentSshService.isConnected()) {
+                            AppExecutors.virtualExecutor().execute(monitorTask);
+                        }
+                    },
                     0, 3, TimeUnit.SECONDS
             );
         } catch (RuntimeException e) {

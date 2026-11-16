@@ -92,7 +92,8 @@ public class JsonKeyRepository implements KeyRepository {
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<KeyConfig>>() {}.getType());
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("从开发目录解析 key_management.json 异常: {}", e.getMessage());
                 }
             }
             if (list == null) {
@@ -332,7 +333,8 @@ public class JsonKeyRepository implements KeyRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 key_management.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -343,7 +345,8 @@ public class JsonKeyRepository implements KeyRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes key_management.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/key_management.json");
         return targetFile.exists() ? targetFile : null;

@@ -108,7 +108,8 @@ public class JsonNotificationRepository implements NotificationRepository {
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<NotificationItem>>() {}.getType());
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("从开发目录解析 notifications.json 异常: {}", e.getMessage());
                 }
             }
             if (list == null) {
@@ -167,7 +168,8 @@ public class JsonNotificationRepository implements NotificationRepository {
         while (cache.size() > MAX_NOTIFICATIONS) {
             try {
                 cache.remove(cache.size() - 1);
-            } catch (IndexOutOfBoundsException ignored) {
+            } catch (IndexOutOfBoundsException e) {
+                log.trace("移除超额通知项索引越界: {}", e.getMessage());
                 break;
             }
         }
@@ -292,7 +294,8 @@ public class JsonNotificationRepository implements NotificationRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 notifications.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -303,7 +306,8 @@ public class JsonNotificationRepository implements NotificationRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes notifications.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/notifications.json");
         return targetFile.exists() ? targetFile : null;

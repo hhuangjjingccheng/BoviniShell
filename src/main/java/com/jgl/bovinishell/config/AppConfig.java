@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.config;
 
 import com.jgl.bovinishell.model.AreaType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +14,7 @@ import java.util.List;
  */
 
 public class AppConfig {
+    private static final Logger log = LoggerFactory.getLogger(AppConfig.class);
     /**
      * 当前选中的界面语言。
      * 默认值为 AppConstants.LANG_ZH_CN。
@@ -209,7 +212,8 @@ public class AppConfig {
     public void setFolders(List<String> folders) {
         try {
             ProjectManager.saveProjects(folders);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("兼容保存项目列表异常: {}", e.getMessage());
         }
     }
 

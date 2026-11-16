@@ -3,6 +3,7 @@ package com.jgl.bovinishell.config;
 import ch.qos.logback.core.PropertyDefinerBase;
 
 import java.io.File;
+import java.nio.file.Paths;
 
 /**
  * Logback 动态日志目录属性解析器 (LogDirPropertyDefiner)
@@ -31,26 +32,63 @@ public class LogDirPropertyDefiner extends PropertyDefinerBase {
         }
 
         // 2. 判定是否处于单元测试沙箱环境
-        if (AppConstants.isUnitTestEnvironment()) {
+        if (isUnitTestEnvironment()) {
             ensureDirectoryExists(TEST_LOG_DIR);
             return TEST_LOG_DIR;
         }
 
         // 3. 真机生产环境：重定向至各 OS 标准的用户应用数据 logs 目录
-        String productionLogDir = AppConstants.LOG_DIR;
+        String productionLogDir = resolveProductionLogDir();
         ensureDirectoryExists(productionLogDir);
-        // 回写系统属性，确保后续组件读取一致
-        System.setProperty(SYSTEM_PROPERTY_KEY, productionLogDir);
+        // 回写系统属性，确保后续组件读取一致（严格非空校验防 NPE）
+        if (productionLogDir != null && !productionLogDir.isBlank()) {
+            System.setProperty(SYSTEM_PROPERTY_KEY, productionLogDir);
+        }
         return productionLogDir;
     }
 
+    private static String resolveProductionLogDir() {
+        try {
+            String dir = AppConstants.LOG_DIR;
+            if (dir != null && !dir.isBlank()) {
+                return dir;
+            }
+        } catch (Throwable ignored) {
+            // AppConstants 未就绪或发生类加载循环时安全降级
+        }
+        return resolveFallbackLogDir();
+    }
+
+    public static String resolveFallbackLogDir() {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        String userHome = System.getProperty("user.home", ".");
+        if (os.contains("mac")) {
+            return Paths.get(userHome, "Library", "Application Support", "BoviniShell", "logs").toString();
+        } else {
+            return Paths.get(userHome, ".bovinishell", "logs").toString();
+        }
+    }
+
+    private static boolean isUnitTestEnvironment() {
+        try {
+            return AppConstants.isUnitTestEnvironment();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static void ensureDirectoryExists(String path) {
+        if (path == null || path.isBlank()) {
+            return;
+        }
         try {
             File dir = new File(path);
             if (!dir.exists()) {
                 dir.mkdirs();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            // Logback 初始化阶段尚未就绪，输出标准错误兜底
+            System.err.println("[LogDirPropertyDefiner] 创建日志目录失败: " + e.getMessage());
         }
     }
 }

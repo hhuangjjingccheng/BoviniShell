@@ -85,7 +85,8 @@ public class JsonProjectRepository implements ProjectRepository {
                 try {
                     String raw = Files.readString(devFile.toPath(), StandardCharsets.UTF_8);
                     list = parseJsonContent(raw);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("读取开发环境 project_management.json 异常: {}", e.getMessage());
                 }
             }
 
@@ -95,7 +96,8 @@ public class JsonProjectRepository implements ProjectRepository {
                     try {
                         String raw = Files.readString(runtimeFile.toPath(), StandardCharsets.UTF_8);
                         list = parseJsonContent(raw);
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        log.debug("读取运行时 project_management.json 异常: {}", e.getMessage());
                     }
                 }
             }
@@ -106,7 +108,8 @@ public class JsonProjectRepository implements ProjectRepository {
                         String raw = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                         list = parseJsonContent(raw);
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("读取模板 project_management.json 异常: {}", e.getMessage());
                 }
             }
 
@@ -379,7 +382,8 @@ public class JsonProjectRepository implements ProjectRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 project_management.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -390,7 +394,8 @@ public class JsonProjectRepository implements ProjectRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes project_management.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/project_management.json");
         return targetFile.exists() ? targetFile : null;

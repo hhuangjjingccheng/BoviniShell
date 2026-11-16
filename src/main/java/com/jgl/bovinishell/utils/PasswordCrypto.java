@@ -135,7 +135,8 @@ public final class PasswordCrypto {
             file.setReadable(true, true);
             file.setWritable(false, false);
             file.setWritable(true, true);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("设置密钥文件权限异常: {}", e.getMessage());
         }
     }
 

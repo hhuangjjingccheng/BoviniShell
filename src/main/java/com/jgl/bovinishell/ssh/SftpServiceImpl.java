@@ -346,7 +346,8 @@ public class SftpServiceImpl implements SftpService {
                         throw e;
                     }
                     if (currentSubItem != null) currentSubItem.setCompleted(true);
-                } catch (IOException ignored) {
+                } catch (IOException ex) {
+                    log.trace("检测远程目录状态异常 [{}]: {}", remotePath, ex.getMessage());
                 }
             }
             File[] children = localFile.listFiles();

@@ -98,6 +98,7 @@ public class SftpFileEditorPanel extends JPanel {
     private String gitRelativePath = null;
     private javax.swing.Timer diffDebounceTimer;
     private GutterDiffPopup currentDiffPopup;
+    private Runnable wallpaperChangeListener;
 
     public SftpFileEditorPanel(SshService sshService, SessionConfig sessionConfig, String remotePath, String fileName, long fileSize) {
         this.sshService = sshService;
@@ -116,10 +117,11 @@ public class SftpFileEditorPanel extends JPanel {
         initComponents();
         setupShortcuts();
         DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
-        TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+        this.wallpaperChangeListener = () -> {
             DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
             repaint();
-        });
+        };
+        TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
         loadFile();
     }
 
@@ -146,10 +148,11 @@ public class SftpFileEditorPanel extends JPanel {
         initComponents();
         setupShortcuts();
         DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
-        TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+        this.wallpaperChangeListener = () -> {
             DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
             repaint();
-        });
+        };
+        TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
         loadFile();
     }
 
@@ -619,6 +622,19 @@ public class SftpFileEditorPanel extends JPanel {
     }
 
     /**
+     * 释放编辑器持有的全局监听器与定时器资源，杜绝内存泄漏。
+     */
+    public void dispose() {
+        if (wallpaperChangeListener != null) {
+            TerminalWallpaperRenderer.getInstance().removeChangeListener(wallpaperChangeListener);
+            wallpaperChangeListener = null;
+        }
+        if (diffDebounceTimer != null && diffDebounceTimer.isRunning()) {
+            diffDebounceTimer.stop();
+        }
+    }
+
+    /**
      * 校验关闭：若有未保存更改，弹出确认对话框
      *
      * @return true 允许关闭；false 取消关闭
@@ -851,7 +867,8 @@ public class SftpFileEditorPanel extends JPanel {
             int line = textArea.getLineOfOffset(pos) + 1;
             int col = pos - textArea.getLineStartOffset(line - 1) + 1;
             lineColLabel.setText("行: " + line + ", 列: " + col + " | UTF-8 | " + formatSize(textArea.getText().length()));
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("更新光标行列号异常: {}", e.getMessage());
         }
     }
 
@@ -1034,7 +1051,8 @@ public class SftpFileEditorPanel extends JPanel {
             textArea.setCaretPosition(offset);
             Rectangle r = textArea.modelToView2D(offset).getBounds();
             textArea.scrollRectToVisible(r);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("滚动到指定行异常: {}", e.getMessage());
         }
     }
 

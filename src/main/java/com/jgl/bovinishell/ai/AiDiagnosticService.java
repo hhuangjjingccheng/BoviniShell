@@ -91,7 +91,8 @@ public class AiDiagnosticService {
             if (appConfig != null) {
                 mcpConfig = appConfig.getMcp();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("读取 MCP 配置异常: {}", e.getMessage());
         }
         return diagnoseWithLlmAsync(match, mcpConfig);
     }

@@ -15,6 +15,8 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -59,6 +61,7 @@ import java.util.List;
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class NotificationPanel extends RoundedCardPanel {
+    private static final Logger log = LoggerFactory.getLogger(NotificationPanel.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
 
     private JLabel titleLabel;
@@ -168,7 +171,8 @@ public class NotificationPanel extends RoundedCardPanel {
         if (repository == null && !Beans.isDesignTime()) {
             try {
                 repository = AppContext.getService(NotificationRepository.class);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                log.trace("获取 NotificationRepository 异常: {}", t.getMessage());
             }
         }
         return repository;
@@ -213,7 +217,8 @@ public class NotificationPanel extends RoundedCardPanel {
             EventBusManager.subscribe(NewNotificationEvent.class, event -> {
                 SwingUtilities.invokeLater(() -> addNotification(event.getItem()));
             });
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("订阅 NewNotificationEvent 异常: {}", t.getMessage());
         }
     }
 
@@ -686,7 +691,8 @@ public class NotificationPanel extends RoundedCardPanel {
                     if (parent.getComponentZOrder(vsb) != 0) {
                         parent.setComponentZOrder(vsb, 0);
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.trace("调整滚动条 Z-Order 异常: {}", e.getMessage());
                 }
             }
         }

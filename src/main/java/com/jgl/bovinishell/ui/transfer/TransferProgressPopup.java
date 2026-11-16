@@ -9,6 +9,8 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -29,6 +31,7 @@ import java.util.Map;
  * 4. 浮动圆角卡片质感，自动检测窗口外点击与 ESC 键关闭。
  */
 public class TransferProgressPopup extends JWindow {
+    private static final Logger log = LoggerFactory.getLogger(TransferProgressPopup.class);
     public enum Mode {
         UPLOAD,
         DOWNLOAD
@@ -334,7 +337,8 @@ public class TransferProgressPopup extends JWindow {
         setVisible(false);
         try {
             Toolkit.getDefaultToolkit().removeAWTEventListener(globalClickListener);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("移除全局点击监听器异常: {}", e.getMessage());
         }
     }
 
@@ -494,7 +498,8 @@ public class TransferProgressPopup extends JWindow {
             if (!GraphicsEnvironment.isHeadless()) {
                 setShape(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.getCardArc()));
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("设置浮窗圆角形状异常: {}", e.getMessage());
         }
         updatePosition();
         contentCard.revalidate();
@@ -612,7 +617,8 @@ public class TransferProgressPopup extends JWindow {
         }
         try {
             Toolkit.getDefaultToolkit().removeAWTEventListener(globalClickListener);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("销毁浮窗移除全局点击监听器异常: {}", e.getMessage());
         }
         super.dispose();
     }

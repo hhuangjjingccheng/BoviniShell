@@ -4,6 +4,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
@@ -22,6 +24,7 @@ import java.util.function.Function;
  * @param <T> 数据条目类型
  */
 public class DropdownSelectButton<T> extends JButton {
+    private static final Logger log = LoggerFactory.getLogger(DropdownSelectButton.class);
 
     private static final int ARROW_SIZE = 11;
     private static final int ICON_TEXT_GAP = 6;
@@ -211,7 +214,8 @@ public class DropdownSelectButton<T> extends JButton {
             if (isShowing()) {
                 return getLocationOnScreen();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("获取屏幕坐标异常: {}", e.getMessage());
         }
         return new Point(0, 0);
     }

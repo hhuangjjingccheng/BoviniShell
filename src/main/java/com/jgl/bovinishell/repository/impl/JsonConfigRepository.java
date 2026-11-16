@@ -86,7 +86,8 @@ public class JsonConfigRepository implements ConfigRepository {
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     config = gson.fromJson(isr, AppConfig.class);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("从开发目录解析 app_config.json 异常: {}", e.getMessage());
                 }
             }
             if (config == null) {
@@ -259,7 +260,8 @@ public class JsonConfigRepository implements ConfigRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 app_config.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -270,7 +272,8 @@ public class JsonConfigRepository implements ConfigRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes app_config.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/app_config.json");
         return targetFile.exists() ? targetFile : null;

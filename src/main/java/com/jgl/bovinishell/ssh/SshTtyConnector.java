@@ -97,48 +97,45 @@ public class SshTtyConnector implements TtyConnector {
         isConnected = false;
 
         // 1. 优先关闭管道流与字符流，打破管道阻塞，唤醒正在等待输入数据的 JediTerm reader 线程
-        try {
-            if (writer != null) writer.close();
-        } catch (Exception ignored) {}
-        try {
-            if (reader != null) reader.close();
-        } catch (Exception ignored) {}
-        try {
-            if (out != null) out.close();
-        } catch (Exception ignored) {}
-        try {
-            if (in != null) in.close();
-        } catch (Exception ignored) {}
-        try {
-            if (inWrite != null) inWrite.close();
-        } catch (Exception ignored) {}
-        try {
-            if (inRead != null) inRead.close();
-        } catch (Exception ignored) {}
+        safeClose(writer, "writer");
+        safeClose(reader, "reader");
+        safeClose(out, "out");
+        safeClose(in, "in");
+        safeClose(inWrite, "inWrite");
+        safeClose(inRead, "inRead");
 
         // 2. 异步释放底层 ChannelShell，绝不阻塞当前调用线程（规避在 SSHD 回调线程中重入等待自身的死锁，及在 EDT 上造成卡死）
         ChannelShell ch = this.channel;
         this.channel = null;
         if (ch != null && !ch.isClosed()) {
             if (AppExecutors.isShuttingDown()) {
-                try {
-                    ch.close(true);
-                } catch (Exception ignored) {
-                }
+                safeCloseChannel(ch);
             } else {
                 try {
-                    AppExecutors.sshVirtualExecutor().execute(() -> {
-                        try {
-                            ch.close(true);
-                        } catch (Exception ignored) {
-                        }
-                    });
+                    AppExecutors.sshVirtualExecutor().execute(() -> safeCloseChannel(ch));
                 } catch (RuntimeException ignored) {
-                    try {
-                        ch.close(true);
-                    } catch (Exception ignored2) {
-                    }
+                    safeCloseChannel(ch);
                 }
+            }
+        }
+    }
+
+    private void safeClose(java.io.Closeable closeable, String name) {
+        if (closeable != null) {
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                log.debug("关闭 {} 异常: {}", name, e.getMessage());
+            }
+        }
+    }
+
+    private void safeCloseChannel(ChannelShell ch) {
+        if (ch != null && !ch.isClosed()) {
+            try {
+                ch.close(true);
+            } catch (Exception e) {
+                log.debug("关闭 ChannelShell 异常: {}", e.getMessage());
             }
         }
     }

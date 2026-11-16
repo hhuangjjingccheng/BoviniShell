@@ -3,6 +3,8 @@ package com.jgl.bovinishell.config;
 import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.utils.PasswordCrypto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.net.InetAddress;
@@ -20,6 +22,7 @@ import java.util.Set;
  * 所有敏感凭据（同步主密码、Personal Access Token、WebDAV 密码）均通过 {@link PasswordCrypto} 加密落盘。
  */
 public class CloudSyncConfig {
+    private static final Logger log = LoggerFactory.getLogger(CloudSyncConfig.class);
     private boolean enabled = false;
     private String providerType = AppConstants.DEFAULT_CLOUD_SYNC_PROVIDER;
     private boolean syncOnStartup = true;
@@ -140,8 +143,8 @@ public class CloudSyncConfig {
                 }
                 return clean;
             }
-        } catch (Exception ignored) {
-            // 降级使用系统用户名与平台名称组合
+        } catch (Exception e) {
+            log.trace("探测本地主机名异常，降级使用系统用户名: {}", e.getMessage());
         }
         String user = System.getProperty("user.name", "user");
         String os = System.getProperty("os.name", "PC");

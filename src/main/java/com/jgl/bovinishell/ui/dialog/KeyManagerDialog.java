@@ -7,6 +7,7 @@ import com.google.gson.reflect.TypeToken;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
@@ -453,21 +454,35 @@ public class KeyManagerDialog extends JDialog {
             JOptionPane.showMessageDialog(this, "Key already exists: " + privFile.getAbsolutePath(), I18nUtils.getString(I18nKeys.COMMON_INFO), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        try {
-            Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
-            if (p.waitFor() == 0) {
-                KeyConfig k = new KeyConfig();
-                k.setName(name.trim());
-                k.setPath(privFile.getAbsolutePath());
-                keyList.add(k);
-                keyRepository.saveAll(keyList);
-                refreshTable(keyList);
-                JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS) + "\n" + privFile.getAbsolutePath(), I18nUtils.getString(I18nKeys.COMMON_INFO), JOptionPane.INFORMATION_MESSAGE);
+        AppExecutors.virtualExecutor().execute(() -> {
+            try {
+                Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
+                int exitCode = p.waitFor();
+                if (exitCode == 0) {
+                    KeyConfig k = new KeyConfig();
+                    k.setName(name.trim());
+                    k.setPath(privFile.getAbsolutePath());
+                    SwingUtilities.invokeLater(() -> {
+                        keyList.add(k);
+                        keyRepository.saveAll(keyList);
+                        refreshTable(keyList);
+                        JOptionPane.showMessageDialog(KeyManagerDialog.this,
+                                I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS) + "\n" + privFile.getAbsolutePath(),
+                                I18nUtils.getString(I18nKeys.COMMON_INFO), JOptionPane.INFORMATION_MESSAGE);
+                    });
+                } else {
+                    SwingUtilities.invokeLater(() -> {
+                        JOptionPane.showMessageDialog(KeyManagerDialog.this,
+                                "ssh-keygen exit code: " + exitCode, "Error", JOptionPane.ERROR_MESSAGE);
+                    });
+                }
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Generate key failed", e);
+                    ExceptionDialog.showDialog(KeyManagerDialog.this, ex);
+                });
             }
-        } catch (Exception e) {
-            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Generate key failed", e);
-            ExceptionDialog.showDialog(this, ex);
-        }
+        });
     }
 
     private void copyPublicKey() {

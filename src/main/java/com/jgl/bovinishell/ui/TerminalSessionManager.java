@@ -535,6 +535,12 @@ public class TerminalSessionManager {
                 tab.getTerminalPanel().getSshService().disconnect();
             }
         }
+        if (tab.getCustomContent() instanceof SftpFileEditorPanel editorPanel) {
+            editorPanel.dispose();
+        }
+        if (mainWindow != null && mainWindow.getSftpPanelWrapper() != null) {
+            mainWindow.getSftpPanelWrapper().removeWidgetCache(tab.getId());
+        }
     }
 
     /**

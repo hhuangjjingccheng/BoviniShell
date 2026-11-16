@@ -336,7 +336,8 @@ public class JavaEnvUtils {
                         }
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("检测 Java 路径异常 [{}]: {}", raw, e.getMessage());
             }
         }
 
@@ -400,7 +401,8 @@ public class JavaEnvUtils {
                 }
             }
             process.waitFor(2, TimeUnit.SECONDS);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("读取 release 文件异常: {}", e.getMessage());
         }
     }
 
@@ -421,7 +423,8 @@ public class JavaEnvUtils {
         if (matcher.find()) {
             try {
                 return Integer.parseInt(matcher.group(1));
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException e) {
+                log.trace("解析 Java 主版本号异常 [{}]: {}", versionStr, e.getMessage());
             }
         }
         return 0;

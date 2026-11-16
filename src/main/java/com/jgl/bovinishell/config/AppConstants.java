@@ -334,8 +334,8 @@ public class AppConstants {
             if (is != null) {
                 return new String(is.readAllBytes(), StandardCharsets.UTF_8);
             }
-        } catch (Exception ignored) {
-            // 降级兜底提示
+        } catch (Exception e) {
+            // 降级兜底提示，引导阶段避免触发 Logback 循环初始化
         }
         return "BoviniShell NOTICES and Third-Party Licenses\n\n(未能加载许可证声明文件)";
     }
@@ -373,7 +373,8 @@ public class AppConstants {
             if (pkg != null && pkg.getImplementationVersion() != null && !pkg.getImplementationVersion().isBlank()) {
                 return pkg.getImplementationVersion().trim();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            // 降级兜底默认版本号 1.0.0
         }
         return "1.0.0";
     }
@@ -402,7 +403,8 @@ public class AppConstants {
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // 安全忽略并降级为 false
         }
         return false;
     }

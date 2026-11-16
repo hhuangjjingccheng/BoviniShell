@@ -348,7 +348,8 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                     return ConfigFileType.COMMANDS;
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("根据内容探测 JSON 类型失败: {}", e.getMessage());
         }
         return null;
     }
@@ -570,7 +571,8 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                                 Files.writeString(targetKey.toPath(), rawPem, StandardCharsets.UTF_8);
                                 k.setPath(targetKey.getAbsolutePath());
                             }
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            log.debug("落地已解密私钥文件失败 [{}]: {}", k.getName(), e.getMessage());
                         }
                     }
                 }
@@ -630,7 +632,8 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                         if (imp.getRawPort() != null && PasswordCrypto.isEncrypted(imp.getRawPort())) {
                             try {
                                 imp.setPort(Integer.parseInt(PasswordCrypto.decrypt(imp.getRawPort())));
-                            } catch (Exception ignored) {
+                            } catch (Exception e) {
+                                log.debug("解密会话端口失败: {}", e.getMessage());
                             }
                         }
                     }
@@ -677,7 +680,8 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
     private void triggerPostImportEvents() {
         try {
             EventBusManager.post(new FolderSwitchedEvent(AppConstants.DEFAULT_FOLDER));
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("广播导入后事件失败: {}", e.getMessage());
         }
     }
 }

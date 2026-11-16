@@ -295,7 +295,8 @@ public class SshService {
                     return opt.get();
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("从 SessionRepository 读取会话配置失败，降级回退: {}", e.getMessage());
         }
         List<SessionConfig> allSessions = SessionManager.loadSessions();
         for (SessionConfig sc : allSessions) {
@@ -554,7 +555,8 @@ public class SshService {
         if (s != null) {
             try {
                 s.close(true);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("关闭 ClientSession 异常: {}", e.getMessage());
             }
         }
         ExplicitPortForwardingTracker tracker = this.jumpForwardTracker;
@@ -562,7 +564,8 @@ public class SshService {
         if (tracker != null) {
             try {
                 tracker.close();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("关闭 jumpForwardTracker 异常: {}", e.getMessage());
             }
         }
         SshService jump = this.jumpSshService;
@@ -570,7 +573,8 @@ public class SshService {
         if (jump != null) {
             try {
                 jump.disconnect();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("关闭 jumpSshService 异常: {}", e.getMessage());
             }
         }
     }
@@ -588,13 +592,15 @@ public class SshService {
             if (tracker != null) {
                 try {
                     tracker.close();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("异步关闭 jumpForwardTracker 异常: {}", e.getMessage());
                 }
             }
             if (jump != null) {
                 try {
                     jump.disconnect();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("异步关闭 jumpSshService 异常: {}", e.getMessage());
                 }
             }
         };
@@ -604,6 +610,7 @@ public class SshService {
             try {
                 AppExecutors.sshVirtualExecutor().execute(task);
             } catch (RuntimeException e) {
+                log.debug("调度异步跳板机清理异常，降级同步执行: {}", e.getMessage());
                 task.run();
             }
         }
@@ -633,13 +640,15 @@ public class SshService {
             if (tracker != null) {
                 try {
                     tracker.close();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("关闭 jumpForwardTracker 异常: {}", e.getMessage());
                 }
             }
             if (jump != null) {
                 try {
                     jump.disconnect();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("关闭 jumpSshService 异常: {}", e.getMessage());
                 }
             }
         };
@@ -650,6 +659,7 @@ public class SshService {
             try {
                 AppExecutors.sshVirtualExecutor().execute(closeTask);
             } catch (RuntimeException ignored) {
+                log.debug("调度关闭 SSH 会话异常，降级同步执行: {}", ignored.getMessage());
                 closeTask.run();
             }
         }

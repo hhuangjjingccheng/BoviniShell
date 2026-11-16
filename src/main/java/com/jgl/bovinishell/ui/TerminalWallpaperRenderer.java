@@ -28,8 +28,16 @@ public class TerminalWallpaperRenderer {
         delegate.addChangeListener(listener);
     }
 
+    public void addWeakChangeListener(Object owner, Runnable listener) {
+        delegate.addWeakChangeListener(owner, listener);
+    }
+
     public void removeChangeListener(Runnable listener) {
         delegate.removeChangeListener(listener);
+    }
+
+    public void removeWeakChangeListener(Object owner) {
+        delegate.removeWeakChangeListener(owner);
     }
 
     public void reloadWallpaperConfig() {

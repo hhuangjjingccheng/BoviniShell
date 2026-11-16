@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.exception.BaseException;
@@ -558,25 +559,36 @@ public class KeyManagerPanel extends RoundedCardPanel {
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
-        try {
-            Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
-            if (p.waitFor() == 0) {
-                KeyConfig k = new KeyConfig();
-                k.setName(name.trim());
-                k.setPath(privFile.getAbsolutePath());
-                keyList.add(k);
-                if (keyRepository != null) {
-                    keyRepository.saveAll(keyList);
+        AppExecutors.virtualExecutor().execute(() -> {
+            try {
+                Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
+                int exitCode = p.waitFor();
+                if (exitCode == 0) {
+                    KeyConfig k = new KeyConfig();
+                    k.setName(name.trim());
+                    k.setPath(privFile.getAbsolutePath());
+                    SwingUtilities.invokeLater(() -> {
+                        keyList.add(k);
+                        if (keyRepository != null) {
+                            keyRepository.saveAll(keyList);
+                        }
+                        refreshTable(keyList);
+                        selectKeyByPath(privFile.getAbsolutePath());
+                        ToastUtils.showToast(KeyManagerPanel.this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
+                    });
+                } else {
+                    SwingUtilities.invokeLater(() -> {
+                        ToastUtils.showError(KeyManagerPanel.this, "ssh-keygen 执行异常: 退出码 " + exitCode);
+                    });
                 }
-                refreshTable(keyList);
-                selectKeyByPath(privFile.getAbsolutePath());
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
+            } catch (Exception e) {
+                log.error("Generate key failed", e);
+                SwingUtilities.invokeLater(() -> {
+                    BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Generate key failed", e);
+                    ExceptionDialog.showDialog(owner, ex);
+                });
             }
-        } catch (Exception e) {
-            log.error("Generate key failed", e);
-            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Generate key failed", e);
-            ExceptionDialog.showDialog(owner, ex);
-        }
+        });
     }
 
     /**
@@ -587,24 +599,30 @@ public class KeyManagerPanel extends RoundedCardPanel {
         String name = JOptionPane.showInputDialog(owner != null ? owner : this,
                 I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_NEW_KEY_NAME), "id_sm2");
         if (name == null || name.trim().isEmpty()) return;
-        try {
-            KeyManagerService.generateSM2Key(name.trim() + " SM2 Key", name.trim());
-            File privFile = new File(System.getProperty("user.home") + File.separator + ".ssh", name.trim());
-            KeyConfig k = new KeyConfig();
-            k.setName(name.trim() + " (国密 SM2)");
-            k.setPath(privFile.getAbsolutePath());
-            keyList.add(k);
-            if (keyRepository != null) {
-                keyRepository.saveAll(keyList);
+        AppExecutors.virtualExecutor().execute(() -> {
+            try {
+                KeyManagerService.generateSM2Key(name.trim() + " SM2 Key", name.trim());
+                File privFile = new File(System.getProperty("user.home") + File.separator + ".ssh", name.trim());
+                KeyConfig k = new KeyConfig();
+                k.setName(name.trim() + " (国密 SM2)");
+                k.setPath(privFile.getAbsolutePath());
+                SwingUtilities.invokeLater(() -> {
+                    keyList.add(k);
+                    if (keyRepository != null) {
+                        keyRepository.saveAll(keyList);
+                    }
+                    refreshTable(keyList);
+                    selectKeyByPath(privFile.getAbsolutePath());
+                    ToastUtils.showToast(KeyManagerPanel.this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
+                });
+            } catch (Exception e) {
+                log.error("Generate SM2 key failed", e);
+                SwingUtilities.invokeLater(() -> {
+                    BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "生成国密 SM2 密钥失败: " + e.getMessage(), e);
+                    ExceptionDialog.showDialog(owner, ex);
+                });
             }
-            refreshTable(keyList);
-            selectKeyByPath(privFile.getAbsolutePath());
-            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
-        } catch (Exception e) {
-            log.error("Generate SM2 key failed", e);
-            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "生成国密 SM2 密钥失败: " + e.getMessage(), e);
-            ExceptionDialog.showDialog(owner, ex);
-        }
+        });
     }
 
     private void copyPublicKey() {

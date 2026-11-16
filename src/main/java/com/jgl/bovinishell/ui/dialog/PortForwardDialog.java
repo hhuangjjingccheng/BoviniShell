@@ -19,6 +19,8 @@ import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
 import org.apache.sshd.common.util.net.SshdSocketAddress;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -61,6 +63,7 @@ import java.util.List;
  * 同时支持离线会话规则预设与在线运行时一键启停隧道。
  */
 public class PortForwardDialog extends JDialog {
+    private static final Logger log = LoggerFactory.getLogger(PortForwardDialog.class);
 
     private final List<PortForwardRule> workingRules = new ArrayList<>();
     private final SessionConfig liveSessionConfig;
@@ -472,7 +475,8 @@ public class PortForwardDialog extends JDialog {
         if (liveSshService != null && rule != null && liveSshService.isPortForwardingActive(rule.getId())) {
             try {
                 liveSshService.stopPortForwarding(rule.getId());
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("停止端口转发异常 [{}]: {}", rule.getId(), e.getMessage());
             }
         }
         if (liveSessionConfig != null) {
@@ -518,7 +522,8 @@ public class PortForwardDialog extends JDialog {
                 repo.save(liveSessionConfig);
                 return;
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("通过 SessionRepository 持久化端口转发规则异常: {}", e.getMessage());
         }
         List<SessionConfig> all = SessionManager.loadSessions();
         all.removeIf(s -> s.getId().equals(liveSessionConfig.getId()));

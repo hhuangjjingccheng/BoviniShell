@@ -832,7 +832,8 @@ public class PlaybookPanel extends RoundedCardPanel {
                     return tab.getTerminalPanel();
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("通过 McpSessionBridge 获取活跃终端面板异常: {}", t.getMessage());
         }
         return null;
     }

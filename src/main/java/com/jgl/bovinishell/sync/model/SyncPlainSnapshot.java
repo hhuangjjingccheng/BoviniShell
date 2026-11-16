@@ -1,5 +1,8 @@
 package com.jgl.bovinishell.sync.model;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +15,7 @@ import java.util.Map;
  * 自动落盘与路径重映射的 SSH 私钥文件载荷列表。
  */
 public class SyncPlainSnapshot {
+    private static final Logger log = LoggerFactory.getLogger(SyncPlainSnapshot.class);
     private int schemaVersion = SyncVaultEnvelope.CURRENT_SCHEMA_VERSION;
     private String exportedAt;
     private String deviceName;
@@ -209,7 +213,8 @@ public class SyncPlainSnapshot {
             if (el.isJsonObject()) {
                 return el.getAsJsonObject().size();
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("解析 JSON 元素计数异常: {}", e.getMessage());
         }
         return 0;
     }

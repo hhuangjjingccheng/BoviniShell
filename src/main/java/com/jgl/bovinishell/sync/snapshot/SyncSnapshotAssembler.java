@@ -502,8 +502,9 @@ public class SyncSnapshotAssembler {
                     try {
                         String plainPwd = PasswordCrypto.decrypt(s.getPassword());
                         s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(plainPwd.getBytes(StandardCharsets.UTF_8)));
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
                         // 保持原值参与哈希
+                        log.trace("解密会话密码参与哈希失败，保持原值: {}", e.getMessage());
                     }
                 } else if (s.getPassword() != null && !s.getPassword().isEmpty()) {
                     s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(s.getPassword().getBytes(StandardCharsets.UTF_8)));
@@ -533,7 +534,8 @@ public class SyncSnapshotAssembler {
         if (localFile.isFile() && localFile.length() > 0 && localFile.length() <= AppConstants.CLOUD_SYNC_MAX_KEY_FILE_BYTES) {
             try {
                 return SyncVaultCrypto.sha256Hex(Files.readAllBytes(localFile.toPath()));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("读取私钥哈希失败 [{}]: {}", localFile.getPath(), e.getMessage());
                 return null;
             }
         }
@@ -794,7 +796,8 @@ public class SyncSnapshotAssembler {
                                         }
                                     }
                                 }
-                            } catch (Exception ignored) {
+                            } catch (Exception e) {
+                                log.trace("读取已有密钥密文缓存异常: {}", e.getMessage());
                             }
                         }
                         List<KeyConfig> encryptedKeys = new ArrayList<>(allKeys.size());
@@ -833,7 +836,8 @@ public class SyncSnapshotAssembler {
                                         }
                                     }
                                 }
-                            } catch (Exception ignored) {
+                            } catch (Exception e) {
+                                log.trace("读取已有会话密文缓存异常: {}", e.getMessage());
                             }
                         }
                         List<SessionConfig> encryptedSessions = new ArrayList<>(allSessions.size());
@@ -887,7 +891,8 @@ public class SyncSnapshotAssembler {
                 try {
                     String content = Files.readString(src.toPath(), StandardCharsets.UTF_8);
                     writeIfChanged(new File(repoDir, extraFile), content);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("同步附加配置文件 [{}] 失败: {}", extraFile, e.getMessage());
                 }
             }
         }
@@ -897,7 +902,8 @@ public class SyncSnapshotAssembler {
         if (obsoleteVault.exists()) {
             try {
                 Files.deleteIfExists(obsoleteVault.toPath());
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("清理废弃单体 vault 文件异常: {}", e.getMessage());
             }
         }
     }
@@ -960,7 +966,8 @@ public class SyncSnapshotAssembler {
                 try {
                     Files.copy(file.toPath(), new File(baseDir, file.getName()).toPath(),
                             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("从 Git 工作区复制附加文件 {} 失败: {}", file.getName(), e.getMessage());
                 }
             }
         }
@@ -988,7 +995,8 @@ public class SyncSnapshotAssembler {
                         return existingEnc; // 复用稳定密文，避免 AES-GCM / SM4-GCM 随机 IV 导致 Git 伪变更
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("解密已有密文比对异常: {}", e.getMessage());
             }
         }
         return PasswordCrypto.encrypt(rawPlain);

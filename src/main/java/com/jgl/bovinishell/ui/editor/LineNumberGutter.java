@@ -3,6 +3,8 @@ package com.jgl.bovinishell.ui.editor;
 import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.Border;
@@ -36,6 +38,7 @@ import java.util.function.Consumer;
  * </ul>
  */
 public class LineNumberGutter extends JComponent implements DocumentListener, CaretListener {
+    private static final Logger log = LoggerFactory.getLogger(LineNumberGutter.class);
     public static final int MARKER_WIDTH = 4;
     private static final int LEFT_PADDING = 10;
     private static final int RIGHT_PADDING = 8;
@@ -216,7 +219,8 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
             int caretLine = 0;
             try {
                 caretLine = root.getElementIndex(textArea.getCaretPosition());
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("获取光标行号异常: {}", e.getMessage());
             }
 
             Color normalColor = ThemeUtils.isDark() ? new Color(0x6C, 0x70, 0x7E) : new Color(0x9E, 0xA0, 0xA6);
@@ -243,7 +247,8 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
                         g2.setColor(normalColor);
                     }
                     g2.drawString(lineStr, x, y);
-                } catch (BadLocationException ignored) {
+                } catch (BadLocationException e) {
+                    log.trace("行号模型转换坐标异常 [line={}]: {}", line, e.getMessage());
                 }
             }
 

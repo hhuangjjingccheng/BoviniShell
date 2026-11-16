@@ -359,7 +359,8 @@ public class MainWindow extends JFrame {
             if (bridge != null) {
                 bridge.bindMainWindow(this);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("绑定 McpSessionBridge 异常: {}", t.getMessage());
         }
     }
 

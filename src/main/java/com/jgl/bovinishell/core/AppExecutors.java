@@ -113,9 +113,14 @@ public final class AppExecutors {
     }
 
     /**
-     * 定时轮询与心跳调度专用线程池
+     * 定时轮询与心跳调度专用线程池（Apache MINA SSHD 核心心跳、超时判定专用）
      */
     private static final ScheduledThreadPoolExecutor SCHEDULER;
+
+    /**
+     * 系统性能监控探测与后台指标采集专用解耦调度器
+     */
+    private static final ScheduledThreadPoolExecutor MONITOR_SCHEDULER;
 
     static {
         int schedulerPoolSize = Math.max(4, Math.min(8, Runtime.getRuntime().availableProcessors()));
@@ -124,6 +129,12 @@ public final class AppExecutors {
                 new NamedThreadFactory("bovini-scheduler")
         );
         SCHEDULER.setRemoveOnCancelPolicy(true);
+
+        MONITOR_SCHEDULER = new ScheduledThreadPoolExecutor(
+                2,
+                new NamedThreadFactory("bovini-monitor-scheduler")
+        );
+        MONITOR_SCHEDULER.setRemoveOnCancelPolicy(true);
     }
 
     /**
@@ -143,6 +154,7 @@ public final class AppExecutors {
         return SHUTTING_DOWN.get()
                 || IO_EXECUTOR.isShutdown()
                 || SCHEDULER.isShutdown()
+                || MONITOR_SCHEDULER.isShutdown()
                 || CONNECTION_EXECUTOR.isShutdown();
     }
 
@@ -171,6 +183,15 @@ public final class AppExecutors {
      */
     public static ScheduledExecutorService scheduler() {
         return SCHEDULER;
+    }
+
+    /**
+     * 获取系统性能监控与指标采样专用解耦调度器（与 SSH 核心心跳彻底物理隔离）。
+     *
+     * @return 监控专用定时调度器实例
+     */
+    public static ScheduledExecutorService monitorScheduler() {
+        return MONITOR_SCHEDULER;
     }
 
     /**
@@ -237,6 +258,7 @@ public final class AppExecutors {
         log.info("正在关闭全局并发与虚拟线程调度器 AppExecutors...");
         try {
             SCHEDULER.shutdownNow();
+            MONITOR_SCHEDULER.shutdownNow();
             CONNECTION_EXECUTOR.shutdownNow();
             SSH_VIRTUAL_EXECUTOR.shutdownNow();
             VIRTUAL_IO_EXECUTOR.shutdownNow();

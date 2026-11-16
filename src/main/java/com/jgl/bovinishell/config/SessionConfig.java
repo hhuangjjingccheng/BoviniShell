@@ -7,6 +7,8 @@ import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.utils.PasswordCrypto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -20,6 +22,7 @@ import java.util.UUID;
  */
 
 public class SessionConfig {
+    private static final Logger log = LoggerFactory.getLogger(SessionConfig.class);
     /**
      * 唯一标识符
      */
@@ -138,7 +141,8 @@ public class SessionConfig {
         if (host != null && PasswordCrypto.isEncrypted(host)) {
             try {
                 return PasswordCrypto.decrypt(host);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("解密 Host 异常: {}", e.getMessage());
             }
         }
         return host;
@@ -196,7 +200,8 @@ public class SessionConfig {
         if (username != null && PasswordCrypto.isEncrypted(username)) {
             try {
                 return PasswordCrypto.decrypt(username);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("解密 Username 异常: {}", e.getMessage());
             }
         }
         return username;

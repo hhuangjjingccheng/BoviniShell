@@ -64,6 +64,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * 右侧 MCP 服务与安全审计监控面板 (McpMonitorPanel)。
  * <p>
@@ -72,6 +75,7 @@ import java.util.List;
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
 public class McpMonitorPanel extends RoundedCardPanel {
+    private static final Logger log = LoggerFactory.getLogger(McpMonitorPanel.class);
     private JLabel titleLabel;
     private JLabel statusBadgeLabel;
     private JLabel auditTitleLabel;
@@ -202,7 +206,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
                 records.clear();
                 records.addAll(gateway.getAuditHistory());
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("刷新 MCP 审计日志历史失败: {}", t.getMessage());
         }
         rebuildList();
     }
@@ -243,7 +248,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
                     SwingUtilities.invokeLater(this::refreshServerStatus);
                 }
             });
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("初始化 MCP 监控事件订阅失败: {}", t.getMessage());
         }
     }
 
@@ -263,7 +269,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
                 errorMessage = server.getLastErrorMessage();
                 failedPort = server.getFailedPort();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("获取 MCP Server 状态失败: {}", t.getMessage());
         }
         if (running) {
             statusBadgeLabel.setText("● " + I18nUtils.getString(I18nKeys.MCP_STATUS_RUNNING, String.valueOf(port)));
@@ -296,7 +303,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
                 server.syncWithConfig(mcpConfig);
             }
             refreshServerStatus();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("切换 MCP 服务启停状态失败: {}", t.getMessage());
         }
     }
 
@@ -329,7 +337,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
             if (gateway != null) {
                 gateway.clearAuditHistory();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("清空 MCP 审计历史异常: {}", t.getMessage());
         }
         rebuildList();
     }
@@ -646,7 +655,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
                     if (parent.getComponentZOrder(vsb) != 0) {
                         parent.setComponentZOrder(vsb, 0);
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.trace("调整滚动条 Z-Order 异常: {}", e.getMessage());
                 }
             }
         }

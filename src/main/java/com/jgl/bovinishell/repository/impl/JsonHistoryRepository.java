@@ -86,7 +86,8 @@ public class JsonHistoryRepository implements HistoryRepository {
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<String>>() {}.getType());
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("从开发目录解析 history.json 异常: {}", e.getMessage());
                 }
             }
             if (list == null) {
@@ -108,7 +109,8 @@ public class JsonHistoryRepository implements HistoryRepository {
                             list = legacyList;
                             log.info("Migrated {} history records from legacy command_history.json", legacyList.size());
                         }
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        log.debug("从旧版 command_history.json 迁移异常: {}", e.getMessage());
                     }
                 }
             }
@@ -318,7 +320,8 @@ public class JsonHistoryRepository implements HistoryRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 history.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -329,7 +332,8 @@ public class JsonHistoryRepository implements HistoryRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes history.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/history.json");
         return targetFile.exists() ? targetFile : null;

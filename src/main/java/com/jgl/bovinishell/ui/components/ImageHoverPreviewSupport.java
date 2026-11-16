@@ -8,6 +8,8 @@ import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -33,6 +35,7 @@ import java.util.Set;
  * </ul>
  */
 public final class ImageHoverPreviewSupport {
+    private static final Logger log = LoggerFactory.getLogger(ImageHoverPreviewSupport.class);
 
     private static final Set<String> IMAGE_EXTENSIONS = Set.of(
             "png", "jpg", "jpeg", "bmp", "gif", "webp"
@@ -177,7 +180,8 @@ public final class ImageHoverPreviewSupport {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("解析壁纸默认选择目录异常: {}", e.getMessage());
         }
         String userHome = System.getProperty("user.home");
         if (userHome != null && !userHome.isBlank()) {

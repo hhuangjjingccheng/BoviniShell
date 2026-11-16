@@ -910,6 +910,20 @@ public class SftpBrowserWidget extends JPanel {
         this.onDownloadCompletedCallback = callback;
     }
 
+    /**
+     * 释放 SFTP 浏览器资源与回调强引用，防止内存泄漏
+     */
+    public void dispose() {
+        this.sessionConfig = null;
+        this.localDirectorySupplier = null;
+        this.onDownloadCompletedCallback = null;
+        this.currentFileList.clear();
+        if (fileTable != null) {
+            fileTable.setTransferHandler(null);
+        }
+        removeAll();
+    }
+
     public List<SftpFileItem> getSelectedItems() {
         int[] selectedRows = fileTable.getSelectedRows();
         if (selectedRows == null || selectedRows.length == 0) {

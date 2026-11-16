@@ -10,6 +10,8 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 import javax.swing.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 
@@ -17,6 +19,7 @@ import java.awt.geom.RoundRectangle2D;
  * 主题工具类，统一管理 FlatLaf 主题、全应用语义化色彩 Token 字典以及全局标准圆角弧度体系。
  */
 public class ThemeUtils {
+    private static final Logger log = LoggerFactory.getLogger(ThemeUtils.class);
     private static String currentThemeOverride = null;
 
     /**
@@ -53,7 +56,8 @@ public class ThemeUtils {
             if (config != null) {
                 transparency = config.getFrameBackgroundTransparency();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("读取框架半透明度配置异常: {}", t.getMessage());
         }
         int clampedTransparency = Math.max(0, Math.min(100, transparency));
         int alpha = Math.round(255 * (100 - clampedTransparency) / 100.0f);
@@ -80,7 +84,8 @@ public class ThemeUtils {
                     return parseHexColor(customHex, fallback);
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("读取自定义背景色配置异常: {}", t.getMessage());
         }
         return fallback;
     }
@@ -100,7 +105,8 @@ public class ThemeUtils {
             try {
                 int rgb = Integer.parseInt(clean, 16);
                 return new Color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException e) {
+                log.trace("解析十六进制颜色异常 [{}]: {}", hex, e.getMessage());
             }
         }
         return fallback;

@@ -11,6 +11,8 @@ import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.utils.I18nUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -29,6 +31,7 @@ import java.util.Set;
  */
 @Singleton
 public class LocalFolderCloudSyncProvider implements CloudSyncProvider {
+    private static final Logger log = LoggerFactory.getLogger(LocalFolderCloudSyncProvider.class);
     private final Gson gson = new Gson();
 
     /**
@@ -104,8 +107,8 @@ public class LocalFolderCloudSyncProvider implements CloudSyncProvider {
         } finally {
             try {
                 Files.deleteIfExists(tempFile);
-            } catch (Exception ignored) {
-                // 忽略已移动临时文件的清理探测
+            } catch (Exception e) {
+                log.trace("清理已移动临时文件异常: {}", e.getMessage());
             }
         }
     }

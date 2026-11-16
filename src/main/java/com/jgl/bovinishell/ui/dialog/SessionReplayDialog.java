@@ -303,7 +303,8 @@ public class SessionReplayDialog extends JDialog {
         if (player != null) {
             try {
                 player.close();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("关闭 SessionCastPlayer 异常: {}", e.getMessage());
             }
             player = null;
         }

@@ -68,7 +68,8 @@ public final class ShellCodeFormatter {
                     return customFile.getAbsolutePath();
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("读取自定义 shfmt 路径配置异常: {}", e.getMessage());
         }
 
         // 自动探测常见的系统路径与 PATH
@@ -106,7 +107,8 @@ public final class ShellCodeFormatter {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("执行 which/where shfmt 探测异常: {}", e.getMessage());
         }
 
         return null;

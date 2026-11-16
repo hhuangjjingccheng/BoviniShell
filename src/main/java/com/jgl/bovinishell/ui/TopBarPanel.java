@@ -26,6 +26,8 @@ import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.PinyinUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -52,6 +54,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 3. 右侧工具栏 (Action Toolbar)：密钥管理、设置、通知中心、更多选项快捷操作组。
  */
 public class TopBarPanel extends JPanel {
+    private static final Logger log = LoggerFactory.getLogger(TopBarPanel.class);
     private static final int TOOLBAR_ICON_SIZE = 15;
     private static final int TOOLBAR_BTN_SIZE = 32;
     private static final int TRAFFIC_LIGHTS_WIDTH = 70;
@@ -346,7 +349,8 @@ public class TopBarPanel extends JPanel {
                 IconUtils.warmupIcon(AppIcons.SETTING, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.APP, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.CLOSE_ROUNDED, AppIcons.SIZE_SMALL);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                log.trace("顶栏图标预热异常: {}", t.getMessage());
             }
         }, "bovini-topbar-warmup");
         warmupThread.setDaemon(true);
@@ -381,7 +385,8 @@ public class TopBarPanel extends JPanel {
             if (popupWin != null) {
                 try {
                     popupWin.setOpacity(0.0f);
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    log.trace("设置预热窗口透明度异常: {}", t.getMessage());
                 }
             }
             popup.show();
@@ -389,10 +394,12 @@ public class TopBarPanel extends JPanel {
             if (popupWin != null) {
                 try {
                     popupWin.setOpacity(1.0f);
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    log.trace("重置预热窗口透明度异常: {}", t.getMessage());
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("预热弹出菜单缓存池异常: {}", t.getMessage());
         }
     }
 

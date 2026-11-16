@@ -77,6 +77,13 @@ public class AreaWallpaperRenderer {
     private volatile String wallpaperStyle = "COVER";
     private volatile BufferedImage wallpaperImage = null;
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+    private final List<WeakListener> weakListeners = new CopyOnWriteArrayList<>();
+
+    private record WeakListener(java.lang.ref.WeakReference<Object> ownerRef, Runnable delegate) {
+        boolean isDead() {
+            return ownerRef.get() == null;
+        }
+    }
 
     // 预缩放与遮罩合成离屏缓存，避免 JPopupMenu / 面板重绘时在 EDT 每帧对高分辨率原图重复执行双线性插值缩放
     private volatile BufferedImage cachedRenderedWallpaper;
@@ -120,12 +127,33 @@ public class AreaWallpaperRenderer {
     }
 
     /**
+     * 弱引用注册壁纸变更监听器（绑定拥有者对象）。
+     * 当拥有者（如 SwingTerminalPanel / SftpFileEditorPanel）被关闭并由垃圾回收时，自动移除失效监听，杜绝内存泄漏。
+     */
+    public void addWeakChangeListener(Object owner, Runnable listener) {
+        if (owner == null || listener == null) return;
+        weakListeners.add(new WeakListener(new java.lang.ref.WeakReference<>(owner), listener));
+    }
+
+    /**
      * 移除壁纸变更监听器
      */
     public void removeChangeListener(Runnable listener) {
         if (listener != null) {
             changeListeners.remove(listener);
+            weakListeners.removeIf(wl -> wl.delegate() == listener);
         }
+    }
+
+    /**
+     * 移除指定拥有者绑定的弱引用监听器
+     */
+    public void removeWeakChangeListener(Object owner) {
+        if (owner == null) return;
+        weakListeners.removeIf(wl -> {
+            Object o = wl.ownerRef().get();
+            return o == null || o == owner;
+        });
     }
 
     private void notifyChange() {
@@ -136,6 +164,22 @@ public class AreaWallpaperRenderer {
                 } catch (Exception e) {
                     log.debug("Wallpaper change listener execution error in area: {}", areaType, e);
                 }
+            }
+            List<WeakListener> deadListeners = null;
+            for (WeakListener wl : weakListeners) {
+                if (wl.isDead()) {
+                    if (deadListeners == null) deadListeners = new java.util.ArrayList<>();
+                    deadListeners.add(wl);
+                } else {
+                    try {
+                        wl.delegate().run();
+                    } catch (Exception e) {
+                        log.debug("Wallpaper weak change listener execution error in area: {}", areaType, e);
+                    }
+                }
+            }
+            if (deadListeners != null) {
+                weakListeners.removeAll(deadListeners);
             }
         });
     }

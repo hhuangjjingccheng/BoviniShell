@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.utils;
 
 import net.sourceforge.pinyin4j.PinyinHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 3. 混合或特殊字符：按顺序截取前两个有效字符的首字母/大写字符。
  */
 public final class PinyinUtils {
+    private static final Logger log = LoggerFactory.getLogger(PinyinUtils.class);
 
     private static final Map<String, String> INITIAL_CACHE = new ConcurrentHashMap<>();
     private static final AtomicBoolean WARMUP_STARTED = new AtomicBoolean(false);
@@ -31,7 +34,8 @@ public final class PinyinUtils {
             Thread warmupThread = new Thread(() -> {
                 try {
                     getChinesePinyinInitial('测');
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    log.trace("预热拼音字典异常: {}", t.getMessage());
                 }
             }, "bovini-pinyin-warmup");
             warmupThread.setDaemon(true);
@@ -100,7 +104,8 @@ public final class PinyinUtils {
             if (pinyinArray != null && pinyinArray.length > 0 && !pinyinArray[0].isEmpty()) {
                 return Character.toUpperCase(pinyinArray[0].charAt(0));
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("提取汉字拼音首字母异常: {}", e.getMessage());
         }
         return Character.toUpperCase(c);
     }

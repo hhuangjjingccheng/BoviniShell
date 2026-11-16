@@ -225,7 +225,8 @@ public class EmbeddedMcpHttpServer {
                 activeSseStreams.remove(sessionId);
                 try {
                     os.close();
-                } catch (IOException ignored) {
+                } catch (IOException ex) {
+                    log.trace("关闭死 SSE 连接输出流异常: {}", ex.getMessage());
                 }
             }
         }

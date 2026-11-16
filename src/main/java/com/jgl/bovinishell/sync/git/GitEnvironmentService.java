@@ -247,7 +247,8 @@ public class GitEnvironmentService {
         for (Runnable r : COMMAND_LOG_LISTENERS) {
             try {
                 r.run();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("命令日志监听器执行异常: {}", e.getMessage());
             }
         }
     }
@@ -371,7 +372,8 @@ public class GitEnvironmentService {
                     while ((line = reader.readLine()) != null) {
                         stdoutBuf.append(line).append('\n');
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("读取 Git 进程 stdout 流结束或异常: {}", e.getMessage());
                 }
             });
 
@@ -381,7 +383,8 @@ public class GitEnvironmentService {
                     while ((line = reader.readLine()) != null) {
                         stderrBuf.append(line).append('\n');
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("读取 Git 进程 stderr 流结束或异常: {}", e.getMessage());
                 }
             });
 
@@ -624,7 +627,8 @@ public class GitEnvironmentService {
                 if (f.isFile()) {
                     try {
                         added = (int) Files.lines(f.toPath(), StandardCharsets.UTF_8).count();
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        log.trace("统计未跟踪文件行数失败 [{}]: {}", pathPart, e.getMessage());
                     }
                 }
             }
@@ -726,7 +730,8 @@ public class GitEnvironmentService {
             execGit(gitPath, repoDir, List.of("rm", "-f", "--cached", "--", path), 3);
             try {
                 Files.deleteIfExists(new File(repoDir, path).toPath());
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("删除工作区文件失败 [{}]: {}", path, e.getMessage());
             }
         }
     }
@@ -1053,7 +1058,8 @@ public class GitEnvironmentService {
                     File candidate = new File(actualPath);
                     gitDir = candidate.isAbsolute() ? candidate : new File(repoDir, actualPath);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("解析 worktree gitdir 异常: {}", e.getMessage());
             }
         }
         if (!gitDir.isDirectory()) {
@@ -1185,7 +1191,8 @@ public class GitEnvironmentService {
                 }
             }
             p.waitFor(1, TimeUnit.SECONDS);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("which/where 探测 git 路径异常: {}", e.getMessage());
         }
         return null;
     }

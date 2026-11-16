@@ -6,6 +6,8 @@ import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -28,6 +30,7 @@ import java.util.function.Consumer;
  * 3. 中心 (Center)：独立的 JediTerm 终端控制台，子组件由卡片容器严格进行圆角裁剪。
  */
 public class TerminalTileCard extends RoundedCardPanel {
+    private static final Logger log = LoggerFactory.getLogger(TerminalTileCard.class);
     private static final Color ACTIVE_ICON_COLOR = Color.decode("#3574F0");
     private static final Color INACTIVE_ICON_DARK = new Color(0x7A, 0x7E, 0x85);
     private static final Color INACTIVE_ICON_LIGHT = new Color(0x8A, 0x8D, 0x94);
@@ -298,7 +301,8 @@ public class TerminalTileCard extends RoundedCardPanel {
                     awtEventListener,
                     AWTEvent.MOUSE_EVENT_MASK
             );
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("添加全局 AWT 鼠标事件监听器异常: {}", t.getMessage());
         }
     }
 
@@ -403,7 +407,8 @@ public class TerminalTileCard extends RoundedCardPanel {
         if (awtEventListener != null) {
             try {
                 Toolkit.getDefaultToolkit().removeAWTEventListener(awtEventListener);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                log.trace("移除全局 AWT 鼠标事件监听器异常: {}", t.getMessage());
             }
             awtEventListener = null;
         }

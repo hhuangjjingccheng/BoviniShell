@@ -15,6 +15,8 @@ import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.utils.I18nUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -36,6 +38,7 @@ import java.util.Set;
  */
 @Singleton
 public class GitRepoContentsSyncProvider implements CloudSyncProvider {
+    private static final Logger log = LoggerFactory.getLogger(GitRepoContentsSyncProvider.class);
     private static final String GITHUB_API_BASE = "https://api.github.com";
     private static final String GITEE_API_BASE = "https://gitee.com/api/v5";
 
@@ -173,8 +176,8 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
                     newSha = contentObj.get("sha").getAsString();
                 }
             }
-        } catch (Exception ignored) {
-            // 忽略非关键响应体解析差异
+        } catch (Exception e) {
+            log.trace("解析上传响应中的 SHA 异常: {}", e.getMessage());
         }
         return new RemoteUploadResult(newSha, config.getRepoFilePath());
     }

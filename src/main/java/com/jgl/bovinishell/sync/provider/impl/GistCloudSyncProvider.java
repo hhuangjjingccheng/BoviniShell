@@ -16,6 +16,8 @@ import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.utils.I18nUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -39,6 +41,7 @@ import java.util.Set;
  */
 @Singleton
 public class GistCloudSyncProvider implements CloudSyncProvider {
+    private static final Logger log = LoggerFactory.getLogger(GistCloudSyncProvider.class);
     private static final String GITHUB_API_BASE = "https://api.github.com";
     private static final String GITEE_API_BASE = "https://gitee.com/api/v5";
     private static final String VAULT_DESCRIPTION = "BoviniShell Encrypted Cloud Sync Vault (Do Not Edit Manually)";
@@ -199,8 +202,8 @@ public class GistCloudSyncProvider implements CloudSyncProvider {
                     }
                 }
             }
-        } catch (Exception ignored) {
-            // 自动探测失败时回退为创建新 Gist
+        } catch (Exception e) {
+            log.trace("自动探测 Gist ID 异常，回退为创建新 Gist: {}", e.getMessage());
         }
         return Optional.empty();
     }

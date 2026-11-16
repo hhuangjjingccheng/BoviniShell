@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.Optional;
 
 import com.jgl.bovinishell.utils.PasswordCrypto;
@@ -51,7 +52,7 @@ public class JsonSessionRepository implements SessionRepository {
     private final DataStorageService storageService;
     private final String baseDir;
     private final Gson gson;
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
     private volatile File devFileOverride = null;
 
     @Inject
@@ -79,13 +80,15 @@ public class JsonSessionRepository implements SessionRepository {
 
     @Override
     public List<SessionConfig> findAll() {
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             List<SessionConfig> list = null;
             File devFile = getDevWorkspaceFile();
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
                 try (InputStreamReader isr = new InputStreamReader(new FileInputStream(devFile), StandardCharsets.UTF_8)) {
                     list = gson.fromJson(isr, new TypeToken<List<SessionConfig>>() {}.getType());
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("从开发目录解析 sessions.json 异常: {}", e.getMessage());
                 }
             }
             if (list == null) {
@@ -127,7 +130,8 @@ public class JsonSessionRepository implements SessionRepository {
                         }
                         try {
                             s.setPort(Integer.parseInt(PasswordCrypto.decrypt(s.getRawPort())));
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            log.debug("解密会话端口异常 [{}]: {}", s.getId(), e.getMessage());
                         }
                     }
                 }
@@ -135,16 +139,20 @@ public class JsonSessionRepository implements SessionRepository {
             if (needsKeyUpgrade) {
                 try {
                     saveAll(list);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.warn("保存密钥升级后的会话配置异常: {}", e.getMessage());
                 }
             }
             return list;
+        } finally {
+            ioLock.unlock();
         }
     }
 
     @Override
     public void saveAll(List<SessionConfig> sessions) {
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             List<SessionConfig> listToSave = sessions != null ? sessions : new ArrayList<>();
             // 深拷贝列表并加密密码，确保落盘与开发态同步均为密文，同时绝不修改调用方内存中的对象
             List<SessionConfig> encryptedList = new ArrayList<>(listToSave.size());
@@ -156,6 +164,8 @@ public class JsonSessionRepository implements SessionRepository {
             }
             storageService.saveData(SESSIONS_FILE, encryptedList);
             syncToDevWorkspace(encryptedList);
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -184,7 +194,8 @@ public class JsonSessionRepository implements SessionRepository {
         if (session == null) {
             return;
         }
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             List<SessionConfig> current = new ArrayList<>(findAll());
             boolean replaced = false;
             for (int i = 0; i < current.size(); i++) {
@@ -200,6 +211,8 @@ public class JsonSessionRepository implements SessionRepository {
                 current.add(session);
             }
             saveAll(current);
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -208,12 +221,15 @@ public class JsonSessionRepository implements SessionRepository {
         if (id == null || id.isEmpty()) {
             return;
         }
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             List<SessionConfig> current = new ArrayList<>(findAll());
             boolean removed = current.removeIf(s -> id.equals(s.getId()));
             if (removed) {
                 saveAll(current);
             }
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -288,7 +304,8 @@ public class JsonSessionRepository implements SessionRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位开发环境 sessions.json 路径异常: {}", e.getMessage());
         }
         return null;
     }
@@ -299,7 +316,8 @@ public class JsonSessionRepository implements SessionRepository {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
                 return new File(url.toURI());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("定位 target classes sessions.json 路径异常: {}", e.getMessage());
         }
         File targetFile = new File("target/classes/json/sessions.json");
         return targetFile.exists() ? targetFile : null;

@@ -314,6 +314,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
                 SftpBrowserWidget existing = widgetCache.get(tabId);
                 if (existing != null && existing.getSshService() != sshService) {
                     widgetCache.remove(tabId);
+                    existing.dispose();
                     existing = null;
                 }
 
@@ -348,7 +349,16 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         }
 
         if (terminalAreaController != null && terminalAreaController.getModel() != null) {
-            widgetCache.keySet().removeIf(id -> terminalAreaController.getModel().getTab(id) == null);
+            widgetCache.entrySet().removeIf(entry -> {
+                boolean missing = terminalAreaController.getModel().getTab(entry.getKey()) == null;
+                if (missing) {
+                    if (entry.getValue() != null) {
+                        entry.getValue().dispose();
+                    }
+                    return true;
+                }
+                return false;
+            });
         }
         remoteContainerPanel.revalidate();
         remoteContainerPanel.repaint();
@@ -378,7 +388,21 @@ public class SftpPanelWrapper extends RoundedCardPanel {
     }
 
     public void removeWidgetCache(String tabId) {
-        widgetCache.remove(tabId);
+        SftpBrowserWidget w = widgetCache.remove(tabId);
+        if (w != null) {
+            w.dispose();
+        }
+    }
+
+    public void dispose() {
+        for (SftpBrowserWidget w : widgetCache.values()) {
+            if (w != null) {
+                w.dispose();
+            }
+        }
+        widgetCache.clear();
+        currentRemoteWidget = null;
+        removeAll();
     }
 
     @Override

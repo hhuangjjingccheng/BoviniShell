@@ -1,13 +1,13 @@
 package com.jgl.bovinishell.event;
 
-public class CommandExecutedEvent {
-    private final String command;
-
+/**
+ * 终端命令执行完成广播事件（兼容别名）。
+ *
+ * @deprecated 建议直接引用统一事件包 {@link com.jgl.bovinishell.core.event.CommandExecutedEvent}
+ */
+@Deprecated
+public class CommandExecutedEvent extends com.jgl.bovinishell.core.event.CommandExecutedEvent {
     public CommandExecutedEvent(String command) {
-        this.command = command;
-    }
-
-    public String getCommand() {
-        return command;
+        super(command);
     }
 }

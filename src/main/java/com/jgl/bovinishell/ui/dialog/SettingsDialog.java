@@ -23,6 +23,9 @@ import com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.ui.render.GpuRenderPipeline;
 import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.KeymapSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.AboutSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.ImportExportSettingsPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
@@ -266,6 +269,9 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<Integer> mcpMaxOutputSelectBtn;
     private JButton mcpCopyConfigBtn;
     private CloudSyncSettingsPanel cloudSyncSettingsPanel;
+    private KeymapSettingsPanel keymapSettingsPanel;
+    private AboutSettingsPanel aboutSettingsPanel;
+    private ImportExportSettingsPanel importExportSettingsPanel;
 
     // 7. 关于与自动更新组件
     private JCheckBox autoCheckUpdateCheckBox;
@@ -541,16 +547,24 @@ public class SettingsDialog extends JDialog {
         cardsPanel.add(createScrollablePanel(createAreaWallpapersPanel()), CARD_AREA_WALLPAPERS);
         cardsPanel.add(createScrollablePanel(createDialogWallpaperPanel()), CARD_DIALOG_WALLPAPER);
         cardsPanel.add(createScrollablePanel(createSystemSettingsPanel()), CARD_SYSTEM);
-        cardsPanel.add(createKeymapPanel(), CARD_KEYMAP);
+        keymapSettingsPanel = new KeymapSettingsPanel();
+        cardsPanel.add(keymapSettingsPanel, CARD_KEYMAP);
         cardsPanel.add(createScrollablePanel(createTerminalDisplayPanel()), CARD_TERMINAL_DISPLAY);
         cardsPanel.add(createScrollablePanel(createTerminalConnectionPanel()), CARD_TERMINAL_CONN);
         cardsPanel.add(createScrollablePanel(createJavaRuntimePanel()), CARD_JAVA_ENV);
         cardsPanel.add(createScrollablePanel(createScriptEditorPanel()), CARD_SCRIPT_EDITOR);
         cardsPanel.add(createScrollablePanel(createMcpServerPanel()), CARD_MCP_SERVER);
-        cardsPanel.add(createScrollablePanel(createImportExportPanel()), CARD_IMPORT_EXPORT);
+        importExportSettingsPanel = new ImportExportSettingsPanel(this);
+        cardsPanel.add(createScrollablePanel(importExportSettingsPanel), CARD_IMPORT_EXPORT);
         cloudSyncSettingsPanel = new CloudSyncSettingsPanel(this);
         cardsPanel.add(createScrollablePanel(cloudSyncSettingsPanel), CARD_CLOUD_SYNC);
-        cardsPanel.add(createScrollablePanel(createAboutPanel()), CARD_ABOUT);
+        aboutSettingsPanel = new AboutSettingsPanel(this);
+        checkUpdateBtn = aboutSettingsPanel.getCheckUpdateBtn();
+        downloadUpdateBtn = aboutSettingsPanel.getDownloadUpdateBtn();
+        applyUpdateBtn = aboutSettingsPanel.getApplyUpdateBtn();
+        autoCheckUpdateCheckBox = aboutSettingsPanel.getAutoCheckUpdateCheckBox();
+        updateStatusLabel = aboutSettingsPanel.getUpdateStatusLabel();
+        cardsPanel.add(createScrollablePanel(aboutSettingsPanel), CARD_ABOUT);
 
         rightContentPanel.add(cardsPanel, BorderLayout.CENTER);
 
@@ -3647,894 +3661,49 @@ public class SettingsDialog extends JDialog {
     }
 
     /**
-     * 7. 关于面板 (AboutPanel) — 集成 GitHub Releases 版本检测、应用内流式下载与方案 B 一键自替换更新
+     * 7. 关于面板 (AboutPanel) — 委托至独立配置段组件 AboutSettingsPanel
      */
     private JPanel createAboutPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-
-        boolean isEn = I18nUtils.getCurrentLocale() != null
-                && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
-
-        // 1. 大标题 BoviniShell
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.insets = new Insets(8, 0, 4, 12);
-        JLabel appTitle = new JLabel("BoviniShell");
-        appTitle.setFont(FontUtils.getUIFont(Font.BOLD, 24f));
-        form.add(appTitle, gbc);
-
-        // 2. 版本号与版权行
-        gbc.gridy = 1;
-        gbc.insets = new Insets(0, 0, 10, 12);
-        JLabel versionLbl = new JLabel("Version: " + AppConstants.APP_VERSION + "   ·   Copyright © 2026. All rights reserved.");
-        versionLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        versionLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
-        form.add(versionLbl, gbc);
-
-        // 3. 自动更新与版本升级區塊 (GitHub Releases 方案 B)
-        gbc.gridy = 2;
-        gbc.insets = new Insets(4, 0, 8, 16);
-        form.add(new TitledSeparator(isEn ? "Software Update" : "版本更新与自动升级"), gbc);
-
-        gbc.gridy = 3;
-        gbc.insets = new Insets(2, 4, 6, 16);
-        updateStatusLabel = new JLabel(isEn
-                ? "Click \"Check for Updates\" to query the latest release from GitHub."
-                : "点击「检查更新」获取 GitHub Releases 最新版本信息");
-        updateStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        form.add(updateStatusLabel, gbc);
-
-        // 按钮操作栏
-        gbc.gridy = 4;
-        gbc.insets = new Insets(2, 0, 6, 16);
-        JPanel updateBtnRow = new JPanel();
-        updateBtnRow.setLayout(new BoxLayout(updateBtnRow, BoxLayout.X_AXIS));
-        updateBtnRow.setOpaque(false);
-
-        checkUpdateBtn = new JButton(isEn ? "Check for Updates" : "检查更新");
-        checkUpdateBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        checkUpdateBtn.setFocusable(false);
-        checkUpdateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        checkUpdateBtn.addActionListener(e -> triggerManualUpdateCheck(isEn));
-
-        downloadUpdateBtn = new JButton(isEn ? "Download Update" : "立即下载更新");
-        downloadUpdateBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        downloadUpdateBtn.setFocusable(false);
-        downloadUpdateBtn.setVisible(false);
-        downloadUpdateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        downloadUpdateBtn.putClientProperty(FlatClientProperties.STYLE, "background: #3574F0; foreground: #FFFFFF; borderColor: #3574F0;");
-        downloadUpdateBtn.addActionListener(e -> triggerDownloadUpdate(isEn));
-
-        applyUpdateBtn = new JButton(isEn ? "Restart & Update Now" : "立即重启并更新");
-        applyUpdateBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        applyUpdateBtn.setFocusable(false);
-        applyUpdateBtn.setVisible(false);
-        applyUpdateBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        applyUpdateBtn.putClientProperty(FlatClientProperties.STYLE, "background: #28A745; foreground: #FFFFFF; borderColor: #28A745;");
-        applyUpdateBtn.addActionListener(e -> triggerApplyUpdateAndRestart(isEn));
-
-        openReleasePageBtn = new JButton(isEn ? "GitHub Releases ↗" : "前往 GitHub 发布页 ↗");
-        openReleasePageBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        openReleasePageBtn.setFocusable(false);
-        openReleasePageBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        openReleasePageBtn.addActionListener(e -> {
-            String url = (pendingReleaseInfo != null && !pendingReleaseInfo.getHtmlUrl().isBlank())
-                    ? pendingReleaseInfo.getHtmlUrl()
-                    : AppConstants.GITHUB_RELEASES_HTML_URL;
-            try {
-                if (Desktop.isDesktopSupported()) {
-                    Desktop.getDesktop().browse(java.net.URI.create(url));
-                }
-            } catch (Exception ex) {
-                log.warn("Failed to open browser for URL: {}", url, ex);
-            }
-        });
-
-        updateBtnRow.add(checkUpdateBtn);
-        updateBtnRow.add(Box.createHorizontalStrut(8));
-        updateBtnRow.add(downloadUpdateBtn);
-        updateBtnRow.add(Box.createHorizontalStrut(8));
-        updateBtnRow.add(applyUpdateBtn);
-        updateBtnRow.add(Box.createHorizontalStrut(8));
-        updateBtnRow.add(openReleasePageBtn);
-        form.add(updateBtnRow, gbc);
-
-        // 下载进度条
-        gbc.gridy = 5;
-        gbc.insets = new Insets(2, 4, 6, 16);
-        updateProgressBar = new JProgressBar(0, 100);
-        updateProgressBar.setStringPainted(true);
-        updateProgressBar.setPreferredSize(new Dimension(540, 18));
-        updateProgressBar.setVisible(false);
-        form.add(updateProgressBar, gbc);
-
-        // Release Notes 更新日志展示框（发现新版本时自动展开）
-        gbc.gridy = 6;
-        gbc.insets = new Insets(2, 4, 8, 16);
-        releaseNotesArea = new JTextArea();
-        releaseNotesArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        releaseNotesArea.setEditable(false);
-        releaseNotesArea.setOpaque(false);
-        releaseNotesArea.setLineWrap(true);
-        releaseNotesArea.setWrapStyleWord(true);
-        releaseNotesArea.setMargin(new Insets(6, 8, 6, 8));
-
-        releaseNotesScroll = new JScrollPane(releaseNotesArea);
-        releaseNotesScroll.setPreferredSize(new Dimension(540, 96));
-        releaseNotesScroll.setOpaque(false);
-        releaseNotesScroll.getViewport().setOpaque(false);
-        releaseNotesScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        releaseNotesScroll.setBorder(BorderFactory.createLineBorder(new Color(0x35, 0x74, 0xF0, 140), 1, true));
-        ScrollBarUtils.applyIdeaScrollBar(releaseNotesScroll);
-        releaseNotesScroll.setVisible(false);
-        form.add(releaseNotesScroll, gbc);
-
-        // 启动时自动检查更新开关
-        gbc.gridy = 7;
-        gbc.insets = new Insets(0, 0, 12, 16);
-        autoCheckUpdateCheckBox = new JCheckBox(isEn
-                ? "Automatically check for updates on startup"
-                : "启动时自动检查新版本更新");
-        autoCheckUpdateCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        autoCheckUpdateCheckBox.setOpaque(false);
-        autoCheckUpdateCheckBox.setFocusable(false);
-        form.add(autoCheckUpdateCheckBox, gbc);
-
-        // 若后台静默检查已发现新版本，打开关于页时直接回显
-        ReleaseInfo cachedRelease = AutoUpdateService.getInstance().getLastDetectedRelease();
-        if (cachedRelease != null && com.jgl.bovinishell.updater.VersionComparator.isNewer(cachedRelease.getVersion(), AppConstants.APP_VERSION)) {
-            applyDetectedReleaseToUI(cachedRelease, isEn);
+        if (aboutSettingsPanel == null) {
+            aboutSettingsPanel = new AboutSettingsPanel(this);
+            checkUpdateBtn = aboutSettingsPanel.getCheckUpdateBtn();
+            downloadUpdateBtn = aboutSettingsPanel.getDownloadUpdateBtn();
+            applyUpdateBtn = aboutSettingsPanel.getApplyUpdateBtn();
+            autoCheckUpdateCheckBox = aboutSettingsPanel.getAutoCheckUpdateCheckBox();
+            updateStatusLabel = aboutSettingsPanel.getUpdateStatusLabel();
         }
-
-        // 4. 开源声明小标题 Third-Party Open Source Licenses:
-        gbc.gridy = 8;
-        gbc.insets = new Insets(4, 0, 6, 12);
-        JLabel licenseTitle = new JLabel("Third-Party Open Source Licenses:");
-        licenseTitle.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
-        form.add(licenseTitle, gbc);
-
-        // 5. 开源许可协议多行文本滚动框
-        gbc.gridy = 9;
-        gbc.insets = new Insets(0, 0, 8, 16);
-        JTextArea licenseArea = new JTextArea(AppConstants.THIRD_PARTY_LICENSES);
-        licenseArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
-        licenseArea.setEditable(false);
-        licenseArea.setOpaque(false);
-        licenseArea.setCaretPosition(0);
-        licenseArea.setLineWrap(true);
-        licenseArea.setWrapStyleWord(true);
-        licenseArea.setMargin(new Insets(10, 12, 10, 12));
-
-        JScrollPane licenseScroll = new JScrollPane(licenseArea);
-        licenseScroll.setPreferredSize(new Dimension(540, 180));
-        licenseScroll.setOpaque(false);
-        licenseScroll.getViewport().setOpaque(false);
-        licenseScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        licenseScroll.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0x35, 0x74, 0xF0), 1, true),
-                new EmptyBorder(2, 2, 2, 2)
-        ));
-        ScrollBarUtils.applyIdeaScrollBar(licenseScroll);
-        form.add(licenseScroll, gbc);
-
-        return createFormWrapper(form);
-    }
-
-    private void triggerManualUpdateCheck(boolean isEn) {
-        checkUpdateBtn.setEnabled(false);
-        downloadUpdateBtn.setVisible(false);
-        applyUpdateBtn.setVisible(false);
-        updateProgressBar.setVisible(false);
-        updateStatusLabel.setText(isEn
-                ? "Checking GitHub Releases for updates..."
-                : "正在连接 GitHub Releases 检查更新...");
-
-        AutoUpdateService.getInstance().checkForUpdates().thenAccept(result -> SwingUtilities.invokeLater(() -> {
-            checkUpdateBtn.setEnabled(true);
-            if (!result.success()) {
-                updateStatusLabel.setText("<html><font color='#dc3545'>"
-                        + (isEn ? "✗ Update check failed: " : "✗ 检查更新失败：")
-                        + (result.errorMessage() != null ? result.errorMessage() : "Network error")
-                        + "</font></html>");
-                return;
-            }
-            if (result.updateAvailable() && result.latestRelease() != null) {
-                applyDetectedReleaseToUI(result.latestRelease(), isEn);
-            } else {
-                releaseNotesScroll.setVisible(false);
-                updateStatusLabel.setText("<html><font color='#28a745'>"
-                        + (isEn
-                        ? "✓ BoviniShell is up to date (v" + AppConstants.APP_VERSION + ")"
-                        : "✓ 当前已是最新版本 (v" + AppConstants.APP_VERSION + ")")
-                        + "</font></html>");
-            }
-        }));
-    }
-
-    private void applyDetectedReleaseToUI(ReleaseInfo release, boolean isEn) {
-        this.pendingReleaseInfo = release;
-        String sizeInfo = release.getAssetSize() > 0
-                ? String.format(Locale.ROOT, " (%.1f MB)", release.getAssetSize() / (1024.0 * 1024.0))
-                : "";
-        updateStatusLabel.setText("<html><font color='#3574F0'><b>"
-                + (isEn
-                ? "New version available: v" + release.getVersion() + sizeInfo
-                : "发现新版本：v" + release.getVersion() + sizeInfo)
-                + "</b></font></html>");
-
-        if (!release.getBody().isBlank()) {
-            releaseNotesArea.setText(release.getBody());
-            releaseNotesArea.setCaretPosition(0);
-            releaseNotesScroll.setVisible(true);
-        } else {
-            releaseNotesScroll.setVisible(false);
-        }
-
-        File prevDownloaded = AutoUpdateService.getInstance().getLastDownloadedFile();
-        if (prevDownloaded != null && prevDownloaded.exists() && prevDownloaded.getName().equals(release.getAssetName())) {
-            this.downloadedUpdateFile = prevDownloaded;
-            downloadUpdateBtn.setVisible(false);
-            applyUpdateBtn.setVisible(true);
-        } else if (release.hasDownloadAsset()) {
-            downloadUpdateBtn.setVisible(true);
-            downloadUpdateBtn.setEnabled(true);
-            applyUpdateBtn.setVisible(false);
-        }
-        revalidate();
-        repaint();
-    }
-
-    private void triggerDownloadUpdate(boolean isEn) {
-        if (pendingReleaseInfo == null || !pendingReleaseInfo.hasDownloadAsset()) {
-            return;
-        }
-        checkUpdateBtn.setEnabled(false);
-        downloadUpdateBtn.setEnabled(false);
-        updateProgressBar.setValue(0);
-        updateProgressBar.setString("0%");
-        updateProgressBar.setVisible(true);
-        updateStatusLabel.setText(isEn
-                ? "Downloading " + pendingReleaseInfo.getAssetName() + "..."
-                : "正在下载更新包 " + pendingReleaseInfo.getAssetName() + " ...");
-
-        AutoUpdateService.getInstance().downloadUpdate(pendingReleaseInfo, prog -> SwingUtilities.invokeLater(() -> {
-            int pct = Math.max(0, prog.percent());
-            updateProgressBar.setValue(pct);
-            String speedStr = prog.speedBytesPerSec() >= 1024 * 1024
-                    ? String.format(Locale.ROOT, "%.1f MB/s", prog.speedBytesPerSec() / (1024.0 * 1024.0))
-                    : String.format(Locale.ROOT, "%.0f KB/s", prog.speedBytesPerSec() / 1024.0);
-            updateProgressBar.setString(pct + "%  (" + speedStr + ")");
-        })).whenComplete((file, err) -> SwingUtilities.invokeLater(() -> {
-            checkUpdateBtn.setEnabled(true);
-            if (err != null || file == null) {
-                downloadUpdateBtn.setEnabled(true);
-                updateProgressBar.setVisible(false);
-                String msg = err != null && err.getCause() != null ? err.getCause().getMessage() : (err != null ? err.getMessage() : "Unknown error");
-                updateStatusLabel.setText("<html><font color='#dc3545'>"
-                        + (isEn ? "✗ Download failed: " : "✗ 下载失败：") + msg
-                        + "</font></html>");
-                return;
-            }
-            this.downloadedUpdateFile = file;
-            updateProgressBar.setValue(100);
-            updateProgressBar.setString("100%");
-            downloadUpdateBtn.setVisible(false);
-            applyUpdateBtn.setVisible(true);
-            updateStatusLabel.setText("<html><font color='#28a745'><b>"
-                    + (isEn
-                    ? "✓ Update ready & verified! Click \"Restart & Update Now\" to upgrade."
-                    : "✓ 更新包下载并校验完成！点击「立即重启并更新」即可完成升级。")
-                    + "</b></font></html>");
-            revalidate();
-            repaint();
-        }));
-    }
-
-    private void triggerApplyUpdateAndRestart(boolean isEn) {
-        if (downloadedUpdateFile == null || !downloadedUpdateFile.exists()) {
-            return;
-        }
-        int choice = JOptionPane.showConfirmDialog(
-                this,
-                isEn
-                        ? "BoviniShell will save active sessions, replace the application package, and restart automatically.\nProceed now?"
-                        : "BoviniShell 将自动保存当前活跃会话快照、替换新版本程序包并立即重启应用。\n是否立即执行更新？",
-                isEn ? "Confirm Update & Restart" : "确认重启并更新",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE
-        );
-        if (choice == JOptionPane.YES_OPTION) {
-            AutoUpdateService.getInstance().applyUpdateAndRestart(downloadedUpdateFile, null, true);
-        }
+        return (JPanel) aboutSettingsPanel.createComponent();
     }
 
     /**
-     * 快捷键中心面板 (KeymapPanel) - 参考 IntelliJ IDEA Keymap 架构与排版
+     * 快捷键中心面板 (KeymapPanel) — 委托至独立配置段组件 KeymapSettingsPanel
      */
     private JPanel createKeymapPanel() {
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
-        panel.setOpaque(false);
-        panel.setBorder(new EmptyBorder(6, 16, 12, 16));
-
-        // 1. 顶部检索与统计栏
-        JPanel topBar = new JPanel(new BorderLayout(12, 0));
-        topBar.setOpaque(false);
-
-        JTextField keymapSearch = new JTextField();
-        keymapSearch.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.KEYMAP_SEARCH_HINT));
-        keymapSearch.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        keymapSearch.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
-        keymapSearch.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-
-        JLabel countLabel = new JLabel();
-        countLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        countLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-
-        topBar.add(keymapSearch, BorderLayout.CENTER);
-        topBar.add(countLabel, BorderLayout.EAST);
-        panel.add(topBar, BorderLayout.NORTH);
-
-        // 2. 快捷键清单与过滤
-        List<KeymapEntry> allEntries = buildAllKeymapEntries();
-        List<KeymapEntry> filtered = new ArrayList<>(allEntries);
-
-        // 3. 表格模型与渲染
-        KeymapTableModel tableModel = new KeymapTableModel(filtered);
-        JTable table = new JTable(tableModel);
-        table.setRowHeight(36);
-        table.setShowGrid(false);
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setOpaque(false);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.putClientProperty(FlatClientProperties.STYLE, "selectionArc: 6;");
-
-        table.getColumnModel().getColumn(0).setHeaderValue(I18nUtils.getString(I18nKeys.KEYMAP_COL_ACTION));
-        table.getColumnModel().getColumn(1).setHeaderValue(I18nUtils.getString(I18nKeys.KEYMAP_COL_SHORTCUT));
-        table.getColumnModel().getColumn(0).setPreferredWidth(330);
-        table.getColumnModel().getColumn(1).setPreferredWidth(210);
-
-        table.getColumnModel().getColumn(0).setCellRenderer(new KeymapActionRenderer());
-        table.getColumnModel().getColumn(1).setCellRenderer(new KeymapBadgeRenderer());
-
-        countLabel.setText(I18nUtils.getMessage(I18nKeys.KEYMAP_MATCH_COUNT, filtered.size()));
-
-        // 搜索框过滤事件
-        keymapSearch.getDocument().addDocumentListener(new DocumentListener() {
-            private void updateFilter() {
-                String q = keymapSearch.getText().trim();
-                filtered.clear();
-                for (KeymapEntry entry : allEntries) {
-                    if (entry.matches(q)) {
-                        filtered.add(entry);
-                    }
-                }
-                tableModel.fireTableDataChanged();
-                countLabel.setText(I18nUtils.getMessage(I18nKeys.KEYMAP_MATCH_COUNT, filtered.size()));
-            }
-
-            @Override public void insertUpdate(DocumentEvent e) { updateFilter(); }
-            @Override public void removeUpdate(DocumentEvent e) { updateFilter(); }
-            @Override public void changedUpdate(DocumentEvent e) { updateFilter(); }
-        });
-
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(1, 1, 1, 1)
-        ));
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        ScrollBarUtils.applyIdeaScrollBar(scroll);
-
-        panel.add(scroll, BorderLayout.CENTER);
-        return panel;
+        if (keymapSettingsPanel == null) {
+            keymapSettingsPanel = new KeymapSettingsPanel();
+        }
+        return keymapSettingsPanel;
     }
 
     /**
-     * 导入导出设置面板 (ImportExportPanel)
+     * 导入导出设置面板 (ImportExportPanel) — 委托至独立配置段组件 ImportExportSettingsPanel
      */
     private JPanel createImportExportPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-
-        ConfigImportExportService service = AppContext.getService(ConfigImportExportService.class);
-
-        // 1. 分区：配置导出与备份
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.insets = new Insets(4, 0, 4, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_EXPORT)), gbc);
-
-        gbc.gridy = 1;
-        gbc.insets = new Insets(0, 0, 8, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_DESC_EXPORT)), gbc);
-
-        // 5 个配置项复选框列表卡片
-        JPanel exportCard = new JPanel(new GridBagLayout());
-        exportCard.setOpaque(false);
-        exportCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(8, 12, 8, 12)
-        ));
-
-        ConfigFileType[] allTypes = ConfigFileType.values();
-        Map<ConfigFileType, JCheckBox> checkBoxes = new java.util.EnumMap<>(ConfigFileType.class);
-
-        int row = 0;
-        for (ConfigFileType type : allTypes) {
-            GridBagConstraints rGbc = new GridBagConstraints();
-            rGbc.gridx = 0;
-            rGbc.gridy = row;
-            rGbc.anchor = GridBagConstraints.WEST;
-            rGbc.insets = new Insets(4, 0, 4, 8);
-
-            JCheckBox cb = new JCheckBox(I18nUtils.getString(type.getNameKey()), true);
-            cb.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-            cb.setOpaque(false);
-            cb.putClientProperty("configFileType", type);
-            checkBoxes.put(type, cb);
-            exportCard.add(cb, rGbc);
-
-            rGbc.gridx = 1;
-            rGbc.weightx = 1.0;
-            rGbc.fill = GridBagConstraints.HORIZONTAL;
-            JLabel desc = new JLabel(I18nUtils.getString(type.getDescKey()));
-            desc.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-            desc.setForeground(UIManager.getColor("Label.disabledForeground"));
-            exportCard.add(desc, rGbc);
-
-            rGbc.gridx = 2;
-            rGbc.weightx = 0;
-            rGbc.fill = GridBagConstraints.NONE;
-            rGbc.anchor = GridBagConstraints.EAST;
-            JButton exportSingleBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_EXPORT_JSON));
-            exportSingleBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-            exportSingleBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
-            exportSingleBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-            exportSingleBtn.setFocusable(false);
-            exportSingleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-            exportSingleBtn.addActionListener(e -> {
-                JFileChooser chooser = new JFileChooser();
-                chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_JSON));
-                chooser.setSelectedFile(new File(type.getFileName()));
-                chooser.setFileFilter(new FileNameExtensionFilter("JSON (*.json)", "json"));
-                if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-                    File selected = chooser.getSelectedFile();
-                    if (!selected.getName().toLowerCase().endsWith(".json")) {
-                        selected = new File(selected.getAbsolutePath() + ".json");
-                    }
-                    ConfigImportExportService.ExportResult res = service.exportSingle(type, selected);
-                    if (res.isSuccess()) {
-                        ToastUtils.showSuccess(this, I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUCCESS_EXPORT, selected.getName()));
-                    } else {
-                        ToastUtils.showError(this, res.getErrorMessage());
-                    }
-                }
-            });
-            exportCard.add(exportSingleBtn, rGbc);
-            row++;
+        if (importExportSettingsPanel == null) {
+            importExportSettingsPanel = new ImportExportSettingsPanel(this);
         }
-
-        gbc.gridy = 2;
-        gbc.insets = new Insets(2, 0, 8, 16);
-        form.add(exportCard, gbc);
-
-        // 导出操作按钮区（全选、全不选、导出全部 ZIP、导出所选 ZIP）
-        gbc.gridy = 3;
-        gbc.insets = new Insets(2, 0, 14, 16);
-        JPanel exportActionBox = new JPanel(new BorderLayout());
-        exportActionBox.setOpaque(false);
-
-        JPanel selectToggleBox = new JPanel();
-        selectToggleBox.setLayout(new BoxLayout(selectToggleBox, BoxLayout.X_AXIS));
-        selectToggleBox.setOpaque(false);
-        JButton selectAllBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_SELECT_ALL));
-        selectAllBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        selectAllBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        selectAllBtn.setFocusable(false);
-        selectAllBtn.addActionListener(e -> checkBoxes.values().forEach(c -> c.setSelected(true)));
-
-        JButton deselectAllBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_DESELECT_ALL));
-        deselectAllBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        deselectAllBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        deselectAllBtn.setFocusable(false);
-        deselectAllBtn.addActionListener(e -> checkBoxes.values().forEach(c -> c.setSelected(false)));
-
-        selectToggleBox.add(selectAllBtn);
-        selectToggleBox.add(Box.createHorizontalStrut(8));
-        selectToggleBox.add(deselectAllBtn);
-        exportActionBox.add(selectToggleBox, BorderLayout.WEST);
-
-        JPanel zipButtonsBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        zipButtonsBox.setOpaque(false);
-
-        JButton exportSelectedZipBtn = new JButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_EXPORT_SELECTED_ZIP));
-        exportSelectedZipBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        exportSelectedZipBtn.setFocusable(false);
-        exportSelectedZipBtn.addActionListener(e -> {
-            Set<ConfigFileType> selected = EnumSet.noneOf(ConfigFileType.class);
-            for (Map.Entry<ConfigFileType, JCheckBox> entry : checkBoxes.entrySet()) {
-                if (entry.getValue().isSelected()) selected.add(entry.getKey());
-            }
-            if (selected.isEmpty()) {
-                ToastUtils.showWarning(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_ERR_NO_SELECTION));
-                return;
-            }
-            doExportZip(service, selected);
-        });
-
-        JButton exportAllZipBtn = new JButton("📦 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_EXPORT_ALL_ZIP));
-        exportAllZipBtn.putClientProperty("JButton.buttonType", "default");
-        exportAllZipBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        exportAllZipBtn.setFocusable(false);
-        exportAllZipBtn.addActionListener(e -> doExportZip(service, EnumSet.allOf(ConfigFileType.class)));
-
-        zipButtonsBox.add(exportSelectedZipBtn);
-        zipButtonsBox.add(exportAllZipBtn);
-        exportActionBox.add(zipButtonsBox, BorderLayout.EAST);
-        form.add(exportActionBox, gbc);
-
-        // 2. 分区：配置导入与恢复
-        gbc.gridy = 4;
-        gbc.insets = new Insets(10, 0, 4, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_IMPORT)), gbc);
-
-        gbc.gridy = 5;
-        gbc.insets = new Insets(0, 0, 8, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_DESC_IMPORT)), gbc);
-
-        // 导入策略选择
-        gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 4, 16);
-        JPanel strategyPanel = new JPanel(new GridLayout(2, 1, 0, 4));
-        strategyPanel.setOpaque(false);
-
-        JRadioButton overwriteRadio = new JRadioButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE), true);
-        overwriteRadio.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        overwriteRadio.setOpaque(false);
-
-        JRadioButton mergeRadio = new JRadioButton(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE), false);
-        mergeRadio.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        mergeRadio.setOpaque(false);
-
-        ButtonGroup strategyGroup = new ButtonGroup();
-        strategyGroup.add(overwriteRadio);
-        strategyGroup.add(mergeRadio);
-
-        JPanel overwriteRow = new JPanel();
-        overwriteRow.setLayout(new BoxLayout(overwriteRow, BoxLayout.X_AXIS));
-        overwriteRow.setOpaque(false);
-        overwriteRow.add(overwriteRadio);
-        overwriteRow.add(Box.createHorizontalStrut(4));
-        overwriteRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE_DESC)));
-
-        JPanel mergeRow = new JPanel();
-        mergeRow.setLayout(new BoxLayout(mergeRow, BoxLayout.X_AXIS));
-        mergeRow.setOpaque(false);
-        mergeRow.add(mergeRadio);
-        mergeRow.add(Box.createHorizontalStrut(4));
-        mergeRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE_DESC)));
-
-        strategyPanel.add(overwriteRow);
-        strategyPanel.add(mergeRow);
-        form.add(strategyPanel, gbc);
-
-        // 导入按钮区
-        gbc.gridy = 7;
-        gbc.insets = new Insets(12, 0, 8, 16);
-        JPanel importButtonsBox = new JPanel();
-        importButtonsBox.setLayout(new BoxLayout(importButtonsBox, BoxLayout.X_AXIS));
-        importButtonsBox.setOpaque(false);
-
-        JButton importZipBtn = new JButton("📦 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_IMPORT_ZIP));
-        importZipBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        importZipBtn.setPreferredSize(new Dimension(180, 32));
-        importZipBtn.setFocusable(false);
-        importZipBtn.addActionListener(e -> {
-            ImportStrategy strategy = overwriteRadio.isSelected() ? ImportStrategy.OVERWRITE : ImportStrategy.MERGE;
-            doImportZip(service, strategy);
-        });
-
-        JButton importJsonBtn = new JButton("📄 " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_IMPORT_JSON));
-        importJsonBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        importJsonBtn.setPreferredSize(new Dimension(180, 32));
-        importJsonBtn.setFocusable(false);
-        importJsonBtn.addActionListener(e -> {
-            ImportStrategy strategy = overwriteRadio.isSelected() ? ImportStrategy.OVERWRITE : ImportStrategy.MERGE;
-            doImportJson(service, strategy);
-        });
-
-        importButtonsBox.add(importZipBtn);
-        importButtonsBox.add(Box.createHorizontalStrut(10));
-        importButtonsBox.add(importJsonBtn);
-        form.add(importButtonsBox, gbc);
-
-        return createFormWrapper(form);
+        return (JPanel) importExportSettingsPanel.createComponent();
     }
 
-    private void doExportZip(ConfigImportExportService service, Set<ConfigFileType> types) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_ZIP));
-        String defaultName = "BoviniShell_Backup_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".zip";
-        chooser.setSelectedFile(new File(defaultName));
-        chooser.setFileFilter(new FileNameExtensionFilter("ZIP Archive (*.zip)", "zip"));
-
-        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File selected = chooser.getSelectedFile();
-            if (!selected.getName().toLowerCase().endsWith(".zip")) {
-                selected = new File(selected.getAbsolutePath() + ".zip");
-            }
-            ConfigImportExportService.ExportResult result = service.exportToZip(selected, types);
-            if (result.isSuccess()) {
-                ToastUtils.showSuccess(this, I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUCCESS_EXPORT, selected.getName()));
-            } else {
-                ToastUtils.showError(this, result.getErrorMessage());
-            }
-        }
-    }
-
-    private void doImportZip(ConfigImportExportService service, ImportStrategy strategy) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_ZIP));
-        chooser.setFileFilter(new FileNameExtensionFilter("ZIP Archive (*.zip)", "zip"));
-
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File selected = chooser.getSelectedFile();
-            Map<ConfigFileType, Integer> inspected = service.inspectZip(selected);
-            if (inspected.isEmpty()) {
-                ToastUtils.showError(this, I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_ERR_INVALID_FILE, selected.getName()));
-                return;
-            }
-
-            StringBuilder sb = new StringBuilder();
-            for (Map.Entry<ConfigFileType, Integer> entry : inspected.entrySet()) {
-                sb.append("• ").append(I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUMMARY,
-                        I18nUtils.getString(entry.getKey().getNameKey()), entry.getValue())).append("\n");
-            }
-
-            String strategyText = strategy == ImportStrategy.OVERWRITE
-                    ? I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE)
-                    : I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE);
-
-            String confirmMsg = I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_CONFIRM_MSG, sb.toString(), strategyText);
-            int opt = JOptionPane.showConfirmDialog(this, confirmMsg,
-                    I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CONFIRM_TITLE), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-            if (opt == JOptionPane.YES_OPTION) {
-                ConfigImportExportService.ImportResult result = service.importFromZip(selected, strategy);
-                if (result.isSuccess()) {
-                    ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SUCCESS_IMPORT));
-                } else {
-                    ToastUtils.showError(this, result.getErrorMessage());
-                }
-            }
-        }
-    }
-
-    private void doImportJson(ConfigImportExportService service, ImportStrategy strategy) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_JSON));
-        chooser.setFileFilter(new FileNameExtensionFilter("JSON (*.json)", "json"));
-
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File selected = chooser.getSelectedFile();
-            ConfigFileType detected = service.detectConfigFileType(selected);
-            if (detected == null) {
-                ToastUtils.showError(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_ERR_UNKNOWN_TYPE));
-                return;
-            }
-
-            int count = service.inspectSingleJson(detected, selected);
-            String summary = "• " + I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUMMARY,
-                    I18nUtils.getString(detected.getNameKey()), count);
-            String strategyText = strategy == ImportStrategy.OVERWRITE
-                    ? I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE)
-                    : I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE);
-
-            String confirmMsg = I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_CONFIRM_MSG, summary, strategyText);
-            int opt = JOptionPane.showConfirmDialog(this, confirmMsg,
-                    I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CONFIRM_TITLE), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-            if (opt == JOptionPane.YES_OPTION) {
-                ConfigImportExportService.ImportResult result = service.importSingle(detected, selected, strategy);
-                if (result.isSuccess()) {
-                    ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SUCCESS_IMPORT));
-                } else {
-                    ToastUtils.showError(this, result.getErrorMessage());
-                }
-            }
-        }
-    }
-
-    // ================== 快捷键数据模型与定制单元格渲染器 ==================
-
-    public static class KeymapEntry {
-        private final String categoryKey;
-        private final String actionKey;
-        private final String macShortcut;
-        private final String winShortcut;
-        private final String keywords;
-
+    public static class KeymapEntry extends KeymapSettingsPanel.KeymapEntry {
         public KeymapEntry(String categoryKey, String actionKey, String macShortcut, String winShortcut, String keywords) {
-            this.categoryKey = categoryKey;
-            this.actionKey = actionKey;
-            this.macShortcut = macShortcut;
-            this.winShortcut = winShortcut;
-            this.keywords = keywords != null ? keywords.toLowerCase() : "";
-        }
-
-        public String getCategoryKey() {
-            return categoryKey;
-        }
-
-        public String getActionKey() {
-            return actionKey;
-        }
-
-        public String getMacShortcut() {
-            return macShortcut;
-        }
-
-        public String getWinShortcut() {
-            return winShortcut;
-        }
-
-        public String getCategory() {
-            return I18nUtils.getString(categoryKey);
-        }
-
-        public String getAction() {
-            return I18nUtils.getString(actionKey);
-        }
-
-        public String getShortcut() {
-            return MacWindowUtils.isMac() ? macShortcut : winShortcut;
-        }
-
-        public boolean matches(String query) {
-            if (query == null || query.isBlank()) return true;
-            String q = query.toLowerCase().trim();
-            return getCategory().toLowerCase().contains(q)
-                    || getAction().toLowerCase().contains(q)
-                    || getShortcut().toLowerCase().contains(q)
-                    || macShortcut.toLowerCase().contains(q)
-                    || winShortcut.toLowerCase().contains(q)
-                    || keywords.contains(q);
+            super(categoryKey, actionKey, macShortcut, winShortcut, keywords);
         }
     }
 
-    private static List<KeymapEntry> buildAllKeymapEntries() {
-        return ShortcutManager.getAllKeymapEntries();
-    }
-
-    private static class KeymapTableModel extends AbstractTableModel {
-        private final List<KeymapEntry> entries;
-
-        public KeymapTableModel(List<KeymapEntry> entries) {
-            this.entries = entries;
-        }
-
-        @Override
-        public int getRowCount() {
-            return entries.size();
-        }
-
-        @Override
-        public int getColumnCount() {
-            return 2;
-        }
-
-        @Override
-        public Object getValueAt(int rowIndex, int columnIndex) {
-            return entries.get(rowIndex);
-        }
-    }
-
-    private static class KeymapActionRenderer extends DefaultTableCellRenderer {
-        private final JPanel panel = new JPanel(new BorderLayout(8, 0));
-        private final JLabel nameLabel = new JLabel();
-        private final JLabel catLabel = new JLabel();
-
-        public KeymapActionRenderer() {
-            panel.setOpaque(true);
-            panel.setBorder(new EmptyBorder(4, 10, 4, 10));
-            nameLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-            catLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
-            catLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-            panel.add(nameLabel, BorderLayout.WEST);
-            panel.add(catLabel, BorderLayout.EAST);
-        }
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-            if (value instanceof KeymapEntry entry) {
-                nameLabel.setText(entry.getAction());
-                catLabel.setText(entry.getCategory());
-                if (isSelected) {
-                    panel.setOpaque(true);
-                    panel.setBackground(table.getSelectionBackground());
-                    nameLabel.setForeground(table.getSelectionForeground());
-                    catLabel.setForeground(table.getSelectionForeground());
-                } else {
-                    panel.setOpaque(row % 2 != 0);
-                    panel.setBackground(row % 2 == 0
-                            ? new Color(0, 0, 0, 0)
-                            : (ThemeUtils.isDark() ? new Color(255, 255, 255, 16) : new Color(0, 0, 0, 12)));
-                    nameLabel.setForeground(table.getForeground());
-                    catLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-            }
-            return panel;
-        }
-    }
-
-    public static class KeymapBadgeRenderer extends DefaultTableCellRenderer {
-        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 6));
-
+    public static class KeymapBadgeRenderer extends KeymapSettingsPanel.KeymapBadgeRenderer {
         public KeymapBadgeRenderer() {
-            panel.setOpaque(true);
-            panel.setBorder(new EmptyBorder(0, 4, 0, 10));
-        }
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-            panel.removeAll();
-            if (isSelected) {
-                panel.setOpaque(true);
-                panel.setBackground(table.getSelectionBackground());
-            } else {
-                panel.setOpaque(row % 2 != 0);
-                panel.setBackground(row % 2 == 0
-                        ? new Color(0, 0, 0, 0)
-                        : (ThemeUtils.isDark() ? new Color(255, 255, 255, 16) : new Color(0, 0, 0, 12)));
-            }
-            if (value instanceof KeymapEntry entry) {
-                String shortcut = entry.getShortcut();
-                renderShortcutBadges(panel, shortcut, isSelected);
-            }
-            return panel;
-        }
-
-        public static void renderShortcutBadges(JPanel target, String shortcut, boolean isSelected) {
-            if (shortcut == null || shortcut.isBlank()) return;
-            String[] rawTokens = shortcut.trim().split("\\s+");
-            boolean prevWasKeycap = false;
-            String prevToken = null;
-            for (int i = 0; i < rawTokens.length; i++) {
-                String token = rawTokens[i];
-                if (token.isBlank()) continue;
-                boolean isSlash = "/".equals(token);
-                boolean isConnectorPlus = "+".equals(token)
-                        && prevWasKeycap
-                        && !isMacModifierSymbol(prevToken)
-                        && (i + 1 < rawTokens.length)
-                        && !"/".equals(rawTokens[i + 1]);
-                if (isSlash || isConnectorPlus) {
-                    JLabel sep = new JLabel(token);
-                    sep.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-                    sep.setForeground(isSelected ? Color.WHITE : UIManager.getColor("Label.disabledForeground"));
-                    target.add(sep);
-                    prevWasKeycap = false;
-                } else {
-                    KeycapBadge badge = new KeycapBadge(token, isSelected);
-                    target.add(badge);
-                    prevWasKeycap = true;
-                }
-                prevToken = token;
-            }
-        }
-
-        private static boolean isMacModifierSymbol(String token) {
-            return "⌘".equals(token) || "⌥".equals(token) || "⇧".equals(token) || "⌃".equals(token);
+            super();
         }
     }
 
@@ -4615,6 +3784,22 @@ public class SettingsDialog extends JDialog {
                 g2.dispose();
             }
         }
+    }
+
+    private static List<KeymapSettingsPanel.KeymapEntry> buildAllKeymapEntries() {
+        return KeymapSettingsPanel.buildAllKeymapEntries();
+    }
+
+    public KeymapSettingsPanel getKeymapSettingsPanel() {
+        return keymapSettingsPanel;
+    }
+
+    public AboutSettingsPanel getAboutSettingsPanel() {
+        return aboutSettingsPanel;
+    }
+
+    public ImportExportSettingsPanel getImportExportSettingsPanel() {
+        return importExportSettingsPanel;
     }
 
     private JLabel createFormLabel(String text) {
@@ -5025,13 +4210,15 @@ public class SettingsDialog extends JDialog {
                     if (p > 0 && p <= 65535) {
                         portVal = p;
                     }
-                } catch (Exception ignored) {
+                } catch (Exception ex) {
+                    log.trace("解析 MCP 复制端口异常: {}", ex.getMessage());
                 }
                 String json = EmbeddedMcpHttpServer.buildClientConfigJson(portVal, mcpAuthTokenField.getText().trim());
                 try {
                     Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_COPY_CONFIG_SUCCESS));
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    log.debug("复制 MCP 配置至剪贴板失败: {}", t.getMessage());
                 }
             });
         }
@@ -5377,7 +4564,8 @@ public class SettingsDialog extends JDialog {
             if (p > 0 && p <= 65535) {
                 config.setDefaultPort(p);
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.trace("解析默认 SSH 端口异常: {}", ex.getMessage());
         }
         Integer timeout = timeoutSelectBtn.getSelectedItem();
         config.setSshTimeoutSeconds(timeout != null ? timeout : 15);
@@ -5407,7 +4595,8 @@ public class SettingsDialog extends JDialog {
                 if (mcpPort > 0 && mcpPort <= 65535) {
                     mcp.setPort(mcpPort);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.trace("解析设置中的 MCP 端口异常: {}", ex.getMessage());
             }
         }
         if (mcpAuthTokenField != null && !mcpAuthTokenField.getText().isBlank()) {
@@ -5434,7 +4623,8 @@ public class SettingsDialog extends JDialog {
             if (mcpServer != null) {
                 mcpServer.syncWithConfig(mcp);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.debug("同步 MCP 服务配置异常: {}", t.getMessage());
         }
 
         // 重新加载全局字体缓存（使新开会话即时生效）
@@ -5609,7 +4799,7 @@ public class SettingsDialog extends JDialog {
     }
 
     public JLabel getUpdateStatusLabel() {
-        return updateStatusLabel;
+        return aboutSettingsPanel != null ? aboutSettingsPanel.getUpdateStatusLabel() : updateStatusLabel;
     }
 
     public JCheckBox getMcpEnabledCheckBox() {

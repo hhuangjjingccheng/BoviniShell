@@ -154,6 +154,8 @@ public class SwingTerminalPanel extends JPanel {
     private Rectangle aiDiagnosticCapsuleBounds = null;
     private Rectangle aiDiagnosticDismissBounds = null;
     private ScheduledFuture<?> aiDiagnosticDismissTask = null;
+    private EventBusManager.Subscription appConfigSubscription = null;
+    private Runnable wallpaperChangeListener = null;
 
     /**
      * 创建本地终端面板（用于本地 shell）
@@ -247,8 +249,9 @@ public class SwingTerminalPanel extends JPanel {
             }
             SwingUtilities.invokeLater(() -> showAiDiagnosticCapsule(match));
         });
-        TerminalWallpaperRenderer.getInstance().addChangeListener(this::applyTheme);
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+        this.wallpaperChangeListener = this::applyTheme;
+        TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
+        this.appConfigSubscription = EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             runtimeFontSizeOverride = null;
             SwingUtilities.invokeLater(() -> {
                 reloadAssistConfig();
@@ -675,7 +678,8 @@ public class SwingTerminalPanel extends JPanel {
                 Field f = TerminalPanel.class.getDeclaredField("myInputMethodUncommittedChars");
                 f.setAccessible(true);
                 f.set(this, chars);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("反射设置输入法未提交字符失败: {}", e.getMessage());
             }
         }
 
@@ -1629,7 +1633,8 @@ public class SwingTerminalPanel extends JPanel {
                 if (repo != null) {
                     repo.addHistory(cmd);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("保存终端执行历史记录失败: {}", e.getMessage());
             }
         });
     }
@@ -1847,11 +1852,13 @@ public class SwingTerminalPanel extends JPanel {
         if (jediTermWidget != null) {
             try {
                 jediTermWidget.stop();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("停止 jediTermWidget 异常: {}", e.getMessage());
             }
             try {
                 jediTermWidget.close();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("关闭 jediTermWidget 异常: {}", e.getMessage());
             }
         }
         // 2. 释放 TTY 管道流与通道，立即打破管道流，解除任何阻塞在 reader.read() 的线程
@@ -1887,6 +1894,15 @@ public class SwingTerminalPanel extends JPanel {
             }
         }
         stopRecording();
+        // 4. 注销全局事件总线订阅与壁纸变更监听器，杜绝静态根对象导致的永久内存泄漏
+        if (appConfigSubscription != null) {
+            appConfigSubscription.unsubscribe();
+            appConfigSubscription = null;
+        }
+        if (wallpaperChangeListener != null) {
+            TerminalWallpaperRenderer.getInstance().removeChangeListener(wallpaperChangeListener);
+            wallpaperChangeListener = null;
+        }
     }
 
     /**
@@ -2046,25 +2062,29 @@ public class SwingTerminalPanel extends JPanel {
         if (this.ttyConnector != null) {
             try {
                 this.ttyConnector.close();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("重连准备关闭 ttyConnector 异常: {}", e.getMessage());
             }
         }
         if (this.jediTermWidget != null) {
             try {
                 this.jediTermWidget.stop();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("重连准备停止 jediTermWidget 异常: {}", e.getMessage());
             }
         }
         if (this.terminalConnection != null) {
             try {
                 this.terminalConnection.disconnect();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("重连准备断开 terminalConnection 异常: {}", e.getMessage());
             }
         }
         if (this.sshService != null) {
             try {
                 this.sshService.disconnect();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("重连准备断开 sshService 异常: {}", e.getMessage());
             }
         }
     }
@@ -2078,7 +2098,8 @@ public class SwingTerminalPanel extends JPanel {
         if (this.terminalConnection != null && this.terminalConnection != newConnection) {
             try {
                 this.terminalConnection.disconnect();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("断开旧 terminalConnection 异常: {}", e.getMessage());
             }
         }
         this.terminalConnection = newConnection;
@@ -2099,13 +2120,15 @@ public class SwingTerminalPanel extends JPanel {
         if (this.sshService != null && this.sshService != newSshService) {
             try {
                 this.sshService.disconnect();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("断开旧 sshService 异常: {}", e.getMessage());
             }
         }
         if (this.ttyConnector != null && this.ttyConnector != newConnector) {
             try {
                 this.ttyConnector.close();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("关闭旧 ttyConnector 异常: {}", e.getMessage());
             }
         }
         this.sshService = newSshService;

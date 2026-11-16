@@ -98,7 +98,8 @@ public final class MacWindowUtils {
             try {
                 q = NativeLibrary.getInstance("System").getGlobalVariableAddress("_dispatch_main_q");
                 mainQueue = q;
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                log.trace("获取 _dispatch_main_q 异常: {}", t.getMessage());
             }
         }
         if (q == null) {
@@ -1362,7 +1363,8 @@ public final class MacWindowUtils {
                 try {
                     Function.getFunction(originalLayoutImp).invoke(void.class, new Object[]{self, op});
                     repositionButtonsInTitlebarView(self);
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    log.trace("swizzledLayoutCallback 异常: {}", t.getMessage());
                 }
             };
 
@@ -1458,7 +1460,8 @@ public final class MacWindowUtils {
                         (finalBtnFrame != null ? finalBtnFrame.height : -1));
             }
 
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("repositionButtonsInTitlebarView 异常: {}", t.getMessage());
         }
     }
 
@@ -1477,7 +1480,8 @@ public final class MacWindowUtils {
                     repositionButtonsInTitlebarView(titlebarView);
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("adjustWindowButtonsDirectly 异常: {}", t.getMessage());
         }
     }
 
@@ -1518,7 +1522,8 @@ public final class MacWindowUtils {
         }
         try {
             MacAppKitBridge.INSTANCE.objc_msgSend(button, sel_setFrameOrigin, new NSPointStruct(x, y));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("callSetFrameOrigin 异常: {}", t.getMessage());
         }
     }
 

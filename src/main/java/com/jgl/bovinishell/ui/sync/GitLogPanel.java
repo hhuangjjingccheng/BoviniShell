@@ -33,6 +33,8 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -84,6 +86,7 @@ import java.util.concurrent.CompletableFuture;
  * </ul>
  */
 public class GitLogPanel extends RoundedCardPanel {
+    private static final Logger log = LoggerFactory.getLogger(GitLogPanel.class);
 
     private static final String CARD_LOG = "card_log";
     private static final String CARD_CONSOLE = "card_console";
@@ -1954,7 +1957,8 @@ public class GitLogPanel extends RoundedCardPanel {
         try {
             GitEnvironmentService s = AppContext.getService(GitEnvironmentService.class);
             if (s != null) return s;
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.trace("获取 GitEnvironmentService 异常，回退至新实例: {}", e.getMessage());
         }
         return new GitEnvironmentService();
     }

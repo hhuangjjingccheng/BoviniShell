@@ -561,6 +561,7 @@ public class TerminalTab {
                     if (!editorPanel.confirmClose()) {
                         return;
                     }
+                    editorPanel.dispose();
                 }
                 if (terminalPanel != null) {
                     terminalPanel.close();

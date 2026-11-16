@@ -210,7 +210,8 @@ public class SftpTransferHandler extends TransferHandler {
                 } else if (line.startsWith("/")) {
                     list.add(new File(line));
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("解析拖拽文件 URI 异常 [{}]: {}", line, e.getMessage());
             }
         }
         return list;
