@@ -36,7 +36,7 @@ public final class CommandRiskClassifier {
             "tr", "column", "which", "whereis", "type", "realpath", "readlink", "dirname",
             "basename", "env", "printenv", "locale", "ulimit", "history", "last", "w", "who",
             "dmesg", "journalctl", "netstat", "ss", "ip", "ifconfig", "route", "arp", "ping",
-            "traceroute", "tracepath", "dig", "nslookup", "host", "nc", "echo", "printf", "true", "false"
+            "traceroute", "tracepath", "dig", "nslookup", "host", "echo", "printf", "true", "false"
     );
 
     /**
@@ -46,9 +46,9 @@ public final class CommandRiskClassifier {
     private static final Pattern OUTPUT_REDIRECT_PATTERN = Pattern.compile("(?<![0-9>&])>>?\\s*[^&\\s]");
 
     /**
-     * 检测命令替换子 Shell（$(...) 或反引号 `...`）
+     * 检测命令替换子 Shell 与进程替换（$(...)、反引号 `...`、<(...)、>(...)）
      */
-    private static final Pattern SUBSHELL_PATTERN = Pattern.compile("\\$\\([^)]*\\)|`[^`]*`");
+    private static final Pattern SUBSHELL_PATTERN = Pattern.compile("\\$\\([^)]*\\)|`[^`]*`|<\\([^)]*\\)|>\\([^)]*\\)");
 
     private CommandRiskClassifier() {
     }
@@ -65,7 +65,7 @@ public final class CommandRiskClassifier {
         }
         String trimmed = rawCommand.trim();
 
-        // 1. 含有命令替换子 Shell 时一律视为需审批状态变更命令
+        // 1. 含有命令替换子 Shell 或进程替换时一律视为需审批状态变更命令
         if (SUBSHELL_PATTERN.matcher(trimmed).find()) {
             return RiskLevel.MUTATING;
         }
@@ -76,8 +76,8 @@ public final class CommandRiskClassifier {
             return RiskLevel.MUTATING;
         }
 
-        // 3. 按复合命令连接符 (;, &&, ||, |, 换行) 拆分所有子命令逐段校验
-        String[] segments = withoutDevNull.split("\\s*(?:;|&&|\\|\\||\\||\\r?\\n)\\s*");
+        // 3. 按复合命令连接符 (;, &&, &, ||, |, 换行) 拆分所有子命令逐段校验
+        String[] segments = withoutDevNull.split("\\s*(?:;|&&?|\\|\\||\\||\\r?\\n)\\s*");
         for (String seg : segments) {
             if (!isSegmentReadOnly(seg.trim())) {
                 return RiskLevel.MUTATING;
@@ -119,8 +119,25 @@ public final class CommandRiskClassifier {
             return idx + 2 < tokens.length && "status".equals(tokens[idx + 2]);
         }
         if ("docker".equals(cmd) || "podman".equals(cmd)) {
-            return idx + 1 < tokens.length && Set.of("ps", "images", "logs", "inspect", "stats", "top", "version", "info", "network", "volume")
-                    .contains(tokens[idx + 1]);
+            if (idx + 1 >= tokens.length) {
+                return false;
+            }
+            String sub = tokens[idx + 1];
+            if (Set.of("ps", "images", "logs", "inspect", "stats", "top", "version", "info").contains(sub)) {
+                return true;
+            }
+            if (("network".equals(sub) || "volume".equals(sub)) && idx + 2 < tokens.length) {
+                return Set.of("ls", "list", "inspect").contains(tokens[idx + 2]);
+            }
+            return false;
+        }
+        if ("sort".equals(cmd)) {
+            for (int i = idx + 1; i < tokens.length; i++) {
+                if ("-o".equals(tokens[i]) || tokens[i].startsWith("--output")) {
+                    return false;
+                }
+            }
+            return true;
         }
         if ("kubectl".equals(cmd)) {
             return idx + 1 < tokens.length && Set.of("get", "describe", "logs", "top", "version", "cluster-info", "api-resources", "explain")

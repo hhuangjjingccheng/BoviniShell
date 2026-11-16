@@ -982,9 +982,11 @@ public class SyncSnapshotAssembler {
         }
         if (existingEnc != null && PasswordCrypto.isEncrypted(existingEnc)) {
             try {
-                String decrypted = PasswordCrypto.decrypt(existingEnc);
-                if (rawPlain.equals(decrypted)) {
-                    return existingEnc; // 复用稳定密文，避免 AES-GCM / SM4-GCM 随机 IV 导致 Git 伪变更
+                if (!PasswordCrypto.isLegacyCipherText(existingEnc)) {
+                    String decrypted = PasswordCrypto.decrypt(existingEnc);
+                    if (rawPlain.equals(decrypted)) {
+                        return existingEnc; // 复用稳定密文，避免 AES-GCM / SM4-GCM 随机 IV 导致 Git 伪变更
+                    }
                 }
             } catch (Exception ignored) {
             }

@@ -17,6 +17,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -154,10 +156,23 @@ public class JsonPlaybookRepository implements PlaybookRepository {
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
         }
-        try (Writer writer = new FileWriter(storageFile, StandardCharsets.UTF_8)) {
-            gson.toJson(new ArrayList<>(cache.values()), writer);
+        File tmpFile = new File(parent, storageFile.getName() + ".tmp");
+        try {
+            try (Writer writer = new FileWriter(tmpFile, StandardCharsets.UTF_8)) {
+                gson.toJson(new ArrayList<>(cache.values()), writer);
+                writer.flush();
+            }
+            try {
+                Files.move(tmpFile.toPath(), storageFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception moveEx) {
+                Files.move(tmpFile.toPath(), storageFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
             log.error("保存剧本文件异常: {}", storageFile.getAbsolutePath(), e);
+        } finally {
+            if (tmpFile.exists()) {
+                tmpFile.delete();
+            }
         }
     }
 

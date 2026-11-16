@@ -27,7 +27,9 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -301,7 +303,12 @@ public class EmbeddedMcpHttpServer {
         applyCorsHeaders(exchange);
         String method = exchange.getRequestMethod();
         if ("OPTIONS".equalsIgnoreCase(method)) {
-            exchange.sendResponseHeaders(204, -1);
+            String origin = exchange.getRequestHeaders().getFirst("Origin");
+            if (origin != null && !isAllowedOrigin(origin)) {
+                exchange.sendResponseHeaders(403, -1);
+            } else {
+                exchange.sendResponseHeaders(204, -1);
+            }
             exchange.close();
             return;
         }
@@ -405,6 +412,23 @@ public class EmbeddedMcpHttpServer {
     }
 
     private boolean verifyAuth(HttpExchange exchange) {
+        // 1. 防御外部网页未授权跨站调用 (CORS / Origin 校验)
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        if (origin != null && !isAllowedOrigin(origin)) {
+            log.warn("拒绝非受信 Origin 跨域请求: {}", origin);
+            return false;
+        }
+
+        // 2. 防御 DNS Rebinding 攻击 (Host 标头校验)
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        if (host != null) {
+            String cleanHost = host.split(":")[0].trim().toLowerCase(Locale.ROOT);
+            if (!"localhost".equals(cleanHost) && !"127.0.0.1".equals(cleanHost) && !"[::1]".equals(cleanHost)) {
+                log.warn("拒绝非法 Host (疑似 DNS Rebinding 攻击): {}", host);
+                return false;
+            }
+        }
+
         String expectedToken = null;
         try {
             AppConfig cfg = AppConfigManager.loadConfig();
@@ -415,24 +439,43 @@ public class EmbeddedMcpHttpServer {
             log.debug("读取 MCP 鉴权配置异常: {}", e.getMessage());
         }
         if (expectedToken == null || expectedToken.isBlank()) {
-            return true;
+            return false;
         }
 
-        // 1. 检查 Authorization: Bearer <token> 请求头
+        byte[] expectedBytes = expectedToken.getBytes(StandardCharsets.UTF_8);
+
+        // 3. 检查 Authorization: Bearer <token> 请求头 (恒定时间防时序攻击)
         String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
         if (authHeader != null) {
             String trimmed = authHeader.trim();
             if (trimmed.regionMatches(true, 0, "Bearer ", 0, 7)) {
                 String bearer = trimmed.substring(7).trim();
-                if (expectedToken.equals(bearer)) {
+                byte[] bearerBytes = bearer.getBytes(StandardCharsets.UTF_8);
+                if (MessageDigest.isEqual(expectedBytes, bearerBytes)) {
                     return true;
                 }
             }
         }
 
-        // 2. 兼容 URL Query 参数 ?token=<token>
+        // 4. 兼容 URL Query 参数 ?token=<token>
         String queryToken = extractQueryParam(exchange.getRequestURI(), "token");
-        return expectedToken.equals(queryToken);
+        if (queryToken != null) {
+            byte[] queryBytes = queryToken.getBytes(StandardCharsets.UTF_8);
+            return MessageDigest.isEqual(expectedBytes, queryBytes);
+        }
+        return false;
+    }
+
+    private boolean isAllowedOrigin(String origin) {
+        if (origin == null || origin.isBlank()) {
+            return false;
+        }
+        String lower = origin.toLowerCase(Locale.ROOT);
+        return lower.startsWith("http://localhost:")
+                || lower.startsWith("http://127.0.0.1:")
+                || lower.startsWith("https://localhost:")
+                || lower.startsWith("https://127.0.0.1:")
+                || "null".equals(origin);
     }
 
     private String extractQueryParam(URI uri, String key) {
@@ -454,9 +497,12 @@ public class EmbeddedMcpHttpServer {
     }
 
     private void applyCorsHeaders(HttpExchange exchange) {
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept");
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        if (origin != null && isAllowedOrigin(origin)) {
+            exchange.getResponseHeaders().set("Access-Control-Allow-Origin", origin);
+            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept");
+        }
     }
 
     private void sendUnauthorized(HttpExchange exchange) throws IOException {

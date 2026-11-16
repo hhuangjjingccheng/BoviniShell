@@ -23,6 +23,8 @@ import java.io.OutputStreamWriter;
 import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -102,15 +104,27 @@ public class JsonKeyRepository implements KeyRepository {
                 );
             }
             cache.clear();
+            boolean needsUpgrade = false;
             if (list != null) {
                 for (KeyConfig key : list) {
                     if (key != null && key.getName() != null && !key.getName().trim().isEmpty()) {
+                        if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(key.getEncryptedPrivateKey())) {
+                            key.setEncryptedPrivateKey(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(key.getEncryptedPrivateKey()));
+                            needsUpgrade = true;
+                        }
+                        if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(key.getEncryptedPassphrase())) {
+                            key.setEncryptedPassphrase(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(key.getEncryptedPassphrase()));
+                            needsUpgrade = true;
+                        }
                         cache.add(key);
                     }
                 }
             }
             loaded = true;
             log.info("Loaded {} keys from {}", cache.size(), KEYS_FILE);
+            if (needsUpgrade && (!AppConstants.isUnitTestEnvironment() || devFileOverride != null || !AppConstants.APP_DATA_DIR.equals(baseDir))) {
+                persistSync(new ArrayList<>(cache), version.incrementAndGet());
+            }
         } catch (Exception e) {
             log.warn("Failed to load keys from {}", KEYS_FILE, e);
             loaded = true;
@@ -273,7 +287,8 @@ public class JsonKeyRepository implements KeyRepository {
         if (file.getParentFile() != null && !file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
-        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
             } else {
@@ -282,11 +297,21 @@ public class JsonKeyRepository implements KeyRepository {
             }
             writer.flush();
         }
+        try {
+            Files.move(tmpFile.toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception moveEx) {
+            Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private File getDevWorkspaceFile() {
         if (devFileOverride != null) {
             return devFileOverride;
+        }
+        if (!Boolean.getBoolean("bovinishell.dev.sync")) {
+            return null;
         }
         File direct = new File("src/main/resources/json/key_management.json");
         if (direct.exists() && direct.isFile()) {

@@ -135,6 +135,10 @@ class ShortcutVerificationTest {
     void tearDownContext() {
         SwingTerminalPanel.resetGlobalTerminalFontSize();
         AppContext.shutdown();
+        try {
+            Thread.sleep(80);
+        } catch (InterruptedException ignored) {
+        }
     }
 
     // =========================================================================

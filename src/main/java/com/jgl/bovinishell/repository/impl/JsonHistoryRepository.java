@@ -296,6 +296,9 @@ public class JsonHistoryRepository implements HistoryRepository {
         if (devFileOverride != null) {
             return devFileOverride;
         }
+        if (!Boolean.getBoolean("bovinishell.dev.sync")) {
+            return null;
+        }
         File direct = new File("src/main/resources/json/history.json");
         if (direct.exists() && direct.isFile()) {
             return direct;

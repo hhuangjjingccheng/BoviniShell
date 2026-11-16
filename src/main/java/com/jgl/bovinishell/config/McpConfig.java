@@ -80,16 +80,25 @@ public class McpConfig {
         }
     }
 
+    public static final String PLACEHOLDER_AUTH_TOKEN = "bs_mcp_default_token_auto_replaced";
+
     /**
      * 获取客户端连接所需的 Bearer 鉴权令牌。
      *
-     * @return 鉴权令牌字符串（若为空则自动生成）
+     * @return 鉴权令牌字符串（若为空或为内置默认占位符则自动生成随机安全令牌）
      */
     public String getAuthToken() {
-        if (authToken == null || authToken.isBlank()) {
+        if (authToken == null || authToken.isBlank() || PLACEHOLDER_AUTH_TOKEN.equals(authToken.trim())) {
             authToken = generateRandomToken();
         }
         return authToken.trim();
+    }
+
+    /**
+     * 获取原始未自动生成的令牌字段值（仅供配置迁移检测使用）。
+     */
+    public String getRawAuthToken() {
+        return authToken;
     }
 
     /**
@@ -98,7 +107,9 @@ public class McpConfig {
      * @param authToken 鉴权令牌字符串
      */
     public void setAuthToken(String authToken) {
-        this.authToken = (authToken != null && !authToken.isBlank()) ? authToken.trim() : generateRandomToken();
+        this.authToken = (authToken != null && !authToken.isBlank() && !PLACEHOLDER_AUTH_TOKEN.equals(authToken.trim()))
+                ? authToken.trim()
+                : generateRandomToken();
     }
 
     /**

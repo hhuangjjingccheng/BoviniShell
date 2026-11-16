@@ -267,6 +267,9 @@ public class JsonNotificationRepository implements NotificationRepository {
         if (devFileOverride != null) {
             return devFileOverride;
         }
+        if (!Boolean.getBoolean("bovinishell.dev.sync")) {
+            return null;
+        }
         // 1. 基于当前工作目录 (CWD) 探测相对路径
         File direct = new File("src/main/resources/json/notifications.json");
         if (direct.exists() && direct.isFile()) {

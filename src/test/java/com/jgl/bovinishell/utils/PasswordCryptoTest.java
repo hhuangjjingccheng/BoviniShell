@@ -74,4 +74,28 @@ class PasswordCryptoTest {
         String corrupted = "ENC(not-valid-base64!)";
         assertThrows(RuntimeException.class, () -> PasswordCrypto.decrypt(corrupted));
     }
+
+    @Test
+    void testLegacyCiphertextBackwardCompatibilityAndUpgrade() {
+        String plain = "LegacySecret@2026_Strict#Testing!";
+        String legacyEnc = PasswordCrypto.encryptWithLegacyKey(plain);
+
+        assertNotNull(legacyEnc);
+        assertTrue(PasswordCrypto.isEncrypted(legacyEnc));
+        assertTrue(PasswordCrypto.isLegacyCipherText(legacyEnc), "Must be identified as legacy ciphertext");
+
+        // Two-tier fallback decryption check
+        String decrypted = PasswordCrypto.decrypt(legacyEnc);
+        assertEquals(plain, decrypted, "Legacy ciphertext must be successfully decrypted via fallback key");
+
+        // Primary key encryption check
+        String primaryEnc = PasswordCrypto.encrypt(plain);
+        assertFalse(PasswordCrypto.isLegacyCipherText(primaryEnc), "Primary ciphertext must not be identified as legacy");
+        assertEquals(plain, PasswordCrypto.decrypt(primaryEnc));
+
+        // Upgrade simulation check
+        String upgraded = PasswordCrypto.encrypt(PasswordCrypto.decrypt(legacyEnc));
+        assertFalse(PasswordCrypto.isLegacyCipherText(upgraded), "Upgraded ciphertext must use primary dynamic key");
+        assertEquals(plain, PasswordCrypto.decrypt(upgraded));
+    }
 }

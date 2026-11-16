@@ -138,10 +138,24 @@ class McpServerAndSecurityTest {
                 CommandRiskClassifier.classify("git status --short && git log -n 5"));
         assertEquals(CommandRiskClassifier.RiskLevel.READ_ONLY,
                 CommandRiskClassifier.classify("find /var/log -name '*.log' -maxdepth 2"));
+        assertEquals(CommandRiskClassifier.RiskLevel.READ_ONLY,
+                CommandRiskClassifier.classify("docker volume ls"));
+        assertEquals(CommandRiskClassifier.RiskLevel.READ_ONLY,
+                CommandRiskClassifier.classify("sort /tmp/file"));
 
         // 状态变更或潜在危险写命令
         assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
                 CommandRiskClassifier.classify("rm -rf /tmp/test_dir"));
+        assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
+                CommandRiskClassifier.classify("true & rm -rf /"));
+        assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
+                CommandRiskClassifier.classify("docker volume rm myvol"));
+        assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
+                CommandRiskClassifier.classify("sort -o /tmp/file /tmp/file"));
+        assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
+                CommandRiskClassifier.classify("cat <(echo secret)"));
+        assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
+                CommandRiskClassifier.classify("nc -lvp 4444"));
         assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,
                 CommandRiskClassifier.classify("echo 'hello' > /tmp/out.txt"));
         assertEquals(CommandRiskClassifier.RiskLevel.MUTATING,

@@ -118,8 +118,9 @@ public final class AppExecutors {
     private static final ScheduledThreadPoolExecutor SCHEDULER;
 
     static {
+        int schedulerPoolSize = Math.max(4, Math.min(8, Runtime.getRuntime().availableProcessors()));
         SCHEDULER = new ScheduledThreadPoolExecutor(
-                1,
+                schedulerPoolSize,
                 new NamedThreadFactory("bovini-scheduler")
         );
         SCHEDULER.setRemoveOnCancelPolicy(true);

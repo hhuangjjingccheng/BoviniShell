@@ -110,10 +110,23 @@ public class JsonFileDataStorageService implements DataStorageService {
                     log.warn("Failed to create storage directory: {}", dir.getAbsolutePath());
                 }
                 File file = new File(dir, fileName);
-                try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
-                    gson.toJson(data, osw);
+                File tmpFile = new File(dir, fileName + ".tmp");
+                try {
+                    try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
+                        gson.toJson(data, osw);
+                        osw.flush();
+                    }
+                    try {
+                        Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    } catch (Exception moveEx) {
+                        Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    saved = true;
+                } finally {
+                    if (tmpFile.exists()) {
+                        tmpFile.delete();
+                    }
                 }
-                saved = true;
             } catch (IOException e) {
                 log.error("Failed to save local data [{}]", fileName,
                         new ProgramException(ErrorCode.PROGRAM_CONFIG_SAVE_ERROR, "Config save failed: " + fileName, e));

@@ -549,6 +549,14 @@ public class SshService {
 
     private void cleanupJumpAndForwardsSync() {
         activePortForwards.clear();
+        ClientSession s = this.session;
+        this.session = null;
+        if (s != null) {
+            try {
+                s.close(true);
+            } catch (Exception ignored) {
+            }
+        }
         ExplicitPortForwardingTracker tracker = this.jumpForwardTracker;
         this.jumpForwardTracker = null;
         if (tracker != null) {

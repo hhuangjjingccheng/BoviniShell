@@ -99,24 +99,43 @@ public class JsonSessionRepository implements SessionRepository {
             if (list == null) {
                 return new ArrayList<>();
             }
-            // 遍历解密密码与主机敏感字段，确保在业务内存中始终为真实明文
+            // 遍历解密密码与主机敏感字段，确保在业务内存中始终为真实明文；若检测到旧版静态种子密文则自动平滑升级
+            boolean needsKeyUpgrade = false;
             for (SessionConfig s : list) {
                 if (s != null) {
                     if (s.getPassword() != null && !s.getPassword().isEmpty()) {
+                        if (PasswordCrypto.isLegacyCipherText(s.getPassword())) {
+                            needsKeyUpgrade = true;
+                        }
                         s.setPassword(PasswordCrypto.decrypt(s.getPassword()));
                     }
                     if (s.getRawHost() != null && PasswordCrypto.isEncrypted(s.getRawHost())) {
+                        if (PasswordCrypto.isLegacyCipherText(s.getRawHost())) {
+                            needsKeyUpgrade = true;
+                        }
                         s.setHost(PasswordCrypto.decrypt(s.getRawHost()));
                     }
                     if (s.getRawUsername() != null && PasswordCrypto.isEncrypted(s.getRawUsername())) {
+                        if (PasswordCrypto.isLegacyCipherText(s.getRawUsername())) {
+                            needsKeyUpgrade = true;
+                        }
                         s.setUsername(PasswordCrypto.decrypt(s.getRawUsername()));
                     }
                     if (s.getRawPort() != null && PasswordCrypto.isEncrypted(s.getRawPort())) {
+                        if (PasswordCrypto.isLegacyCipherText(s.getRawPort())) {
+                            needsKeyUpgrade = true;
+                        }
                         try {
                             s.setPort(Integer.parseInt(PasswordCrypto.decrypt(s.getRawPort())));
                         } catch (Exception ignored) {
                         }
                     }
+                }
+            }
+            if (needsKeyUpgrade) {
+                try {
+                    saveAll(list);
+                } catch (Exception ignored) {
                 }
             }
             return list;
@@ -224,7 +243,8 @@ public class JsonSessionRepository implements SessionRepository {
         if (file.getParentFile() != null && !file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
-        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
             } else {
@@ -233,11 +253,21 @@ public class JsonSessionRepository implements SessionRepository {
             }
             writer.flush();
         }
+        try {
+            Files.move(tmpFile.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception moveEx) {
+            Files.move(tmpFile.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private File getDevWorkspaceFile() {
         if (devFileOverride != null) {
             return devFileOverride;
+        }
+        if (!Boolean.getBoolean("bovinishell.dev.sync")) {
+            return null;
         }
         File direct = new File("src/main/resources/json/sessions.json");
         if (direct.exists() && direct.isFile()) {

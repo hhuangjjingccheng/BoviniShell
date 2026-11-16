@@ -25,6 +25,8 @@ import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -81,7 +83,40 @@ public final class MacWindowUtils {
     private static LayoutCallback swizzledLayoutCallback = null;
 
     private static final java.util.Map<Pointer, Double> windowTargetYMap = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Map<Window, Double> javaWindowTargetYMap = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Window, Double> javaWindowTargetYMap = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final java.util.Set<LibDispatch.DispatchCallback> ACTIVE_DISPATCH_CALLBACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * 强引用保活分发到 AppKit 主线程队列执行，彻底杜绝 JNA 匿名回调被 JVM GC 提前回收导致的 SIGSEGV 原生闪退。
+     */
+    private static void dispatchOnMainQueue(LibDispatch.DispatchCallback work) {
+        if (!IS_MAC || !nativeInitialized || work == null) {
+            return;
+        }
+        Pointer q = mainQueue;
+        if (q == null) {
+            try {
+                q = NativeLibrary.getInstance("System").getGlobalVariableAddress("_dispatch_main_q");
+                mainQueue = q;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (q == null) {
+            return;
+        }
+        LibDispatch.DispatchCallback[] holder = new LibDispatch.DispatchCallback[1];
+        holder[0] = context -> {
+            try {
+                work.callback(context);
+            } catch (Throwable t) {
+                log.debug("AppKit dispatch callback error: {}", t.getMessage());
+            } finally {
+                ACTIVE_DISPATCH_CALLBACKS.remove(holder[0]);
+            }
+        };
+        ACTIVE_DISPATCH_CALLBACKS.add(holder[0]);
+        LibDispatch.INSTANCE.dispatch_async_f(q, null, holder[0]);
+    }
 
     private static volatile Pointer cachedMainWindowPtr = null;
     private static volatile Pointer cachedVisualEffectView = null;
@@ -175,14 +210,12 @@ public final class MacWindowUtils {
                 mw.getTopBarPanel().updateMacPadding(true);
             }
         });
-        if (mainQueue != null) {
-            LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
-                if (cachedMainWindowPtr != null && activeJavaWindow != null) {
-                    installFullScreenButtons(cachedMainWindowPtr, activeJavaWindow);
-                    hideToolbarFullScreenWindows();
-                }
-            });
-        }
+        dispatchOnMainQueue(ctx -> {
+            if (cachedMainWindowPtr != null && activeJavaWindow != null) {
+                installFullScreenButtons(cachedMainWindowPtr, activeJavaWindow);
+                hideToolbarFullScreenWindows();
+            }
+        });
     };
 
     private static final NotificationCallback willExitFullScreenNotificationCallback = (self, op, notif) -> {
@@ -388,23 +421,19 @@ public final class MacWindowUtils {
             fallbackZoom(window);
             return;
         }
-        if (mainQueue != null) {
-            LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
-                try {
-                    Pointer winPtr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
-                    if (winPtr != null) {
-                        Pointer sel_performZoom = getSelector("performZoom:");
-                        objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_performZoom, null});
-                        return;
-                    }
-                } catch (Throwable t) {
-                    log.debug("调用原生 performZoom 失败: {}", t.getMessage());
+        dispatchOnMainQueue(ctx -> {
+            try {
+                Pointer winPtr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
+                if (winPtr != null) {
+                    Pointer sel_performZoom = getSelector("performZoom:");
+                    objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_performZoom, null});
+                    return;
                 }
-                SwingUtilities.invokeLater(() -> fallbackZoom(window));
-            });
-        } else {
-            fallbackZoom(window);
-        }
+            } catch (Throwable t) {
+                log.debug("调用原生 performZoom 失败: {}", t.getMessage());
+            }
+            SwingUtilities.invokeLater(() -> fallbackZoom(window));
+        });
     }
 
     private static void fallbackZoom(Window window) {
@@ -451,8 +480,8 @@ public final class MacWindowUtils {
         window.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                if (mainQueue != null && cachedMainWindowPtr != null) {
-                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
+                if (cachedMainWindowPtr != null) {
+                    dispatchOnMainQueue(ctx -> {
                         if (!isWindowFullScreen(cachedMainWindowPtr)) {
                             adjustWindowButtonsDirectly(cachedMainWindowPtr);
                         }
@@ -494,6 +523,19 @@ public final class MacWindowUtils {
         double targetY = Math.max(0.0, (titleBarHeight - 14.0) / 2.0);
         javaWindowTargetYMap.put(dialog, targetY);
 
+        // 注册关闭自动反注册监听器，杜绝弹窗销毁后在全局 Map 中常驻导致的内存泄漏
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                javaWindowTargetYMap.remove(dialog);
+                Pointer winPtr = findNSWindowPointer(dialog);
+                if (winPtr != null) {
+                    windowTargetYMap.remove(winPtr);
+                }
+                dialog.removeWindowListener(this);
+            }
+        });
+
         // 确保 NSTitlebarView layout 拦截器已安装
         installTitlebarLayoutSwizzle();
 
@@ -506,8 +548,8 @@ public final class MacWindowUtils {
         dialog.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                if (mainQueue != null && dialog.isShowing()) {
-                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> {
+                if (dialog.isShowing()) {
+                    dispatchOnMainQueue(ctx -> {
                         Pointer winPtr = findNSWindowPointer(dialog);
                         if (winPtr != null) {
                             windowTargetYMap.put(winPtr, targetY);
@@ -524,10 +566,7 @@ public final class MacWindowUtils {
     }
 
     private static void triggerDialogAdjustment(JDialog dialog, double targetY) {
-        if (mainQueue == null) {
-            return;
-        }
-        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+        dispatchOnMainQueue(context -> {
             try {
                 Pointer winPtr = findNSWindowPointer(dialog);
                 if (winPtr != null) {
@@ -557,11 +596,11 @@ public final class MacWindowUtils {
      * 派发至 macOS 原生主线程 (Thread 0 / AppKit RunLoop) 执行初始化与 Swizzle 挂载。
      */
     private static void triggerInitialAdjustment(Window window) {
-        if (mainQueue == null || window == null) {
+        if (window == null) {
             return;
         }
         // 1. 立即派发至主线程执行
-        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> doInitOnMainThread(window));
+        dispatchOnMainQueue(context -> doInitOnMainThread(window));
 
         // 2. 安装多阶段无延迟极速预热重试，确保当 Metal CALayer 异步挂载完成时立即锁定透明度与重绘
         scheduleEarlyTranslucencyWarmup(window);
@@ -575,8 +614,8 @@ public final class MacWindowUtils {
         long[] delaysMs = {25, 75, 150, 300};
         for (long delay : delaysMs) {
             fsScheduler.schedule(() -> {
-                if (mainQueue != null && window != null && window.isDisplayable()) {
-                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+                if (window != null && window.isDisplayable()) {
+                    dispatchOnMainQueue(context -> {
                         Pointer ptr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
                         if (ptr != null) {
                             if (cachedMainWindowPtr == null) {
@@ -943,11 +982,11 @@ public final class MacWindowUtils {
      * @param alpha 不透明度 (0.0 ~ 1.0)，值越小穿透壁纸越亮、透明度越高
      */
     public static void setVisualEffectAlpha(double alpha) {
-        if (!IS_MAC || !nativeInitialized || mainQueue == null) {
+        if (!IS_MAC || !nativeInitialized) {
             return;
         }
         final double clampedAlpha = Math.max(0.0, Math.min(1.0, alpha));
-        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+        dispatchOnMainQueue(context -> {
             try {
                 if (cachedVisualEffectView != null) {
                     Pointer sel_setAlphaValue = getSelector("setAlphaValue:");
@@ -966,10 +1005,10 @@ public final class MacWindowUtils {
      * @param material 材质代号 (例如 7 = Sidebar, 2 = UnderWindowBackground)
      */
     public static void setVisualEffectMaterial(long material) {
-        if (!IS_MAC || !nativeInitialized || mainQueue == null) {
+        if (!IS_MAC || !nativeInitialized) {
             return;
         }
-        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+        dispatchOnMainQueue(context -> {
             try {
                 if (cachedVisualEffectView != null) {
                     Pointer sel_setMaterial = getSelector("setMaterial:");
@@ -998,14 +1037,12 @@ public final class MacWindowUtils {
         if (!IS_MAC || !nativeInitialized || window == null) {
             return;
         }
-        if (mainQueue != null) {
-            LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
-                Pointer ptr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
-                if (ptr != null) {
-                    enableWindowTranslucency(ptr);
-                }
-            });
-        }
+        dispatchOnMainQueue(context -> {
+            Pointer ptr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
+            if (ptr != null) {
+                enableWindowTranslucency(ptr);
+            }
+        });
     }
 
     /**
@@ -1032,11 +1069,11 @@ public final class MacWindowUtils {
      * @param isFullScreen true: 进入全屏; false: 退出全屏返回普通窗口
      */
     public static void onFullScreenChanged(Window window, boolean isFullScreen) {
-        if (!IS_MAC || !nativeInitialized || window == null || mainQueue == null) {
+        if (!IS_MAC || !nativeInitialized || window == null) {
             return;
         }
         activeJavaWindow = window;
-        LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, context -> {
+        dispatchOnMainQueue(context -> {
             try {
                 Pointer windowPtr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
                 if (windowPtr == null) {
@@ -1113,9 +1150,7 @@ public final class MacWindowUtils {
         int[] delays = {150, 400, 800};
         for (int delay : delays) {
             fsScheduler.schedule(() -> {
-                if (mainQueue != null) {
-                    LibDispatch.INSTANCE.dispatch_async_f(mainQueue, null, ctx -> hideToolbarFullScreenWindows());
-                }
+                dispatchOnMainQueue(ctx -> hideToolbarFullScreenWindows());
             }, delay, TimeUnit.MILLISECONDS);
         }
     }

@@ -656,8 +656,8 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
     }
 
     private void syncToDevWorkspaceJson(String fileName, Object data) {
-        if (!AppConstants.APP_DATA_DIR.equals(baseDir)) {
-            return; // 单元测试或沙箱环境杜绝污染源码模版
+        if (!Boolean.getBoolean("bovinishell.dev.sync") || !AppConstants.APP_DATA_DIR.equals(baseDir)) {
+            return; // 单元测试或常规运行杜绝污染源码模版，仅在显式启用 -Dbovinishell.dev.sync=true 时生效
         }
         try {
             File devFile = new File("src/main/resources/json/" + fileName);

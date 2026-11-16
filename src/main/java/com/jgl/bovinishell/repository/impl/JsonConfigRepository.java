@@ -22,6 +22,8 @@ import java.io.OutputStreamWriter;
 import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 /**
  * 基于 JSON 文件的全局配置仓储实现。
@@ -129,8 +131,36 @@ public class JsonConfigRepository implements ConfigRepository {
                     }
                 }
             }
+            upgradeSensitiveConfigFieldsIfNeeded(config);
         } catch (Exception e) {
             log.debug("No legacy terminal migration needed or failed: {}", e.getMessage());
+        }
+    }
+
+    private void upgradeSensitiveConfigFieldsIfNeeded(AppConfig config) {
+        boolean upgraded = false;
+        com.jgl.bovinishell.config.CloudSyncConfig cs = config.getCloudSync();
+        if (cs != null) {
+            if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(cs.getEncryptedMasterPassword())) {
+                cs.setEncryptedMasterPassword(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(cs.getEncryptedMasterPassword()));
+                upgraded = true;
+            }
+            if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(cs.getEncryptedAccessToken())) {
+                cs.setEncryptedAccessToken(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(cs.getEncryptedAccessToken()));
+                upgraded = true;
+            }
+            if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(cs.getEncryptedWebDavPassword())) {
+                cs.setEncryptedWebDavPassword(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(cs.getEncryptedWebDavPassword()));
+                upgraded = true;
+            }
+        }
+        com.jgl.bovinishell.config.McpConfig mcp = config.getMcp();
+        if (mcp != null && "bs_mcp_default_token_auto_replaced".equals(mcp.getRawAuthToken())) {
+            mcp.setAuthToken(com.jgl.bovinishell.config.McpConfig.generateRandomToken());
+            upgraded = true;
+        }
+        if (upgraded && (!AppConstants.isUnitTestEnvironment() || devFileOverride != null || !AppConstants.APP_DATA_DIR.equals(baseDir))) {
+            storageService.saveData(CONFIG_FILE_NAME, config);
         }
     }
 
@@ -188,16 +218,27 @@ public class JsonConfigRepository implements ConfigRepository {
         if (file.getParentFile() != null && !file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
-        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
             gson.toJson(config != null ? config : new AppConfig(), writer);
             writer.write("\n");
             writer.flush();
+        }
+        try {
+            Files.move(tmpFile.toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception moveEx) {
+            Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
     private File getDevWorkspaceFile() {
         if (devFileOverride != null) {
             return devFileOverride;
+        }
+        if (!Boolean.getBoolean("bovinishell.dev.sync")) {
+            return null;
         }
         File direct = new File("src/main/resources/json/app_config.json");
         if (direct.exists() && direct.isFile()) {
