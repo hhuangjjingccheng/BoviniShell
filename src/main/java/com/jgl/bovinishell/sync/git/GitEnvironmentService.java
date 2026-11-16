@@ -1030,6 +1030,39 @@ public class GitEnvironmentService {
     }
 
     /**
+     * 中止当前正在进行的 Git 变基操作（执行 git rebase --abort 并复原工作区，防止仓库死锁）。
+     */
+    public GitExecResult abortRebase(String gitPath, File repoDir) {
+        return execGit(gitPath, repoDir, List.of("rebase", "--abort"), 15);
+    }
+
+    /**
+     * 检查本地仓库当前是否正处于变基冲突挂起状态。
+     */
+    public boolean isRebaseInProgress(File repoDir) {
+        if (repoDir == null || !repoDir.exists()) {
+            return false;
+        }
+        File gitDir = new File(repoDir, ".git");
+        if (gitDir.isFile()) {
+            // 处理 git worktree 或 submodule，解析实际 gitdir
+            try {
+                String line = Files.readString(gitDir.toPath()).trim();
+                if (line.startsWith("gitdir:")) {
+                    String actualPath = line.substring(7).trim();
+                    File candidate = new File(actualPath);
+                    gitDir = candidate.isAbsolute() ? candidate : new File(repoDir, actualPath);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (!gitDir.isDirectory()) {
+            return false;
+        }
+        return new File(gitDir, "rebase-merge").exists() || new File(gitDir, "rebase-apply").exists();
+    }
+
+    /**
      * 从远程指定分支拉取（支持 rebase 或 merge 模式）。
      */
     public GitExecResult pullBranch(String gitPath, File repoDir, String remote, String branch, boolean rebase) {

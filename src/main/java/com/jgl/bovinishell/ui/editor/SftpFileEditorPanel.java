@@ -41,6 +41,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -542,7 +543,30 @@ public class SftpFileEditorPanel extends JPanel {
     public void saveFile() {
         if (isLoading) return;
         if (localFile != null) {
-            saveFileSync();
+            CompletableFuture.runAsync(() -> {
+                try {
+                    String content = textArea.getText();
+                    java.nio.file.Files.writeString(localFile.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
+                    SwingUtilities.invokeLater(() -> {
+                        setDirty(false);
+                        String timeStr = LocalTime.now().format(TIME_FMT);
+                        statusLabel.setText("保存成功 (" + timeStr + ")");
+                        if (onSavedCallback != null) {
+                            onSavedCallback.run();
+                        }
+                        if (!isGitTracked) {
+                            this.baseContent = content;
+                        }
+                        triggerRecomputeDiff();
+                        ToastUtils.showToast(this, "文件已保存: " + fileName);
+                    });
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() -> {
+                        statusLabel.setText("保存失败: " + ex.getMessage());
+                        ToastUtils.showError(this, "保存文件失败: " + ex.getMessage());
+                    });
+                }
+            }, AppExecutors.io());
             return;
         }
         if (sshService == null || !sshService.isConnected()) {
@@ -656,10 +680,62 @@ public class SftpFileEditorPanel extends JPanel {
             ToastUtils.showToast(this, "未连接远程会话，无法保存");
             return false;
         }
-        try {
-            statusLabel.setText("正在保存至远程服务器...");
-            String content = textArea.getText();
-            sftpService.writeTextFile(remotePath, content).get(10, TimeUnit.SECONDS);
+
+        // [P0-UI-03] 远程文件保存：利用模态事件泵或异步任务等待，杜绝 EDT 纯阻塞卡死
+        final boolean[] success = new boolean[]{false};
+        final String[] errorMsg = new String[]{null};
+        String content = textArea.getText();
+        statusLabel.setText("正在保存至远程服务器...");
+
+        if (GraphicsEnvironment.isHeadless() || !SwingUtilities.isEventDispatchThread()) {
+            try {
+                sftpService.writeTextFile(remotePath, content).get(10, TimeUnit.SECONDS);
+                success[0] = true;
+            } catch (Exception ex) {
+                Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                errorMsg[0] = cause.getMessage();
+            }
+        } else {
+            Window owner = SwingUtilities.getWindowAncestor(this);
+            JDialog progressDialog = new JDialog(owner, "正在保存", Dialog.ModalityType.APPLICATION_MODAL);
+            progressDialog.setUndecorated(true);
+            progressDialog.getRootPane().setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1));
+            JPanel box = new JPanel(new BorderLayout(10, 10));
+            box.setBorder(new EmptyBorder(16, 20, 16, 20));
+            JLabel info = new JLabel("正在保存文件至远程服务器: " + fileName);
+            info.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+            JProgressBar bar = new JProgressBar();
+            bar.setIndeterminate(true);
+            box.add(info, BorderLayout.NORTH);
+            box.add(bar, BorderLayout.CENTER);
+            progressDialog.setContentPane(box);
+            progressDialog.pack();
+            progressDialog.setLocationRelativeTo(owner);
+
+            java.util.concurrent.CompletableFuture<Void> future = sftpService.writeTextFile(remotePath, content);
+            future.whenComplete((res, ex) -> {
+                if (ex != null) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    errorMsg[0] = cause.getMessage();
+                } else {
+                    success[0] = true;
+                }
+                SwingUtilities.invokeLater(progressDialog::dispose);
+            });
+
+            // 10秒超时熔断保底
+            AppExecutors.scheduler().schedule(() -> {
+                if (progressDialog.isShowing()) {
+                    future.cancel(true);
+                    errorMsg[0] = "保存超时 (10秒)";
+                    SwingUtilities.invokeLater(progressDialog::dispose);
+                }
+            }, 10, TimeUnit.SECONDS);
+
+            progressDialog.setVisible(true);
+        }
+
+        if (success[0]) {
             setDirty(false);
             String timeStr = LocalTime.now().format(TIME_FMT);
             statusLabel.setText("保存成功 (" + timeStr + ")");
@@ -669,11 +745,12 @@ public class SftpFileEditorPanel extends JPanel {
             triggerRecomputeDiff();
             ToastUtils.showToast(this, "文件已保存至服务器: " + fileName);
             return true;
-        } catch (Exception ex) {
-            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-            log.error("Failed to save remote file synchronously {}: {}", remotePath, cause.getMessage(), cause);
+        } else {
+            String err = errorMsg[0] != null ? errorMsg[0] : "未知错误";
+            log.error("Failed to save remote file synchronously {}: {}", remotePath, err);
+            statusLabel.setText("保存失败: " + err);
             JOptionPane.showMessageDialog(this,
-                    "保存文件失败:\n" + cause.getMessage(),
+                    "保存文件失败:\n" + err,
                     "保存错误",
                     JOptionPane.ERROR_MESSAGE);
             return false;

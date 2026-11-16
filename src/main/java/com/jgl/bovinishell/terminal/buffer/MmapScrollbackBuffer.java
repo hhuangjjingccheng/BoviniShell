@@ -46,6 +46,7 @@ public class MmapScrollbackBuffer implements AutoCloseable {
     private static final int MIN_CAPACITY_BYTES = 4096;
     private static final int DEFAULT_MAX_LINES = 200_000;
     private static final int MAX_PENDING_LINE_CHARS = 16_384;
+    private static final int BATCH_READ_SIZE = 256;
 
     private static final Pattern ANSI_ESCAPE_PATTERN = Pattern.compile(
             "\\u001B\\[[0-?]*[ -/]*[@-~]|\\u001B\\][^\\u0007\\u001B]*(?:\\u0007|\\u001B\\\\)|\\u001B[@-Z\\\\-_]"
@@ -297,24 +298,59 @@ public class MmapScrollbackBuffer implements AutoCloseable {
             return Collections.emptyList();
         }
         String needle = matchCase ? keyword : keyword.toLowerCase(Locale.ROOT);
+
+        // [P0-CONC-02] 采用分批微锁快照机制，严禁在全文检索中全程独占读锁导致 TTY 写入线程死等
+        List<SearchHit> hits = new ArrayList<>();
+        long currentSeq;
+
         rwLock.readLock().lock();
         try {
             if (closed || tailLineSeq <= headLineSeq) {
                 return Collections.emptyList();
             }
-            List<SearchHit> hits = new ArrayList<>();
-            for (long seq = headLineSeq; seq < tailLineSeq && hits.size() < maxHits; seq++) {
-                String line = readLineBySequenceLocked(seq);
-                String haystack = matchCase ? line : line.toLowerCase(Locale.ROOT);
-                int idx = haystack.indexOf(needle);
-                if (idx >= 0) {
-                    hits.add(new SearchHit(seq + 1L, line, idx));
-                }
-            }
-            return hits;
+            currentSeq = headLineSeq;
         } finally {
             rwLock.readLock().unlock();
         }
+
+        while (hits.size() < maxHits && !closed) {
+            record LineEntry(long seq, String text) {}
+            List<LineEntry> batch = new ArrayList<>(BATCH_READ_SIZE);
+            rwLock.readLock().lock();
+            try {
+                if (closed || currentSeq >= tailLineSeq) {
+                    break;
+                }
+                if (currentSeq < headLineSeq) {
+                    currentSeq = headLineSeq;
+                }
+                int limit = (int) Math.min(BATCH_READ_SIZE, tailLineSeq - currentSeq);
+                for (int i = 0; i < limit; i++) {
+                    batch.add(new LineEntry(currentSeq, readLineBySequenceLocked(currentSeq)));
+                    currentSeq++;
+                }
+            } finally {
+                rwLock.readLock().unlock();
+            }
+
+            if (batch.isEmpty()) {
+                break;
+            }
+
+            // 在无锁环境下执行 CPU 密集型的字符串比较与大小写归一化
+            for (LineEntry entry : batch) {
+                String line = entry.text();
+                String haystack = matchCase ? line : line.toLowerCase(Locale.ROOT);
+                int idx = haystack.indexOf(needle);
+                if (idx >= 0) {
+                    hits.add(new SearchHit(entry.seq() + 1L, line, idx));
+                    if (hits.size() >= maxHits) {
+                        break;
+                    }
+                }
+            }
+        }
+        return hits;
     }
 
     /**
@@ -328,33 +364,76 @@ public class MmapScrollbackBuffer implements AutoCloseable {
             throw new ProgramException(ErrorCode.PROGRAM_INVALID_PARAMETER, "导出目标文件路径不能为空");
         }
         flushPendingLine();
+        if (closed) {
+            return 0;
+        }
+
+        Path parent = targetFile.getParent();
+        if (parent != null) {
+            try {
+                Files.createDirectories(parent);
+            } catch (IOException e) {
+                throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "无法创建导出目标目录: " + parent, e);
+            }
+        }
+
+        int exported = 0;
+        long currentSeq;
+        long targetEndSeq;
+
+        // [P0-CONC-02] 消除持有读锁期间执行磁盘写入 IO 的竞争隐患，采用分批微锁读取 + 无锁磁盘写入管道
         rwLock.readLock().lock();
         try {
-            if (closed) {
+            if (closed || tailLineSeq <= headLineSeq) {
                 return 0;
             }
-            Path parent = targetFile.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            int exported = 0;
-            try (BufferedWriter writer = Files.newBufferedWriter(
-                    targetFile,
-                    StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE)) {
-                for (long seq = headLineSeq; seq < tailLineSeq; seq++) {
-                    writer.write(readLineBySequenceLocked(seq));
+            currentSeq = headLineSeq;
+            targetEndSeq = tailLineSeq;
+        } finally {
+            rwLock.readLock().unlock();
+        }
+
+        try (BufferedWriter writer = Files.newBufferedWriter(
+                targetFile,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE)) {
+
+            while (currentSeq < targetEndSeq && !closed) {
+                List<String> batch = new ArrayList<>(BATCH_READ_SIZE);
+                rwLock.readLock().lock();
+                try {
+                    if (closed) {
+                        break;
+                    }
+                    if (currentSeq < headLineSeq) {
+                        currentSeq = headLineSeq;
+                    }
+                    int limit = (int) Math.min(BATCH_READ_SIZE, targetEndSeq - currentSeq);
+                    for (int i = 0; i < limit; i++) {
+                        batch.add(readLineBySequenceLocked(currentSeq));
+                        currentSeq++;
+                    }
+                } finally {
+                    rwLock.readLock().unlock();
+                }
+
+                if (batch.isEmpty()) {
+                    break;
+                }
+
+                // 磁盘写入与换行操作完全在读锁外部执行，TTY 写入流畅无阻
+                for (String line : batch) {
+                    writer.write(line);
                     writer.newLine();
                     exported++;
                 }
             }
+            writer.flush();
             return exported;
         } catch (IOException e) {
             throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "导出终端堆外回滚日志失败: " + targetFile, e);
-        } finally {
-            rwLock.readLock().unlock();
         }
     }
 

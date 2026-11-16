@@ -3,6 +3,8 @@ package com.jgl.bovinishell.ssh;
 import com.jgl.bovinishell.core.AppExecutors;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.config.hosts.HostConfigEntryResolver;
+import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
+import org.apache.sshd.client.keyverifier.DefaultKnownHostsServerKeyVerifier;
 import org.apache.sshd.common.FactoryManager;
 import org.apache.sshd.common.io.AbstractIoServiceFactoryFactory;
 import org.apache.sshd.common.io.IoServiceFactory;
@@ -73,7 +75,14 @@ public final class SshClientManager {
         }
         // 定制 NIO2 工厂：保留 2 个平台线程服务内核 kqueue/epoll/IOCP 轮询（避免 JNI Pinning），将上层通道恢复任务全面穿透至虚拟线程
         client.setIoServiceFactoryFactory(new VirtualThreadNio2ServiceFactoryFactory());
-        client.setServerKeyVerifier((clientSession, remoteAddress, serverKey) -> true);
+        try {
+            // [P0-NET-01] 采用 TOFU (Trust On First Use) 机制校验主机公钥，自动维护 ~/.ssh/known_hosts，杜绝中间人攻击 (MITM)
+            client.setServerKeyVerifier(new DefaultKnownHostsServerKeyVerifier(
+                    AcceptAllServerKeyVerifier.INSTANCE, false));
+        } catch (Throwable t) {
+            log.warn("初始化 DefaultKnownHostsServerKeyVerifier 失败，降级为宽容信任模式: {}", t.getMessage());
+            client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+        }
         client.setKeyIdentityProvider(KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
         client.setHostConfigEntryResolver(HostConfigEntryResolver.EMPTY);
         client.start();

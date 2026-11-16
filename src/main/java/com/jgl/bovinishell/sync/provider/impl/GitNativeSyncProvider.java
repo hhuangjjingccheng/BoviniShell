@@ -83,7 +83,14 @@ public class GitNativeSyncProvider implements CloudSyncProvider {
         gitEnvironmentService.ensureRepository(gitPath, localDir, remoteUrl, branch);
 
         if (remoteUrl != null && !remoteUrl.isBlank()) {
-            gitEnvironmentService.pullRebase(gitPath, localDir, branch);
+            if (gitEnvironmentService.isRebaseInProgress(localDir)) {
+                log.warn("检测到本地 Git 仓库处于历史未竟的 rebase 冲突中，自动执行 git rebase --abort 复原...");
+                gitEnvironmentService.abortRebase(gitPath, localDir);
+            }
+            GitEnvironmentService.GitExecResult pullRes = gitEnvironmentService.pullRebase(gitPath, localDir, branch);
+            if (!pullRes.isSuccess()) {
+                handlePullRebaseFailure(gitPath, localDir, pullRes);
+            }
         }
 
         File vaultFile = new File(localDir, AppConstants.CLOUD_SYNC_VAULT_FILENAME);
@@ -134,7 +141,14 @@ public class GitNativeSyncProvider implements CloudSyncProvider {
         gitEnvironmentService.ensureRepository(gitPath, localDir, remoteUrl, branch);
 
         if (pushToRemote && remoteUrl != null && !remoteUrl.isBlank()) {
-            gitEnvironmentService.pullRebase(gitPath, localDir, branch);
+            if (gitEnvironmentService.isRebaseInProgress(localDir)) {
+                log.warn("检测到本地 Git 仓库处于历史未竟的 rebase 冲突中，自动执行 git rebase --abort 复原...");
+                gitEnvironmentService.abortRebase(gitPath, localDir);
+            }
+            GitEnvironmentService.GitExecResult pullRes = gitEnvironmentService.pullRebase(gitPath, localDir, branch);
+            if (!pullRes.isSuccess()) {
+                handlePullRebaseFailure(gitPath, localDir, pullRes);
+            }
         }
 
         File vaultFile = new File(localDir, AppConstants.CLOUD_SYNC_VAULT_FILENAME);
@@ -171,6 +185,26 @@ public class GitNativeSyncProvider implements CloudSyncProvider {
         }
 
         return new RemoteUploadResult(commitSha, localDir.getAbsolutePath());
+    }
+
+    private void handlePullRebaseFailure(String gitPath, File localDir, GitEnvironmentService.GitExecResult pullRes) {
+        String output = pullRes.getMergedOutput();
+        log.warn("Git pull --rebase 在本地仓库 [{}] 执行未成功 (exitCode={}): {}", localDir, pullRes.exitCode(), output);
+        // 如果是全新远端仓库或空分支尚不存在，允许继续以便首次推送
+        if (output.contains("couldn't find remote ref") || output.contains("Couldn't find remote ref")
+                || output.contains("does not appear to be a git repository")
+                || output.contains("no such ref was fetched")) {
+            log.info("远端分支可能尚未初始化，跳过 pull --rebase 阻断，允许首次推送");
+            return;
+        }
+        // 如果产生了 rebase 冲突或挂起，立即自动执行 abort，清除冲突标记与 .git/rebase-* 目录
+        if (gitEnvironmentService.isRebaseInProgress(localDir) || output.toLowerCase().contains("conflict") || output.toLowerCase().contains("rebase")) {
+            log.warn("检测到 Git 变基发生冲突，自动执行 git rebase --abort 以解锁本地仓库避免长期死锁...");
+            GitEnvironmentService.GitExecResult abortRes = gitEnvironmentService.abortRebase(gitPath, localDir);
+            log.info("自动 rebase --abort 执行完成: exitCode={}", abortRes.exitCode());
+        }
+        throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                "Git 远程变基同步失败（已自动中止变基并复原工作区，防止仓库死锁）: " + output);
     }
 
     private String requireGitPath(CloudSyncConfig config) {

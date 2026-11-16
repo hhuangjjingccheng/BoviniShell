@@ -25,21 +25,21 @@ public class DangerousCommandFilter implements CommandFilter {
     private final List<DangerPattern> dangerRules = new ArrayList<>();
 
     public DangerousCommandFilter() {
-        // 根目录递归强制删除 (rm -rf / 或 rm -rf /*)
+        // 根目录递归强制删除 (涵盖 rm -rf /, rm -fr /, rm -r -f /, /bin/rm, 引号变种及 --no-preserve-root)
         dangerRules.add(new DangerPattern(
-                Pattern.compile("(^|\\s|;|&&|\\|\\|)rm\\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\\s+/(?:\\*|\\s|$)", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("(?:^|[\\s;&|])(?:/[a-zA-Z0-9_.-]+/)?[\"']?rm[\"']?\\s+(?:-[a-zA-Z0-9_-]*\\s+)*(?:-[a-zA-Z0-9]*r[a-zA-Z0-9]*f|-[a-zA-Z0-9]*f[a-zA-Z0-9]*r|(?:-[a-zA-Z0-9]*r[a-zA-Z0-9]*\\s+-[a-zA-Z0-9]*f)|(?:-[a-zA-Z0-9]*f[a-zA-Z0-9]*\\s+-[a-zA-Z0-9]*r)|--no-preserve-root)(?:\\s+-[a-zA-Z0-9_-]+)*\\s+/(?:\\*|/|\\s|$)", Pattern.CASE_INSENSITIVE),
                 "Recursive root deletion (rm -rf /)"
         ));
 
         // 格式化磁盘设备
         dangerRules.add(new DangerPattern(
-                Pattern.compile("(^|\\s|;|&&|\\|\\|)mkfs(?:\\.[a-zA-Z0-9]+)?\\s+/dev/", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("(?:^|[\\s;&|])(?:/[a-zA-Z0-9_.-]+/)?[\"']?mkfs(?:\\.[a-zA-Z0-9]+)?[\"']?\\s+/dev/", Pattern.CASE_INSENSITIVE),
                 "Disk filesystem formatting (mkfs)"
         ));
 
         // dd 擦除整盘
         dangerRules.add(new DangerPattern(
-                Pattern.compile("(^|\\s|;|&&|\\|\\|)dd\\s+.*if=/dev/(?:zero|urandom)\\s+.*of=/dev/", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("(?:^|[\\s;&|])(?:/[a-zA-Z0-9_.-]+/)?[\"']?dd[\"']?\\s+.*if=/dev/(?:zero|urandom)\\s+.*of=/dev/", Pattern.CASE_INSENSITIVE),
                 "Raw disk overwriting (dd)"
         ));
 
@@ -51,9 +51,27 @@ public class DangerousCommandFilter implements CommandFilter {
 
         // 根目录全量提权
         dangerRules.add(new DangerPattern(
-                Pattern.compile("(^|\\s|;|&&|\\|\\|)chmod\\s+-[a-zA-Z]*R[a-zA-Z]*\\s+777\\s+/(?:\\s|$)", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("(?:^|[\\s;&|])(?:/[a-zA-Z0-9_.-]+/)?[\"']?chmod[\"']?\\s+(?:-[a-zA-Z0-9_-]*R[a-zA-Z0-9_-]*\\s+)?777\\s+/(?:\\s|$)", Pattern.CASE_INSENSITIVE),
                 "Global permission escalation (chmod -R 777 /)"
         ));
+    }
+
+    private static final DangerousCommandFilter STATIC_INSTANCE = new DangerousCommandFilter();
+
+    public static String checkDangerous(String cmd) {
+        return STATIC_INSTANCE.findDangerDescription(cmd);
+    }
+
+    public String findDangerDescription(String cmd) {
+        if (cmd == null || cmd.isBlank()) {
+            return null;
+        }
+        for (DangerPattern rule : dangerRules) {
+            if (rule.pattern.matcher(cmd).find()) {
+                return rule.description;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -65,12 +83,10 @@ public class DangerousCommandFilter implements CommandFilter {
     public void doFilter(CommandExecutionContext context, CommandFilterChain chain) {
         String cmd = context.getProcessedCommand();
         if (cmd != null && !cmd.isBlank()) {
-            for (DangerPattern rule : dangerRules) {
-                if (rule.pattern.matcher(cmd).find()) {
-                    log.warn("[Security Alert] Dangerous command detected: '{}' -> {}", cmd, rule.description);
-                    context.markDangerous(rule.description);
-                    break;
-                }
+            String danger = findDangerDescription(cmd);
+            if (danger != null) {
+                log.warn("[Security Alert] Dangerous command detected: '{}' -> {}", cmd, danger);
+                context.markDangerous(danger);
             }
         }
         chain.doFilter(context);

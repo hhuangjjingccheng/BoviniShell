@@ -1504,6 +1504,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                         GitEnvironmentService.GitExecResult pullRes = gitService.pullRebase(gitPath, repoDir, branch);
                         if (pullRes.isSuccess()) {
                             pushRes = gitService.push(gitPath, repoDir, branch);
+                        } else if (gitService.isRebaseInProgress(repoDir)) {
+                            gitService.abortRebase(gitPath, repoDir);
                         }
                     }
                     if (!pushRes.isSuccess()) {

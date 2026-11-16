@@ -87,4 +87,45 @@ class MmapScrollbackBufferTest {
             assertEquals(" trailing-unfinished-prompt$ ", fileLines.get(3));
         }
     }
+
+    @Test
+    void testConcurrentSearchAndExportUnderHeavyTtyWriting() throws Exception {
+        Path mmapFile = tempDir.resolve("concurrent-stress.mmap");
+        Path exportFile = tempDir.resolve("concurrent-export.log");
+
+        try (MmapScrollbackBuffer buffer = new MmapScrollbackBuffer(mmapFile, 256 * 1024, 4096)) {
+            // 预充 2000 行
+            for (int i = 0; i < 2000; i++) {
+                buffer.appendLine("Preloaded log line #" + i + " with payload marker");
+            }
+
+            java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+            java.util.concurrent.atomic.AtomicInteger writeCount = new java.util.concurrent.atomic.AtomicInteger(0);
+
+            // 模拟高频 TTY 写入线程
+            Thread writerThread = Thread.ofVirtual().start(() -> {
+                while (running.get()) {
+                    buffer.appendLine("TTY Chunk line " + writeCount.incrementAndGet() + " from incoming SSH stream\n");
+                    try {
+                        Thread.sleep(1);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+            });
+
+            // 并发执行搜索与导出，验证不会发生死锁或长时间阻塞
+            for (int round = 0; round < 5; round++) {
+                List<MmapScrollbackBuffer.SearchHit> hits = buffer.search("Preloaded", true, 50);
+                assertFalse(hits.isEmpty(), "应能并发命中预留记录");
+
+                int exported = buffer.exportToFile(exportFile);
+                assertTrue(exported > 1000, "导出总行数应随并发写入持续有效递增: " + exported);
+            }
+
+            running.set(false);
+            writerThread.join(2000);
+            assertTrue(writeCount.get() > 0, "并发写入线程应当平稳执行完成");
+        }
+    }
 }

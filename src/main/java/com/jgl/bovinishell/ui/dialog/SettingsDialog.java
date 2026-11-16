@@ -12,6 +12,7 @@ import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.core.AppExecutors;
+import java.util.concurrent.CompletableFuture;
 import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
@@ -5111,25 +5112,26 @@ public class SettingsDialog extends JDialog {
         detectedJavaSelectBtn.removeAllItems();
         detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT_PROMPT), null));
 
-        SwingUtilities.invokeLater(() -> {
-            List<JavaEnvUtils.JavaEnvInfo> envs = JavaEnvUtils.detectAllJavaEnvironments();
-            if (envs.isEmpty()) {
-                detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_NOT_FOUND), null));
-                return;
-            }
-            JavaEnvItem matchedItem = null;
-            for (JavaEnvUtils.JavaEnvInfo env : envs) {
-                JavaEnvItem item = new JavaEnvItem(env.getDisplayText(), env);
-                detectedJavaSelectBtn.addItem(item);
-                if (currentSelection != null && !currentSelection.isBlank()
-                        && env.getHomePath().equalsIgnoreCase(currentSelection.trim())) {
-                    matchedItem = item;
-                }
-            }
-            if (matchedItem != null) {
-                detectedJavaSelectBtn.setSelectedItem(matchedItem);
-            }
-        });
+        // [P0-UI-03] 异步探测系统 JDK 环境（避免在 EDT 上阻塞调用系统探测与 java -version 子进程）
+        CompletableFuture.supplyAsync(JavaEnvUtils::detectAllJavaEnvironments, AppExecutors.virtualExecutor())
+                .thenAccept(envs -> SwingUtilities.invokeLater(() -> {
+                    if (envs.isEmpty()) {
+                        detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_NOT_FOUND), null));
+                        return;
+                    }
+                    JavaEnvItem matchedItem = null;
+                    for (JavaEnvUtils.JavaEnvInfo env : envs) {
+                        JavaEnvItem item = new JavaEnvItem(env.getDisplayText(), env);
+                        detectedJavaSelectBtn.addItem(item);
+                        if (currentSelection != null && !currentSelection.isBlank()
+                                && env.getHomePath().equalsIgnoreCase(currentSelection.trim())) {
+                            matchedItem = item;
+                        }
+                    }
+                    if (matchedItem != null) {
+                        detectedJavaSelectBtn.setSelectedItem(matchedItem);
+                    }
+                }));
     }
 
     private void updateJavaValidationStatus(String path) {
@@ -5140,14 +5142,17 @@ public class SettingsDialog extends JDialog {
             return;
         }
 
-        JavaEnvUtils.JavaEnvInfo info = JavaEnvUtils.inspectJavaHome(path);
-        if (info.isValid()) {
-            javaStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-            javaStatusLabel.setText("<html><font color='#28a745'>" + info.getStatusMessage() + "</font></html>");
-        } else {
-            javaStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-            javaStatusLabel.setText("<html><font color='#dc3545'>" + info.getStatusMessage() + "</font></html>");
-        }
+        // [P0-UI-03] 异步校验 Java 环境（避免在 EDT 文本输入监听中同步执行子进程）
+        CompletableFuture.supplyAsync(() -> JavaEnvUtils.inspectJavaHome(path), AppExecutors.virtualExecutor())
+                .thenAccept(info -> SwingUtilities.invokeLater(() -> {
+                    if (info.isValid()) {
+                        javaStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
+                        javaStatusLabel.setText("<html><font color='#28a745'>" + info.getStatusMessage() + "</font></html>");
+                    } else {
+                        javaStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+                        javaStatusLabel.setText("<html><font color='#dc3545'>" + info.getStatusMessage() + "</font></html>");
+                    }
+                }));
     }
 
     private void updateShfmtValidationStatus(String path) {
@@ -5164,15 +5169,17 @@ public class SettingsDialog extends JDialog {
             }
         }
 
-        // 探测系统环境
-        String sysPath = com.jgl.bovinishell.utils.ShellCodeFormatter.detectSystemShfmt();
-        if (sysPath != null) {
-            shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-            shfmtStatusLabel.setText("<html><font color='#28a745'>✓ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_SYSTEM_DETECTED) + " (" + sysPath + ")</font></html>");
-        } else {
-            shfmtStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
-            shfmtStatusLabel.setText("<html><font color='#6c757d'>" + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_FALLBACK_BUILTIN) + "</font></html>");
-        }
+        // [P0-UI-03] 异步探测系统 shfmt（避免在 EDT 上同步调用 which shfmt / where shfmt 子进程）
+        CompletableFuture.supplyAsync(com.jgl.bovinishell.utils.ShellCodeFormatter::detectSystemShfmt, AppExecutors.virtualExecutor())
+                .thenAccept(sysPath -> SwingUtilities.invokeLater(() -> {
+                    if (sysPath != null) {
+                        shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
+                        shfmtStatusLabel.setText("<html><font color='#28a745'>✓ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_SYSTEM_DETECTED) + " (" + sysPath + ")</font></html>");
+                    } else {
+                        shfmtStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
+                        shfmtStatusLabel.setText("<html><font color='#6c757d'>" + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_FALLBACK_BUILTIN) + "</font></html>");
+                    }
+                }));
     }
 
     private void restoreDefaults() {

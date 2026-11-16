@@ -1042,29 +1042,39 @@ public class GitLogPanel extends RoundedCardPanel {
             return;
         }
         int selectedFileIdx = Math.max(0, commitFilesList.getSelectedIndex());
-
-        GitEnvironmentService gitService = getGitService();
-        CloudSyncConfig cfg = loadSyncConfig();
-        String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-        File repoDir = resolveRepoDir(cfg);
-        String parentRev = commit.parentHashes().isEmpty() ? "" : commit.parentHashes().get(0);
-
-        List<DiffFileItem> diffItems = new ArrayList<>();
+        List<GitFileChange> fileChanges = new ArrayList<>(commitFilesListModel.size());
         for (int i = 0; i < commitFilesListModel.size(); i++) {
-            GitFileChange fc = commitFilesListModel.getElementAt(i);
-            String before = parentRev.isEmpty()
-                    ? ""
-                    : gitService.getFileContentAtRevision(gitPath, repoDir, parentRev, fc.path());
-            String after = fc.status() == GitChangeStatus.DELETED
-                    ? ""
-                    : gitService.getFileContentAtRevision(gitPath, repoDir, commit.hash(), fc.path());
-            String leftTitle = parentRev.isEmpty() ? "Empty (Initial Commit)" : ("Parent " + parentRev.substring(0, Math.min(7, parentRev.length())));
-            String rightTitle = "Commit " + commit.shortHash() + " (" + commit.subject() + ")";
-            diffItems.add(new DiffFileItem(fc.path(), leftTitle, before, rightTitle, after));
+            fileChanges.add(commitFilesListModel.getElementAt(i));
         }
 
         Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        GitDiffDialog.showDiff(owner, diffItems, selectedFileIdx);
+        // [P0-UI-03] 卸载至虚拟线程池执行耗时 git show 操作，杜绝阻塞 Swing EDT 事件派发线程
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            String parentRev = commit.parentHashes().isEmpty() ? "" : commit.parentHashes().get(0);
+
+            List<DiffFileItem> diffItems = new ArrayList<>(fileChanges.size());
+            for (GitFileChange fc : fileChanges) {
+                String before = parentRev.isEmpty()
+                        ? ""
+                        : gitService.getFileContentAtRevision(gitPath, repoDir, parentRev, fc.path());
+                String after = fc.status() == GitChangeStatus.DELETED
+                        ? ""
+                        : gitService.getFileContentAtRevision(gitPath, repoDir, commit.hash(), fc.path());
+                String leftTitle = parentRev.isEmpty() ? "Empty (Initial Commit)" : ("Parent " + parentRev.substring(0, Math.min(7, parentRev.length())));
+                String rightTitle = "Commit " + commit.shortHash() + " (" + commit.subject() + ")";
+                diffItems.add(new DiffFileItem(fc.path(), leftTitle, before, rightTitle, after));
+            }
+
+            SwingUtilities.invokeLater(() -> {
+                if (owner != null && owner.isShowing()) {
+                    GitDiffDialog.showDiff(owner, diffItems, selectedFileIdx);
+                }
+            });
+        }, AppExecutors.virtualExecutor());
     }
 
     private void runGitRemoteAction(String actionName, boolean isFetch, boolean isPull, boolean isPush) {
@@ -1094,6 +1104,8 @@ public class GitLogPanel extends RoundedCardPanel {
                                 "project_management.json", "history.json", "playbooks.json"
                         ));
                     }
+                } else if (gitService.isRebaseInProgress(repoDir)) {
+                    gitService.abortRebase(gitPath, repoDir);
                 }
             } else {
                 res = gitService.push(gitPath, repoDir, branch);

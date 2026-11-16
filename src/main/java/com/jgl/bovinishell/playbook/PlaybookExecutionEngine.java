@@ -154,6 +154,24 @@ public class PlaybookExecutionEngine {
                 String preCheck = step.getPreCheck();
                 if (preCheck != null && !preCheck.isBlank()) {
                     String interpolatedPreCheck = interpolateVariables(preCheck, playbook.getVariables());
+                    String preCheckDanger = DangerousCommandFilter.checkDangerous(interpolatedPreCheck);
+                    if (preCheckDanger != null) {
+                        long duration = System.currentTimeMillis() - stepStartTime;
+                        String reason = "前置检查命令被安全拦截 (高危操作: " + preCheckDanger + ")";
+                        log.warn("[Playbook Security] 拦截到高危前置检查: '{}'", interpolatedPreCheck);
+                        if (listener != null) {
+                            listener.onStepFail(step, stepIndex, reason, duration);
+                        }
+                        if (!step.isIgnoreFailure() && Playbook.POLICY_ABORT.equalsIgnoreCase(playbook.getFailurePolicy())) {
+                            if (listener != null) {
+                                listener.onPlaybookAbort(playbook, reason);
+                            }
+                            activeCancellations.remove(executionId);
+                            return false;
+                        }
+                        allPassed = false;
+                        continue;
+                    }
                     try {
                         StepExecutionResult preCheckRes = runner.run(interpolatedPreCheck, 10);
                         if (!preCheckRes.isSuccess()) {
@@ -191,6 +209,25 @@ public class PlaybookExecutionEngine {
                 }
 
                 // 4. 正式执行核心步骤命令
+                String cmdDanger = DangerousCommandFilter.checkDangerous(interpolatedCommand);
+                if (cmdDanger != null) {
+                    long duration = System.currentTimeMillis() - stepStartTime;
+                    String reason = "核心步骤命令被安全拦截 (高危操作: " + cmdDanger + ")";
+                    log.warn("[Playbook Security] 拦截到高危命令: '{}'", interpolatedCommand);
+                    if (listener != null) {
+                        listener.onStepFail(step, stepIndex, reason, duration);
+                    }
+                    if (!step.isIgnoreFailure() && Playbook.POLICY_ABORT.equalsIgnoreCase(playbook.getFailurePolicy())) {
+                        if (listener != null) {
+                            listener.onPlaybookAbort(playbook, reason);
+                        }
+                        activeCancellations.remove(executionId);
+                        return false;
+                    }
+                    allPassed = false;
+                    continue;
+                }
+
                 StepExecutionResult result;
                 try {
                     result = runner.run(interpolatedCommand, step.getTimeoutSeconds());

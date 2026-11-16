@@ -132,6 +132,13 @@ class CommandPipelineTest {
         );
         assertTrue(rmWildcardCtx.isDangerous(), "rm -rf /* should be flagged as dangerous");
 
+        // 2.1 变种测试：-fr, -r -f, /bin/rm, 引号命令
+        assertTrue(pipeline.execute("rm -fr /", SendCommandEvent.Target.CURRENT_SESSION, config).isDangerous(), "rm -fr / 应被标记为高危");
+        assertTrue(pipeline.execute("rm -r -f /", SendCommandEvent.Target.CURRENT_SESSION, config).isDangerous(), "rm -r -f / 应被标记为高危");
+        assertTrue(pipeline.execute("/bin/rm -rf /", SendCommandEvent.Target.CURRENT_SESSION, config).isDangerous(), "/bin/rm -rf / 应被标记为高危");
+        assertTrue(pipeline.execute("\"rm\" -rf /", SendCommandEvent.Target.CURRENT_SESSION, config).isDangerous(), "\"rm\" -rf / 应被标记为高危");
+        assertTrue(pipeline.execute("rm --no-preserve-root -rf /", SendCommandEvent.Target.CURRENT_SESSION, config).isDangerous(), "rm --no-preserve-root 应被标记为高危");
+
         // 3. 测试格式化磁盘
         CommandExecutionContext mkfsCtx = pipeline.execute(
                 "mkfs.ext4 /dev/nvme0n1p1",
