@@ -64,7 +64,7 @@ public class PlaybookExecutionSafetyAndRoutingTest {
                 // 1. 验证被前置安全机制严格拦截，未静默偷跑本地代码
                 assertTrue(logText.contains("🛑 剧本执行已被安全拦截！"), "应输出明显的安全拦截提示");
                 assertTrue(logText.contains("未检测到任何处于连接状态的活跃远程终端"), "应明确诊断拦截原因为无活跃 SSH 终端");
-                assertTrue(logText.contains("本地系统终端 (Local Shell)"), "应给出切换至本地 Shell 的解决指引");
+                assertTrue(logText.contains("本地系统终端"), "应给出切换至本地 Shell 的解决指引");
 
                 // 2. 验证运行状态未被错误置为 true
                 Field isRunningField = PlaybookPanel.class.getDeclaredMethod("setRunningState", boolean.class).getDeclaringClass().getDeclaredField("isRunning");

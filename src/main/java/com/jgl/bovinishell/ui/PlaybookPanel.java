@@ -207,7 +207,7 @@ public class PlaybookPanel extends RoundedCardPanel {
         stepsHeader.setPreferredSize(new Dimension(-1, 24));
         stepsHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
 
-        JLabel stepsTitle = new JLabel("编排步骤清单 (" + I18nUtils.getString(I18nKeys.PLAYBOOK_STEP_NAME) + "):");
+        JLabel stepsTitle = new JLabel("编排步骤清单:");
         stepsTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         stepsTitle.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
         stepsHeader.add(stepsTitle, BorderLayout.WEST);
@@ -238,7 +238,7 @@ public class PlaybookPanel extends RoundedCardPanel {
         stepsPanel.add(stepsHeader, BorderLayout.NORTH);
 
         // 步骤数据表格 (双击名称或命令弹出大屏编辑弹窗，禁用局促的单元格行内编辑)
-        stepsTableModel = new DefaultTableModel(new Object[]{"#", "名称", "命令 (Command)"}, 0) {
+        stepsTableModel = new DefaultTableModel(new Object[]{"#", "名称", "命令"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -331,7 +331,7 @@ public class PlaybookPanel extends RoundedCardPanel {
 
         targetSelectorComboBox = new JComboBox<>(new String[]{
                 I18nUtils.getString(I18nKeys.PLAYBOOK_TARGET_ACTIVE),
-                "本地系统终端 (Local Shell)"
+                "本地系统终端"
         });
         targetSelectorComboBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         ComboBoxUtils.styleComboBox(targetSelectorComboBox);
@@ -704,7 +704,7 @@ public class PlaybookPanel extends RoundedCardPanel {
             appendConsoleLog("❌ 拦截原因: 目标环境已选定为「当前焦点 SSH 会话」，但当前主窗口未检测到任何处于连接状态的活跃远程终端。\n\n");
             appendConsoleLog("💡 解决指引:\n");
             appendConsoleLog("  1. 请在左侧会话列表中双击目标 Linux 服务器，建立活动终端连接；\n");
-            appendConsoleLog("  2. 若需在本地机器执行，请将上方「目标环境」切换为「本地系统终端 (Local Shell)」。\n");
+            appendConsoleLog("  2. 若需在本地机器执行，请将上方「目标环境」切换为「本地系统终端」。\n");
             appendConsoleLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
             ToastUtils.showToast(this, "无活跃 SSH 连接，剧本已安全拦截！");
             return;
@@ -718,10 +718,9 @@ public class PlaybookPanel extends RoundedCardPanel {
             String hostLabel = (sessionConfig != null && sessionConfig.getDisplayName() != null)
                     ? (sessionConfig.getDisplayName() + " [" + sessionConfig.getHost() + "]")
                     : "远程 SSH 活跃终端";
-            appendConsoleLog("🌐 目标环境: " + hostLabel + " (远程 SSH 通道)\n");
+            appendConsoleLog("🌐 目标环境: " + hostLabel + "\n");
         } else {
-            String osName = System.getProperty("os.name", "Local");
-            appendConsoleLog("💻 目标环境: 本地系统终端 (" + osName + " Shell)\n");
+            appendConsoleLog("💻 目标环境: 本地系统终端\n");
         }
 
         PlaybookExecutionEngine.CommandRunner runner = (command, timeoutSeconds) -> {

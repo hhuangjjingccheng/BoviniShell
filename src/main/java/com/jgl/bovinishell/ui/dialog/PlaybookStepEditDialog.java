@@ -182,7 +182,7 @@ public class PlaybookStepEditDialog extends JDialog {
         JPanel headerRow = new JPanel(new BorderLayout());
         headerRow.setOpaque(false);
 
-        JLabel label = new JLabel("执行命令 (Command):");
+        JLabel label = new JLabel("执行命令:");
         label.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         label.setForeground(UIManager.getColor("Label.foreground"));
         headerRow.add(label, BorderLayout.WEST);

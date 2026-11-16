@@ -186,7 +186,7 @@ public class JsonPlaybookRepository implements PlaybookRepository {
         pb3.getSteps().add(new PlaybookStep("检查 Docker Daemon 守护进程状态", "docker info --format '{{.ServerVersion}}'", "which docker", "\\d+\\.\\d+"));
         pb3.getSteps().add(new PlaybookStep("统计容器与镜像磁盘空间占用", "docker system df", "", "TYPE"));
         pb3.getSteps().add(new PlaybookStep("安全清理已退出的孤立容器", "docker container prune -f", "", "(Total reclaimed space|Deleted Containers)"));
-        pb3.getSteps().add(new PlaybookStep("修剪悬空无标签 (Dangling) 镜像", "docker image prune -f", "", "(Total reclaimed space|Deleted Images)"));
+        pb3.getSteps().add(new PlaybookStep("修剪悬空无标签镜像", "docker image prune -f", "", "(Total reclaimed space|Deleted Images)"));
         pb3.getSteps().add(new PlaybookStep("列出当前全部运行中容器健康状态", "docker ps --format 'table {{.Names}}\\t{{.Status}}\\t{{.Ports}}'", "", "NAMES"));
         cache.put(pb3.getId(), pb3);
     }
