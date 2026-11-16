@@ -104,7 +104,7 @@ public final class SyncVaultCrypto {
             throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
                     I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_MASTER_PASSWORD_EMPTY));
         }
-        int effectiveIterations = Math.max(MIN_KDF_ITERATIONS, Math.min(MAX_KDF_ITERATIONS, kdfIterations));
+        int effectiveIterations = Math.clamp(kdfIterations, MIN_KDF_ITERATIONS, MAX_KDF_ITERATIONS);
         long effectiveRevision = Math.max(1L, revision);
         boolean isSm4 = AppConstants.CIPHER_SUITE_GM_SM4_GCM.equalsIgnoreCase(cipherSuite);
 

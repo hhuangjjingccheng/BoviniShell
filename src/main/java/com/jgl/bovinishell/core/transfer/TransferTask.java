@@ -169,7 +169,7 @@ public class TransferTask {
         }
 
         if (totalBytes > 0) {
-            this.progress = Math.min(1.0, Math.max(0.0, (double) this.transferredBytes / totalBytes));
+            this.progress = Math.clamp((double) this.transferredBytes / totalBytes, 0.0, 1.0);
         }
     }
 
@@ -180,7 +180,7 @@ public class TransferTask {
         this.transferredBytes = currentTransferred;
         if (total > 0) {
             this.totalBytes = total;
-            this.progress = Math.min(1.0, Math.max(0.0, (double) currentTransferred / total));
+            this.progress = Math.clamp((double) currentTransferred / total, 0.0, 1.0);
         }
     }
 

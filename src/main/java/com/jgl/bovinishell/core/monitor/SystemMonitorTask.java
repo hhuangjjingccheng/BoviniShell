@@ -225,7 +225,7 @@ public class SystemMonitorTask implements Runnable {
                     long used = parseLongOrDefault(parts[2], 0L);
                     if (total > 0) {
                         int usage = (int) Math.round((double) used / total * 100.0);
-                        metrics.setMemUsage(Math.min(100, Math.max(0, usage)));
+                        metrics.setMemUsage(Math.clamp(usage, 0, 100));
                         metrics.setMemDetail(formatBytesMb(used) + " / " + formatBytesMb(total));
                     }
                 }
@@ -236,7 +236,7 @@ public class SystemMonitorTask implements Runnable {
                     long used = parseLongOrDefault(parts[2], 0L);
                     if (total > 0) {
                         int usage = (int) Math.round((double) used / total * 100.0);
-                        metrics.setSwapUsage(Math.min(100, Math.max(0, usage)));
+                        metrics.setSwapUsage(Math.clamp(usage, 0, 100));
                         metrics.setSwapDetail(formatBytesMb(used) + " / " + formatBytesMb(total));
                     } else {
                         metrics.setSwapUsage(0);
@@ -332,7 +332,7 @@ public class SystemMonitorTask implements Runnable {
             try {
                 double idle = Double.parseDouble(matcher.group(1));
                 int cpuUsage = (int) Math.round(100.0 - idle);
-                metrics.setCpuUsage(Math.min(100, Math.max(0, cpuUsage)));
+                metrics.setCpuUsage(Math.clamp(cpuUsage, 0, 100));
             } catch (NumberFormatException e) {
                 metrics.setCpuUsage(0);
             }

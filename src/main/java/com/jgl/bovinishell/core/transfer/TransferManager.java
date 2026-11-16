@@ -257,7 +257,7 @@ public class TransferManager {
         int percent = 0;
         if (runningCount > 0) {
             if (totalBytes > 0) {
-                percent = (int) Math.min(100, Math.max(0, (transferredBytes * 100) / totalBytes));
+                percent = (int) Math.clamp((transferredBytes * 100) / totalBytes, 0, 100);
             } else {
                 // 如果文件大小均未知，以平均进度计算
                 double sumProgress = 0;

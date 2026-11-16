@@ -480,11 +480,11 @@ public class AppConfig {
     }
 
     public int getFrameBackgroundTransparency() {
-        return Math.max(0, Math.min(100, frameBackgroundTransparency));
+        return Math.clamp(frameBackgroundTransparency, 0, 100);
     }
 
     public void setFrameBackgroundTransparency(int frameBackgroundTransparency) {
-        this.frameBackgroundTransparency = Math.max(0, Math.min(100, frameBackgroundTransparency));
+        this.frameBackgroundTransparency = Math.clamp(frameBackgroundTransparency, 0, 100);
     }
 
     public String getExplorerBackgroundImagePath() {
@@ -673,7 +673,7 @@ public class AppConfig {
 
     public void setAreaBackgroundOpacity(AreaType area, float opacity) {
         if (area == null) return;
-        float val = Math.max(0.01f, Math.min(1.0f, opacity));
+        float val = Math.clamp(opacity, 0.01f, 1.0f);
         switch (area) {
             case TERMINAL -> setTerminalBackgroundOpacity(val);
             case EXPLORER -> setExplorerBackgroundOpacity(val);

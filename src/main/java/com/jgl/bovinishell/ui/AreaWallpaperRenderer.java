@@ -482,7 +482,7 @@ public class AreaWallpaperRenderer {
             g2.drawImage(img, drawX, drawY, drawW, drawH, null);
 
             // 3. 叠加半透明暗化/亮化遮罩，兼顾壁纸视觉美感与字符极致清晰度
-            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - opacity));
+            float maskAlpha = Math.clamp(1.0f - opacity, 0.0f, 1.0f);
             if (maskAlpha > 0.01f) {
                 int alpha = Math.min(255, Math.round(maskAlpha * 255));
                 Color maskColor = new Color(baseBg.getRed(), baseBg.getGreen(), baseBg.getBlue(), alpha);

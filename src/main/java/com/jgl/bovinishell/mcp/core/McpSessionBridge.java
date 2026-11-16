@@ -210,7 +210,7 @@ public class McpSessionBridge {
         if (widget == null || widget.getTerminalTextBuffer() == null) {
             return "";
         }
-        int limit = Math.max(1, Math.min(2000, maxLines));
+        int limit = Math.clamp(maxLines, 1, 2000);
         TerminalTextBuffer buffer = widget.getTerminalTextBuffer();
         List<String> lines = new ArrayList<>();
         buffer.lock();

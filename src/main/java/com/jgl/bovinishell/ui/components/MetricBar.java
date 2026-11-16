@@ -23,7 +23,7 @@ public class MetricBar extends JComponent {
     }
 
     public MetricBar(int value, String percentText, String detailText) {
-        this.value = Math.min(100, Math.max(0, value));
+        this.value = Math.clamp(value, 0, 100);
         this.percentText = percentText != null ? percentText : "0%";
         this.detailText = detailText != null ? detailText : "";
         setOpaque(false);
@@ -33,7 +33,7 @@ public class MetricBar extends JComponent {
     }
 
     public void updateMetrics(int value, String percentText, String detailText) {
-        this.value = Math.min(100, Math.max(0, value));
+        this.value = Math.clamp(value, 0, 100);
         this.percentText = percentText != null ? percentText : "0%";
         this.detailText = detailText != null ? detailText : "";
         repaint();

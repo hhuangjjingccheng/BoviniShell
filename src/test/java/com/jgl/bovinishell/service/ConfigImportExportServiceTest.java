@@ -193,4 +193,28 @@ public class ConfigImportExportServiceTest {
         assertFalse(res.isSuccess(), "Invalid JSON should be rejected");
         assertTrue(res.getErrorMessage().contains("array"));
     }
+
+    @Test
+    void testZipSlipPathTraversalProtection() throws Exception {
+        File maliciousZip = tempDir.resolve("malicious.zip").toFile();
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(maliciousZip))) {
+            // 构造包含路径穿越的恶意条目
+            java.util.zip.ZipEntry badEntry = new java.util.zip.ZipEntry("../../etc/sessions.json");
+            zos.putNextEntry(badEntry);
+            zos.write("[{\"id\":\"evil\",\"name\":\"Evil\",\"host\":\"1.1.1.1\",\"port\":22}]".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+
+        // 验证探测：路径穿越条目被安全跳过，不被误识别或提取
+        Map<ConfigImportExportService.ConfigFileType, Integer> inspectMap = importExportService.inspectZip(maliciousZip);
+        assertTrue(inspectMap.isEmpty(), "Malicious traversal entry should be ignored during inspect");
+
+        // 验证导入：恶意条目被拦截，返回无可识别合法配置文件的失败信息
+        ConfigImportExportService.ImportResult result = importExportService.importFromZip(
+                maliciousZip,
+                ConfigImportExportService.ImportStrategy.OVERWRITE
+        );
+        assertFalse(result.isSuccess(), "Malicious zip import should fail safely");
+        assertTrue(result.getErrorMessage().contains("No recognizable"), "Should indicate no valid configs found");
+    }
 }

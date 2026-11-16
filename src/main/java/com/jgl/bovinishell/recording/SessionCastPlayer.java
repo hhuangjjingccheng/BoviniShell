@@ -149,7 +149,7 @@ public class SessionCastPlayer implements AutoCloseable {
         if (wasPlaying) {
             pause();
         }
-        double target = Math.max(0.0, Math.min(totalDurationSeconds, targetSeconds));
+        double target = Math.clamp(targetSeconds, 0.0, totalDurationSeconds);
         // 二分/线性定位距离目标时间最近的帧索引
         int idx = 0;
         StringBuilder replayedText = new StringBuilder();
@@ -171,7 +171,7 @@ public class SessionCastPlayer implements AutoCloseable {
     }
 
     public void setPlaybackSpeed(double speed) {
-        this.playbackSpeed = Math.max(0.25, Math.min(8.0, speed));
+        this.playbackSpeed = Math.clamp(speed, 0.25, 8.0);
     }
 
     public double getPlaybackSpeed() {

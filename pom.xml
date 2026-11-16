@@ -11,6 +11,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- ==================== 版本统一管理 ==================== -->
         <jediterm.version>3.73</jediterm.version>
+        <pty4j.version>0.13.13</pty4j.version>
+        <flatlaf.version>3.7.1</flatlaf.version>
         <sshd.version>2.20.1</sshd.version>
         <bouncycastle.version>1.86</bouncycastle.version>
         <snakeyaml.version>2.2</snakeyaml.version>
@@ -19,7 +21,7 @@
         <guice.version>7.0.0</guice.version>
         <guava.version>33.4.0-jre</guava.version>
         <jna.version>5.14.0</jna.version>
-        <pty4j.version>0.13.13</pty4j.version>
+        <pinyin4j.version>2.5.1</pinyin4j.version>
         <junit.version>5.12.1</junit.version>
     </properties>
     <repositories>
@@ -30,111 +32,203 @@
         </repository>
         <repository>
             <id>intellij-dependencies</id>
+            <name>intellij-dependencies</name>
             <url>https://packages.jetbrains.team/maven/p/ij/intellij-dependencies</url>
         </repository>
     </repositories>
+    <!-- ==================== 依赖版本与仲裁统一管理 ==================== -->
+    <dependencyManagement>
+        <dependencies>
+            <!-- JetBrains JediTerm 核心和 UI 渲染引擎 (工业级终端模拟器) -->
+            <dependency>
+                <groupId>org.jetbrains.jediterm</groupId>
+                <artifactId>jediterm-core</artifactId>
+                <version>${jediterm.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jetbrains.jediterm</groupId>
+                <artifactId>jediterm-ui</artifactId>
+                <version>${jediterm.version}</version>
+            </dependency>
+            <!-- JetBrains Pty4J: 跨平台原生伪终端驱动 (macOS/Linux /dev/ptmx, Windows ConPTY) -->
+            <dependency>
+                <groupId>org.jetbrains.pty4j</groupId>
+                <artifactId>pty4j</artifactId>
+                <version>${pty4j.version}</version>
+            </dependency>
+            <!-- FlatLaf - 现代跨平台 Swing Look & Feel -->
+            <dependency>
+                <groupId>com.formdev</groupId>
+                <artifactId>flatlaf</artifactId>
+                <version>${flatlaf.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.formdev</groupId>
+                <artifactId>flatlaf-extras</artifactId>
+                <version>${flatlaf.version}</version>
+            </dependency>
+            <!-- Apache MINA SSHD 核心库 -->
+            <dependency>
+                <groupId>org.apache.sshd</groupId>
+                <artifactId>sshd-common</artifactId>
+                <version>${sshd.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.sshd</groupId>
+                <artifactId>sshd-core</artifactId>
+                <version>${sshd.version}</version>
+            </dependency>
+            <!-- Apache MINA SSHD SFTP 模块 -->
+            <dependency>
+                <groupId>org.apache.sshd</groupId>
+                <artifactId>sshd-sftp</artifactId>
+                <version>${sshd.version}</version>
+            </dependency>
+            <!-- Bouncy Castle 密码学提供者：为 Apache SSHD 提供工业级 Ed25519 (EdDSA) 支持，消除 CVE-2020-36843 -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <!-- Gson 数据绑定库 -->
+            <dependency>
+                <groupId>com.google.code.gson</groupId>
+                <artifactId>gson</artifactId>
+                <version>${gson.version}</version>
+            </dependency>
+            <!-- Logback 经典日志框架 -->
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-classic</artifactId>
+                <version>${logback.version}</version>
+            </dependency>
+            <!-- Google Guice 轻量级依赖注入 (IoC 容器)，排除内置旧版 Guava (31.0.1-jre) -->
+            <dependency>
+                <groupId>com.google.inject</groupId>
+                <artifactId>guice</artifactId>
+                <version>${guice.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.google.guava</groupId>
+                        <artifactId>guava</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <!-- 统一定义并锁定安全版本的 Guava，消除 CVE-2023-2976 与 CVE-2020-8908 传递性依赖漏洞 -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <!-- JNA (Java Native Access) macOS 底层 AppKit 桥接 -->
+            <dependency>
+                <groupId>net.java.dev.jna</groupId>
+                <artifactId>jna</artifactId>
+                <version>${jna.version}</version>
+            </dependency>
+            <!-- Pinyin4j 汉字拼音转换工具库 -->
+            <dependency>
+                <groupId>com.belerweb</groupId>
+                <artifactId>pinyin4j</artifactId>
+                <version>${pinyin4j.version}</version>
+            </dependency>
+            <!-- JUnit 5 测试组件 -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>${junit.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>${junit.version}</version>
+                <scope>test</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+    <!-- ==================== 实际构件引入声明 (无需声明版本号) ==================== -->
     <dependencies>
         <!-- JetBrains JediTerm 核心和 UI 渲染引擎 (工业级终端模拟器) -->
         <dependency>
             <groupId>org.jetbrains.jediterm</groupId>
             <artifactId>jediterm-core</artifactId>
-            <version>${jediterm.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jetbrains.jediterm</groupId>
             <artifactId>jediterm-ui</artifactId>
-            <version>${jediterm.version}</version>
         </dependency>
         <!-- JetBrains Pty4J: 跨平台原生伪终端驱动 (macOS/Linux /dev/ptmx, Windows ConPTY) -->
         <dependency>
             <groupId>org.jetbrains.pty4j</groupId>
             <artifactId>pty4j</artifactId>
-            <version>${pty4j.version}</version>
         </dependency>
         <!-- FlatLaf - 现代跨平台 Swing Look & Feel -->
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
-            <version>3.7.1</version>
         </dependency>
-        <!--    完美解析 .svg 代码，保证在任意高分屏（Retina屏幕）或者你随意缩放窗口时，图标永远清晰锐利    -->
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf-extras</artifactId>
-            <version>3.7.1</version>
         </dependency>
-        <!-- Apache MINA SSHD 核心库，提供底层的纯 Java SSH 协议实现，用于建立远程终端连接和命令交互 -->
+        <!-- Apache MINA SSHD 核心库与 SFTP 模块 -->
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-common</artifactId>
-            <version>${sshd.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-core</artifactId>
-            <version>${sshd.version}</version>
         </dependency>
-        <!-- Apache MINA SSHD 的 SFTP 模块，用于基于 SSH 协议实现安全的文件上传、下载和远程目录管理 -->
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-sftp</artifactId>
-            <version>${sshd.version}</version>
         </dependency>
-        <!-- Bouncy Castle 密码学提供者：为 Apache SSHD 提供工业级 Ed25519 (EdDSA) 密钥生成、解析与签名支持，
-             彻底消除过时 EdDSA 库的 CVE-2020-36843 安全漏洞，具备高兼容性与官方长期维护保障 -->
+        <!-- Bouncy Castle 密码学提供者 -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>${bouncycastle.version}</version>
         </dependency>
-        <!-- Gson 数据绑定库，用于轻量级地将 Java 对象序列化/反序列化存取为本地的 JSON 文件 -->
+        <!-- Gson 数据绑定库 -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
-            <version>${gson.version}</version>
         </dependency>
-        <!-- Logback 经典日志框架，作为 SLF4J 的底层实现 -->
+        <!-- Logback 经典日志框架 -->
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-            <version>${logback.version}</version>
         </dependency>
         <!-- Google Guice 轻量级依赖注入 (IoC 容器) -->
         <dependency>
             <groupId>com.google.inject</groupId>
             <artifactId>guice</artifactId>
-            <version>${guice.version}</version>
         </dependency>
-        <!-- 显式引入最新版 Guava，覆盖 Guice 传递依赖中的旧版，消除 CVE-2023-2976 与 CVE-2020-8908 安全警告 -->
+        <!-- 安全版本 Guava 依赖 -->
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>${guava.version}</version>
         </dependency>
-        <!-- JNA (Java Native Access)，用于在 macOS 下与底层 AppKit/Objective-C Runtime 交互以高保真控制原生窗口与红绿灯 -->
+        <!-- JNA macOS 原生桥接 -->
         <dependency>
             <groupId>net.java.dev.jna</groupId>
             <artifactId>jna</artifactId>
-            <version>${jna.version}</version>
         </dependency>
-        <!-- Pinyin4j 汉字拼音转换工具库，用于提取中文拼音首字母生成头像徽标 -->
+        <!-- Pinyin4j 拼音工具 -->
         <dependency>
             <groupId>com.belerweb</groupId>
             <artifactId>pinyin4j</artifactId>
-            <version>2.5.1</version>
         </dependency>
-        <!-- JUnit 5 API，用于编写 Java 单元测试用例 -->
+        <!-- JUnit 5 单元测试 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
-            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
-        <!-- JUnit 5 测试引擎，用于在构建或 IDE 环境中执行编写好的测试用例 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-engine</artifactId>
-            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

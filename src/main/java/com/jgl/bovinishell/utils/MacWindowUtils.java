@@ -986,7 +986,7 @@ public final class MacWindowUtils {
         if (!IS_MAC || !nativeInitialized) {
             return;
         }
-        final double clampedAlpha = Math.max(0.0, Math.min(1.0, alpha));
+        final double clampedAlpha = Math.clamp(alpha, 0.0, 1.0);
         dispatchOnMainQueue(context -> {
             try {
                 if (cachedVisualEffectView != null) {

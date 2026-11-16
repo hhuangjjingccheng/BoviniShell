@@ -42,7 +42,7 @@ public abstract class ProgressTask {
     public void setCompletedSize(long completedSize) {
         this.completedSize = completedSize;
         if (totalSize > 0) {
-            this.progress = Math.max(0.0, Math.min(1.0, (double) completedSize / totalSize));
+            this.progress = Math.clamp((double) completedSize / totalSize, 0.0, 1.0);
         }
         if (onProgressListener != null) {
             onProgressListener.accept(this);
@@ -54,7 +54,7 @@ public abstract class ProgressTask {
     }
 
     public void setProgress(double progress) {
-        this.progress = Math.max(0.0, Math.min(1.0, progress));
+        this.progress = Math.clamp(progress, 0.0, 1.0);
         if (onProgressListener != null) {
             onProgressListener.accept(this);
         }

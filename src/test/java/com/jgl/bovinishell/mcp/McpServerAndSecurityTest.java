@@ -112,9 +112,6 @@ class McpServerAndSecurityTest {
             }
         } catch (Throwable ignored) {
         }
-        if (backupConfig != null) {
-            AppConfigManager.saveConfig(backupConfig);
-        }
         AppContext.shutdown();
     }
 

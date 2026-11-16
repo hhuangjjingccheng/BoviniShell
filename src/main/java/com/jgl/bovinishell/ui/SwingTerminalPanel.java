@@ -276,7 +276,7 @@ public class SwingTerminalPanel extends JPanel {
     public static int getEffectiveTerminalFontSize() {
         Integer override = runtimeFontSizeOverride;
         int size = (override != null) ? override : getConfiguredBaseFontSize();
-        return Math.max(MIN_TERMINAL_FONT_SIZE, Math.min(MAX_TERMINAL_FONT_SIZE, size));
+        return Math.clamp(size, MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE);
     }
 
     /**
@@ -287,7 +287,7 @@ public class SwingTerminalPanel extends JPanel {
      */
     public static int zoomGlobalTerminalFontSize(int delta) {
         int current = getEffectiveTerminalFontSize();
-        int next = Math.max(MIN_TERMINAL_FONT_SIZE, Math.min(MAX_TERMINAL_FONT_SIZE, current + delta));
+        int next = Math.clamp(current + delta, MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE);
         runtimeFontSizeOverride = next;
         return next;
     }
@@ -309,7 +309,7 @@ public class SwingTerminalPanel extends JPanel {
         if (overrideSize == null) {
             runtimeFontSizeOverride = null;
         } else {
-            runtimeFontSizeOverride = Math.max(MIN_TERMINAL_FONT_SIZE, Math.min(MAX_TERMINAL_FONT_SIZE, overrideSize));
+            runtimeFontSizeOverride = Math.clamp(overrideSize, MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE);
         }
     }
 
@@ -767,7 +767,7 @@ public class SwingTerminalPanel extends JPanel {
                         desiredW = rowNeedW;
                     }
                 }
-                int maxPopupW = Math.max(160, Math.min(520, panelW - 16));
+                int maxPopupW = Math.clamp(panelW - 16, 160, 520);
                 int popupW = Math.min(desiredW, maxPopupW);
                 int popupH = padY * 2 + count * rowH + footerH;
 
@@ -1018,7 +1018,7 @@ public class SwingTerminalPanel extends JPanel {
                 FontMetrics fm = cg.getFontMetrics();
 
                 String displayText = "⚡ AI 诊断: " + match.getTitle();
-                int maxTextW = Math.max(160, Math.min(360, getWidth() - 80));
+                int maxTextW = Math.clamp(getWidth() - 80, 160, 360);
                 if (fm.stringWidth(displayText) > maxTextW) {
                     while (displayText.length() > 6 && fm.stringWidth(displayText + "...") > maxTextW) {
                         displayText = displayText.substring(0, displayText.length() - 1);

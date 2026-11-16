@@ -144,7 +144,7 @@ public class McpConfig {
         if (commandTimeoutSeconds <= 0) {
             return AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
         }
-        return Math.min(300, Math.max(3, commandTimeoutSeconds));
+        return Math.clamp(commandTimeoutSeconds, 3, 300);
     }
 
     /**
@@ -154,7 +154,7 @@ public class McpConfig {
      */
     public void setCommandTimeoutSeconds(int commandTimeoutSeconds) {
         this.commandTimeoutSeconds = commandTimeoutSeconds > 0
-                ? Math.min(300, Math.max(3, commandTimeoutSeconds))
+                ? Math.clamp(commandTimeoutSeconds, 3, 300)
                 : AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
     }
 
@@ -167,7 +167,7 @@ public class McpConfig {
         if (maxOutputChars <= 0) {
             return AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
         }
-        return Math.min(131072, Math.max(1024, maxOutputChars));
+        return Math.clamp(maxOutputChars, 1024, 131072);
     }
 
     /**
@@ -177,7 +177,7 @@ public class McpConfig {
      */
     public void setMaxOutputChars(int maxOutputChars) {
         this.maxOutputChars = maxOutputChars > 0
-                ? Math.min(131072, Math.max(1024, maxOutputChars))
+                ? Math.clamp(maxOutputChars, 1024, 131072)
                 : AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
     }
 

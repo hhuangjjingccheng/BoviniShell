@@ -105,7 +105,7 @@ public final class TerminalSelectionColorResolver {
     private static ResolvedSelectionStyle resolveCustom(@Nullable TerminalConfig config) {
         String hex = (config != null) ? config.getSelectionColor() : "#2555A0";
         float opacity = (config != null) ? config.getSelectionOpacity() : 0.65f;
-        opacity = Math.max(0.05f, Math.min(1.0f, opacity));
+        opacity = Math.clamp(opacity, 0.05f, 1.0f);
         int alpha = Math.round(opacity * 255f);
 
         int[] rgb = parseHexRgb(hex, new int[]{37, 85, 160});

@@ -84,7 +84,7 @@ public class MmapScrollbackBuffer implements AutoCloseable {
      * @return 初始化完成的环形回滚缓冲区实例
      */
     public static MmapScrollbackBuffer createDefault(String sessionTag, int capacityMb) {
-        int clampedMb = Math.max(1, Math.min(256, capacityMb));
+        int clampedMb = Math.clamp(capacityMb, 1, 256);
         Path cacheDir = AppConstants.isUnitTestEnvironment()
                 ? Paths.get(System.getProperty("java.io.tmpdir"), "bovinishell-test-scrollback")
                 : Paths.get(AppConstants.SCROLLBACK_CACHE_DIR);

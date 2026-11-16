@@ -5,8 +5,9 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 
 import javax.swing.*;
@@ -37,6 +38,21 @@ public class ThemeUtils {
     }
 
     /**
+     * 获取当前生效的应用全局配置对象。
+     */
+    private static AppConfig getAppConfig() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable t) {
+            log.trace("获取 ConfigRepository 配置仓储失败: {}", t.getMessage());
+        }
+        return new AppConfig();
+    }
+
+    /**
      * 获取主工作台与外层主体背景色 (深色模式下为质感卡片灰 #2B2D30，浅色模式下为 #EBECF0)。
      * 严格保持 100% 原始不透明度，确保卡片内外层级与对比度精准呈现，杜绝黑底反向混色。
      */
@@ -52,14 +68,14 @@ public class ThemeUtils {
         Color base = getOpaqueMainBackgroundColor();
         int transparency = 100;
         try {
-            AppConfig config = AppConfigManager.loadConfig();
+            AppConfig config = getAppConfig();
             if (config != null) {
                 transparency = config.getFrameBackgroundTransparency();
             }
         } catch (Throwable t) {
             log.trace("读取框架半透明度配置异常: {}", t.getMessage());
         }
-        int clampedTransparency = Math.max(0, Math.min(100, transparency));
+        int clampedTransparency = Math.clamp(transparency, 0, 100);
         int alpha = Math.round(255 * (100 - clampedTransparency) / 100.0f);
         return new Color(base.getRed(), base.getGreen(), base.getBlue(), alpha);
     }
@@ -77,7 +93,7 @@ public class ThemeUtils {
     public static Color getOpaqueMainBackgroundColor() {
         Color fallback = getDefaultOpaqueMainBackgroundColor();
         try {
-            AppConfig config = AppConfigManager.loadConfig();
+            AppConfig config = getAppConfig();
             if (config != null) {
                 String customHex = config.getFrameBackgroundColor();
                 if (customHex != null && !customHex.isBlank()) {
@@ -252,20 +268,13 @@ public class ThemeUtils {
     }
 
     /**
-     * 获取方案 A 主操作按钮的 FlatLaf 样式声明（壁纸模式下与普通按钮统一使用浅色微透水晶玻璃样式）。
-     */
-    public static String getGlassPrimaryButtonStyle() {
-        return getGlassSecondaryButtonStyle();
-    }
-
-    /**
      * 计算当前生效的主题 ID。
      */
     public static String getEffectiveTheme() {
         if (currentThemeOverride != null) {
             return currentThemeOverride;
         }
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = getAppConfig();
         return config.getTheme() != null ? config.getTheme() : AppConstants.THEME_LIGHT;
     }
 
@@ -307,7 +316,7 @@ public class ThemeUtils {
             FlatMacLightLaf.setup();
         }
 
-        // 注册 Bovini 语义色彩字典
+        // 注册 BoviniShell 语义色彩设计令牌字典
         registerSemanticTokens(isDark);
 
         // 全局配置 FlatSVGIcon 颜色过滤器：强制所有 SVG 矢量图标渲染为纯白色
@@ -495,10 +504,6 @@ public class ThemeUtils {
         }
     }
 
-    public static void paintFloatingTab(Graphics2D g2, int w, int h, int arc, boolean isDark, boolean isSelected) {
-        paintFloatingTab(g2, w, h, arc, isDark, isSelected, false);
-    }
-
     private static void registerSemanticTokens(boolean isDark) {
         if (isDark) {
             UIManager.put("Bovini.success", new Color(0x30, 0xD1, 0x58));
@@ -563,29 +568,5 @@ public class ThemeUtils {
 
         // 通知所有终端组件更新主题
         SwingTerminalPanel.updateAllThemes();
-    }
-
-    /**
-     * 为指定的 Dialog 应用当前主题。
-     */
-    public static void applyCurrentTheme(JDialog dialog) {
-        if (dialog == null) return;
-        SwingUtilities.updateComponentTreeUI(dialog);
-    }
-
-    /**
-     * 为指定的 Dialog 应用指定的主题。
-     */
-    public static void applySpecificTheme(JDialog dialog, String themeId) {
-        if (dialog == null) return;
-        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(themeId);
-        if (isDark) {
-            FlatMacDarkLaf.setup();
-        } else {
-            FlatMacLightLaf.setup();
-        }
-        registerSemanticTokens(isDark);
-        configureGlobalArcStyles();
-        SwingUtilities.updateComponentTreeUI(dialog);
     }
 }

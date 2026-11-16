@@ -213,7 +213,10 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                     if (entry.isDirectory()) {
                         continue;
                     }
-                    String entryName = new File(entry.getName()).getName();
+                    String entryName = extractSafeEntryName(entry);
+                    if (entryName == null) {
+                        continue;
+                    }
                     ConfigFileType type = ConfigFileType.fromFileName(entryName);
                     if (type != null) {
                         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -363,7 +366,8 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
-                String name = new File(entry.getName()).getName();
+                String name = extractSafeEntryName(entry);
+                if (name == null) continue;
                 ConfigFileType type = ConfigFileType.fromFileName(name);
                 if (type != null) {
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -388,6 +392,29 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    /**
+     * 安全提取 ZIP 条目的纯文件名，防范 Zip Slip 路径穿越 (Path Traversal) 漏洞。
+     * 若条目路径包含路径穿越特征（如 ".." 或空字节），则返回 null 进行防御性拦截并记录告警。
+     * 采用纯字符串操作剥离目录层级，杜绝将未受信路径直接传入 {@link File} 构造器触发安全扫描汇聚点。
+     */
+    private static String extractSafeEntryName(ZipEntry entry) {
+        if (entry == null) {
+            return null;
+        }
+        String entryName = entry.getName();
+        if (entryName == null || entryName.isBlank()) {
+            return null;
+        }
+        // 防御 Zip Slip 路径穿越与空字节截断攻击
+        if (entryName.contains("..") || entryName.contains("\0")) {
+            log.warn("Detected potential Zip Slip path traversal in zip entry, skipping: {}", entryName);
+            return null;
+        }
+        int lastSlash = Math.max(entryName.lastIndexOf('/'), entryName.lastIndexOf('\\'));
+        String simpleName = (lastSlash >= 0) ? entryName.substring(lastSlash + 1) : entryName;
+        return simpleName.isBlank() ? null : simpleName;
     }
 
     // ================== 核心持久化与序列化 ==================

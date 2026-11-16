@@ -1678,7 +1678,7 @@ public class SettingsDialog extends JDialog {
             }
             g2.drawImage(img, drawX, drawY, drawW, drawH, null);
 
-            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (effectiveOpacity / 100.0f)));
+            float maskAlpha = Math.clamp(1.0f - (effectiveOpacity / 100.0f), 0.0f, 1.0f);
             if (maskAlpha > 0.01f) {
                 int alpha = Math.min(255, Math.round(maskAlpha * 255));
                 g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), alpha));
@@ -2178,7 +2178,7 @@ public class SettingsDialog extends JDialog {
             }
             g2.drawImage(img, drawX, drawY, drawW, drawH, null);
 
-            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (effectiveOpacity / 100.0f)));
+            float maskAlpha = Math.clamp(1.0f - (effectiveOpacity / 100.0f), 0.0f, 1.0f);
             if (maskAlpha > 0.01f) {
                 int alpha = Math.min(255, Math.round(maskAlpha * 255));
                 g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), alpha));
@@ -2992,7 +2992,7 @@ public class SettingsDialog extends JDialog {
                             g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
 
                             int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
-                            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (val / 100.0f)));
+                            float maskAlpha = Math.clamp(1.0f - (val / 100.0f), 0.0f, 1.0f);
                             if (maskAlpha > 0.01f) {
                                 int alpha = Math.min(255, Math.round(maskAlpha * 255));
                                 g2.setColor(new Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue(), alpha));
@@ -3107,7 +3107,7 @@ public class SettingsDialog extends JDialog {
                             g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
 
                             int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
-                            float maskAlpha = Math.max(0.0f, Math.min(1.0f, 1.0f - (val / 100.0f)));
+                            float maskAlpha = Math.clamp(1.0f - (val / 100.0f), 0.0f, 1.0f);
                             if (maskAlpha > 0.01f) {
                                 int alpha = Math.min(255, Math.round(maskAlpha * 255));
                                 g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), alpha));
