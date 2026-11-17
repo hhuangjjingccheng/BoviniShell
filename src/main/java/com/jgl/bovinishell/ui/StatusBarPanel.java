@@ -151,7 +151,7 @@ public class StatusBarPanel extends JPanel {
         // 视觉完美垂直居中：
         // 距上方卡片底部距离 = 距底栏最底部距离 = (visualAreaHeight - rh) / 2 = 4px
         int ry = cardBottomY + (visualAreaHeight - rh) / 2;
-        ry = Math.max(0, Math.min(ry, h - rh));
+        ry = Math.clamp(ry, 0, Math.max(0, h - rh));
 
         // 2. 布局右侧操作区域 rightBox（包含传输组件与全局进度条）
         // 用户明确诉求：“是最右侧的图标阴影与上方卡片的右侧对齐”
@@ -175,7 +175,7 @@ public class StatusBarPanel extends JPanel {
             int maxW = (rightBox != null) ? Math.max(0, rightBox.getX() - 16) : (w - 12);
             int lw = Math.min(ld.width, maxW);
             int ly = cardBottomY + (visualAreaHeight - ld.height) / 2;
-            ly = Math.max(0, Math.min(ly, h - ld.height));
+            ly = Math.clamp(ly, 0, Math.max(0, h - ld.height));
             statusTextLabel.setBounds(6, ly, lw, ld.height);
         }
     }

@@ -30,6 +30,7 @@ import java.awt.event.WindowEvent;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * macOS 原生窗口高阶控制器 (MacWindowUtils)
@@ -81,6 +82,7 @@ public final class MacWindowUtils {
     private static volatile boolean fsObserverInstalled = false;
     private static Pointer originalLayoutImp = null;
     private static LayoutCallback swizzledLayoutCallback = null;
+    private static final ReentrantLock MAC_LOCK = new ReentrantLock();
 
     private static final java.util.Map<Pointer, Double> windowTargetYMap = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Map<Window, Double> javaWindowTargetYMap = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -694,11 +696,15 @@ public final class MacWindowUtils {
      * 因此必须使用 class_addMethod 将空实现方法安全附加到 NSToolbarFullScreenWindow 本类上，
      * 绝不波及任何普通窗口与父类 NSWindow！
      */
-    private static synchronized void installToolbarSuppression() {
+    private static void installToolbarSuppression() {
         if (toolbarSuppressionInstalled || !nativeInitialized) {
             return;
         }
+        MAC_LOCK.lock();
         try {
+            if (toolbarSuppressionInstalled || !nativeInitialized) {
+                return;
+            }
             Pointer cls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSToolbarFullScreenWindow"});
             if (cls == null) {
                 return;
@@ -714,6 +720,8 @@ public final class MacWindowUtils {
             log.info("已成功启用 macOS NSToolbarFullScreenWindow 深度抑制引擎 (class_addMethod 子类隔离模式)");
         } catch (Throwable t) {
             log.debug("安装 NSToolbarFullScreenWindow 抑制引擎跳过: {}", t.getMessage());
+        } finally {
+            MAC_LOCK.unlock();
         }
     }
 
@@ -737,11 +745,15 @@ public final class MacWindowUtils {
     /**
      * 向 NSNotificationCenter 注册全屏状态变更观察者。
      */
-    private static synchronized void registerFSNotificationObserver(Pointer winPtr) {
+    private static void registerFSNotificationObserver(Pointer winPtr) {
         if (fsObserverInstalled || !nativeInitialized || winPtr == null) {
             return;
         }
+        MAC_LOCK.lock();
         try {
+            if (fsObserverInstalled || !nativeInitialized || winPtr == null) {
+                return;
+            }
             Pointer superCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSObject"});
             Pointer obsCls = (Pointer) objc_allocateClassPair.invoke(Pointer.class, new Object[]{superCls, "BoviniFSObserver", 0L});
             if (obsCls != null) {
@@ -779,6 +791,8 @@ public final class MacWindowUtils {
             }
         } catch (Throwable t) {
             log.debug("注册全屏通知观察者失败: {}", t.getMessage());
+        } finally {
+            MAC_LOCK.unlock();
         }
     }
 
@@ -1167,7 +1181,8 @@ public final class MacWindowUtils {
         if (existingCls != null) {
             return existingCls;
         }
-        synchronized (MacWindowUtils.class) {
+        MAC_LOCK.lock();
+        try {
             existingCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"BoviniFSButtonsView"});
             if (existingCls != null) {
                 return existingCls;
@@ -1194,6 +1209,8 @@ public final class MacWindowUtils {
                 log.warn("动态注册 BoviniFSButtonsView 失败，降级采用标准 NSView: {}", t.getMessage());
             }
             return (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSView"});
+        } finally {
+            MAC_LOCK.unlock();
         }
     }
 
@@ -1289,11 +1306,15 @@ public final class MacWindowUtils {
         removeFullScreenButtons(cachedMainWindowPtr);
     }
 
-    private static synchronized void removeFullScreenButtons(Pointer win) {
+    private static void removeFullScreenButtons(Pointer win) {
         if (fullScreenButtonsView == null) {
             return;
         }
+        MAC_LOCK.lock();
         try {
+            if (fullScreenButtonsView == null) {
+                return;
+            }
             // 1. 立即设置 setHidden:YES，切断当前渲染管线
             Pointer sel_setHidden = getSelector("setHidden:");
             objc_msgSend.invoke(void.class, new Object[]{fullScreenButtonsView, sel_setHidden, (byte) 1});
@@ -1331,17 +1352,22 @@ public final class MacWindowUtils {
         } finally {
             fullScreenButtonsView = null;
             fsButtonsHovered = false;
+            MAC_LOCK.unlock();
         }
     }
 
     /**
      * 挂载 NSTitlebarView 的 layout 方法拦截器 (Method Swizzling)。
      */
-    private static synchronized void installTitlebarLayoutSwizzle() {
+    private static void installTitlebarLayoutSwizzle() {
         if (swizzleInstalled) {
             return;
         }
+        MAC_LOCK.lock();
         try {
+            if (swizzleInstalled) {
+                return;
+            }
             Pointer titlebarCls = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSTitlebarView"});
             if (titlebarCls == null) {
                 return;
@@ -1374,6 +1400,8 @@ public final class MacWindowUtils {
 
         } catch (Throwable t) {
             log.debug("安装 NSTitlebarView layout 拦截器失败: {}", t.getMessage());
+        } finally {
+            MAC_LOCK.unlock();
         }
     }
 

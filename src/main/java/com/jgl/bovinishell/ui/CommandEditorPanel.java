@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -15,6 +14,7 @@ import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.repository.CommandRepository;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -169,7 +169,8 @@ public class CommandEditorPanel extends RoundedCardPanel {
         setPreferredSize(new Dimension(0, DEFAULT_PANEL_HEIGHT));
         setMinimumSize(new Dimension(0, 120));
 
-        AppConfig appConfig = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig appConfig = configRepo != null ? configRepo.loadConfig() : null;
         if (appConfig != null) {
             this.clearAfterSend = appConfig.isClearAfterSend();
             this.appendCR = appConfig.isAppendCR();

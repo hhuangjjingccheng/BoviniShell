@@ -1,5 +1,9 @@
 package com.jgl.bovinishell.playbook;
 
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,10 +72,16 @@ public class Playbook {
     public String getFailurePolicy() {
         if (failurePolicy == null || failurePolicy.isBlank()) {
             try {
-                return com.jgl.bovinishell.config.AppConfigManager.loadConfig().getPlaybookFailurePolicy();
+                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+                if (repo != null) {
+                    AppConfig cfg = repo.loadConfig();
+                    if (cfg != null && cfg.getPlaybookFailurePolicy() != null) {
+                        return cfg.getPlaybookFailurePolicy();
+                    }
+                }
             } catch (Throwable ignored) {
-                return POLICY_ABORT;
             }
+            return POLICY_ABORT;
         }
         return failurePolicy.trim().toUpperCase();
     }

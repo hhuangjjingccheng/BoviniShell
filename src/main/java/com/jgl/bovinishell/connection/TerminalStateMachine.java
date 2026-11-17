@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 终端连接生命周期状态机 (Terminal State Machine)。
@@ -21,7 +22,7 @@ public class TerminalStateMachine {
     private final String connectionId;
     private final SessionConfig config;
     private final List<ConnectionStateListener> listeners = new CopyOnWriteArrayList<>();
-    private final Object stateLock = new Object();
+    private final ReentrantLock stateLock = new ReentrantLock();
 
     private volatile ConnectionStatus currentStatus = ConnectionStatus.DISCONNECTED;
 
@@ -49,7 +50,8 @@ public class TerminalStateMachine {
         Objects.requireNonNull(targetStatus, "targetStatus cannot be null");
         ConnectionStatus oldStatus;
 
-        synchronized (stateLock) {
+        stateLock.lock();
+        try {
             if (this.currentStatus == targetStatus) {
                 return false;
             }
@@ -60,6 +62,8 @@ public class TerminalStateMachine {
             }
             oldStatus = this.currentStatus;
             this.currentStatus = targetStatus;
+        } finally {
+            stateLock.unlock();
         }
 
         log.debug("[{}] State transitioned: {} -> {} ({})", connectionId, oldStatus, targetStatus, message);

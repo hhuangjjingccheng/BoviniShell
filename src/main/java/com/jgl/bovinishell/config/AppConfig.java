@@ -104,6 +104,16 @@ public class AppConfig {
      */
     private int sshKeepAliveInterval = 30;
     /**
+     * SSH 主机公钥校验策略：
+     * <ul>
+     *   <li>{@code PROMPT} - 变更时弹窗确认并自动更新（默认推荐）</li>
+     *   <li>{@code AUTO_ACCEPT} - 自动接受并更新（适合常重置的内网/测试机）</li>
+     *   <li>{@code STRICT} - 严格模式，公钥变更时直接阻断连接</li>
+     *   <li>{@code OFF} - 完全禁用主机公钥校验 (StrictHostKeyChecking=no)</li>
+     * </ul>
+     */
+    private String sshHostKeyPolicy = "PROMPT";
+    /**
      * 启动时是否自动恢复活跃会话。
      */
     private boolean restoreActiveSessions = true;
@@ -416,6 +426,14 @@ public class AppConfig {
 
     public void setSshKeepAliveInterval(int sshKeepAliveInterval) {
         this.sshKeepAliveInterval = sshKeepAliveInterval > 0 ? sshKeepAliveInterval : 30;
+    }
+
+    public String getSshHostKeyPolicy() {
+        return (sshHostKeyPolicy != null && !sshHostKeyPolicy.isBlank()) ? sshHostKeyPolicy : "PROMPT";
+    }
+
+    public void setSshHostKeyPolicy(String sshHostKeyPolicy) {
+        this.sshHostKeyPolicy = (sshHostKeyPolicy != null && !sshHostKeyPolicy.isBlank()) ? sshHostKeyPolicy : "PROMPT";
     }
 
     public boolean isRestoreActiveSessions() {

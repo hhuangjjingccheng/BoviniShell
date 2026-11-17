@@ -30,6 +30,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 基于本地 JSON 文件的系统通知仓储实现。
@@ -52,7 +53,7 @@ public class JsonNotificationRepository implements NotificationRepository {
     private final String baseDir;
     private final Gson gson;
     private final List<NotificationItem> cache = new CopyOnWriteArrayList<>();
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
     private volatile boolean loaded = false;
     private volatile boolean wasExplicitlyCleared = false;
     private volatile File devFileOverride = null;
@@ -98,11 +99,15 @@ public class JsonNotificationRepository implements NotificationRepository {
         this.devFileOverride = devFile;
     }
 
-    private synchronized void ensureLoaded() {
+    private void ensureLoaded() {
         if (loaded) {
             return;
         }
+        ioLock.lock();
         try {
+            if (loaded) {
+                return;
+            }
             List<NotificationItem> list = null;
             File devFile = findDevWorkspaceJsonFile();
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
@@ -129,59 +134,85 @@ public class JsonNotificationRepository implements NotificationRepository {
         } catch (Exception e) {
             log.error("Failed to load notifications from {}", NOTIFICATIONS_FILE, e);
             loaded = true;
+        } finally {
+            ioLock.unlock();
         }
     }
 
     @Override
     public List<NotificationItem> findAll() {
         ensureLoaded();
-        return new ArrayList<>(cache);
-    }
-
-    @Override
-    public synchronized void saveAll(List<NotificationItem> items) {
-        ensureLoaded();
-        cache.clear();
-        if (items != null) {
-            cache.addAll(items);
+        ioLock.lock();
+        try {
+            return new ArrayList<>(cache);
+        } finally {
+            ioLock.unlock();
         }
-        wasExplicitlyCleared = cache.isEmpty();
-        persistAsync(new ArrayList<>(cache));
     }
 
     @Override
-    public synchronized void add(NotificationItem item) {
+    public void saveAll(List<NotificationItem> items) {
+        ensureLoaded();
+        List<NotificationItem> snapshot;
+        ioLock.lock();
+        try {
+            cache.clear();
+            if (items != null) {
+                cache.addAll(items);
+            }
+            wasExplicitlyCleared = cache.isEmpty();
+            snapshot = new ArrayList<>(cache);
+        } finally {
+            ioLock.unlock();
+        }
+        persistAsync(snapshot);
+    }
+
+    @Override
+    public void add(NotificationItem item) {
         if (item == null) {
             return;
         }
         ensureLoaded();
 
-        // 幂等去重：避免同一毫秒内从不同入口重复写入完全相同的通知
-        if (!cache.isEmpty() && isSameNotification(cache.get(0), item)) {
-            return;
-        }
-
-        cache.add(0, item);
-        wasExplicitlyCleared = false;
-
-        // 淘汰超额条目，防止无限制累积膨胀
-        while (cache.size() > MAX_NOTIFICATIONS) {
-            try {
-                cache.remove(cache.size() - 1);
-            } catch (IndexOutOfBoundsException e) {
-                log.trace("移除超额通知项索引越界: {}", e.getMessage());
-                break;
+        List<NotificationItem> snapshot;
+        ioLock.lock();
+        try {
+            // 幂等去重：避免同一毫秒内从不同入口重复写入完全相同的通知
+            if (!cache.isEmpty() && isSameNotification(cache.get(0), item)) {
+                return;
             }
+
+            cache.add(0, item);
+            wasExplicitlyCleared = false;
+
+            // 淘汰超额条目，防止无限制累积膨胀
+            while (cache.size() > MAX_NOTIFICATIONS) {
+                try {
+                    cache.remove(cache.size() - 1);
+                } catch (IndexOutOfBoundsException e) {
+                    log.trace("移除超额通知项索引越界: {}", e.getMessage());
+                    break;
+                }
+            }
+            snapshot = new ArrayList<>(cache);
+        } finally {
+            ioLock.unlock();
         }
 
-        persistAsync(new ArrayList<>(cache));
+        persistAsync(snapshot);
     }
 
     @Override
-    public synchronized void clearAll() {
+    public void clearAll() {
         ensureLoaded();
-        cache.clear();
-        wasExplicitlyCleared = true;
+        ioLock.lock();
+        try {
+            cache.clear();
+            wasExplicitlyCleared = true;
+        } finally {
+            ioLock.unlock();
+        }
         // 同步落盘清空，确保退出或查询时数据立即生效
         persistSync(Collections.emptyList());
     }
@@ -212,16 +243,17 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     private void persistSync(List<NotificationItem> list) {
-        synchronized (ioLock) {
-            try {
-                // 1. 标准生产持久化：保存至应用数据目录 (AppConstants.APP_DATA_DIR / notifications.json)
-                storageService.saveData(NOTIFICATIONS_FILE, list);
+        ioLock.lock();
+        try {
+            // 1. 标准生产持久化：保存至应用数据目录 (AppConstants.APP_DATA_DIR / notifications.json)
+            storageService.saveData(NOTIFICATIONS_FILE, list);
 
-                // 2. 开发态智能同步：若处于源码开发工程，同步写入 src/main/resources/json/notifications.json
-                syncToDevWorkspace(list);
-            } catch (Exception e) {
-                log.error("Failed to persist notifications: {}", e.getMessage(), e);
-            }
+            // 2. 开发态智能同步：若处于源码开发工程，同步写入 src/main/resources/json/notifications.json
+            syncToDevWorkspace(list);
+        } catch (Exception e) {
+            log.error("Failed to persist notifications: {}", e.getMessage(), e);
+        } finally {
+            ioLock.unlock();
         }
     }
 

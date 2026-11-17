@@ -91,7 +91,7 @@ public class GitDiffDialog extends JDialog {
         this.items = (items != null && !items.isEmpty())
                 ? new ArrayList<>(items)
                 : List.of(new DiffFileItem("empty", "Base", "", "Working Tree", ""));
-        this.currentFileIndex = Math.max(0, Math.min(initialIndex, this.items.size() - 1));
+        this.currentFileIndex = Math.clamp(initialIndex, 0, Math.max(0, this.items.size() - 1));
 
         initComponents();
         initEvents();

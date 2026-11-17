@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.util;
 
+import java.util.concurrent.locks.ReentrantLock;
+
 /**
  * 终端当前命令行输入追踪器。
  * <p>
@@ -19,6 +21,7 @@ public final class TerminalInputLineTracker {
     private static final int MAX_TRACKED_LENGTH = 256;
 
     private final StringBuilder buffer = new StringBuilder();
+    private final ReentrantLock lock = new ReentrantLock();
     private boolean tracking = true;
 
     /**
@@ -26,79 +29,107 @@ public final class TerminalInputLineTracker {
      *
      * @param text 用户输入的原始字符序列
      */
-    public synchronized void feed(String text) {
+    public void feed(String text) {
         if (text == null || text.isEmpty()) {
             return;
         }
-        int len = text.length();
-        for (int i = 0; i < len; i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '\r', '\n', '\u0003', '\u0015' -> {
-                    // 回车执行 / Ctrl+C 中断 / Ctrl+U 清行：开始新一行的追踪
-                    buffer.setLength(0);
-                    tracking = true;
-                }
-                case '\u007f', '\b' -> {
-                    // Backspace / Ctrl+H：删除末尾一个字符
-                    if (tracking && !buffer.isEmpty()) {
-                        buffer.deleteCharAt(buffer.length() - 1);
+        lock.lock();
+        try {
+            int len = text.length();
+            for (int i = 0; i < len; i++) {
+                char c = text.charAt(i);
+                switch (c) {
+                    case '\r', '\n', '\u0003', '\u0015' -> {
+                        // 回车执行 / Ctrl+C 中断 / Ctrl+U 清行：开始新一行的追踪
+                        buffer.setLength(0);
+                        tracking = true;
                     }
-                }
-                case '\u0017' -> {
-                    // Ctrl+W：删除光标前一个单词
-                    if (tracking) {
-                        deleteLastWord();
+                    case '\u007f', '\b' -> {
+                        // Backspace / Ctrl+H：删除末尾一个字符
+                        if (tracking && !buffer.isEmpty()) {
+                            buffer.deleteCharAt(buffer.length() - 1);
+                        }
                     }
-                }
-                case '\u001b' -> {
-                    // ESC 起始的控制序列（方向键、Home/End、Alt 组合键等）无法在本地精确还原，直接失效
-                    invalidate();
-                    return;
-                }
-                default -> {
-                    if (c < 0x20) {
-                        // Tab 补全、Ctrl+R 反向搜索、Ctrl+A/E 光标移动等其余控制字符：失效
-                        invalidate();
-                    } else if (tracking) {
-                        buffer.append(c);
-                        if (buffer.length() > MAX_TRACKED_LENGTH) {
-                            invalidate();
+                    case '\u0017' -> {
+                        // Ctrl+W：删除光标前一个单词
+                        if (tracking) {
+                            deleteLastWord();
+                        }
+                    }
+                    case '\u001b' -> {
+                        // ESC 起始的控制序列（方向键、Home/End、Alt 组合键等）无法在本地精确还原，直接失效
+                        buffer.setLength(0);
+                        tracking = false;
+                        return;
+                    }
+                    default -> {
+                        if (c < 0x20) {
+                            // Tab 补全、Ctrl+R 反向搜索、Ctrl+A/E 光标移动等其余控制字符：失效
+                            buffer.setLength(0);
+                            tracking = false;
+                        } else if (tracking) {
+                            buffer.append(c);
+                            if (buffer.length() > MAX_TRACKED_LENGTH) {
+                                buffer.setLength(0);
+                                tracking = false;
+                            }
                         }
                     }
                 }
             }
+        } finally {
+            lock.unlock();
         }
     }
 
     /**
      * 标记当前行追踪失效（直到下一次回车重新开始）。
      */
-    public synchronized void invalidate() {
-        buffer.setLength(0);
-        tracking = false;
+    public void invalidate() {
+        lock.lock();
+        try {
+            buffer.setLength(0);
+            tracking = false;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
      * 强制重置为新的空行追踪状态（如会话重连后）。
      */
-    public synchronized void reset() {
-        buffer.setLength(0);
-        tracking = true;
+    public void reset() {
+        lock.lock();
+        try {
+            buffer.setLength(0);
+            tracking = true;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
      * 当前是否处于可信的追踪状态。
      */
-    public synchronized boolean isTracking() {
-        return tracking;
+    public boolean isTracking() {
+        lock.lock();
+        try {
+            return tracking;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
      * 获取当前行用户已键入的文本（追踪失效时返回空串）。
      */
-    public synchronized String getCurrentInput() {
-        return tracking ? buffer.toString() : "";
+    public String getCurrentInput() {
+        lock.lock();
+        try {
+            return tracking ? buffer.toString() : "";
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void deleteLastWord() {

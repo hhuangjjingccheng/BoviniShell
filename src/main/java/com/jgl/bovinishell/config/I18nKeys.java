@@ -64,6 +64,7 @@ public interface I18nKeys {
     String ERROR_SERVER_SSH_AUTH = "error.server.ssh_auth";
     String ERROR_SERVER_SSH_CONNECT = "error.server.ssh_connect";
     String ERROR_SERVER_SSH_DISCONNECTED = "error.server.ssh_disconnected";
+    String ERROR_SERVER_SSH_HOST_KEY_MISMATCH = "error.server.ssh_host_key_mismatch";
     String ERROR_SERVER_TIMEOUT = "error.server.timeout";
     String ERROR_UNKNOWN = "error.unknown";
     String EXCEPTION_CATEGORY_OTHER = "category.other";
@@ -216,6 +217,8 @@ public interface I18nKeys {
     String SETTINGS_LABEL_CURSOR_SHAPE = "settings.label.cursor_shape";
     String SETTINGS_LABEL_DATA_PATH = "settings.label.data_path";
     String SETTINGS_LABEL_DEFAULT_PORT = "settings.label.default_port";
+    String SETTINGS_LABEL_HOST_KEY_POLICY = "settings.label.host_key_policy";
+    String SETTINGS_DESC_HOST_KEY_POLICY = "settings.desc.host_key_policy";
     String SETTINGS_LABEL_FONT_SIZE = "settings.label.font_size";
     String SETTINGS_LABEL_KEEPALIVE_INTERVAL = "settings.label.keepalive_interval";
     String SETTINGS_LABEL_LANGUAGE = "settings.label.language";
@@ -380,6 +383,13 @@ public interface I18nKeys {
     String SSH_ERR_KEY = "ssh.err.key";
     String SSH_ERR_NETWORK = "ssh.err.network";
     String SSH_ERR_UNKNOWN = "ssh.err.unknown";
+    String SSH_HOSTKEY_CHANGED_TITLE = "ssh.hostkey.changed.title";
+    String SSH_HOSTKEY_CHANGED_HEADER = "ssh.hostkey.changed.header";
+    String SSH_HOSTKEY_CHANGED_WARNING = "ssh.hostkey.changed.warning";
+    String SSH_HOSTKEY_CHANGED_OLD_KEY = "ssh.hostkey.changed.old_key";
+    String SSH_HOSTKEY_CHANGED_NEW_KEY = "ssh.hostkey.changed.new_key";
+    String SSH_HOSTKEY_CHANGED_BTN_UPDATE = "ssh.hostkey.changed.btn_update";
+    String SSH_HOSTKEY_CHANGED_BTN_CANCEL = "ssh.hostkey.changed.btn_cancel";
     String SYSINFO_COPY = "sysinfo.copy";
     String SYSINFO_DISK = "sysinfo.disk";
     String SYSINFO_LOAD = "sysinfo.load";

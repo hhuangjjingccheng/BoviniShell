@@ -531,8 +531,8 @@ public class MmapScrollbackBuffer implements AutoCloseable {
             }
             closed = true;
             pendingLine.setLength(0);
-            unmapBufferSafely(dataRing);
-            unmapBufferSafely(lineIndexRing);
+            DirectBufferCleaner.clean(dataRing);
+            DirectBufferCleaner.clean(lineIndexRing);
             try {
                 fileChannel.close();
             } catch (IOException e) {
@@ -546,22 +546,6 @@ public class MmapScrollbackBuffer implements AutoCloseable {
             }
         } finally {
             rwLock.writeLock().unlock();
-        }
-    }
-
-    private static void unmapBufferSafely(ByteBuffer buffer) {
-        if (buffer == null || !buffer.isDirect()) {
-            return;
-        }
-        try {
-            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-            Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
-            theUnsafe.setAccessible(true);
-            Object unsafe = theUnsafe.get(null);
-            Method invokeCleaner = unsafeClass.getMethod("invokeCleaner", ByteBuffer.class);
-            invokeCleaner.invoke(unsafe, buffer);
-        } catch (Exception e) {
-            log.trace("当前 JVM 环境未开放 Unsafe.invokeCleaner，交由 GC 回收直接缓冲区: {}", e.getMessage());
         }
     }
 }

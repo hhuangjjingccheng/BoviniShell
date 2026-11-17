@@ -1,7 +1,8 @@
 package com.jgl.bovinishell.utils;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 字体管理器 (FontUtils)
@@ -34,6 +36,7 @@ public final class FontUtils {
     private static Font uiFont;
     private static Font terminalFont;
     private static volatile boolean initialized = false;
+    private static final ReentrantLock FONT_LOCK = new ReentrantLock();
 
     // 缓存已探测字体的可用性状态（按需懒加载，避免应用启动时全量扫描系统字体造成几十兆内存和延迟开销）
     private static final Map<String, Boolean> FONT_AVAILABILITY_CACHE = new ConcurrentHashMap<>();
@@ -72,9 +75,14 @@ public final class FontUtils {
     /**
      * 刷新/清理字体可用性缓存
      */
-    public static synchronized void refreshAvailableFonts() {
-        FONT_AVAILABILITY_CACHE.clear();
-        cachedAllFontFamilies = null;
+    public static void refreshAvailableFonts() {
+        FONT_LOCK.lock();
+        try {
+            FONT_AVAILABILITY_CACHE.clear();
+            cachedAllFontFamilies = null;
+        } finally {
+            FONT_LOCK.unlock();
+        }
     }
 
     /**
@@ -107,20 +115,25 @@ public final class FontUtils {
     /**
      * 获取本机所有已安装字体名称列表 (按字母升序排列，按需懒加载)
      */
-    public static synchronized List<String> getAllSystemFontFamilies() {
+    public static List<String> getAllSystemFontFamilies() {
         if (cachedAllFontFamilies == null) {
+            FONT_LOCK.lock();
             try {
-                GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-                String[] fonts = ge.getAvailableFontFamilyNames();
-                List<String> list = new ArrayList<>();
-                if (fonts != null) {
-                    Collections.addAll(list, fonts);
+                if (cachedAllFontFamilies == null) {
+                    GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+                    String[] fonts = ge.getAvailableFontFamilyNames();
+                    List<String> list = new ArrayList<>();
+                    if (fonts != null) {
+                        Collections.addAll(list, fonts);
+                    }
+                    Collections.sort(list);
+                    cachedAllFontFamilies = Collections.unmodifiableList(list);
                 }
-                Collections.sort(list);
-                cachedAllFontFamilies = Collections.unmodifiableList(list);
             } catch (Exception e) {
                 log.warn("Failed to query system available fonts", e);
                 return Collections.emptyList();
+            } finally {
+                FONT_LOCK.unlock();
             }
         }
         return new ArrayList<>(cachedAllFontFamilies);
@@ -166,44 +179,68 @@ public final class FontUtils {
     /**
      * 在主线程解析并初始化全局字体，同时设置 FlatLaf 全局默认 UI 字体。
      */
-    public static synchronized void initGlobalFonts() {
+    public static void initGlobalFonts() {
         if (initialized) {
             return;
         }
-        initialized = true;
+        FONT_LOCK.lock();
+        try {
+            if (initialized) {
+                return;
+            }
+            initialized = true;
 
-        long startTime = System.currentTimeMillis();
-        AppConfig config = AppConfigManager.loadConfig();
+            long startTime = System.currentTimeMillis();
+            AppConfig config = null;
+            try {
+                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+                if (repo != null) {
+                    config = repo.loadConfig();
+                }
+            } catch (Throwable t) {
+                log.trace("读取 ConfigRepository 异常: {}", t.getMessage());
+            }
+            if (config == null) {
+                config = new AppConfig();
+            }
 
-        String configuredUiFont = config.getUiFontFamily();
-        int configuredUiSize = config.getUiFontSize();
-        String configuredTermFont = config.getTerminalFontFamily();
-        int configuredTermSize = config.getTerminalFontSize();
+            String configuredUiFont = config.getUiFontFamily();
+            int configuredUiSize = config.getUiFontSize();
+            String configuredTermFont = config.getTerminalFontFamily();
+            int configuredTermSize = config.getTerminalFontSize();
 
-        // 1. 解析最佳 UI 字体
-        String effectiveUiFamily = resolveEffectiveFont(configuredUiFont, getUiCandidatesForCurrentOS(), Font.SANS_SERIF);
-        uiFont = new Font(effectiveUiFamily, Font.PLAIN, configuredUiSize > 0 ? configuredUiSize : 13);
+            // 1. 解析最佳 UI 字体
+            String effectiveUiFamily = resolveEffectiveFont(configuredUiFont, getUiCandidatesForCurrentOS(), Font.SANS_SERIF);
+            uiFont = new Font(effectiveUiFamily, Font.PLAIN, configuredUiSize > 0 ? configuredUiSize : 13);
 
-        // 2. 解析最佳终端等宽字体
-        String effectiveTermFamily = resolveEffectiveFont(configuredTermFont, getTerminalCandidatesForCurrentOS(), Font.MONOSPACED);
-        terminalFont = new Font(effectiveTermFamily, Font.PLAIN, configuredTermSize > 0 ? configuredTermSize : 13);
+            // 2. 解析最佳终端等宽字体
+            String effectiveTermFamily = resolveEffectiveFont(configuredTermFont, getTerminalCandidatesForCurrentOS(), Font.MONOSPACED);
+            terminalFont = new Font(effectiveTermFamily, Font.PLAIN, configuredTermSize > 0 ? configuredTermSize : 13);
 
-        // 3. 将解析出的 UI 字体注册为 FlatLaf / Swing 全局默认 UI 字体
-        UIManager.put("defaultFont", uiFont);
+            // 3. 将解析出的 UI 字体注册为 FlatLaf / Swing 全局默认 UI 字体
+            UIManager.put("defaultFont", uiFont);
 
-        log.info("Global fonts initialized successfully in {}ms (OS: {}, UI: '{}' {}pt, Terminal: '{}' {}pt)",
-                (System.currentTimeMillis() - startTime),
-                System.getProperty("os.name", "Unknown"),
-                uiFont.getFamily(), uiFont.getSize(),
-                terminalFont.getFamily(), terminalFont.getSize());
+            log.info("Global fonts initialized successfully in {}ms (OS: {}, UI: '{}' {}pt, Terminal: '{}' {}pt)",
+                    (System.currentTimeMillis() - startTime),
+                    System.getProperty("os.name", "Unknown"),
+                    uiFont.getFamily(), uiFont.getSize(),
+                    terminalFont.getFamily(), terminalFont.getSize());
+        } finally {
+            FONT_LOCK.unlock();
+        }
     }
 
     /**
      * 重新加载并更新全局字体设置（在用户修改字体或字号后调用）。
      */
-    public static synchronized void reloadFonts() {
-        initialized = false;
-        initGlobalFonts();
+    public static void reloadFonts() {
+        FONT_LOCK.lock();
+        try {
+            initialized = false;
+            initGlobalFonts();
+        } finally {
+            FONT_LOCK.unlock();
+        }
     }
 
     /**

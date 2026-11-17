@@ -35,6 +35,9 @@ if [[ -f "src/main/resources/icon/app/bovinishell.png" ]]; then
     ICON_ARG=("--icon" "src/main/resources/icon/app/bovinishell.png")
 fi
 
+APP_MODULES="java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported"
+JLINK_OPTS="--strip-debug --no-header-files --no-man-pages --compress=zip-6"
+
 # 3. 构建 Debian/Ubuntu 软件包 (.deb)
 if command -v dpkg-deb >/dev/null 2>&1; then
     echo "[2/4] 构建 Debian/Ubuntu 软件包 (.deb)..."
@@ -53,6 +56,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
         --linux-app-release "1" \
         --linux-app-category "Development" \
         --description "BoviniShell - Modern High-Performance SSH/SFTP & Terminal Client" \
+        --add-modules "${APP_MODULES}" \
+        --jlink-options "${JLINK_OPTS}" \
         --java-options "-Dfile.encoding=UTF-8 -Dsun.java2d.opengl=true" \
         "${ICON_ARG[@]}" || echo "警告: .deb 构建跳过"
 fi
@@ -75,6 +80,8 @@ if command -v rpmbuild >/dev/null 2>&1; then
         --linux-app-release "1" \
         --linux-app-category "Development" \
         --description "BoviniShell - Modern High-Performance SSH/SFTP & Terminal Client" \
+        --add-modules "${APP_MODULES}" \
+        --jlink-options "${JLINK_OPTS}" \
         --java-options "-Dfile.encoding=UTF-8 -Dsun.java2d.opengl=true" \
         "${ICON_ARG[@]}" || echo "警告: .rpm 构建跳过"
 fi

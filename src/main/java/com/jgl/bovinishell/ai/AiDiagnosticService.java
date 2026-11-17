@@ -8,9 +8,10 @@ import com.google.gson.JsonParser;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.McpConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,15 +38,21 @@ public class AiDiagnosticService {
 
     private final Gson gson = new Gson();
     private final HttpClient httpClient;
+    private final ConfigRepository configRepository;
 
     @Inject
-    public AiDiagnosticService() {
+    public AiDiagnosticService(ConfigRepository configRepository) {
+        this.configRepository = configRepository;
         this.httpClient = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_2)
                 .connectTimeout(Duration.ofSeconds(10))
                 .executor(AppExecutors.virtualExecutor())
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
+    }
+
+    public AiDiagnosticService() {
+        this(null);
     }
 
     /**
@@ -87,7 +94,13 @@ public class AiDiagnosticService {
     public CompletableFuture<String> diagnoseWithLlmAsync(TerminalErrorMatch match) {
         McpConfig mcpConfig = null;
         try {
-            AppConfig appConfig = AppConfigManager.loadConfig();
+            AppConfig appConfig = configRepository != null ? configRepository.loadConfig() : null;
+            if (appConfig == null) {
+                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+                if (repo != null) {
+                    appConfig = repo.loadConfig();
+                }
+            }
             if (appConfig != null) {
                 mcpConfig = appConfig.getMcp();
             }

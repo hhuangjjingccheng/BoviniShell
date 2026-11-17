@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -13,6 +12,7 @@ import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.model.domain.ValidationResult;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
@@ -240,7 +240,8 @@ public class NewSessionDialog extends JDialog {
         gbc_portField.weightx = 1.0;
         gbc_portField.gridx = 1;
         gbc_portField.gridy = 5;
-        AppConfig appConfig = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig appConfig = configRepo != null ? configRepo.loadConfig() : null;
         int defPort = appConfig != null && appConfig.getDefaultPort() > 0 ? appConfig.getDefaultPort() : AppConstants.DEFAULT_SSH_PORT;
         portField = new JTextField(String.valueOf(defPort), 6);
         formPanel.add(portField, gbc_portField);

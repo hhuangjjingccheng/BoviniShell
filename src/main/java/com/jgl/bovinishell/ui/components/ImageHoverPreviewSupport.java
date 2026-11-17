@@ -1,9 +1,10 @@
 package com.jgl.bovinishell.ui.components;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -162,7 +163,8 @@ public final class ImageHoverPreviewSupport {
             return lastBrowsedDirectory;
         }
         try {
-            AppConfig config = AppConfigManager.loadConfig();
+            ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+            AppConfig config = configRepo != null ? configRepo.loadConfig() : null;
             if (config != null) {
                 String[] candidates = {
                         config.getDialogBackgroundImagePath(),

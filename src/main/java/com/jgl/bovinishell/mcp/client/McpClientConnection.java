@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 方案三双模架构内置的零依赖 MCP 客户端连接器 (`McpClientConnection`)。
@@ -42,6 +43,7 @@ public class McpClientConnection implements AutoCloseable {
 
     private Process stdioProcess;
     private BufferedWriter stdioWriter;
+    private final ReentrantLock stdioWriteLock = new ReentrantLock();
     private final Map<Long, CompletableFuture<JsonObject>> pendingStdioRequests = new ConcurrentHashMap<>();
 
     /**
@@ -157,10 +159,13 @@ public class McpClientConnection implements AutoCloseable {
         CompletableFuture<JsonObject> future = new CompletableFuture<>();
         pendingStdioRequests.put(reqId, future);
         try {
-            synchronized (stdioWriter) {
+            stdioWriteLock.lock();
+            try {
                 stdioWriter.write(JsonRpcMessage.gson().toJson(requestJson));
                 stdioWriter.newLine();
                 stdioWriter.flush();
+            } finally {
+                stdioWriteLock.unlock();
             }
         } catch (IOException e) {
             pendingStdioRequests.remove(reqId);

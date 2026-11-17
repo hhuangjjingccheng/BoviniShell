@@ -1,11 +1,12 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.render.GpuRenderPipeline;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -22,10 +23,13 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 区域背景壁纸通用渲染与缓存管理器 (AreaWallpaperRenderer)。
@@ -40,6 +44,54 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class AreaWallpaperRenderer {
     private static final Logger log = LoggerFactory.getLogger(AreaWallpaperRenderer.class);
+
+    // ==================== 多级壁纸 LRU 缓存架构 ====================
+
+    /**
+     * L1: 原始解码图像与硬件加速源图 LRU 缓存键
+     */
+    public record SourceImageKey(String filePath, long lastModified, int maxDim) {}
+
+    /**
+     * L2: 离屏缩放与遮罩合成渲染帧 LRU 缓存键
+     */
+    public record RenderFrameKey(
+            AreaType areaType,
+            String wallpaperPath,
+            int pixelW,
+            int pixelH,
+            int logicW,
+            int logicH,
+            int arc,
+            boolean isDark,
+            float opacity,
+            String style,
+            int baseBgRgb
+    ) {}
+
+    private static final int L1_SOURCE_CACHE_CAPACITY = 8;
+    private static final int L2_FRAME_CACHE_CAPACITY = 16;
+
+    private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
+    private static final Map<SourceImageKey, BufferedImage> L1_SOURCE_CACHE =
+            new LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<SourceImageKey, BufferedImage> eldest) {
+                    return size() > L1_SOURCE_CACHE_CAPACITY;
+                }
+            };
+
+    private static final Map<RenderFrameKey, BufferedImage> L2_FRAME_CACHE =
+            new LinkedHashMap<>(32, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<RenderFrameKey, BufferedImage> eldest) {
+                    return size() > L2_FRAME_CACHE_CAPACITY;
+                }
+            };
+
+    private static final AtomicLong L2_CACHE_HITS = new AtomicLong();
+    private static final AtomicLong L2_CACHE_MISSES = new AtomicLong();
+
     private static final Map<AreaType, AreaWallpaperRenderer> INSTANCES = new EnumMap<>(AreaType.class);
 
     static {
@@ -71,11 +123,66 @@ public class AreaWallpaperRenderer {
         }
     }
 
+    /**
+     * 清空全局所有级别的壁纸缓存（L1 原图加速纹理与 L2 离屏渲染帧）。
+     */
+    public static void clearAllCaches() {
+        CACHE_LOCK.lock();
+        try {
+            L1_SOURCE_CACHE.clear();
+            L2_FRAME_CACHE.clear();
+        } finally {
+            CACHE_LOCK.unlock();
+        }
+        for (AreaWallpaperRenderer renderer : INSTANCES.values()) {
+            renderer.lastLogicW = -1;
+            renderer.lastLogicH = -1;
+        }
+    }
+
+    public static int getL1CacheSize() {
+        CACHE_LOCK.lock();
+        try {
+            return L1_SOURCE_CACHE.size();
+        } finally {
+            CACHE_LOCK.unlock();
+        }
+    }
+
+    public static int getL2CacheSize() {
+        CACHE_LOCK.lock();
+        try {
+            return L2_FRAME_CACHE.size();
+        } finally {
+            CACHE_LOCK.unlock();
+        }
+    }
+
+    public static long getL2CacheHits() {
+        return L2_CACHE_HITS.get();
+    }
+
+    public static long getL2CacheMisses() {
+        return L2_CACHE_MISSES.get();
+    }
+
+    public static int getMaxDimForArea(AreaType areaType) {
+        if (areaType == null) {
+            return 2560;
+        }
+        return switch (areaType) {
+            case POPUP_MENU, FLOATING_POPOVER -> 800;
+            case EXPLORER, SYSTEM_INFO -> 1440;
+            default -> 2560;
+        };
+    }
+
     private final AreaType areaType;
     private volatile String wallpaperPath = "";
     private volatile float wallpaperOpacity = 0.25f;
     private volatile String wallpaperStyle = "COVER";
     private volatile BufferedImage wallpaperImage = null;
+    private final ReentrantLock wallpaperLock = new ReentrantLock();
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
     private final List<WeakListener> weakListeners = new CopyOnWriteArrayList<>();
 
@@ -85,24 +192,16 @@ public class AreaWallpaperRenderer {
         }
     }
 
-    // 预缩放与遮罩合成离屏缓存，避免 JPopupMenu / 面板重绘时在 EDT 每帧对高分辨率原图重复执行双线性插值缩放
-    private volatile BufferedImage cachedRenderedWallpaper;
-    private volatile BufferedImage cachedSourceImage;
-    private volatile int cachedPixelW = -1;
-    private volatile int cachedPixelH = -1;
-    private volatile int cachedLogicW = -1;
-    private volatile int cachedLogicH = -1;
-    private volatile int cachedArc = -1;
-    private volatile boolean cachedDark = false;
-    private volatile float cachedOpacity = -1f;
-    private volatile String cachedStyle = "";
-    private volatile int cachedBaseBgRgb = 0;
     private volatile int lastLogicW = -1;
     private volatile int lastLogicH = -1;
 
-    private void invalidateRenderCache() {
-        cachedRenderedWallpaper = null;
-        cachedSourceImage = null;
+    public void invalidateRenderCache() {
+        CACHE_LOCK.lock();
+        try {
+            L2_FRAME_CACHE.entrySet().removeIf(entry -> entry.getKey().areaType() == areaType);
+        } finally {
+            CACHE_LOCK.unlock();
+        }
         lastLogicW = -1;
         lastLogicH = -1;
     }
@@ -187,73 +286,124 @@ public class AreaWallpaperRenderer {
     /**
      * 从持久化配置中重新加载本区域壁纸设置与图片文件
      */
-    public synchronized void reloadWallpaperConfig() {
-        AppConfig config = AppConfigManager.loadConfig();
+    public void reloadWallpaperConfig() {
+        AppConfig config = null;
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                config = repo.loadConfig();
+            }
+        } catch (Throwable t) {
+            log.trace("获取 ConfigRepository 异常: {}", t.getMessage());
+        }
         if (config == null) return;
 
-        String path = config.getAreaBackgroundImagePath(areaType);
-        path = path != null ? path.trim() : "";
-        float opacity = config.getAreaBackgroundOpacity(areaType);
-        String style = config.getAreaBackgroundStyle(areaType);
-        style = style != null ? style.trim() : "COVER";
+        wallpaperLock.lock();
+        File fileToLoad = null;
+        String targetPath = null;
+        try {
+            String path = config.getAreaBackgroundImagePath(areaType);
+            path = path != null ? path.trim() : "";
+            float opacity = config.getAreaBackgroundOpacity(areaType);
+            String style = config.getAreaBackgroundStyle(areaType);
+            style = style != null ? style.trim() : "COVER";
 
-        this.wallpaperOpacity = opacity;
-        this.wallpaperStyle = style;
-        invalidateRenderCache();
+            this.wallpaperOpacity = opacity;
+            this.wallpaperStyle = style;
+            invalidateRenderCache();
 
-        if (path.isEmpty()) {
-            this.wallpaperPath = "";
-            this.wallpaperImage = null;
-            notifyChange();
-            return;
+            if (path.isEmpty()) {
+                this.wallpaperPath = "";
+                this.wallpaperImage = null;
+                notifyChange();
+                return;
+            }
+
+            if (path.equals(this.wallpaperPath) && this.wallpaperImage != null) {
+                notifyChange();
+                return;
+            }
+
+            this.wallpaperPath = path;
+            File file = new File(path);
+            if (!file.exists() || !file.isFile() || !file.canRead()) {
+                log.warn("[{}] 区域背景壁纸文件不存在或不可读: {}", areaType, path);
+                this.wallpaperImage = null;
+                notifyChange();
+                return;
+            }
+            fileToLoad = file;
+            targetPath = path;
+        } finally {
+            wallpaperLock.unlock();
         }
 
-        if (path.equals(this.wallpaperPath) && this.wallpaperImage != null) {
-            notifyChange();
-            return;
-        }
-
-        this.wallpaperPath = path;
-        File file = new File(path);
-        if (!file.exists() || !file.isFile() || !file.canRead()) {
-            log.warn("[{}] 区域背景壁纸文件不存在或不可读: {}", areaType, path);
-            this.wallpaperImage = null;
-            notifyChange();
-            return;
-        }
-
-        final String targetPath = path;
+        final File loadFile = fileToLoad;
+        final String effectiveTargetPath = targetPath;
         AppExecutors.io().execute(() -> {
             try {
-                BufferedImage rawImg = ImageIO.read(file);
-                if (rawImg == null) {
-                    log.warn("[{}] 背景壁纸文件无法被 ImageIO 解析解码 (返回 null，格式不受支持或文件损坏): {}", areaType, targetPath);
-                    synchronized (AreaWallpaperRenderer.this) {
-                        if (targetPath.equals(wallpaperPath)) {
-                            wallpaperImage = null;
-                            invalidateRenderCache();
-                        }
-                    }
-                    notifyChange();
-                    return;
+                long lastModified = loadFile.lastModified();
+                int maxDim = getMaxDimForArea(areaType);
+                SourceImageKey sourceKey = new SourceImageKey(effectiveTargetPath, lastModified, maxDim);
+
+                BufferedImage cachedSource = null;
+                CACHE_LOCK.lock();
+                try {
+                    cachedSource = L1_SOURCE_CACHE.get(sourceKey);
+                } finally {
+                    CACHE_LOCK.unlock();
                 }
-                // 预缩放后转换为屏幕设备兼容的托管图像，使其常驻 GPU 显存纹理（Metal / Direct3D / XRender）
-                BufferedImage optimizedImg = GpuRenderPipeline.toCompatibleAcceleratedImage(
-                        prepareOptimizedSourceImage(rawImg, areaType));
-                synchronized (AreaWallpaperRenderer.this) {
-                    if (targetPath.equals(wallpaperPath)) {
+
+                BufferedImage optimizedImg;
+                if (cachedSource != null) {
+                    optimizedImg = cachedSource;
+                } else {
+                    BufferedImage rawImg = ImageIO.read(loadFile);
+                    if (rawImg == null) {
+                        log.warn("[{}] 背景壁纸文件无法被 ImageIO 解析解码 (返回 null，格式不受支持或文件损坏): {}", areaType, effectiveTargetPath);
+                        wallpaperLock.lock();
+                        try {
+                            if (effectiveTargetPath.equals(wallpaperPath)) {
+                                wallpaperImage = null;
+                                invalidateRenderCache();
+                            }
+                        } finally {
+                            wallpaperLock.unlock();
+                        }
+                        notifyChange();
+                        return;
+                    }
+                    // 预缩放后转换为屏幕设备兼容的托管图像，使其常驻 GPU 显存纹理（Metal / Direct3D / XRender）
+                    optimizedImg = GpuRenderPipeline.toCompatibleAcceleratedImage(
+                            prepareOptimizedSourceImage(rawImg, areaType));
+                    CACHE_LOCK.lock();
+                    try {
+                        L1_SOURCE_CACHE.put(sourceKey, optimizedImg);
+                    } finally {
+                        CACHE_LOCK.unlock();
+                    }
+                }
+
+                wallpaperLock.lock();
+                try {
+                    if (effectiveTargetPath.equals(wallpaperPath)) {
                         wallpaperImage = optimizedImg;
                         invalidateRenderCache();
                     }
+                } finally {
+                    wallpaperLock.unlock();
                 }
                 notifyChange();
             } catch (IOException e) {
-                log.error("[{}] 读取区域背景壁纸异常: {}", areaType, targetPath, e);
-                synchronized (AreaWallpaperRenderer.this) {
-                    if (targetPath.equals(wallpaperPath)) {
+                log.error("[{}] 读取区域背景壁纸异常: {}", areaType, effectiveTargetPath, e);
+                wallpaperLock.lock();
+                try {
+                    if (effectiveTargetPath.equals(wallpaperPath)) {
                         wallpaperImage = null;
                         invalidateRenderCache();
                     }
+                } finally {
+                    wallpaperLock.unlock();
                 }
                 notifyChange();
             }
@@ -363,23 +513,26 @@ public class AreaWallpaperRenderer {
         lastLogicH = h;
 
         if (pixelW <= 4096 && pixelH <= 4096) {
-            BufferedImage rendered = cachedRenderedWallpaper;
-            boolean paramsMatch = (rendered != null
-                    && cachedSourceImage == img
-                    && cachedPixelW == pixelW
-                    && cachedPixelH == pixelH
-                    && cachedLogicW == w
-                    && cachedLogicH == h
-                    && cachedArc == arc
-                    && cachedDark == isDark
-                    && Float.compare(cachedOpacity, opacity) == 0
-                    && Objects.equals(cachedStyle, style)
-                    && cachedBaseBgRgb == baseBg.getRGB());
+            RenderFrameKey frameKey = new RenderFrameKey(
+                    areaType, wallpaperPath, pixelW, pixelH, w, h,
+                    arc, isDark, opacity, style, baseBg.getRGB()
+            );
 
-            if (paramsMatch) {
+            BufferedImage rendered = null;
+            CACHE_LOCK.lock();
+            try {
+                rendered = L2_FRAME_CACHE.get(frameKey);
+            } finally {
+                CACHE_LOCK.unlock();
+            }
+
+            if (rendered != null) {
+                L2_CACHE_HITS.incrementAndGet();
                 g.drawImage(rendered, 0, 0, w, h, null);
                 return;
             }
+
+            L2_CACHE_MISSES.incrementAndGet();
 
             // 动态拖拽或双击窗口缩放过渡期：尺寸持续快速变动，直接利用 Metal/GPU 硬件纹理快速上屏，彻底消除每帧 20MB 缓冲分配与 GC 掉帧
             if (sizeChanged) {
@@ -403,17 +556,13 @@ public class AreaWallpaperRenderer {
             } finally {
                 gOff.dispose();
             }
-            cachedSourceImage = img;
-            cachedPixelW = pixelW;
-            cachedPixelH = pixelH;
-            cachedLogicW = w;
-            cachedLogicH = h;
-            cachedArc = arc;
-            cachedDark = isDark;
-            cachedOpacity = opacity;
-            cachedStyle = style;
-            cachedBaseBgRgb = baseBg.getRGB();
-            cachedRenderedWallpaper = rendered;
+
+            CACHE_LOCK.lock();
+            try {
+                L2_FRAME_CACHE.put(frameKey, rendered);
+            } finally {
+                CACHE_LOCK.unlock();
+            }
 
             g.drawImage(rendered, 0, 0, w, h, null);
             return;

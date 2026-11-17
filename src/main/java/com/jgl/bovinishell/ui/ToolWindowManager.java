@@ -159,7 +159,7 @@ public class ToolWindowManager {
             int minLoc = verticalSplit.getMinimumDividerLocation();
             int maxLoc = verticalSplit.getMaximumDividerLocation();
             if (maxLoc >= minLoc) {
-                targetLoc = Math.max(minLoc, Math.min(maxLoc, targetLoc));
+                targetLoc = Math.clamp(targetLoc, minLoc, maxLoc);
             }
             verticalSplit.setDividerLocation(targetLoc);
         } else {

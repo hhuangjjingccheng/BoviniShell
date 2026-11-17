@@ -591,10 +591,10 @@ public class TiledTerminalPanel extends JPanel {
                 }
 
                 // 3. 绘制跟随鼠标指针的悬浮 SSH 顶栏预览条 (Drag Ghost)
-                int ghostW = Math.max(180, Math.min(340, draggingCard.getWidth() > 0 ? draggingCard.getWidth() - 20 : 260));
+                int ghostW = Math.clamp(draggingCard.getWidth() > 0 ? draggingCard.getWidth() - 20 : 260, 180, 340);
                 int ghostH = 26;
-                int gx = Math.max(4, Math.min(getWidth() - ghostW - 4, dragCurrentPoint.x - ghostW / 2));
-                int gy = Math.max(4, Math.min(getHeight() - ghostH - 4, dragCurrentPoint.y - ghostH / 2));
+                int gx = Math.clamp(dragCurrentPoint.x - ghostW / 2, 4, Math.max(4, getWidth() - ghostW - 4));
+                int gy = Math.clamp(dragCurrentPoint.y - ghostH / 2, 4, Math.max(4, getHeight() - ghostH - 4));
 
                 boolean isDark = ThemeUtils.isDark();
                 Color ghostBg = isDark ? new Color(0x1E, 0x22, 0x2B, 232) : new Color(0xFF, 0xFF, 0xFF, 238);

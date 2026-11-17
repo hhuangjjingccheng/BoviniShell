@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 全局文件传输调度管理器 (TransferManager)
@@ -28,6 +29,7 @@ public class TransferManager {
     private static final int DEFAULT_MAX_CONCURRENT_CHANNELS = 4;
 
     private final List<TransferTask> taskList = new CopyOnWriteArrayList<>();
+    private final ReentrantLock taskListLock = new ReentrantLock();
     private final List<TransferListener> listeners = new CopyOnWriteArrayList<>();
     private final Semaphore channelSemaphore = new Semaphore(DEFAULT_MAX_CONCURRENT_CHANNELS, true);
 
@@ -45,7 +47,8 @@ public class TransferManager {
      * @param runnableIO 具体的网络 IO 逻辑闭包
      */
     public void submitTask(TransferTask task, TransferRunnable runnableIO) {
-        synchronized (taskList) {
+        taskListLock.lock();
+        try {
             // 严格控制最多只展示/保留 10 个任务
             if (taskList.size() >= MAX_TASKS) {
                 // 优先寻找并移除最早的一个已结束任务
@@ -67,6 +70,8 @@ public class TransferManager {
             }
             // 新任务置顶插入
             taskList.add(0, task);
+        } finally {
+            taskListLock.unlock();
         }
 
         notifyTaskAdded(task);
@@ -175,7 +180,8 @@ public class TransferManager {
      * @param type 任务类型，若为 null 则清空所有
      */
     public void clearCompleted(TransferTask.Type type) {
-        synchronized (taskList) {
+        taskListLock.lock();
+        try {
             List<TransferTask> toRemove = new ArrayList<>();
             for (TransferTask t : taskList) {
                 if (t.isDone() && (type == null || t.getType() == type)) {
@@ -186,6 +192,8 @@ public class TransferManager {
                 taskList.remove(t);
                 notifyTaskRemoved(t);
             }
+        } finally {
+            taskListLock.unlock();
         }
         notifyOverallProgressChanged();
     }

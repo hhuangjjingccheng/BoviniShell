@@ -3,7 +3,6 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.HistoryManager;
@@ -23,6 +22,7 @@ import com.jgl.bovinishell.pipeline.CommandExecutionContext;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalModel;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
@@ -123,7 +123,8 @@ public class TerminalAreaController {
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         this.model = new TerminalModel();
-        AppConfig appConfig = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig appConfig = configRepo != null ? configRepo.loadConfig() : null;
         if (appConfig != null) {
             this.clearAfterSend = appConfig.isClearAfterSend();
         }
@@ -213,7 +214,7 @@ public class TerminalAreaController {
                 terminalTabbedPane.setBounds(0, 0, w, h);
                 if (searchOverlay != null && searchOverlay.isVisible()) {
                     Dimension pref = searchOverlay.getPreferredSize();
-                    int sw = Math.min(w - 32, Math.max(340, pref.width));
+                    int sw = Math.clamp(pref.width, 340, Math.max(340, w - 32));
                     int sh = 32;
                     searchOverlay.setBounds(w - sw - 16, headerH + 8, sw, sh);
                 }
@@ -2127,15 +2128,23 @@ public class TerminalAreaController {
         broadcastItem.addActionListener(e -> toggleKeyboardBroadcast());
         popup.add(broadcastItem);
 
-        AppConfig currentCfg = AppConfigManager.loadConfig();
+        ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+        AppConfig currentCfg = repo != null ? repo.loadConfig() : new AppConfig();
+        if (currentCfg == null) {
+            currentCfg = new AppConfig();
+        }
         JCheckBoxMenuItem autocompleteItem = new JCheckBoxMenuItem(
                 I18nUtils.getString(I18nKeys.TERMINAL_AUTOCOMPLETE_MENU_ITEM),
                 currentCfg.isTerminalInlineAutocomplete());
         autocompleteItem.addActionListener(e -> {
-            AppConfig cfg = AppConfigManager.loadConfig();
-            cfg.setTerminalInlineAutocomplete(autocompleteItem.isSelected());
-            AppConfigManager.saveConfig(cfg);
-            EventBusManager.post(new AppConfigChangedEvent(cfg));
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null) {
+                    cfg.setTerminalInlineAutocomplete(autocompleteItem.isSelected());
+                    repo.saveConfig(cfg);
+                    EventBusManager.post(new AppConfigChangedEvent(cfg));
+                }
+            }
         });
         popup.add(autocompleteItem);
 
@@ -2143,10 +2152,14 @@ public class TerminalAreaController {
                 I18nUtils.getString(I18nKeys.TERMINAL_HIGHLIGHT_MENU_ITEM),
                 currentCfg.isTerminalKeywordHighlight());
         highlightItem.addActionListener(e -> {
-            AppConfig cfg = AppConfigManager.loadConfig();
-            cfg.setTerminalKeywordHighlight(highlightItem.isSelected());
-            AppConfigManager.saveConfig(cfg);
-            EventBusManager.post(new AppConfigChangedEvent(cfg));
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null) {
+                    cfg.setTerminalKeywordHighlight(highlightItem.isSelected());
+                    repo.saveConfig(cfg);
+                    EventBusManager.post(new AppConfigChangedEvent(cfg));
+                }
+            }
         });
         popup.add(highlightItem);
 

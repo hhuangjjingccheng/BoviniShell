@@ -5,22 +5,27 @@ import com.jgl.bovinishell.config.AppConstants;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class I18nUtils {
     private static volatile ResourceBundle mergedBundle;
     private static volatile Locale currentLocale;
+    private static final ReentrantLock I18N_LOCK = new ReentrantLock();
 
     /**
      * 获取全局合并后的资源包（包含所有插件包的降级合并）
      */
     public static ResourceBundle getBundle() {
         if (mergedBundle == null) {
-            synchronized (I18nUtils.class) {
+            I18N_LOCK.lock();
+            try {
                 if (mergedBundle == null) {
                     Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
                     ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
                     mergedBundle = new MergedResourceBundle(defaultBundle);
                 }
+            } finally {
+                I18N_LOCK.unlock();
             }
         }
         return mergedBundle;
@@ -31,15 +36,20 @@ public class I18nUtils {
      *
      * @param locale 目标语言环境（如 Locale.of("en", "US") 或 Locale.of("zh", "CN")）
      */
-    public static synchronized void setLocale(Locale locale) {
-        if (locale == null) {
-            locale = Locale.getDefault();
+    public static void setLocale(Locale locale) {
+        I18N_LOCK.lock();
+        try {
+            if (locale == null) {
+                locale = Locale.getDefault();
+            }
+            currentLocale = locale;
+            Locale.setDefault(locale);
+            ResourceBundle.clearCache();
+            ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, locale);
+            mergedBundle = new MergedResourceBundle(defaultBundle);
+        } finally {
+            I18N_LOCK.unlock();
         }
-        currentLocale = locale;
-        Locale.setDefault(locale);
-        ResourceBundle.clearCache();
-        ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, locale);
-        mergedBundle = new MergedResourceBundle(defaultBundle);
     }
 
     /**
@@ -52,11 +62,16 @@ public class I18nUtils {
     /**
      * 重新加载当前语言环境下的资源包
      */
-    public static synchronized void reload() {
-        ResourceBundle.clearCache();
-        Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
-        ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
-        mergedBundle = new MergedResourceBundle(defaultBundle);
+    public static void reload() {
+        I18N_LOCK.lock();
+        try {
+            ResourceBundle.clearCache();
+            Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
+            ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
+            mergedBundle = new MergedResourceBundle(defaultBundle);
+        } finally {
+            I18N_LOCK.unlock();
+        }
     }
 
     /**

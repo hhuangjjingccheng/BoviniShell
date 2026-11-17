@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui.sync;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
@@ -16,6 +15,7 @@ import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
@@ -185,6 +185,17 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                 repaint();
             });
         }
+    }
+
+    private AppConfig loadAppConfig() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable ignored) {
+        }
+        return new AppConfig();
     }
 
     private void initComponents() {
@@ -609,7 +620,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             SwingUtilities.invokeLater(this::refreshPanelState);
             return;
         }
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         String branch = syncCfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : syncCfg.getRepoBranch();
         String providerLabel = syncCfg.getProviderTypeEnum().getDisplayName();
@@ -640,7 +651,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
      */
     public void syncWorkingTreeAndReloadChangesAsync() {
         CompletableFuture.supplyAsync(() -> {
-            AppConfig appCfg = AppConfigManager.loadConfig();
+            AppConfig appCfg = loadAppConfig();
             CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
             GitEnvironmentService gitService = getGitServiceSafely();
             String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
@@ -1069,7 +1080,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     private CloudSyncConfig loadSyncConfig() {
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         return appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
     }
 
@@ -1236,7 +1247,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         if (change == null || change.relativePath().isBlank()) {
             return;
         }
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         File repoDir = resolveLocalRepoDir(syncCfg);
         File workingTreeFile = new File(repoDir, change.relativePath());
@@ -1314,7 +1325,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             ToastUtils.showToast(resolveOwnerWindow(), "当前工作区没有未提交的变更文件");
             return;
         }
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         GitEnvironmentService gitService = getGitServiceSafely();
         String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
@@ -1363,7 +1374,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         if (relativePaths == null || relativePaths.isEmpty()) {
             return;
         }
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         GitEnvironmentService gitService = getGitServiceSafely();
         String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
@@ -1384,7 +1395,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     }
 
     private void populateLastCommitMessage() {
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         GitEnvironmentService gitService = getGitServiceSafely();
         String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
@@ -1409,7 +1420,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         menu.add(autoItem);
 
         // 2. 读取最近 Git 提交历史消息
-        AppConfig appCfg = AppConfigManager.loadConfig();
+        AppConfig appCfg = loadAppConfig();
         CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
         GitEnvironmentService gitService = getGitServiceSafely();
         String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
@@ -1468,7 +1479,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         pushBtn.setEnabled(false);
 
         CompletableFuture.supplyAsync(() -> {
-            AppConfig appCfg = AppConfigManager.loadConfig();
+            AppConfig appCfg = loadAppConfig();
             CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
             GitEnvironmentService gitService = getGitServiceSafely();
             String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());

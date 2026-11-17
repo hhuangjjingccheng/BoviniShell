@@ -3,7 +3,6 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -15,6 +14,7 @@ import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
@@ -109,7 +109,7 @@ public class MainWindow extends JFrame {
     private void initLookAndFeel() {
         try {
             ThemeUtils.initLookAndFeel();
-            AppConfig config = AppConfigManager.loadConfig();
+            AppConfig config = loadAppConfig();
             if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
                 UIManager.put("SplitPane.background", ThemeUtils.getMainBackgroundColor());
                 UIManager.put("SplitPaneDivider.draggingColor", ThemeUtils.getMainBackgroundColor());
@@ -485,8 +485,19 @@ public class MainWindow extends JFrame {
         explorerPanel.refreshTree();
     }
 
+    private AppConfig loadAppConfig() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable ignored) {
+        }
+        return new AppConfig();
+    }
+
     private void loadConfigAndLocale() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = loadAppConfig();
         Locale targetLocale = (config != null && AppConstants.LANG_EN_US.equalsIgnoreCase(config.getLanguage()))
                 ? Locale.of("en", "US") : Locale.of("zh", "CN");
         I18nUtils.setLocale(targetLocale);
@@ -494,7 +505,7 @@ public class MainWindow extends JFrame {
     }
 
     private void restoreActiveSessionsIfNeeded() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = loadAppConfig();
         if (config != null && config.isRestoreActiveSessions()
                 && terminalAreaController != null && terminalAreaController.getSessionManager() != null) {
             SwingUtilities.invokeLater(() -> terminalAreaController.getSessionManager().restoreActiveSessions());
@@ -502,7 +513,7 @@ public class MainWindow extends JFrame {
     }
 
     public void handleWindowClosing() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = loadAppConfig();
         boolean hasConnectedSessions = false;
         if (terminalAreaController != null && terminalAreaController.getModel() != null) {
             java.util.Map<String, java.util.List<com.jgl.bovinishell.model.TerminalTab>> folderTabs =
@@ -573,7 +584,7 @@ public class MainWindow extends JFrame {
      */
     public void updateLeftAnchorGap(boolean leftVisible) {
         if (centerWrapper != null) {
-            AppConfig config = AppConfigManager.loadConfig();
+            AppConfig config = loadAppConfig();
             boolean compact = config != null && config.isCompactMode();
             int gap = compact ? 2 : 4;
             centerWrapper.setBorder(new EmptyBorder(0, gap, gap, gap));

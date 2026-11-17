@@ -214,7 +214,7 @@ public class GutterDiffPopup extends JPopupMenu {
         String text = (lines != null && !lines.isEmpty()) ? String.join("\n", lines) : "(空)";
         area.setText(text);
 
-        int lineCount = Math.min(6, Math.max(1, lines != null ? lines.size() : 1));
+        int lineCount = Math.clamp(lines != null ? lines.size() : 1, 1, 6);
         area.setRows(lineCount);
 
         JScrollPane sp = new JScrollPane(area);

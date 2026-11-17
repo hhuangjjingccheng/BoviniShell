@@ -24,6 +24,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 终端会话全景录制器 (SessionCastRecorder)。
@@ -43,6 +44,7 @@ public class SessionCastRecorder implements AutoCloseable {
     private final Path recordingFile;
     private final SessionCastHeader header;
     private final BlockingQueue<SessionCastEvent> eventQueue = new LinkedBlockingQueue<>(10_000);
+    private final ReentrantLock recorderLock = new ReentrantLock();
     private final AtomicBoolean recording = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
@@ -91,36 +93,41 @@ public class SessionCastRecorder implements AutoCloseable {
     /**
      * 启动会话录制。
      */
-    public synchronized void start() {
-        if (recording.get() || closed.get()) {
-            return;
-        }
+    public void start() {
+        recorderLock.lock();
         try {
-            Path parent = recordingFile.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
+            if (recording.get() || closed.get()) {
+                return;
             }
-            writer = Files.newBufferedWriter(
-                    recordingFile,
-                    StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE
-            );
-            // 第一行写入 Asciinema v2 头部
-            writer.write(GSON.toJson(header));
-            writer.newLine();
-            writer.flush();
+            try {
+                Path parent = recordingFile.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                writer = Files.newBufferedWriter(
+                        recordingFile,
+                        StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE,
+                        StandardOpenOption.TRUNCATE_EXISTING,
+                        StandardOpenOption.WRITE
+                );
+                // 第一行写入 Asciinema v2 头部
+                writer.write(GSON.toJson(header));
+                writer.newLine();
+                writer.flush();
 
-            startNanoTime = System.nanoTime();
-            recording.set(true);
+                startNanoTime = System.nanoTime();
+                recording.set(true);
 
-            flusherThread = Thread.ofVirtual()
-                    .name("bovini-cast-flusher-" + recordingFile.getFileName())
-                    .start(this::runFlusherLoop);
-            log.info("会话全景录像已开始: {}", recordingFile);
-        } catch (IOException e) {
-            throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "启动会话录像文件失败: " + recordingFile, e);
+                flusherThread = Thread.ofVirtual()
+                        .name("bovini-cast-flusher-" + recordingFile.getFileName())
+                        .start(this::runFlusherLoop);
+                log.info("会话全景录像已开始: {}", recordingFile);
+            } catch (IOException e) {
+                throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "启动会话录像文件失败: " + recordingFile, e);
+            }
+        } finally {
+            recorderLock.unlock();
         }
     }
 
@@ -155,12 +162,17 @@ public class SessionCastRecorder implements AutoCloseable {
     /**
      * 停止会话录制并刷入所有待写数据。
      */
-    public synchronized void stop() {
-        if (!recording.compareAndSet(true, false)) {
-            return;
+    public void stop() {
+        recorderLock.lock();
+        try {
+            if (!recording.compareAndSet(true, false)) {
+                return;
+            }
+            log.info("会话全景录像停止，正在落盘残余帧: {}", recordingFile);
+            flushRemainingEvents();
+        } finally {
+            recorderLock.unlock();
         }
-        log.info("会话全景录像停止，正在落盘残余帧: {}", recordingFile);
-        flushRemainingEvents();
     }
 
     /**
@@ -245,19 +257,24 @@ public class SessionCastRecorder implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
-        if (closed.compareAndSet(false, true)) {
-            recording.set(false);
-            flushRemainingEvents();
-            if (writer != null) {
-                try {
-                    writer.close();
-                } catch (IOException e) {
-                    log.debug("关闭录像写入流异常: {}", e.getMessage());
-                } finally {
-                    writer = null;
+    public void close() {
+        recorderLock.lock();
+        try {
+            if (closed.compareAndSet(false, true)) {
+                recording.set(false);
+                flushRemainingEvents();
+                if (writer != null) {
+                    try {
+                        writer.close();
+                    } catch (IOException e) {
+                        log.debug("关闭录像写入流异常: {}", e.getMessage());
+                    } finally {
+                        writer = null;
+                    }
                 }
             }
+        } finally {
+            recorderLock.unlock();
         }
     }
 }

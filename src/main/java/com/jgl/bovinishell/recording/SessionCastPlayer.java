@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -52,6 +53,7 @@ public class SessionCastPlayer implements AutoCloseable {
     private volatile double playbackSpeed = 1.0;
     private volatile int currentEventIndex = 0;
     private volatile double currentPlaySeconds = 0.0;
+    private final ReentrantLock playerLock = new ReentrantLock();
 
     private final List<Consumer<String>> outputListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<Double, Double>> progressListeners = new CopyOnWriteArrayList<>();
@@ -108,65 +110,85 @@ public class SessionCastPlayer implements AutoCloseable {
         }
     }
 
-    public synchronized void play() {
-        if (state.get() == PlayerState.PLAYING) {
-            return;
+    public void play() {
+        playerLock.lock();
+        try {
+            if (state.get() == PlayerState.PLAYING) {
+                return;
+            }
+            if (currentEventIndex >= events.size()) {
+                currentEventIndex = 0;
+                currentPlaySeconds = 0.0;
+            }
+            transitionTo(PlayerState.PLAYING);
+            loopRunning.set(true);
+            playbackThread = Thread.ofVirtual()
+                    .name("bovini-cast-player-" + castFile.getFileName())
+                    .start(this::playbackLoop);
+        } finally {
+            playerLock.unlock();
         }
-        if (currentEventIndex >= events.size()) {
-            currentEventIndex = 0;
-            currentPlaySeconds = 0.0;
-        }
-        transitionTo(PlayerState.PLAYING);
-        loopRunning.set(true);
-        playbackThread = Thread.ofVirtual()
-                .name("bovini-cast-player-" + castFile.getFileName())
-                .start(this::playbackLoop);
     }
 
-    public synchronized void pause() {
-        if (state.get() == PlayerState.PLAYING) {
+    public void pause() {
+        playerLock.lock();
+        try {
+            if (state.get() == PlayerState.PLAYING) {
+                loopRunning.set(false);
+                if (playbackThread != null) {
+                    playbackThread.interrupt();
+                }
+                transitionTo(PlayerState.PAUSED);
+            }
+        } finally {
+            playerLock.unlock();
+        }
+    }
+
+    public void stop() {
+        playerLock.lock();
+        try {
             loopRunning.set(false);
             if (playbackThread != null) {
                 playbackThread.interrupt();
             }
-            transitionTo(PlayerState.PAUSED);
+            currentEventIndex = 0;
+            currentPlaySeconds = 0.0;
+            transitionTo(PlayerState.STOPPED);
+            notifyProgress(0.0, totalDurationSeconds);
+        } finally {
+            playerLock.unlock();
         }
     }
 
-    public synchronized void stop() {
-        loopRunning.set(false);
-        if (playbackThread != null) {
-            playbackThread.interrupt();
-        }
-        currentEventIndex = 0;
-        currentPlaySeconds = 0.0;
-        transitionTo(PlayerState.STOPPED);
-        notifyProgress(0.0, totalDurationSeconds);
-    }
-
-    public synchronized void seekToSeconds(double targetSeconds) {
-        boolean wasPlaying = state.get() == PlayerState.PLAYING;
-        if (wasPlaying) {
-            pause();
-        }
-        double target = Math.clamp(targetSeconds, 0.0, totalDurationSeconds);
-        // 二分/线性定位距离目标时间最近的帧索引
-        int idx = 0;
-        StringBuilder replayedText = new StringBuilder();
-        while (idx < events.size() && events.get(idx).time() <= target) {
-            SessionCastEvent ev = events.get(idx);
-            if (SessionCastEvent.TYPE_OUTPUT.equals(ev.type())) {
-                replayedText.append(ev.data());
+    public void seekToSeconds(double targetSeconds) {
+        playerLock.lock();
+        try {
+            boolean wasPlaying = state.get() == PlayerState.PLAYING;
+            if (wasPlaying) {
+                pause();
             }
-            idx++;
-        }
-        this.currentEventIndex = idx;
-        this.currentPlaySeconds = target;
-        notifyOutput("\u001B[2J\u001B[H" + replayedText); // 清屏重绘至当前快照
-        notifyProgress(target, totalDurationSeconds);
+            double target = Math.clamp(targetSeconds, 0.0, totalDurationSeconds);
+            // 二分/线性定位距离目标时间最近的帧索引
+            int idx = 0;
+            StringBuilder replayedText = new StringBuilder();
+            while (idx < events.size() && events.get(idx).time() <= target) {
+                SessionCastEvent ev = events.get(idx);
+                if (SessionCastEvent.TYPE_OUTPUT.equals(ev.type())) {
+                    replayedText.append(ev.data());
+                }
+                idx++;
+            }
+            this.currentEventIndex = idx;
+            this.currentPlaySeconds = target;
+            notifyOutput("\u001B[2J\u001B[H" + replayedText); // 清屏重绘至当前快照
+            notifyProgress(target, totalDurationSeconds);
 
-        if (wasPlaying) {
-            play();
+            if (wasPlaying) {
+                play();
+            }
+        } finally {
+            playerLock.unlock();
         }
     }
 

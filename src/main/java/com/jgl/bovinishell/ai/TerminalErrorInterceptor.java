@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -211,6 +212,7 @@ public class TerminalErrorInterceptor {
 
     private final StringBuilder slidingBuffer = new StringBuilder(4096);
     private final Map<String, Long> categoryLastTriggerTime = new ConcurrentHashMap<>();
+    private final ReentrantLock interceptorLock = new ReentrantLock();
     private final long cooldownMs;
     private Consumer<TerminalErrorMatch> errorListener;
 
@@ -242,9 +244,14 @@ public class TerminalErrorInterceptor {
     /**
      * 清空当前滑动缓冲区与冷却时间状态。
      */
-    public synchronized void reset() {
-        slidingBuffer.setLength(0);
-        categoryLastTriggerTime.clear();
+    public void reset() {
+        interceptorLock.lock();
+        try {
+            slidingBuffer.setLength(0);
+            categoryLastTriggerTime.clear();
+        } finally {
+            interceptorLock.unlock();
+        }
     }
 
     /**
@@ -254,7 +261,7 @@ public class TerminalErrorInterceptor {
      * @param offset 偏移量
      * @param length 长度
      */
-    public synchronized void feedChunk(char[] buf, int offset, int length) {
+    public void feedChunk(char[] buf, int offset, int length) {
         if (buf == null || length <= 0) {
             return;
         }
@@ -266,27 +273,36 @@ public class TerminalErrorInterceptor {
      *
      * @param text 文本
      */
-    public synchronized void feedText(String text) {
+    public void feedText(String text) {
         if (text == null || text.isEmpty()) {
             return;
         }
 
-        slidingBuffer.append(text);
+        String chunkToProcess = null;
+        interceptorLock.lock();
+        try {
+            slidingBuffer.append(text);
 
-        // 限制滑动缓冲区最大长度为 8KB，避免长时间会话内存膨胀
-        if (slidingBuffer.length() > 8192) {
-            slidingBuffer.delete(0, slidingBuffer.length() - 4096);
+            // 限制滑动缓冲区最大长度为 8KB，避免长时间会话内存膨胀
+            if (slidingBuffer.length() > 8192) {
+                slidingBuffer.delete(0, slidingBuffer.length() - 4096);
+            }
+
+            // 仅当包含换行符时触发逐行清洗与规则匹配
+            int lastNewline = slidingBuffer.lastIndexOf("\n");
+            if (lastNewline < 0) {
+                lastNewline = slidingBuffer.lastIndexOf("\r");
+            }
+
+            if (lastNewline >= 0) {
+                chunkToProcess = slidingBuffer.substring(0, lastNewline + 1);
+                slidingBuffer.delete(0, lastNewline + 1);
+            }
+        } finally {
+            interceptorLock.unlock();
         }
 
-        // 仅当包含换行符时触发逐行清洗与规则匹配
-        int lastNewline = slidingBuffer.lastIndexOf("\n");
-        if (lastNewline < 0) {
-            lastNewline = slidingBuffer.lastIndexOf("\r");
-        }
-
-        if (lastNewline >= 0) {
-            String chunkToProcess = slidingBuffer.substring(0, lastNewline + 1);
-            slidingBuffer.delete(0, lastNewline + 1);
+        if (chunkToProcess != null) {
             processLines(chunkToProcess);
         }
     }

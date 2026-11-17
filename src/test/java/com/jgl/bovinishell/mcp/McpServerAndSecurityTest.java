@@ -106,6 +106,12 @@ class McpServerAndSecurityTest {
     @AfterEach
     void tearDown() {
         try {
+            if (backupConfig != null) {
+                AppConfigManager.saveConfig(backupConfig);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
             EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
             if (server != null && server.isRunning()) {
                 server.stop();

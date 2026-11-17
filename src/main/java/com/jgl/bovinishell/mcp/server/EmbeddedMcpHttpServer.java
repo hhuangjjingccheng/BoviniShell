@@ -4,10 +4,10 @@ import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
@@ -16,6 +16,7 @@ import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -29,6 +30,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 本地嵌入式 MCP HTTP/SSE 服务器 (`EmbeddedMcpHttpServer`)。
@@ -47,8 +50,19 @@ import java.util.concurrent.TimeUnit;
 public class EmbeddedMcpHttpServer {
     private static final Logger log = LoggerFactory.getLogger(EmbeddedMcpHttpServer.class);
 
+    private static final class SseStreamHolder {
+        final OutputStream outputStream;
+        final ReentrantLock writeLock = new ReentrantLock();
+
+        SseStreamHolder(OutputStream outputStream) {
+            this.outputStream = outputStream;
+        }
+    }
+
     private final McpJsonRpcDispatcher dispatcher;
-    private final Map<String, OutputStream> activeSseStreams = new ConcurrentHashMap<>();
+    private final ConfigRepository configRepository;
+    private final Map<String, SseStreamHolder> activeSseStreams = new ConcurrentHashMap<>();
+    private final ReentrantLock lifecycleLock = new ReentrantLock();
 
     private HttpServer httpServer;
     private volatile boolean running = false;
@@ -63,12 +77,16 @@ public class EmbeddedMcpHttpServer {
     /**
      * 构造嵌入式 MCP HTTP 服务器并订阅全局配置热更新事件。
      *
-     * @param dispatcher      JSON-RPC 核心路由调度器
-     * @param eventBusManager 全局事件总线管理器
+     * @param dispatcher       JSON-RPC 核心路由调度器
+     * @param eventBusManager  全局事件总线管理器
+     * @param configRepository 配置仓储
      */
     @Inject
-    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher, EventBusManager eventBusManager) {
+    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
+                                 EventBusManager eventBusManager,
+                                 ConfigRepository configRepository) {
         this.dispatcher = dispatcher;
+        this.configRepository = configRepository;
         if (eventBusManager != null) {
             eventBusManager.doSubscribe(AppConfigChangedEvent.class, event -> {
                 if (event != null && event.getConfig() != null && event.getConfig().getMcp() != null) {
@@ -78,33 +96,42 @@ public class EmbeddedMcpHttpServer {
         }
     }
 
+    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher, EventBusManager eventBusManager) {
+        this(dispatcher, eventBusManager, null);
+    }
+
     /**
      * 根据持久化的 {@link McpConfig} 状态同步启动、重启或停止服务。
      *
      * @param config MCP 配置对象
      */
-    public synchronized void syncWithConfig(McpConfig config) {
+    public void syncWithConfig(McpConfig config) {
         if (config == null) {
             return;
         }
-        if (config.isEnabled()) {
-            int targetPort = config.getPort();
-            if (!running) {
-                try {
-                    start(targetPort);
-                } catch (ServerException e) {
-                    log.error("启动嵌入式 MCP Server 失败 (端口 {}): {}", targetPort, e.getMessage());
+        lifecycleLock.lock();
+        try {
+            if (config.isEnabled()) {
+                int targetPort = config.getPort();
+                if (!running) {
+                    try {
+                        startInternal(targetPort);
+                    } catch (ServerException e) {
+                        log.error("启动嵌入式 MCP Server 失败 (端口 {}): {}", targetPort, e.getMessage());
+                    }
+                } else if (activePort != targetPort) {
+                    stopInternal();
+                    try {
+                        startInternal(targetPort);
+                    } catch (ServerException e) {
+                        log.error("切换端口重启嵌入式 MCP Server 失败 (端口 {}): {}", targetPort, e.getMessage());
+                    }
                 }
-            } else if (activePort != targetPort) {
-                stop();
-                try {
-                    start(targetPort);
-                } catch (ServerException e) {
-                    log.error("切换端口重启嵌入式 MCP Server 失败 (端口 {}): {}", targetPort, e.getMessage());
-                }
+            } else if (running) {
+                stopInternal();
             }
-        } else if (running) {
-            stop();
+        } finally {
+            lifecycleLock.unlock();
         }
     }
 
@@ -114,9 +141,18 @@ public class EmbeddedMcpHttpServer {
      * @param port 监听端口（1024~65535，或 0 用于测试）
      * @throws ServerException 当端口占用或绑定失败时抛出
      */
-    public synchronized void start(int port) throws ServerException {
+    public void start(int port) throws ServerException {
+        lifecycleLock.lock();
+        try {
+            startInternal(port);
+        } finally {
+            lifecycleLock.unlock();
+        }
+    }
+
+    private void startInternal(int port) throws ServerException {
         if (running) {
-            stop();
+            stopInternal();
         }
         try {
             InetSocketAddress bindAddr = new InetSocketAddress(AppConstants.DEFAULT_MCP_HOST, port);
@@ -155,13 +191,25 @@ public class EmbeddedMcpHttpServer {
     /**
      * 安全停止嵌入式 MCP Server 并释放所有活动的 SSE 流与套接字资源。
      */
-    public synchronized void stop() {
+    public void stop() {
+        lifecycleLock.lock();
+        try {
+            stopInternal();
+        } finally {
+            lifecycleLock.unlock();
+        }
+    }
+
+    private void stopInternal() {
         stopKeepAliveHeartbeat();
-        for (OutputStream os : activeSseStreams.values()) {
+        for (SseStreamHolder holder : activeSseStreams.values()) {
+            holder.writeLock.lock();
             try {
-                os.close();
+                holder.outputStream.close();
             } catch (IOException e) {
                 log.debug("关闭活动 SSE 输出流异常: {}", e.getMessage());
+            } finally {
+                holder.writeLock.unlock();
             }
         }
         activeSseStreams.clear();
@@ -184,7 +232,7 @@ public class EmbeddedMcpHttpServer {
         }
     }
 
-    private synchronized void startKeepAliveHeartbeat() {
+    private void startKeepAliveHeartbeat() {
         stopKeepAliveHeartbeat();
         heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "mcp-sse-heartbeat");
@@ -195,7 +243,7 @@ public class EmbeddedMcpHttpServer {
                 SSE_HEARTBEAT_INTERVAL_SECONDS, SSE_HEARTBEAT_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
-    private synchronized void stopKeepAliveHeartbeat() {
+    private void stopKeepAliveHeartbeat() {
         if (heartbeatExecutor != null) {
             heartbeatExecutor.shutdownNow();
             heartbeatExecutor = null;
@@ -212,22 +260,23 @@ public class EmbeddedMcpHttpServer {
         if (!running || activeSseStreams.isEmpty()) {
             return;
         }
-        for (Map.Entry<String, OutputStream> entry : activeSseStreams.entrySet()) {
+        for (Map.Entry<String, SseStreamHolder> entry : activeSseStreams.entrySet()) {
             String sessionId = entry.getKey();
-            OutputStream os = entry.getValue();
+            SseStreamHolder holder = entry.getValue();
+            holder.writeLock.lock();
             try {
-                synchronized (os) {
-                    os.write(SSE_PING_FRAME);
-                    os.flush();
-                }
+                holder.outputStream.write(SSE_PING_FRAME);
+                holder.outputStream.flush();
             } catch (IOException e) {
                 log.debug("SSE 心跳保活探测到死连接，清理 session: {}", sessionId);
                 activeSseStreams.remove(sessionId);
                 try {
-                    os.close();
+                    holder.outputStream.close();
                 } catch (IOException ex) {
                     log.trace("关闭死 SSE 连接输出流异常: {}", ex.getMessage());
                 }
+            } finally {
+                holder.writeLock.unlock();
             }
         }
     }
@@ -256,7 +305,13 @@ public class EmbeddedMcpHttpServer {
      * @return 活动流只读映射
      */
     public Map<String, OutputStream> getActiveSseStreams() {
-        return Collections.unmodifiableMap(activeSseStreams);
+        Map<String, OutputStream> streams = new HashMap<>();
+        activeSseStreams.forEach((k, v) -> {
+            if (v != null && v.outputStream != null) {
+                streams.put(k, v.outputStream);
+            }
+        });
+        return Collections.unmodifiableMap(streams);
     }
 
     /**
@@ -355,7 +410,9 @@ public class EmbeddedMcpHttpServer {
         exchange.sendResponseHeaders(200, 0);
 
         OutputStream os = exchange.getResponseBody();
-        activeSseStreams.put(sessionId, os);
+        SseStreamHolder streamHolder = new SseStreamHolder(os);
+        activeSseStreams.put(sessionId, streamHolder);
+        streamHolder.writeLock.lock();
         try {
             String initEvent = "event: endpoint\ndata: " + endpointUri + "\n\n";
             os.write(initEvent.getBytes(StandardCharsets.UTF_8));
@@ -363,6 +420,8 @@ public class EmbeddedMcpHttpServer {
         } catch (IOException e) {
             activeSseStreams.remove(sessionId);
             log.debug("初始化 SSE 会话流失败: {}", e.getMessage());
+        } finally {
+            streamHolder.writeLock.unlock();
         }
     }
 
@@ -382,17 +441,18 @@ public class EmbeddedMcpHttpServer {
         String responseJson = dispatcher.handleRawJson(requestBody, sessionId != null ? sessionId : "sse-client");
 
         if (responseJson != null && sessionId != null) {
-            OutputStream sseStream = activeSseStreams.get(sessionId);
-            if (sseStream != null) {
+            SseStreamHolder holder = activeSseStreams.get(sessionId);
+            if (holder != null) {
+                holder.writeLock.lock();
                 try {
-                    synchronized (sseStream) {
-                        String sseFrame = "event: message\ndata: " + responseJson + "\n\n";
-                        sseStream.write(sseFrame.getBytes(StandardCharsets.UTF_8));
-                        sseStream.flush();
-                    }
+                    String sseFrame = "event: message\ndata: " + responseJson + "\n\n";
+                    holder.outputStream.write(sseFrame.getBytes(StandardCharsets.UTF_8));
+                    holder.outputStream.flush();
                 } catch (IOException e) {
                     activeSseStreams.remove(sessionId);
                     log.debug("向 SSE 客户端推送响应异常: {}", e.getMessage());
+                } finally {
+                    holder.writeLock.unlock();
                 }
             }
         }
@@ -432,7 +492,15 @@ public class EmbeddedMcpHttpServer {
 
         String expectedToken = null;
         try {
-            AppConfig cfg = AppConfigManager.loadConfig();
+            AppConfig cfg = null;
+            if (configRepository != null) {
+                cfg = configRepository.loadConfig();
+            } else {
+                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+                if (repo != null) {
+                    cfg = repo.loadConfig();
+                }
+            }
             if (cfg != null && cfg.getMcp() != null) {
                 expectedToken = cfg.getMcp().getAuthToken();
             }

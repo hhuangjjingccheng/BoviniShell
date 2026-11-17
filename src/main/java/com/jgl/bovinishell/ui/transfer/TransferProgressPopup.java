@@ -520,7 +520,7 @@ public class TransferProgressPopup extends JWindow {
 
         // 边界安全校验：防止超出屏幕左边界或顶边界
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
-        x = Math.max(10, Math.min(x, screen.width - getWidth() - 10));
+        x = Math.clamp(x, 10, Math.max(10, screen.width - getWidth() - 10));
         y = Math.max(25, y);
 
         setLocation(x, y);

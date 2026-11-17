@@ -28,12 +28,14 @@ import com.jgl.bovinishell.ai.AiDiagnosticService;
 import com.jgl.bovinishell.ai.TerminalErrorInterceptor;
 import com.jgl.bovinishell.ai.TerminalErrorMatch;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.ui.terminal.TerminalAiDiagnosticBadge;
+import com.jgl.bovinishell.ui.terminal.TerminalAutocompleteController;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.recording.SessionCastRecorder;
 import com.jgl.bovinishell.ssh.SshService;
@@ -102,6 +104,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -131,29 +134,16 @@ public class SwingTerminalPanel extends JPanel {
     private volatile boolean reconnecting = false;
     private Rectangle reconnectBannerBounds = null;
 
-    // 终端内联自动补全、输出关键字语法高亮与堆外 MMAP 环形回滚状态
-    private volatile boolean inlineAutocompleteEnabled = true;
+    // 终端内联自动补全控制器与 AI 排障诊断徽标组件
+    private final TerminalAutocompleteController autocompleteController;
+    private final TerminalAiDiagnosticBadge aiDiagnosticBadge;
     private volatile boolean keywordHighlightEnabled = true;
     private volatile boolean mmapScrollbackEnabled = true;
     private volatile MmapScrollbackBuffer mmapScrollbackBuffer;
     private volatile SessionCastRecorder castRecorder;
+    private final ReentrantLock recordingLock = new ReentrantLock();
     private ScheduledFuture<?> recordingRepaintTask;
-    private final TerminalInputLineTracker inputLineTracker = new TerminalInputLineTracker();
-    private List<CompletionCandidate> inlineCandidates = Collections.emptyList();
-    private int selectedCandidateIndex = 0;
-    private boolean inlineSelectionTouched = false;
-    private Rectangle inlinePopupBounds = null;
-    private final List<Rectangle> inlineCandidateRowBounds = new ArrayList<>();
-    private volatile int lastCursorCol = 1;
-    private volatile int lastCursorRow = 1;
-
-    // 终端异常错误流主动感知与 AI 智能诊断拦截状态
     private final TerminalErrorInterceptor errorInterceptor = new TerminalErrorInterceptor();
-    private volatile boolean aiErrorInterceptEnabled = true;
-    private volatile TerminalErrorMatch activeErrorMatch = null;
-    private Rectangle aiDiagnosticCapsuleBounds = null;
-    private Rectangle aiDiagnosticDismissBounds = null;
-    private ScheduledFuture<?> aiDiagnosticDismissTask = null;
     private EventBusManager.Subscription appConfigSubscription = null;
     private Runnable wallpaperChangeListener = null;
 
@@ -188,6 +178,83 @@ public class SwingTerminalPanel extends JPanel {
         this.config = config;
         this.sshService = sshService;
         this.ttyConnector = connector;
+
+        this.autocompleteController = new TerminalAutocompleteController(new TerminalAutocompleteController.Host() {
+            @Override
+            public boolean isConnected() {
+                return SwingTerminalPanel.this.isConnected();
+            }
+
+            @Override
+            public boolean isReconnecting() {
+                return SwingTerminalPanel.this.reconnecting;
+            }
+
+            @Override
+            public boolean isUsingAlternateBuffer() {
+                return jediTermWidget != null && jediTermWidget.getTerminalTextBuffer() != null
+                        && jediTermWidget.getTerminalTextBuffer().isUsingAlternateBuffer();
+            }
+
+            @Override
+            public void sendPayload(String payload) {
+                SwingTerminalPanel.this.sendTerminalPayload(payload);
+            }
+
+            @Override
+            public void dispatchBroadcastBytes(byte[] rawBytes) {
+                SwingTerminalPanel.this.dispatchBroadcastBytes(rawBytes);
+            }
+
+            @Override
+            public void repaint() {
+                SwingTerminalPanel.this.repaint();
+            }
+
+            @Override
+            public void setCursor(Cursor cursor) {
+                TerminalPanel tp = jediTermWidget != null ? jediTermWidget.getTerminalPanel() : null;
+                if (tp != null) {
+                    tp.setCursor(cursor);
+                }
+            }
+
+            @Override
+            public void requestFocus() {
+                SwingTerminalPanel.this.requestFocusInTerminal();
+            }
+
+            @Override
+            public void recordExecutedCommand(String rawCmd) {
+                SwingTerminalPanel.this.recordExecutedCommandIfEligible(rawCmd);
+            }
+        });
+
+        this.aiDiagnosticBadge = new TerminalAiDiagnosticBadge(new TerminalAiDiagnosticBadge.Host() {
+            @Override
+            public Window getWindowAncestor() {
+                return SwingUtilities.getWindowAncestor(SwingTerminalPanel.this);
+            }
+
+            @Override
+            public void insertDraftCommand(String command) {
+                SwingTerminalPanel.this.insertDraftCommand(command);
+            }
+
+            @Override
+            public void repaint() {
+                SwingTerminalPanel.this.repaint();
+            }
+
+            @Override
+            public void setCursor(Cursor cursor) {
+                TerminalPanel tp = jediTermWidget != null ? jediTermWidget.getTerminalPanel() : null;
+                if (tp != null) {
+                    tp.setCursor(cursor);
+                }
+            }
+        });
+
         setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder());
         isDarkTheme = ThemeUtils.getEffectiveTheme() != null &&
@@ -244,10 +311,10 @@ public class SwingTerminalPanel extends JPanel {
         reloadAssistConfig();
         reloadWallpaperConfig();
         errorInterceptor.setErrorListener(match -> {
-            if (!aiErrorInterceptEnabled) {
+            if (!aiDiagnosticBadge.isEnabled()) {
                 return;
             }
-            SwingUtilities.invokeLater(() -> showAiDiagnosticCapsule(match));
+            SwingUtilities.invokeLater(() -> aiDiagnosticBadge.show(match));
         });
         this.wallpaperChangeListener = this::applyTheme;
         TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
@@ -262,11 +329,23 @@ public class SwingTerminalPanel extends JPanel {
         });
     }
 
+    private static AppConfig getAppConfig() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable t) {
+            log.trace("读取 ConfigRepository 异常: {}", t.getMessage());
+        }
+        return new AppConfig();
+    }
+
     /**
      * 获取配置文件中的基准终端字号
      */
     public static int getConfiguredBaseFontSize() {
-        int size = AppConfigManager.loadConfig().getTerminalFontSize();
+        int size = getAppConfig().getTerminalFontSize();
         return size > 0 ? size : 13;
     }
 
@@ -364,7 +443,7 @@ public class SwingTerminalPanel extends JPanel {
 
             @Override
             public int caretBlinkingMs() {
-                boolean blink = AppConfigManager.loadConfig().isTerminalCursorBlink();
+                boolean blink = getAppConfig().isTerminalCursorBlink();
                 return blink ? 505 : 0;
             }
 
@@ -414,7 +493,7 @@ public class SwingTerminalPanel extends JPanel {
 
             @Override
             public TextStyle getSelectionColor() {
-                TerminalConfig cfg = AppConfigManager.loadConfig().getTerminal();
+                TerminalConfig cfg = getAppConfig().getTerminal();
                 boolean hasWp = hasWallpaper();
                 TerminalSelectionColorResolver.ResolvedSelectionStyle resolved =
                         TerminalSelectionColorResolver.resolve(cfg, hasWp, isDarkTheme);
@@ -494,13 +573,7 @@ public class SwingTerminalPanel extends JPanel {
                 @Override
                 public void mousePressed(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e)) {
-                        if (aiDiagnosticCapsuleBounds != null && aiDiagnosticCapsuleBounds.contains(e.getPoint())) {
-                            e.consume();
-                            if (aiDiagnosticDismissBounds != null && aiDiagnosticDismissBounds.contains(e.getPoint())) {
-                                dismissAiDiagnosticCapsule();
-                            } else {
-                                openAiDiagnosticDialog();
-                            }
+                        if (aiDiagnosticBadge.handleMousePressed(e)) {
                             return;
                         }
                         if (!isConnected() && !reconnecting
@@ -509,28 +582,15 @@ public class SwingTerminalPanel extends JPanel {
                             requestInPlaceReconnect();
                             return;
                         }
-                        if (isInlineAutocompleteVisible()) {
-                            if (inlinePopupBounds != null && inlinePopupBounds.contains(e.getPoint())) {
-                                for (int i = 0; i < inlineCandidateRowBounds.size(); i++) {
-                                    if (inlineCandidateRowBounds.get(i).contains(e.getPoint())) {
-                                        e.consume();
-                                        acceptInlineCompletion(i);
-                                        return;
-                                    }
-                                }
-                                e.consume();
-                                return;
-                            } else {
-                                dismissInlineAutocomplete();
-                            }
+                        if (autocompleteController.handleMousePressed(e)) {
+                            return;
                         }
                     }
                 }
 
                 @Override
                 public void mouseMoved(MouseEvent e) {
-                    if (aiDiagnosticCapsuleBounds != null && aiDiagnosticCapsuleBounds.contains(e.getPoint())) {
-                        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    if (aiDiagnosticBadge.handleMouseMoved(e)) {
                         return;
                     }
                     if (!isConnected() && !reconnecting && reconnectBannerBounds != null
@@ -538,19 +598,8 @@ public class SwingTerminalPanel extends JPanel {
                         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                         return;
                     }
-                    if (isInlineAutocompleteVisible() && inlinePopupBounds != null
-                            && inlinePopupBounds.contains(e.getPoint())) {
-                        for (int i = 0; i < inlineCandidateRowBounds.size(); i++) {
-                            if (inlineCandidateRowBounds.get(i).contains(e.getPoint())) {
-                                if (selectedCandidateIndex != i) {
-                                    selectedCandidateIndex = i;
-                                    inlineSelectionTouched = true;
-                                    repaint();
-                                }
-                                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                                return;
-                            }
-                        }
+                    if (autocompleteController.handleMouseMoved(e)) {
+                        return;
                     }
                     setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
                 }
@@ -562,8 +611,7 @@ public class SwingTerminalPanel extends JPanel {
         @Override
         public void setCursor(int x, int y) {
             super.setCursor(x, y);
-            lastCursorCol = x;
-            lastCursorRow = y;
+            autocompleteController.updateCursor(x, y);
         }
 
         @Override
@@ -577,41 +625,8 @@ public class SwingTerminalPanel extends JPanel {
                     return;
                 }
             }
-            if (e != null && isInlineAutocompleteVisible() && e.getID() == KeyEvent.KEY_PRESSED) {
-                boolean hasModifier = e.isControlDown() || e.isMetaDown() || e.isAltDown();
-                if (!hasModifier) {
-                    switch (e.getKeyCode()) {
-                        case KeyEvent.VK_ESCAPE -> {
-                            e.consume();
-                            dismissInlineAutocomplete();
-                            return;
-                        }
-                        case KeyEvent.VK_DOWN -> {
-                            e.consume();
-                            moveInlineSelection(1);
-                            return;
-                        }
-                        case KeyEvent.VK_UP -> {
-                            e.consume();
-                            moveInlineSelection(-1);
-                            return;
-                        }
-                        case KeyEvent.VK_TAB -> {
-                            e.consume();
-                            acceptSelectedInlineCompletion();
-                            return;
-                        }
-                        case KeyEvent.VK_ENTER -> {
-                            if (inlineSelectionTouched) {
-                                e.consume();
-                                acceptSelectedInlineCompletion();
-                                return;
-                            }
-                        }
-                        default -> {
-                        }
-                    }
-                }
+            if (autocompleteController.handleKeyEvent(e)) {
+                return;
             }
             super.processKeyEvent(e);
         }
@@ -693,210 +708,22 @@ public class SwingTerminalPanel extends JPanel {
                 if (isRecording()) {
                     paintRecordingBadge(g2);
                 }
-                if (activeErrorMatch != null) {
-                    paintAiDiagnosticCapsule(g2);
-                } else {
-                    aiDiagnosticCapsuleBounds = null;
-                    aiDiagnosticDismissBounds = null;
-                }
+                aiDiagnosticBadge.paint(g2, getWidth(), getHeight());
                 if (!isConnected() || reconnecting) {
-                    inlinePopupBounds = null;
-                    inlineCandidateRowBounds.clear();
+                    autocompleteController.clearPopupBounds();
                     paintReconnectBanner(g2);
                 } else {
                     reconnectBannerBounds = null;
-                    if (isInlineAutocompleteVisible()) {
-                        paintInlineAutocompletePopup(g2);
+                    if (autocompleteController.isVisible()) {
+                        autocompleteController.paintPopup(g2, getWidth(), getHeight(), myCharSize, getInsetX(), isDarkTheme);
                     } else {
-                        inlinePopupBounds = null;
-                        inlineCandidateRowBounds.clear();
+                        autocompleteController.clearPopupBounds();
                     }
                 }
             } catch (Exception e) {
                 // 捕获 JediTerm 在多线程数据流接收与行缓冲区初始化/滚动竞态下的偶发渲染异常，防止全局异常弹窗干扰
                 log.debug("JediTerm paintComponent caught transient buffer exception: {}", e.getMessage());
             }
-        }
-
-        /**
-         * 在光标正下方（靠近底部时自动翻转至光标上方）绘制半透明水晶玻璃内联自动补全浮窗（WindTerm 同款）
-         */
-        private void paintInlineAutocompletePopup(Graphics2D g2) {
-            List<CompletionCandidate> candidates = inlineCandidates;
-            if (candidates == null || candidates.isEmpty()) {
-                inlinePopupBounds = null;
-                inlineCandidateRowBounds.clear();
-                return;
-            }
-            int panelW = getWidth();
-            int panelH = getHeight();
-            if (panelW < 160 || panelH < 80) {
-                inlinePopupBounds = null;
-                inlineCandidateRowBounds.clear();
-                return;
-            }
-
-            Graphics2D popG = (Graphics2D) g2.create();
-            try {
-                popG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                popG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
-                Font cmdFont = FontUtils.getTerminalFont(Font.PLAIN, 12f);
-                Font cmdBoldFont = FontUtils.getTerminalFont(Font.BOLD, 12f);
-                Font metaFont = FontUtils.getUIFont(Font.PLAIN, 11f);
-                Font hintFont = FontUtils.getUIFont(Font.PLAIN, 10.5f);
-
-                FontMetrics cmdFm = popG.getFontMetrics(cmdFont);
-                FontMetrics metaFm = popG.getFontMetrics(metaFont);
-                FontMetrics hintFm = popG.getFontMetrics(hintFont);
-
-                int count = Math.min(MAX_INLINE_CANDIDATES, candidates.size());
-                int rowH = 24;
-                int footerH = 20;
-                int padX = 10;
-                int padY = 5;
-
-                int desiredW = 280;
-                for (int i = 0; i < count; i++) {
-                    CompletionCandidate c = candidates.get(i);
-                    String badge = c.getSource().getBadgeText();
-                    String desc = c.getDescription();
-                    String rightText = (desc != null && !desc.isEmpty()) ? (desc + " · " + badge) : badge;
-                    int rowNeedW = padX * 2 + cmdFm.stringWidth(c.getCommand()) + 24 + metaFm.stringWidth(rightText);
-                    if (rowNeedW > desiredW) {
-                        desiredW = rowNeedW;
-                    }
-                }
-                int maxPopupW = Math.clamp(panelW - 16, 160, 520);
-                int popupW = Math.min(desiredW, maxPopupW);
-                int popupH = padY * 2 + count * rowH + footerH;
-
-                int charW = (myCharSize != null && myCharSize.width > 0) ? myCharSize.width : 8;
-                int charH = (myCharSize != null && myCharSize.height > 0) ? myCharSize.height : 16;
-                int col = Math.max(1, lastCursorCol);
-                int row = Math.max(1, lastCursorRow);
-
-                int anchorX = getInsetX() + (col - 1) * charW;
-                int belowY = row * charH + 4;
-                int aboveY = (row - 1) * charH - popupH - 4;
-
-                int popupX = Math.max(6, Math.min(anchorX, panelW - popupW - 6));
-                int popupY;
-                if (belowY + popupH <= panelH - 6 || aboveY < 4) {
-                    popupY = Math.min(belowY, Math.max(4, panelH - popupH - 6));
-                } else {
-                    popupY = aboveY;
-                }
-
-                inlinePopupBounds = new Rectangle(popupX, popupY, popupW, popupH);
-                inlineCandidateRowBounds.clear();
-
-                // 1. 轻微投影与半透明微透水晶玻璃面板背景
-                Color shadowColor = isDarkTheme ? new Color(0, 0, 0, 95) : new Color(15, 23, 42, 35);
-                popG.setColor(shadowColor);
-                popG.fillRoundRect(popupX + 1, popupY + 2, popupW, popupH, 10, 10);
-
-                Color glassBg = isDarkTheme ? new Color(26, 30, 38, 238) : new Color(252, 253, 255, 242);
-                Color borderColor = isDarkTheme ? new Color(255, 255, 255, 42) : new Color(15, 23, 42, 36);
-                popG.setColor(glassBg);
-                popG.fillRoundRect(popupX, popupY, popupW, popupH, 10, 10);
-                popG.setColor(borderColor);
-                popG.drawRoundRect(popupX, popupY, popupW - 1, popupH - 1, 10, 10);
-
-                Color selBg = isDarkTheme ? new Color(0x35, 0x74, 0xF0, 58) : new Color(0x35, 0x74, 0xF0, 36);
-                Color accentBlue = isDarkTheme ? new Color(0x60, 0xA5, 0xFA) : new Color(0x25, 0x63, 0xEB);
-                Color normalFg = isDarkTheme ? new Color(225, 228, 234) : new Color(30, 35, 45);
-                Color mutedFg = isDarkTheme ? new Color(148, 156, 170) : new Color(110, 118, 132);
-
-                int selIdx = Math.max(0, Math.min(selectedCandidateIndex, count - 1));
-
-                // 2. 逐行绘制补全候选项
-                for (int i = 0; i < count; i++) {
-                    CompletionCandidate cand = candidates.get(i);
-                    int rowY = popupY + padY + i * rowH;
-                    Rectangle rowRect = new Rectangle(popupX + 4, rowY, popupW - 8, rowH);
-                    inlineCandidateRowBounds.add(rowRect);
-
-                    if (i == selIdx) {
-                        popG.setColor(selBg);
-                        popG.fillRoundRect(rowRect.x, rowRect.y, rowRect.width, rowRect.height, 6, 6);
-                        popG.setColor(accentBlue);
-                        popG.fillRoundRect(rowRect.x + 2, rowRect.y + 4, 3, rowRect.height - 8, 2, 2);
-                    }
-
-                    String badge = cand.getSource().getBadgeText();
-                    String desc = cand.getDescription();
-                    String rightText = (desc != null && !desc.isEmpty()) ? (desc + " · " + badge) : badge;
-                    int rightW = metaFm.stringWidth(rightText);
-                    int maxCmdPixelW = Math.max(60, popupW - padX * 2 - rightW - 18);
-
-                    String cmd = cand.getCommand();
-                    String displayCmd = ellipsizeCommand(cmd, cmdFm, maxCmdPixelW);
-
-                    int textX = popupX + padX + 4;
-                    int cmdBaselineY = rowY + ((rowH - cmdFm.getHeight()) / 2) + cmdFm.getAscent();
-
-                    int matchStart = cand.getMatchStart();
-                    int matchEnd = Math.min(displayCmd.length(), matchStart + cand.getMatchLength());
-                    if (matchStart >= 0 && matchEnd > matchStart && matchStart < displayCmd.length()) {
-                        String pre = displayCmd.substring(0, matchStart);
-                        String hit = displayCmd.substring(matchStart, matchEnd);
-                        String post = displayCmd.substring(matchEnd);
-
-                        int curX = textX;
-                        if (!pre.isEmpty()) {
-                            popG.setFont(cmdFont);
-                            popG.setColor(normalFg);
-                            popG.drawString(pre, curX, cmdBaselineY);
-                            curX += cmdFm.stringWidth(pre);
-                        }
-                        popG.setFont(cmdBoldFont);
-                        popG.setColor(accentBlue);
-                        popG.drawString(hit, curX, cmdBaselineY);
-                        curX += popG.getFontMetrics(cmdBoldFont).stringWidth(hit);
-                        if (!post.isEmpty()) {
-                            popG.setFont(cmdFont);
-                            popG.setColor(normalFg);
-                            popG.drawString(post, curX, cmdBaselineY);
-                        }
-                    } else {
-                        popG.setFont(cmdFont);
-                        popG.setColor(normalFg);
-                        popG.drawString(displayCmd, textX, cmdBaselineY);
-                    }
-
-                    popG.setFont(metaFont);
-                    popG.setColor(mutedFg);
-                    int metaBaselineY = rowY + ((rowH - metaFm.getHeight()) / 2) + metaFm.getAscent();
-                    popG.drawString(rightText, popupX + popupW - padX - rightW, metaBaselineY);
-                }
-
-                // 3. 底部快捷键提示栏
-                int footerTopY = popupY + padY + count * rowH + 2;
-                popG.setColor(isDarkTheme ? new Color(255, 255, 255, 22) : new Color(0, 0, 0, 18));
-                popG.drawLine(popupX + 8, footerTopY, popupX + popupW - 8, footerTopY);
-
-                String hintText = I18nUtils.getString(I18nKeys.TERMINAL_AUTOCOMPLETE_FOOTER_HINT);
-                popG.setFont(hintFont);
-                popG.setColor(mutedFg);
-                int hintBaselineY = footerTopY + ((footerH - hintFm.getHeight()) / 2) + hintFm.getAscent();
-                popG.drawString(hintText, popupX + padX + 2, hintBaselineY);
-            } finally {
-                popG.dispose();
-            }
-        }
-
-        private String ellipsizeCommand(String cmd, FontMetrics fm, int maxWidth) {
-            if (cmd == null || fm.stringWidth(cmd) <= maxWidth) {
-                return cmd != null ? cmd : "";
-            }
-            String ellipsis = "...";
-            int ellipsisW = fm.stringWidth(ellipsis);
-            int len = cmd.length();
-            while (len > 1 && fm.stringWidth(cmd.substring(0, len)) + ellipsisW > maxWidth) {
-                len--;
-            }
-            return cmd.substring(0, Math.max(1, len)) + ellipsis;
         }
 
         /**
@@ -1001,66 +828,6 @@ public class SwingTerminalPanel extends JPanel {
             }
         }
 
-        private void paintAiDiagnosticCapsule(Graphics2D g2) {
-            TerminalErrorMatch match = activeErrorMatch;
-            if (match == null) {
-                aiDiagnosticCapsuleBounds = null;
-                aiDiagnosticDismissBounds = null;
-                return;
-            }
-            Graphics2D cg = (Graphics2D) g2.create();
-            try {
-                cg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                cg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
-                Font font = FontUtils.getUIFont(Font.BOLD, 12f);
-                cg.setFont(font);
-                FontMetrics fm = cg.getFontMetrics();
-
-                String displayText = "⚡ AI 诊断: " + match.getTitle();
-                int maxTextW = Math.clamp(getWidth() - 80, 160, 360);
-                if (fm.stringWidth(displayText) > maxTextW) {
-                    while (displayText.length() > 6 && fm.stringWidth(displayText + "...") > maxTextW) {
-                        displayText = displayText.substring(0, displayText.length() - 1);
-                    }
-                    displayText = displayText + "...";
-                }
-
-                int textW = fm.stringWidth(displayText);
-                int capsuleW = textW + 50;
-                int capsuleH = 28;
-                int capsuleX = Math.max(12, getWidth() - capsuleW - 16);
-                int capsuleY = Math.max(12, getHeight() - capsuleH - 14);
-
-                // 胶囊主阴影与毛玻璃深靛蓝背景
-                cg.setColor(new Color(15, 23, 42, 80));
-                cg.fillRoundRect(capsuleX + 1, capsuleY + 2, capsuleW, capsuleH, 14, 14);
-
-                cg.setColor(new Color(79, 70, 229, 235));
-                cg.fillRoundRect(capsuleX, capsuleY, capsuleW, capsuleH, 14, 14);
-
-                cg.setColor(new Color(255, 255, 255, 70));
-                cg.drawRoundRect(capsuleX, capsuleY, capsuleW, capsuleH, 14, 14);
-
-                // 绘制文本
-                cg.setColor(Color.WHITE);
-                int textY = capsuleY + ((capsuleH - fm.getHeight()) / 2) + fm.getAscent();
-                cg.drawString(displayText, capsuleX + 14, textY);
-
-                // 绘制右侧快捷关闭图标 '×'
-                int closeX = capsuleX + capsuleW - 20;
-                cg.setColor(new Color(255, 255, 255, 180));
-                Font closeFont = FontUtils.getUIFont(Font.PLAIN, 13f);
-                cg.setFont(closeFont);
-                cg.drawString("×", closeX + 2, textY);
-
-                aiDiagnosticCapsuleBounds = new Rectangle(capsuleX, capsuleY, capsuleW, capsuleH);
-                aiDiagnosticDismissBounds = new Rectangle(closeX - 2, capsuleY, 20, capsuleH);
-            } finally {
-                cg.dispose();
-            }
-        }
-
         private Graphics2D wrapTerminalGraphics(Graphics2D g2, boolean transparent) {
             return new Graphics2DProxy(g2) {
                 private char[] cachedHighlightBuf;
@@ -1158,9 +925,9 @@ public class SwingTerminalPanel extends JPanel {
                     int maxX = screenLoc.x + Math.max(0, getWidth() - 1);
                     int minY = screenLoc.y;
                     int maxY = screenLoc.y + Math.max(0, getHeight());
-                    r.x = Math.max(minX, Math.min(r.x, maxX));
+                    r.x = Math.clamp(r.x, minX, maxX);
                     // 向下微调 4px，使系统输入法候选弹窗紧贴当前终端光标正下方，不遮挡内联预编辑文本
-                    r.y = Math.max(minY, Math.min(r.y + 4, maxY));
+                    r.y = Math.clamp(r.y + 4, minY, maxY);
                     r.width = 0;
                     r.height = 0;
                     return r;
@@ -1397,14 +1164,12 @@ public class SwingTerminalPanel extends JPanel {
      * 从全局配置同步终端内联自动补全、输出关键字语法高亮与堆外 MMAP 回滚开关
      */
     public void reloadAssistConfig() {
-        AppConfig appCfg = AppConfigManager.loadConfig();
-        this.inlineAutocompleteEnabled = appCfg.isTerminalInlineAutocomplete();
+        AppConfig appCfg = getAppConfig();
+        this.autocompleteController.setEnabled(appCfg.isTerminalInlineAutocomplete());
         this.keywordHighlightEnabled = appCfg.isTerminalKeywordHighlight();
         this.mmapScrollbackEnabled = appCfg.isTerminalMmapScrollbackEnabled();
-        this.aiErrorInterceptEnabled = appCfg.getTerminal() != null && appCfg.getTerminal().isAiErrorInterceptEnabled();
-        if (!this.aiErrorInterceptEnabled) {
-            dismissAiDiagnosticCapsule();
-        }
+        boolean aiEnabled = appCfg.getTerminal() != null && appCfg.getTerminal().isAiErrorInterceptEnabled();
+        this.aiDiagnosticBadge.setEnabled(aiEnabled);
         if (this.mmapScrollbackEnabled && this.mmapScrollbackBuffer == null) {
             try {
                 String tag = (config != null && config.getName() != null && !config.getName().isBlank())
@@ -1414,9 +1179,6 @@ public class SwingTerminalPanel extends JPanel {
             } catch (Exception e) {
                 log.warn("初始化堆外 MMAP 终端回滚缓冲区失败，自动降级为纯内存回滚: {}", e.getMessage());
             }
-        }
-        if (!this.inlineAutocompleteEnabled) {
-            dismissInlineAutocomplete();
         }
     }
 
@@ -1441,13 +1203,12 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     public boolean isInlineAutocompleteEnabled() {
-        return inlineAutocompleteEnabled;
+        return autocompleteController != null && autocompleteController.isEnabled();
     }
 
     public void setInlineAutocompleteEnabled(boolean enabled) {
-        this.inlineAutocompleteEnabled = enabled;
-        if (!enabled) {
-            dismissInlineAutocomplete();
+        if (autocompleteController != null) {
+            autocompleteController.setEnabled(enabled);
         }
         repaint();
     }
@@ -1465,153 +1226,75 @@ public class SwingTerminalPanel extends JPanel {
      * 判断当前光标跟随式内联自动补全浮窗是否处于可见状态
      */
     public boolean isInlineAutocompleteVisible() {
-        if (!inlineAutocompleteEnabled || !isConnected() || reconnecting) {
-            return false;
-        }
-        if (jediTermWidget != null && jediTermWidget.getTerminalTextBuffer() != null
-                && jediTermWidget.getTerminalTextBuffer().isUsingAlternateBuffer()) {
-            // 处于 vim / htop / less / tmux 等全屏备用缓冲区时自动静默，绝不弹出命令补全浮窗
-            return false;
-        }
-        return inlineCandidates != null && !inlineCandidates.isEmpty();
+        return autocompleteController.isVisible();
     }
 
     public List<CompletionCandidate> getInlineCandidates() {
-        return inlineCandidates != null ? Collections.unmodifiableList(inlineCandidates) : List.of();
+        return autocompleteController.getCandidates();
     }
 
     public int getSelectedCandidateIndex() {
-        return selectedCandidateIndex;
+        return autocompleteController.getSelectedIndex();
     }
 
     public String getTrackedCurrentInput() {
-        return inputLineTracker.getCurrentInput();
+        return autocompleteController.getTrackedCurrentInput();
     }
 
     /**
      * 隐藏内联自动补全浮窗
      */
     public void dismissInlineAutocomplete() {
-        boolean hadPopup = inlineCandidates != null && !inlineCandidates.isEmpty();
-        this.inlineCandidates = Collections.emptyList();
-        this.selectedCandidateIndex = 0;
-        this.inlineSelectionTouched = false;
-        this.inlinePopupBounds = null;
-        this.inlineCandidateRowBounds.clear();
-        if (hadPopup) {
-            SwingUtilities.invokeLater(this::repaint);
-        }
+        autocompleteController.dismiss();
     }
 
     /**
      * 上下移动内联自动补全选中项
      */
     public void moveInlineSelection(int delta) {
-        if (inlineCandidates == null || inlineCandidates.isEmpty()) {
-            return;
-        }
-        int count = Math.min(MAX_INLINE_CANDIDATES, inlineCandidates.size());
-        selectedCandidateIndex = (selectedCandidateIndex + delta + count) % count;
-        inlineSelectionTouched = true;
-        repaint();
+        autocompleteController.moveSelection(delta);
     }
 
     /**
      * 采纳当前高亮的补全候选项并写入 TTY
      */
     public boolean acceptSelectedInlineCompletion() {
-        return acceptInlineCompletion(selectedCandidateIndex);
+        return autocompleteController.acceptSelected();
     }
 
     /**
      * 采纳指定索引的补全候选项并写入 TTY
      */
     public boolean acceptInlineCompletion(int index) {
-        List<CompletionCandidate> candidates = inlineCandidates;
-        if (candidates == null || index < 0 || index >= candidates.size()) {
-            return false;
-        }
-        CompletionCandidate chosen = candidates.get(index);
-        String currentInput = inputLineTracker.getCurrentInput();
-        String payload = TerminalInlineCompletionProvider.computeCompletionWriteString(currentInput, chosen);
-
-        dismissInlineAutocomplete();
-        inputLineTracker.reset();
-        inputLineTracker.feed(chosen.getCommand());
-
-        if (!payload.isEmpty()) {
-            byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
-            TerminalStarter starter = jediTermWidget != null ? jediTermWidget.getTerminalStarter() : null;
-            if (starter != null) {
-                starter.sendString(payload, false);
-                dispatchBroadcastBytes(payloadBytes);
-            } else if (ttyConnector != null) {
-                try {
-                    ttyConnector.write(payload);
-                    dispatchBroadcastBytes(payloadBytes);
-                } catch (IOException e) {
-                    log.debug("Failed to write inline completion to TTY: {}", e.getMessage());
-                }
-            }
-        }
-        requestFocusInTerminal();
-        return true;
+        return autocompleteController.accept(index);
     }
 
     /**
      * 供单元测试模拟用户在终端中输入字符序列以验证内联补全浮窗状态
      */
     public void simulateUserInputForAutocomplete(String text) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        onUserTerminalInput(text, null);
+        autocompleteController.simulateUserInput(text);
     }
 
     private void onUserTerminalInput(String text, byte[] rawBytes) {
-        if (rawBytes != null && rawBytes.length > 0) {
-            dispatchBroadcastBytes(rawBytes);
-        }
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        Runnable uiUpdate = () -> {
-            if (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0) {
-                String pendingCmd = inputLineTracker.getCurrentInput();
-                recordExecutedCommandIfEligible(pendingCmd);
-            }
-            inputLineTracker.feed(text);
-            refreshInlineAutocompleteCandidates();
-        };
-        if (SwingUtilities.isEventDispatchThread()) {
-            uiUpdate.run();
-        } else {
-            SwingUtilities.invokeLater(uiUpdate);
-        }
+        autocompleteController.onUserTerminalInput(text, rawBytes);
     }
 
-    private void refreshInlineAutocompleteCandidates() {
-        if (!inlineAutocompleteEnabled || !isConnected() || reconnecting
-                || (jediTermWidget != null && jediTermWidget.getTerminalTextBuffer() != null
-                && jediTermWidget.getTerminalTextBuffer().isUsingAlternateBuffer())) {
-            dismissInlineAutocomplete();
-            return;
+    private void sendTerminalPayload(String payload) {
+        if (payload == null || payload.isEmpty()) return;
+        byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
+        TerminalStarter starter = jediTermWidget != null ? jediTermWidget.getTerminalStarter() : null;
+        if (starter != null) {
+            starter.sendString(payload, false);
+            dispatchBroadcastBytes(payloadBytes);
+        } else if (ttyConnector != null) {
+            try {
+                ttyConnector.write(payload);
+                dispatchBroadcastBytes(payloadBytes);
+            } catch (IOException e) {
+                log.debug("写入自动补全至 TTY 异常: {}", e.getMessage());
+            }
         }
-        String currentInput = inputLineTracker.getCurrentInput();
-        if (currentInput == null || currentInput.isBlank()) {
-            dismissInlineAutocomplete();
-            return;
-        }
-        List<CompletionCandidate> suggestions =
-                TerminalInlineCompletionProvider.suggest(currentInput, MAX_INLINE_CANDIDATES);
-        if (suggestions.isEmpty()) {
-            dismissInlineAutocomplete();
-            return;
-        }
-        this.inlineCandidates = suggestions;
-        this.selectedCandidateIndex = 0;
-        this.inlineSelectionTouched = false;
-        repaint();
     }
 
     private void recordExecutedCommandIfEligible(String rawCmd) {
@@ -1645,59 +1328,26 @@ public class SwingTerminalPanel extends JPanel {
      * @param match 终端捕获的错误特征模型
      */
     public void showAiDiagnosticCapsule(TerminalErrorMatch match) {
-        if (match == null) {
-            return;
-        }
-        this.activeErrorMatch = match;
-        if (aiDiagnosticDismissTask != null) {
-            aiDiagnosticDismissTask.cancel(false);
-        }
-        aiDiagnosticDismissTask = AppExecutors.scheduler().schedule(() -> {
-            SwingUtilities.invokeLater(() -> {
-                this.activeErrorMatch = null;
-                this.aiDiagnosticCapsuleBounds = null;
-                this.aiDiagnosticDismissBounds = null;
-                repaint();
-            });
-        }, 15, TimeUnit.SECONDS);
-        repaint();
+        aiDiagnosticBadge.show(match);
     }
 
     /**
      * 主动关闭收起 AI 诊断气泡
      */
     public void dismissAiDiagnosticCapsule() {
-        this.activeErrorMatch = null;
-        this.aiDiagnosticCapsuleBounds = null;
-        this.aiDiagnosticDismissBounds = null;
-        if (aiDiagnosticDismissTask != null) {
-            aiDiagnosticDismissTask.cancel(false);
-            aiDiagnosticDismissTask = null;
-        }
-        repaint();
+        aiDiagnosticBadge.dismiss();
     }
 
-    /**
-     * 点击 AI 诊断气泡唤起详细排障交互弹窗
-     */
-    private void openAiDiagnosticDialog() {
-        TerminalErrorMatch match = activeErrorMatch;
-        dismissAiDiagnosticCapsule();
-        if (match == null) {
-            return;
-        }
-        Window win = SwingUtilities.getWindowAncestor(this);
-        AiDiagnosticService aiService;
-        try {
-            aiService = AppContext.getService(AiDiagnosticService.class);
-            if (aiService == null) {
-                aiService = new AiDiagnosticService();
-            }
-        } catch (Exception ignored) {
-            aiService = new AiDiagnosticService();
-        }
-        AiDiagnosticDialog dialog = new AiDiagnosticDialog(win, match, aiService, this::insertDraftCommand);
-        dialog.setVisible(true);
+    public TerminalErrorMatch getActiveErrorMatch() {
+        return aiDiagnosticBadge.getActiveErrorMatch();
+    }
+
+    public TerminalAutocompleteController getAutocompleteController() {
+        return autocompleteController;
+    }
+
+    public TerminalAiDiagnosticBadge getAiDiagnosticBadge() {
+        return aiDiagnosticBadge;
     }
 
     /**
@@ -1722,15 +1372,6 @@ public class SwingTerminalPanel extends JPanel {
      */
     public TerminalErrorInterceptor getErrorInterceptor() {
         return errorInterceptor;
-    }
-
-    /**
-     * 获取当前处于活跃展示状态的 AI 诊断错误模型。
-     *
-     * @return 错误模型
-     */
-    public TerminalErrorMatch getActiveErrorMatch() {
-        return activeErrorMatch;
     }
 
     private void dispatchBroadcastBytes(byte[] bytes) {
@@ -1776,7 +1417,7 @@ public class SwingTerminalPanel extends JPanel {
                     rec.recordOutput(buf, offset, n);
                 }
                 TerminalErrorInterceptor interceptor = errorInterceptor;
-                if (interceptor != null && aiErrorInterceptEnabled) {
+                if (interceptor != null && aiDiagnosticBadge.isEnabled()) {
                     interceptor.feedChunk(buf, offset, n);
                 }
             }
@@ -1846,8 +1487,13 @@ public class SwingTerminalPanel extends JPanel {
      * 关闭终端并释放资源（按正确依赖倒序释放：JediTerm模拟器 -> TTY管道与通道 -> 底层连接/SSH服务）。
      */
     public void close() {
-        inputLineTracker.reset();
-        dismissInlineAutocomplete();
+        if (autocompleteController != null) {
+            autocompleteController.reset();
+            autocompleteController.dismiss();
+        }
+        if (aiDiagnosticBadge != null) {
+            aiDiagnosticBadge.dismiss();
+        }
         // 1. 先优雅停止 JediTerm 运行会话，停止终端调度器，防止后续从流中继续读取或渲染
         if (jediTermWidget != null) {
             try {
@@ -1910,23 +1556,28 @@ public class SwingTerminalPanel extends JPanel {
      *
      * @return 录像生成的目标文件路径
      */
-    public synchronized Path startRecording() {
-        if (castRecorder != null && castRecorder.isRecording()) {
+    public Path startRecording() {
+        recordingLock.lock();
+        try {
+            if (castRecorder != null && castRecorder.isRecording()) {
+                return castRecorder.getRecordingFile();
+            }
+            String tag = (config != null && config.getName() != null && !config.getName().isBlank())
+                    ? config.getName()
+                    : "local";
+            int cols = getTerminalColumns();
+            int rows = getTerminalRows();
+            this.castRecorder = SessionCastRecorder.createDefault(tag, cols, rows);
+            this.castRecorder.start();
+            if (recordingRepaintTask == null || recordingRepaintTask.isDone()) {
+                recordingRepaintTask = AppExecutors.scheduler().scheduleAtFixedRate(
+                        () -> SwingUtilities.invokeLater(this::repaint), 1, 1, TimeUnit.SECONDS);
+            }
+            SwingUtilities.invokeLater(this::repaint);
             return castRecorder.getRecordingFile();
+        } finally {
+            recordingLock.unlock();
         }
-        String tag = (config != null && config.getName() != null && !config.getName().isBlank())
-                ? config.getName()
-                : "local";
-        int cols = getTerminalColumns();
-        int rows = getTerminalRows();
-        this.castRecorder = SessionCastRecorder.createDefault(tag, cols, rows);
-        this.castRecorder.start();
-        if (recordingRepaintTask == null || recordingRepaintTask.isDone()) {
-            recordingRepaintTask = AppExecutors.scheduler().scheduleAtFixedRate(
-                    () -> SwingUtilities.invokeLater(this::repaint), 1, 1, TimeUnit.SECONDS);
-        }
-        SwingUtilities.invokeLater(this::repaint);
-        return castRecorder.getRecordingFile();
     }
 
     /**
@@ -1934,20 +1585,25 @@ public class SwingTerminalPanel extends JPanel {
      *
      * @return 录像文件路径（若未在录制则返回 null）
      */
-    public synchronized Path stopRecording() {
-        if (recordingRepaintTask != null) {
-            recordingRepaintTask.cancel(true);
-            recordingRepaintTask = null;
+    public Path stopRecording() {
+        recordingLock.lock();
+        try {
+            if (recordingRepaintTask != null) {
+                recordingRepaintTask.cancel(true);
+                recordingRepaintTask = null;
+            }
+            if (castRecorder != null) {
+                Path file = castRecorder.getRecordingFile();
+                castRecorder.stop();
+                castRecorder.close();
+                castRecorder = null;
+                SwingUtilities.invokeLater(this::repaint);
+                return file;
+            }
+            return null;
+        } finally {
+            recordingLock.unlock();
         }
-        if (castRecorder != null) {
-            Path file = castRecorder.getRecordingFile();
-            castRecorder.stop();
-            castRecorder.close();
-            castRecorder = null;
-            SwingUtilities.invokeLater(this::repaint);
-            return file;
-        }
-        return null;
     }
 
     /**
@@ -2134,8 +1790,10 @@ public class SwingTerminalPanel extends JPanel {
         this.sshService = newSshService;
         this.ttyConnector = newConnector;
         this.reconnecting = false;
-        this.inputLineTracker.reset();
-        dismissInlineAutocomplete();
+        if (autocompleteController != null) {
+            autocompleteController.reset();
+            autocompleteController.dismiss();
+        }
         SwingUtilities.invokeLater(() -> {
             if (jediTermWidget != null) {
                 TerminalPanel tp = jediTermWidget.getTerminalPanel();
@@ -2197,7 +1855,7 @@ public class SwingTerminalPanel extends JPanel {
      */
     private void applyCursorConfig(TerminalPanel panel) {
         if (panel == null) return;
-        AppConfig appConfig = AppConfigManager.loadConfig();
+        AppConfig appConfig = getAppConfig();
         boolean blink = appConfig.isTerminalCursorBlink();
         String shapeStr = appConfig.getTerminalCursorShape();
         CursorShape shape;

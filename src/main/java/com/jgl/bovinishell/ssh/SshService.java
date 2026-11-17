@@ -1,7 +1,6 @@
 package com.jgl.bovinishell.ssh;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -15,6 +14,7 @@ import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.keymanager.Pkcs11HardwareKeyService;
 import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.apache.sshd.client.SshClient;
@@ -54,6 +54,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
 /**
@@ -100,6 +101,7 @@ public class SshService {
     private SshService jumpSshService;
     private ExplicitPortForwardingTracker jumpForwardTracker;
     private final Map<String, ActivePortForward> activePortForwards = new ConcurrentHashMap<>();
+    private final ReentrantLock portForwardLock = new ReentrantLock();
     private Function<String, SessionConfig> sessionResolver;
 
     public SshService() {
@@ -130,9 +132,20 @@ public class SshService {
         cleanupJumpAndForwardsSync();
 
         SshClient client = SshClientManager.getClient();
-        AppConfig appConfig = AppConfigManager.loadConfig();
-        int timeoutSec = appConfig != null ? appConfig.getSshTimeoutSeconds() : 15;
-        int keepAliveSec = appConfig != null ? appConfig.getSshKeepAliveInterval() : 30;
+        AppConfig appConfig = null;
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                appConfig = repo.loadConfig();
+            }
+        } catch (Throwable t) {
+            log.trace("获取 ConfigRepository 异常: {}", t.getMessage());
+        }
+        if (appConfig == null) {
+            appConfig = new AppConfig();
+        }
+        int timeoutSec = appConfig.getSshTimeoutSeconds();
+        int keepAliveSec = appConfig.getSshKeepAliveInterval();
         Duration timeout = Duration.ofSeconds(timeoutSec > 0 ? timeoutSec : 15);
         Duration keepAlive = Duration.ofSeconds(keepAliveSec > 0 ? keepAliveSec : 30);
 
@@ -190,6 +203,11 @@ public class SshService {
                 CoreModuleProperties.HEARTBEAT_REQUEST.set(session, LIVENESS_REQUEST_NAME);
                 CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(session, 3);
             } catch (Exception e) {
+                if (isHostKeyMismatch(e)) {
+                    log.error("SSH 主机公钥校验失败: {}:{}", config.getHost(), config.getPort(), e);
+                    throw new ServerException(ErrorCode.SERVER_SSH_HOST_KEY_MISMATCH,
+                            "SSH 主机公钥校验失败：远程主机公钥与本地 known_hosts 记录不匹配（疑似服务器重置、公钥变更或用户取消信任）。", e);
+                }
                 log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
                 throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
             }
@@ -222,10 +240,16 @@ public class SshService {
                 session.addPasswordIdentity(config.getPassword());
             }
 
-            // 第三步：向服务器发起认证请求并等待结果
+            // 第三步：向服务器发起认证请求并等待结果（给予交互式公钥比对足够的响应宽限时间）
             try {
-                session.auth().verify(timeout);
+                Duration authTimeout = Duration.ofSeconds(Math.max(timeoutSec, 60));
+                session.auth().verify(authTimeout);
             } catch (Exception e) {
+                if (isHostKeyMismatch(e)) {
+                    log.error("SSH 主机公钥校验失败: {}:{}", config.getHost(), config.getPort(), e);
+                    throw new ServerException(ErrorCode.SERVER_SSH_HOST_KEY_MISMATCH,
+                            "SSH 主机公钥校验失败：远程主机公钥与本地 known_hosts 记录不匹配（疑似服务器重置、公钥变更或用户取消信任）。", e);
+                }
                 if (e.getMessage() != null && (e.getMessage().contains("Session is being closed") || e.getMessage().contains("closed"))) {
                     log.error("远程服务器主动断开连接: {}:{}", config.getHost(), config.getPort(), e);
                     throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, "远程服务器主动断开连接，可能触发了服务器安全防护（如 fail2ban/云安全中心/MaxStartups）或 SSH 服务异常。", e);
@@ -333,37 +357,42 @@ public class SshService {
      * @return 实际绑定生效的套接字地址
      * @throws IOException 当会话未连接或端口绑定失败时抛出
      */
-    public synchronized SshdSocketAddress startPortForwarding(PortForwardRule rule) throws IOException {
+    public SshdSocketAddress startPortForwarding(PortForwardRule rule) throws IOException {
         if (rule == null) {
             throw new IllegalArgumentException("PortForwardRule cannot be null");
         }
-        ClientSession currentSession = this.session;
-        if (currentSession == null || !currentSession.isOpen()) {
-            throw new IOException("SSH Session is not active.");
-        }
-        // 若同一规则已处于运行态，先停止旧隧道
-        if (activePortForwards.containsKey(rule.getId())) {
-            stopPortForwarding(rule.getId());
-        }
+        portForwardLock.lock();
+        try {
+            ClientSession currentSession = this.session;
+            if (currentSession == null || !currentSession.isOpen()) {
+                throw new IOException("SSH Session is not active.");
+            }
+            // 若同一规则已处于运行态，先停止旧隧道
+            if (activePortForwards.containsKey(rule.getId())) {
+                stopPortForwardingInternal(rule.getId());
+            }
 
-        SshdSocketAddress bound;
-        PortForwardRule.ForwardType type = rule.getEffectiveType();
-        if (type == PortForwardRule.ForwardType.REMOTE) {
-            SshdSocketAddress remoteBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
-            SshdSocketAddress localTarget = new SshdSocketAddress(rule.getEffectiveTargetHost(), rule.getTargetPort());
-            bound = currentSession.startRemotePortForwarding(remoteBind, localTarget);
-        } else if (type == PortForwardRule.ForwardType.DYNAMIC) {
-            SshdSocketAddress localBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
-            bound = currentSession.startDynamicPortForwarding(localBind);
-        } else {
-            SshdSocketAddress localBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
-            SshdSocketAddress remoteTarget = new SshdSocketAddress(rule.getEffectiveTargetHost(), rule.getTargetPort());
-            bound = currentSession.startLocalPortForwarding(localBind, remoteTarget);
-        }
+            SshdSocketAddress bound;
+            PortForwardRule.ForwardType type = rule.getEffectiveType();
+            if (type == PortForwardRule.ForwardType.REMOTE) {
+                SshdSocketAddress remoteBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
+                SshdSocketAddress localTarget = new SshdSocketAddress(rule.getEffectiveTargetHost(), rule.getTargetPort());
+                bound = currentSession.startRemotePortForwarding(remoteBind, localTarget);
+            } else if (type == PortForwardRule.ForwardType.DYNAMIC) {
+                SshdSocketAddress localBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
+                bound = currentSession.startDynamicPortForwarding(localBind);
+            } else {
+                SshdSocketAddress localBind = new SshdSocketAddress(rule.getEffectiveBindHost(), rule.getBindPort());
+                SshdSocketAddress remoteTarget = new SshdSocketAddress(rule.getEffectiveTargetHost(), rule.getTargetPort());
+                bound = currentSession.startLocalPortForwarding(localBind, remoteTarget);
+            }
 
-        activePortForwards.put(rule.getId(), new ActivePortForward(rule.copy(), bound));
-        log.info("Started SSH port forwarding [{}]: {} (bound: {})", rule.getName(), rule.toSummaryString(), bound);
-        return bound;
+            activePortForwards.put(rule.getId(), new ActivePortForward(rule.copy(), bound));
+            log.info("Started SSH port forwarding [{}]: {} (bound: {})", rule.getName(), rule.toSummaryString(), bound);
+            return bound;
+        } finally {
+            portForwardLock.unlock();
+        }
     }
 
     /**
@@ -371,10 +400,19 @@ public class SshService {
      *
      * @param ruleId 规则唯一 ID
      */
-    public synchronized void stopPortForwarding(String ruleId) throws IOException {
+    public void stopPortForwarding(String ruleId) throws IOException {
         if (ruleId == null) {
             return;
         }
+        portForwardLock.lock();
+        try {
+            stopPortForwardingInternal(ruleId);
+        } finally {
+            portForwardLock.unlock();
+        }
+    }
+
+    private void stopPortForwardingInternal(String ruleId) throws IOException {
         ActivePortForward active = activePortForwards.remove(ruleId);
         if (active == null) {
             return;
@@ -396,16 +434,21 @@ public class SshService {
     /**
      * 停止当前会话下所有已激活的端口转发隧道
      */
-    public synchronized void stopAllPortForwardings() {
-        List<String> ids = new ArrayList<>(activePortForwards.keySet());
-        for (String id : ids) {
-            try {
-                stopPortForwarding(id);
-            } catch (Exception e) {
-                log.debug("Ignored error stopping port forwarding {}: {}", id, e.getMessage());
+    public void stopAllPortForwardings() {
+        portForwardLock.lock();
+        try {
+            List<String> ids = new ArrayList<>(activePortForwards.keySet());
+            for (String id : ids) {
+                try {
+                    stopPortForwardingInternal(id);
+                } catch (Exception e) {
+                    log.debug("Ignored error stopping port forwarding {}: {}", id, e.getMessage());
+                }
             }
+            activePortForwards.clear();
+        } finally {
+            portForwardLock.unlock();
         }
-        activePortForwards.clear();
     }
 
     /**
@@ -663,5 +706,25 @@ public class SshService {
                 closeTask.run();
             }
         }
+    }
+
+    /**
+     * 判断异常原因链中是否包含 SSH 主机公钥校验不通过或指纹不匹配错误。
+     */
+    private boolean isHostKeyMismatch(Throwable t) {
+        Throwable curr = t;
+        while (curr != null) {
+            String msg = curr.getMessage();
+            if (msg != null && (
+                    msg.contains("Server key did not validate") ||
+                    msg.contains("HOST_KEY_NOT_VERIFIABLE") ||
+                    msg.contains("Host key verification failed") ||
+                    msg.contains("mismatched keys")
+            )) {
+                return true;
+            }
+            curr = curr.getCause();
+        }
+        return false;
     }
 }

@@ -73,7 +73,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     private final ReentrantLock syncLock = new ReentrantLock();
     private final AtomicBoolean applyingRemoteSnapshot = new AtomicBoolean(false);
-    private final Object debounceLock = new Object();
+    private final ReentrantLock debounceLock = new ReentrantLock();
     private ScheduledFuture<?> pendingDebounceTask;
 
     private volatile SyncStatus currentStatus = SyncStatus.DISABLED;
@@ -684,7 +684,8 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     }
 
     private void scheduleDebouncedBackgroundSync() {
-        synchronized (debounceLock) {
+        debounceLock.lock();
+        try {
             if (pendingDebounceTask != null && !pendingDebounceTask.isDone()) {
                 pendingDebounceTask.cancel(false);
             }
@@ -695,15 +696,20 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                     log.debug("后台防抖云同步异常: {}", e.getMessage());
                 }
             }, AppConstants.CLOUD_SYNC_DEBOUNCE_SECONDS, TimeUnit.SECONDS);
+        } finally {
+            debounceLock.unlock();
         }
     }
 
     private void cancelPendingDebounce() {
-        synchronized (debounceLock) {
+        debounceLock.lock();
+        try {
             if (pendingDebounceTask != null && !pendingDebounceTask.isDone()) {
                 pendingDebounceTask.cancel(false);
                 pendingDebounceTask = null;
             }
+        } finally {
+            debounceLock.unlock();
         }
     }
 

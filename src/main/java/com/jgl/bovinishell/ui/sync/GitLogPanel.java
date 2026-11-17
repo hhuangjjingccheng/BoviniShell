@@ -1,34 +1,23 @@
 package com.jgl.bovinishell.ui.sync;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
-import com.jgl.bovinishell.config.CloudSyncConfig;
-import com.jgl.bovinishell.core.AppContext;
-import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
-import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
-import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
-import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitBranchInfo;
-import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommandLogEntry;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
-import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
-import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
-import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
-import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
-import com.jgl.bovinishell.ui.dialog.GitDiffDialog.DiffFileItem;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -36,70 +25,82 @@ import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.JTree;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
-import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.JTableHeader;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
-import java.awt.*;
-import java.awt.datatransfer.StringSelection;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
-import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * 1:1 复刻 IntelliJ IDEA 底部「Git (Log + Console)」工具窗口面板 (GitLogPanel)。
  * <p>
- * 架构布局：
+ * 采用清晰的 MVP (Model-View-Presenter) 架构设计：
  * <ul>
- *   <li>顶栏：Git 标题、{@code Log: <branch>} 与 {@code Console} 标签页切换器、Refresh / Fetch / Pull / Push / 最小化工具按钮；</li>
- *   <li>Log 视图（三栏水平分割）：
- *     <ol>
- *       <li>左栏：Branches &amp; Tags 树（HEAD、Local、Remote、Tags，支持分支过滤、切换与新建分支）；</li>
- *       <li>中栏：顶部过滤栏（Text or hash 搜索框 + Branch / User / Date 过滤器）与带多泳道拓扑图谱渲染的提交历史表格；</li>
- *       <li>右栏（上下分割）：上半部展示选中 Commit 的变更文件清单（双击打开双栏 Diff 对比器），下半部展示完整 Commit 详情（Hash、Author、Date、Message）。</li>
- *     </ol>
- *   </li>
- *   <li>Console 视图：实时回显底层执行的每一条 Git CLI 命令、耗时与输出流。</li>
+ *   <li><b>View</b>: {@link GitLogPanel} 实现 {@link GitLogView}，负责 UI 构建、毛玻璃渲染及用户手势监听；</li>
+ *   <li><b>Presenter</b>: {@link GitLogPresenter}，统筹异步 Git CLI 调用、多条件过滤、分支合并重置与提交对比；</li>
+ *   <li><b>Menu Helper</b>: {@link GitLogContextMenuHelper}，封装分支树、表格及变更文件的右键上下文菜单；</li>
+ *   <li><b>Renderers &amp; Models</b>: {@link CommitLogTableModel}、{@link GitGraphSubjectCellRenderer}、
+ *       {@link BranchTreeCellRenderer}、{@link CommitFileListCellRenderer} 与 {@link HoverableList}。</li>
  * </ul>
  */
-public class GitLogPanel extends RoundedCardPanel {
+public class GitLogPanel extends RoundedCardPanel implements GitLogView {
     private static final Logger log = LoggerFactory.getLogger(GitLogPanel.class);
 
     private static final String CARD_LOG = "card_log";
     private static final String CARD_CONSOLE = "card_console";
 
-    private static final Color[] GRAPH_LANE_COLORS = {
-            new Color(0x35, 0x74, 0xF0), // IDEA Blue
-            new Color(0x59, 0xA8, 0x69), // IDEA Green
-            new Color(0x98, 0x76, 0xAA), // IDEA Purple
-            new Color(0xE0, 0x88, 0x55), // IDEA Orange
-            new Color(0x29, 0x99, 0x99)  // IDEA Cyan
-    };
-
     private final MainWindow mainWindow;
+    private final GitLogPresenter presenter;
 
     // 顶栏与标签切换
     private JButton logTabBtn;
@@ -145,6 +146,7 @@ public class GitLogPanel extends RoundedCardPanel {
 
     public GitLogPanel(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
+        this.presenter = new GitLogPresenter(this);
         setPreferredSize(new Dimension(900, AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT));
         initComponents();
         if (!Beans.isDesignTime()) {
@@ -158,6 +160,10 @@ public class GitLogPanel extends RoundedCardPanel {
                 repaint();
             });
         }
+    }
+
+    public GitLogPresenter getPresenter() {
+        return presenter;
     }
 
     private void applyLogGlassRefinements() {
@@ -382,7 +388,7 @@ public class GitLogPanel extends RoundedCardPanel {
         commitTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         commitTable.setTableHeader(null);
 
-        commitTable.getColumnModel().getColumn(0).setCellRenderer(new GitGraphSubjectCellRenderer());
+        commitTable.getColumnModel().getColumn(0).setCellRenderer(new GitGraphSubjectCellRenderer(commitTableModel));
         commitTable.getColumnModel().getColumn(0).setPreferredWidth(420);
 
         DefaultTableCellRenderer metaRenderer = new DefaultTableCellRenderer() {
@@ -457,7 +463,7 @@ public class GitLogPanel extends RoundedCardPanel {
         commitFilesList.setCellRenderer(new CommitFileListCellRenderer());
 
         JScrollPane filesScroll = new JScrollPane(commitFilesList);
-        filesScroll.setBorder( new EmptyBorder(0, 4, 4, 4));
+        filesScroll.setBorder(new EmptyBorder(0, 4, 4, 4));
         filesScroll.setOpaque(false);
         filesScroll.getViewport().setOpaque(false);
         filesScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -547,17 +553,17 @@ public class GitLogPanel extends RoundedCardPanel {
             DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
             if (node == null || !node.isLeaf()) return;
             String raw = String.valueOf(node.getUserObject());
-            String branch = extractCleanBranchName(raw);
+            String branch = GitLogContextMenuHelper.extractCleanBranchName(raw);
             if (!branch.isBlank()) {
                 if ("HEAD (Current Branch)".equals(raw)) {
                     selectedBranchFilter = "HEAD";
-                } else if (isRemoteBranchNode(path)) {
-                    String remoteName = getRemoteNameFromPath(path);
+                } else if (GitLogContextMenuHelper.isRemoteBranchNode(path)) {
+                    String remoteName = GitLogContextMenuHelper.getRemoteNameFromPath(path);
                     selectedBranchFilter = remoteName + "/" + branch;
                 } else {
                     selectedBranchFilter = branch;
                 }
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
         });
 
@@ -596,11 +602,11 @@ public class GitLogPanel extends RoundedCardPanel {
                         if (node != null && node.isLeaf()) {
                             String raw = String.valueOf(node.getUserObject());
                             if (!"HEAD (Current Branch)".equals(raw)) {
-                                String branch = extractCleanBranchName(raw);
-                                if (isRemoteBranchNode(path)) {
-                                    checkoutRemoteBranch(getRemoteNameFromPath(path) + "/" + branch);
+                                String branch = GitLogContextMenuHelper.extractCleanBranchName(raw);
+                                if (GitLogContextMenuHelper.isRemoteBranchNode(path)) {
+                                    presenter.checkoutRemoteBranch(GitLogContextMenuHelper.getRemoteNameFromPath(path) + "/" + branch);
                                 } else {
-                                    checkoutBranchAsync(branch, false);
+                                    presenter.checkoutBranchAsync(branch, false);
                                 }
                             }
                         }
@@ -612,24 +618,24 @@ public class GitLogPanel extends RoundedCardPanel {
                 TreePath path = branchTree.getPathForLocation(e.getX(), e.getY());
                 if (path == null) return;
                 branchTree.setSelectionPath(path);
-                showBranchTreeContextMenu(branchTree, e.getX(), e.getY(), path);
+                GitLogContextMenuHelper.showBranchTreeContextMenu(branchTree, e.getX(), e.getY(), path, currentBranchInfo, presenter);
             }
         });
 
         DocumentListener filterDocListener = new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
         };
         logSearchField.getDocument().addDocumentListener(filterDocListener);
@@ -654,19 +660,19 @@ public class GitLogPanel extends RoundedCardPanel {
         branchFilterBtn.addSelectionListener(val -> {
             if (!updatingFilters && val != null) {
                 selectedBranchFilter = val;
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
         });
         userFilterBtn.addSelectionListener(val -> {
             if (!updatingFilters && val != null) {
                 selectedUserFilter = val;
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
         });
         dateFilterBtn.addSelectionListener(val -> {
             if (!updatingFilters && val != null) {
                 selectedDateFilter = val;
-                reloadCommitsAsync();
+                presenter.reloadCommitsAsync();
             }
         });
 
@@ -675,7 +681,7 @@ public class GitLogPanel extends RoundedCardPanel {
             if (!e.getValueIsAdjusting()) {
                 int row = commitTable.getSelectedRow();
                 GitCommitRecord commit = commitTableModel.getCommitAt(row);
-                loadSelectedCommitDetails(commit);
+                presenter.loadSelectedCommitDetails(commit);
             }
         });
 
@@ -716,7 +722,7 @@ public class GitLogPanel extends RoundedCardPanel {
                     }
                     GitCommitRecord commit = commitTableModel.getCommitAt(row);
                     if (commit != null) {
-                        showCommitTableContextMenu(commitTable, e.getX(), e.getY(), commit);
+                        GitLogContextMenuHelper.showCommitTableContextMenu(commitTable, e.getX(), e.getY(), commit, presenter);
                     }
                 }
             }
@@ -754,7 +760,7 @@ public class GitLogPanel extends RoundedCardPanel {
                     if (e.getClickCount() == 1) {
                         GitFileChange selected = commitFilesList.getSelectedValue();
                         if (selected != null) {
-                            File repoDir = resolveRepoDir(loadSyncConfig());
+                            File repoDir = GitLogPresenter.resolveRepoDir(GitLogPresenter.loadSyncConfig());
                             File workingFile = new File(repoDir, selected.relativePath());
                             if (workingFile.exists()) {
                                 EventBusManager.post(new OpenLocalFileEvent(workingFile));
@@ -772,14 +778,12 @@ public class GitLogPanel extends RoundedCardPanel {
                     commitFilesList.setSelectedIndex(idx);
                     GitFileChange change = commitFilesListModel.getElementAt(idx);
                     if (change != null) {
-                        showCommitFilesContextMenu(commitFilesList, e.getX(), e.getY(), change);
+                        GitLogContextMenuHelper.showCommitFilesContextMenu(commitFilesList, e.getX(), e.getY(), change,
+                                GitLogPanel.this::openDiffForSelectedCommitFile, presenter);
                     }
                 }
             }
         });
-
-        EventBusManager.subscribe(CloudSyncStateEvent.class, ev -> refreshAllAsync());
-        EventBusManager.subscribe(LocalDataSavedEvent.class, ev -> refreshAllAsync());
     }
 
     private void switchTab(boolean showLog) {
@@ -788,110 +792,8 @@ public class GitLogPanel extends RoundedCardPanel {
         styleTabButton(consoleTabBtn, !showLog);
     }
 
-    /**
-     * 异步全量刷新分支树与提交图谱。
-     */
     public void refreshAllAsync() {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) {
-                return;
-            }
-            File repoDir = resolveRepoDir(cfg);
-            String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
-            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
-            SyncSnapshotAssembler assembler = getAssemblerSafely();
-            if (assembler != null) {
-                assembler.syncWorkingTreeFromRepositories(repoDir, cfg);
-            }
-
-            GitBranchInfo branchInfo = gitService.getBranchesAndTags(gitPath, repoDir);
-            List<GitCommitRecord> commits = queryFilteredCommits(gitService, gitPath, repoDir);
-
-            SwingUtilities.invokeLater(() -> {
-                this.currentBranchInfo = branchInfo;
-                logTabBtn.setText("Log: " + branchInfo.currentBranch());
-                rebuildBranchTree(branchInfo, branchSearchField.getText());
-                updateFilterDropdownOptions(branchInfo, commits);
-                commitTableModel.setCommits(commits);
-                if (!commits.isEmpty()) {
-                    commitTable.setRowSelectionInterval(0, 0);
-                } else {
-                    loadSelectedCommitDetails(null);
-                }
-                refreshConsoleText();
-            });
-
-            // 自动加载远端分支：若本地尚未有 Remote 分支记录，但在有效仓库配置下，异步触发静默 fetch
-            if (branchInfo.remoteBranches().isEmpty() && (!effectiveRemote.isBlank() || gitService.hasRemote(gitPath, repoDir, "origin"))) {
-                fetchRemoteBranchesAsync(gitPath, repoDir, gitService);
-            }
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void fetchRemoteBranchesAsync(String gitPath, File repoDir, GitEnvironmentService gitService) {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService.GitExecResult fetchRes = gitService.fetch(gitPath, repoDir);
-            if (fetchRes.isSuccess()) {
-                GitBranchInfo updated = gitService.getBranchesAndTags(gitPath, repoDir);
-                if (!updated.remoteBranches().isEmpty()) {
-                    List<GitCommitRecord> updatedCommits = queryFilteredCommits(gitService, gitPath, repoDir);
-                    SwingUtilities.invokeLater(() -> {
-                        this.currentBranchInfo = updated;
-                        rebuildBranchTree(updated, branchSearchField.getText());
-                        updateFilterDropdownOptions(updated, updatedCommits);
-                        commitTableModel.setCommits(updatedCommits);
-                    });
-                }
-            }
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void reloadCommitsAsync() {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) return;
-            File repoDir = resolveRepoDir(cfg);
-            List<GitCommitRecord> commits = queryFilteredCommits(gitService, gitPath, repoDir);
-            SwingUtilities.invokeLater(() -> {
-                commitTableModel.setCommits(commits);
-                if (!commits.isEmpty()) {
-                    commitTable.setRowSelectionInterval(0, 0);
-                } else {
-                    loadSelectedCommitDetails(null);
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private List<GitCommitRecord> queryFilteredCommits(GitEnvironmentService gitService, String gitPath, File repoDir) {
-        String since = switch (selectedDateFilter) {
-            case "Today" -> "midnight";
-            case "7 Days" -> "7 days ago";
-            case "30 Days" -> "30 days ago";
-            default -> "";
-        };
-        String search = logSearchField != null ? logSearchField.getText().trim() : "";
-        List<GitCommitRecord> raw = gitService.getCommitLog(
-                gitPath, repoDir, selectedBranchFilter, "", selectedUserFilter, since, 250);
-        if (search.isEmpty()) {
-            return raw;
-        }
-        String lower = search.toLowerCase();
-        List<GitCommitRecord> filtered = new ArrayList<>();
-        for (GitCommitRecord c : raw) {
-            if (c.subject().toLowerCase().contains(lower)
-                    || c.hash().toLowerCase().startsWith(lower)
-                    || c.shortHash().toLowerCase().startsWith(lower)
-                    || c.authorName().toLowerCase().contains(lower)) {
-                filtered.add(c);
-            }
-        }
-        return filtered;
+        presenter.refreshAllAsync();
     }
 
     private void rebuildBranchTree(GitBranchInfo info, String filterText) {
@@ -918,54 +820,93 @@ public class GitLogPanel extends RoundedCardPanel {
             }
             String remoteName = "origin";
             String branchName = rb;
-            int slashIdx = rb.indexOf('/');
-            if (slashIdx > 0) {
-                remoteName = rb.substring(0, slashIdx);
-                branchName = rb.substring(slashIdx + 1);
+            if (rb.contains("/")) {
+                int slash = rb.indexOf('/');
+                remoteName = rb.substring(0, slash);
+                branchName = rb.substring(slash + 1);
             }
-            if ("HEAD".equals(branchName)) {
-                continue;
-            }
-            DefaultMutableTreeNode rNode = remoteNodes.computeIfAbsent(remoteName, k -> new DefaultMutableTreeNode(k, true));
-            String label = branchName.equals(info.currentBranch()) ? ("★ " + branchName) : branchName;
-            rNode.add(new DefaultMutableTreeNode(label, false));
-        }
-        for (DefaultMutableTreeNode rNode : remoteNodes.values()) {
-            remoteGroup.add(rNode);
-        }
-        // 如果远端暂无分支数据，但在仓库配置中有有效远程，展示 origin 节点与 IDEA 对齐
-        if (remoteNodes.isEmpty()) {
-            CloudSyncConfig cfg = loadSyncConfig();
-            if (!cfg.getEffectiveGitRemoteUrl().isBlank()) {
-                remoteGroup.add(new DefaultMutableTreeNode("origin", true));
-            }
+            DefaultMutableTreeNode rNode = remoteNodes.computeIfAbsent(remoteName, k -> {
+                DefaultMutableTreeNode n = new DefaultMutableTreeNode(k, true);
+                remoteGroup.add(n);
+                return n;
+            });
+            rNode.add(new DefaultMutableTreeNode(branchName, false));
         }
         branchRootNode.add(remoteGroup);
 
         DefaultMutableTreeNode tagGroup = new DefaultMutableTreeNode("Tags", true);
-        for (String t : info.tags()) {
-            if (kw.isEmpty() || t.toLowerCase().contains(kw)) {
-                tagGroup.add(new DefaultMutableTreeNode(t, false));
+        for (String tag : info.tags()) {
+            if (kw.isEmpty() || tag.toLowerCase().contains(kw)) {
+                tagGroup.add(new DefaultMutableTreeNode(tag, false));
             }
         }
         branchRootNode.add(tagGroup);
 
         branchTreeModel.reload();
-        // 展开 Local、Remote 及其远端子组；Tags 若有标签条目则展开，空时保持同级折叠 (> Tags)
         for (int i = 0; i < branchTree.getRowCount(); i++) {
-            TreePath p = branchTree.getPathForRow(i);
-            if (p != null) {
-                Object comp = p.getLastPathComponent();
-                if (comp == localGroup || comp == remoteGroup || remoteNodes.containsValue(comp)) {
-                    branchTree.expandPath(p);
-                } else if (comp == tagGroup && !info.tags().isEmpty()) {
-                    branchTree.expandPath(p);
-                }
-            }
+            branchTree.expandRow(i);
         }
     }
 
-    private void updateFilterDropdownOptions(GitBranchInfo branchInfo, List<GitCommitRecord> commits) {
+    private void openDiffForSelectedCommitFile() {
+        int commitRow = commitTable.getSelectedRow();
+        GitCommitRecord commit = commitTableModel.getCommitAt(commitRow);
+        if (commit == null || commitFilesListModel.isEmpty()) {
+            return;
+        }
+        int selectedFileIdx = Math.max(0, commitFilesList.getSelectedIndex());
+        List<GitFileChange> fileChanges = new ArrayList<>(commitFilesListModel.size());
+        for (int i = 0; i < commitFilesListModel.size(); i++) {
+            fileChanges.add(commitFilesListModel.getElementAt(i));
+        }
+        presenter.openDiffForSelectedCommitFile(commit, fileChanges, selectedFileIdx);
+    }
+
+    // ==================== GitLogView 契约实现 ====================
+
+    @Override
+    public Window getOwnerWindow() {
+        return mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+    }
+
+    @Override
+    public String getSearchKeyword() {
+        return logSearchField != null ? logSearchField.getText() : "";
+    }
+
+    @Override
+    public String getBranchSearchKeyword() {
+        return branchSearchField != null ? branchSearchField.getText() : "";
+    }
+
+    @Override
+    public String getSelectedBranchFilter() {
+        return selectedBranchFilter;
+    }
+
+    @Override
+    public String getSelectedUserFilter() {
+        return selectedUserFilter;
+    }
+
+    @Override
+    public String getSelectedDateFilter() {
+        return selectedDateFilter;
+    }
+
+    @Override
+    public void updateBranchTree(GitBranchInfo info, String filterText) {
+        this.currentBranchInfo = info;
+        rebuildBranchTree(info, filterText);
+    }
+
+    @Override
+    public void updateCommitTable(List<GitCommitRecord> commits) {
+        commitTableModel.setCommits(commits);
+    }
+
+    @Override
+    public void updateFilterDropdownOptions(GitBranchInfo branchInfo, List<GitCommitRecord> commits) {
         updatingFilters = true;
         try {
             branchFilterBtn.removeAllItems();
@@ -996,7 +937,8 @@ public class GitLogPanel extends RoundedCardPanel {
         }
     }
 
-    private void loadSelectedCommitDetails(GitCommitRecord commit) {
+    @Override
+    public void updateCommitDetails(GitCommitRecord commit, List<GitFileChange> files) {
         commitFilesListModel.clear();
         if (commit == null) {
             commitFilesTitleLabel.setText("Changes");
@@ -1018,809 +960,41 @@ public class GitLogPanel extends RoundedCardPanel {
         commitDetailArea.setText(sb.toString());
         commitDetailArea.setCaretPosition(0);
 
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) return;
-            File repoDir = resolveRepoDir(cfg);
-            List<GitFileChange> files = gitService.getCommitChangedFiles(gitPath, repoDir, commit.hash());
-            SwingUtilities.invokeLater(() -> {
-                commitFilesTitleLabel.setText("Changes · " + files.size() + " files");
-                commitFilesListModel.clear();
-                for (GitFileChange f : files) {
-                    commitFilesListModel.addElement(f);
-                }
-                if (!files.isEmpty()) {
-                    commitFilesList.setSelectedIndex(0);
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void openDiffForSelectedCommitFile() {
-        int commitRow = commitTable.getSelectedRow();
-        GitCommitRecord commit = commitTableModel.getCommitAt(commitRow);
-        if (commit == null || commitFilesListModel.isEmpty()) {
-            return;
+        commitFilesTitleLabel.setText("Changes · " + files.size() + " files");
+        for (GitFileChange f : files) {
+            commitFilesListModel.addElement(f);
         }
-        int selectedFileIdx = Math.max(0, commitFilesList.getSelectedIndex());
-        List<GitFileChange> fileChanges = new ArrayList<>(commitFilesListModel.size());
-        for (int i = 0; i < commitFilesListModel.size(); i++) {
-            fileChanges.add(commitFilesListModel.getElementAt(i));
-        }
-
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        // [P0-UI-03] 卸载至虚拟线程池执行耗时 git show 操作，杜绝阻塞 Swing EDT 事件派发线程
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            String parentRev = commit.parentHashes().isEmpty() ? "" : commit.parentHashes().get(0);
-
-            List<DiffFileItem> diffItems = new ArrayList<>(fileChanges.size());
-            for (GitFileChange fc : fileChanges) {
-                String before = parentRev.isEmpty()
-                        ? ""
-                        : gitService.getFileContentAtRevision(gitPath, repoDir, parentRev, fc.path());
-                String after = fc.status() == GitChangeStatus.DELETED
-                        ? ""
-                        : gitService.getFileContentAtRevision(gitPath, repoDir, commit.hash(), fc.path());
-                String leftTitle = parentRev.isEmpty() ? "Empty (Initial Commit)" : ("Parent " + parentRev.substring(0, Math.min(7, parentRev.length())));
-                String rightTitle = "Commit " + commit.shortHash() + " (" + commit.subject() + ")";
-                diffItems.add(new DiffFileItem(fc.path(), leftTitle, before, rightTitle, after));
-            }
-
-            SwingUtilities.invokeLater(() -> {
-                if (owner != null && owner.isShowing()) {
-                    GitDiffDialog.showDiff(owner, diffItems, selectedFileIdx);
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void runGitRemoteAction(String actionName, boolean isFetch, boolean isPull, boolean isPush) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) {
-                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Git executable not found"));
-                return;
-            }
-            File repoDir = resolveRepoDir(cfg);
-            String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
-            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
-            String branch = currentBranchInfo.currentBranch();
-            GitEnvironmentService.GitExecResult res;
-            if (isFetch) {
-                res = gitService.fetch(gitPath, repoDir);
-            } else if (isPull) {
-                res = gitService.pullRebase(gitPath, repoDir, branch);
-                if (res.isSuccess()) {
-                    SyncSnapshotAssembler assembler = getAssemblerSafely();
-                    if (assembler != null) {
-                        assembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
-                                "sessions.json", "command_management.json", "key_management.json",
-                                "project_management.json", "history.json", "playbooks.json"
-                        ));
-                    }
-                } else if (gitService.isRebaseInProgress(repoDir)) {
-                    gitService.abortRebase(gitPath, repoDir);
-                }
-            } else {
-                res = gitService.push(gitPath, repoDir, branch);
-            }
-
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    if (isPull && mainWindow != null) {
-                        mainWindow.refreshData();
-                    }
-                    ToastUtils.showSuccess(owner, "Git " + actionName + " succeeded");
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Git " + actionName + " failed: " + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptNewBranch() {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String name = JOptionPane.showInputDialog(owner, "New branch name:", "Create New Branch", JOptionPane.PLAIN_MESSAGE);
-        if (name != null && !name.isBlank()) {
-            checkoutBranchAsync(name.trim(), true);
+        if (!files.isEmpty()) {
+            commitFilesList.setSelectedIndex(0);
         }
     }
 
-    private void checkoutBranchAsync(String branchName, boolean createNew) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.checkoutBranch(gitPath, repoDir, branchName, createNew);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showSuccess(owner, "Switched to branch " + branchName);
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void syncWorkingTreeToLocalRepoSafely(File repoDir) {
-        SyncSnapshotAssembler assembler = getAssemblerSafely();
-        if (assembler != null) {
-            assembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
-                    "sessions.json", "command_management.json", "key_management.json",
-                    "project_management.json", "history.json", "playbooks.json"
-            ));
-        }
-        if (mainWindow != null) {
-            mainWindow.refreshData();
-        }
-        EventBusManager.post(new LocalDataSavedEvent("GitSync"));
-    }
-
-    private static JMenuItem createMenuItem(String text, Icon icon, Runnable action) {
-        JMenuItem item = new JMenuItem(text, icon);
-        item.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        if (action != null) {
-            item.addActionListener(e -> action.run());
-        }
-        return item;
-    }
-
-    private static JMenuItem createMenuItem(String text, Icon icon, KeyStroke accelerator, Runnable action) {
-        JMenuItem item = createMenuItem(text, icon, action);
-        if (accelerator != null) {
-            item.setAccelerator(accelerator);
-        }
-        return item;
-    }
-
-    private void openDiffWithWorkingTree(String ref) {
-        if (ref == null || ref.isBlank()) return;
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) {
-                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Git executable not found"));
-                return;
-            }
-            File repoDir = resolveRepoDir(cfg);
-            List<String> changedFiles = gitService.getDiffFileList(gitPath, repoDir, ref, null);
-            if (changedFiles.isEmpty()) {
-                SwingUtilities.invokeLater(() -> ToastUtils.showToast(owner, "No differences between '" + ref + "' and Working Tree"));
-                return;
-            }
-
-            List<DiffFileItem> diffItems = new ArrayList<>();
-            for (String file : changedFiles) {
-                String before = gitService.getFileContentAtRevision(gitPath, repoDir, ref, file);
-                String after = gitService.getWorkingTreeFileContent(repoDir, file);
-                String leftTitle = ref + " (" + (ref.length() > 7 ? ref.substring(0, 7) : ref) + ")";
-                String rightTitle = "Working Tree";
-                diffItems.add(new DiffFileItem(file, leftTitle, before, rightTitle, after));
-            }
-
-            SwingUtilities.invokeLater(() -> GitDiffDialog.showDiff(owner, diffItems, 0));
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void openCompareWithBranch(String targetRef, String currentBranch) {
-        if (targetRef == null || currentBranch == null) return;
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) {
-                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Git executable not found"));
-                return;
-            }
-            File repoDir = resolveRepoDir(cfg);
-            List<String> changedFiles = gitService.getDiffFileList(gitPath, repoDir, currentBranch, targetRef);
-            if (changedFiles.isEmpty()) {
-                SwingUtilities.invokeLater(() -> ToastUtils.showToast(owner, "Branches '" + currentBranch + "' and '" + targetRef + "' are identical"));
-                return;
-            }
-
-            List<DiffFileItem> diffItems = new ArrayList<>();
-            for (String file : changedFiles) {
-                String leftContent = gitService.getFileContentAtRevision(gitPath, repoDir, currentBranch, file);
-                String rightContent = gitService.getFileContentAtRevision(gitPath, repoDir, targetRef, file);
-                diffItems.add(new DiffFileItem(file, currentBranch, leftContent, targetRef, rightContent));
-            }
-
-            SwingUtilities.invokeLater(() -> GitDiffDialog.showDiff(owner, diffItems, 0));
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptNewBranchFrom(String baseRef) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String title = "New Branch from '" + baseRef + "'";
-        String name = JOptionPane.showInputDialog(owner, "Enter new branch name:", title, JOptionPane.PLAIN_MESSAGE);
-        if (name == null || name.isBlank()) return;
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", name.trim(), baseRef.trim()), 10);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showSuccess(owner, "Created and switched to branch " + name.trim());
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Failed to create branch: " + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void checkoutAndRebaseOnto(String branchToCheckout, String ontoBranch) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult coRes;
-            if (branchToCheckout.contains("/")) {
-                String localName = branchToCheckout.substring(branchToCheckout.indexOf('/') + 1);
-                coRes = gitService.execGit(gitPath, repoDir, List.of("checkout", "-B", localName, branchToCheckout), 10);
-            } else {
-                coRes = gitService.execGit(gitPath, repoDir, List.of("checkout", branchToCheckout), 10);
-            }
-            if (!coRes.isSuccess()) {
-                SwingUtilities.invokeLater(() -> ToastUtils.showError(owner, "Checkout failed: " + coRes.getMergedOutput()));
-                return;
-            }
-            GitEnvironmentService.GitExecResult rbRes = gitService.rebase(gitPath, repoDir, ontoBranch);
-            SwingUtilities.invokeLater(() -> {
-                if (rbRes.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showToast(owner, "Checked out and rebased onto " + ontoBranch);
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Rebase failed:\n" + rbRes.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void checkoutRemoteBranch(String fullRemoteBranch) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            String localName = fullRemoteBranch.contains("/")
-                    ? fullRemoteBranch.substring(fullRemoteBranch.indexOf('/') + 1)
-                    : fullRemoteBranch;
-            boolean localExists = currentBranchInfo.localBranches().contains(localName);
-            GitEnvironmentService.GitExecResult res;
-            if (localExists) {
-                res = gitService.checkoutBranch(gitPath, repoDir, localName, false);
-            } else {
-                res = gitService.execGit(gitPath, repoDir, List.of("checkout", "--track", fullRemoteBranch), 10);
-                if (!res.isSuccess()) {
-                    res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", localName, fullRemoteBranch), 10);
-                }
-            }
-            GitEnvironmentService.GitExecResult finalRes = res;
-            SwingUtilities.invokeLater(() -> {
-                if (finalRes.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showSuccess(owner, "Switched to branch " + localName);
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, finalRes.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptMergeIntoCurrent(String targetRef) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String currentBranch = currentBranchInfo.currentBranch();
-        int opt = JOptionPane.showConfirmDialog(owner,
-                "Merge '" + targetRef + "' into current branch '" + currentBranch + "'?",
-                "Merge",
-                JOptionPane.YES_NO_OPTION);
-        if (opt != JOptionPane.YES_OPTION) return;
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.merge(gitPath, repoDir, targetRef);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showToast(owner, "Merged '" + targetRef + "' into '" + currentBranch + "'");
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Merge failed:\n" + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptRebaseCurrentOnto(String targetRef) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String currentBranch = currentBranchInfo.currentBranch();
-        int opt = JOptionPane.showConfirmDialog(owner,
-                "Rebase current branch '" + currentBranch + "' onto '" + targetRef + "'?",
-                "Rebase",
-                JOptionPane.YES_NO_OPTION);
-        if (opt != JOptionPane.YES_OPTION) return;
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.rebase(gitPath, repoDir, targetRef);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showToast(owner, "Rebased '" + currentBranch + "' onto '" + targetRef + "'");
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Rebase failed:\n" + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void pullIntoCurrent(String remote, String branch, boolean rebase) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String currentBranch = currentBranchInfo.currentBranch();
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.pullBranch(gitPath, repoDir, remote, branch, rebase);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showToast(owner, "Pulled " + remote + "/" + branch + " into " + currentBranch + (rebase ? " (Rebase)" : " (Merge)"));
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Pull failed:\n" + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptNewWorktree(String ref) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("New Worktree from '" + ref + "'");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
-            File selectedDir = chooser.getSelectedFile();
-            if (selectedDir != null) {
-                CompletableFuture.runAsync(() -> {
-                    GitEnvironmentService gitService = getGitService();
-                    CloudSyncConfig cfg = loadSyncConfig();
-                    String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-                    File repoDir = resolveRepoDir(cfg);
-                    GitEnvironmentService.GitExecResult res = gitService.addWorktree(gitPath, repoDir, selectedDir.getAbsolutePath(), ref);
-                    SwingUtilities.invokeLater(() -> {
-                        if (res.isSuccess()) {
-                            ToastUtils.showToast(owner, "Worktree created at " + selectedDir.getName());
-                            refreshAllAsync();
-                        } else {
-                            ToastUtils.showError(owner, "Failed to create worktree: " + res.getMergedOutput());
-                        }
-                    });
-                }, AppExecutors.virtualExecutor());
-            }
-        }
-    }
-
-    private void promptRenameBranch(String oldName) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String newName = JOptionPane.showInputDialog(owner, "Rename branch '" + oldName + "' to:", oldName);
-        if (newName == null || newName.isBlank() || newName.trim().equals(oldName)) {
-            return;
-        }
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.renameBranch(gitPath, repoDir, oldName, newName.trim());
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    ToastUtils.showToast(owner, "Renamed branch to '" + newName.trim() + "'");
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Failed to rename: " + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptDelete(String name, boolean isRemote, String remoteName, boolean isTag) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String targetDesc = isTag ? ("tag '" + name + "'") : (isRemote ? ("remote branch '" + remoteName + "/" + name + "'") : ("branch '" + name + "'"));
-        int opt = JOptionPane.showConfirmDialog(owner,
-                "Are you sure you want to delete " + targetDesc + "?",
-                "Delete " + (isTag ? "Tag" : "Branch"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE);
-        if (opt != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res;
-            if (isTag) {
-                res = gitService.deleteTag(gitPath, repoDir, name);
-            } else if (isRemote) {
-                res = gitService.deleteRemoteBranch(gitPath, repoDir, remoteName, name);
-            } else {
-                res = gitService.deleteBranch(gitPath, repoDir, name, false);
-                if (!res.isSuccess() && res.getMergedOutput().contains("not fully merged")) {
-                    int forceOpt = JOptionPane.showConfirmDialog(owner,
-                            "Branch '" + name + "' is not fully merged. Force delete (-D)?",
-                            "Force Delete",
-                            JOptionPane.YES_NO_OPTION,
-                            JOptionPane.WARNING_MESSAGE);
-                    if (forceOpt == JOptionPane.YES_OPTION) {
-                        res = gitService.deleteBranch(gitPath, repoDir, name, true);
-                    }
-                }
-            }
-
-            GitEnvironmentService.GitExecResult finalRes = res;
-            SwingUtilities.invokeLater(() -> {
-                if (finalRes.isSuccess()) {
-                    ToastUtils.showToast(owner, "Deleted " + targetDesc);
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Failed to delete: " + finalRes.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void pushTagToOrigin(String tagName) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.pushTag(gitPath, repoDir, "origin", tagName);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    ToastUtils.showToast(owner, "Pushed tag '" + tagName + "' to origin");
-                } else {
-                    ToastUtils.showError(owner, "Failed to push tag: " + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptResetCurrentBranch(String targetSha) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String[] options = {"Mixed (Keep local changes)", "Soft (Keep staged changes)", "Hard (Discard all changes)"};
-        int choice = JOptionPane.showOptionDialog(owner,
-                "Reset current branch to revision " + (targetSha.length() > 7 ? targetSha.substring(0, 7) : targetSha) + "?",
-                "Reset Current Branch",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.WARNING_MESSAGE,
-                null,
-                options,
-                options[0]);
-        if (choice < 0 || choice > 2) return;
-        String mode = switch (choice) {
-            case 1 -> "soft";
-            case 2 -> "hard";
-            default -> "mixed";
-        };
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.reset(gitPath, repoDir, mode, targetSha);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showToast(owner, "Reset current branch (" + mode + ") to " + (targetSha.length() > 7 ? targetSha.substring(0, 7) : targetSha));
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Reset failed: " + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptRevertCommit(String targetSha) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String shortSha = targetSha.length() > 7 ? targetSha.substring(0, 7) : targetSha;
-        int opt = JOptionPane.showConfirmDialog(owner,
-                "Revert commit " + shortSha + "?",
-                "Revert Commit",
-                JOptionPane.YES_NO_OPTION);
-        if (opt != JOptionPane.YES_OPTION) return;
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.revert(gitPath, repoDir, targetSha);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    ToastUtils.showToast(owner, "Reverted commit " + shortSha);
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Revert failed:\n" + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void promptCreateTag(String targetSha) {
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        String tagName = JOptionPane.showInputDialog(owner, "Enter tag name:", "New Tag", JOptionPane.PLAIN_MESSAGE);
-        if (tagName == null || tagName.isBlank()) return;
-
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.createTag(gitPath, repoDir, tagName.trim(), targetSha);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    ToastUtils.showToast(owner, "Created tag '" + tagName.trim() + "'");
-                    refreshAllAsync();
-                } else {
-                    ToastUtils.showError(owner, "Failed to create tag: " + res.getMergedOutput());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void copyToClipboard(String text, String successMsg) {
-        if (text == null || text.isBlank()) return;
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
-        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
-        ToastUtils.showToast(owner, successMsg);
-    }
-
-    private void showBranchTreeContextMenu(Component invoker, int x, int y, TreePath path) {
-        if (invoker == null || !invoker.isShowing() || path == null) return;
-        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
-        if (node == null) return;
-        String raw = String.valueOf(node.getUserObject());
-
-        if (isLocalBranchNode(path)) {
-            String branch = extractCleanBranchName(raw);
-            String currentBranch = currentBranchInfo.currentBranch();
-            boolean isCurrent = branch.equals(currentBranch);
-            showLocalBranchMenu(invoker, x, y, branch, isCurrent);
-        } else if (isRemoteBranchNode(path)) {
-            String branch = extractCleanBranchName(raw);
-            String remoteName = getRemoteNameFromPath(path);
-            showRemoteBranchMenu(invoker, x, y, remoteName, branch);
-        } else if (isTagNode(path)) {
-            showTagMenu(invoker, x, y, raw);
-        } else if (isHeadNode(path)) {
-            String currentBranch = currentBranchInfo.currentBranch();
-            showLocalBranchMenu(invoker, x, y, currentBranch.isBlank() ? "HEAD" : currentBranch, true);
-        } else if (path.getPathCount() == 3 && "Remote".equals(String.valueOf(((DefaultMutableTreeNode) path.getPathComponent(1)).getUserObject()))) {
-            JPopupMenu menu = new JPopupMenu();
-            menu.add(createMenuItem("Fetch", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> runGitRemoteAction("Fetch", true, false, false)));
-            CloudSyncConfig cfg = loadSyncConfig();
-            if (!cfg.getEffectiveGitRemoteUrl().isBlank()) {
-                menu.add(createMenuItem("Remote URL: " + cfg.getEffectiveGitRemoteUrl(), AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), null));
-            }
-            menu.show(invoker, x, y);
-        }
-    }
-
-    private void showLocalBranchMenu(Component invoker, int x, int y, String branch, boolean isCurrent) {
-        JPopupMenu menu = new JPopupMenu();
-        String currentBranch = currentBranchInfo.currentBranch();
-
-        if (isCurrent) {
-            menu.add(createMenuItem("New Branch from '" + branch + "'...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(branch)));
-            menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(branch)));
-            menu.add(createMenuItem("New Worktree from '" + branch + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(branch)));
-            menu.addSeparator();
-            menu.add(createMenuItem("Update", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> runGitRemoteAction("Pull", false, true, false)));
-            menu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_K, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.SHIFT_DOWN_MASK),
-                    () -> runGitRemoteAction("Push", false, false, true)));
-
-            CloudSyncConfig cfg = loadSyncConfig();
-            String effectiveRemote = "origin";
-            JMenu trackedMenu = new JMenu("Tracked Branch '" + effectiveRemote + "/" + branch + "'");
-            trackedMenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-            trackedMenu.setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL));
-            JMenuItem retrackItem = createMenuItem("Set Upstream to '" + effectiveRemote + "/" + branch + "'", null, () -> {
-                CompletableFuture.runAsync(() -> {
-                    GitEnvironmentService gitService = getGitService();
-                    String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-                    File repoDir = resolveRepoDir(cfg);
-                    gitService.execGit(gitPath, repoDir, List.of("branch", "--set-upstream-to=" + effectiveRemote + "/" + branch, branch), 5);
-                    SwingUtilities.invokeLater(() -> ToastUtils.showToast(invoker, "Upstream set to " + effectiveRemote + "/" + branch));
-                }, AppExecutors.virtualExecutor());
-            });
-            trackedMenu.add(retrackItem);
-            menu.add(trackedMenu);
-
-            menu.addSeparator();
-            menu.add(createMenuItem("Rename...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0),
-                    () -> promptRenameBranch(branch)));
+    @Override
+    public void selectFirstCommitRowIfAvailable() {
+        if (commitTableModel.getRowCount() > 0) {
+            commitTable.setRowSelectionInterval(0, 0);
         } else {
-            menu.add(createMenuItem("Checkout", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutBranchAsync(branch, false)));
-            menu.add(createMenuItem("New Branch from '" + branch + "'...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(branch)));
-            menu.add(createMenuItem("Checkout and Rebase onto '" + currentBranch + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> checkoutAndRebaseOnto(branch, currentBranch)));
-            menu.addSeparator();
-            menu.add(createMenuItem("Compare with '" + currentBranch + "'", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openCompareWithBranch(branch, currentBranch)));
-            menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(branch)));
-            menu.addSeparator();
-            menu.add(createMenuItem("Rebase '" + currentBranch + "' onto '" + branch + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> promptRebaseCurrentOnto(branch)));
-            menu.add(createMenuItem("Merge '" + branch + "' into '" + currentBranch + "'", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptMergeIntoCurrent(branch)));
-            menu.addSeparator();
-            menu.add(createMenuItem("New Worktree from '" + branch + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(branch)));
-            menu.addSeparator();
-            menu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_K, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.SHIFT_DOWN_MASK),
-                    () -> {
-                        CompletableFuture.runAsync(() -> {
-                            GitEnvironmentService gitService = getGitService();
-                            CloudSyncConfig c = loadSyncConfig();
-                            String gp = gitService.detectGitExecutable(c.getGitExecutablePath());
-                            File rd = resolveRepoDir(c);
-                            gitService.push(gp, rd, branch);
-                            SwingUtilities.invokeLater(() -> ToastUtils.showToast(invoker, "Pushed branch " + branch));
-                        }, AppExecutors.virtualExecutor());
-                    }));
-            menu.addSeparator();
-            menu.add(createMenuItem("Rename...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0),
-                    () -> promptRenameBranch(branch)));
-            menu.add(createMenuItem("Delete", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0),
-                    () -> promptDelete(branch, false, "", false)));
+            updateCommitDetails(null, List.of());
         }
-
-        menu.show(invoker, x, y);
     }
 
-    private void showRemoteBranchMenu(Component invoker, int x, int y, String remoteName, String branchName) {
-        JPopupMenu menu = new JPopupMenu();
-        String fullRemote = remoteName + "/" + branchName;
-        String currentBranch = currentBranchInfo.currentBranch();
-
-        menu.add(createMenuItem("Checkout", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutRemoteBranch(fullRemote)));
-        menu.add(createMenuItem("New Branch from '" + fullRemote + "'...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(fullRemote)));
-        menu.add(createMenuItem("Checkout and Rebase onto '" + currentBranch + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> checkoutAndRebaseOnto(fullRemote, currentBranch)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Compare with '" + currentBranch + "'", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openCompareWithBranch(fullRemote, currentBranch)));
-        menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(fullRemote)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Rebase '" + currentBranch + "' onto '" + fullRemote + "'", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> promptRebaseCurrentOnto(fullRemote)));
-        menu.add(createMenuItem("Merge '" + fullRemote + "' into '" + currentBranch + "'", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptMergeIntoCurrent(fullRemote)));
-        menu.addSeparator();
-        menu.add(createMenuItem("New Worktree from '" + fullRemote + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(fullRemote)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Pull into '" + currentBranch + "' Using Rebase", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> pullIntoCurrent(remoteName, branchName, true)));
-        menu.add(createMenuItem("Pull into '" + currentBranch + "' Using Merge", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> pullIntoCurrent(remoteName, branchName, false)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Delete", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL), () -> promptDelete(branchName, true, remoteName, false)));
-
-        menu.show(invoker, x, y);
+    @Override
+    public void showToast(String message) {
+        ToastUtils.showToast(getOwnerWindow(), message);
     }
 
-    private void showTagMenu(Component invoker, int x, int y, String tagName) {
-        JPopupMenu menu = new JPopupMenu();
-        String currentBranch = currentBranchInfo.currentBranch();
-
-        menu.add(createMenuItem("Checkout", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutBranchAsync(tagName, false)));
-        menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(tagName)));
-        menu.add(createMenuItem("Merge '" + tagName + "' into '" + currentBranch + "'", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptMergeIntoCurrent(tagName)));
-        menu.add(createMenuItem("New Worktree from '" + tagName + "'...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL), () -> promptNewWorktree(tagName)));
-        menu.add(createMenuItem("Push to origin", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL), () -> pushTagToOrigin(tagName)));
-        menu.add(createMenuItem("Delete", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL), () -> promptDelete(tagName, false, "", true)));
-
-        menu.show(invoker, x, y);
+    @Override
+    public void showSuccess(String message) {
+        ToastUtils.showSuccess(getOwnerWindow(), message);
     }
 
-    private void showCommitTableContextMenu(Component invoker, int x, int y, GitCommitRecord commit) {
-        if (invoker == null || !invoker.isShowing() || commit == null) return;
-        JPopupMenu menu = new JPopupMenu();
-        String shortHash = commit.shortHash();
-        String fullHash = commit.hash();
-
-        menu.add(createMenuItem("Checkout Revision '" + shortHash + "'", AppIcons.SWITCH_RIGHT.get(AppIcons.SIZE_SMALL), () -> checkoutBranchAsync(fullHash, false)));
-        menu.add(createMenuItem("New Branch from Here...", AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL), () -> promptNewBranchFrom(fullHash)));
-        menu.add(createMenuItem("New Tag...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL), () -> promptCreateTag(fullHash)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Show Diff with Working Tree", AppIcons.EYE.get(AppIcons.SIZE_SMALL), () -> openDiffWithWorkingTree(fullHash)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Reset Current Branch to Here...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL), () -> promptResetCurrentBranch(fullHash)));
-        menu.add(createMenuItem("Revert Commit", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL), () -> promptRevertCommit(fullHash)));
-        menu.addSeparator();
-        menu.add(createMenuItem("Copy Revision Number", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> copyToClipboard(fullHash, "Copied revision number " + shortHash)));
-        menu.add(createMenuItem("Copy Commit Message", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> copyToClipboard(commit.subject() + (commit.body() != null && !commit.body().isBlank() ? ("\n\n" + commit.body()) : ""), "Copied commit message")));
-
-        menu.show(invoker, x, y);
+    @Override
+    public void showError(String message) {
+        ToastUtils.showError(getOwnerWindow(), message);
     }
 
-    private void showCommitFilesContextMenu(Component invoker, int x, int y, GitFileChange change) {
-        if (invoker == null || !invoker.isShowing() || change == null) return;
-        JPopupMenu menu = new JPopupMenu();
-        menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
-                KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0),
-                this::openDiffForSelectedCommitFile));
-        menu.add(createMenuItem("Open in Editor", AppIcons.EDIT.get(AppIcons.SIZE_SMALL), () -> {
-            File repoDir = resolveRepoDir(loadSyncConfig());
-            File workingFile = new File(repoDir, change.relativePath());
-            if (workingFile.exists()) {
-                EventBusManager.post(new OpenLocalFileEvent(workingFile));
-            } else {
-                ToastUtils.showToast(invoker, "File does not exist in working tree");
-            }
-        }));
-        menu.addSeparator();
-        menu.add(createMenuItem("Copy File Path", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> copyToClipboard(change.relativePath(), "Copied file path: " + change.relativePath())));
-
-        menu.show(invoker, x, y);
-    }
-
-    private static boolean isLocalBranchNode(TreePath path) {
-        if (path == null || path.getPathCount() != 3) return false;
-        Object groupNode = path.getPathComponent(1);
-        return groupNode instanceof DefaultMutableTreeNode dmt && "Local".equals(String.valueOf(dmt.getUserObject()));
-    }
-
-    private static boolean isTagNode(TreePath path) {
-        if (path == null || path.getPathCount() != 3) return false;
-        Object groupNode = path.getPathComponent(1);
-        return groupNode instanceof DefaultMutableTreeNode dmt && "Tags".equals(String.valueOf(dmt.getUserObject()));
-    }
-
-    private static boolean isHeadNode(TreePath path) {
-        if (path == null || path.getPathCount() < 2) return false;
-        Object node = path.getPathComponent(1);
-        return node instanceof DefaultMutableTreeNode dmt && String.valueOf(dmt.getUserObject()).startsWith("HEAD");
-    }
-
-    private void refreshConsoleText() {
+    @Override
+    public void refreshConsoleText() {
         if (consoleTextArea == null) return;
         List<GitCommandLogEntry> logs = GitEnvironmentService.getCommandLogs();
         StringBuilder sb = new StringBuilder();
@@ -1839,28 +1013,14 @@ public class GitLogPanel extends RoundedCardPanel {
         consoleTextArea.setText(sb.toString());
     }
 
-    private static String extractCleanBranchName(String raw) {
-        if (raw == null) return "";
-        String clean = raw.trim();
-        if (clean.startsWith("★ ")) {
-            clean = clean.substring(2).trim();
+    @Override
+    public void notifyMainWindowDataRefresh() {
+        if (mainWindow != null) {
+            mainWindow.refreshData();
         }
-        return clean;
     }
 
-    private static boolean isRemoteBranchNode(TreePath path) {
-        if (path == null || path.getPathCount() < 4) return false;
-        Object groupNode = path.getPathComponent(1);
-        return groupNode != null && "Remote".equals(String.valueOf(((DefaultMutableTreeNode) groupNode).getUserObject()));
-    }
-
-    private static String getRemoteNameFromPath(TreePath path) {
-        if (path == null || path.getPathCount() < 4) return "origin";
-        Object remoteNode = path.getPathComponent(2);
-        return remoteNode != null ? String.valueOf(((DefaultMutableTreeNode) remoteNode).getUserObject()) : "origin";
-    }
-
-    // ==================== 辅助 UI 工厂与渲染器 ====================
+    // ==================== 视图外观与工具栏按钮工厂 ====================
 
     private static JButton createTabButton(String text, boolean active) {
         JButton btn = new JButton(text);
@@ -1885,15 +1045,6 @@ public class GitLogPanel extends RoundedCardPanel {
         btn.setMaximumSize(new Dimension(22, 22));
         btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setToolTipText(tooltip);
-        btn.setFocusable(false);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return btn;
-    }
-
-    private static JButton createTextToolbarBtn(String text, AppIcons icon) {
-        JButton btn = new JButton(text, icon.get(AppIcons.SIZE_TINY));
-        btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
@@ -1953,379 +1104,11 @@ public class GitLogPanel extends RoundedCardPanel {
         }
     }
 
-    private static GitEnvironmentService getGitService() {
-        try {
-            GitEnvironmentService s = AppContext.getService(GitEnvironmentService.class);
-            if (s != null) return s;
-        } catch (Exception e) {
-            log.trace("获取 GitEnvironmentService 异常，回退至新实例: {}", e.getMessage());
-        }
-        return new GitEnvironmentService();
-    }
-
-    private static SyncSnapshotAssembler getAssemblerSafely() {
-        try {
-            return AppContext.getService(SyncSnapshotAssembler.class);
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private static CloudSyncConfig loadSyncConfig() {
-        AppConfig appCfg = AppConfigManager.loadConfig();
-        return (appCfg != null && appCfg.getCloudSync() != null) ? appCfg.getCloudSync() : new CloudSyncConfig();
-    }
-
-    private static File resolveRepoDir(CloudSyncConfig cfg) {
-        String custom = cfg != null ? cfg.getGitLocalRepoDir() : "";
-        return new File((custom != null && !custom.isBlank()) ? custom : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);
-    }
-
     public JTable getCommitTable() {
         return commitTable;
     }
 
     public JTree getBranchTree() {
         return branchTree;
-    }
-
-    // ==================== 内部数据模型与 IDEA 拓扑渲染器 ====================
-
-    private static final class CommitLogTableModel extends AbstractTableModel {
-        private static final String[] COLUMNS = {"Commit", "Author", "Date"};
-        private List<GitCommitRecord> commits = List.of();
-        private List<Integer> commitLanes = List.of();
-
-        public void setCommits(List<GitCommitRecord> list) {
-            this.commits = list != null ? new ArrayList<>(list) : List.of();
-            this.commitLanes = computeGraphLanes(this.commits);
-            fireTableDataChanged();
-        }
-
-        public GitCommitRecord getCommitAt(int row) {
-            if (row >= 0 && row < commits.size()) {
-                return commits.get(row);
-            }
-            return null;
-        }
-
-        public int getLaneAt(int row) {
-            if (row >= 0 && row < commitLanes.size()) {
-                return commitLanes.get(row);
-            }
-            return 0;
-        }
-
-        private static List<Integer> computeGraphLanes(List<GitCommitRecord> commits) {
-            List<Integer> lanes = new ArrayList<>(commits.size());
-            List<String> activeHeads = new ArrayList<>();
-            for (GitCommitRecord c : commits) {
-                int lane = activeHeads.indexOf(c.hash());
-                if (lane < 0) {
-                    lane = activeHeads.indexOf(null);
-                    if (lane < 0) {
-                        lane = activeHeads.size();
-                        activeHeads.add(c.hash());
-                    } else {
-                        activeHeads.set(lane, c.hash());
-                    }
-                }
-                lanes.add(lane);
-                if (!c.parentHashes().isEmpty()) {
-                    activeHeads.set(lane, c.parentHashes().get(0));
-                    for (int p = 1; p < c.parentHashes().size(); p++) {
-                        String mergeParent = c.parentHashes().get(p);
-                        if (!activeHeads.contains(mergeParent)) {
-                            activeHeads.add(mergeParent);
-                        }
-                    }
-                } else {
-                    activeHeads.set(lane, null);
-                }
-            }
-            return lanes;
-        }
-
-        @Override
-        public int getRowCount() {
-            return commits.size();
-        }
-
-        @Override
-        public int getColumnCount() {
-            return COLUMNS.length;
-        }
-
-        @Override
-        public String getColumnName(int column) {
-            return COLUMNS[column];
-        }
-
-        @Override
-        public Object getValueAt(int rowIndex, int columnIndex) {
-            GitCommitRecord c = commits.get(rowIndex);
-            return switch (columnIndex) {
-                case 0 -> c;
-                case 1 -> c.authorName();
-                case 2 -> c.formattedDate();
-                default -> "";
-            };
-        }
-    }
-
-    /**
-     * 1:1 复刻 IDEA Git Log 第一列（彩色拓扑节点连线 + 分支胶囊徽标 + 提交说明）的自定义渲染器。
-     */
-    private final class GitGraphSubjectCellRenderer extends JPanel implements javax.swing.table.TableCellRenderer {
-        private GitCommitRecord commit;
-        private int rowIndex;
-        private int laneIndex;
-        private boolean selected;
-
-        private GitGraphSubjectCellRenderer() {
-            setOpaque(false);
-        }
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                                                       boolean isSelected, boolean hasFocus, int row, int column) {
-            this.commit = (value instanceof GitCommitRecord c) ? c : null;
-            this.rowIndex = row;
-            this.laneIndex = commitTableModel.getLaneAt(row);
-            this.selected = isSelected;
-            setOpaque(false);
-            return this;
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            if (commit == null) return;
-
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
-                int h = getHeight();
-                int laneSpacing = 14;
-                int baseX = 12 + (laneIndex % 4) * laneSpacing;
-                int centerY = h / 2;
-
-                Color laneColor = GRAPH_LANE_COLORS[laneIndex % GRAPH_LANE_COLORS.length];
-                g2.setStroke(new BasicStroke(1.8f));
-                g2.setColor(laneColor);
-
-                // 绘制上下拓扑连接线
-                if (rowIndex > 0) {
-                    g2.drawLine(baseX, 0, baseX, centerY);
-                }
-                if (rowIndex < commitTableModel.getRowCount() - 1) {
-                    int nextLane = commitTableModel.getLaneAt(rowIndex + 1);
-                    int nextX = 12 + (nextLane % 4) * laneSpacing;
-                    g2.drawLine(baseX, centerY, nextX, h);
-                }
-
-                // 绘制当前 Commit 圆点
-                g2.fillOval(baseX - 4, centerY - 4, 8, 8);
-
-                int cursorX = 32 + Math.min(laneIndex, 3) * laneSpacing;
-
-                Color textColor = selected
-                        ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
-                        : UIManager.getColor("Label.foreground");
-
-                // 绘制分支与 Tag 引用胶囊徽标（如 main, origin/main）
-                g2.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
-                FontMetrics badgeFm = g2.getFontMetrics();
-                for (String ref : commit.refs()) {
-                    int textW = badgeFm.stringWidth(ref);
-                    int pillW = textW + 12;
-                    int pillH = 16;
-                    int pillY = (h - pillH) / 2;
-
-                    boolean isRemote = ref.contains("/");
-                    Color pillBg = isRemote
-                            ? new Color(0x98, 0x76, 0xAA, 55)
-                            : new Color(0x35, 0x74, 0xF0, 55);
-                    Color pillBorder = isRemote
-                            ? new Color(0x98, 0x76, 0xAA, 160)
-                            : new Color(0x35, 0x74, 0xF0, 160);
-
-                    g2.setColor(pillBg);
-                    g2.fill(new RoundRectangle2D.Float(cursorX, pillY, pillW, pillH, 6, 6));
-                    g2.setColor(pillBorder);
-                    g2.setStroke(new BasicStroke(1f));
-                    g2.draw(new RoundRectangle2D.Float(cursorX, pillY, pillW, pillH, 6, 6));
-
-                    g2.setColor(textColor);
-                    g2.drawString(ref, cursorX + 6, pillY + badgeFm.getAscent() + 1);
-                    cursorX += pillW + 6;
-                }
-
-                // 绘制提交标题 Subject
-                g2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-                FontMetrics fm = g2.getFontMetrics();
-                g2.setColor(textColor);
-                g2.drawString(commit.subject(), cursorX, (h + fm.getAscent() - fm.getDescent()) / 2);
-            } finally {
-                g2.dispose();
-            }
-        }
-    }
-
-    private static final class BranchTreeCellRenderer extends DefaultTreeCellRenderer {
-        private boolean isSelected;
-
-        BranchTreeCellRenderer() {
-            setOpaque(false);
-            setBorderSelectionColor(null);
-            setBackgroundSelectionColor(new Color(0, 0, 0, 0));
-            setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
-            setBorder(new EmptyBorder(1, 4, 1, 6));
-        }
-
-        @Override
-        public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel,
-                                                      boolean expanded, boolean leaf, int row, boolean hasFocus) {
-            super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
-            this.isSelected = sel;
-            setOpaque(false);
-            setBackgroundSelectionColor(new Color(0, 0, 0, 0));
-            setBackgroundNonSelectionColor(new Color(0, 0, 0, 0));
-            setBorderSelectionColor(null);
-            setIcon(null);
-            String text = String.valueOf(value);
-            if ("origin".equals(text) || (value instanceof DefaultMutableTreeNode node
-                    && node.getParent() instanceof DefaultMutableTreeNode pNode
-                    && "Remote".equals(String.valueOf(pNode.getUserObject())))) {
-                setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY));
-            }
-            boolean isBold = "Local".equals(text) || "Remote".equals(text)
-                    || "HEAD (Current Branch)".equals(text) || "Tags".equals(text) || text.startsWith("★");
-            setFont(FontUtils.getUIFont(isBold ? Font.BOLD : Font.PLAIN, 12f));
-            setForeground(isSelected
-                    ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
-                    : UIManager.getColor("Label.foreground"));
-            return this;
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            if (isSelected) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
-                    g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 6, 6);
-                } finally {
-                    g2.dispose();
-                }
-            }
-            super.paintComponent(g);
-        }
-    }
-
-    private static class HoverableList<T> extends JList<T> {
-        private int hoveredIndex = -1;
-
-        HoverableList(ListModel<T> dataModel) {
-            super(dataModel);
-            addMouseMotionListener(new MouseMotionAdapter() {
-                @Override
-                public void mouseMoved(MouseEvent e) {
-                    int idx = locationToIndex(e.getPoint());
-                    if (idx >= 0) {
-                        Rectangle r = getCellBounds(idx, idx);
-                        if (r == null || !r.contains(e.getPoint())) {
-                            idx = -1;
-                        }
-                    }
-                    if (idx != hoveredIndex) {
-                        hoveredIndex = idx;
-                        repaint();
-                    }
-                }
-            });
-            addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseExited(MouseEvent e) {
-                    if (hoveredIndex != -1) {
-                        hoveredIndex = -1;
-                        repaint();
-                    }
-                }
-            });
-        }
-
-        public int getHoveredIndex() {
-            return hoveredIndex;
-        }
-    }
-
-    private static final class CommitFileListCellRenderer extends JPanel implements ListCellRenderer<GitFileChange> {
-        private final JLabel nameLabel = new JLabel();
-        private final JLabel statsLabel = new JLabel();
-        private boolean isSelected;
-        private boolean isHovered;
-
-        private CommitFileListCellRenderer() {
-            super(new BorderLayout(6, 0));
-            setOpaque(false);
-            setBorder(new EmptyBorder(2, 8, 2, 8));
-            nameLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-            statsLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-            add(nameLabel, BorderLayout.CENTER);
-            add(statsLabel, BorderLayout.EAST);
-        }
-
-        @Override
-        public Component getListCellRendererComponent(JList<? extends GitFileChange> list, GitFileChange value,
-                                                      int index, boolean isSelected, boolean cellHasFocus) {
-            this.isSelected = isSelected;
-            this.isHovered = (list instanceof HoverableList<?> hl) && (index == hl.getHoveredIndex()) && !isSelected;
-            setOpaque(false);
-            if (value != null) {
-                nameLabel.setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY, resolveGitStatusColor(value.status())));
-                nameLabel.setText(value.getFileName());
-                if (isSelected) {
-                    nameLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : resolveGitStatusColor(value.status()));
-                    statsLabel.setForeground(ThemeUtils.isDark() ? new Color(0xDF, 0xE1, 0xE5) : UIManager.getColor("Label.disabledForeground"));
-                } else {
-                    nameLabel.setForeground(resolveGitStatusColor(value.status()));
-                    statsLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-                statsLabel.setText("+" + value.addedLines() + " -" + value.deletedLines());
-            }
-            return this;
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            if (isSelected || isHovered) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    if (isSelected) {
-                        g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
-                    } else {
-                        g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
-                    }
-                    g2.fillRoundRect(2, 1, getWidth() - 4, getHeight() - 2, 6, 6);
-                } finally {
-                    g2.dispose();
-                }
-            }
-            super.paintComponent(g);
-        }
-
-        static Color resolveGitStatusColor(GitChangeStatus status) {
-            boolean isDark = ThemeUtils.isDark();
-            return switch (status) {
-                case ADDED, UNTRACKED -> isDark ? new Color(0x62, 0x97, 0x55) : new Color(0x06, 0x7D, 0x17);
-                case DELETED -> isDark ? new Color(0x80, 0x80, 0x80) : new Color(0x6C, 0x70, 0x7E);
-                default -> isDark ? new Color(0x68, 0x97, 0xBB) : new Color(0x00, 0x33, 0xB3);
-            };
-        }
     }
 }

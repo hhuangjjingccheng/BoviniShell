@@ -53,6 +53,9 @@ public class HistoryPersistenceTest {
 
     @AfterEach
     void tearDown() {
+        if (repository != null) {
+            repository.setDevFileForTesting(null);
+        }
         AppContext.shutdown();
     }
 

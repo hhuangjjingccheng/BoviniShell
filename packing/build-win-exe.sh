@@ -32,7 +32,7 @@ powershell.exe -Command "
     New-Item -ItemType Directory -Force -Path 'target\jpackage-input' | Out-Null
     Copy-Item 'target\BoviniShell-1.0.0-fat.jar' 'target\jpackage-input\'
 
-    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name BoviniShell --main-jar BoviniShell-1.0.0-fat.jar --main-class com.jgl.bovinishell.BoviniShellLauncher --app-version 1.0.0 --vendor JGL --description 'BoviniShell - SSH/SFTP Terminal Client'
+    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name BoviniShell --main-jar BoviniShell-1.0.0-fat.jar --main-class com.jgl.bovinishell.BoviniShellLauncher --app-version 1.0.0 --vendor JGL --description 'BoviniShell - SSH/SFTP Terminal Client' --add-modules java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported --jlink-options '--strip-debug --no-header-files --no-man-pages --compress=zip-6'
 
     if (-not (Test-Path 'target\pkg\BoviniShell\runtime\bin\jli.dll')) {
         Write-Host 'ERROR: runtime missing jli.dll'

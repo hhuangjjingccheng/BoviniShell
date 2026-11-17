@@ -1,7 +1,6 @@
 package com.jgl.bovinishell;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
@@ -16,6 +15,7 @@ import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.keymanager.KeyManagerService;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.model.NotificationItem;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.model.SyncResult;
@@ -76,7 +76,8 @@ public class BoviniShellLauncher {
         AreaWallpaperRenderer.preloadAllConfiguredWallpapers();
 
         // 立即从持久化配置中读取并初始化全局语言环境，确保在任何 UI、字体与组件加载之前生效
-        AppConfig startupConfig = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig startupConfig = configRepo != null ? configRepo.loadConfig() : null;
         Locale startupLocale = (startupConfig != null && AppConstants.LANG_EN_US.equalsIgnoreCase(startupConfig.getLanguage()))
                 ? Locale.of("en", "US") : Locale.of("zh", "CN");
         I18nUtils.setLocale(startupLocale);

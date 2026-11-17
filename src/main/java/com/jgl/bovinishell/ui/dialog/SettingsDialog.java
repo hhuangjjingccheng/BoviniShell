@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -10,6 +9,7 @@ import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.core.AppExecutors;
 import java.util.concurrent.CompletableFuture;
@@ -26,6 +26,10 @@ import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.KeymapSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.AboutSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.ImportExportSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.JavaRuntimeSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.McpSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.ScriptEditorSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.TerminalConnectionSettingsPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
@@ -237,13 +241,15 @@ public class SettingsDialog extends JDialog {
     private String currentCustomColorHex = "#2555A0";
 
     // 4. 终端连接组件
+    private TerminalConnectionSettingsPanel terminalConnectionSettingsPanel;
     private JTextField defaultPortField;
     private DropdownSelectButton<Integer> timeoutSelectBtn;
     private DropdownSelectButton<Integer> keepAliveSelectBtn;
 
     // 5. Java 环境组件
+    private JavaRuntimeSettingsPanel javaRuntimeSettingsPanel;
     private JTextField javaHomeField;
-    private DropdownSelectButton<JavaEnvItem> detectedJavaSelectBtn;
+    private DropdownSelectButton<JavaRuntimeSettingsPanel.JavaEnvItem> detectedJavaSelectBtn;
     private JButton refreshBtn;
     private JButton browseBtn;
     private JLabel javaStatusLabel;
@@ -251,6 +257,7 @@ public class SettingsDialog extends JDialog {
     private JLabel jvmPathLabel;
 
     // 6. 脚本编辑器组件
+    private ScriptEditorSettingsPanel scriptEditorSettingsPanel;
     private JCheckBox clearAfterSendCheckBox;
     private JCheckBox appendCRCheckBox;
     private JTextField shfmtPathField;
@@ -260,6 +267,7 @@ public class SettingsDialog extends JDialog {
     private DropdownSelectButton<String> playbookPolicySelectBtn;
 
     // 6.1 MCP 服务组件
+    private McpSettingsPanel mcpSettingsPanel;
     private JCheckBox mcpEnabledCheckBox;
     private JTextField mcpPortField;
     private JTextField mcpAuthTokenField;
@@ -340,26 +348,9 @@ public class SettingsDialog extends JDialog {
     /**
      * Java 环境条目封装
      */
-    public static class JavaEnvItem {
-        private final String title;
-        private final JavaEnvUtils.JavaEnvInfo info;
-
+    public static class JavaEnvItem extends JavaRuntimeSettingsPanel.JavaEnvItem {
         public JavaEnvItem(String title, JavaEnvUtils.JavaEnvInfo info) {
-            this.title = title;
-            this.info = info;
-        }
-
-        public String getTitle() {
-            return title;
-        }
-
-        public JavaEnvUtils.JavaEnvInfo getInfo() {
-            return info;
-        }
-
-        @Override
-        public String toString() {
-            return title;
+            super(title, info);
         }
     }
 
@@ -550,10 +541,42 @@ public class SettingsDialog extends JDialog {
         keymapSettingsPanel = new KeymapSettingsPanel();
         cardsPanel.add(keymapSettingsPanel, CARD_KEYMAP);
         cardsPanel.add(createScrollablePanel(createTerminalDisplayPanel()), CARD_TERMINAL_DISPLAY);
-        cardsPanel.add(createScrollablePanel(createTerminalConnectionPanel()), CARD_TERMINAL_CONN);
-        cardsPanel.add(createScrollablePanel(createJavaRuntimePanel()), CARD_JAVA_ENV);
-        cardsPanel.add(createScrollablePanel(createScriptEditorPanel()), CARD_SCRIPT_EDITOR);
-        cardsPanel.add(createScrollablePanel(createMcpServerPanel()), CARD_MCP_SERVER);
+        terminalConnectionSettingsPanel = new TerminalConnectionSettingsPanel();
+        defaultPortField = terminalConnectionSettingsPanel.getDefaultPortField();
+        timeoutSelectBtn = terminalConnectionSettingsPanel.getTimeoutSelectBtn();
+        keepAliveSelectBtn = terminalConnectionSettingsPanel.getKeepAliveSelectBtn();
+        cardsPanel.add(createScrollablePanel(terminalConnectionSettingsPanel), CARD_TERMINAL_CONN);
+
+        javaRuntimeSettingsPanel = new JavaRuntimeSettingsPanel(this);
+        javaHomeField = javaRuntimeSettingsPanel.getJavaHomeField();
+        browseBtn = javaRuntimeSettingsPanel.getBrowseBtn();
+        refreshBtn = javaRuntimeSettingsPanel.getRefreshBtn();
+        detectedJavaSelectBtn = javaRuntimeSettingsPanel.getDetectedJavaSelectBtn();
+        javaStatusLabel = javaRuntimeSettingsPanel.getJavaStatusLabel();
+        jvmVersionLabel = javaRuntimeSettingsPanel.getJvmVersionLabel();
+        jvmPathLabel = javaRuntimeSettingsPanel.getJvmPathLabel();
+        cardsPanel.add(createScrollablePanel(javaRuntimeSettingsPanel), CARD_JAVA_ENV);
+
+        scriptEditorSettingsPanel = new ScriptEditorSettingsPanel(this);
+        clearAfterSendCheckBox = scriptEditorSettingsPanel.getClearAfterSendCheckBox();
+        appendCRCheckBox = scriptEditorSettingsPanel.getAppendCRCheckBox();
+        shfmtPathField = scriptEditorSettingsPanel.getShfmtPathField();
+        shfmtBrowseBtn = scriptEditorSettingsPanel.getShfmtBrowseBtn();
+        shfmtDetectBtn = scriptEditorSettingsPanel.getShfmtDetectBtn();
+        shfmtStatusLabel = scriptEditorSettingsPanel.getShfmtStatusLabel();
+        playbookPolicySelectBtn = scriptEditorSettingsPanel.getPlaybookPolicySelectBtn();
+        cardsPanel.add(createScrollablePanel(scriptEditorSettingsPanel), CARD_SCRIPT_EDITOR);
+
+        mcpSettingsPanel = new McpSettingsPanel(this);
+        mcpEnabledCheckBox = mcpSettingsPanel.getMcpEnabledCheckBox();
+        mcpPortField = mcpSettingsPanel.getMcpPortField();
+        mcpAuthTokenField = mcpSettingsPanel.getMcpAuthTokenField();
+        mcpRegenTokenBtn = mcpSettingsPanel.getMcpRegenTokenBtn();
+        mcpCopyConfigBtn = mcpSettingsPanel.getMcpCopyConfigBtn();
+        mcpPolicySelectBtn = mcpSettingsPanel.getMcpPolicySelectBtn();
+        mcpTimeoutSelectBtn = mcpSettingsPanel.getMcpTimeoutSelectBtn();
+        mcpMaxOutputSelectBtn = mcpSettingsPanel.getMcpMaxOutputSelectBtn();
+        cardsPanel.add(createScrollablePanel(mcpSettingsPanel), CARD_MCP_SERVER);
         importExportSettingsPanel = new ImportExportSettingsPanel(this);
         cardsPanel.add(createScrollablePanel(importExportSettingsPanel), CARD_IMPORT_EXPORT);
         cloudSyncSettingsPanel = new CloudSyncSettingsPanel(this);
@@ -3176,488 +3199,28 @@ public class SettingsDialog extends JDialog {
         }
     }
 
-    /**
-     * 4. 终端连接面板 (TerminalConnectionPanel)
-     */
-    private JPanel createTerminalConnectionPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
-
-        // 1. SSH 网络与心跳
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SSH_CONNECTION)), gbc);
-
-        gbc.gridy = 1;
-        gbc.gridwidth = 1;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_DEFAULT_PORT)), gbc);
-
-        gbc.gridx = 1;
-        defaultPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
-        defaultPortField.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
-        defaultPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        defaultPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        form.add(defaultPortField, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 2;
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CONNECT_TIMEOUT)), gbc);
-
-        gbc.gridx = 1;
-        timeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60});
-        timeoutSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        timeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        form.add(timeoutSelectBtn, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 3;
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_KEEPALIVE_INTERVAL)), gbc);
-
-        gbc.gridx = 1;
-        keepAliveSelectBtn = new DropdownSelectButton<>(new Integer[]{15, 30, 60, 120});
-        keepAliveSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        keepAliveSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        form.add(keepAliveSelectBtn, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 4;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEEPALIVE)), gbc);
-
-        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
-        gbc.gridx = 0;
-        gbc.gridy = 5;
-        gbc.weightx = 1.0;
-        gbc.weighty = 1.0;
-        gbc.fill = GridBagConstraints.BOTH;
-        form.add(Box.createGlue(), gbc);
-
-        return createFormWrapper(form);
+    public TerminalConnectionSettingsPanel getTerminalConnectionSettingsPanel() {
+        return terminalConnectionSettingsPanel;
     }
 
-    /**
-     * 5. Java 环境配置面板 (JavaRuntimePanel)
-     */
-    private JPanel createJavaRuntimePanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
-
-        // 1. 当前 JVM 状态
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JVM_RUNTIME)), gbc);
-
-        gbc.gridy = 1;
-        gbc.insets = new Insets(6, 0, 6, 16);
-        JPanel jvmInfoCard = new JPanel(new GridLayout(2, 1, 2, 4));
-        jvmInfoCard.setOpaque(false);
-        jvmInfoCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(8, 12, 8, 12)
-        ));
-
-        jvmVersionLabel = new JLabel("Java: " + System.getProperty("java.version")
-                + " (" + System.getProperty("java.vendor") + ", " + System.getProperty("os.arch") + ")");
-        jvmVersionLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-
-        jvmPathLabel = new JLabel("Home: " + System.getProperty("java.home"));
-        jvmPathLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11f));
-        jvmPathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-
-        jvmInfoCard.add(jvmVersionLabel);
-        jvmInfoCard.add(jvmPathLabel);
-        form.add(jvmInfoCard, gbc);
-
-        // 2. 自定义 Java 路径
-        gbc.gridy = 2;
-        gbc.insets = new Insets(18, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JAVA_HOME)), gbc);
-
-        gbc.gridy = 3;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        JPanel customHomePanel = new JPanel(new BorderLayout(8, 0));
-        customHomePanel.setOpaque(false);
-
-        javaHomeField = new JTextField();
-        javaHomeField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.SETTINGS_JAVA_HOME_HINT));
-        javaHomeField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        javaHomeField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f)); // 使用 UIFont 避免占位符中文乱码
-
-        browseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_BROWSE));
-        browseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        browseBtn.setPreferredSize(new Dimension(84, 30));
-        browseBtn.setFocusable(false);
-
-        customHomePanel.add(javaHomeField, BorderLayout.CENTER);
-        customHomePanel.add(browseBtn, BorderLayout.EAST);
-        form.add(customHomePanel, gbc);
-
-        // 3. 快速选择与自动检测
-        gbc.gridy = 4;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        JPanel quickSelectPanel = new JPanel(new BorderLayout(8, 0));
-        quickSelectPanel.setOpaque(false);
-
-        detectedJavaSelectBtn = new DropdownSelectButton<>(JavaEnvItem::getTitle);
-        detectedJavaSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-
-        refreshBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_AUTO_DETECT));
-        refreshBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        refreshBtn.setPreferredSize(new Dimension(84, 30));
-        refreshBtn.setFocusable(false);
-
-        quickSelectPanel.add(detectedJavaSelectBtn, BorderLayout.CENTER);
-        quickSelectPanel.add(refreshBtn, BorderLayout.EAST);
-        form.add(quickSelectPanel, gbc);
-
-        // 4. 实时校验状态
-        gbc.gridy = 5;
-        gbc.insets = new Insets(6, 0, 2, 12);
-        javaStatusLabel = new JLabel();
-        javaStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        form.add(javaStatusLabel, gbc);
-
-        gbc.gridy = 6;
-        gbc.insets = new Insets(0, 0, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_JAVA_RESTART)), gbc);
-
-        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
-        gbc.gridx = 0;
-        gbc.gridy = 7;
-        gbc.gridwidth = 2;
-        gbc.weightx = 1.0;
-        gbc.weighty = 1.0;
-        gbc.fill = GridBagConstraints.BOTH;
-        form.add(Box.createGlue(), gbc);
-
-        return createFormWrapper(form);
+    public JavaRuntimeSettingsPanel getJavaRuntimeSettingsPanel() {
+        return javaRuntimeSettingsPanel;
     }
 
-    /**
-     * 6. 脚本编辑器选项面板 (ScriptEditorPanel)
-     */
-    private JPanel createScriptEditorPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
-
-        // 1. 发送与执行行为
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 1;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SCRIPT_EXEC)), gbc);
-
-        gbc.gridy = 1;
-        gbc.insets = new Insets(4, 0, 2, 12);
-        clearAfterSendCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND));
-        clearAfterSendCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        clearAfterSendCheckBox.setOpaque(false);
-        form.add(clearAfterSendCheckBox, gbc);
-
-        gbc.gridy = 2;
-        gbc.insets = new Insets(0, 22, 10, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CLEAR_AFTER_SEND)), gbc);
-
-        gbc.gridy = 3;
-        gbc.insets = new Insets(4, 0, 2, 12);
-        appendCRCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR));
-        appendCRCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        appendCRCheckBox.setOpaque(false);
-        form.add(appendCRCheckBox, gbc);
-
-        gbc.gridy = 4;
-        gbc.insets = new Insets(0, 22, 12, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_ADD_CR)), gbc);
-
-        // 2. Shell 格式化引擎配置 (shfmt)
-        gbc.gridy = 5;
-        gbc.insets = new Insets(14, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FORMATTING_ENGINE)), gbc);
-
-        gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 4, 12);
-        JPanel shfmtInputPanel = new JPanel(new BorderLayout(8, 0));
-        shfmtInputPanel.setOpaque(false);
-
-        shfmtPathField = new JTextField();
-        shfmtPathField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_PATH_HINT));
-        shfmtPathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        shfmtPathField.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-
-        JPanel shfmtBtnBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        shfmtBtnBox.setOpaque(false);
-
-        shfmtBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_BROWSE));
-        shfmtBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        shfmtBrowseBtn.setPreferredSize(new Dimension(76, 30));
-        shfmtBrowseBtn.setFocusable(false);
-
-        shfmtDetectBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_AUTO_DETECT));
-        shfmtDetectBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        shfmtDetectBtn.setPreferredSize(new Dimension(84, 30));
-        shfmtDetectBtn.setFocusable(false);
-
-        shfmtBtnBox.add(shfmtBrowseBtn);
-        shfmtBtnBox.add(shfmtDetectBtn);
-
-        shfmtInputPanel.add(shfmtPathField, BorderLayout.CENTER);
-        shfmtInputPanel.add(shfmtBtnBox, BorderLayout.EAST);
-        form.add(shfmtInputPanel, gbc);
-
-        gbc.gridy = 7;
-        gbc.insets = new Insets(2, 0, 2, 12);
-        shfmtStatusLabel = new JLabel();
-        shfmtStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        form.add(shfmtStatusLabel, gbc);
-
-        gbc.gridy = 8;
-        gbc.insets = new Insets(0, 0, 12, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_SHFMT_ENGINE)), gbc);
-
-        // 3. 默认快捷键
-        gbc.gridy = 9;
-        gbc.insets = new Insets(14, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SHORTCUTS)), gbc);
-
-        gbc.gridy = 10;
-        gbc.insets = new Insets(4, 4, 4, 12);
-        JPanel shortcutBox = new JPanel(new GridLayout(3, 1, 4, 6));
-        shortcutBox.setOpaque(false);
-
-        JLabel sc1 = new JLabel("• " + I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUT_SEND));
-        sc1.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        JLabel sc2 = new JLabel("• " + I18nUtils.getString(I18nKeys.COMMON_SAVE) + ": Command / Ctrl + S");
-        sc2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        JLabel sc3 = new JLabel("• " + I18nUtils.getString(I18nKeys.SETTINGS_SHORTCUT_FORMAT));
-        sc3.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-
-        shortcutBox.add(sc1);
-        shortcutBox.add(sc2);
-        shortcutBox.add(sc3);
-        form.add(shortcutBox, gbc);
-
-        // 4. 运维自动化剧本 (Playbook) 策略
-        gbc.gridy = 11;
-        gbc.insets = new Insets(14, 0, 8, 0);
-        form.add(new TitledSeparator("运维剧本编排策略"), gbc);
-
-        gbc.gridy = 12;
-        gbc.insets = new Insets(4, 0, 4, 12);
-        JPanel policyRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        policyRow.setOpaque(false);
-        JLabel policyLabel = createFormLabel("失败阻断策略: ");
-        policyLabel.setPreferredSize(new Dimension(100, 30));
-        playbookPolicySelectBtn = new DropdownSelectButton<>(new String[]{
-                I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_ABORT),
-                I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_CONTINUE)
-        });
-        playbookPolicySelectBtn.setPreferredSize(new Dimension(240, 30));
-        playbookPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        policyRow.add(policyLabel);
-        policyRow.add(playbookPolicySelectBtn);
-        form.add(policyRow, gbc);
-
-        gbc.gridy = 13;
-        gbc.insets = new Insets(0, 0, 12, 12);
-        form.add(createDescriptionLabel("💡 运维剧本任一步骤执行失败或退出码非 0 时的全局默认阻断调度行为。"), gbc);
-
-        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
-        gbc.gridx = 0;
-        gbc.gridy = 14;
-        gbc.weightx = 1.0;
-        gbc.weighty = 1.0;
-        gbc.fill = GridBagConstraints.BOTH;
-        form.add(Box.createGlue(), gbc);
-
-        return createFormWrapper(form);
+    public ScriptEditorSettingsPanel getScriptEditorSettingsPanel() {
+        return scriptEditorSettingsPanel;
     }
 
-    /**
-     * 6.1 MCP 服务配置面板 (McpServerPanel)
-     */
-    private JPanel createMcpServerPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
-
-        // 1. 本地 MCP Server 监听与认证
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.MCP_SECTION_SERVER)), gbc);
-
-        gbc.gridy = 1;
-        gbc.insets = new Insets(4, 0, 4, 12);
-        mcpEnabledCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.MCP_ENABLE_CHECKBOX));
-        mcpEnabledCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        mcpEnabledCheckBox.setOpaque(false);
-        mcpEnabledCheckBox.putClientProperty(FlatClientProperties.STYLE,
-                "icon.borderColor: #8C959F; icon.background: #1E1F22; "
-                        + "icon.selectedBackground: #3574F0; icon.selectedBorderColor: #3574F0; "
-                        + "icon.checkmarkColor: #FFFFFF;");
-        form.add(mcpEnabledCheckBox, gbc);
-
-        gbc.gridy = 2;
-        gbc.gridwidth = 1;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_PORT_LABEL)), gbc);
-
-        gbc.gridx = 1;
-        mcpPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
-        mcpPortField.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
-        mcpPortField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        mcpPortField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        form.add(mcpPortField, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 3;
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_TOKEN_LABEL)), gbc);
-
-        gbc.gridx = 1;
-        JPanel tokenRow = new JPanel(new BorderLayout(6, 0));
-        tokenRow.setOpaque(false);
-        tokenRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        tokenRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        tokenRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-
-        mcpAuthTokenField = new JTextField();
-        mcpAuthTokenField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        mcpAuthTokenField.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
-
-        mcpRegenTokenBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_TOKEN_REGENERATE));
-        mcpRegenTokenBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        mcpRegenTokenBtn.setPreferredSize(new Dimension(90, 30));
-        mcpRegenTokenBtn.setMinimumSize(new Dimension(90, 30));
-        mcpRegenTokenBtn.setFocusable(false);
-
-        tokenRow.add(mcpAuthTokenField, BorderLayout.CENTER);
-        tokenRow.add(mcpRegenTokenBtn, BorderLayout.EAST);
-        form.add(tokenRow, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 4;
-        gbc.gridwidth = 1;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_CLIENT_CONFIG_LABEL)), gbc);
-
-        gbc.gridx = 1;
-        mcpCopyConfigBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_BTN_COPY_CONFIG));
-        mcpCopyConfigBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        mcpCopyConfigBtn.setPreferredSize(new Dimension(150, 30));
-        mcpCopyConfigBtn.setFocusable(false);
-        mcpCopyConfigBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        form.add(mcpCopyConfigBtn, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 5;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 8, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.MCP_DESC_SERVER)), gbc);
-
-        // 2. 安全围栏与执行策略
-        gbc.gridx = 0;
-        gbc.gridy = 6;
-        gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(18, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.MCP_SECTION_SECURITY)), gbc);
-
-        gbc.gridy = 7;
-        gbc.gridwidth = 1;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_POLICY_LABEL)), gbc);
-
-        gbc.gridx = 1;
-        mcpPolicySelectBtn = new DropdownSelectButton<>(new String[]{
-                I18nUtils.getString(I18nKeys.MCP_POLICY_READ_ONLY),
-                I18nUtils.getString(I18nKeys.MCP_POLICY_GUARDED),
-                I18nUtils.getString(I18nKeys.MCP_POLICY_AUTO_APPROVE)
-        });
-        mcpPolicySelectBtn.setPreferredSize(new Dimension(380, 30));
-        mcpPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        form.add(mcpPolicySelectBtn, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 8;
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_TIMEOUT_LABEL)), gbc);
-
-        gbc.gridx = 1;
-        mcpTimeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60, 120});
-        mcpTimeoutSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        mcpTimeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        form.add(mcpTimeoutSelectBtn, gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 9;
-        form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_MAX_OUTPUT_LABEL)), gbc);
-
-        gbc.gridx = 1;
-        mcpMaxOutputSelectBtn = new DropdownSelectButton<>(new Integer[]{4096, 8192, 16384, 32768, 65536});
-        mcpMaxOutputSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        mcpMaxOutputSelectBtn.setMinimumSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        mcpMaxOutputSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        form.add(mcpMaxOutputSelectBtn, gbc);
-
-        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
-        gbc.gridx = 0;
-        gbc.gridy = 10;
-        gbc.gridwidth = 2;
-        gbc.weightx = 1.0;
-        gbc.weighty = 1.0;
-        gbc.fill = GridBagConstraints.BOTH;
-        form.add(Box.createGlue(), gbc);
-
-        return createFormWrapper(form);
+    public McpSettingsPanel getMcpSettingsPanel() {
+        return mcpSettingsPanel;
     }
 
     private String getMcpPolicyByIndex(int index) {
-        return switch (index) {
-            case 0 -> McpSecurityPolicy.READ_ONLY.name();
-            case 2 -> McpSecurityPolicy.AUTO_APPROVE.name();
-            default -> McpSecurityPolicy.GUARDED.name();
-        };
+        return McpSettingsPanel.getMcpPolicyByIndex(index);
     }
 
     private int getIndexByMcpPolicy(String policy) {
-        McpSecurityPolicy parsed = McpSecurityPolicy.fromString(policy);
-        return switch (parsed) {
-            case READ_ONLY -> 0;
-            case AUTO_APPROVE -> 2;
-            case GUARDED -> 1;
-        };
+        return McpSettingsPanel.getIndexByMcpPolicy(policy);
     }
 
     /**
@@ -3830,11 +3393,33 @@ public class SettingsDialog extends JDialog {
         }
     }
 
+    private AppConfig loadConfig() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable ignored) {
+        }
+        return new AppConfig();
+    }
+
+    private void saveConfig(AppConfig config) {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                repo.saveConfig(config);
+            }
+        } catch (Throwable t) {
+            log.error("保存配置失败: {}", t.getMessage());
+        }
+    }
+
     /**
      * 运行时数据加载
      */
     private void initData() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = loadConfig();
 
         // 1. 外观
         if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
@@ -3986,44 +3571,23 @@ public class SettingsDialog extends JDialog {
         }
 
         // 4. 终端连接
-        defaultPortField.setText(String.valueOf(config.getDefaultPort()));
-        timeoutSelectBtn.setSelectedItem(config.getSshTimeoutSeconds());
-        keepAliveSelectBtn.setSelectedItem(config.getSshKeepAliveInterval());
+        if (terminalConnectionSettingsPanel != null) {
+            terminalConnectionSettingsPanel.loadFromConfig(config);
+        }
 
         // 5. Java 环境
-        javaHomeField.setText(config.getJavaHome());
-        updateJavaValidationStatus(config.getJavaHome());
-        loadDetectedJavaEnvironments(config.getJavaHome());
+        if (javaRuntimeSettingsPanel != null) {
+            javaRuntimeSettingsPanel.loadFromConfig(config);
+        }
 
         // 6. 脚本编辑器与剧本策略
-        clearAfterSendCheckBox.setSelected(config.isClearAfterSend());
-        appendCRCheckBox.setSelected(config.isAppendCR());
-        shfmtPathField.setText(config.getCustomShfmtPath());
-        updateShfmtValidationStatus(config.getCustomShfmtPath());
-        if (playbookPolicySelectBtn != null) {
-            boolean isAbort = !"CONTINUE".equalsIgnoreCase(config.getPlaybookFailurePolicy());
-            playbookPolicySelectBtn.setSelectedIndex(isAbort ? 0 : 1);
+        if (scriptEditorSettingsPanel != null) {
+            scriptEditorSettingsPanel.loadFromConfig(config);
         }
 
         // 6.1 MCP 服务
-        McpConfig mcp = config.getMcp();
-        if (mcpEnabledCheckBox != null) {
-            mcpEnabledCheckBox.setSelected(mcp.isEnabled());
-        }
-        if (mcpPortField != null) {
-            mcpPortField.setText(String.valueOf(mcp.getPort()));
-        }
-        if (mcpAuthTokenField != null) {
-            mcpAuthTokenField.setText(mcp.getAuthToken());
-        }
-        if (mcpPolicySelectBtn != null) {
-            mcpPolicySelectBtn.setSelectedIndex(getIndexByMcpPolicy(mcp.getSecurityPolicy()));
-        }
-        if (mcpTimeoutSelectBtn != null) {
-            mcpTimeoutSelectBtn.setSelectedItem(mcp.getCommandTimeoutSeconds());
-        }
-        if (mcpMaxOutputSelectBtn != null) {
-            mcpMaxOutputSelectBtn.setSelectedItem(mcp.getMaxOutputChars());
+        if (mcpSettingsPanel != null) {
+            mcpSettingsPanel.loadFromConfig(config);
         }
         if (cloudSyncSettingsPanel != null) {
             cloudSyncSettingsPanel.loadFromConfig(config);
@@ -4095,133 +3659,6 @@ public class SettingsDialog extends JDialog {
                 filterNavigationTree(searchField.getText());
             }
         });
-
-        // JAVA_HOME 实时校验
-        javaHomeField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                onPathChanged();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                onPathChanged();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                onPathChanged();
-            }
-
-            private void onPathChanged() {
-                updateJavaValidationStatus(javaHomeField.getText());
-            }
-        });
-
-        // 浏览按钮
-        browseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CHOOSE_DIR_TITLE));
-            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            String curr = javaHomeField.getText().trim();
-            if (!curr.isEmpty() && new File(curr).exists()) {
-                chooser.setCurrentDirectory(new File(curr));
-            }
-            int ret = chooser.showOpenDialog(this);
-            if (ret == JFileChooser.APPROVE_OPTION) {
-                File selected = chooser.getSelectedFile();
-                if (selected != null) {
-                    javaHomeField.setText(selected.getAbsolutePath());
-                }
-            }
-        });
-
-        // 自动检测刷新按钮
-        refreshBtn.addActionListener(e -> loadDetectedJavaEnvironments(javaHomeField.getText()));
-
-        // Java 下拉框选择事件
-        detectedJavaSelectBtn.addActionListener(e -> {
-            JavaEnvItem selected = detectedJavaSelectBtn.getSelectedItem();
-            if (selected != null && selected.getInfo() != null) {
-                javaHomeField.setText(selected.getInfo().getHomePath());
-            }
-        });
-
-        // shfmt 路径输入监听
-        shfmtPathField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                updateShfmtValidationStatus(shfmtPathField.getText());
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                updateShfmtValidationStatus(shfmtPathField.getText());
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                updateShfmtValidationStatus(shfmtPathField.getText());
-            }
-        });
-
-        // shfmt 浏览文件按钮
-        shfmtBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CHOOSER_TITLE));
-            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-            String curr = shfmtPathField.getText().trim();
-            if (!curr.isEmpty() && new File(curr).exists()) {
-                chooser.setCurrentDirectory(new File(curr).getParentFile());
-            }
-            int ret = chooser.showOpenDialog(this);
-            if (ret == JFileChooser.APPROVE_OPTION) {
-                File selected = chooser.getSelectedFile();
-                if (selected != null) {
-                    shfmtPathField.setText(selected.getAbsolutePath());
-                }
-            }
-        });
-
-        // shfmt 自动检测按钮
-        shfmtDetectBtn.addActionListener(e -> {
-            String sys = com.jgl.bovinishell.utils.ShellCodeFormatter.detectSystemShfmt();
-            if (sys != null) {
-                shfmtPathField.setText(sys);
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_TOAST_DETECTED));
-            } else {
-                updateShfmtValidationStatus(shfmtPathField.getText());
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_TOAST_NOT_FOUND));
-            }
-        });
-
-        // MCP 令牌重新生成与客户端配置复制按钮
-        if (mcpRegenTokenBtn != null) {
-            mcpRegenTokenBtn.addActionListener(e -> {
-                mcpAuthTokenField.setText(McpConfig.generateRandomToken());
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_TOKEN_REGENERATED_TOAST));
-            });
-        }
-        if (mcpCopyConfigBtn != null) {
-            mcpCopyConfigBtn.addActionListener(e -> {
-                int portVal = AppConstants.DEFAULT_MCP_PORT;
-                try {
-                    int p = Integer.parseInt(mcpPortField.getText().trim());
-                    if (p > 0 && p <= 65535) {
-                        portVal = p;
-                    }
-                } catch (Exception ex) {
-                    log.trace("解析 MCP 复制端口异常: {}", ex.getMessage());
-                }
-                String json = EmbeddedMcpHttpServer.buildClientConfigJson(portVal, mcpAuthTokenField.getText().trim());
-                try {
-                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
-                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_COPY_CONFIG_SUCCESS));
-                } catch (Throwable t) {
-                    log.debug("复制 MCP 配置至剪贴板失败: {}", t.getMessage());
-                }
-            });
-        }
 
         // 恢复默认按钮
         restoreDefaultsBtn.addActionListener(e -> restoreDefaults());
@@ -4295,80 +3732,6 @@ public class SettingsDialog extends JDialog {
         return null;
     }
 
-    private void loadDetectedJavaEnvironments(String currentSelection) {
-        detectedJavaSelectBtn.removeAllItems();
-        detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_QUICK_SELECT_PROMPT), null));
-
-        // [P0-UI-03] 异步探测系统 JDK 环境（避免在 EDT 上阻塞调用系统探测与 java -version 子进程）
-        CompletableFuture.supplyAsync(JavaEnvUtils::detectAllJavaEnvironments, AppExecutors.virtualExecutor())
-                .thenAccept(envs -> SwingUtilities.invokeLater(() -> {
-                    if (envs.isEmpty()) {
-                        detectedJavaSelectBtn.addItem(new JavaEnvItem(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_NOT_FOUND), null));
-                        return;
-                    }
-                    JavaEnvItem matchedItem = null;
-                    for (JavaEnvUtils.JavaEnvInfo env : envs) {
-                        JavaEnvItem item = new JavaEnvItem(env.getDisplayText(), env);
-                        detectedJavaSelectBtn.addItem(item);
-                        if (currentSelection != null && !currentSelection.isBlank()
-                                && env.getHomePath().equalsIgnoreCase(currentSelection.trim())) {
-                            matchedItem = item;
-                        }
-                    }
-                    if (matchedItem != null) {
-                        detectedJavaSelectBtn.setSelectedItem(matchedItem);
-                    }
-                }));
-    }
-
-    private void updateJavaValidationStatus(String path) {
-        if (path == null || path.trim().isEmpty()) {
-            javaStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
-            javaStatusLabel.setText("<html><font color='#6c757d'>"
-                    + I18nUtils.getString(I18nKeys.SETTINGS_JAVA_EMPTY_HINT) + "</font></html>");
-            return;
-        }
-
-        // [P0-UI-03] 异步校验 Java 环境（避免在 EDT 文本输入监听中同步执行子进程）
-        CompletableFuture.supplyAsync(() -> JavaEnvUtils.inspectJavaHome(path), AppExecutors.virtualExecutor())
-                .thenAccept(info -> SwingUtilities.invokeLater(() -> {
-                    if (info.isValid()) {
-                        javaStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-                        javaStatusLabel.setText("<html><font color='#28a745'>" + info.getStatusMessage() + "</font></html>");
-                    } else {
-                        javaStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-                        javaStatusLabel.setText("<html><font color='#dc3545'>" + info.getStatusMessage() + "</font></html>");
-                    }
-                }));
-    }
-
-    private void updateShfmtValidationStatus(String path) {
-        if (path != null && !path.trim().isEmpty()) {
-            File customFile = new File(path.trim());
-            if (customFile.exists() && customFile.canExecute()) {
-                shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-                shfmtStatusLabel.setText("<html><font color='#28a745'>✓ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CUSTOM_AVAILABLE) + " (" + customFile.getAbsolutePath() + ")</font></html>");
-                return;
-            } else {
-                shfmtStatusLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-                shfmtStatusLabel.setText("<html><font color='#dc3545'>✗ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CUSTOM_UNAVAILABLE) + "</font></html>");
-                return;
-            }
-        }
-
-        // [P0-UI-03] 异步探测系统 shfmt（避免在 EDT 上同步调用 which shfmt / where shfmt 子进程）
-        CompletableFuture.supplyAsync(com.jgl.bovinishell.utils.ShellCodeFormatter::detectSystemShfmt, AppExecutors.virtualExecutor())
-                .thenAccept(sysPath -> SwingUtilities.invokeLater(() -> {
-                    if (sysPath != null) {
-                        shfmtStatusLabel.setIcon(AppIcons.APP.get(AppIcons.SIZE_SMALL));
-                        shfmtStatusLabel.setText("<html><font color='#28a745'>✓ " + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_SYSTEM_DETECTED) + " (" + sysPath + ")</font></html>");
-                    } else {
-                        shfmtStatusLabel.setIcon(AppIcons.NOTICE_ACTIVE.get(AppIcons.SIZE_SMALL));
-                        shfmtStatusLabel.setText("<html><font color='#6c757d'>" + I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_FALLBACK_BUILTIN) + "</font></html>");
-                    }
-                }));
-    }
-
     private void restoreDefaults() {
         int confirm = JOptionPane.showConfirmDialog(this,
                 I18nUtils.getString(I18nKeys.SETTINGS_CONFIRM_RESTORE_MSG),
@@ -4438,28 +3801,17 @@ public class SettingsDialog extends JDialog {
         if (dialogWpOpacitySlider != null) dialogWpOpacitySlider.setValue(25);
         if (dialogWpOpacityValLabel != null) dialogWpOpacityValLabel.setText("25%");
         if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
-        timeoutSelectBtn.setSelectedItem(15);
-        keepAliveSelectBtn.setSelectedItem(30);
-        javaHomeField.setText("");
-        clearAfterSendCheckBox.setSelected(false);
-        appendCRCheckBox.setSelected(true);
-        shfmtPathField.setText("");
-        updateShfmtValidationStatus("");
-        if (playbookPolicySelectBtn != null) {
-            playbookPolicySelectBtn.setSelectedIndex(0);
-        }
-        if (mcpEnabledCheckBox != null) mcpEnabledCheckBox.setSelected(true);
-        if (mcpPortField != null) mcpPortField.setText(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
-        if (mcpPolicySelectBtn != null) mcpPolicySelectBtn.setSelectedIndex(1);
-        if (mcpTimeoutSelectBtn != null) mcpTimeoutSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS);
-        if (mcpMaxOutputSelectBtn != null) mcpMaxOutputSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS);
+        if (terminalConnectionSettingsPanel != null) terminalConnectionSettingsPanel.resetDefaults();
+        if (javaRuntimeSettingsPanel != null) javaRuntimeSettingsPanel.resetDefaults();
+        if (scriptEditorSettingsPanel != null) scriptEditorSettingsPanel.resetDefaults();
+        if (mcpSettingsPanel != null) mcpSettingsPanel.resetDefaults();
         if (cloudSyncSettingsPanel != null) cloudSyncSettingsPanel.resetDefaults();
 
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_RESTORED));
     }
 
     private boolean saveSettings() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = loadConfig();
 
         // 外观
         boolean dark = themeSelectBtn.getSelectedIndex() == 0;
@@ -4559,69 +3911,35 @@ public class SettingsDialog extends JDialog {
         }
 
         // 连接
-        try {
-            int p = Integer.parseInt(defaultPortField.getText().trim());
-            if (p > 0 && p <= 65535) {
-                config.setDefaultPort(p);
-            }
-        } catch (Exception ex) {
-            log.trace("解析默认 SSH 端口异常: {}", ex.getMessage());
+        if (terminalConnectionSettingsPanel != null) {
+            terminalConnectionSettingsPanel.applyToConfig(config);
         }
-        Integer timeout = timeoutSelectBtn.getSelectedItem();
-        config.setSshTimeoutSeconds(timeout != null ? timeout : 15);
-        Integer keepAlive = keepAliveSelectBtn.getSelectedItem();
-        config.setSshKeepAliveInterval(keepAlive != null ? keepAlive : 30);
 
         // Java 路径
-        String customJava = javaHomeField.getText().trim();
-        config.setJavaHome(customJava);
+        if (javaRuntimeSettingsPanel != null) {
+            javaRuntimeSettingsPanel.applyToConfig(config);
+        }
 
         // 脚本与运维剧本
-        config.setClearAfterSend(clearAfterSendCheckBox.isSelected());
-        config.setAppendCR(appendCRCheckBox.isSelected());
-        config.setCustomShfmtPath(shfmtPathField.getText().trim());
-        if (playbookPolicySelectBtn != null) {
-            config.setPlaybookFailurePolicy(playbookPolicySelectBtn.getSelectedIndex() == 0 ? "ABORT" : "CONTINUE");
+        if (scriptEditorSettingsPanel != null) {
+            scriptEditorSettingsPanel.applyToConfig(config);
         }
 
         // MCP 服务配置
-        McpConfig mcp = config.getMcp();
-        if (mcpEnabledCheckBox != null) {
-            mcp.setEnabled(mcpEnabledCheckBox.isSelected());
-        }
-        if (mcpPortField != null) {
-            try {
-                int mcpPort = Integer.parseInt(mcpPortField.getText().trim());
-                if (mcpPort > 0 && mcpPort <= 65535) {
-                    mcp.setPort(mcpPort);
-                }
-            } catch (Exception ex) {
-                log.trace("解析设置中的 MCP 端口异常: {}", ex.getMessage());
-            }
-        }
-        if (mcpAuthTokenField != null && !mcpAuthTokenField.getText().isBlank()) {
-            mcp.setAuthToken(mcpAuthTokenField.getText().trim());
-        }
-        if (mcpPolicySelectBtn != null) {
-            mcp.setSecurityPolicy(getMcpPolicyByIndex(mcpPolicySelectBtn.getSelectedIndex()));
-        }
-        if (mcpTimeoutSelectBtn != null && mcpTimeoutSelectBtn.getSelectedItem() != null) {
-            mcp.setCommandTimeoutSeconds(mcpTimeoutSelectBtn.getSelectedItem());
-        }
-        if (mcpMaxOutputSelectBtn != null && mcpMaxOutputSelectBtn.getSelectedItem() != null) {
-            mcp.setMaxOutputChars(mcpMaxOutputSelectBtn.getSelectedItem());
+        if (mcpSettingsPanel != null) {
+            mcpSettingsPanel.applyToConfig(config);
         }
         if (cloudSyncSettingsPanel != null) {
             cloudSyncSettingsPanel.applyToConfig(config);
         }
 
-        AppConfigManager.saveConfig(config);
+        saveConfig(config);
 
         // 实时同步嵌入式 MCP Server 启停状态与监听端口
         try {
             EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
             if (mcpServer != null) {
-                mcpServer.syncWithConfig(mcp);
+                mcpServer.syncWithConfig(config.getMcp());
             }
         } catch (Throwable t) {
             log.debug("同步 MCP 服务配置异常: {}", t.getMessage());

@@ -1,7 +1,8 @@
 package com.jgl.bovinishell.utils;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,7 +62,8 @@ public final class ShellCodeFormatter {
      */
     public static String getShfmtExecutablePath() {
         try {
-            AppConfig config = AppConfigManager.loadConfig();
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            AppConfig config = repo != null ? repo.loadConfig() : null;
             if (config != null && config.getCustomShfmtPath() != null && !config.getCustomShfmtPath().isBlank()) {
                 File customFile = new File(config.getCustomShfmtPath().trim());
                 if (customFile.exists() && customFile.canExecute()) {

@@ -3,16 +3,17 @@ package com.jgl.bovinishell.mcp.security;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.McpAuditEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.pipeline.CommandExecutionContext;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,17 +76,39 @@ public class McpSecurityGateway {
     }
 
     private final CommandPipeline commandPipeline;
+    private final ConfigRepository configRepository;
     private final Deque<McpAuditRecord> auditHistory = new ConcurrentLinkedDeque<>();
     private volatile ApprovalCallback customApprovalCallback;
 
     /**
-     * 通过 Guice 注入命令执行责任链管道构造安全网关。
+     * 通过 Guice 注入命令执行责任链管道与配置仓储构造安全网关。
      *
-     * @param commandPipeline 命令执行责任链管道
+     * @param commandPipeline  命令执行责任链管道
+     * @param configRepository 配置仓储
      */
     @Inject
-    public McpSecurityGateway(CommandPipeline commandPipeline) {
+    public McpSecurityGateway(CommandPipeline commandPipeline, ConfigRepository configRepository) {
         this.commandPipeline = commandPipeline;
+        this.configRepository = configRepository;
+    }
+
+    public McpSecurityGateway(CommandPipeline commandPipeline) {
+        this(commandPipeline, null);
+    }
+
+    private AppConfig loadConfig() {
+        if (configRepository != null) {
+            return configRepository.loadConfig();
+        }
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable t) {
+            log.trace("读取 ConfigRepository 异常: {}", t.getMessage());
+        }
+        return new AppConfig();
     }
 
     /**
@@ -298,7 +321,7 @@ public class McpSecurityGateway {
         }
         int maxChars = AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS;
         try {
-            AppConfig cfg = AppConfigManager.loadConfig();
+            AppConfig cfg = loadConfig();
             if (cfg != null && cfg.getMcp() != null) {
                 maxChars = cfg.getMcp().getMaxOutputChars();
             }
@@ -314,7 +337,7 @@ public class McpSecurityGateway {
 
     private McpSecurityPolicy loadCurrentPolicy() {
         try {
-            AppConfig cfg = AppConfigManager.loadConfig();
+            AppConfig cfg = loadConfig();
             if (cfg != null && cfg.getMcp() != null) {
                 return McpSecurityPolicy.fromString(cfg.getMcp().getSecurityPolicy());
             }

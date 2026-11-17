@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 全局 SSH 客户端单例管理器 (SshClientManager)。
@@ -34,7 +35,7 @@ public final class SshClientManager {
     private static final int DEFAULT_NIO_WORKERS = 2;
 
     private static volatile SshClient sharedClient;
-    private static final Object LOCK = new Object();
+    private static final ReentrantLock CLIENT_LOCK = new ReentrantLock();
 
     private SshClientManager() {
     }
@@ -46,10 +47,13 @@ public final class SshClientManager {
      */
     public static SshClient getClient() {
         if (sharedClient == null || sharedClient.isClosed()) {
-            synchronized (LOCK) {
+            CLIENT_LOCK.lock();
+            try {
                 if (sharedClient == null || sharedClient.isClosed()) {
                     sharedClient = createAndStartClient();
                 }
+            } finally {
+                CLIENT_LOCK.unlock();
             }
         }
         return sharedClient;
@@ -76,11 +80,10 @@ public final class SshClientManager {
         // 定制 NIO2 工厂：保留 2 个平台线程服务内核 kqueue/epoll/IOCP 轮询（避免 JNI Pinning），将上层通道恢复任务全面穿透至虚拟线程
         client.setIoServiceFactoryFactory(new VirtualThreadNio2ServiceFactoryFactory());
         try {
-            // [P0-NET-01] 采用 TOFU (Trust On First Use) 机制校验主机公钥，自动维护 ~/.ssh/known_hosts，杜绝中间人攻击 (MITM)
-            client.setServerKeyVerifier(new DefaultKnownHostsServerKeyVerifier(
-                    AcceptAllServerKeyVerifier.INSTANCE, false));
+            // [P0-NET-01] 采用具备交互式公钥冲突确认与多级安全策略的 BoviniServerKeyVerifier，自动维护 ~/.ssh/known_hosts
+            client.setServerKeyVerifier(new BoviniServerKeyVerifier());
         } catch (Throwable t) {
-            log.warn("初始化 DefaultKnownHostsServerKeyVerifier 失败，降级为宽容信任模式: {}", t.getMessage());
+            log.warn("初始化 BoviniServerKeyVerifier 失败，降级为宽容信任模式: {}", t.getMessage());
             client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
         }
         client.setKeyIdentityProvider(KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
@@ -93,7 +96,8 @@ public final class SshClientManager {
      * 应用退出时安全关闭全局 SshClient（采用 {@code close(true)} 立即异步中断所有活动通道）。
      */
     public static void shutdown() {
-        synchronized (LOCK) {
+        CLIENT_LOCK.lock();
+        try {
             if (sharedClient != null && !sharedClient.isClosed()) {
                 log.info("正在关闭全局共享 SshClient...");
                 try {
@@ -104,6 +108,8 @@ public final class SshClientManager {
                     sharedClient = null;
                 }
             }
+        } finally {
+            CLIENT_LOCK.unlock();
         }
     }
 

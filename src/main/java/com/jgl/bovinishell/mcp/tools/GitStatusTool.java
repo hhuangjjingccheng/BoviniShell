@@ -5,9 +5,9 @@ import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.CloudSyncConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.mcp.core.McpExecutionContext;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
@@ -15,6 +15,7 @@ import com.jgl.bovinishell.mcp.protocol.McpToolSchema;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.McpToolCallResult;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.SchemaBuilder;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitBranchInfo;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
@@ -36,11 +37,19 @@ public class GitStatusTool implements McpToolHandler {
 
     private final GitEnvironmentService gitEnvironmentService;
     private final McpSecurityGateway securityGateway;
+    private final ConfigRepository configRepository;
 
     @Inject
-    public GitStatusTool(GitEnvironmentService gitEnvironmentService, McpSecurityGateway securityGateway) {
+    public GitStatusTool(GitEnvironmentService gitEnvironmentService,
+                         McpSecurityGateway securityGateway,
+                         ConfigRepository configRepository) {
         this.gitEnvironmentService = gitEnvironmentService;
         this.securityGateway = securityGateway;
+        this.configRepository = configRepository;
+    }
+
+    public GitStatusTool(GitEnvironmentService gitEnvironmentService, McpSecurityGateway securityGateway) {
+        this(gitEnvironmentService, securityGateway, null);
     }
 
     @Override
@@ -135,7 +144,13 @@ public class GitStatusTool implements McpToolHandler {
             }
         }
         try {
-            AppConfig appConfig = AppConfigManager.loadConfig();
+            AppConfig appConfig = configRepository != null ? configRepository.loadConfig() : null;
+            if (appConfig == null) {
+                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+                if (repo != null) {
+                    appConfig = repo.loadConfig();
+                }
+            }
             CloudSyncConfig syncCfg = appConfig != null ? appConfig.getCloudSync() : null;
             String custom = syncCfg != null ? syncCfg.getGitLocalRepoDir() : "";
             File dir = new File((custom != null && !custom.isBlank()) ? custom : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);

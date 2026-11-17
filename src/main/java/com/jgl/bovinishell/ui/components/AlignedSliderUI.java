@@ -19,10 +19,6 @@ import java.awt.geom.RoundRectangle2D;
  */
 public class AlignedSliderUI extends FlatSliderUI {
 
-    public static AlignedSliderUI createUI(JSlider b) {
-        return new AlignedSliderUI();
-    }
-
     @Override
     public void paintTrack(Graphics g) {
         if (slider.getOrientation() != JSlider.HORIZONTAL) {
@@ -32,7 +28,6 @@ public class AlignedSliderUI extends FlatSliderUI {
 
         boolean enabled = slider.isEnabled();
         float tw = UIScale.scale((float) trackWidth);
-        float arc = tw;
 
         float y = trackRect.y + (trackRect.height - tw) / 2f;
         float startX = 0f;
@@ -44,7 +39,7 @@ public class AlignedSliderUI extends FlatSliderUI {
 
             // 1. 绘制底层完整底轨 (从 x = 0 到 width，两端标准精致圆角)
             g2.setColor(enabled ? getTrackColor() : disabledTrackColor);
-            g2.fill(new RoundRectangle2D.Float(startX, y, totalW, tw, arc, arc));
+            g2.fill(new RoundRectangle2D.Float(startX, y, totalW, tw, tw, tw));
 
             // 2. 绘制着色激活进度条 (高亮蓝色，从最左边缘 0px 起始延伸至滑块拇指中心，实现严格表单左对齐)
             if (enabled && isRoundThumb()) {
@@ -69,16 +64,16 @@ public class AlignedSliderUI extends FlatSliderUI {
                     int thumbCenter = thumbRect.x + (thumbRect.width / 2);
                     if (fromLeft) {
                         cx = startX;
-                        cw = Math.max(0f, Math.min(totalW, (float) thumbCenter - startX));
+                        cw = Math.clamp((float) thumbCenter - startX, 0f, totalW);
                     } else {
-                        cw = Math.max(0f, Math.min(totalW, (startX + totalW) - (float) thumbCenter));
+                        cw = Math.clamp((startX + totalW) - (float) thumbCenter, 0f, totalW);
                         cx = startX + totalW - cw;
                     }
                 }
 
                 if (cw > 0f) {
                     g2.setColor(getTrackValueColor());
-                    g2.fill(new RoundRectangle2D.Float(cx, y, cw, tw, arc, arc));
+                    g2.fill(new RoundRectangle2D.Float(cx, y, cw, tw, tw, tw));
                 }
             }
         } finally {

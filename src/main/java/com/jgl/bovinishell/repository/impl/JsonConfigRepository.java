@@ -23,6 +23,7 @@ import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.locks.ReentrantLock;
 import java.nio.file.StandardCopyOption;
 
 /**
@@ -44,7 +45,7 @@ public class JsonConfigRepository implements ConfigRepository {
     private final DataStorageService storageService;
     private final String baseDir;
     private final Gson gson;
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
 
     private volatile AppConfig cachedConfig = null;
     private volatile File devFileOverride = null;
@@ -77,7 +78,8 @@ public class JsonConfigRepository implements ConfigRepository {
         if (cachedConfig != null) {
             return cachedConfig;
         }
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             if (cachedConfig != null) {
                 return cachedConfig;
             }
@@ -104,6 +106,8 @@ public class JsonConfigRepository implements ConfigRepository {
             migrateLegacyTerminalConfigIfNeeded(config);
             cachedConfig = config;
             return cachedConfig;
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -168,7 +172,8 @@ public class JsonConfigRepository implements ConfigRepository {
     @Override
     public void saveConfig(AppConfig config) {
         AppConfig toSave = config != null ? config : new AppConfig();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cachedConfig = toSave;
             try {
                 // 1. 标准运行时持久化到系统用户数据目录 (APP_DATA_DIR)
@@ -182,14 +187,19 @@ public class JsonConfigRepository implements ConfigRepository {
             } catch (Exception e) {
                 log.error("Failed to save config: {}", e.getMessage(), e);
             }
+        } finally {
+            ioLock.unlock();
         }
     }
 
     @Override
     public AppConfig reloadConfig() {
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cachedConfig = null;
             return loadConfig();
+        } finally {
+            ioLock.unlock();
         }
     }
 

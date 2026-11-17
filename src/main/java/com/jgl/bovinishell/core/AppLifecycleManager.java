@@ -2,7 +2,7 @@ package com.jgl.bovinishell.core;
 
 import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.MainWindow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +36,8 @@ public class AppLifecycleManager {
         try {
             for (Window window : Window.getWindows()) {
                 if (window instanceof MainWindow mw) {
-                    AppConfig config = AppConfigManager.loadConfig();
+                    ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+                    AppConfig config = configRepo != null ? configRepo.loadConfig() : null;
                     if (mw.getTerminalAreaController() != null
                             && mw.getTerminalAreaController().getSessionManager() != null) {
                         if (config != null && config.isRestoreActiveSessions()) {

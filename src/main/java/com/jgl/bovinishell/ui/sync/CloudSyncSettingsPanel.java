@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui.sync;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
@@ -10,6 +9,9 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
+import com.jgl.bovinishell.repository.ConfigRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.CloudSyncService;
@@ -66,6 +68,7 @@ import java.util.function.Consumer;
  * 内置零知识主密码配置、同步范围精细勾选及一键智能同步/推送/拉取/备份恢复操作。
  */
 public class CloudSyncSettingsPanel extends JPanel {
+    private static final Logger log = LoggerFactory.getLogger(CloudSyncSettingsPanel.class);
     private static final String SUBCARD_GIST = "subcard_gist";
     private static final String SUBCARD_REPO = "subcard_repo";
     private static final String SUBCARD_GIT_NATIVE = "subcard_git_native";
@@ -800,13 +803,35 @@ public class CloudSyncSettingsPanel extends JPanel {
         }
     }
 
+    private AppConfig loadAppConfig() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                return repo.loadConfig();
+            }
+        } catch (Throwable ignored) {
+        }
+        return new AppConfig();
+    }
+
+    private void saveAppConfig(AppConfig config) {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                repo.saveConfig(config);
+            }
+        } catch (Throwable t) {
+            log.error("保存应用配置失败: {}", t.getMessage());
+        }
+    }
+
     /**
      * 构建草稿配置副本（供不落盘连通性测试使用）。
      *
      * @return 草稿 CloudSyncConfig 实例
      */
     public CloudSyncConfig buildDraftConfigFromForm() {
-        CloudSyncConfig draft = AppConfigManager.loadConfig().getCloudSync().copy();
+        CloudSyncConfig draft = loadAppConfig().getCloudSync().copy();
         populateSyncConfigFromForm(draft);
         return draft;
     }
@@ -895,9 +920,9 @@ public class CloudSyncSettingsPanel extends JPanel {
     }
 
     private void flushFormToPersistentConfig() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = loadAppConfig();
         applyToConfig(config);
-        AppConfigManager.saveConfig(config);
+        saveAppConfig(config);
     }
 
     private void runTestConnection() {
@@ -940,7 +965,7 @@ public class CloudSyncSettingsPanel extends JPanel {
             return;
         }
         flushFormToPersistentConfig();
-        CloudSyncConfig cfg = AppConfigManager.loadConfig().getCloudSync();
+        CloudSyncConfig cfg = loadAppConfig().getCloudSync();
 
         CloudSyncProviderType type = cfg.getProviderTypeEnum();
         boolean isGitBackend = (type == CloudSyncProviderType.GIT_NATIVE
@@ -1062,7 +1087,7 @@ public class CloudSyncSettingsPanel extends JPanel {
     }
 
     private void reloadGistIdFromConfig() {
-        String savedGistId = AppConfigManager.loadConfig().getCloudSync().getGistId();
+        String savedGistId = loadAppConfig().getCloudSync().getGistId();
         if (!savedGistId.isEmpty() && gistIdField.getText().trim().isEmpty()) {
             gistIdField.setText(savedGistId);
         }

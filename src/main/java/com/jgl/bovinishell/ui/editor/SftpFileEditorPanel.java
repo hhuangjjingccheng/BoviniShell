@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui.editor;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -10,6 +9,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
@@ -948,7 +948,8 @@ public class SftpFileEditorPanel extends JPanel {
             if (repo != null) {
                 try {
                     GitEnvironmentService gitService = getGitServiceSafely();
-                    AppConfig appCfg = AppConfigManager.loadConfig();
+                    ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+                    AppConfig appCfg = configRepo != null ? configRepo.loadConfig() : null;
                     CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
                     String gitPath = gitService.detectGitExecutable(syncCfg != null ? syncCfg.getGitExecutablePath() : null);
                     if (gitPath != null && !gitPath.isBlank()) {
@@ -1046,7 +1047,7 @@ public class SftpFileEditorPanel extends JPanel {
         try {
             javax.swing.text.Element root = textArea.getDocument().getDefaultRootElement();
             int total = root.getElementCount();
-            int lineIdx = Math.max(0, Math.min(total - 1, line - 1));
+            int lineIdx = Math.clamp(line - 1, 0, Math.max(0, total - 1));
             int offset = root.getElement(lineIdx).getStartOffset();
             textArea.setCaretPosition(offset);
             Rectangle r = textArea.modelToView2D(offset).getBounds();
@@ -1063,7 +1064,8 @@ public class SftpFileEditorPanel extends JPanel {
 
         if (isGitTracked && gitRepoDir != null) {
             try {
-                AppConfig appCfg = AppConfigManager.loadConfig();
+                ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+                AppConfig appCfg = configRepo != null ? configRepo.loadConfig() : null;
                 CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
                 GitEnvironmentService gitService = getGitServiceSafely();
                 String gitPath = gitService.detectGitExecutable(syncCfg != null ? syncCfg.getGitExecutablePath() : null);
@@ -1136,7 +1138,7 @@ public class SftpFileEditorPanel extends JPanel {
                 }
                 textArea.replaceRange(replacement, startOffset, endOffset);
             } else if (chunk.type() == GutterChangeType.DELETE) {
-                int lineIdx = Math.min(totalLines - 1, Math.max(0, chunk.startLine() - 1));
+                int lineIdx = Math.clamp(chunk.startLine() - 1, 0, Math.max(0, totalLines - 1));
                 int offset = root.getElement(lineIdx).getStartOffset();
                 String insertion = String.join("\n", chunk.baseLines()) + "\n";
                 textArea.getDocument().insertString(offset, insertion, null);

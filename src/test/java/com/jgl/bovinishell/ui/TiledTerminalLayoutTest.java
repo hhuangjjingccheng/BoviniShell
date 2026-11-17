@@ -885,7 +885,7 @@ class TiledTerminalLayoutTest {
         assertEquals(450, verticalSplit.getDividerLocation(), "初始设置 450px 必须生效");
 
         // 6. 验证分割条位置处于安全区间，点击或微调时绝不会被底层 UI 强行钳位下跳至 681px
-        int safeClampedLoc = Math.max(minLoc, Math.min(maxLoc, targetLoc));
+        int safeClampedLoc = Math.clamp(targetLoc, minLoc, maxLoc);
         assertEquals(450, safeClampedLoc, "在安全区间内点击分割条绝不得发生位置突变下跳");
 
         // 7. 验证可以继续向上拉伸扩展命令编辑器（例如拉伸到 250px 位置）

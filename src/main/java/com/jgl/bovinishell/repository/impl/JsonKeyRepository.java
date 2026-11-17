@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 基于本地 JSON 文件的 SSH 密钥仓储实现。
@@ -53,7 +54,7 @@ public class JsonKeyRepository implements KeyRepository {
     private final String baseDir;
     private final Gson gson;
     private final List<KeyConfig> cache = new CopyOnWriteArrayList<>();
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
     private final AtomicLong version = new AtomicLong(0);
     private long lastPersistedVersion = 0;
     private volatile boolean loaded = false;
@@ -82,11 +83,15 @@ public class JsonKeyRepository implements KeyRepository {
         this.devFileOverride = devFile;
     }
 
-    private synchronized void ensureLoaded() {
+    private void ensureLoaded() {
         if (loaded) {
             return;
         }
+        ioLock.lock();
         try {
+            if (loaded) {
+                return;
+            }
             List<KeyConfig> list = null;
             File devFile = getDevWorkspaceFile();
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
@@ -129,6 +134,8 @@ public class JsonKeyRepository implements KeyRepository {
         } catch (Exception e) {
             log.warn("Failed to load keys from {}", KEYS_FILE, e);
             loaded = true;
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -166,10 +173,13 @@ public class JsonKeyRepository implements KeyRepository {
             }
         }
         long v;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cache.clear();
             cache.addAll(newCache);
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistSync(newCache, v);
     }
@@ -183,12 +193,15 @@ public class JsonKeyRepository implements KeyRepository {
         KeyConfig copy = key.copy();
         List<KeyConfig> snapshot;
         long v;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cache.removeIf(k -> Objects.equals(copy.getName(), k.getName())
                     || (copy.getPath() != null && Objects.equals(copy.getPath(), k.getPath())));
             cache.add(copy);
             snapshot = new ArrayList<>(cache);
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistAsync(snapshot, v);
     }
@@ -210,12 +223,15 @@ public class JsonKeyRepository implements KeyRepository {
         String target = nameOrPath.trim();
         List<KeyConfig> snapshot = null;
         long v = 0;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             boolean removed = cache.removeIf(k -> target.equals(k.getName()) || target.equals(k.getPath()));
             if (removed) {
                 snapshot = new ArrayList<>(cache);
                 v = version.incrementAndGet();
             }
+        } finally {
+            ioLock.unlock();
         }
         if (snapshot != null) {
             persistAsync(snapshot, v);
@@ -227,10 +243,13 @@ public class JsonKeyRepository implements KeyRepository {
         ensureLoaded();
         List<KeyConfig> emptySnapshot;
         long v;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cache.clear();
             emptySnapshot = new ArrayList<>();
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistSync(emptySnapshot, v);
     }
@@ -244,7 +263,8 @@ public class JsonKeyRepository implements KeyRepository {
     }
 
     private void persistSync(List<KeyConfig> list, long v) {
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             if (v < lastPersistedVersion) {
                 log.debug("Skipping stale persist task (version {} < {})", v, lastPersistedVersion);
                 return;
@@ -259,6 +279,8 @@ public class JsonKeyRepository implements KeyRepository {
             } catch (Exception e) {
                 log.error("Failed to persist keys: {}", e.getMessage(), e);
             }
+        } finally {
+            ioLock.unlock();
         }
     }
 

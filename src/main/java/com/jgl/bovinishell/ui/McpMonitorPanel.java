@@ -2,7 +2,6 @@ package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -16,6 +15,7 @@ import com.jgl.bovinishell.mcp.security.McpAuditRecord;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -293,12 +293,22 @@ public class McpMonitorPanel extends RoundedCardPanel {
      */
     public void toggleServerState() {
         try {
-            AppConfig appConfig = AppConfigManager.loadConfig();
+            ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+            AppConfig appConfig = configRepo != null ? configRepo.loadConfig() : null;
+            if (appConfig == null) {
+                return;
+            }
             McpConfig mcpConfig = appConfig.getMcp();
+            if (mcpConfig == null) {
+                mcpConfig = new McpConfig();
+                appConfig.setMcp(mcpConfig);
+            }
             EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
             boolean currentlyRunning = server != null && server.isRunning();
             mcpConfig.setEnabled(!currentlyRunning);
-            AppConfigManager.saveConfig(appConfig);
+            if (configRepo != null) {
+                configRepo.saveConfig(appConfig);
+            }
             if (server != null) {
                 server.syncWithConfig(mcpConfig);
             }

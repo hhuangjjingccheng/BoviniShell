@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 基于 JSON 文件的项目管理仓储实现。
@@ -46,7 +47,7 @@ public class JsonProjectRepository implements ProjectRepository {
     private final String baseDir;
     private final Gson gson;
     private final List<String> cache = new CopyOnWriteArrayList<>();
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
     private final AtomicLong version = new AtomicLong(0);
     private long lastPersistedVersion = 0;
     private volatile boolean loaded = false;
@@ -74,11 +75,15 @@ public class JsonProjectRepository implements ProjectRepository {
         this.devFileOverride = devFile;
     }
 
-    private synchronized void ensureLoaded() {
+    private void ensureLoaded() {
         if (loaded) {
             return;
         }
+        ioLock.lock();
         try {
+            if (loaded) {
+                return;
+            }
             List<String> list = null;
             File devFile = getDevWorkspaceFile();
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
@@ -135,6 +140,8 @@ public class JsonProjectRepository implements ProjectRepository {
                 cache.add(AppConstants.DEFAULT_FOLDER);
             }
             loaded = true;
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -192,10 +199,13 @@ public class JsonProjectRepository implements ProjectRepository {
         }
 
         long v;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cache.clear();
             cache.addAll(newCache);
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistSync(newCache, v);
     }
@@ -209,13 +219,16 @@ public class JsonProjectRepository implements ProjectRepository {
         String clean = projectName.trim();
         List<String> snapshot;
         long v;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             if (cache.contains(clean)) {
                 return;
             }
             cache.add(clean);
             snapshot = new ArrayList<>(cache);
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistAsync(snapshot, v);
     }
@@ -230,13 +243,16 @@ public class JsonProjectRepository implements ProjectRepository {
         String cleanNew = newName.trim();
         List<String> snapshot = null;
         long v = 0;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             int idx = cache.indexOf(cleanOld);
             if (idx >= 0) {
                 cache.set(idx, cleanNew);
                 snapshot = new ArrayList<>(cache);
                 v = version.incrementAndGet();
             }
+        } finally {
+            ioLock.unlock();
         }
         if (snapshot != null) {
             persistAsync(snapshot, v);
@@ -256,7 +272,8 @@ public class JsonProjectRepository implements ProjectRepository {
 
         List<String> snapshot = null;
         long v = 0;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             if (!AppConstants.DEFAULT_FOLDER.equals(cleanName)) {
                 cache.remove(cleanName);
             }
@@ -265,6 +282,8 @@ public class JsonProjectRepository implements ProjectRepository {
             }
             snapshot = new ArrayList<>(cache);
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistAsync(snapshot, v);
     }
@@ -284,10 +303,13 @@ public class JsonProjectRepository implements ProjectRepository {
         List<String> defaults = new ArrayList<>();
         defaults.add(AppConstants.DEFAULT_FOLDER);
         long v;
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cache.clear();
             cache.addAll(defaults);
             v = version.incrementAndGet();
+        } finally {
+            ioLock.unlock();
         }
         persistSync(defaults, v);
     }
@@ -301,7 +323,8 @@ public class JsonProjectRepository implements ProjectRepository {
     }
 
     private void persistSync(List<String> list, long v) {
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             if (v < lastPersistedVersion) {
                 log.debug("Skipping stale persist task (version {} < {})", v, lastPersistedVersion);
                 return;
@@ -316,6 +339,8 @@ public class JsonProjectRepository implements ProjectRepository {
             } catch (Exception e) {
                 log.error("Failed to persist projects: {}", e.getMessage(), e);
             }
+        } finally {
+            ioLock.unlock();
         }
     }
 

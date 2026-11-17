@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 基于 JSON 文件与内存缓存的命令历史仓储实现。
@@ -48,7 +49,7 @@ public class JsonHistoryRepository implements HistoryRepository {
     private final String baseDir;
     private final Gson gson;
     private final List<String> historyList = new CopyOnWriteArrayList<>();
-    private final Object saveLock = new Object();
+    private final ReentrantLock saveLock = new ReentrantLock();
     private final java.util.concurrent.atomic.AtomicLong version = new java.util.concurrent.atomic.AtomicLong(0);
     private long lastPersistedVersion = 0;
     private volatile boolean loaded = false;
@@ -76,11 +77,15 @@ public class JsonHistoryRepository implements HistoryRepository {
         this.devFileOverride = devFile;
     }
 
-    private synchronized void ensureLoaded() {
+    private void ensureLoaded() {
         if (loaded) {
             return;
         }
+        saveLock.lock();
         try {
+            if (loaded) {
+                return;
+            }
             List<String> list = null;
             File devFile = getDevWorkspaceFile();
             if (devFile != null && devFile.exists() && (devFileOverride != null || (AppConstants.APP_DATA_DIR.equals(baseDir) && !AppConstants.isUnitTestEnvironment()))) {
@@ -127,6 +132,8 @@ public class JsonHistoryRepository implements HistoryRepository {
         } catch (Exception e) {
             log.warn("Failed to load command history from {}", HISTORY_FILE, e);
             loaded = true;
+        } finally {
+            saveLock.unlock();
         }
     }
 
@@ -149,7 +156,8 @@ public class JsonHistoryRepository implements HistoryRepository {
         ensureLoaded();
         List<String> snapshot;
         long v;
-        synchronized (saveLock) {
+        saveLock.lock();
+        try {
             historyList.remove(trimmed);
             historyList.add(0, trimmed);
             while (historyList.size() > MAX_HISTORY_SIZE) {
@@ -157,6 +165,8 @@ public class JsonHistoryRepository implements HistoryRepository {
             }
             snapshot = new ArrayList<>(historyList);
             v = version.incrementAndGet();
+        } finally {
+            saveLock.unlock();
         }
         persistAsync(snapshot, v);
     }
@@ -170,12 +180,15 @@ public class JsonHistoryRepository implements HistoryRepository {
         ensureLoaded();
         List<String> snapshot = null;
         long v = 0;
-        synchronized (saveLock) {
+        saveLock.lock();
+        try {
             boolean removed = historyList.remove(trimmed);
             if (removed) {
                 snapshot = new ArrayList<>(historyList);
                 v = version.incrementAndGet();
             }
+        } finally {
+            saveLock.unlock();
         }
         if (snapshot != null) {
             persistAsync(snapshot, v);
@@ -187,10 +200,13 @@ public class JsonHistoryRepository implements HistoryRepository {
         ensureLoaded();
         List<String> emptySnapshot;
         long v;
-        synchronized (saveLock) {
+        saveLock.lock();
+        try {
             historyList.clear();
             emptySnapshot = new ArrayList<>();
             v = version.incrementAndGet();
+        } finally {
+            saveLock.unlock();
         }
         // 清空列表时执行同步强一致性持久化，确保文件立即变为空数组 []
         persistSync(emptySnapshot, v);
@@ -201,9 +217,12 @@ public class JsonHistoryRepository implements HistoryRepository {
         ensureLoaded();
         List<String> snapshot;
         long v;
-        synchronized (saveLock) {
+        saveLock.lock();
+        try {
             snapshot = new ArrayList<>(historyList);
             v = version.incrementAndGet();
+        } finally {
+            saveLock.unlock();
         }
         persistSync(snapshot, v);
     }
@@ -213,7 +232,8 @@ public class JsonHistoryRepository implements HistoryRepository {
         ensureLoaded();
         List<String> snapshot;
         long v;
-        synchronized (saveLock) {
+        saveLock.lock();
+        try {
             historyList.clear();
             if (history != null) {
                 for (String cmd : history) {
@@ -224,6 +244,8 @@ public class JsonHistoryRepository implements HistoryRepository {
             }
             snapshot = new ArrayList<>(historyList);
             v = version.incrementAndGet();
+        } finally {
+            saveLock.unlock();
         }
         persistSync(snapshot, v);
     }
@@ -237,7 +259,8 @@ public class JsonHistoryRepository implements HistoryRepository {
     }
 
     private void persistSync(List<String> list, long v) {
-        synchronized (saveLock) {
+        saveLock.lock();
+        try {
             if (v < lastPersistedVersion) {
                 log.debug("Skipping stale persist task (version {} < {})", v, lastPersistedVersion);
                 return;
@@ -252,6 +275,8 @@ public class JsonHistoryRepository implements HistoryRepository {
             } catch (Exception e) {
                 log.error("Failed to persist command history: {}", e.getMessage(), e);
             }
+        } finally {
+            saveLock.unlock();
         }
     }
 

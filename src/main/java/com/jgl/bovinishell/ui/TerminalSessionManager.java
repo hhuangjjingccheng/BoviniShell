@@ -12,6 +12,7 @@ import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
+import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.model.ActiveSessionInfo;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.model.TerminalModel;
@@ -207,7 +208,17 @@ public class TerminalSessionManager {
             }
             terminalTabbedPane.repaint();
         }
-        String errorMsg = ex != null && ex.getCause() != null ? ex.getCause().getMessage() : (ex != null ? ex.getMessage() : "Unknown error");
+        String errorMsg = "Unknown error";
+        Throwable curr = ex;
+        while (curr != null) {
+            if (curr.getMessage() != null && !curr.getMessage().isBlank()) {
+                errorMsg = curr.getMessage();
+            }
+            if (curr instanceof ServerException) {
+                break;
+            }
+            curr = curr.getCause();
+        }
         String failI18nKey = (config != null && config.isLocal())
                 ? I18nKeys.NOTIFICATION_TERMINAL_CREATE_FAILED
                 : I18nKeys.NOTIFICATION_SSH_CONNECT_FAILED;
@@ -311,7 +322,7 @@ public class TerminalSessionManager {
                     ? createPlaceholderPanel()
                     : tab.getContentComponent();
             int tabCount = terminalTabbedPane.getTabCount();
-            int actualIdx = Math.min(Math.max(0, insertIndex), tabCount);
+            int actualIdx = Math.clamp(insertIndex, 0, tabCount);
             terminalTabbedPane.insertTab(tab.getTitle(), null, content, null, actualIdx);
             terminalTabbedPane.setTabComponentAt(actualIdx, tab.getTabComponent());
             // 选中新标签页

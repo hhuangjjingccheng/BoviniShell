@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 基于本地 JSON 文件的快捷命令仓储实现。
@@ -52,7 +53,7 @@ public class JsonCommandRepository implements CommandRepository {
     private final String baseDir;
     private final Gson gson;
     private final List<CommandCategory> cache = new CopyOnWriteArrayList<>();
-    private final Object ioLock = new Object();
+    private final ReentrantLock ioLock = new ReentrantLock();
     private volatile boolean loaded = false;
     private volatile File devFileOverride = null;
 
@@ -80,18 +81,22 @@ public class JsonCommandRepository implements CommandRepository {
     @Override
     public List<CommandCategory> findAll() {
         ensureLoaded();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             List<CommandCategory> copy = new ArrayList<>();
             for (CommandCategory cat : cache) {
                 copy.add(deepCopyCategory(cat));
             }
             return copy;
+        } finally {
+            ioLock.unlock();
         }
     }
 
     @Override
     public void saveAll(List<CommandCategory> categories) {
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             List<CommandCategory> newCache = new ArrayList<>();
             if (categories != null) {
                 for (CommandCategory cat : categories) {
@@ -105,6 +110,8 @@ public class JsonCommandRepository implements CommandRepository {
             ensureDefaultCategoryPresent();
             storageService.saveData(COMMANDS_FILE, new ArrayList<>(cache));
             syncToDevelopmentWorkspace(new ArrayList<>(cache));
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -155,7 +162,8 @@ public class JsonCommandRepository implements CommandRepository {
             return;
         }
         ensureLoaded();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             String targetCat = normalizeCategoryName(categoryName);
             CommandCategory found = null;
             for (CommandCategory cat : cache) {
@@ -174,6 +182,8 @@ public class JsonCommandRepository implements CommandRepository {
                     commandItem.isAppendCr()
             ));
             saveAll(cache);
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -183,7 +193,8 @@ public class JsonCommandRepository implements CommandRepository {
             return;
         }
         ensureLoaded();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             String targetCat = normalizeCategoryName(categoryName);
             for (CommandCategory cat : cache) {
                 if (targetCat.equalsIgnoreCase(cat.getName())) {
@@ -192,6 +203,8 @@ public class JsonCommandRepository implements CommandRepository {
                 }
             }
             saveAll(cache);
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -199,7 +212,8 @@ public class JsonCommandRepository implements CommandRepository {
     public void addCategory(String categoryName) {
         String name = normalizeCategoryName(categoryName);
         ensureLoaded();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             for (CommandCategory cat : cache) {
                 if (name.equalsIgnoreCase(cat.getName())) {
                     return;
@@ -207,6 +221,8 @@ public class JsonCommandRepository implements CommandRepository {
             }
             cache.add(new CommandCategory(name));
             saveAll(cache);
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -223,7 +239,8 @@ public class JsonCommandRepository implements CommandRepository {
             return;
         }
         ensureLoaded();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             for (CommandCategory cat : cache) {
                 if (oldClean.equalsIgnoreCase(cat.getName())) {
                     cat.setName(newClean);
@@ -231,6 +248,8 @@ public class JsonCommandRepository implements CommandRepository {
                 }
             }
             saveAll(cache);
+        } finally {
+            ioLock.unlock();
         }
     }
 
@@ -243,15 +262,19 @@ public class JsonCommandRepository implements CommandRepository {
             return;
         }
         ensureLoaded();
-        synchronized (ioLock) {
+        ioLock.lock();
+        try {
             cache.removeIf(cat -> name.equalsIgnoreCase(cat.getName()));
             saveAll(cache);
+        } finally {
+            ioLock.unlock();
         }
     }
 
     private void ensureLoaded() {
         if (!loaded) {
-            synchronized (ioLock) {
+            ioLock.lock();
+            try {
                 if (!loaded) {
                     List<CommandCategory> data = null;
                     File devFile = findDevWorkspaceJsonFile();
@@ -280,6 +303,8 @@ public class JsonCommandRepository implements CommandRepository {
                     ensureDefaultCategoryPresent();
                     loaded = true;
                 }
+            } finally {
+                ioLock.unlock();
             }
         }
     }
