@@ -5,6 +5,8 @@ import com.jgl.bovinishell.ai.AiDiagnosticService;
 import com.jgl.bovinishell.ai.TerminalErrorMatch;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -104,26 +106,50 @@ public class AiDiagnosticDialog extends JDialog {
         contentPanel.setOpaque(false);
 
         // 2.1 捕获的终端日志上下文
-        JPanel snippetCard = createCardSection("命中错误日志片段:");
+        JPanel snippetCard = createCardSection("命中错误日志片段：");
         snippetArea = new JTextArea(3, 40);
         snippetArea.setUI(new FallbackTextAreaUI());
         snippetArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         snippetArea.setEditable(false);
         snippetArea.setLineWrap(true);
         snippetArea.setWrapStyleWord(true);
-        snippetArea.setBackground(ThemeUtils.isDark() ? new Color(24, 26, 32) : new Color(240, 242, 245));
+        snippetArea.setOpaque(false);
         snippetArea.setForeground(ThemeUtils.isDark() ? new Color(248, 113, 113) : new Color(220, 38, 38));
+        snippetArea.setCaretColor(snippetArea.getForeground());
         snippetArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
-        JScrollPane snippetScrollPane = new JScrollPane(snippetArea);
-        snippetScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        JScrollPane snippetScrollPane = new JScrollPane(snippetArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                    } else {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(24, 26, 32) : new Color(240, 242, 245));
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        snippetScrollPane.setOpaque(false);
+        snippetScrollPane.getViewport().setOpaque(false);
+        snippetScrollPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
+                new EmptyBorder(2, 2, 2, 2)
+        ));
         ScrollBarUtils.applyIdeaScrollBar(snippetScrollPane);
         snippetCard.add(snippetScrollPane, BorderLayout.CENTER);
         contentPanel.add(snippetCard);
         contentPanel.add(Box.createVerticalStrut(8));
 
         // 2.2 专家根因分析
-        JPanel causeCard = createCardSection(I18nUtils.getString(I18nKeys.AI_DIAG_LABEL_CAUSE) + ":");
+        JPanel causeCard = createCardSection(I18nUtils.getString(I18nKeys.AI_DIAG_LABEL_CAUSE));
         causeArea = new JTextArea(2, 40);
         causeArea.setUI(new FallbackTextAreaUI());
         causeArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
@@ -137,7 +163,7 @@ public class AiDiagnosticDialog extends JDialog {
         contentPanel.add(Box.createVerticalStrut(8));
 
         // 2.3 建议修复命令行
-        JPanel cmdCard = createCardSection(I18nUtils.getString(I18nKeys.AI_DIAG_LABEL_SUGGESTION) + ":");
+        JPanel cmdCard = createCardSection(I18nUtils.getString(I18nKeys.AI_DIAG_LABEL_SUGGESTION));
         JPanel cmdRow = new JPanel(new BorderLayout(8, 0));
         cmdRow.setOpaque(false);
 
@@ -157,7 +183,7 @@ public class AiDiagnosticDialog extends JDialog {
         contentPanel.add(Box.createVerticalStrut(8));
 
         // 2.4 大模型深度诊断会诊报告区域
-        JPanel llmCard = createCardSection("大模型深度排障报告:");
+        JPanel llmCard = createCardSection("大模型深度排障报告：");
         llmReportArea = new JTextArea(6, 40);
         llmReportArea.setUI(new FallbackTextAreaUI());
         llmReportArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
@@ -167,8 +193,31 @@ public class AiDiagnosticDialog extends JDialog {
         llmReportArea.setOpaque(false);
         llmReportArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
-        llmScrollPane = new JScrollPane(llmReportArea);
-        llmScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        llmScrollPane = new JScrollPane(llmReportArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                    } else {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(24, 26, 32) : new Color(240, 242, 245));
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        llmScrollPane.setOpaque(false);
+        llmScrollPane.getViewport().setOpaque(false);
+        llmScrollPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
+                new EmptyBorder(2, 2, 2, 2)
+        ));
         ScrollBarUtils.applyIdeaScrollBar(llmScrollPane);
         llmCard.add(llmScrollPane, BorderLayout.CENTER);
         contentPanel.add(llmCard);

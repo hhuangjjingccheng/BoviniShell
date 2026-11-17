@@ -19,11 +19,13 @@ import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
+import com.jgl.bovinishell.ui.dialog.KeyEditDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import com.jgl.bovinishell.utils.WindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +39,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.Beans;
@@ -195,7 +199,13 @@ public class KeyManagerPanel extends RoundedCardPanel {
         keyTable = new JTable(tableModel);
         keyTable.setRowHeight(TABLE_ROW_HEIGHT);
         keyTable.setShowGrid(false);
-        keyTable.setIntercellSpacing(new Dimension(0, 0));
+        keyTable.setShowHorizontalLines(true);
+        keyTable.setShowVerticalLines(false);
+        keyTable.setIntercellSpacing(new Dimension(0, 1));
+        Color sepColor = UIManager.getColor("TableHeader.separatorColor") != null
+                ? UIManager.getColor("TableHeader.separatorColor")
+                : ThemeUtils.getHeaderSeparatorColor();
+        keyTable.setGridColor(sepColor);
         keyTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         keyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         keyTable.setOpaque(false);
@@ -206,7 +216,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         keyTable.getColumnModel().getColumn(1).setPreferredWidth(145);
         keyTable.getColumnModel().getColumn(1).setMinWidth(90);
 
-        // 表头渲染：纯净透明无黑块遮挡
+        // 表头渲染：纯净透明且带有列间垂直分割线与水平底线（参考可视化运维 Playbook 风格）
         JTableHeader tableHeader = keyTable.getTableHeader();
         tableHeader.setOpaque(false);
         tableHeader.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
@@ -218,9 +228,13 @@ public class KeyManagerPanel extends RoundedCardPanel {
                 l.setOpaque(false);
                 l.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
                 l.setForeground(UIManager.getColor("Label.disabledForeground"));
+                boolean isLast = col >= table.getColumnCount() - 1;
+                Color colSepColor = UIManager.getColor("TableHeader.separatorColor") != null
+                        ? UIManager.getColor("TableHeader.separatorColor")
+                        : ThemeUtils.getHeaderSeparatorColor();
                 l.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
-                        new EmptyBorder(4, 6, 4, 6)
+                        BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, colSepColor),
+                        new EmptyBorder(4, 8, 4, 8)
                 ));
                 return l;
             }
@@ -271,6 +285,20 @@ public class KeyManagerPanel extends RoundedCardPanel {
                     getColumnHeader().setOpaque(false);
                 }
             }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
         };
         tableScrollPane.setOpaque(false);
         tableScrollPane.getViewport().setOpaque(false);
@@ -302,7 +330,21 @@ public class KeyManagerPanel extends RoundedCardPanel {
         publicKeyArea.setOpaque(false);
         publicKeyArea.setMargin(new Insets(6, 8, 6, 8));
 
-        pubScrollPane = new JScrollPane(publicKeyArea);
+        pubScrollPane = new JScrollPane(publicKeyArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
         pubScrollPane.setPreferredSize(new Dimension(-1, PUB_SCROLL_HEIGHT));
         pubScrollPane.setMinimumSize(new Dimension(-1, 55));
         pubScrollPane.setOpaque(false);
@@ -374,12 +416,72 @@ public class KeyManagerPanel extends RoundedCardPanel {
 
         keyTable.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
 
-        // 双击列表项一键复制公钥并气泡提示
+        // 双击列表项弹出可视化编辑弹窗（参考可视化运维 Playbook 交互模式）；点击空白处取消选中
         keyTable.addMouseListener(new MouseAdapter() {
             @Override
+            public void mousePressed(MouseEvent e) {
+                int row = keyTable.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    keyTable.clearSelection();
+                }
+            }
+
+            @Override
             public void mouseClicked(MouseEvent e) {
+                int row = keyTable.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    keyTable.clearSelection();
+                    return;
+                }
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    copyPublicKey();
+                    int col = keyTable.columnAtPoint(e.getPoint());
+                    if (row < currentDisplayList.size()) {
+                        openKeyEditDialog(row, col);
+                    }
+                } else if (SwingUtilities.isRightMouseButton(e)) {
+                    keyTable.setRowSelectionInterval(row, row);
+                    showContextMenu(e);
+                }
+            }
+        });
+
+        // 点击滚动容器空白处取消选中
+        tableScrollPane.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                keyTable.clearSelection();
+            }
+        });
+        tableScrollPane.getViewport().addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                int row = keyTable.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    keyTable.clearSelection();
+                }
+            }
+        });
+
+        // 支持键盘 Esc 键取消选中
+        keyTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clearTableSelection");
+        keyTable.getActionMap().put("clearTableSelection", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                keyTable.clearSelection();
+            }
+        });
+
+        // 支持键盘 Enter 键快速打开选中密钥编辑弹窗
+        keyTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "editSelectedKey");
+        keyTable.getActionMap().put("editSelectedKey", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int row = keyTable.getSelectedRow();
+                if (row >= 0 && row < currentDisplayList.size()) {
+                    int col = keyTable.getSelectedColumn();
+                    openKeyEditDialog(row, col >= 0 ? col : 0);
                 }
             }
         });
@@ -391,6 +493,59 @@ public class KeyManagerPanel extends RoundedCardPanel {
         copyPubBtn.addActionListener(e -> copyPublicKey());
         removeBtn.addActionListener(e -> removeSelectedKey());
         closeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
+    }
+
+    private void showContextMenu(MouseEvent e) {
+        int row = keyTable.getSelectedRow();
+        if (row < 0 || row >= currentDisplayList.size()) return;
+
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem editItem = new JMenuItem("编辑密钥...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
+        editItem.addActionListener(ev -> openKeyEditDialog(row, 0));
+        menu.add(editItem);
+
+        menu.addSeparator();
+
+        JMenuItem copyItem = new JMenuItem(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_COPY_PUB), AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        copyItem.addActionListener(ev -> copyPublicKey());
+        menu.add(copyItem);
+
+        JMenuItem removeItem = new JMenuItem(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_REMOVE), AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
+        removeItem.addActionListener(ev -> removeSelectedKey());
+        menu.add(removeItem);
+
+        menu.show(keyTable, e.getX(), e.getY());
+    }
+
+    /**
+     * 打开指定密钥的可视化编辑弹窗。
+     *
+     * @param row 密钥在当前视图中的行号（0-based）
+     * @param col 触发列（0: 别名，1: 路径）
+     */
+    private void openKeyEditDialog(int row, int col) {
+        if (row < 0 || row >= currentDisplayList.size()) {
+            return;
+        }
+        KeyConfig key = currentDisplayList.get(row);
+        Window owner = WindowUtils.findDialogOwner(this);
+        boolean modified = KeyEditDialog.showDialog(
+                owner,
+                key,
+                row + 1,
+                currentDisplayList.size(),
+                col
+        );
+        if (modified) {
+            if (keyRepository != null) {
+                keyRepository.saveAll(keyList);
+            }
+            refreshTable(keyList);
+            selectKeyByPath(key.getPath());
+            showPublicKeyFor(key);
+            ToastUtils.showToast(this, "✓ 密钥「" + key.getName() + "」已更新");
+        }
     }
 
     public void loadKeys() {
@@ -481,12 +636,9 @@ public class KeyManagerPanel extends RoundedCardPanel {
         }
         int total = (keyList != null) ? keyList.size() : list.size();
         countBadgeLabel.setText(I18nUtils.getString(I18nKeys.KEYMANAGER_COUNT, total));
-        if (!list.isEmpty()) {
-            keyTable.setRowSelectionInterval(0, 0);
-        } else {
-            setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
-            updateBtnState(-1);
-        }
+        keyTable.clearSelection();
+        setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
+        updateBtnState(-1);
     }
 
     private void filterTable() {

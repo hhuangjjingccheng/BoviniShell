@@ -206,8 +206,7 @@ public class GutterDiffPopup extends JPopupMenu {
         JTextArea area = new JTextArea();
         area.setEditable(false);
         area.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
-        area.setBackground(bgTint);
-        area.setOpaque(true);
+        area.setOpaque(false);
         area.setForeground(UIManager.getColor("Label.foreground"));
         area.setBorder(new EmptyBorder(4, 6, 4, 6));
 
@@ -217,7 +216,22 @@ public class GutterDiffPopup extends JPopupMenu {
         int lineCount = Math.clamp(lines != null ? lines.size() : 1, 1, 6);
         area.setRows(lineCount);
 
-        JScrollPane sp = new JScrollPane(area);
+        JScrollPane sp = new JScrollPane(area) {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(bgTint);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
         sp.setBorder(new LineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         sp.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);

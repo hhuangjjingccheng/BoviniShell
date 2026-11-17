@@ -7,9 +7,11 @@ import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -164,6 +166,7 @@ public class PortForwardDialog extends JDialog {
         // 2. 中部规则列表表格
         tableModel = new RuleTableModel();
         ruleTable = new JTable(tableModel);
+        ruleTable.setOpaque(false);
         ruleTable.setRowHeight(28);
         ruleTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         ruleTable.setShowGrid(false);
@@ -197,8 +200,31 @@ public class PortForwardDialog extends JDialog {
         };
         ruleTable.getColumnModel().getColumn(5).setCellRenderer(statusRenderer);
 
-        JScrollPane scrollPane = new JScrollPane(ruleTable);
-        scrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1));
+        JScrollPane scrollPane = new JScrollPane(ruleTable) {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                    } else {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(24, 26, 32) : new Color(248, 250, 252));
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        scrollPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
+                new EmptyBorder(2, 2, 2, 2)
+        ));
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
         centerPanel.add(scrollPane, BorderLayout.CENTER);
 
@@ -252,10 +278,26 @@ public class PortForwardDialog extends JDialog {
     }
 
     private JPanel createAddRuleFormPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         form.setOpaque(false);
         form.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
                 new EmptyBorder(8, 10, 8, 10)
         ));
 

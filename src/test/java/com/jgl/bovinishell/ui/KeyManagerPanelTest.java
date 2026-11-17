@@ -184,8 +184,13 @@ public class KeyManagerPanelTest {
         assertEquals(3, panel.getCurrentDisplayList().size());
         assertEquals(3, panel.getKeyTable().getRowCount());
         assertTrue(panel.getCountBadgeLabel().getText().contains("3"));
-        assertTrue(panel.getCopyPubBtn().isEnabled(), "默认选中第一行后复制按钮应处于启用状态");
-        assertTrue(panel.getRemoveBtn().isEnabled(), "默认选中第一行后移除按钮应处于启用状态");
+        assertFalse(panel.getCopyPubBtn().isEnabled(), "初始未点击选中行时复制按钮应处于禁用状态");
+        assertFalse(panel.getRemoveBtn().isEnabled(), "初始未点击选中行时移除按钮应处于禁用状态");
+
+        // 点击选中第一行后启用操作按钮
+        panel.getKeyTable().setRowSelectionInterval(0, 0);
+        assertTrue(panel.getCopyPubBtn().isEnabled(), "点击选中第一行后复制按钮应处于启用状态");
+        assertTrue(panel.getRemoveBtn().isEnabled(), "点击选中第一行后移除按钮应处于启用状态");
 
         // 搜索过滤：输入 "bastion"
         panel.getSearchField().setText("bastion");

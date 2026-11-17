@@ -8,7 +8,9 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
@@ -27,8 +29,11 @@ import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -156,12 +161,41 @@ public class KeyManagerDialog extends JDialog {
         keyTable = new JTable(tableModel);
         keyTable.setRowHeight(TABLE_ROW_HEIGHT);
         keyTable.setShowGrid(false);
-        keyTable.setIntercellSpacing(new Dimension(0, 0));
+        keyTable.setShowHorizontalLines(true);
+        keyTable.setShowVerticalLines(false);
+        keyTable.setIntercellSpacing(new Dimension(0, 1));
+        Color sepColor = UIManager.getColor("TableHeader.separatorColor") != null
+                ? UIManager.getColor("TableHeader.separatorColor")
+                : ThemeUtils.getHeaderSeparatorColor();
+        keyTable.setGridColor(sepColor);
         keyTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        keyTable.getTableHeader().setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         keyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         keyTable.getColumnModel().getColumn(0).setPreferredWidth(170);
         keyTable.getColumnModel().getColumn(1).setPreferredWidth(390);
+
+        // 表头渲染：纯净透明且带有列间垂直分割线与水平底线（参考可视化运维 Playbook 风格）
+        JTableHeader tableHeader = keyTable.getTableHeader();
+        tableHeader.setOpaque(false);
+        tableHeader.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        tableHeader.setReorderingAllowed(false);
+        tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+                l.setOpaque(false);
+                l.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                l.setForeground(UIManager.getColor("Label.disabledForeground"));
+                boolean isLast = col >= table.getColumnCount() - 1;
+                Color colSepColor = UIManager.getColor("TableHeader.separatorColor") != null
+                        ? UIManager.getColor("TableHeader.separatorColor")
+                        : ThemeUtils.getHeaderSeparatorColor();
+                l.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, colSepColor),
+                        new EmptyBorder(4, 8, 4, 8)
+                ));
+                return l;
+            }
+        });
 
         // 密钥名称列图标渲染器
         keyTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
@@ -171,7 +205,12 @@ public class KeyManagerDialog extends JDialog {
                 label.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
                 label.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
                 label.setBorder(new EmptyBorder(0, 8, 0, 8));
-                label.setOpaque(isSelected);
+                if (isSelected) {
+                    label.setOpaque(true);
+                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                } else {
+                    label.setOpaque(false);
+                }
                 return label;
             }
         });
@@ -183,20 +222,51 @@ public class KeyManagerDialog extends JDialog {
                 JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 label.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
                 label.setBorder(new EmptyBorder(0, 8, 0, 8));
-                label.setOpaque(isSelected);
+                String fullPath = value != null ? value.toString() : "";
+                label.setToolTipText(fullPath);
+                if (isSelected) {
+                    label.setOpaque(true);
+                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                } else {
+                    label.setOpaque(false);
+                }
                 return label;
             }
         });
 
-        keyTable.setBackground(getContentPane().getBackground());
+        keyTable.setOpaque(false);
         keyTable.setFillsViewportHeight(true);
-        tableScrollPane = new JScrollPane(keyTable);
-        tableScrollPane.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(0, 0, 0, 0)
-        ));
-        tableScrollPane.setBackground(getContentPane().getBackground());
-        tableScrollPane.getViewport().setBackground(getContentPane().getBackground());
+        tableScrollPane = new JScrollPane(keyTable) {
+            @Override
+            public void setColumnHeaderView(Component view) {
+                super.setColumnHeaderView(view);
+                if (getColumnHeader() != null) {
+                    getColumnHeader().setOpaque(false);
+                }
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
+        tableScrollPane.setOpaque(false);
+        tableScrollPane.getViewport().setOpaque(false);
+        tableScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        tableScrollPane.setColumnHeaderView(keyTable.getTableHeader());
+        if (tableScrollPane.getColumnHeader() != null) {
+            tableScrollPane.getColumnHeader().setOpaque(false);
+        }
+        tableScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
         centerPanel.add(tableScrollPane, BorderLayout.CENTER);
 
@@ -214,15 +284,26 @@ public class KeyManagerDialog extends JDialog {
         publicKeyArea.setOpaque(false);
         publicKeyArea.setMargin(new Insets(8, 10, 8, 10));
 
-        pubScrollPane = new JScrollPane(publicKeyArea);
-        pubScrollPane.setPreferredSize(new Dimension(DIALOG_WIDTH - 60, PUB_SCROLL_HEIGHT));
+        pubScrollPane = new JScrollPane(publicKeyArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
         pubScrollPane.setOpaque(false);
         pubScrollPane.getViewport().setOpaque(false);
+        pubScrollPane.setPreferredSize(new Dimension(DIALOG_WIDTH - 60, PUB_SCROLL_HEIGHT));
         pubScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        pubScrollPane.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(2, 2, 2, 2)
-        ));
+        pubScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(pubScrollPane);
         pubPanel.add(pubScrollPane, BorderLayout.CENTER);
 
@@ -321,11 +402,113 @@ public class KeyManagerDialog extends JDialog {
         });
 
         keyTable.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
+
+        // 双击列表项弹出可视化编辑弹窗；点击空白处取消选中
+        keyTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                int row = keyTable.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    keyTable.clearSelection();
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int row = keyTable.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    keyTable.clearSelection();
+                    return;
+                }
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    int col = keyTable.columnAtPoint(e.getPoint());
+                    if (row < currentDisplayList.size()) {
+                        openKeyEditDialog(row, col);
+                    }
+                }
+            }
+        });
+
+        // 点击滚动容器空白处取消选中
+        tableScrollPane.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                keyTable.clearSelection();
+            }
+        });
+        tableScrollPane.getViewport().addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                int row = keyTable.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    keyTable.clearSelection();
+                }
+            }
+        });
+
+        // 支持键盘 Esc 键取消选中
+        keyTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clearTableSelection");
+        keyTable.getActionMap().put("clearTableSelection", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                keyTable.clearSelection();
+            }
+        });
+
+        // 支持键盘 Enter 键快速打开选中密钥编辑弹窗
+        keyTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "editSelectedKey");
+        keyTable.getActionMap().put("editSelectedKey", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int row = keyTable.getSelectedRow();
+                if (row >= 0 && row < currentDisplayList.size()) {
+                    int col = keyTable.getSelectedColumn();
+                    openKeyEditDialog(row, col >= 0 ? col : 0);
+                }
+            }
+        });
+
         importBtn.addActionListener(e -> importKey());
         generateBtn.addActionListener(e -> generateKey());
         copyPubBtn.addActionListener(e -> copyPublicKey());
         removeBtn.addActionListener(e -> removeSelectedKey());
         closeBtn.addActionListener(e -> dispose());
+    }
+
+    private void openKeyEditDialog(int row, int col) {
+        if (row < 0 || row >= currentDisplayList.size()) {
+            return;
+        }
+        KeyConfig key = currentDisplayList.get(row);
+        boolean modified = KeyEditDialog.showDialog(
+                this,
+                key,
+                row + 1,
+                currentDisplayList.size(),
+                col
+        );
+        if (modified) {
+            if (keyRepository != null) {
+                keyRepository.saveAll(keyList);
+            }
+            refreshTable(keyList);
+            selectKeyByPath(key.getPath());
+            showPublicKeyFor(key);
+        }
+    }
+
+    private void selectKeyByPath(String path) {
+        if (path == null) return;
+        for (int i = 0; i < currentDisplayList.size(); i++) {
+            if (path.equals(currentDisplayList.get(i).getPath())) {
+                keyTable.setRowSelectionInterval(i, i);
+                Rectangle rect = keyTable.getCellRect(i, 0, true);
+                keyTable.scrollRectToVisible(rect);
+                break;
+            }
+        }
     }
 
     /**
@@ -402,12 +585,9 @@ public class KeyManagerDialog extends JDialog {
         }
         int total = (keyList != null) ? keyList.size() : list.size();
         countBadgeLabel.setText(I18nUtils.getString(I18nKeys.KEYMANAGER_COUNT, total));
-        if (!list.isEmpty()) {
-            keyTable.setRowSelectionInterval(0, 0);
-        } else {
-            setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
-            updateBtnState(-1);
-        }
+        keyTable.clearSelection();
+        setPlaceholderText(I18nUtils.getString(I18nKeys.KEYMANAGER_EMPTY_HINT));
+        updateBtnState(-1);
     }
 
     private void filterTable() {

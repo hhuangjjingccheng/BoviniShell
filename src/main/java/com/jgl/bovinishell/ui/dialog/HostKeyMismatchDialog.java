@@ -2,6 +2,8 @@ package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -42,6 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 向用户展示旧公钥与新公钥类型及 SHA256 指纹，提示潜在中间人攻击 (MITM) 或系统重装风险，
  * 并允许用户选择是否信任并更新本地记录。
  */
+@SuppressWarnings("SpellCheckingInspection")
 public class HostKeyMismatchDialog extends JDialog {
     private static final Logger log = LoggerFactory.getLogger(HostKeyMismatchDialog.class);
 
@@ -81,25 +84,21 @@ public class HostKeyMismatchDialog extends JDialog {
         setLocationRelativeTo(getOwner());
         WindowUtils.installEscapeCloseOperation(this);
 
-        Color cardBg = ThemeUtils.getCardBackgroundColor();
-        getContentPane().setBackground(cardBg);
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+        Color bg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(bg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, bg);
 
-        JPanel mainPanel = new JPanel(new BorderLayout(0, 16));
-        mainPanel.setOpaque(false);
-        mainPanel.setBorder(new EmptyBorder(20, 24, 20, 24));
+        JPanel contentBox = new JPanel(new BorderLayout(0, 16));
+        contentBox.setOpaque(false);
+        contentBox.setBorder(new EmptyBorder(18, 22, 18, 22));
 
-        // 1. 顶部告警横幅
-        mainPanel.add(createHeaderPanel(), BorderLayout.NORTH);
-
-        // 2. 中部指纹比对与安全建议卡片
-        mainPanel.add(createDetailsPanel(), BorderLayout.CENTER);
-
-        // 3. 底部操作按钮栏
-        mainPanel.add(createButtonsPanel(), BorderLayout.SOUTH);
+        contentBox.add(createHeaderPanel(), BorderLayout.NORTH);
+        contentBox.add(createDetailsPanel(), BorderLayout.CENTER);
+        contentBox.add(createButtonsPanel(), BorderLayout.SOUTH);
 
         getContentPane().setLayout(new BorderLayout());
-        getContentPane().add(mainPanel, BorderLayout.CENTER);
+        getContentPane().add(contentBox, BorderLayout.CENTER);
+        DialogWallpaperSupport.install(this);
     }
 
     private JPanel createHeaderPanel() {
@@ -131,16 +130,41 @@ public class HostKeyMismatchDialog extends JDialog {
     }
 
     private JPanel createDetailsPanel() {
-        JPanel card = new JPanel(new GridBagLayout());
-        card.setOpaque(true);
-        card.setBackground(ThemeUtils.getInputFieldBackground());
-        Color borderColor = ThemeUtils.getHeaderSeparatorColor();
+        JPanel card = createGlassCard();
+        buildKeySection(card);
+        buildWarningSection(card);
+        return card;
+    }
+
+    private JPanel createGlassCard() {
+        JPanel card = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                    } else {
+                        g2.setColor(ThemeUtils.getInputFieldBackground());
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        card.setOpaque(false);
         card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderColor != null ? borderColor : new Color(0x3C3F41), 1, true),
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
                 new EmptyBorder(14, 16, 14, 16)
         ));
-        card.putClientProperty(FlatClientProperties.STYLE, "arc: 8;");
+        return card;
+    }
 
+    private void buildKeySection(JPanel card) {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(4, 0, 4, 0);
         gbc.anchor = GridBagConstraints.WEST;
@@ -168,10 +192,16 @@ public class HostKeyMismatchDialog extends JDialog {
         gbc.insets = new Insets(4, 0, 4, 0);
         JTextField newKeyField = createFingerprintField(actualType + " " + actualFingerprint);
         card.add(newKeyField, gbc);
+    }
 
-        // 安全提示说明
-        gbc.gridy = 4;
+    private void buildWarningSection(JPanel card) {
+        GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(12, 0, 2, 0);
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.gridy = 4;
+
         JTextArea warningArea = new JTextArea(I18nUtils.getString(I18nKeys.SSH_HOSTKEY_CHANGED_WARNING,
                 "此现象常见于目标主机重置/重装操作系统、更新 SSH 证书或密钥轮换。但这也可能是中间人攻击 (MITM) 伪造了服务器身份！\n若您确认该变更合法，请点击「信任并更新公钥」继续连接。"));
         warningArea.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
@@ -182,8 +212,6 @@ public class HostKeyMismatchDialog extends JDialog {
         warningArea.setLineWrap(true);
         warningArea.setWrapStyleWord(true);
         card.add(warningArea, gbc);
-
-        return card;
     }
 
     private JTextField createFingerprintField(String text) {

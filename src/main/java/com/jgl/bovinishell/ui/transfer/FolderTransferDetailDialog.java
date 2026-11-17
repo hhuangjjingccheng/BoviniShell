@@ -124,6 +124,7 @@ public class FolderTransferDetailDialog extends JDialog {
         };
 
         contentTable = new JTable(tableModel);
+        contentTable.setOpaque(false);
         contentTable.setRowHeight(28);
         contentTable.setShowHorizontalLines(true);
         contentTable.setShowVerticalLines(false);

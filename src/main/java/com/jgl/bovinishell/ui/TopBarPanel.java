@@ -661,19 +661,6 @@ public class TopBarPanel extends JPanel {
         boolean isMac = MacWindowUtils.isMac();
         int shortcutMask = ShortcutManager.getMenuShortcutMask();
 
-        JMenuItem localTermItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_LOCAL_TERMINAL));
-        localTermItem.setIcon(AppIcons.TERMINAL.get(AppIcons.SIZE_SMALL));
-        localTermItem.setAccelerator(isMac
-                ? KeyStroke.getKeyStroke(KeyEvent.VK_T, shortcutMask)
-                : KeyStroke.getKeyStroke(KeyEvent.VK_T, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
-        localTermItem.addActionListener(e -> {
-            SessionConfig localConfig = SessionConfig.createLocalSession();
-            localConfig.setFolderName(resolveCurrentFolder());
-            EventBusManager.post(new OpenSessionEvent(localConfig));
-        });
-        menu.add(localTermItem);
-        menu.addSeparator();
-
         SwingTerminalPanel activeTerm = mainWindow != null ? mainWindow.getActiveTerminalPanel() : null;
         boolean isRec = activeTerm != null && activeTerm.isRecording();
         JMenuItem recordItem = new JMenuItem(isRec

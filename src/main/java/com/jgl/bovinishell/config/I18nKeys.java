@@ -167,6 +167,10 @@ public interface I18nKeys {
     String KEYMANAGER_SEARCH = "keymanager.search";
     String KEYMANAGER_TITLE = "keymanager.title";
     String KEYMANAGER_COUNT = "keymanager.count";
+    String KEYMANAGER_EDIT_TITLE = "keymanager.edit.title";
+    String KEYMANAGER_EDIT_NAME_LABEL = "keymanager.edit.name_label";
+    String KEYMANAGER_EDIT_PATH_LABEL = "keymanager.edit.path_label";
+    String KEYMANAGER_EDIT_BTN_BROWSE = "keymanager.edit.btn_browse";
     String NOTIFICATION_CLEAR_ALL = "notification.clear_all";
     String NOTIFICATION_DEMO_SUBTITLE_1 = "notification.demo.sub1";
     String NOTIFICATION_DEMO_SUBTITLE_2 = "notification.demo.sub2";

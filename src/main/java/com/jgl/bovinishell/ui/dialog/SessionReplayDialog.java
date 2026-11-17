@@ -4,8 +4,10 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.recording.SessionCastPlayer;
 import com.jgl.bovinishell.recording.SessionCastRecorder;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -99,18 +101,41 @@ public class SessionReplayDialog extends JDialog {
         topBar.add(openFileBtn, BorderLayout.EAST);
         rootPanel.add(topBar, BorderLayout.NORTH);
 
-        // 2. 终端回显监视区
+        // 2. 终端回显监视区（支持壁纸半透明玻璃拟态透出）
         terminalDisplayArea = new JTextArea();
         terminalDisplayArea.setUI(new FallbackTextAreaUI());
         terminalDisplayArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         terminalDisplayArea.setEditable(false);
-        terminalDisplayArea.setBackground(ThemeUtils.isDark() ? new Color(18, 20, 24) : new Color(245, 247, 250));
+        terminalDisplayArea.setOpaque(false);
         terminalDisplayArea.setForeground(ThemeUtils.isDark() ? new Color(223, 225, 229) : new Color(30, 30, 30));
         terminalDisplayArea.setCaretColor(terminalDisplayArea.getForeground());
         terminalDisplayArea.setBorder(new EmptyBorder(8, 10, 8, 10));
 
-        terminalScrollPane = new JScrollPane(terminalDisplayArea);
-        terminalScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        terminalScrollPane = new JScrollPane(terminalDisplayArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                    } else {
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24) : new Color(245, 247, 250));
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        terminalScrollPane.setOpaque(false);
+        terminalScrollPane.getViewport().setOpaque(false);
+        terminalScrollPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
+                new EmptyBorder(2, 2, 2, 2)
+        ));
         ScrollBarUtils.applyIdeaScrollBar(terminalScrollPane);
         rootPanel.add(terminalScrollPane, BorderLayout.CENTER);
 
@@ -155,7 +180,7 @@ public class SessionReplayDialog extends JDialog {
         controlsRow.add(playPauseBtn);
         controlsRow.add(stopBtn);
         controlsRow.add(new JSeparator(SwingConstants.VERTICAL));
-        controlsRow.add(new JLabel(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_SPEED_LABEL) + ":"));
+        controlsRow.add(new JLabel(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_SPEED_LABEL)));
         controlsRow.add(speedSelectBtn);
 
         bottomPanel.add(controlsRow, BorderLayout.SOUTH);

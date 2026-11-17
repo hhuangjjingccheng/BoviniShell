@@ -121,6 +121,15 @@ public final class DialogWallpaperSupport {
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "FolderTransferDetailDialog", "com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog", "SFTP 文件夹上传/下载子文件传输详情窗口"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "ExceptionDialog", "com.jgl.bovinishell.ui.dialog.ExceptionDialog", "全局异常捕获与堆栈诊断窗口"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "KeyManagerDialog", "com.jgl.bovinishell.ui.dialog.KeyManagerDialog", "独立 SSH 密钥管理对话框（兼容模式）"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "KeyEditDialog", "com.jgl.bovinishell.ui.dialog.KeyEditDialog", "SSH 密钥属性可视化编辑弹窗"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "HostKeyMismatchDialog", "com.jgl.bovinishell.ui.dialog.HostKeyMismatchDialog", "SSH 主机公钥校验冲突与安全修复对话框"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "SessionReplayDialog", "com.jgl.bovinishell.ui.dialog.SessionReplayDialog", "会话全景录像回放播放器对话框"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "AiDiagnosticDialog", "com.jgl.bovinishell.ui.dialog.AiDiagnosticDialog", "终端 AI 智能诊断交互弹窗"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "PortForwardDialog", "com.jgl.bovinishell.ui.dialog.PortForwardDialog", "SSH 端口转发隧道配置与实时管理对话框"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "PlaybookStepEditDialog", "com.jgl.bovinishell.ui.dialog.PlaybookStepEditDialog", "运维自动化脚本编排步骤编辑对话框"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "GitCommitDialog", "com.jgl.bovinishell.ui.dialog.GitCommitDialog", "IDEA 风格云端同步 Git 提交信息编辑对话框"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "GitDiffDialog", "com.jgl.bovinishell.ui.dialog.GitDiffDialog", "双栏代码差异对比与冲突分析窗口"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "CloudSyncConflictDialog", "com.jgl.bovinishell.ui.sync.CloudSyncConflictDialog", "云同步多设备冲突手动解决对话框"),
 
             // 二类：复合悬浮交互卡片 (FLOATING_POPOVER)
             new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "TransferProgressPopup", "com.jgl.bovinishell.ui.transfer.TransferProgressPopup", "底栏右侧上传记录/下载记录实时进度悬浮卡片"),
@@ -128,7 +137,7 @@ public final class DialogWallpaperSupport {
             new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "DropdownSelectPopover", "com.jgl.bovinishell.ui.components.DropdownSelectButton", "通用圆角下拉选择卡片浮窗"),
 
             // 三类：上下文菜单与操作下拉菜单 (CONTEXT_MENU)
-            new DialogCatalogEntry(PopupCategory.CONTEXT_MENU, "TopBarMainMenu", "com.jgl.bovinishell.ui.TopBarPanel", "顶栏右上角三点主菜单（新建本地终端、设置、关于、关闭）"),
+            new DialogCatalogEntry(PopupCategory.CONTEXT_MENU, "TopBarMainMenu", "com.jgl.bovinishell.ui.TopBarPanel", "顶栏右上角三点主菜单（会话录像、设置、关于、关闭）"),
             new DialogCatalogEntry(PopupCategory.CONTEXT_MENU, "ProjectSelectorAndTabMenu", "com.jgl.bovinishell.ui.TopBarPanel", "顶栏项目分类切换菜单与项目标签右键菜单"),
             new DialogCatalogEntry(PopupCategory.CONTEXT_MENU, "SftpUploadActionMenu", "com.jgl.bovinishell.ssh.SftpBrowserWidget", "SFTP 工具栏上传下拉菜单（上传文件、上传文件夹）"),
             new DialogCatalogEntry(PopupCategory.CONTEXT_MENU, "SftpRemoteContextMenu", "com.jgl.bovinishell.ssh.SftpBrowserWidget", "SFTP 远程服务器文件列表右键上下文菜单"),

@@ -3,7 +3,9 @@ package com.jgl.bovinishell.ui.dialog;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.playbook.PlaybookStep;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -199,12 +201,38 @@ public class PlaybookStepEditDialog extends JDialog {
         commandArea.setWrapStyleWord(true);
         commandArea.setTabSize(4);
         commandArea.setText(step.getCommand());
+        commandArea.setOpaque(false);
+        commandArea.setForeground(ThemeUtils.isDark() ? new Color(223, 225, 229) : new Color(30, 30, 30));
+        commandArea.setCaretColor(commandArea.getForeground());
         commandArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
-        JScrollPane cmdScroll = new JScrollPane(commandArea);
+        JScrollPane cmdScroll = new JScrollPane(commandArea) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                    } else {
+                        g2.setColor(ThemeUtils.getInputFieldBackground());
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        cmdScroll.setOpaque(false);
+        cmdScroll.getViewport().setOpaque(false);
         cmdScroll.setPreferredSize(new Dimension(-1, 130));
         cmdScroll.setMinimumSize(new Dimension(-1, 90));
-        cmdScroll.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        cmdScroll.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
+                new EmptyBorder(2, 2, 2, 2)
+        ));
         ScrollBarUtils.applyIdeaScrollBar(cmdScroll);
         panel.add(cmdScroll, BorderLayout.CENTER);
 
@@ -212,11 +240,27 @@ public class PlaybookStepEditDialog extends JDialog {
     }
 
     private JPanel createAdvancedOptionsCard() {
-        JPanel card = new JPanel(new GridBagLayout());
+        JPanel card = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    if (hasWp) {
+                        g2.setColor(ThemeUtils.getGlassCardBackground());
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         card.setOpaque(false);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true),
                 new EmptyBorder(8, 12, 8, 12)
         ));
 
