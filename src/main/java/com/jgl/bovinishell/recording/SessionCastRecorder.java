@@ -47,6 +47,7 @@ public class SessionCastRecorder implements AutoCloseable {
     private final ReentrantLock recorderLock = new ReentrantLock();
     private final AtomicBoolean recording = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicLong recordedEventCount = new java.util.concurrent.atomic.AtomicLong(0);
 
     private long startNanoTime = 0L;
     private BufferedWriter writer;
@@ -132,6 +133,19 @@ public class SessionCastRecorder implements AutoCloseable {
     }
 
     /**
+     * 写入终端当前已有全景画面的初始基准快照（作为 t=0.0 的第一帧）。
+     *
+     * @param snapshotText 终端屏幕已有可见行与历史回滚文本
+     */
+    public void recordSnapshot(String snapshotText) {
+        if (!recording.get() || closed.get() || snapshotText == null || snapshotText.isEmpty()) {
+            return;
+        }
+        eventQueue.offer(new SessionCastEvent(0.0, SessionCastEvent.TYPE_OUTPUT, snapshotText));
+        recordedEventCount.incrementAndGet();
+    }
+
+    /**
      * 记录终端标准输出数据块。
      *
      * @param chars  字符数组
@@ -157,6 +171,42 @@ public class SessionCastRecorder implements AutoCloseable {
         }
         double elapsedSec = getElapsedSeconds();
         eventQueue.offer(new SessionCastEvent(elapsedSec, SessionCastEvent.TYPE_OUTPUT, text));
+        recordedEventCount.incrementAndGet();
+    }
+
+    /**
+     * 记录终端标准输入字符串（Asciinema v2 "i" 输入事件）。
+     *
+     * @param text 输入字符串
+     */
+    public void recordInput(String text) {
+        if (!recording.get() || closed.get() || text == null || text.isEmpty()) {
+            return;
+        }
+        double elapsedSec = getElapsedSeconds();
+        eventQueue.offer(new SessionCastEvent(elapsedSec, SessionCastEvent.TYPE_INPUT, text));
+        recordedEventCount.incrementAndGet();
+    }
+
+    /**
+     * 记录终端标准输入字节数据。
+     *
+     * @param bytes 输入字节数组
+     */
+    public void recordInput(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            return;
+        }
+        recordInput(new String(bytes, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * 获取录制期间已入队的总事件帧数。
+     *
+     * @return 事件帧数量
+     */
+    public long getRecordedEventCount() {
+        return recordedEventCount.get();
     }
 
     /**
@@ -168,7 +218,11 @@ public class SessionCastRecorder implements AutoCloseable {
             if (!recording.compareAndSet(true, false)) {
                 return;
             }
-            log.info("会话全景录像停止，正在落盘残余帧: {}", recordingFile);
+            if (recordedEventCount.get() == 0L) {
+                log.warn("会话全景录像停止，录制期间未捕获到任何事件帧 (0 帧): {}", recordingFile);
+            } else {
+                log.info("会话全景录像停止，正在落盘残余帧 (已捕获 {} 帧): {}", recordedEventCount.get(), recordingFile);
+            }
             flushRemainingEvents();
         } finally {
             recorderLock.unlock();

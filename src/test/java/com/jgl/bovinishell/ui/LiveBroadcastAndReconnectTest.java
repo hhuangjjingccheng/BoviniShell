@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -141,6 +142,43 @@ class LiveBroadcastAndReconnectTest {
             assertFalse(panel.isReconnecting());
             panel.requestInPlaceReconnect();
             assertEquals(2, reconnectCallCount.get(), "重置状态后应允许再次触发重连");
+        } finally {
+            panel.close();
+        }
+    }
+
+    @Test
+    @DisplayName("验证 SwingTerminalPanel 全景录像：启动录制即捕获屏幕快照，输入指令自动记入事件帧")
+    void testTerminalPanelStartRecordingCapturesScreenAndInput() throws Exception {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setName("47.99.33.228");
+        cfg.setHost("47.99.33.228");
+        RecordingTtyConnector conn = new RecordingTtyConnector(true);
+
+        SwingTerminalPanel panel = new SwingTerminalPanel(cfg, null, conn);
+        try {
+            assertFalse(panel.isRecording());
+            java.nio.file.Path recPath = panel.startRecording();
+            assertNotNull(recPath);
+            assertTrue(panel.isRecording());
+
+            // 模拟用户在终端输入命令
+            panel.getTerminalWidget().getTtyConnector().write("whoami\r");
+
+            // 停止录像
+            java.nio.file.Path saved = panel.stopRecording();
+            assertNotNull(saved);
+            assertFalse(panel.isRecording());
+
+            // 验证生成的 .cast 文件
+            assertTrue(java.nio.file.Files.exists(saved));
+            try (com.jgl.bovinishell.recording.SessionCastPlayer player = new com.jgl.bovinishell.recording.SessionCastPlayer(saved)) {
+                // 至少录入 1 帧输入事件
+                assertFalse(player.getEvents().isEmpty(), "录像文件不应为 0 帧");
+                boolean hasInputEvent = player.getEvents().stream()
+                        .anyMatch(e -> com.jgl.bovinishell.recording.SessionCastEvent.TYPE_INPUT.equals(e.type()));
+                assertTrue(hasInputEvent, "应包含用户键盘输入事件帧");
+            }
         } finally {
             panel.close();
         }

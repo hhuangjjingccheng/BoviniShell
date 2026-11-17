@@ -772,6 +772,8 @@ public interface I18nKeys {
     String RECORDING_REPLAY_BTN_PAUSE = "recording.replay.btn.pause";
     String RECORDING_REPLAY_SPEED_LABEL = "recording.replay.speed_label";
     String RECORDING_REPLAY_EMPTY_HINT = "recording.replay.empty_hint";
+    String RECORDING_REPLAY_NO_FRAMES = "recording.replay.no_frames";
+    String RECORDING_REPLAY_COMPRESS_IDLE = "recording.replay.compress_idle";
 
     String AI_DIAG_BANNER_DETECTED = "ai_diag.banner.detected";
     String AI_DIAG_DIALOG_TITLE = "ai_diag.dialog.title";

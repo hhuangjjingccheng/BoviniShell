@@ -18,6 +18,7 @@ import com.jediterm.terminal.model.CharBuffer;
 import com.jediterm.terminal.model.JediTerminal;
 import com.jediterm.terminal.model.StyleState;
 import com.jediterm.terminal.model.SubCharBuffer;
+import com.jediterm.terminal.model.TerminalLine;
 import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.TerminalActionPresentation;
@@ -1427,6 +1428,10 @@ public class SwingTerminalPanel extends JPanel {
         @Override
         public void write(byte[] bytes) throws IOException {
             delegate.write(bytes);
+            SessionCastRecorder rec = castRecorder;
+            if (rec != null && rec.isRecording()) {
+                rec.recordInput(bytes);
+            }
             dispatchBroadcastIfNeeded(bytes);
         }
 
@@ -1434,6 +1439,10 @@ public class SwingTerminalPanel extends JPanel {
         public void write(String string) throws IOException {
             delegate.write(string);
             if (string != null && !string.isEmpty()) {
+                SessionCastRecorder rec = castRecorder;
+                if (rec != null && rec.isRecording()) {
+                    rec.recordInput(string);
+                }
                 dispatchBroadcastIfNeeded(string.getBytes(StandardCharsets.UTF_8));
             }
         }
@@ -1552,6 +1561,46 @@ public class SwingTerminalPanel extends JPanel {
     }
 
     /**
+     * 获取终端当前屏幕的文本全景快照（包含当前可见行与历史回滚行），用于全景录制启动时的初始基准画面
+     *
+     * @return 屏幕文本快照字符串
+     */
+    public String captureTerminalScreenSnapshot() {
+        if (jediTermWidget == null) {
+            return "";
+        }
+        TerminalTextBuffer buffer = jediTermWidget.getTerminalTextBuffer();
+        if (buffer == null) {
+            return "";
+        }
+        List<String> lines = new ArrayList<>();
+        buffer.lock();
+        try {
+            int historyCount = buffer.getHistoryLinesCount();
+            int screenCount = buffer.getScreenLinesCount();
+            for (int r = -historyCount; r < screenCount; r++) {
+                try {
+                    TerminalLine line = buffer.getLine(r);
+                    if (line != null) {
+                        lines.add(line.getText().stripTrailing());
+                    }
+                } catch (Exception e) {
+                    log.debug("读取终端第 {} 行缓冲区异常: {}", r, e.getMessage());
+                }
+            }
+        } finally {
+            buffer.unlock();
+        }
+        while (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) {
+            lines.remove(lines.size() - 1);
+        }
+        if (lines.isEmpty()) {
+            return "";
+        }
+        return String.join("\r\n", lines) + "\r\n";
+    }
+
+    /**
      * 启动当前会话全景录像（Asciinema v2 .cast 格式）
      *
      * @return 录像生成的目标文件路径
@@ -1562,6 +1611,13 @@ public class SwingTerminalPanel extends JPanel {
             if (castRecorder != null && castRecorder.isRecording()) {
                 return castRecorder.getRecordingFile();
             }
+            // 防御性保障：确认当前 jediTermWidget 挂载的 connector 必然为 BroadcastAwareTtyConnector
+            if (jediTermWidget != null) {
+                TtyConnector currentConn = jediTermWidget.getTtyConnector();
+                if (currentConn != null && !(currentConn instanceof BroadcastAwareTtyConnector)) {
+                    jediTermWidget.setTtyConnector(wrapTtyConnector(currentConn));
+                }
+            }
             String tag = (config != null && config.getName() != null && !config.getName().isBlank())
                     ? config.getName()
                     : "local";
@@ -1569,6 +1625,13 @@ public class SwingTerminalPanel extends JPanel {
             int rows = getTerminalRows();
             this.castRecorder = SessionCastRecorder.createDefault(tag, cols, rows);
             this.castRecorder.start();
+
+            // 抓取当前终端屏幕的已有基准全景画面作为初始帧注入，彻底消除录制中途开启时前面输出丢失及 0 帧问题
+            String initialSnapshot = captureTerminalScreenSnapshot();
+            if (!initialSnapshot.isBlank()) {
+                this.castRecorder.recordSnapshot(initialSnapshot);
+            }
+
             if (recordingRepaintTask == null || recordingRepaintTask.isDone()) {
                 recordingRepaintTask = AppExecutors.scheduler().scheduleAtFixedRate(
                         () -> SwingUtilities.invokeLater(this::repaint), 1, 1, TimeUnit.SECONDS);

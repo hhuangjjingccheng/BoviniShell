@@ -27,6 +27,7 @@ import java.beans.Beans;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * 会话全景录像回放播放器对话框 (SessionReplayDialog)。
@@ -49,6 +50,7 @@ public class SessionReplayDialog extends JDialog {
     private JSlider progressSlider;
     private JLabel timeProgressLabel;
     private DropdownSelectButton<String> speedSelectBtn;
+    private JCheckBox compressIdleCheck;
 
     private Path currentCastFile;
     private SessionCastPlayer player;
@@ -182,6 +184,14 @@ public class SessionReplayDialog extends JDialog {
         controlsRow.add(new JSeparator(SwingConstants.VERTICAL));
         controlsRow.add(new JLabel(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_SPEED_LABEL)));
         controlsRow.add(speedSelectBtn);
+        controlsRow.add(new JSeparator(SwingConstants.VERTICAL));
+
+        compressIdleCheck = new JCheckBox(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_COMPRESS_IDLE));
+        compressIdleCheck.setSelected(false);
+        compressIdleCheck.setOpaque(false);
+        compressIdleCheck.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        compressIdleCheck.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        controlsRow.add(compressIdleCheck);
 
         bottomPanel.add(controlsRow, BorderLayout.SOUTH);
         rootPanel.add(bottomPanel, BorderLayout.SOUTH);
@@ -232,6 +242,12 @@ public class SessionReplayDialog extends JDialog {
             }
         });
 
+        compressIdleCheck.addActionListener(e -> {
+            if (player != null) {
+                player.setMaxIdleSeconds(compressIdleCheck.isSelected() ? 2.0 : 0.0);
+            }
+        });
+
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -239,6 +255,9 @@ public class SessionReplayDialog extends JDialog {
             }
         });
     }
+
+    private static final Pattern ANSI_PATTERN = Pattern.compile(
+            "\\u001B(?:\\[[0-?]*[ -/]*[@-~]|\\][^\u0007\\u001B]*(?:\\u0007|\\u001B\\\\)|[PX^_][^\\u001B]*\\u001B\\\\|[@-Z\\\\-_])");
 
     public void loadFile(Path castPath) {
         closePlayerSafely();
@@ -248,15 +267,28 @@ public class SessionReplayDialog extends JDialog {
         }
         try {
             this.player = new SessionCastPlayer(castPath);
+            if (compressIdleCheck != null) {
+                player.setMaxIdleSeconds(compressIdleCheck.isSelected() ? 2.0 : 0.0);
+            }
             titleLabel.setText(castPath.getFileName().toString());
+
+            // 若录像文件为 0 帧空数据，友好提示用户并禁用控制
+            if (player.getEvents().isEmpty()) {
+                terminalDisplayArea.setText(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_NO_FRAMES));
+                timeProgressLabel.setText("00:00 / 00:00");
+                progressSlider.setValue(0);
+                updateControlsState(false);
+                return;
+            }
+
             terminalDisplayArea.setText("");
             updateControlsState(true);
 
             player.addOutputListener(text -> SwingUtilities.invokeLater(() -> {
                 if (text.startsWith("\u001B[2J\u001B[H")) {
-                    terminalDisplayArea.setText(text.substring(7));
+                    terminalDisplayArea.setText(cleanAnsiForDisplay(text.substring(7)));
                 } else {
-                    terminalDisplayArea.append(text);
+                    terminalDisplayArea.append(cleanAnsiForDisplay(text));
                 }
                 terminalDisplayArea.setCaretPosition(terminalDisplayArea.getDocument().getLength());
             }));
@@ -288,6 +320,20 @@ public class SessionReplayDialog extends JDialog {
         }
     }
 
+    /**
+     * 将包含 ANSI 颜色、样式及光标控制序列的终端原始流清洗为 JTextArea 可读文本
+     *
+     * @param raw 原始终端流
+     * @return 纯净文本字符串
+     */
+    static String cleanAnsiForDisplay(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        String cleaned = ANSI_PATTERN.matcher(raw).replaceAll("");
+        return cleaned.replace("\r\n", "\n").replace("\r", "\n");
+    }
+
     private void chooseAndOpenFile() {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_BTN_OPEN));
@@ -315,6 +361,9 @@ public class SessionReplayDialog extends JDialog {
         stopBtn.setEnabled(enabled);
         progressSlider.setEnabled(enabled);
         speedSelectBtn.setEnabled(enabled);
+        if (compressIdleCheck != null) {
+            compressIdleCheck.setEnabled(enabled);
+        }
     }
 
     private static String formatTime(double seconds) {

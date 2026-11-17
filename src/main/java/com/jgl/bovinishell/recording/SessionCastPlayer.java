@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 public class SessionCastPlayer implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(SessionCastPlayer.class);
     private static final Gson GSON = new Gson();
+    private static final int TICK_INTERVAL_MS = 50;
 
     /**
      * 播放器运行态枚举。
@@ -51,6 +52,7 @@ public class SessionCastPlayer implements AutoCloseable {
     private final AtomicReference<PlayerState> state = new AtomicReference<>(PlayerState.IDLE);
     private final AtomicBoolean loopRunning = new AtomicBoolean(false);
     private volatile double playbackSpeed = 1.0;
+    private volatile double maxIdleSeconds = 0.0;
     private volatile int currentEventIndex = 0;
     private volatile double currentPlaySeconds = 0.0;
     private final ReentrantLock playerLock = new ReentrantLock();
@@ -116,11 +118,16 @@ public class SessionCastPlayer implements AutoCloseable {
             if (state.get() == PlayerState.PLAYING) {
                 return;
             }
+            if (events.isEmpty()) {
+                log.info("录像文件包含 0 帧数据，跳过播放: {}", castFile.getFileName());
+                return;
+            }
             if (currentEventIndex >= events.size()) {
                 currentEventIndex = 0;
                 currentPlaySeconds = 0.0;
             }
             transitionTo(PlayerState.PLAYING);
+            notifyProgress(currentPlaySeconds, totalDurationSeconds);
             loopRunning.set(true);
             playbackThread = Thread.ofVirtual()
                     .name("bovini-cast-player-" + castFile.getFileName())
@@ -168,13 +175,16 @@ public class SessionCastPlayer implements AutoCloseable {
             if (wasPlaying) {
                 pause();
             }
+            if (events.isEmpty()) {
+                return;
+            }
             double target = Math.clamp(targetSeconds, 0.0, totalDurationSeconds);
             // 二分/线性定位距离目标时间最近的帧索引
             int idx = 0;
             StringBuilder replayedText = new StringBuilder();
             while (idx < events.size() && events.get(idx).time() <= target) {
                 SessionCastEvent ev = events.get(idx);
-                if (SessionCastEvent.TYPE_OUTPUT.equals(ev.type())) {
+                if (SessionCastEvent.TYPE_OUTPUT.equals(ev.type()) || SessionCastEvent.TYPE_INPUT.equals(ev.type())) {
                     replayedText.append(ev.data());
                 }
                 idx++;
@@ -198,6 +208,14 @@ public class SessionCastPlayer implements AutoCloseable {
 
     public double getPlaybackSpeed() {
         return playbackSpeed;
+    }
+
+    public void setMaxIdleSeconds(double seconds) {
+        this.maxIdleSeconds = Math.max(0.0, seconds);
+    }
+
+    public double getMaxIdleSeconds() {
+        return maxIdleSeconds;
     }
 
     public double getTotalDurationSeconds() {
@@ -236,20 +254,46 @@ public class SessionCastPlayer implements AutoCloseable {
         while (loopRunning.get() && currentEventIndex < events.size()) {
             SessionCastEvent currentEvent = events.get(currentEventIndex);
             double nextTime = currentEvent.time();
-            double delta = nextTime - currentPlaySeconds;
-            if (delta > 0) {
-                long sleepMillis = (long) ((delta / playbackSpeed) * 1000.0);
-                if (sleepMillis > 0) {
-                    try {
-                        Thread.sleep(sleepMillis);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
+            double fromTime = currentPlaySeconds;
+            double rawDelta = nextTime - fromTime;
+
+            if (rawDelta > 0.0) {
+                // 仅当用户显式指定了 maxIdleSeconds > 0 且间隔大于该值时，才进行压缩；默认 0.0 保持 1:1 绝对物理匀速回放
+                double effectiveDelta = (maxIdleSeconds > 0.0 && rawDelta > maxIdleSeconds)
+                        ? maxIdleSeconds
+                        : rawDelta;
+                long totalWaitNanos = (long) ((effectiveDelta / playbackSpeed) * 1_000_000_000.0);
+
+                if (totalWaitNanos > 0L) {
+                    long startNano = System.nanoTime();
+                    while (loopRunning.get()) {
+                        long elapsedNanos = System.nanoTime() - startNano;
+                        if (elapsedNanos >= totalWaitNanos) {
+                            break;
+                        }
+                        long remainingMillis = (totalWaitNanos - elapsedNanos) / 1_000_000L;
+                        long sleepChunk = Math.min(TICK_INTERVAL_MS, Math.max(1L, remainingMillis));
+                        try {
+                            Thread.sleep(sleepChunk);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                        long actualElapsedNanos = System.nanoTime() - startNano;
+                        double ratio = Math.clamp((double) actualElapsedNanos / totalWaitNanos, 0.0, 1.0);
+                        currentPlaySeconds = fromTime + (rawDelta * ratio);
+                        notifyProgress(currentPlaySeconds, totalDurationSeconds);
                     }
                 }
             }
+
+            if (!loopRunning.get()) {
+                break;
+            }
+
             currentPlaySeconds = nextTime;
-            if (SessionCastEvent.TYPE_OUTPUT.equals(currentEvent.type())) {
+            if (SessionCastEvent.TYPE_OUTPUT.equals(currentEvent.type())
+                    || SessionCastEvent.TYPE_INPUT.equals(currentEvent.type())) {
                 notifyOutput(currentEvent.data());
             }
             notifyProgress(currentPlaySeconds, totalDurationSeconds);
