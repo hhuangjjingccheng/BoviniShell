@@ -446,10 +446,10 @@ public class SettingsDialog extends JDialog {
         Icon origCollapsed = UIManager.getIcon("Tree.collapsedIcon");
         Icon origExpanded = UIManager.getIcon("Tree.expandedIcon");
         if (origCollapsed != null && !(origCollapsed instanceof OffsetTreeIcon)) {
-            UIManager.put("Tree.collapsedIcon", new OffsetTreeIcon(origCollapsed, -1));
+            UIManager.put("Tree.collapsedIcon", new OffsetTreeIcon(origCollapsed, 0));
         }
         if (origExpanded != null && !(origExpanded instanceof OffsetTreeIcon)) {
-            UIManager.put("Tree.expandedIcon", new OffsetTreeIcon(origExpanded, -1));
+            UIManager.put("Tree.expandedIcon", new OffsetTreeIcon(origExpanded, 0));
         }
 
         // 导航树
@@ -465,8 +465,9 @@ public class SettingsDialog extends JDialog {
         navTree.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         navTree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         navTree.putClientProperty(FlatClientProperties.STYLE, "selectionArc: 6;");
+        navTree.setToggleClickCount(1);
 
-        // 定制树形节点渲染器（向上补偿基线偏差，实现像素级垂直绝对居中）
+        // 定制树形节点渲染器（优化文字垂直对齐，去除底部多余边距垫高，实现像素级绝对居中）
         DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
         renderer.setLeafIcon(null);
         renderer.setClosedIcon(null);
@@ -475,7 +476,7 @@ public class SettingsDialog extends JDialog {
         renderer.setTextNonSelectionColor(UIManager.getColor("Label.foreground"));
         renderer.setTextSelectionColor(Color.WHITE);
         renderer.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        renderer.setBorder(BorderFactory.createEmptyBorder(0, 0, 3, 0));
+        renderer.setBorder(BorderFactory.createEmptyBorder(1, 0, 0, 0));
         navTree.setCellRenderer(renderer);
 
         // 展开全部节点
@@ -1154,9 +1155,9 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 1;
         JPanel rgbRow = new JPanel(new BorderLayout(8, 0));
         rgbRow.setOpaque(false);
-        rgbRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        rgbRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        rgbRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        rgbRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 26));
+        rgbRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 26));
+        rgbRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 26));
 
         Color initColor = resolveCurrentFrameColor();
         JButton colorBtn = new JButton() {
@@ -1351,6 +1352,10 @@ public class SettingsDialog extends JDialog {
             tf.setHorizontalAlignment(JTextField.CENTER);
             tf.setMargin(new Insets(0, 1, 0, 1));
         }
+        Dimension spinnerSize = new Dimension(spinner.getPreferredSize().width, 26);
+        spinner.setPreferredSize(spinnerSize);
+        spinner.setMinimumSize(new Dimension(36, 26));
+        spinner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         return spinner;
     }
 
@@ -2727,11 +2732,15 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 0;
         gbc.gridy = 12;
         gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
         gbc.insets = new Insets(2, 0, 8, 12);
         form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_WALLPAPER_HINT)), gbc);
 
-        // 3.5 预览卡片
+        // 3.5 预览卡片 (右边缘与上方控件 698px 基准线严格右对齐)
         gbc.gridy = 13;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
         gbc.insets = new Insets(4, 0, 10, 12);
         wallpaperPreviewCard = createWallpaperPreviewCard();
         form.add(wallpaperPreviewCard, gbc);
@@ -2872,11 +2881,15 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 0;
         gbc.gridy = 18;
         gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
         gbc.insets = new Insets(2, 0, 8, 12);
         form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_SELECTION_HINT)), gbc);
 
-        // 4.5 预览卡片
+        // 4.5 预览卡片 (右边缘与上方控件 698px 基准线严格右对齐)
         gbc.gridy = 19;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
         gbc.insets = new Insets(4, 0, 10, 12);
         selectionPreviewCard = createSelectionPreviewCard();
         form.add(selectionPreviewCard, gbc);
@@ -3016,8 +3029,33 @@ public class SettingsDialog extends JDialog {
         };
     }
 
+    private int computeStandardPreviewCardWidth(Component card, Component targetControl) {
+        int fallback = STANDARD_LABEL_WIDTH + 12 + STANDARD_FIELD_WIDTH; // 130 + 12 + 320 = 462
+        if (targetControl == null || card == null || targetControl.getParent() == null) {
+            return fallback;
+        }
+        int targetX = targetControl.getX();
+        int targetW = targetControl.getWidth();
+        int cardX = card.getX();
+        if (targetX > 0 && targetW > 0) {
+            return (targetX + targetW) - cardX;
+        }
+        return fallback;
+    }
+
     private JPanel createSelectionPreviewCard() {
         JPanel card = new JPanel() {
+            @Override
+            public Dimension getPreferredSize() {
+                int w = computeStandardPreviewCardWidth(this, selectionOpacitySlider);
+                return new Dimension(w, 78);
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return getPreferredSize();
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -3125,12 +3163,23 @@ public class SettingsDialog extends JDialog {
                 }
             }
         };
-        card.setPreferredSize(new Dimension(380, 78));
+        card.setOpaque(false);
         return card;
     }
 
     private JPanel createWallpaperPreviewCard() {
         JPanel card = new JPanel() {
+            @Override
+            public Dimension getPreferredSize() {
+                int w = computeStandardPreviewCardWidth(this, wallpaperOpacitySlider);
+                return new Dimension(w, 75);
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return getPreferredSize();
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -3190,7 +3239,6 @@ public class SettingsDialog extends JDialog {
                 }
             }
         };
-        card.setPreferredSize(new Dimension(240, 75));
         card.setOpaque(false);
         return card;
     }
@@ -3649,18 +3697,6 @@ public class SettingsDialog extends JDialog {
             if (path == null) return;
             DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
             if (node == null || !(node.getUserObject() instanceof NavNodeUserObject userObj)) return;
-
-            // 若选中的节点存在子节点（如顶级分类「终端设置」「外观与行为」「运行环境」「编辑器与脚本」等），
-            // 遵循 IntelliJ IDEA New UI 交互规范：自动级联选中并展开其第一个有效子配置页面，避免展示空白父级或空落差
-            if (!node.isLeaf() && node.getChildCount() > 0) {
-                DefaultMutableTreeNode firstChild = (DefaultMutableTreeNode) node.getFirstChild();
-                TreePath childPath = new TreePath(firstChild.getPath());
-                SwingUtilities.invokeLater(() -> {
-                    navTree.setSelectionPath(childPath);
-                    navTree.scrollPathToVisible(childPath);
-                });
-                return;
-            }
 
             // 更新顶部面包屑
             if (userObj.getParentCategory() != null) {

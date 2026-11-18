@@ -97,6 +97,97 @@ public class SettingsDialogTest {
     }
 
     @Test
+    @DisplayName("验证导航树节点文字垂直绝对居中，无偏上问题")
+    void testNavTreeRowVerticalCentering() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) return;
+        SettingsDialog dialog = new SettingsDialog(null);
+        dialog.setSize(900, 600);
+        JTree navTree = dialog.getNavTree();
+
+        // 验证 CellRenderer 的 Border 配置：不得包含任何导致文字被向上顶起的 bottom 内边距
+        assertTrue(navTree.getCellRenderer() instanceof javax.swing.tree.DefaultTreeCellRenderer, "渲染器应为 DefaultTreeCellRenderer");
+        javax.swing.tree.DefaultTreeCellRenderer renderer = (javax.swing.tree.DefaultTreeCellRenderer) navTree.getCellRenderer();
+        if (renderer.getBorder() != null) {
+            Insets insets = renderer.getBorder().getBorderInsets(renderer);
+            assertEquals(0, insets.bottom, "渲染器底部边距必须为 0，杜绝将文字向上挤压的问题");
+            assertTrue(insets.top <= 1, "渲染器顶部边距应小于等于 1 以保证完美居中");
+        }
+
+        // 选中第 0 行（外观与行为）
+        navTree.setSelectionRow(0);
+
+        // 渲染 JTree 到 BufferedImage
+        BufferedImage img = new BufferedImage(300, 200, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        navTree.paint(g2);
+        g2.dispose();
+
+        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/18b7f468-fe8c-4970-ac74-e111d297128c/navtree_render.png");
+        ImageIO.write(img, "png", out);
+        dialog.dispose();
+    }
+
+    @Test
+    @DisplayName("复现并验证终端设置折叠与点击收起行为")
+    void testTerminalCollapseBug() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) return;
+        SettingsDialog dialog = new SettingsDialog(null);
+        dialog.setSize(900, 600);
+        JTree navTree = dialog.getNavTree();
+
+        // 找到终端设置节点
+        DefaultMutableTreeNode root = (DefaultMutableTreeNode) navTree.getModel().getRoot();
+        DefaultMutableTreeNode terminalNode = null;
+        for (int i = 0; i < root.getChildCount(); i++) {
+            DefaultMutableTreeNode child = (DefaultMutableTreeNode) root.getChildAt(i);
+            if (child.getUserObject() instanceof SettingsDialog.NavNodeUserObject uo) {
+                if (uo.getTitle().contains("终端") || "card_terminal_display".equals(uo.getCardKey())) {
+                    terminalNode = child;
+                    break;
+                }
+            }
+        }
+        assertNotNull(terminalNode);
+
+        // 选中第一个子节点（显示与字体）
+        DefaultMutableTreeNode firstChild = (DefaultMutableTreeNode) terminalNode.getFirstChild();
+        navTree.setSelectionPath(new TreePath(firstChild.getPath()));
+
+        // 折叠终端设置父节点
+        TreePath parentPath = new TreePath(terminalNode.getPath());
+        navTree.collapsePath(parentPath);
+
+        // 等待 invokeLater 执行
+        SwingUtilities.invokeAndWait(() -> {});
+        SwingUtilities.invokeAndWait(() -> {});
+
+        // 验证收起后保持收起状态
+        assertFalse(navTree.isExpanded(parentPath), "终端设置父节点折叠后必须保持折叠，不得被强制重新展开");
+
+        // 模拟鼠标点击终端设置节点行（由于设置了 setToggleClickCount(1)，单击行即可切换展开/折叠）
+        int row = navTree.getRowForPath(parentPath);
+        assertTrue(row >= 0);
+        Rectangle bounds = navTree.getRowBounds(row);
+        java.awt.event.MouseEvent clickEvent = new java.awt.event.MouseEvent(
+                navTree, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0,
+                bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, 1, false, java.awt.event.MouseEvent.BUTTON1);
+        for (java.awt.event.MouseListener ml : navTree.getMouseListeners()) {
+            ml.mousePressed(clickEvent);
+        }
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(navTree.isExpanded(parentPath), "单击已收起的终端设置行，应自动展开子菜单");
+
+        // 再次单击已展开的终端设置行，应自动收起子菜单
+        for (java.awt.event.MouseListener ml : navTree.getMouseListeners()) {
+            ml.mousePressed(clickEvent);
+        }
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(navTree.isExpanded(parentPath), "再次单击已展开的终端设置行，应自动收起子菜单");
+
+        dialog.dispose();
+    }
+
+    @Test
     @DisplayName("验证快捷键与导入导出树节点、卡片切换及组件排版")
     void testKeymapAndImportExportIntegration() throws Exception {
         if (GraphicsEnvironment.isHeadless()) {

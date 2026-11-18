@@ -51,6 +51,7 @@ public class SessionReplayDialog extends JDialog {
     private JLabel timeProgressLabel;
     private DropdownSelectButton<String> speedSelectBtn;
     private JCheckBox compressIdleCheck;
+    private JPanel bottomPanel;
 
     private Path currentCastFile;
     private SessionCastPlayer player;
@@ -141,11 +142,7 @@ public class SessionReplayDialog extends JDialog {
         ScrollBarUtils.applyIdeaScrollBar(terminalScrollPane);
         rootPanel.add(terminalScrollPane, BorderLayout.CENTER);
 
-        // 3. 底部播放控制面板
-        JPanel bottomPanel = new JPanel(new BorderLayout(0, 6));
-        bottomPanel.setOpaque(false);
-
-        // 进度滑动条
+        // 3. 进度滑动条面板（放置在分割线上方，作为回放监视区的底部时间轴）
         JPanel sliderPanel = new JPanel(new BorderLayout(8, 0));
         sliderPanel.setOpaque(false);
         progressSlider = new JSlider(0, 1000, 0);
@@ -159,7 +156,16 @@ public class SessionReplayDialog extends JDialog {
 
         sliderPanel.add(progressSlider, BorderLayout.CENTER);
         sliderPanel.add(timeProgressLabel, BorderLayout.EAST);
-        bottomPanel.add(sliderPanel, BorderLayout.NORTH);
+        rootPanel.add(sliderPanel, BorderLayout.SOUTH);
+
+        // 4. 底部播放控制面板（参考 Settings 对话框底栏规范，添加全宽水平顶部分割线，高度与设置底栏保持一致 50px）
+        bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(10, 16, 10, 16)
+        ));
+        bottomPanel.setPreferredSize(new Dimension(0, 50));
 
         // 播放控制按钮行
         JPanel controlsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -193,10 +199,10 @@ public class SessionReplayDialog extends JDialog {
         compressIdleCheck.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         controlsRow.add(compressIdleCheck);
 
-        bottomPanel.add(controlsRow, BorderLayout.SOUTH);
-        rootPanel.add(bottomPanel, BorderLayout.SOUTH);
+        bottomPanel.add(controlsRow, BorderLayout.WEST);
 
         getContentPane().add(rootPanel, BorderLayout.CENTER);
+        getContentPane().add(bottomPanel, BorderLayout.SOUTH);
         DialogWallpaperSupport.install(this);
     }
 
@@ -382,6 +388,10 @@ public class SessionReplayDialog extends JDialog {
             }
             player = null;
         }
+    }
+
+    public JPanel getBottomPanel() {
+        return bottomPanel;
     }
 
     @Override

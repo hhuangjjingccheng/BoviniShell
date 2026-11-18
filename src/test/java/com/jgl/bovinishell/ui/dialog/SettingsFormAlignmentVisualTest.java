@@ -134,6 +134,10 @@ public class SettingsFormAlignmentVisualTest {
 
         int expectedRight = ptArea.x + areaSel.getWidth();
 
+        Component areaCard = getField(dialog, "areaWpPreviewCard");
+        Point ptAreaCard = SwingUtilities.convertPoint(areaCard, 0, 0, dialog);
+        System.out.println("areaWpPreviewCard: (" + ptAreaCard.x + ", " + ptAreaCard.y + ") size: " + areaCard.getSize() + " Right: " + (ptAreaCard.x + areaCard.getWidth()));
+
         assertEquals(ptArea.x, ptStyle.x, "areaSelectorBtn 与 areaWpStyleSelectBtn 的左边缘必须完全对齐");
         assertEquals(ptArea.x, ptField.x, "areaWpPathField 的左边缘必须与下拉框完全对齐");
         assertEquals(areaSel.getWidth(), styleSel.getWidth(), "areaSelectorBtn 与 areaWpStyleSelectBtn 的宽度必须完全一致 (320px)");
@@ -145,6 +149,12 @@ public class SettingsFormAlignmentVisualTest {
         assertEquals(expectedRight, ptOpacity.x + opacitySlider.getWidth(), "areaWpOpacitySlider 必须右对齐 (698px)");
         assertEquals(expectedRight, ptFrameSlider.x + frameSlider.getWidth(), "frameTransparencySlider 必须右对齐 (698px)");
         assertEquals(expectedRight, ptBlue.x + blueSpinner.getWidth(), "frameBlueSpinner 必须右对齐 (698px)");
+
+        Component redSpinner = getField(dialog, "frameRedSpinner");
+        Component greenSpinner = getField(dialog, "frameGreenSpinner");
+        assertEquals(frameColor.getHeight(), redSpinner.getHeight(), "R Spinner 高度必须与左侧正方形一致 (26px)");
+        assertEquals(frameColor.getHeight(), greenSpinner.getHeight(), "G Spinner 高度必须与左侧正方形一致 (26px)");
+        assertEquals(frameColor.getHeight(), blueSpinner.getHeight(), "B Spinner 高度必须与左侧正方形一致 (26px)");
     }
 
     private void verifyMcpServerAlignment(SettingsDialog dialog) throws Exception {
@@ -183,12 +193,16 @@ public class SettingsFormAlignmentVisualTest {
         Component selMode = getField(dialog, "selectionModeSelectBtn");
         Component selColor = getField(dialog, "selectionColorBtn");
         Component selOpacity = getField(dialog, "selectionOpacitySlider");
+        Component selCard = getField(dialog, "selectionPreviewCard");
+        Component wpCard = getField(dialog, "wallpaperPreviewCard");
 
         Point ptTermFont = SwingUtilities.convertPoint(termFont, 0, 0, dialog);
         Point ptTermFontSize = SwingUtilities.convertPoint(termFontSize, 0, 0, dialog);
         Point ptSelMode = SwingUtilities.convertPoint(selMode, 0, 0, dialog);
         Point ptSelColor = SwingUtilities.convertPoint(selColor, 0, 0, dialog);
         Point ptSelOpacity = SwingUtilities.convertPoint(selOpacity, 0, 0, dialog);
+        Point ptSelCard = SwingUtilities.convertPoint(selCard, 0, 0, dialog);
+        Point ptWpCard = SwingUtilities.convertPoint(wpCard, 0, 0, dialog);
 
         System.out.println("=== TerminalDisplayPanel Alignment ===");
         System.out.println("termFontSelectBtn X: " + ptTermFont.x);
@@ -196,11 +210,22 @@ public class SettingsFormAlignmentVisualTest {
         System.out.println("selectionModeSelectBtn X: " + ptSelMode.x);
         System.out.println("selectionColorBtn: (" + ptSelColor.x + ", " + ptSelColor.y + ") size: " + selColor.getSize());
         System.out.println("selectionOpacitySlider: (" + ptSelOpacity.x + ", " + ptSelOpacity.y + ") size: " + selOpacity.getSize());
+        System.out.println("selectionPreviewCard: (" + ptSelCard.x + ", " + ptSelCard.y + ") size: " + selCard.getSize());
+        System.out.println("wallpaperPreviewCard: (" + ptWpCard.x + ", " + ptWpCard.y + ") size: " + wpCard.getSize());
 
         assertEquals(ptTermFont.x, ptTermFontSize.x, "termFont 与 termFontSize 必须左对齐");
         assertEquals(ptTermFont.x, ptSelMode.x, "termFont 与 selectionMode 必须左对齐");
         assertEquals(ptTermFont.x, ptSelColor.x, "termFont 与 selectionColorBtn 必须左对齐");
         assertEquals(ptTermFont.x, ptSelOpacity.x, "termFont 与 selectionOpacitySlider 必须左对齐");
+
+        int expectedTerminalRight = ptSelOpacity.x + selOpacity.getWidth();
+        int actualSelCardRight = ptSelCard.x + selCard.getWidth();
+        int actualWpCardRight = ptWpCard.x + wpCard.getWidth();
+        System.out.println("selectionPreviewCard Right: " + actualSelCardRight + " (expected: " + expectedTerminalRight + ")");
+        System.out.println("wallpaperPreviewCard Right: " + actualWpCardRight + " (expected: " + expectedTerminalRight + ")");
+
+        assertEquals(expectedTerminalRight, actualSelCardRight, "selectionPreviewCard 右边缘必须与上方控件完全右对齐");
+        assertEquals(expectedTerminalRight, actualWpCardRight, "wallpaperPreviewCard 右边缘必须与上方控件完全右对齐");
     }
 
     private void verifyCloudSyncAlignment(SettingsDialog dialog) throws Exception {
