@@ -35,6 +35,7 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
     public static final String CARD_KEY = "card_terminal_conn";
 
     private static final float LABEL_FONT_SIZE = 12.5f;
+    private static final int STANDARD_FIELD_WIDTH = 320;
     private static final int COMPACT_FIELD_WIDTH = 120;
     private static final int MEDIUM_FIELD_WIDTH = 180;
 
@@ -91,7 +92,8 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         gbc.gridx = 1;
         timeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60});
-        timeoutSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        timeoutSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        timeoutSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         timeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(timeoutSelectBtn, gbc);
 
@@ -101,7 +103,8 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         gbc.gridx = 1;
         keepAliveSelectBtn = new DropdownSelectButton<>(new Integer[]{15, 30, 60, 120});
-        keepAliveSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        keepAliveSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        keepAliveSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         keepAliveSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(keepAliveSelectBtn, gbc);
 
@@ -130,7 +133,8 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         hostKeyPolicySelectBtn.addItem(BoviniServerKeyVerifier.POLICY_AUTO_ACCEPT);
         hostKeyPolicySelectBtn.addItem(BoviniServerKeyVerifier.POLICY_STRICT);
         hostKeyPolicySelectBtn.addItem(BoviniServerKeyVerifier.POLICY_OFF);
-        hostKeyPolicySelectBtn.setPreferredSize(new Dimension(280, 30));
+        hostKeyPolicySelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        hostKeyPolicySelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         hostKeyPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(hostKeyPolicySelectBtn, gbc);
 

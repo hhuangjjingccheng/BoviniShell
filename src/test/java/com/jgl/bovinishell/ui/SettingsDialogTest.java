@@ -224,10 +224,10 @@ public class SettingsDialogTest {
         assertNotNull(dialog.getSelectionOpacitySlider(), "选区透明度滑块应存在");
         assertNotNull(dialog.getSelectionPreviewCard(), "选区实时预览卡片应存在");
 
-        // 1. 默认应为 AUTO 自适应模式
+        // 1. 默认应为 AUTO 自适应模式，且滑块与颜色按钮保持始终可用（可随时点击交互，不再死锁灰显）
         assertEquals(0, dialog.getSelectionModeSelectBtn().getSelectedIndex());
-        assertFalse(dialog.getSelectionColorBtn().isEnabled(), "非自定义模式下选区颜色按钮应禁用");
-        assertFalse(dialog.getSelectionOpacitySlider().isEnabled(), "非自定义模式下选区透明度滑块应禁用");
+        assertTrue(dialog.getSelectionColorBtn().isEnabled(), "选区颜色按钮应保持启用以响应点击");
+        assertTrue(dialog.getSelectionOpacitySlider().isEnabled(), "选区透明度滑块应始终保持启用以响应点击与拖动");
 
         // 2. 切换到自定义模式 (index 4)
         dialog.getSelectionModeSelectBtn().setSelectedIndex(4);
@@ -245,6 +245,11 @@ public class SettingsDialogTest {
         // 5. 切换到冰霜灰白微光 (index 3)
         dialog.getSelectionModeSelectBtn().setSelectedIndex(3);
         assertEquals(22, dialog.getSelectionOpacitySlider().getValue(), "冰霜微光默认透明度应为 22%");
+
+        // 5.1 验证在预设模式下用户主动拖拽滑块，自动平滑升级为自定义模式 (index 4)
+        dialog.getSelectionOpacitySlider().setValue(80);
+        assertEquals(4, dialog.getSelectionModeSelectBtn().getSelectedIndex(), "用户主动调节透明度应自动升级为自定义模式");
+        assertEquals(80, dialog.getSelectionOpacitySlider().getValue());
 
         // 6. 验证预览卡片离屏绘制正常无异常
         JPanel previewCard = dialog.getSelectionPreviewCard();

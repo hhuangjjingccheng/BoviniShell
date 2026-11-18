@@ -47,6 +47,7 @@ import com.jgl.bovinishell.updater.AutoUpdateService;
 import com.jgl.bovinishell.updater.ReleaseInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import javax.swing.SwingConstants;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -239,6 +240,7 @@ public class SettingsDialog extends JDialog {
     private JLabel selectionOpacityValLabel;
     private JPanel selectionPreviewCard;
     private String currentCustomColorHex = "#2555A0";
+    private boolean isUpdatingSelectionPreset = false;
 
     // 4. 终端连接组件
     private TerminalConnectionSettingsPanel terminalConnectionSettingsPanel;
@@ -792,6 +794,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 1;
         themeSelectBtn = new DropdownSelectButton<>(new String[]{"Dark", "Light"});
         themeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        themeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         themeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         themeSelectBtn.addSelectionListener(item -> {
             if (selectionPreviewCard != null) {
@@ -807,6 +810,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 1;
         langSelectBtn = new DropdownSelectButton<>(new String[]{"简体中文", "English"});
         langSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        langSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(langSelectBtn, gbc);
 
@@ -835,6 +839,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridx = 1;
         uiFontSelectBtn = new DropdownSelectButton<>();
         uiFontSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        uiFontSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         uiFontSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(uiFontSelectBtn, gbc);
 
@@ -844,7 +849,8 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         uiFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{11, 12, 13, 14, 15, 16, 18});
-        uiFontSizeSelectBtn.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
+        uiFontSizeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        uiFontSizeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         uiFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(uiFontSizeSelectBtn, gbc);
 
@@ -1000,9 +1006,11 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        JPanel wpBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel wpBtns = new JPanel();
+        wpBtns.setLayout(new BoxLayout(wpBtns, BoxLayout.X_AXIS));
         wpBtns.setOpaque(false);
         wpBtns.add(areaWpBrowseBtn);
+        wpBtns.add(Box.createHorizontalStrut(6));
         wpBtns.add(areaWpClearBtn);
 
         wpRow.add(areaWpPathField, BorderLayout.CENTER);
@@ -1034,26 +1042,22 @@ public class SettingsDialog extends JDialog {
         });
         form.add(areaWpStyleSelectBtn, gbc);
 
-        // 6. 壁纸不透明度 (滑块 + 实时数字)
+        // 6. 壁纸不透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
         gbc.gridy = 6;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel opacityRow = new JPanel(new BorderLayout(8, 0));
-        opacityRow.setOpaque(false);
-        opacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         areaWpOpacitySlider = new JSlider(5, 95, 25);
-        areaWpOpacitySlider.setUI(new AlignedSliderUI());
+        areaWpOpacitySlider.setUI(new AlignedSliderUI(true));
         areaWpOpacitySlider.setOpaque(false);
+        areaWpOpacitySlider.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        areaWpOpacitySlider.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        areaWpOpacitySlider.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         areaWpOpacityValLabel = new JLabel("25%");
-        areaWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        areaWpOpacityValLabel.setPreferredSize(new Dimension(45, 30));
-        areaWpOpacityValLabel.setMinimumSize(new Dimension(45, 30));
         areaWpOpacitySlider.addChangeListener(e -> {
             areaWpOpacityValLabel.setText(areaWpOpacitySlider.getValue() + "%");
+            areaWpOpacitySlider.repaint();
             AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
             state.opacity = areaWpOpacitySlider.getValue();
             if (currentSelectedArea == AreaType.TERMINAL && wallpaperOpacitySlider != null) {
@@ -1061,9 +1065,7 @@ public class SettingsDialog extends JDialog {
             }
             if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
         });
-        opacityRow.add(areaWpOpacitySlider, BorderLayout.CENTER);
-        opacityRow.add(areaWpOpacityValLabel, BorderLayout.EAST);
-        form.add(opacityRow, gbc);
+        form.add(areaWpOpacitySlider, gbc);
 
         // 7. 四边半透明与 RGB 颜色（与「外观」面板双向实时联动）
         appendFrameTranslucencySection(form, 7);
@@ -1114,7 +1116,7 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(12, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FRAME_TRANSLUCENCY)), gbc);
 
-        // 1. 四边半透明度滑块 (0% ~ 100%) + 恢复默认毛玻璃按钮
+        // 1. 四边半透明度滑块 (0% ~ 100%) (居中百分比，满宽 320px 右对齐，移除恢复默认毛玻璃按钮)
         gbc.gridy = startRow + 1;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
@@ -1123,32 +1125,18 @@ public class SettingsDialog extends JDialog {
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FRAME_TRANSPARENCY)), gbc);
 
         gbc.gridx = 1;
-        JPanel transRow = new JPanel(new BorderLayout(8, 0));
-        transRow.setOpaque(false);
-        transRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        transRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        transRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-
         JSlider slider = new JSlider(0, 100, currentFrameTransparency);
-        slider.setUI(new AlignedSliderUI());
+        slider.setUI(new AlignedSliderUI(true));
         slider.setOpaque(false);
+        slider.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        slider.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        slider.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         JLabel valLabel = new JLabel(currentFrameTransparency + "%");
-        valLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        valLabel.setPreferredSize(new Dimension(45, 30));
-
-        JButton resetBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_FRAME_COLOR_RESET));
-        resetBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        resetBtn.setFocusable(false);
-        resetBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        resetBtn.addActionListener(e -> {
-            currentFrameColorHex = "";
-            currentFrameTransparency = 100;
-            syncFrameTranslucencyControls();
-        });
 
         slider.addChangeListener(e -> {
             valLabel.setText(slider.getValue() + "%");
+            slider.repaint();
             if (suppressFrameTranslucencySync) {
                 return;
             }
@@ -1156,26 +1144,19 @@ public class SettingsDialog extends JDialog {
             syncFrameTranslucencyControls();
         });
 
-        JPanel transEast = new JPanel();
-        transEast.setLayout(new BoxLayout(transEast, BoxLayout.X_AXIS));
-        transEast.setOpaque(false);
-        transEast.add(valLabel);
-        transEast.add(Box.createHorizontalStrut(6));
-        transEast.add(resetBtn);
+        form.add(slider, gbc);
 
-        transRow.add(slider, BorderLayout.CENTER);
-        transRow.add(transEast, BorderLayout.EAST);
-        form.add(transRow, gbc);
-
-        // 2. 四边 RGB 颜色调节 (拾色器按钮 + Hex 预览 + R / G / B 三个 0~255 数值调节器)
+        // 2. 四边 RGB 颜色调节 (拾色器按钮 + Hex 预览 + R / G / B 三个 0~255 数值调节器，右对齐优化)
         gbc.gridx = 0;
         gbc.gridy = startRow + 2;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FRAME_COLOR)), gbc);
 
         gbc.gridx = 1;
-        JPanel rgbRow = new JPanel();
-        rgbRow.setLayout(new BoxLayout(rgbRow, BoxLayout.X_AXIS));
+        JPanel rgbRow = new JPanel(new BorderLayout(8, 0));
         rgbRow.setOpaque(false);
+        rgbRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        rgbRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        rgbRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         Color initColor = resolveCurrentFrameColor();
         JButton colorBtn = new JButton() {
@@ -1219,18 +1200,19 @@ public class SettingsDialog extends JDialog {
 
         JLabel hexLabel = new JLabel(String.format("#%02X%02X%02X", initColor.getRed(), initColor.getGreen(), initColor.getBlue()));
         hexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        hexLabel.setHorizontalAlignment(SwingConstants.CENTER);
         hexLabel.setPreferredSize(new Dimension(64, 26));
 
-        JSpinner rSpinner = new JSpinner(new SpinnerNumberModel(initColor.getRed(), 0, 255, 1));
-        JSpinner gSpinner = new JSpinner(new SpinnerNumberModel(initColor.getGreen(), 0, 255, 1));
-        JSpinner bSpinner = new JSpinner(new SpinnerNumberModel(initColor.getBlue(), 0, 255, 1));
-        Dimension spinnerDim = new Dimension(58, 26);
-        rSpinner.setPreferredSize(spinnerDim);
-        gSpinner.setPreferredSize(spinnerDim);
-        bSpinner.setPreferredSize(spinnerDim);
-        rSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        gSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        bSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        JPanel leftBox = new JPanel();
+        leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
+        leftBox.setOpaque(false);
+        leftBox.add(colorBtn);
+        leftBox.add(Box.createHorizontalStrut(6));
+        leftBox.add(hexLabel);
+
+        JSpinner rSpinner = createRgbSpinner(initColor.getRed());
+        JSpinner gSpinner = createRgbSpinner(initColor.getGreen());
+        JSpinner bSpinner = createRgbSpinner(initColor.getBlue());
 
         colorBtn.addActionListener(e -> {
             Color initial = resolveCurrentFrameColor();
@@ -1269,21 +1251,30 @@ public class SettingsDialog extends JDialog {
         JLabel bLabel = new JLabel("B:");
         bLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
 
-        rgbRow.add(colorBtn);
-        rgbRow.add(Box.createHorizontalStrut(8));
-        rgbRow.add(hexLabel);
-        rgbRow.add(Box.createHorizontalStrut(8));
-        rgbRow.add(rLabel);
-        rgbRow.add(Box.createHorizontalStrut(4));
-        rgbRow.add(rSpinner);
-        rgbRow.add(Box.createHorizontalStrut(6));
-        rgbRow.add(gLabel);
-        rgbRow.add(Box.createHorizontalStrut(4));
-        rgbRow.add(gSpinner);
-        rgbRow.add(Box.createHorizontalStrut(6));
-        rgbRow.add(bLabel);
-        rgbRow.add(Box.createHorizontalStrut(4));
-        rgbRow.add(bSpinner);
+        JPanel rgbInputsPanel = new JPanel(new GridLayout(1, 3, 6, 0));
+        rgbInputsPanel.setOpaque(false);
+
+        JPanel rPanel = new JPanel(new BorderLayout(2, 0));
+        rPanel.setOpaque(false);
+        rPanel.add(rLabel, BorderLayout.WEST);
+        rPanel.add(rSpinner, BorderLayout.CENTER);
+
+        JPanel gPanel = new JPanel(new BorderLayout(2, 0));
+        gPanel.setOpaque(false);
+        gPanel.add(gLabel, BorderLayout.WEST);
+        gPanel.add(gSpinner, BorderLayout.CENTER);
+
+        JPanel bPanel = new JPanel(new BorderLayout(2, 0));
+        bPanel.setOpaque(false);
+        bPanel.add(bLabel, BorderLayout.WEST);
+        bPanel.add(bSpinner, BorderLayout.CENTER);
+
+        rgbInputsPanel.add(rPanel);
+        rgbInputsPanel.add(gPanel);
+        rgbInputsPanel.add(bPanel);
+
+        rgbRow.add(leftBox, BorderLayout.WEST);
+        rgbRow.add(rgbInputsPanel, BorderLayout.CENTER);
         form.add(rgbRow, gbc);
 
         // 3. 说明提示
@@ -1306,19 +1297,61 @@ public class SettingsDialog extends JDialog {
             this.frameRedSpinner = rSpinner;
             this.frameGreenSpinner = gSpinner;
             this.frameBlueSpinner = bSpinner;
-            this.frameResetDefaultBtn = resetBtn;
+            this.frameResetDefaultBtn = null;
         }
 
         frameTranslucencyUiSyncCallbacks.add(() -> {
             Color c = resolveCurrentFrameColor();
             slider.setValue(currentFrameTransparency);
             valLabel.setText(currentFrameTransparency + "%");
+            slider.repaint();
             rSpinner.setValue(c.getRed());
             gSpinner.setValue(c.getGreen());
             bSpinner.setValue(c.getBlue());
+            colorBtn.repaint();
             hexLabel.setText(String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue()));
             colorBtn.repaint();
         });
+    }
+
+    /**
+     * 创建风格融为一体的数字微调框（内置加减箭头按钮、水平分隔线、居中数值显示，保持与标准样式一体化）
+     */
+    private JSpinner createRgbSpinner(int initialValue) {
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(initialValue, 0, 255, 1)) {
+            @Override
+            protected void paintChildren(Graphics g) {
+                super.paintChildren(g);
+                for (Component c : getComponents()) {
+                    if ("Spinner.nextButton".equals(c.getName())) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        try {
+                            Color sep = UIManager.getColor("Spinner.buttonSeparatorColor");
+                            if (sep == null) {
+                                sep = UIManager.getColor("Component.borderColor");
+                            }
+                            if (sep == null) {
+                                sep = new Color(255, 255, 255, 30);
+                            }
+                            g2.setColor(sep);
+                            int y = c.getY() + c.getHeight() - 1;
+                            g2.drawLine(c.getX(), y, c.getX() + c.getWidth() - 1, y);
+                        } finally {
+                            g2.dispose();
+                        }
+                        break;
+                    }
+                }
+            }
+        };
+        spinner.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        spinner.putClientProperty(FlatClientProperties.STYLE, "buttonStyle: standard; buttonSeparatorWidth: 1; arc: 6;");
+        if (spinner.getEditor() instanceof JSpinner.DefaultEditor ed) {
+            JTextField tf = ed.getTextField();
+            tf.setHorizontalAlignment(JTextField.CENTER);
+            tf.setMargin(new Insets(0, 1, 0, 1));
+        }
+        return spinner;
     }
 
     /**
@@ -1431,9 +1464,11 @@ public class SettingsDialog extends JDialog {
             updateAreaWallpaperPreview(currentSelectedDialogArea, "");
         });
 
-        JPanel wpBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel wpBtns = new JPanel();
+        wpBtns.setLayout(new BoxLayout(wpBtns, BoxLayout.X_AXIS));
         wpBtns.setOpaque(false);
         wpBtns.add(dialogWpBrowseBtn);
+        wpBtns.add(Box.createHorizontalStrut(6));
         wpBtns.add(dialogWpClearBtn);
 
         wpRow.add(dialogWpPathField, BorderLayout.CENTER);
@@ -1462,33 +1497,27 @@ public class SettingsDialog extends JDialog {
         });
         form.add(dialogWpStyleSelectBtn, gbc);
 
-        // 6. 壁纸不透明度 (滑块 + 实时数字)
+        // 6. 壁纸不透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
         gbc.gridy = 6;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel opacityRow = new JPanel(new BorderLayout(8, 0));
-        opacityRow.setOpaque(false);
-        opacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-
         dialogWpOpacitySlider = new JSlider(5, 95, 25);
-        dialogWpOpacitySlider.setUI(new AlignedSliderUI());
+        dialogWpOpacitySlider.setUI(new AlignedSliderUI(true));
         dialogWpOpacitySlider.setOpaque(false);
+        dialogWpOpacitySlider.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        dialogWpOpacitySlider.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        dialogWpOpacitySlider.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         dialogWpOpacityValLabel = new JLabel("25%");
-        dialogWpOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        dialogWpOpacityValLabel.setPreferredSize(new Dimension(45, 30));
         dialogWpOpacitySlider.addChangeListener(e -> {
             dialogWpOpacityValLabel.setText(dialogWpOpacitySlider.getValue() + "%");
+            dialogWpOpacitySlider.repaint();
             AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
             state.opacity = dialogWpOpacitySlider.getValue();
             if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
         });
-        opacityRow.add(dialogWpOpacitySlider, BorderLayout.CENTER);
-        opacityRow.add(dialogWpOpacityValLabel, BorderLayout.EAST);
-        form.add(opacityRow, gbc);
+        form.add(dialogWpOpacitySlider, gbc);
 
         // 7. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
@@ -2504,8 +2533,8 @@ public class SettingsDialog extends JDialog {
 
         gbc.gridx = 1;
         termFontSizeSelectBtn = new DropdownSelectButton<>(new Integer[]{12, 13, 14, 15, 16, 18, 20});
-        termFontSizeSelectBtn.setPreferredSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
-        termFontSizeSelectBtn.setMinimumSize(new Dimension(COMPACT_FIELD_WIDTH, 30));
+        termFontSizeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        termFontSizeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         termFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(termFontSizeSelectBtn, gbc);
 
@@ -2537,8 +2566,8 @@ public class SettingsDialog extends JDialog {
                 "UNDERLINE",
                 "VERTICAL_BAR"
         });
-        cursorShapeSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        cursorShapeSelectBtn.setMinimumSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        cursorShapeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        cursorShapeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         cursorShapeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(cursorShapeSelectBtn, gbc);
 
@@ -2626,9 +2655,11 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        JPanel wpBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel wpBtns = new JPanel();
+        wpBtns.setLayout(new BoxLayout(wpBtns, BoxLayout.X_AXIS));
         wpBtns.setOpaque(false);
         wpBtns.add(wallpaperBrowseBtn);
+        wpBtns.add(Box.createHorizontalStrut(6));
         wpBtns.add(wallpaperClearBtn);
 
         wpRow.add(wallpaperPathField, BorderLayout.CENTER);
@@ -2663,26 +2694,22 @@ public class SettingsDialog extends JDialog {
         });
         form.add(wallpaperStyleSelectBtn, gbc);
 
-        // 3.3 壁纸不透明度 (滑块 + 实时数字)
+        // 3.3 壁纸不透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
         gbc.gridy = 11;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel opacityRow = new JPanel(new BorderLayout(8, 0));
-        opacityRow.setOpaque(false);
-        opacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        opacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        opacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-
         wallpaperOpacitySlider = new JSlider(5, 95, 25);
-        wallpaperOpacitySlider.setUI(new AlignedSliderUI());
+        wallpaperOpacitySlider.setUI(new AlignedSliderUI(true));
         wallpaperOpacitySlider.setOpaque(false);
+        wallpaperOpacitySlider.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wallpaperOpacitySlider.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        wallpaperOpacitySlider.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         wallpaperOpacityValLabel = new JLabel("25%");
-        wallpaperOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        wallpaperOpacityValLabel.setPreferredSize(new Dimension(45, 30));
         wallpaperOpacitySlider.addChangeListener(e -> {
             wallpaperOpacityValLabel.setText(wallpaperOpacitySlider.getValue() + "%");
+            wallpaperOpacitySlider.repaint();
             if (wallpaperPreviewCard != null) {
                 wallpaperPreviewCard.repaint();
             }
@@ -2694,9 +2721,7 @@ public class SettingsDialog extends JDialog {
                 if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
             }
         });
-        opacityRow.add(wallpaperOpacitySlider, BorderLayout.CENTER);
-        opacityRow.add(wallpaperOpacityValLabel, BorderLayout.EAST);
-        form.add(opacityRow, gbc);
+        form.add(wallpaperOpacitySlider, gbc);
 
         // 3.4 提示说明
         gbc.gridx = 0;
@@ -2798,6 +2823,9 @@ public class SettingsDialog extends JDialog {
                     I18nUtils.getString(I18nKeys.SETTINGS_SELECTION_COLOR_CHOOSER_TITLE), initial);
             if (chosen != null) {
                 currentCustomColorHex = String.format("#%02X%02X%02X", chosen.getRed(), chosen.getGreen(), chosen.getBlue());
+                if (selectionModeSelectBtn != null && selectionModeSelectBtn.getSelectedIndex() != 4) {
+                    selectionModeSelectBtn.setSelectedIndex(4);
+                }
                 updateSelectionColorUi();
                 if (selectionPreviewCard != null) selectionPreviewCard.repaint();
             }
@@ -2812,32 +2840,33 @@ public class SettingsDialog extends JDialog {
         form.add(colorRow, gbc);
 
         // 4.3 选区不透明度 (滑块 + 实时数字)
+        // 4.3 选区透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
         gbc.gridy = 17;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_OPACITY)), gbc);
 
         gbc.gridx = 1;
-        JPanel selOpacityRow = new JPanel(new BorderLayout(8, 0));
-        selOpacityRow.setOpaque(false);
-        selOpacityRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        selOpacityRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        selOpacityRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-
         selectionOpacitySlider = new JSlider(5, 100, 65);
-        selectionOpacitySlider.setUI(new AlignedSliderUI());
+        selectionOpacitySlider.setUI(new AlignedSliderUI(true));
         selectionOpacitySlider.setOpaque(false);
+        selectionOpacitySlider.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        selectionOpacitySlider.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        selectionOpacitySlider.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        selectionOpacitySlider.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         selectionOpacityValLabel = new JLabel("65%");
-        selectionOpacityValLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        selectionOpacityValLabel.setPreferredSize(new Dimension(45, 30));
         selectionOpacitySlider.addChangeListener(e -> {
             selectionOpacityValLabel.setText(selectionOpacitySlider.getValue() + "%");
+            selectionOpacitySlider.repaint();
+            if (!isUpdatingSelectionPreset) {
+                if (selectionModeSelectBtn != null && selectionModeSelectBtn.getSelectedIndex() != 4) {
+                    selectionModeSelectBtn.setSelectedIndex(4);
+                }
+            }
             if (selectionPreviewCard != null) {
                 selectionPreviewCard.repaint();
             }
         });
-        selOpacityRow.add(selectionOpacitySlider, BorderLayout.CENTER);
-        selOpacityRow.add(selectionOpacityValLabel, BorderLayout.EAST);
-        form.add(selOpacityRow, gbc);
+        form.add(selectionOpacitySlider, gbc);
 
         // 4.4 提示说明
         gbc.gridx = 0;
@@ -2929,8 +2958,8 @@ public class SettingsDialog extends JDialog {
         if (selectionModeSelectBtn == null) return;
         int idx = selectionModeSelectBtn.getSelectedIndex();
         boolean isCustom = (idx == 4);
-        if (selectionColorBtn != null) selectionColorBtn.setEnabled(isCustom);
-        if (selectionOpacitySlider != null) selectionOpacitySlider.setEnabled(isCustom);
+        if (selectionColorBtn != null) selectionColorBtn.setEnabled(true);
+        if (selectionOpacitySlider != null) selectionOpacitySlider.setEnabled(true);
 
         if (!isCustom) {
             int targetOpacity = switch (idx) {
@@ -2939,9 +2968,14 @@ public class SettingsDialog extends JDialog {
                 case 3 -> 22; // FROST_WHITE
                 default -> 65; // AUTO
             };
-            if (selectionOpacitySlider != null) selectionOpacitySlider.setValue(targetOpacity);
-            if (selectionOpacityValLabel != null) {
-                selectionOpacityValLabel.setText(targetOpacity + "%");
+            isUpdatingSelectionPreset = true;
+            try {
+                if (selectionOpacitySlider != null) selectionOpacitySlider.setValue(targetOpacity);
+                if (selectionOpacityValLabel != null) {
+                    selectionOpacityValLabel.setText(targetOpacity + "%");
+                }
+            } finally {
+                isUpdatingSelectionPreset = false;
             }
         } else {
             if (selectionOpacityValLabel != null && selectionOpacitySlider != null) {

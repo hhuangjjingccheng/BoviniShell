@@ -116,13 +116,23 @@ public class SettingsFormAlignmentVisualTest {
         Point ptFrameSlider = SwingUtilities.convertPoint(frameSlider, 0, 0, dialog);
         Point ptFrameColor = SwingUtilities.convertPoint(frameColor, 0, 0, dialog);
 
+        Component clearBtn = getField(dialog, "areaWpClearBtn");
+        Component blueSpinner = getField(dialog, "frameBlueSpinner");
+
+        Point ptClear = SwingUtilities.convertPoint(clearBtn, 0, 0, dialog);
+        Point ptBlue = SwingUtilities.convertPoint(blueSpinner, 0, 0, dialog);
+
         System.out.println("=== AreaWallpapersPanel Alignment ===");
         System.out.println("areaSelectorBtn X: " + ptArea.x + ", Width: " + areaSel.getWidth());
         System.out.println("areaWpPathField X: " + ptField.x);
+        System.out.println("areaWpClearBtn Right: " + (ptClear.x + clearBtn.getWidth()));
         System.out.println("areaWpStyleSelectBtn X: " + ptStyle.x + ", Width: " + styleSel.getWidth());
         System.out.println("areaWpOpacitySlider: (" + ptOpacity.x + ", " + ptOpacity.y + ") size: " + opacitySlider.getSize());
         System.out.println("frameTransparencySlider: (" + ptFrameSlider.x + ", " + ptFrameSlider.y + ") size: " + frameSlider.getSize());
         System.out.println("frameColorBtn: (" + ptFrameColor.x + ", " + ptFrameColor.y + ") size: " + frameColor.getSize());
+        System.out.println("frameBlueSpinner Right: " + (ptBlue.x + blueSpinner.getWidth()));
+
+        int expectedRight = ptArea.x + areaSel.getWidth();
 
         assertEquals(ptArea.x, ptStyle.x, "areaSelectorBtn 与 areaWpStyleSelectBtn 的左边缘必须完全对齐");
         assertEquals(ptArea.x, ptField.x, "areaWpPathField 的左边缘必须与下拉框完全对齐");
@@ -130,6 +140,11 @@ public class SettingsFormAlignmentVisualTest {
         assertEquals(ptArea.x, ptOpacity.x, "areaSelectorBtn 与 areaWpOpacitySlider 必须左对齐");
         assertEquals(ptArea.x, ptFrameSlider.x, "areaSelectorBtn 与 frameTransparencySlider 必须左对齐");
         assertEquals(ptArea.x, ptFrameColor.x, "areaSelectorBtn 与 frameColorBtn 必须左对齐");
+
+        assertEquals(expectedRight, ptClear.x + clearBtn.getWidth(), "areaWpClearBtn 必须右对齐 (698px)");
+        assertEquals(expectedRight, ptOpacity.x + opacitySlider.getWidth(), "areaWpOpacitySlider 必须右对齐 (698px)");
+        assertEquals(expectedRight, ptFrameSlider.x + frameSlider.getWidth(), "frameTransparencySlider 必须右对齐 (698px)");
+        assertEquals(expectedRight, ptBlue.x + blueSpinner.getWidth(), "frameBlueSpinner 必须右对齐 (698px)");
     }
 
     private void verifyMcpServerAlignment(SettingsDialog dialog) throws Exception {

@@ -55,6 +55,7 @@ public class DropdownSelectButton<T> extends JButton {
     private final List<Consumer<T>> selectionListeners = new ArrayList<>();
     private T selectedItem;
     private PopupDirection popupDirection = PopupDirection.AUTO;
+    private int customPopupWidth = -1;
 
     public DropdownSelectButton(Function<T, String> textExtractor) {
         this.textExtractor = textExtractor != null ? textExtractor : (item -> item != null ? item.toString() : "");
@@ -112,6 +113,18 @@ public class DropdownSelectButton<T> extends JButton {
 
     public void setPopupDirection(PopupDirection popupDirection) {
         this.popupDirection = popupDirection != null ? popupDirection : PopupDirection.AUTO;
+    }
+
+    public PopupDirection getPopupDirection() {
+        return popupDirection;
+    }
+
+    public void setPopupWidth(int popupWidth) {
+        this.customPopupWidth = popupWidth;
+    }
+
+    public int getPopupWidth() {
+        return customPopupWidth;
     }
 
     public void addItem(T item) {
@@ -191,7 +204,18 @@ public class DropdownSelectButton<T> extends JButton {
         }
 
         PopupMenuUtils.installToggleListener(menu, this);
-        int menuHeight = menu.getPreferredSize().height;
+        int btnWidth = getWidth();
+        if (btnWidth <= 0 && getPreferredSize() != null) {
+            btnWidth = getPreferredSize().width;
+        }
+        Dimension menuPref = menu.getPreferredSize();
+        int targetWidth = customPopupWidth > 0 ? customPopupWidth : btnWidth;
+        int popupWidth = Math.max(targetWidth, menuPref.width);
+        int menuHeight = menuPref.height;
+        if (popupWidth > 0 && menuHeight > 0) {
+            menu.setPreferredSize(new Dimension(popupWidth, menuHeight));
+        }
+
         int y;
         if (popupDirection == PopupDirection.UP) {
             y = -menuHeight - POPUP_OFFSET_Y;

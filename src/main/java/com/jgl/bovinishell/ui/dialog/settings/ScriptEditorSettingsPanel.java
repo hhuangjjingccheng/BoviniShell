@@ -49,6 +49,7 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
     public static final String CARD_KEY = "card_script_editor";
 
     private static final float LABEL_FONT_SIZE = 12.5f;
+    private static final int STANDARD_FIELD_WIDTH = 320;
 
     private final Window parentWindow;
 
@@ -193,7 +194,8 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
                 I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_ABORT),
                 I18nUtils.getString(I18nKeys.PLAYBOOK_FAIL_POLICY_CONTINUE)
         });
-        playbookPolicySelectBtn.setPreferredSize(new Dimension(240, 30));
+        playbookPolicySelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        playbookPolicySelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         playbookPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         policyRow.add(policyLabel);
         policyRow.add(playbookPolicySelectBtn);

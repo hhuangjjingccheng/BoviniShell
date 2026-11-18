@@ -47,7 +47,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
     public static final String CARD_KEY = "card_mcp_server";
 
     private static final float LABEL_FONT_SIZE = 12.5f;
-    private static final int STANDARD_FIELD_WIDTH = 260;
+    private static final int STANDARD_FIELD_WIDTH = 320;
     private static final int COMPACT_FIELD_WIDTH = 120;
     private static final int MEDIUM_FIELD_WIDTH = 180;
 
@@ -183,7 +183,8 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
                 I18nUtils.getString(I18nKeys.MCP_POLICY_GUARDED),
                 I18nUtils.getString(I18nKeys.MCP_POLICY_AUTO_APPROVE)
         });
-        mcpPolicySelectBtn.setPreferredSize(new Dimension(380, 30));
+        mcpPolicySelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        mcpPolicySelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         mcpPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(mcpPolicySelectBtn, gbc);
 
@@ -193,7 +194,8 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
 
         gbc.gridx = 1;
         mcpTimeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60, 120});
-        mcpTimeoutSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        mcpTimeoutSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        mcpTimeoutSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         mcpTimeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(mcpTimeoutSelectBtn, gbc);
 
@@ -203,8 +205,8 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
 
         gbc.gridx = 1;
         mcpMaxOutputSelectBtn = new DropdownSelectButton<>(new Integer[]{4096, 8192, 16384, 32768, 65536});
-        mcpMaxOutputSelectBtn.setPreferredSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
-        mcpMaxOutputSelectBtn.setMinimumSize(new Dimension(MEDIUM_FIELD_WIDTH, 30));
+        mcpMaxOutputSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        mcpMaxOutputSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         mcpMaxOutputSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(mcpMaxOutputSelectBtn, gbc);
 
