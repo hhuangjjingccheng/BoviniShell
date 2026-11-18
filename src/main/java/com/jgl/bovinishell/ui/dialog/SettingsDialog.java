@@ -30,6 +30,7 @@ import com.jgl.bovinishell.ui.dialog.settings.JavaRuntimeSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.McpSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.ScriptEditorSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.TerminalConnectionSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.ThemePackageImporter;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
@@ -190,6 +191,8 @@ public class SettingsDialog extends JDialog {
     private JSlider areaWpOpacitySlider;
     private JLabel areaWpOpacityValLabel;
     private JPanel areaWpPreviewCard;
+    private JButton topImportThemeBtn;
+    private static File lastThemePackageDirectory;
 
     // 1.2 弹框多区域背景壁纸组件与状态（按 窗 -> 菜 -> 浮 顺序排列：独立对话框、右键与下拉菜单、传输记录悬浮卡片）
     private static final AreaType[] ORDERED_DIALOG_AREA_TYPES = {
@@ -465,7 +468,8 @@ public class SettingsDialog extends JDialog {
         navTree.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         navTree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         navTree.putClientProperty(FlatClientProperties.STYLE, "selectionArc: 6;");
-        navTree.setToggleClickCount(1);
+        // 只有点击左侧展开/折叠箭头才实现子菜单的缩放；点击节点行（文本与空白处）仅负责激活与切换，不触发缩放
+        navTree.setToggleClickCount(0);
 
         // 定制树形节点渲染器（优化文字垂直对齐，去除底部多余边距垫高，实现像素级绝对居中）
         DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
@@ -507,7 +511,13 @@ public class SettingsDialog extends JDialog {
         breadcrumbLabel = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR) + "  ›  " + I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
         breadcrumbLabel.setFont(FontUtils.getUIFont(Font.BOLD, TITLE_FONT_SIZE));
         breadcrumbLabel.setForeground(UIManager.getColor("Label.foreground"));
-        breadcrumbBar.add(breadcrumbLabel, BorderLayout.WEST);
+        breadcrumbBar.add(breadcrumbLabel, BorderLayout.CENTER);
+
+        // 顶栏右侧「导入主题包」按钮（初始默认隐藏，当且仅当切换至「区域背景」相关分类时显示）
+        topImportThemeBtn = createImportThemePackageButton();
+        topImportThemeBtn.setVisible(false);
+        breadcrumbBar.add(topImportThemeBtn, BorderLayout.EAST);
+
         rightContentPanel.add(breadcrumbBar, BorderLayout.NORTH);
 
         // 卡片容器（移除多余外边距，使内部卡片滚动条贴合右侧窗口边缘与底部分割线）
@@ -2011,6 +2021,135 @@ public class SettingsDialog extends JDialog {
                 dialogWpPreviewCard.repaint();
             }
         }
+    }
+
+    /**
+     * 构建「导入主题包」按钮组件，支持一键选取包含多区域壁纸的套图文件夹
+     */
+    private JButton createImportThemePackageButton() {
+        JButton btn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_IMPORT_THEME_PACKAGE));
+        btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 8; margin: 2,12,2,12;");
+        btn.setFocusable(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setToolTipText("一键导入整套壁纸文件夹，自动识别匹配主体（左/中/右/下）与弹框（窗/菜/浮）");
+        btn.addActionListener(e -> handleImportThemePackage());
+        return btn;
+    }
+
+    /**
+     * 响应点击导入主题包，弹出系统文件夹选择器
+     */
+    private void handleImportThemePackage() {
+        File initialDir = lastThemePackageDirectory;
+        if (initialDir == null || !initialDir.isDirectory()) {
+            File desktop = new File(System.getProperty("user.home"), "Desktop");
+            initialDir = desktop.exists() && desktop.isDirectory() ? desktop : new File(System.getProperty("user.home"));
+        }
+        JFileChooser chooser = createThemePackageFileChooser(initialDir);
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File selectedDir = chooser.getSelectedFile();
+            if (selectedDir != null && selectedDir.isDirectory()) {
+                lastThemePackageDirectory = selectedDir;
+                ThemePackageImporter.ThemePackageMatchResult result = ThemePackageImporter.parseDirectory(selectedDir);
+                if (result == null || !result.isStrictValid()) {
+                    String failureMsg = result != null ? result.buildValidationFailureMessage()
+                            : I18nUtils.getString(I18nKeys.SETTINGS_MSG_IMPORT_THEME_NO_MATCH);
+                    JOptionPane.showMessageDialog(
+                            this,
+                            failureMsg,
+                            I18nUtils.getString(I18nKeys.SETTINGS_TITLE_IMPORT_THEME_FAILED, "主题包校验未通过"),
+                            JOptionPane.WARNING_MESSAGE
+                    );
+                    return;
+                }
+
+                // 校验完全通过，执行一键应用
+                applyThemePackage(selectedDir);
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        result.buildSuccessMessage(),
+                        I18nUtils.getString(I18nKeys.SETTINGS_TITLE_IMPORT_THEME_SUCCESS),
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            }
+        }
+    }
+
+    /**
+     * 构建带有磨砂玻璃底色和弹框主题的文件夹选择器
+     */
+    private JFileChooser createThemePackageFileChooser(File initialDir) {
+        JFileChooser chooser = new JFileChooser(initialDir) {
+            @Override
+            protected JDialog createDialog(Component parent) throws HeadlessException {
+                JDialog dialog = super.createDialog(parent);
+                DialogWallpaperSupport.install(dialog);
+                dialog.validate();
+                return dialog;
+            }
+        };
+        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_TITLE_IMPORT_THEME_CHOOSER));
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        chooser.setAcceptAllFileFilterUsed(false);
+        return chooser;
+    }
+
+    /**
+     * 智能解析并一键应用主题包壁纸到所有匹配区域
+     *
+     * @param selectedDir 主题包文件夹
+     * @return 匹配应用结果对象
+     */
+    public ThemePackageImporter.ThemePackageMatchResult applyThemePackage(File selectedDir) {
+        ThemePackageImporter.ThemePackageMatchResult result = ThemePackageImporter.parseDirectory(selectedDir);
+        if (result == null || !result.isStrictValid()) {
+            return result;
+        }
+
+        // 1. 批量更新各区域内存配置并异步刷新预览图
+        for (Map.Entry<AreaType, File> entry : result.getMatchedFiles().entrySet()) {
+            AreaType area = entry.getKey();
+            String path = entry.getValue().getAbsolutePath();
+            AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(area, k -> new AreaWallpaperState());
+            state.path = path;
+            updateAreaWallpaperPreview(area, path);
+
+            // 若匹配到终端工作区，同步更新向后兼容的终端壁纸组件
+            if (area == AreaType.TERMINAL) {
+                if (wallpaperPathField != null) {
+                    wallpaperPathField.setText(path);
+                }
+                updateWallpaperPreview(path);
+            }
+        }
+
+        // 2. 刷新主体面板当前正在编辑的表单项
+        if (currentSelectedArea != null) {
+            AreaWallpaperState curMainState = areaWallpaperStates.get(currentSelectedArea);
+            if (curMainState != null && areaWpPathField != null) {
+                areaWpPathField.setText(curMainState.path);
+            }
+        }
+
+        // 3. 刷新弹框面板当前正在编辑的表单项
+        if (currentSelectedDialogArea != null) {
+            AreaWallpaperState curDlgState = areaWallpaperStates.get(currentSelectedDialogArea);
+            if (curDlgState != null && dialogWpPathField != null) {
+                dialogWpPathField.setText(curDlgState.path);
+            }
+        }
+
+        // 4. 重绘微缩预览画板（所见即所得即时渲染）
+        if (areaWpPreviewCard != null) {
+            areaWpPreviewCard.repaint();
+        }
+        if (dialogWpPreviewCard != null) {
+            dialogWpPreviewCard.repaint();
+        }
+
+        return result;
     }
 
     /**
@@ -3705,6 +3844,18 @@ public class SettingsDialog extends JDialog {
                 breadcrumbLabel.setText(userObj.getTitle());
             }
 
+            // 控制右上角「导入主题包」按钮的显隐：当且仅当进入「区域背景」（包含主体、弹框）分类时显示
+            if (topImportThemeBtn != null) {
+                boolean isAreaBg = CARD_AREA_WALLPAPERS.equals(userObj.getCardKey())
+                        || CARD_DIALOG_WALLPAPER.equals(userObj.getCardKey());
+                topImportThemeBtn.setVisible(isAreaBg);
+                Container p = topImportThemeBtn.getParent();
+                if (p != null) {
+                    p.revalidate();
+                    p.repaint();
+                }
+            }
+
             // 切换右侧卡片
             if (userObj.getCardKey() != null) {
                 cardLayout.show(cardsPanel, userObj.getCardKey());
@@ -4089,7 +4240,7 @@ public class SettingsDialog extends JDialog {
         if (cardKey == null || rootNode == null || navTree == null) {
             return;
         }
-        Enumeration<?> en = rootNode.depthFirstEnumeration();
+        Enumeration<?> en = rootNode.breadthFirstEnumeration();
         while (en.hasMoreElements()) {
             Object next = en.nextElement();
             if (next instanceof DefaultMutableTreeNode node
@@ -4236,5 +4387,30 @@ public class SettingsDialog extends JDialog {
 
     public String getCurrentFrameColorHex() {
         return currentFrameColorHex;
+    }
+
+    public String getAreaWallpaperPath(AreaType area) {
+        AreaWallpaperState state = areaWallpaperStates.get(area);
+        return state != null ? state.path : "";
+    }
+
+    public Map<AreaType, String> getAreaWallpaperPathMap() {
+        Map<AreaType, String> map = new EnumMap<>(AreaType.class);
+        for (Map.Entry<AreaType, AreaWallpaperState> entry : areaWallpaperStates.entrySet()) {
+            map.put(entry.getKey(), entry.getValue().path);
+        }
+        return map;
+    }
+
+    public JButton getTopImportThemeBtn() {
+        return topImportThemeBtn;
+    }
+
+    public JButton getAreaImportThemeBtn() {
+        return topImportThemeBtn;
+    }
+
+    public JButton getDialogImportThemeBtn() {
+        return topImportThemeBtn;
     }
 }

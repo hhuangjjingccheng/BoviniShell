@@ -23,6 +23,7 @@ public class SettingsFormAlignmentVisualTest {
 
         SwingUtilities.invokeAndWait(() -> {
             try {
+                com.jgl.bovinishell.utils.I18nUtils.setLocale(java.util.Locale.SIMPLIFIED_CHINESE);
                 com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
                 SettingsDialog dialog = new SettingsDialog(null);
                 dialog.pack();
@@ -282,6 +283,12 @@ public class SettingsFormAlignmentVisualTest {
     }
 
     private void renderAndSave(SettingsDialog dialog, String fileName) throws Exception {
+        dialog.validate();
+        dialog.doLayout();
+        layoutRecursively(dialog);
+
+        System.out.println("renderAndSave [" + fileName + "] topImportThemeBtn bounds: " + dialog.getTopImportThemeBtn().getBounds());
+
         int w = dialog.getWidth();
         int h = dialog.getHeight();
 
@@ -295,8 +302,17 @@ public class SettingsFormAlignmentVisualTest {
             g2.dispose();
         }
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/" + fileName);
+        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/18b7f468-fe8c-4970-ac74-e111d297128c/" + fileName);
         ImageIO.write(image, "png", out);
         System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
+    }
+
+    private static void layoutRecursively(Container c) {
+        c.doLayout();
+        for (Component child : c.getComponents()) {
+            if (child instanceof Container cc) {
+                layoutRecursively(cc);
+            }
+        }
     }
 }

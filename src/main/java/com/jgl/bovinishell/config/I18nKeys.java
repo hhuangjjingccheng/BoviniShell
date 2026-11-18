@@ -271,6 +271,11 @@ public interface I18nKeys {
     String SETTINGS_AREA_FLOATING_POPOVER = "settings.area.floating_popover";
     String SETTINGS_DESC_AREA_WALLPAPER_HINT = "settings.desc.area_wallpaper_hint";
     String SETTINGS_DESC_DIALOG_WALLPAPER_HINT = "settings.desc.dialog_wallpaper_hint";
+    String SETTINGS_BTN_IMPORT_THEME_PACKAGE = "settings.btn.import_theme_package";
+    String SETTINGS_TITLE_IMPORT_THEME_CHOOSER = "settings.title.import_theme_chooser";
+    String SETTINGS_TITLE_IMPORT_THEME_SUCCESS = "settings.title.import_theme_success";
+    String SETTINGS_TITLE_IMPORT_THEME_FAILED = "settings.title.import_theme_failed";
+    String SETTINGS_MSG_IMPORT_THEME_NO_MATCH = "settings.msg.import_theme_no_match";
     String SETTINGS_LABEL_TERMINAL_WALLPAPER = "settings.label.terminal_wallpaper";
     String SETTINGS_LABEL_WALLPAPER_BROWSE = "settings.label.wallpaper_browse";
     String SETTINGS_LABEL_WALLPAPER_CLEAR = "settings.label.wallpaper_clear";

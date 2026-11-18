@@ -7,14 +7,19 @@ import com.jgl.bovinishell.utils.MacWindowUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -164,25 +169,37 @@ public class SettingsDialogTest {
         // 验证收起后保持收起状态
         assertFalse(navTree.isExpanded(parentPath), "终端设置父节点折叠后必须保持折叠，不得被强制重新展开");
 
-        // 模拟鼠标点击终端设置节点行（由于设置了 setToggleClickCount(1)，单击行即可切换展开/折叠）
+        // 模拟鼠标点击终端设置节点行文本区域（按最新规范：只有点击左侧箭头才缩放，点击节点文本行仅选中，不展开/收起）
         int row = navTree.getRowForPath(parentPath);
         assertTrue(row >= 0);
         Rectangle bounds = navTree.getRowBounds(row);
-        java.awt.event.MouseEvent clickEvent = new java.awt.event.MouseEvent(
+        java.awt.event.MouseEvent clickTextEvent = new java.awt.event.MouseEvent(
                 navTree, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0,
                 bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, 1, false, java.awt.event.MouseEvent.BUTTON1);
         for (java.awt.event.MouseListener ml : navTree.getMouseListeners()) {
-            ml.mousePressed(clickEvent);
+            ml.mousePressed(clickTextEvent);
         }
         SwingUtilities.invokeAndWait(() -> {});
-        assertTrue(navTree.isExpanded(parentPath), "单击已收起的终端设置行，应自动展开子菜单");
+        assertFalse(navTree.isExpanded(parentPath), "点击节点文本区域不得触发子菜单展开，必须保持收起状态");
 
-        // 再次单击已展开的终端设置行，应自动收起子菜单
+        // 模拟点击左侧展开/折叠箭头区域（bounds.x - 8）
+        int arrowX = bounds.x - 8;
+        int arrowY = bounds.y + bounds.height / 2;
+        java.awt.event.MouseEvent clickArrowEvent = new java.awt.event.MouseEvent(
+                navTree, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0,
+                arrowX, arrowY, 1, false, java.awt.event.MouseEvent.BUTTON1);
         for (java.awt.event.MouseListener ml : navTree.getMouseListeners()) {
-            ml.mousePressed(clickEvent);
+            ml.mousePressed(clickArrowEvent);
         }
         SwingUtilities.invokeAndWait(() -> {});
-        assertFalse(navTree.isExpanded(parentPath), "再次单击已展开的终端设置行，应自动收起子菜单");
+        assertTrue(navTree.isExpanded(parentPath), "只有点击左侧展开箭头才应实现子菜单展开");
+
+        // 再次点击箭头区域，实现收起
+        for (java.awt.event.MouseListener ml : navTree.getMouseListeners()) {
+            ml.mousePressed(clickArrowEvent);
+        }
+        SwingUtilities.invokeAndWait(() -> {});
+        assertFalse(navTree.isExpanded(parentPath), "再次点击箭头区域应实现子菜单收起");
 
         dialog.dispose();
     }
@@ -651,6 +668,194 @@ public class SettingsDialogTest {
 
         transferPopup.dispose();
         dialog.dispose();
+    }
+
+    @Test
+    @DisplayName("验证区域背景主题包一键导入与多区域壁纸批量应用")
+    void testOneClickApplyThemePackage(@TempDir Path tempDir) throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        // 1. 创建符合规范的 7 张主题壁纸测试文件
+        Path pLeft = Files.createFile(tempDir.resolve("赛博朋克2077-主体-左.jpg"));
+        Path pCenter = Files.createFile(tempDir.resolve("赛博朋克2077-主体-中.jpg"));
+        Path pRight = Files.createFile(tempDir.resolve("赛博朋克2077-主体-右.jpg"));
+        Path pBottom = Files.createFile(tempDir.resolve("赛博朋克2077-主体-下.jpg"));
+        Path pWindow = Files.createFile(tempDir.resolve("赛博朋克2077-弹框-窗.jpg"));
+        Path pMenu = Files.createFile(tempDir.resolve("赛博朋克2077-弹框-菜.jpg"));
+        Path pFloat = Files.createFile(tempDir.resolve("赛博朋克2077-弹框-浮.jpg"));
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        try {
+            assertNotNull(dialog.getTopImportThemeBtn(), "顶部面板应包含「导入主题包」按钮");
+            assertNotNull(dialog.getAreaImportThemeBtn(), "主体区域背景面板应兼容获取「导入主题包」按钮");
+            assertNotNull(dialog.getDialogImportThemeBtn(), "弹框区域背景面板应兼容获取「导入主题包」按钮");
+
+            // 2. 执行一键应用
+            com.jgl.bovinishell.ui.dialog.settings.ThemePackageImporter.ThemePackageMatchResult result =
+                    dialog.applyThemePackage(tempDir.toFile());
+
+            assertNotNull(result);
+            assertTrue(result.hasMatches());
+            assertTrue(result.isStrictValid(), "包含7张图片时严格校验必须通过");
+            assertEquals(7, result.getMatchCount());
+
+            // 3. 验证 7 大区域全部被正确更新
+            assertEquals(pLeft.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.EXPLORER));
+            assertEquals(pCenter.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.TERMINAL));
+            assertEquals(pRight.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.SYSTEM_INFO));
+            assertEquals(pBottom.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.SFTP));
+            assertEquals(pWindow.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.DIALOG));
+            assertEquals(pMenu.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.POPUP_MENU));
+            assertEquals(pFloat.toAbsolutePath().toString(), dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.FLOATING_POPOVER));
+
+            // 4. 验证终端工作区路径被同步更新
+            Field fWp = SettingsDialog.class.getDeclaredField("wallpaperPathField");
+            fWp.setAccessible(true);
+            JTextField wpField = (JTextField) fWp.get(dialog);
+            assertEquals(pCenter.toAbsolutePath().toString(), wpField.getText());
+        } finally {
+            dialog.dispose();
+        }
+    }
+
+    @Test
+    @DisplayName("验证缺少图片时applyThemePackage严格拦截不应用壁纸")
+    void testStrictValidationRejectionInSettingsDialog(@TempDir Path tempDir) throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        // 仅创建 5 张图片（缺少 2 张）
+        Files.createFile(tempDir.resolve("赛博朋克2077-主体-左.jpg"));
+        Files.createFile(tempDir.resolve("赛博朋克2077-主体-中.jpg"));
+        Files.createFile(tempDir.resolve("赛博朋克2077-主体-右.jpg"));
+        Files.createFile(tempDir.resolve("赛博朋克2077-主体-下.jpg"));
+        Files.createFile(tempDir.resolve("赛博朋克2077-弹框-窗.jpg"));
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        try {
+            String originalExplorerPath = dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.EXPLORER);
+
+            var result = dialog.applyThemePackage(tempDir.toFile());
+            assertNotNull(result);
+            assertFalse(result.isStrictValid(), "缺少图片时严格校验必须不通过");
+
+            // 验证未覆盖任何原壁纸
+            assertEquals(originalExplorerPath, dialog.getAreaWallpaperPath(com.jgl.bovinishell.model.AreaType.EXPLORER));
+        } finally {
+            dialog.dispose();
+        }
+    }
+
+    @Test
+    @DisplayName("验证导入主题包按钮在区域背景分类可见，在其他分类隐藏")
+    void testTopImportThemeBtnVisibilityOnNavTreeSelection() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        try {
+            Field fTree = SettingsDialog.class.getDeclaredField("navTree");
+            fTree.setAccessible(true);
+            JTree navTree = (JTree) fTree.get(dialog);
+
+            JButton importBtn = dialog.getTopImportThemeBtn();
+            assertNotNull(importBtn);
+
+            // 默认选中第一项「外观」（非区域背景）时按钮隐藏
+            assertFalse(importBtn.isVisible(), "默认在「外观」页面时「导入主题包」按钮应隐藏");
+
+            // 遍历树节点选中「区域背景」
+            TreeNode root = (TreeNode) navTree.getModel().getRoot();
+            TreePath areaBgPath = findTreePathByCardKey(root, new TreePath(root), "card_area_wallpapers");
+            assertNotNull(areaBgPath, "树结构中必须存在 card_area_wallpapers 节点");
+
+            navTree.setSelectionPath(areaBgPath);
+            assertTrue(importBtn.isVisible(), "切换到「区域背景」节点时「导入主题包」按钮应可见");
+
+            // 切换回「外观」或「快捷键」
+            TreePath appearancePath = findTreePathByCardKey(root, new TreePath(root), "card_appearance");
+            assertNotNull(appearancePath);
+            navTree.setSelectionPath(appearancePath);
+            assertFalse(importBtn.isVisible(), "切换回「外观」节点时「导入主题包」按钮应再次隐藏");
+        } finally {
+            dialog.dispose();
+        }
+    }
+
+    private static TreePath findTreePathByCardKey(TreeNode node, TreePath parentPath, String targetCardKey) {
+        if (node instanceof DefaultMutableTreeNode dNode && dNode.getUserObject() != null) {
+            try {
+                Field fCard = dNode.getUserObject().getClass().getDeclaredField("cardKey");
+                fCard.setAccessible(true);
+                Object key = fCard.get(dNode.getUserObject());
+                if (targetCardKey.equals(key)) {
+                    return parentPath;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            TreeNode child = node.getChildAt(i);
+            TreePath res = findTreePathByCardKey(child, parentPath.pathByAddingChild(child), targetCardKey);
+            if (res != null) {
+                return res;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("验证导航树仅在点击展开箭头时切换缩放，点击节点文本行不触发展开折叠")
+    void testNavTreeOnlyExpandsOnArrowClick() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        SettingsDialog dialog = new SettingsDialog(null);
+        try {
+            JTree navTree = dialog.getNavTree();
+            assertNotNull(navTree);
+
+            // 1. 验证 toggleClickCount 为 0（禁止行内任何点击触发展开/收缩）
+            assertEquals(0, navTree.getToggleClickCount(), "toggleClickCount 必须为 0，防止点击行文字或空白区域触发折叠");
+
+            // 2. 找到导航树中的顶级分类路径
+            TreePath firstCategoryPath = navTree.getPathForRow(0);
+            assertNotNull(firstCategoryPath, "树的第 0 行应存在有效分类");
+
+            // 确保处于展开状态
+            navTree.expandPath(firstCategoryPath);
+            assertTrue(navTree.isExpanded(firstCategoryPath), "初始应处于展开状态");
+
+            Rectangle bounds = navTree.getPathBounds(firstCategoryPath);
+            assertNotNull(bounds);
+
+            // 3. 模拟点击节点文字文本区域 (bounds.x + 30)
+            int textX = bounds.x + 30;
+            int textY = bounds.y + bounds.height / 2;
+            java.awt.event.MouseEvent clickText = new java.awt.event.MouseEvent(
+                    navTree, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, textX, textY, 1, false);
+            for (java.awt.event.MouseListener l : navTree.getMouseListeners()) {
+                l.mousePressed(clickText);
+            }
+
+            // 验证点击文本后依然保持展开，未发生折叠
+            assertTrue(navTree.isExpanded(firstCategoryPath), "点击节点文本区域不应改变子菜单的展开折叠状态");
+
+            // 4. 模拟双击节点文本区域
+            java.awt.event.MouseEvent dblClickText = new java.awt.event.MouseEvent(
+                    navTree, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, textX, textY, 2, false);
+            for (java.awt.event.MouseListener l : navTree.getMouseListeners()) {
+                l.mousePressed(dblClickText);
+            }
+            assertTrue(navTree.isExpanded(firstCategoryPath), "双击节点文本区域也不应触发子菜单折叠");
+        } finally {
+            dialog.dispose();
+        }
     }
 
     @SuppressWarnings("unchecked")
