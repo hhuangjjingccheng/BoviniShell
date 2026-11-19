@@ -130,4 +130,70 @@ public class NewSessionDialogTest {
         assertTrue(style.contains("borderWidth: 1"), "边框宽度应为 1");
         assertTrue(style.contains("arc: 6"), "圆角弧度应为 6");
     }
+
+    @Test
+    @DisplayName("验证新建会话连接协议下拉选中后表单与按钮立即同步切换")
+    void testProtocolDropdownImmediateSwitch() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        NewSessionDialog dialog = new NewSessionDialog(null, null, "default");
+        try {
+            DropdownSelectButton<String> protocolBtn = dialog.getProtocolSelectBtn();
+            assertNotNull(protocolBtn);
+
+            // 1. 初始默认选中 SSH 远程连接 (index 0)
+            assertEquals(0, protocolBtn.getSelectedIndex());
+            assertTrue(dialog.getHostField().isVisible(), "SSH 模式下主机输入框应可见");
+            assertTrue(dialog.getPortField().isVisible(), "SSH 模式下端口输入框应可见");
+            assertTrue(dialog.getUsernameField().isVisible(), "SSH 模式下用户名输入框应可见");
+            assertTrue(dialog.getAuthTypeSelectBtn().isVisible(), "SSH 模式下认证方式下拉框应可见");
+            assertTrue(dialog.getJumpHostSelectBtn().isVisible(), "SSH 模式下跳板机下拉框应可见");
+            assertTrue(dialog.getPortForwardBtn().isVisible(), "SSH 模式下端口转发按钮应可见");
+            assertTrue(dialog.getTestBtn().isVisible(), "SSH 模式下左下角测试连接按钮应可见");
+            assertFalse(dialog.getWorkingDirField().getParent().isVisible(), "SSH 模式下本地工作目录面板应隐藏");
+
+            // 2. 切换至「本地终端」(index 1)，验证表单立即切换
+            protocolBtn.setSelectedIndex(1);
+            assertTrue(dialog.getWorkingDirField().getParent().isVisible(), "切换至本地终端后，工作目录面板必须立即显示");
+            assertFalse(dialog.getHostField().isVisible(), "切换至本地终端后，主机输入框必须立即隐藏");
+            assertFalse(dialog.getPortField().isVisible(), "切换至本地终端后，端口输入框必须立即隐藏");
+            assertFalse(dialog.getUsernameField().isVisible(), "切换至本地终端后，用户名输入框必须立即隐藏");
+            assertFalse(dialog.getAuthTypeSelectBtn().isVisible(), "切换至本地终端后，认证方式下拉框必须立即隐藏");
+            assertFalse(dialog.getJumpHostSelectBtn().isVisible(), "切换至本地终端后，跳板机下拉框必须立即隐藏");
+            assertFalse(dialog.getPortForwardBtn().isVisible(), "切换至本地终端后，端口转发按钮必须立即隐藏");
+            assertFalse(dialog.getTestBtn().isVisible(), "切换至本地终端后，左下角测试连接按钮必须立即隐藏");
+            assertEquals("Local Terminal", dialog.getNameField().getText(), "切换至本地终端后应自动填充默认名称 Local Terminal");
+
+            // 3. 从「本地终端」切换回「SSH 远程连接」(index 0)，验证表单立即恢复为 SSH 模式
+            protocolBtn.setSelectedIndex(0);
+            assertFalse(dialog.getWorkingDirField().getParent().isVisible(), "切回 SSH 后，工作目录面板必须立即隐藏");
+            assertTrue(dialog.getHostField().isVisible(), "切回 SSH 后，主机输入框必须立即显示");
+            assertTrue(dialog.getPortField().isVisible(), "切回 SSH 后，端口输入框必须立即显示");
+            assertTrue(dialog.getUsernameField().isVisible(), "切回 SSH 后，用户名输入框必须立即显示");
+            assertTrue(dialog.getAuthTypeSelectBtn().isVisible(), "切回 SSH 后，认证方式下拉框必须立即显示");
+            assertTrue(dialog.getJumpHostSelectBtn().isVisible(), "切回 SSH 后，跳板机下拉框必须立即显示");
+            assertTrue(dialog.getPortForwardBtn().isVisible(), "切回 SSH 后，端口转发按钮必须立即显示");
+            assertTrue(dialog.getTestBtn().isVisible(), "切回 SSH 后，左下角测试连接按钮必须立即显示");
+            assertEquals("", dialog.getNameField().getText(), "从本地终端切回 SSH 后，自动占位名 Local Terminal 应自动清空");
+
+            // 4. 切换至「Docker 容器直连」(index 2)
+            protocolBtn.setSelectedIndex(2);
+            assertFalse(dialog.getWorkingDirField().getParent().isVisible());
+            assertTrue(dialog.getHostField().isVisible(), "Docker 模式下容器名称/ID 输入框应可见");
+            assertFalse(dialog.getPortField().isVisible(), "Docker 模式下端口输入框应隐藏");
+            assertTrue(dialog.getUsernameField().isVisible(), "Docker 模式下执行用户输入框应可见");
+            assertFalse(dialog.getAuthTypeSelectBtn().isVisible(), "Docker 模式下认证方式应隐藏");
+            assertFalse(dialog.getTestBtn().isVisible(), "Docker 模式下测试连接按钮应隐藏");
+            assertEquals("Docker Container", dialog.getNameField().getText());
+
+            // 5. 切换至「Kubernetes Pod 直连」(index 3)
+            protocolBtn.setSelectedIndex(3);
+            assertTrue(dialog.getHostField().isVisible(), "K8s 模式下 Pod 名称输入框应可见");
+            assertTrue(dialog.getPortField().isVisible(), "K8s 模式下命名空间输入框应可见");
+            assertEquals("default", dialog.getPortField().getText(), "K8s 模式下命名空间应默认填充 default");
+            assertTrue(dialog.getUsernameField().isVisible(), "K8s 模式下容器名输入框应可见");
+            assertEquals("Kubernetes Pod", dialog.getNameField().getText());
+        } finally {
+            dialog.dispose();
+        }
+    }
 }

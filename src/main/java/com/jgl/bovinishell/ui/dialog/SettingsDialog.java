@@ -2912,7 +2912,6 @@ public class SettingsDialog extends JDialog {
         selectionModeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         selectionModeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         selectionModeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
-        selectionModeSelectBtn.addActionListener(e -> updateSelectionControlsState());
         selectionModeSelectBtn.addSelectionListener(item -> updateSelectionControlsState());
         form.add(selectionModeSelectBtn, gbc);
 

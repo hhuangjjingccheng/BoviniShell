@@ -592,13 +592,25 @@ public class NewSessionDialog extends JDialog {
         if (portForwardBtn != null) portForwardBtn.setVisible(isSsh);
         if (testBtn != null) testBtn.setVisible(isSsh);
 
-        if (nameField != null && nameField.getText().trim().isEmpty()) {
-            if (isLocal) nameField.setText("Local Terminal");
-            else if (isDocker) nameField.setText("Docker Container");
-            else if (isK8s) nameField.setText("Kubernetes Pod");
+        if (nameField != null) {
+            String currentName = nameField.getText().trim();
+            boolean isAutoDefaultName = currentName.isEmpty()
+                    || "Local Terminal".equals(currentName)
+                    || "Docker Container".equals(currentName)
+                    || "Kubernetes Pod".equals(currentName);
+            if (isAutoDefaultName) {
+                if (isLocal) nameField.setText("Local Terminal");
+                else if (isDocker) nameField.setText("Docker Container");
+                else if (isK8s) nameField.setText("Kubernetes Pod");
+                else if (isSsh) nameField.setText("");
+            }
         }
         getContentPane().revalidate();
         getContentPane().repaint();
+        if (getRootPane() != null) {
+            getRootPane().revalidate();
+            getRootPane().repaint();
+        }
     }
 
     /**
@@ -628,6 +640,8 @@ public class NewSessionDialog extends JDialog {
             } else {
                 authCardLayout.show(authCardPanel, "Key");
             }
+            authCardPanel.revalidate();
+            authCardPanel.repaint();
         });
 
         portForwardBtn.addActionListener(e -> {

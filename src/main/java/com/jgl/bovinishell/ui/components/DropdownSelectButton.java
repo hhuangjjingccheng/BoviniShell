@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -53,6 +54,7 @@ public class DropdownSelectButton<T> extends JButton {
     private final List<T> items = new ArrayList<>();
     private final Function<T, String> textExtractor;
     private final List<Consumer<T>> selectionListeners = new ArrayList<>();
+    private final List<ActionListener> selectionActionListeners = new ArrayList<>();
     private T selectedItem;
     private PopupDirection popupDirection = PopupDirection.AUTO;
     private int customPopupWidth = -1;
@@ -67,7 +69,7 @@ public class DropdownSelectButton<T> extends JButton {
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         applyInputFieldStyle();
 
-        addActionListener(e -> showDropdownMenu());
+        super.addActionListener(e -> showDropdownMenu());
     }
 
     /**
@@ -173,10 +175,20 @@ public class DropdownSelectButton<T> extends JButton {
     }
 
     public void setSelectedItem(T item) {
+        boolean changed = !java.util.Objects.equals(this.selectedItem, item);
         this.selectedItem = item;
         setText(item != null ? textExtractor.apply(item) : "");
+        if (!changed) {
+            return;
+        }
         for (Consumer<T> listener : new ArrayList<>(selectionListeners)) {
             listener.accept(item);
+        }
+        if (!selectionActionListeners.isEmpty()) {
+            ActionEvent event = new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "comboBoxChanged");
+            for (ActionListener listener : new ArrayList<>(selectionActionListeners)) {
+                listener.actionPerformed(event);
+            }
         }
     }
 
@@ -187,6 +199,20 @@ public class DropdownSelectButton<T> extends JButton {
     public void addSelectionListener(Consumer<T> listener) {
         if (listener != null) {
             selectionListeners.add(listener);
+        }
+    }
+
+    @Override
+    public void addActionListener(ActionListener l) {
+        if (l != null) {
+            selectionActionListeners.add(l);
+        }
+    }
+
+    @Override
+    public void removeActionListener(ActionListener l) {
+        if (l != null) {
+            selectionActionListeners.remove(l);
         }
     }
 
