@@ -78,17 +78,17 @@ public class AppConstants {
      */
     public static final int DEFAULT_WINDOW_HEIGHT = 1020;
     /**
-     * 左侧资源管理器默认宽度
-     */
-    public static final int DEFAULT_LEFT_PANEL_WIDTH = 160;
-    /**
-     * 左侧无服务器云端同步抽屉面板默认宽度
-     */
-    public static final int DEFAULT_CLOUD_SYNC_PANEL_WIDTH = 290;
-    /**
-     * 右侧工具面板（通知 / 同步状态）默认宽度
+     * 右侧工具面板（通知 / 同步状态 / 运维剧本编排引擎）默认宽度
      */
     public static final int DEFAULT_RIGHT_PANEL_WIDTH = 260;
+    /**
+     * 左侧资源管理器默认宽度，严格对标可视化运维剧本编排引擎抽屉卡片同等基准宽度 (260px)
+     */
+    public static final int DEFAULT_LEFT_PANEL_WIDTH = DEFAULT_RIGHT_PANEL_WIDTH;
+    /**
+     * 左侧无服务器云端同步抽屉面板默认宽度，严格对标可视化运维剧本编排引擎抽屉卡片同等基准宽度 (260px)
+     */
+    public static final int DEFAULT_CLOUD_SYNC_PANEL_WIDTH = DEFAULT_RIGHT_PANEL_WIDTH;
     /**
      * 底部工具窗口（命令编辑器）默认高度
      */
