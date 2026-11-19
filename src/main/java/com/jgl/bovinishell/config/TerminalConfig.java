@@ -89,7 +89,7 @@ public class TerminalConfig {
     private boolean mmapScrollbackEnabled = true;
 
     /**
-     * 单个终端会话 MMAP 环形回滚缓冲区最大磁盘映射容量（MB，默认 16MB）。
+     * 单个终端会话 MMAP 环形回滚缓冲区最大磁盘映射容量（MB，默认 8MB）。
      */
     private int mmapScrollbackMaxMb = AppConstants.DEFAULT_MMAP_SCROLLBACK_MB;
 

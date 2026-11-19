@@ -11,6 +11,9 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -23,7 +26,8 @@ import java.util.UUID;
  * <p>
  * 深度参考 IntelliJ IDEA New UI 标签页标准设计，支持序号置于图标前方、微圆角胶囊背景、聚焦高亮、悬浮动画、右键菜单与中键快速关闭。
  */
-public class TerminalTab {
+public class TerminalTab implements AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(TerminalTab.class);
     public static final Color STATUS_CONNECTED_GREEN = new Color(0x10, 0xB9, 0x81);
     public static final Color STATUS_DISCONNECTED_RED = new Color(0xFF, 0x00, 0x00);
 
@@ -133,6 +137,8 @@ public class TerminalTab {
                 fallbackCloseAction.run();
             } else if (onClose != null) {
                 onClose.run();
+            } else {
+                TerminalTab.this.close();
             }
         });
         menu.add(closeItem);
@@ -225,6 +231,34 @@ public class TerminalTab {
             return customContent;
         }
         return terminalPanel;
+    }
+
+    /**
+     * 彻底关闭标签页并释放关联的所有底层资源（终端面板、SSH服务、堆外 MMAP 回滚缓存、编辑器）。
+     */
+    @Override
+    public void close() {
+        if (customContent instanceof SftpFileEditorPanel editorPanel) {
+            try {
+                editorPanel.dispose();
+            } catch (Exception e) {
+                log.debug("关闭 SFTP 编辑面板异常: {}", e.getMessage());
+            }
+        }
+        if (terminalPanel != null) {
+            try {
+                terminalPanel.close();
+            } catch (Exception e) {
+                log.debug("关闭终端面板异常: {}", e.getMessage());
+            }
+        }
+        if (sshService != null) {
+            try {
+                sshService.disconnect();
+            } catch (Exception e) {
+                log.debug("断开 SSH 服务异常: {}", e.getMessage());
+            }
+        }
     }
 
     public boolean isFileTab() {
@@ -561,11 +595,8 @@ public class TerminalTab {
                     if (!editorPanel.confirmClose()) {
                         return;
                     }
-                    editorPanel.dispose();
                 }
-                if (terminalPanel != null) {
-                    terminalPanel.close();
-                }
+                TerminalTab.this.close();
             }
         }
 

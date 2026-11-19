@@ -277,7 +277,7 @@ public class AppConstants {
     /**
      * 终端 MMAP 回滚缓冲区默认容量上限（MB）
      */
-    public static final int DEFAULT_MMAP_SCROLLBACK_MB = 16;
+    public static final int DEFAULT_MMAP_SCROLLBACK_MB = 8;
     /**
      * 终端 MMAP 回滚缓冲区最小容量上限（MB）
      */

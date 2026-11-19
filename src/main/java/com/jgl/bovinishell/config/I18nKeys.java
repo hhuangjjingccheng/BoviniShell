@@ -794,6 +794,8 @@ public interface I18nKeys {
     String SETTINGS_TERMINAL_AI_ERROR_INTERCEPT_DESC = "settings.terminal.ai_error_intercept.desc";
     String SETTINGS_TERMINAL_MMAP_SCROLLBACK = "settings.terminal.mmap_scrollback";
     String SETTINGS_TERMINAL_MMAP_SCROLLBACK_DESC = "settings.terminal.mmap_scrollback.desc";
+    String SETTINGS_TERMINAL_MMAP_SCROLLBACK_SIZE = "settings.terminal.mmap_scrollback_size";
+    String SETTINGS_TERMINAL_MMAP_SCROLLBACK_SIZE_DESC = "settings.terminal.mmap_scrollback_size.desc";
     String SETTINGS_TERMINAL_GPU_PIPELINE_STATUS = "settings.terminal.gpu_pipeline_status";
     String SETTINGS_MCP_AI_ENDPOINT = "settings.mcp.ai_endpoint";
     String SETTINGS_MCP_AI_API_KEY = "settings.mcp.ai_api_key";

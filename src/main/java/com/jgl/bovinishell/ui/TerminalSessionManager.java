@@ -20,6 +20,7 @@ import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
+import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.ui.dialog.PortForwardDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -75,6 +76,8 @@ public class TerminalSessionManager {
         this.mainWindow = mainWindow;
         this.connectionManager = connectionManager != null ? connectionManager : AppContext.getService(ConnectionManager.class);
         this.terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
+        // 启动时自动清理：扫描回滚缓存目录并清除历史残留的孤儿 MMAP 临时文件
+        MmapScrollbackBuffer.cleanupOrphanBackingFiles();
         // 订阅事件
         EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
         EventBusManager.subscribe(OpenRemoteFileEvent.class, this::onOpenRemoteFile);
@@ -539,16 +542,8 @@ public class TerminalSessionManager {
             terminalTabbedPane.repaint();
             notifyTabsCountChanged();
         }
-        // 关闭终端面板与底层 SSH 服务 (若为终端标签)
-        if (tab.getTerminalPanel() != null) {
-            tab.getTerminalPanel().close();
-            if (tab.getTerminalPanel().getSshService() != null) {
-                tab.getTerminalPanel().getSshService().disconnect();
-            }
-        }
-        if (tab.getCustomContent() instanceof SftpFileEditorPanel editorPanel) {
-            editorPanel.dispose();
-        }
+        // 彻底关闭标签页关联的终端面板、堆外 MMAP 回滚缓存及底层连接资源
+        tab.close();
         if (mainWindow != null && mainWindow.getSftpPanelWrapper() != null) {
             mainWindow.getSftpPanelWrapper().removeWidgetCache(tab.getId());
         }
@@ -702,11 +697,8 @@ public class TerminalSessionManager {
     public void closeAllTerminals() {
         for (List<TerminalTab> tabs : model.getFolderTabsMap().values()) {
             for (TerminalTab tab : tabs) {
-                if (tab.getTerminalPanel() != null) {
-                    tab.getTerminalPanel().close();
-                    if (tab.getTerminalPanel().getSshService() != null) {
-                        tab.getTerminalPanel().getSshService().disconnect();
-                    }
+                if (tab != null) {
+                    tab.close();
                 }
             }
         }

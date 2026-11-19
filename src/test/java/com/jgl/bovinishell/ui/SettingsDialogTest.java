@@ -858,6 +858,49 @@ public class SettingsDialogTest {
         }
     }
 
+    @Test
+    @DisplayName("验证右上角导入主题包按钮显隐切换时顶部面包屑高度恒定，下方内容卡片零位移零跳动")
+    void testBreadcrumbBarHeightInvarianceOnImportThemeButtonToggle() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) return;
+        SwingUtilities.invokeAndWait(() -> {
+            SettingsDialog dialog = new SettingsDialog(null);
+            try {
+                dialog.setSize(1024, 690);
+                Container cp = dialog.getContentPane();
+                cp.setSize(1024, 690);
+
+                JPanel cardsPanel = dialog.getCardsPanel();
+                Container rightPanel = cardsPanel.getParent();
+                rightPanel.setSize(750, 650);
+                rightPanel.doLayout();
+
+                JButton btn = dialog.getTopImportThemeBtn();
+                assertNotNull(btn, "导入主题包按钮不应为空");
+                assertFalse(btn.isVisible(), "初始状态下导入主题包按钮应隐藏");
+
+                int yHidden = cardsPanel.getY();
+                int hHidden = cardsPanel.getHeight();
+
+                btn.setVisible(true);
+                rightPanel.doLayout();
+
+                int yVisible = cardsPanel.getY();
+                int hVisible = cardsPanel.getHeight();
+
+                assertEquals(yHidden, yVisible, "按钮由隐藏变为显示时，下方卡片容器 Y 坐标必须绝对恒定，不得下顶跳动");
+                assertEquals(hHidden, hVisible, "按钮由隐藏变为显示时，下方卡片容器高度必须绝对恒定，不得缩减跳动");
+
+                btn.setVisible(false);
+                rightPanel.doLayout();
+
+                assertEquals(yHidden, cardsPanel.getY(), "按钮由显示切回隐藏时，下方卡片容器 Y 坐标必须保持绝对恒定");
+                assertEquals(hHidden, cardsPanel.getHeight(), "按钮由显示切回隐藏时，下方卡片容器高度必须保持绝对恒定");
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
     @SuppressWarnings("unchecked")
     private static <T extends Component> java.util.List<T> findComponents(Container parent, Class<T> clazz) {
         java.util.List<T> list = new java.util.ArrayList<>();

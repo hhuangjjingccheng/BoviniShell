@@ -22,7 +22,7 @@
     "inlineAutocomplete": true,
     "keywordHighlight": true,
     "mmapScrollbackEnabled": true,
-    "mmapScrollbackMaxMb": 16,
+    "mmapScrollbackMaxMb": 8,
     "aiErrorInterceptEnabled": true
   },
   "explorerBackgroundImagePath": "",

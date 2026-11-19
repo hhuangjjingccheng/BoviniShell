@@ -19,6 +19,7 @@ import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.model.SyncResult;
+import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
@@ -70,6 +71,9 @@ public class BoviniShellLauncher {
 
         // 初始化应用上下文（Guice 依赖注入容器）
         AppContext.init();
+
+        // 启动时自动清理：扫描终端回滚缓存目录，自动清理历史非正常退出残留的孤儿 .mmap 缓存文件
+        MmapScrollbackBuffer.cleanupOrphanBackingFiles();
 
         // 核心架构优化：在启动主流程最早阶段并发预热与预加载所有已配置的区域壁纸（IO 线程池多核并行解码并加速为 GPU 纹理），
         // 杜绝首次冷启动窗口渲染竞争、白底闪烁或卡顿延迟

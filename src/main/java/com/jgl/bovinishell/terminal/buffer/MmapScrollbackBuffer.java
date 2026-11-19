@@ -14,6 +14,7 @@ import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -22,7 +23,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.regex.Pattern;
 
@@ -41,6 +44,19 @@ import java.util.regex.Pattern;
  */
 public class MmapScrollbackBuffer implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(MmapScrollbackBuffer.class);
+
+    private static final Set<MmapScrollbackBuffer> ACTIVE_BUFFERS = ConcurrentHashMap.newKeySet();
+
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            for (MmapScrollbackBuffer buffer : ACTIVE_BUFFERS) {
+                try {
+                    buffer.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }, "bovini-mmap-scrollback-cleanup"));
+    }
 
     private static final int INDEX_ENTRY_BYTES = 12;
     private static final int MIN_CAPACITY_BYTES = 4096;
@@ -128,6 +144,11 @@ public class MmapScrollbackBuffer implements AutoCloseable {
             );
             this.dataRing = fileChannel.map(FileChannel.MapMode.READ_WRITE, 0L, this.capacityBytes);
             this.lineIndexRing = ByteBuffer.allocateDirect(this.maxLines * INDEX_ENTRY_BYTES);
+            try {
+                backingFile.toFile().deleteOnExit();
+            } catch (Throwable ignored) {
+            }
+            ACTIVE_BUFFERS.add(this);
         } catch (IOException e) {
             throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "初始化 MMAP 终端回滚缓冲区失败: " + backingFile, e);
         }
@@ -530,6 +551,7 @@ public class MmapScrollbackBuffer implements AutoCloseable {
                 return;
             }
             closed = true;
+            ACTIVE_BUFFERS.remove(this);
             pendingLine.setLength(0);
             DirectBufferCleaner.clean(dataRing);
             DirectBufferCleaner.clean(lineIndexRing);
@@ -538,14 +560,93 @@ public class MmapScrollbackBuffer implements AutoCloseable {
             } catch (IOException e) {
                 log.debug("关闭 MMAP 回滚通道异常: {}", e.getMessage());
             }
+            boolean deleted = false;
             try {
-                Files.deleteIfExists(backingFile);
+                deleted = Files.deleteIfExists(backingFile);
             } catch (IOException e) {
-                log.debug("清理临时 MMAP 回滚文件延迟至进程退出: {}", backingFile);
+                log.debug("首次尝试删除 MMAP 回滚文件失败: {}", e.getMessage());
+            }
+            if (!deleted && Files.exists(backingFile)) {
+                System.gc();
+                try {
+                    deleted = Files.deleteIfExists(backingFile);
+                } catch (IOException e) {
+                    log.debug("重试删除 MMAP 回滚文件失败: {}", e.getMessage());
+                }
+            }
+            if (!deleted && Files.exists(backingFile)) {
                 backingFile.toFile().deleteOnExit();
             }
         } finally {
             rwLock.writeLock().unlock();
         }
+    }
+
+    /**
+     * 扫描终端回滚缓存目录并自动清理上次非正常退出残留的 .mmap 临时文件。
+     *
+     * @return 成功清理的文件数量
+     */
+    public static int cleanupOrphanBackingFiles() {
+        Path cacheDir = AppConstants.isUnitTestEnvironment()
+                ? Paths.get(System.getProperty("java.io.tmpdir"), "bovinishell-test-scrollback")
+                : Paths.get(AppConstants.SCROLLBACK_CACHE_DIR);
+        return cleanupOrphanBackingFiles(cacheDir);
+    }
+
+    /**
+     * 扫描指定回滚缓存目录并自动清理历史残留的 .mmap 临时文件。
+     *
+     * @param cacheDir 回滚缓存目录路径
+     * @return 成功清理的文件数量
+     */
+    public static int cleanupOrphanBackingFiles(Path cacheDir) {
+        if (cacheDir == null || !Files.exists(cacheDir) || !Files.isDirectory(cacheDir)) {
+            return 0;
+        }
+        int cleanedCount = 0;
+        long totalBytesFreed = 0L;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(cacheDir, "*.mmap")) {
+            for (Path file : stream) {
+                try {
+                    // 若当前正在被本进程活动会话占用的映射文件，安全跳过
+                    boolean isActive = false;
+                    for (MmapScrollbackBuffer active : ACTIVE_BUFFERS) {
+                        if (file.equals(active.getBackingFile())) {
+                            isActive = true;
+                            break;
+                        }
+                    }
+                    if (isActive) {
+                        continue;
+                    }
+
+                    long size = Files.size(file);
+                    if (Files.deleteIfExists(file)) {
+                        cleanedCount++;
+                        totalBytesFreed += size;
+                    }
+                } catch (Exception ex) {
+                    log.debug("清理孤儿 MMAP 缓存文件失败: {} - {}", file, ex.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("扫描终端回滚缓存目录失败: {}", e.getMessage());
+        }
+        if (cleanedCount > 0) {
+            log.info("启动自动清理完成：成功删除 {} 个历史残留 MMAP 缓存文件，释放磁盘空间 {} MB",
+                    cleanedCount, String.format(Locale.ROOT, "%.2f", totalBytesFreed / (1024.0 * 1024.0)));
+        }
+        return cleanedCount;
+    }
+
+    /**
+     * 独立执行清理任务的入口方法。
+     *
+     * @param args 命令行参数
+     */
+    public static void main(String[] args) {
+        int cleaned = cleanupOrphanBackingFiles();
+        System.out.println("Cleaned " + cleaned + " orphan mmap buffer files.");
     }
 }

@@ -146,6 +146,7 @@ public class SettingsDialog extends JDialog {
     private JLabel breadcrumbLabel;
 
     // 右侧内容卡片容器
+    private JPanel rightContentPanel;
     private JPanel cardsPanel;
     private CardLayout cardLayout;
 
@@ -225,6 +226,7 @@ public class SettingsDialog extends JDialog {
     private JCheckBox inlineAutocompleteCheckBox;
     private JCheckBox keywordHighlightCheckBox;
     private JCheckBox mmapScrollbackCheckBox;
+    private DropdownSelectButton<Integer> mmapScrollbackSizeSelectBtn;
     private JCheckBox aiErrorInterceptCheckBox;
     private JTextField wallpaperPathField;
     private JButton wallpaperBrowseBtn;
@@ -500,13 +502,35 @@ public class SettingsDialog extends JDialog {
         leftSidebarPanel.add(treeContainer, BorderLayout.CENTER);
 
         // 2. 右侧内容区 (顶部面包屑 + 卡片内容)
-        JPanel rightContentPanel = new JPanel(new BorderLayout());
+        rightContentPanel = new JPanel(new BorderLayout());
         rightContentPanel.setOpaque(false);
 
-        // 顶部面包屑栏
-        JPanel breadcrumbBar = new JPanel(new BorderLayout());
+        // 顶部面包屑栏 (完全透明沉浸式，高度恒定固定，杜绝右侧「导入主题包」按钮显隐切换时导致下方内容跳动闪烁)
+        JPanel breadcrumbBar = new JPanel(new BorderLayout()) {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                int labelH = breadcrumbLabel != null ? breadcrumbLabel.getPreferredSize().height : 20;
+                int btnH = topImportThemeBtn != null ? topImportThemeBtn.getPreferredSize().height : 28;
+                Insets insets = getInsets();
+                int insetsH = insets != null ? insets.top + insets.bottom : 20;
+                int targetH = Math.max(labelH, btnH) + insetsH;
+                return new Dimension(d.width, Math.max(48, targetH));
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return getPreferredSize();
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension d = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, d.height);
+            }
+        };
         breadcrumbBar.setOpaque(false);
-        breadcrumbBar.setBorder(new EmptyBorder(12, 16, 8, 16));
+        breadcrumbBar.setBorder(new EmptyBorder(10, 16, 10, 16));
 
         breadcrumbLabel = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR) + "  ›  " + I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE));
         breadcrumbLabel.setFont(FontUtils.getUIFont(Font.BOLD, TITLE_FONT_SIZE));
@@ -1711,7 +1735,7 @@ public class SettingsDialog extends JDialog {
                 : (state.opacity > 0 ? state.opacity : 25);
 
         if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
-            g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+            g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
             int imgW = img.getWidth();
             int imgH = img.getHeight();
             String style = state.style != null ? state.style.toUpperCase() : "COVER";
@@ -1755,7 +1779,7 @@ public class SettingsDialog extends JDialog {
         }
 
         // 2. 内部拟真骨架
-        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+        g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
         g2.setColor(isDark ? new Color(0, 0, 0, 95) : new Color(240, 243, 248, 195));
         g2.fillRect(r.x, r.y, r.width, 20);
 
@@ -2333,7 +2357,7 @@ public class SettingsDialog extends JDialog {
                 : (state.opacity > 0 ? state.opacity : 25);
 
         if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
-            g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+            g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
             int imgW = img.getWidth();
             int imgH = img.getHeight();
             String style = state.style != null ? state.style.toUpperCase() : "COVER";
@@ -2384,7 +2408,7 @@ public class SettingsDialog extends JDialog {
         }
 
         // 3. 绘制区块内的拟真 UI 骨架与空间方位标题（左 / 中 / 右 / 下）
-        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+        g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
 
         // 区块顶部微缩半透明栏
         g2.setColor(isDark ? new Color(0, 0, 0, 95) : new Color(240, 243, 248, 195));
@@ -3070,32 +3094,66 @@ public class SettingsDialog extends JDialog {
         mmapScrollbackCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK));
         mmapScrollbackCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         mmapScrollbackCheckBox.setOpaque(false);
+        mmapScrollbackCheckBox.addActionListener(e -> {
+            if (mmapScrollbackSizeSelectBtn != null) {
+                mmapScrollbackSizeSelectBtn.setEnabled(mmapScrollbackCheckBox.isSelected());
+            }
+        });
         form.add(mmapScrollbackCheckBox, gbc);
 
         gbc.gridy = 26;
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK_DESC)), gbc);
 
+        gbc.gridx = 0;
         gbc.gridy = 27;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(6, 22, 6, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK_SIZE)), gbc);
+
+        gbc.gridx = 1;
+        mmapScrollbackSizeSelectBtn = new DropdownSelectButton<>(item -> item != null ? item + " MB" : "");
+        mmapScrollbackSizeSelectBtn.addItem(2);
+        mmapScrollbackSizeSelectBtn.addItem(4);
+        mmapScrollbackSizeSelectBtn.addItem(8);
+        mmapScrollbackSizeSelectBtn.addItem(16);
+        mmapScrollbackSizeSelectBtn.addItem(32);
+        mmapScrollbackSizeSelectBtn.addItem(64);
+        mmapScrollbackSizeSelectBtn.addItem(128);
+        mmapScrollbackSizeSelectBtn.addItem(256);
+        mmapScrollbackSizeSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        mmapScrollbackSizeSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        mmapScrollbackSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        form.add(mmapScrollbackSizeSelectBtn, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 28;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(0, 22, 6, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK_SIZE_DESC)), gbc);
+
+        gbc.gridy = 29;
         gbc.insets = new Insets(6, 0, 2, 12);
         aiErrorInterceptCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_AI_ERROR_INTERCEPT));
         aiErrorInterceptCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         aiErrorInterceptCheckBox.setOpaque(false);
         form.add(aiErrorInterceptCheckBox, gbc);
 
-        gbc.gridy = 28;
+        gbc.gridy = 30;
         gbc.insets = new Insets(0, 22, 6, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_AI_ERROR_INTERCEPT_DESC)), gbc);
 
         // 6. 当前激活的 GPU 硬件加速渲染管线（只读状态）
-        gbc.gridy = 29;
+        gbc.gridy = 31;
         gbc.insets = new Insets(8, 0, 10, 12);
         form.add(createDescriptionLabel(I18nUtils.getString(
                 I18nKeys.SETTINGS_TERMINAL_GPU_PIPELINE_STATUS, GpuRenderPipeline.describeActivePipeline())), gbc);
 
         // 7. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
-        gbc.gridy = 30;
+        gbc.gridy = 32;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
@@ -3198,6 +3256,7 @@ public class SettingsDialog extends JDialog {
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
+                Shape oldClip = g2.getClip();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -3213,29 +3272,33 @@ public class SettingsDialog extends JDialog {
 
                     // 2. 若存在壁纸则复用壁纸轻量底图
                     if (previewImageCache != null) {
-                        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
-                        int imgW = previewImageCache.getWidth();
-                        int imgH = previewImageCache.getHeight();
-                        if (imgW > 0 && imgH > 0) {
-                            double scale = Math.max((double) w / imgW, (double) h / imgH);
-                            int dw = (int) Math.round(imgW * scale);
-                            int dh = (int) Math.round(imgH * scale);
-                            int dx = (w - dw) / 2;
-                            int dy = (h - dh) / 2;
-                            g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
+                        g2.clip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
+                        try {
+                            int imgW = previewImageCache.getWidth();
+                            int imgH = previewImageCache.getHeight();
+                            if (imgW > 0 && imgH > 0) {
+                                double scale = Math.max((double) w / imgW, (double) h / imgH);
+                                int dw = (int) Math.round(imgW * scale);
+                                int dh = (int) Math.round(imgH * scale);
+                                int dx = (w - dw) / 2;
+                                int dy = (h - dh) / 2;
+                                g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
 
-                            int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
-                            float maskAlpha = Math.clamp(1.0f - (val / 100.0f), 0.0f, 1.0f);
-                            if (maskAlpha > 0.01f) {
-                                int alpha = Math.min(255, Math.round(maskAlpha * 255));
-                                g2.setColor(new Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue(), alpha));
-                                g2.fillRect(0, 0, w, h);
+                                int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
+                                float maskAlpha = Math.clamp(1.0f - (val / 100.0f), 0.0f, 1.0f);
+                                if (maskAlpha > 0.01f) {
+                                    int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                                    g2.setColor(new Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue(), alpha));
+                                    g2.fillRect(0, 0, w, h);
+                                }
                             }
+                        } finally {
+                            g2.setClip(oldClip);
                         }
                     }
 
-                    // 3. 边框
-                    g2.setClip(null);
+                    // 3. 边框 (恢复原始剪裁区，严禁设为 null 破坏 JViewport 视口限制)
+                    g2.setClip(oldClip);
                     g2.setColor(ThemeUtils.getHeaderSeparatorColor());
                     g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
 
@@ -3322,6 +3385,7 @@ public class SettingsDialog extends JDialog {
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
+                Shape oldClip = g2.getClip();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     int w = getWidth();
@@ -3339,32 +3403,36 @@ public class SettingsDialog extends JDialog {
 
                     // 3. 图片与遮罩
                     if (previewImageCache != null) {
-                        g2.setClip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
-                        int imgW = previewImageCache.getWidth();
-                        int imgH = previewImageCache.getHeight();
-                        if (imgW > 0 && imgH > 0) {
-                            double scale = Math.max((double) w / imgW, (double) h / imgH);
-                            int dw = (int) Math.round(imgW * scale);
-                            int dh = (int) Math.round(imgH * scale);
-                            int dx = (w - dw) / 2;
-                            int dy = (h - dh) / 2;
-                            g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
+                        g2.clip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
+                        try {
+                            int imgW = previewImageCache.getWidth();
+                            int imgH = previewImageCache.getHeight();
+                            if (imgW > 0 && imgH > 0) {
+                                double scale = Math.max((double) w / imgW, (double) h / imgH);
+                                int dw = (int) Math.round(imgW * scale);
+                                int dh = (int) Math.round(imgH * scale);
+                                int dx = (w - dw) / 2;
+                                int dy = (h - dh) / 2;
+                                g2.drawImage(previewImageCache, dx, dy, dw, dh, null);
 
-                            int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
-                            float maskAlpha = Math.clamp(1.0f - (val / 100.0f), 0.0f, 1.0f);
-                            if (maskAlpha > 0.01f) {
-                                int alpha = Math.min(255, Math.round(maskAlpha * 255));
-                                g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), alpha));
-                                g2.fillRect(0, 0, w, h);
+                                int val = wallpaperOpacitySlider != null ? wallpaperOpacitySlider.getValue() : 25;
+                                float maskAlpha = Math.clamp(1.0f - (val / 100.0f), 0.0f, 1.0f);
+                                if (maskAlpha > 0.01f) {
+                                    int alpha = Math.min(255, Math.round(maskAlpha * 255));
+                                    g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), alpha));
+                                    g2.fillRect(0, 0, w, h);
+                                }
                             }
+                            // 绘制模拟终端文字预览
+                            g2.setColor(isDark ? new Color(130, 220, 130) : new Color(30, 120, 30));
+                            g2.setFont(FontUtils.getTerminalFont(Font.PLAIN, 10f));
+                            g2.drawString("user@bovini:~$ ls -la", 8, 20);
+                            g2.setColor(isDark ? Color.WHITE : Color.BLACK);
+                            g2.drawString("total 64", 8, 36);
+                            g2.drawString("-rw-r--r-- config.json", 8, 52);
+                        } finally {
+                            g2.setClip(oldClip);
                         }
-                        // 绘制模拟终端文字预览
-                        g2.setColor(isDark ? new Color(130, 220, 130) : new Color(30, 120, 30));
-                        g2.setFont(FontUtils.getTerminalFont(Font.PLAIN, 10f));
-                        g2.drawString("user@bovini:~$ ls -la", 8, 20);
-                        g2.setColor(isDark ? Color.WHITE : Color.BLACK);
-                        g2.drawString("total 64", 8, 36);
-                        g2.drawString("-rw-r--r-- config.json", 8, 52);
                     } else {
                         g2.setColor(UIManager.getColor("Label.disabledForeground"));
                         g2.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
@@ -3373,6 +3441,7 @@ public class SettingsDialog extends JDialog {
                         g2.drawString(txt, (w - fm.stringWidth(txt)) / 2, (h + fm.getAscent() - fm.getDescent()) / 2);
                     }
                 } finally {
+                    g2.setClip(oldClip);
                     g2.dispose();
                 }
             }
@@ -3714,6 +3783,22 @@ public class SettingsDialog extends JDialog {
         if (mmapScrollbackCheckBox != null) {
             mmapScrollbackCheckBox.setSelected(config.isTerminalMmapScrollbackEnabled());
         }
+        if (mmapScrollbackSizeSelectBtn != null) {
+            int mb = config.getTerminalMmapScrollbackMaxMb();
+            if (mb <= 0) mb = AppConstants.DEFAULT_MMAP_SCROLLBACK_MB;
+            boolean found = false;
+            for (int i = 0; i < mmapScrollbackSizeSelectBtn.getItemCount(); i++) {
+                if (Integer.valueOf(mb).equals(mmapScrollbackSizeSelectBtn.getItemAt(i))) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                mmapScrollbackSizeSelectBtn.addItem(mb);
+            }
+            mmapScrollbackSizeSelectBtn.setSelectedItem(mb);
+            mmapScrollbackSizeSelectBtn.setEnabled(config.isTerminalMmapScrollbackEnabled());
+        }
         if (aiErrorInterceptCheckBox != null) {
             aiErrorInterceptCheckBox.setSelected(config.isTerminalAiErrorInterceptEnabled());
         }
@@ -3893,6 +3978,11 @@ public class SettingsDialog extends JDialog {
             } else {
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
             }
+            if (rightContentPanel != null) {
+                rightContentPanel.revalidate();
+                rightContentPanel.repaint();
+            }
+            getContentPane().repaint();
         });
 
         okBtn.addActionListener(e -> {
@@ -3988,6 +4078,10 @@ public class SettingsDialog extends JDialog {
         if (mmapScrollbackCheckBox != null) {
             mmapScrollbackCheckBox.setSelected(true);
         }
+        if (mmapScrollbackSizeSelectBtn != null) {
+            mmapScrollbackSizeSelectBtn.setSelectedItem(AppConstants.DEFAULT_MMAP_SCROLLBACK_MB);
+            mmapScrollbackSizeSelectBtn.setEnabled(true);
+        }
         if (aiErrorInterceptCheckBox != null) {
             aiErrorInterceptCheckBox.setSelected(true);
         }
@@ -4076,6 +4170,9 @@ public class SettingsDialog extends JDialog {
         }
         if (mmapScrollbackCheckBox != null) {
             config.setTerminalMmapScrollbackEnabled(mmapScrollbackCheckBox.isSelected());
+        }
+        if (mmapScrollbackSizeSelectBtn != null && mmapScrollbackSizeSelectBtn.getSelectedItem() != null) {
+            config.setTerminalMmapScrollbackMaxMb(mmapScrollbackSizeSelectBtn.getSelectedItem());
         }
         if (aiErrorInterceptCheckBox != null) {
             config.setTerminalAiErrorInterceptEnabled(aiErrorInterceptCheckBox.isSelected());
@@ -4407,6 +4504,14 @@ public class SettingsDialog extends JDialog {
 
     public JButton getAreaImportThemeBtn() {
         return topImportThemeBtn;
+    }
+
+    public JCheckBox getMmapScrollbackCheckBox() {
+        return mmapScrollbackCheckBox;
+    }
+
+    public DropdownSelectButton<Integer> getMmapScrollbackSizeSelectBtn() {
+        return mmapScrollbackSizeSelectBtn;
     }
 
     public JButton getDialogImportThemeBtn() {
