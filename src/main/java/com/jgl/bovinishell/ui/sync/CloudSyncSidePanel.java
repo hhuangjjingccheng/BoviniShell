@@ -705,36 +705,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         masterChangesCheckBox.setSelected(total > 0 && checkedPaths.size() == total);
         updatingMasterCheck = false;
 
-        if (changesCollapsed) {
+        if (changesCollapsed || currentChanges.isEmpty()) {
             GridBagConstraints glue = new GridBagConstraints();
             glue.gridx = 0;
             glue.gridy = 0;
-            glue.weightx = 1.0;
-            glue.weighty = 1.0;
-            glue.fill = GridBagConstraints.BOTH;
-            JPanel spacer = new JPanel();
-            spacer.setOpaque(false);
-            changesListPanel.add(spacer, glue);
-        } else if (currentChanges.isEmpty()) {
-            JPanel emptyBox = new InnerGlassCardPanel();
-            emptyBox.setLayout(new GridBagLayout());
-            emptyBox.setBorder(new EmptyBorder(16, 10, 16, 10));
-
-            GridBagConstraints egbc = new GridBagConstraints();
-            egbc.gridx = 0;
-            egbc.gridy = 0;
-            egbc.anchor = GridBagConstraints.CENTER;
-            Color muted = UIManager.getColor("Label.disabledForeground");
-            JLabel emptyLabel = new JLabel("No changes (Working tree clean)", SwingConstants.CENTER);
-            emptyLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-            emptyLabel.setForeground(muted);
-            emptyBox.add(emptyLabel, egbc);
-
-            changesListPanel.add(emptyBox, createFullWidthGbc(0, new Insets(2, 0, 0, 0)));
-
-            GridBagConstraints glue = new GridBagConstraints();
-            glue.gridx = 0;
-            glue.gridy = 1;
             glue.weightx = 1.0;
             glue.weighty = 1.0;
             glue.fill = GridBagConstraints.BOTH;
@@ -1681,6 +1655,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
 
     public List<GitFileChange> getCurrentChanges() {
         return List.copyOf(currentChanges);
+    }
+
+    public JPanel getChangesListPanel() {
+        return changesListPanel;
     }
 
     @Override

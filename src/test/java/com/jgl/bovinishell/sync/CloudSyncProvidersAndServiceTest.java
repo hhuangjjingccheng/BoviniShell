@@ -388,6 +388,14 @@ public class CloudSyncProvidersAndServiceTest {
             assertFalse(commitPanel.isChangesCollapsed(), "再次点击后 Changes 列表应展开");
             assertNotNull(commitPanel.getAmendCheckBox(), "Commit 面板必须包含 Amend 复选框");
             assertNotNull(commitPanel.getCommitMessageArea(), "Commit 面板必须包含多行 Commit Message 编辑器");
+            assertNotNull(commitPanel.getChangesListPanel(), "Changes 列表面板不应为空");
+
+            // 验证当无变更 (clean working tree) 时，彻底移除 "No changes" 提示标签，仅留白
+            List<javax.swing.JLabel> changesLabels = new java.util.ArrayList<>();
+            collectAll(commitPanel.getChangesListPanel(), javax.swing.JLabel.class, changesLabels);
+            boolean hasNoChangesPrompt = changesLabels.stream()
+                    .anyMatch(l -> l.getText() != null && l.getText().toLowerCase().contains("no changes"));
+            assertFalse(hasNoChangesPrompt, "无文件变更时应保持纯净留白，不应展示 No changes 文本卡片");
 
             GitLogPanel logPanel = new GitLogPanel(null);
             assertNotNull(logPanel.getCommitTable(), "Git Log 面板必须包含中央提交图谱表格");
