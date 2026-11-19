@@ -375,13 +375,17 @@ public final class DialogWallpaperSupport {
             rootPane.putClientProperty(CLIENT_PROP_INSTALLED, Boolean.TRUE);
             AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.DIALOG);
             Runnable listener = () -> {
-                if (dialog.isDisplayable()) {
-                    syncContainerOpacityForWallpaper(dialog.getContentPane());
-                    dialog.repaint();
-                }
+                syncContainerOpacityForWallpaper(dialog.getContentPane());
+                dialog.repaint();
             };
             renderer.addChangeListener(listener);
             dialog.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowOpened(WindowEvent e) {
+                    syncContainerOpacityForWallpaper(dialog.getContentPane());
+                    dialog.repaint();
+                }
+
                 @Override
                 public void windowClosed(WindowEvent e) {
                     renderer.removeChangeListener(listener);
@@ -404,7 +408,8 @@ public final class DialogWallpaperSupport {
     public static void syncAreaGlassStyle(Container root, AreaType areaType) {
         if (root == null) return;
         AreaType effectiveArea = areaType != null ? areaType : AreaType.DIALOG;
-        boolean hasWallpaper = AreaWallpaperRenderer.forArea(effectiveArea).hasWallpaper();
+        boolean hasWallpaper = AreaWallpaperRenderer.forArea(effectiveArea).hasWallpaper()
+                || AreaWallpaperRenderer.forArea(effectiveArea).hasWallpaperConfigured();
         syncAreaGlassStyleRecursive(root, hasWallpaper);
     }
 
@@ -580,6 +585,8 @@ public final class DialogWallpaperSupport {
         if (origStyle != null && (origStyle.contains("buttonType: toolbar") || origStyle.contains("buttonType: borderless"))) {
             return;
         }
+
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         if (hasWallpaper) {
             button.setOpaque(false);

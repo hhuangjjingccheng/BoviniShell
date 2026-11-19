@@ -645,18 +645,9 @@ public class SettingsDialog extends JDialog {
         JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightBtns.setOpaque(false);
 
-        cancelBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_CANCEL));
-        cancelBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        cancelBtn.setFocusable(false);
-
-        applyBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_APPLY));
-        applyBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        applyBtn.setFocusable(false);
-
-        okBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_OK));
-        okBtn.putClientProperty("JButton.buttonType", "default");
-        okBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
-        okBtn.setFocusable(false);
+        cancelBtn = createActionButton(I18nUtils.getString(I18nKeys.COMMON_CANCEL), false);
+        applyBtn = createActionButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_APPLY), false);
+        okBtn = createActionButton(I18nUtils.getString(I18nKeys.COMMON_OK), true);
 
         rightBtns.add(cancelBtn);
         rightBtns.add(applyBtn);
@@ -2053,11 +2044,28 @@ public class SettingsDialog extends JDialog {
     private JButton createImportThemePackageButton() {
         JButton btn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_BTN_IMPORT_THEME_PACKAGE));
         btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 8; margin: 2,12,2,12;");
+        btn.putClientProperty(FlatClientProperties.STYLE, "borderWidth: 1; default.borderWidth: 1; arc: 8; margin: 2,12,2,12;");
+        btn.setOpaque(false);
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.setToolTipText("一键导入整套壁纸文件夹，自动识别匹配主体（左/中/右/下）与弹框（窗/菜/浮）");
         btn.addActionListener(e -> handleImportThemePackage());
+        return btn;
+    }
+
+    /**
+     * 构建遵循「导入主题包」统一视觉标准的操作按钮，支持方案 A 水晶玻璃微透与圆角边距规范。
+     */
+    private JButton createActionButton(String text, boolean isDefault) {
+        JButton btn = new JButton(text);
+        btn.setFont(FontUtils.getUIFont(isDefault ? Font.BOLD : Font.PLAIN, 12.5f));
+        btn.putClientProperty(FlatClientProperties.STYLE, "borderWidth: 1; default.borderWidth: 1; arc: 8; margin: 2,14,2,14;");
+        btn.setOpaque(false);
+        btn.setFocusable(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (isDefault) {
+            btn.putClientProperty("JButton.buttonType", "default");
+        }
         return btn;
     }
 
@@ -2172,6 +2180,8 @@ public class SettingsDialog extends JDialog {
         if (dialogWpPreviewCard != null) {
             dialogWpPreviewCard.repaint();
         }
+        DialogWallpaperSupport.syncContainerOpacityForWallpaper(getContentPane());
+        getContentPane().repaint();
 
         return result;
     }
@@ -3978,6 +3988,7 @@ public class SettingsDialog extends JDialog {
             } else {
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
             }
+            DialogWallpaperSupport.syncContainerOpacityForWallpaper(getContentPane());
             if (rightContentPanel != null) {
                 rightContentPanel.revalidate();
                 rightContentPanel.repaint();

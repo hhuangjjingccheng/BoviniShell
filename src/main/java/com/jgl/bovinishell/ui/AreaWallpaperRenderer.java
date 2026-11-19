@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -298,6 +300,12 @@ public class AreaWallpaperRenderer {
         } catch (Throwable t) {
             log.trace("获取 ConfigRepository 异常: {}", t.getMessage());
         }
+        if (config == null) {
+            try {
+                config = AppConfigManager.loadConfig();
+            } catch (Throwable ignored) {
+            }
+        }
         if (config == null) return;
 
         wallpaperLock.lock();
@@ -453,7 +461,14 @@ public class AreaWallpaperRenderer {
         return compatible;
     }
 
+    private void ensureConfigLoaded() {
+        if (wallpaperPath == null) {
+            reloadWallpaperConfig();
+        }
+    }
+
     public boolean hasWallpaper() {
+        ensureConfigLoaded();
         return wallpaperImage != null && wallpaperPath != null && !wallpaperPath.isEmpty();
     }
 
@@ -461,10 +476,12 @@ public class AreaWallpaperRenderer {
      * 判断当前区域是否配置了有效的壁纸路径（无论底层图片是否已完成异步 IO 解码）
      */
     public boolean hasWallpaperConfigured() {
+        ensureConfigLoaded();
         return wallpaperPath != null && !wallpaperPath.trim().isEmpty();
     }
 
     public String getWallpaperPath() {
+        ensureConfigLoaded();
         return wallpaperPath;
     }
 

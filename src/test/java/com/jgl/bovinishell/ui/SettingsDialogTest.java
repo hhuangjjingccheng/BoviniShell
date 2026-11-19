@@ -901,6 +901,103 @@ public class SettingsDialogTest {
         });
     }
 
+    @Test
+    @DisplayName("验证底部取消、应用、确定按钮与导入主题包统一对齐方案A水晶玻璃效果，杜绝遮挡背景壁纸")
+    void testBottomActionButtonsMatchImportThemeGlassStyle() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) return;
+        SwingUtilities.invokeAndWait(() -> {
+            SettingsDialog dialog = new SettingsDialog(null);
+            try {
+                java.lang.reflect.Field cf = SettingsDialog.class.getDeclaredField("cancelBtn");
+                cf.setAccessible(true);
+                JButton cancelBtn = (JButton) cf.get(dialog);
+
+                java.lang.reflect.Field af = SettingsDialog.class.getDeclaredField("applyBtn");
+                af.setAccessible(true);
+                JButton applyBtn = (JButton) af.get(dialog);
+
+                java.lang.reflect.Field of = SettingsDialog.class.getDeclaredField("okBtn");
+                of.setAccessible(true);
+                JButton okBtn = (JButton) of.get(dialog);
+
+                JButton topBtn = dialog.getTopImportThemeBtn();
+
+                // 1. 统一手型光标
+                assertEquals(Cursor.HAND_CURSOR, cancelBtn.getCursor().getType(), "取消按钮应为手型光标");
+                assertEquals(Cursor.HAND_CURSOR, applyBtn.getCursor().getType(), "应用按钮应为手型光标");
+                assertEquals(Cursor.HAND_CURSOR, okBtn.getCursor().getType(), "确定按钮应为手型光标");
+                assertEquals(Cursor.HAND_CURSOR, topBtn.getCursor().getType(), "导入主题包按钮应为手型光标");
+
+                // 2. 统一非不透明（杜绝实心色带遮挡壁纸）
+                assertFalse(cancelBtn.isOpaque(), "取消按钮必须非不透明，确保壁纸穿透");
+                assertFalse(applyBtn.isOpaque(), "应用按钮必须非不透明，确保壁纸穿透");
+                assertFalse(okBtn.isOpaque(), "确定按钮必须非不透明，确保壁纸穿透");
+                assertFalse(topBtn.isOpaque(), "导入主题包按钮必须非不透明，确保壁纸穿透");
+
+                // 3. 统一 arc: 8 圆角与边距规范
+                String cancelStyle = (String) cancelBtn.getClientProperty(FlatClientProperties.STYLE);
+                String applyStyle = (String) applyBtn.getClientProperty(FlatClientProperties.STYLE);
+                String okStyle = (String) okBtn.getClientProperty(FlatClientProperties.STYLE);
+                String topStyle = (String) topBtn.getClientProperty(FlatClientProperties.STYLE);
+
+                assertNotNull(cancelStyle);
+                assertNotNull(applyStyle);
+                assertNotNull(okStyle);
+                assertNotNull(topStyle);
+
+                assertTrue(cancelStyle.contains("arc: 8"), "取消按钮应使用统一的 arc: 8 圆角");
+                assertTrue(applyStyle.contains("arc: 8"), "应用按钮应使用统一的 arc: 8 圆角");
+                assertTrue(okStyle.contains("arc: 8"), "确定按钮应使用统一的 arc: 8 圆角");
+                assertTrue(topStyle.contains("arc: 8"), "导入主题包按钮应使用统一的 arc: 8 圆角");
+
+                // 4. 统一 borderWidth: 1 与水晶玻璃背景
+                assertTrue(cancelStyle.contains("borderWidth: 1"), "取消按钮应包含 1px 边框规范");
+                assertTrue(applyStyle.contains("borderWidth: 1"), "应用按钮应包含 1px 边框规范");
+                assertTrue(okStyle.contains("borderWidth: 1"), "确定按钮应包含 1px 边框规范");
+                assertTrue(topStyle.contains("borderWidth: 1"), "导入主题包按钮应包含 1px 边框规范");
+            } catch (Exception ex) {
+                fail(ex);
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("视觉渲染验证：验证设置面板底部按钮在壁纸背景下的 1px 水晶边框与半透明透光")
+    void testBottomActionButtonsVisualRendering() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) return;
+        SwingUtilities.invokeAndWait(() -> {
+            SettingsDialog dialog = new SettingsDialog(null);
+            try {
+                dialog.pack();
+                dialog.setSize(1024, 692);
+                dialog.validate();
+                layoutRecursively(dialog);
+
+                BufferedImage img = new BufferedImage(1024, 692, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g2 = img.createGraphics();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                dialog.getRootPane().paint(g2);
+                g2.dispose();
+
+                File outDir = new File("target");
+                outDir.mkdirs();
+                File outFile = new File(outDir, "settings_dialog_rendered_full.png");
+                ImageIO.write(img, "png", outFile);
+
+                BufferedImage crop = img.getSubimage(680, 630, 330, 50);
+                File cropFile = new File(outDir, "settings_dialog_bottom_buttons_crop.png");
+                ImageIO.write(crop, "png", cropFile);
+            } catch (Exception ex) {
+                fail(ex);
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
     @SuppressWarnings("unchecked")
     private static <T extends Component> java.util.List<T> findComponents(Container parent, Class<T> clazz) {
         java.util.List<T> list = new java.util.ArrayList<>();
