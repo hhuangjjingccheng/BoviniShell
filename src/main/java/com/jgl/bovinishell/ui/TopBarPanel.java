@@ -430,11 +430,12 @@ public class TopBarPanel extends JPanel {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(event.getFolderName()));
         });
 
-        // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（performZoom:）
+        // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（zoom:）
         MouseAdapter doubleClickListener = new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                    e.consume();
                     if (mainWindow != null) {
                         MacWindowUtils.toggleNativeZoom(mainWindow);
                     }
@@ -443,6 +444,9 @@ public class TopBarPanel extends JPanel {
         };
         addMouseListener(doubleClickListener);
         centerBox.addMouseListener(doubleClickListener);
+        if (leftBox != null) {
+            leftBox.addMouseListener(doubleClickListener);
+        }
     }
 
     @Override

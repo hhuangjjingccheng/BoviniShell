@@ -29,6 +29,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -133,6 +134,10 @@ public final class MacWindowUtils {
         t.setDaemon(true);
         return t;
     });
+
+    private static volatile ScheduledFuture<?> pendingResizeAdjustmentFuture = null;
+    private static final Object RESIZE_LOCK = new Object();
+    private static volatile long lastZoomTimestamp = 0;
 
     /**
      * NSTitlebarView layout 方法的回调签名。
@@ -415,7 +420,7 @@ public final class MacWindowUtils {
     }
 
     /**
-     * 触发 macOS 原生平滑窗口缩放（performZoom:，完全对标系统原生双击标题栏缩放行为）。
+     * 触发 macOS 原生平滑窗口缩放（优先 zoom:，完全对标系统原生双击标题栏缩放行为）。
      *
      * @param window 目标 Swing 窗口
      */
@@ -424,16 +429,31 @@ public final class MacWindowUtils {
             fallbackZoom(window);
             return;
         }
+        long now = System.currentTimeMillis();
+        if (now - lastZoomTimestamp < 400) {
+            // 防抖保护：400ms 内禁止重复触发 Zoom，避免连续点击打断动画造成窗口抽搐
+            return;
+        }
+        lastZoomTimestamp = now;
+
         dispatchOnMainQueue(ctx -> {
             try {
                 Pointer winPtr = (cachedMainWindowPtr != null) ? cachedMainWindowPtr : findNSWindowPointer(window);
                 if (winPtr != null) {
-                    Pointer sel_performZoom = getSelector("performZoom:");
-                    objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_performZoom, null});
-                    return;
+                    // 优先调用原生 zoom:，直接触发窗口缩放平滑动画；降级尝试 performZoom:
+                    try {
+                        Pointer sel_zoom = getSelector("zoom:");
+                        objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_zoom, null});
+                        return;
+                    } catch (Throwable tZoom) {
+                        log.debug("调用原生 zoom 失败，降级调用 performZoom: {}", tZoom.getMessage());
+                        Pointer sel_performZoom = getSelector("performZoom:");
+                        objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_performZoom, null});
+                        return;
+                    }
                 }
             } catch (Throwable t) {
-                log.debug("调用原生 performZoom 失败: {}", t.getMessage());
+                log.debug("调用原生平滑缩放失败: {}", t.getMessage());
             }
             SwingUtilities.invokeLater(() -> fallbackZoom(window));
         });
@@ -479,16 +499,23 @@ public final class MacWindowUtils {
             }
         });
 
-        // 3. 物理尺寸事件：普通窗口尺寸变化时在主线程微调原生红绿灯位置
+        // 3. 物理尺寸事件：普通窗口尺寸变化时在主线程微调原生红绿灯位置（采用 120ms 防抖，彻底避免 live resize / zoom 动画高频轰炸 AppKit 队列导致卡顿掉帧）
         window.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
                 if (cachedMainWindowPtr != null) {
-                    dispatchOnMainQueue(ctx -> {
-                        if (!isWindowFullScreen(cachedMainWindowPtr)) {
-                            adjustWindowButtonsDirectly(cachedMainWindowPtr);
+                    synchronized (RESIZE_LOCK) {
+                        if (pendingResizeAdjustmentFuture != null && !pendingResizeAdjustmentFuture.isDone()) {
+                            pendingResizeAdjustmentFuture.cancel(false);
                         }
-                    });
+                        pendingResizeAdjustmentFuture = fsScheduler.schedule(() -> {
+                            dispatchOnMainQueue(ctx -> {
+                                if (cachedMainWindowPtr != null && !isWindowFullScreen(cachedMainWindowPtr)) {
+                                    adjustWindowButtonsDirectly(cachedMainWindowPtr);
+                                }
+                            });
+                        }, 120, TimeUnit.MILLISECONDS);
+                    }
                 }
             }
         });
@@ -552,13 +579,20 @@ public final class MacWindowUtils {
             @Override
             public void componentResized(ComponentEvent e) {
                 if (dialog.isShowing()) {
-                    dispatchOnMainQueue(ctx -> {
-                        Pointer winPtr = findNSWindowPointer(dialog);
-                        if (winPtr != null) {
-                            windowTargetYMap.put(winPtr, targetY);
-                            adjustWindowButtonsDirectly(winPtr);
+                    synchronized (RESIZE_LOCK) {
+                        if (pendingResizeAdjustmentFuture != null && !pendingResizeAdjustmentFuture.isDone()) {
+                            pendingResizeAdjustmentFuture.cancel(false);
                         }
-                    });
+                        pendingResizeAdjustmentFuture = fsScheduler.schedule(() -> {
+                            dispatchOnMainQueue(ctx -> {
+                                Pointer winPtr = findNSWindowPointer(dialog);
+                                if (winPtr != null) {
+                                    windowTargetYMap.put(winPtr, targetY);
+                                    adjustWindowButtonsDirectly(winPtr);
+                                }
+                            });
+                        }, 120, TimeUnit.MILLISECONDS);
+                    }
                 }
             }
         });
@@ -1543,12 +1577,21 @@ public final class MacWindowUtils {
 
     /**
      * 针对 macOS ARM64 / x86_64 ABI，以安全兼容方式调用 setFrameOrigin:
+     * 内置坐标防抖比对机制：若目标坐标与当前物理坐标完全一致，跳过底层调用，杜绝触发 AppKit needsLayout 级联重新排版。
      */
     private static void callSetFrameOrigin(Pointer button, Pointer sel_setFrameOrigin, double x, double y) {
         if (button == null || sel_setFrameOrigin == null) {
             return;
         }
         try {
+            Pointer sel_frame = getSelector("frame");
+            NSRectStruct currentFrame = MacAppKitBridge.INSTANCE.objc_msgSend(button, sel_frame);
+            if (currentFrame != null
+                    && Math.abs(currentFrame.x - x) < 0.2
+                    && Math.abs(currentFrame.y - y) < 0.2) {
+                // 物理坐标已精确对齐，直接跳过 setFrameOrigin: 杜绝重排振荡
+                return;
+            }
             MacAppKitBridge.INSTANCE.objc_msgSend(button, sel_setFrameOrigin, new NSPointStruct(x, y));
         } catch (Throwable t) {
             log.trace("callSetFrameOrigin 异常: {}", t.getMessage());

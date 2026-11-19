@@ -194,6 +194,7 @@ public class AreaWallpaperRenderer {
 
     private volatile int lastLogicW = -1;
     private volatile int lastLogicH = -1;
+    private volatile long lastResizeTimestamp = 0;
 
     public void invalidateRenderCache() {
         CACHE_LOCK.lock();
@@ -204,6 +205,7 @@ public class AreaWallpaperRenderer {
         }
         lastLogicW = -1;
         lastLogicH = -1;
+        lastResizeTimestamp = 0;
     }
 
     private AreaWallpaperRenderer(AreaType areaType) {
@@ -508,9 +510,14 @@ public class AreaWallpaperRenderer {
         int pixelW = Math.max(1, (int) Math.round(w * sx));
         int pixelH = Math.max(1, (int) Math.round(h * sy));
 
+        long now = System.currentTimeMillis();
         boolean sizeChanged = (lastLogicW != w || lastLogicH != h);
-        lastLogicW = w;
-        lastLogicH = h;
+        if (sizeChanged) {
+            lastResizeTimestamp = now;
+            lastLogicW = w;
+            lastLogicH = h;
+        }
+        boolean isLiveResizing = sizeChanged || (now - lastResizeTimestamp < 350);
 
         if (pixelW <= 4096 && pixelH <= 4096) {
             RenderFrameKey frameKey = new RenderFrameKey(
@@ -534,8 +541,8 @@ public class AreaWallpaperRenderer {
 
             L2_CACHE_MISSES.incrementAndGet();
 
-            // 动态拖拽或双击窗口缩放过渡期：尺寸持续快速变动，直接利用 Metal/GPU 硬件纹理快速上屏，彻底消除每帧 20MB 缓冲分配与 GC 掉帧
-            if (sizeChanged) {
+            // 动态拖拽或双击窗口缩放过渡期 (350ms 滑动窗口)：尺寸持续快速变动，直接利用 Metal/GPU 硬件纹理快速上屏，彻底消除每帧 20MB 缓冲分配与 GC 掉帧
+            if (isLiveResizing) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     renderWallpaperDirect(g2, w, h, arc, baseBg, img, style, opacity);
