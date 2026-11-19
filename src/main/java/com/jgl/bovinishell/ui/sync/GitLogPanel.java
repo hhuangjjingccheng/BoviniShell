@@ -55,6 +55,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -64,6 +65,7 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Window;
@@ -496,6 +498,13 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
 
         JSplitPane fullSplit = createStyledSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCenterSplit, detailsRightPane);
         fullSplit.setResizeWeight(0.75);
+
+        // 联动右侧上下分割条与主中央竖向分割条：拖拽或重排时同步刷新 T 字接缝
+        rightVertSplit.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
+            if (fullSplit.getUI() instanceof BasicSplitPaneUI fullUi && fullUi.getDivider() != null) {
+                fullUi.getDivider().repaint();
+            }
+        });
         return fullSplit;
     }
 
@@ -1068,9 +1077,40 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
                         if (orientation == JSplitPane.HORIZONTAL_SPLIT) {
                             int x = getWidth() / 2;
                             g.drawLine(x, 0, x, getHeight());
+
+                            // 补齐左右子分栏的水平分割线接缝 (消除 T 字分栏处的 3px 悬空接缝)
+                            paintChildHorizontalBridges(g, x);
                         } else {
                             int y = getHeight() / 2;
                             g.drawLine(0, y, getWidth(), y);
+                        }
+                    }
+
+                    private void paintChildHorizontalBridges(Graphics g, int centerX) {
+                        // 1. 检查右侧组件中是否存在纵向分栏 (VERTICAL_SPLIT)
+                        Component rightComp = splitPane.getRightComponent();
+                        JSplitPane rightInner = findVerticalSplit(rightComp);
+                        if (rightInner != null && rightInner.isVisible()) {
+                            if (rightInner.getUI() instanceof BasicSplitPaneUI innerUi) {
+                                Component innerDiv = innerUi.getDivider();
+                                if (innerDiv != null && innerDiv.isVisible()) {
+                                    Point p = SwingUtilities.convertPoint(innerDiv, 0, innerDiv.getHeight() / 2, this);
+                                    g.drawLine(centerX, p.y, getWidth(), p.y);
+                                }
+                            }
+                        }
+
+                        // 2. 检查左侧组件中是否存在纵向分栏 (VERTICAL_SPLIT)
+                        Component leftComp = splitPane.getLeftComponent();
+                        JSplitPane leftInner = findVerticalSplit(leftComp);
+                        if (leftInner != null && leftInner.isVisible()) {
+                            if (leftInner.getUI() instanceof BasicSplitPaneUI innerUi) {
+                                Component innerDiv = innerUi.getDivider();
+                                if (innerDiv != null && innerDiv.isVisible()) {
+                                    Point p = SwingUtilities.convertPoint(innerDiv, 0, innerDiv.getHeight() / 2, this);
+                                    g.drawLine(0, p.y, centerX, p.y);
+                                }
+                            }
                         }
                     }
                 };
@@ -1079,6 +1119,21 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
             }
         });
         return sp;
+    }
+
+    private static JSplitPane findVerticalSplit(Component root) {
+        if (root instanceof JSplitPane sp && sp.getOrientation() == JSplitPane.VERTICAL_SPLIT) {
+            return sp;
+        }
+        if (root instanceof Container cont) {
+            for (Component c : cont.getComponents()) {
+                JSplitPane found = findVerticalSplit(c);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     @Override

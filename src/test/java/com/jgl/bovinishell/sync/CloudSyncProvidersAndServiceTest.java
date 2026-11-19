@@ -544,6 +544,25 @@ public class CloudSyncProvidersAndServiceTest {
                     ((javax.swing.plaf.basic.BasicSplitPaneUI) rightVert.getUI()).getDivider();
             assertEquals(rightVert.getWidth(), rightDivider.getWidth(), "右栏分割线宽度必须铺满");
 
+            // 验证 T 字接缝补齐：中央竖向分割条 (fullDivider) 在右侧子分栏分割线高度处正确绘制水平延伸线，消除 3px 悬空缝隙
+            javax.swing.JSplitPane fullSplit = splits.stream()
+                    .filter(sp -> sp.getOrientation() == javax.swing.JSplitPane.HORIZONTAL_SPLIT && sp.getRightComponent() == rightPane)
+                    .findFirst().orElse(null);
+            assertNotNull(fullSplit);
+            javax.swing.plaf.basic.BasicSplitPaneDivider fullDivider =
+                    ((javax.swing.plaf.basic.BasicSplitPaneUI) fullSplit.getUI()).getDivider();
+            Point bridgeP = SwingUtilities.convertPoint(rightDivider, 0, rightDivider.getHeight() / 2, fullDivider);
+            java.awt.image.BufferedImage divImg = new java.awt.image.BufferedImage(
+                    fullDivider.getWidth(), fullDivider.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g2 = divImg.createGraphics();
+            fullDivider.paint(g2);
+            g2.dispose();
+            java.awt.Color sepColor = com.jgl.bovinishell.utils.ThemeUtils.getHeaderSeparatorColor();
+            for (int bx = fullDivider.getWidth() / 2; bx < fullDivider.getWidth(); bx++) {
+                assertEquals(sepColor.getRGB(), divImg.getRGB(bx, bridgeP.y),
+                        "T 字接缝处 x=" + bx + " 必须补齐分割线颜色，消除悬空缝隙");
+            }
+
             // 4. 单击左侧 JSON 文件：投递 OpenLocalFileEvent，在主体 Terminal 区域打开
             var sub = com.jgl.bovinishell.core.EventBusManager.subscribe(
                     com.jgl.bovinishell.core.event.OpenLocalFileEvent.class, captured::set,
