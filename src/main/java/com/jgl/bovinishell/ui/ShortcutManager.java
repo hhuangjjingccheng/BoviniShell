@@ -470,11 +470,11 @@ public class ShortcutManager implements KeyEventDispatcher {
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_NEW_LOCAL_TERM,
                 "⌘ T", "Ctrl + Shift + T", "new local terminal shell 本地终端"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_CLOSE_TAB,
-                "⌘ W", "Ctrl + Shift + W / Ctrl + F4", "close tab terminal file 关闭标签"));
+                "⌘ W", "Ctrl + F4", "close tab terminal file 关闭标签 Ctrl + Shift + W"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_NEXT_TAB,
-                "Ctrl + Tab / ⌘ ]", "Ctrl + Tab", "next switch tab forward 下一标签"));
+                "⌘ ]", "Ctrl + Tab", "next switch tab forward 下一标签 Ctrl + Tab"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_PREV_TAB,
-                "Ctrl + Shift + Tab / ⌘ [", "Ctrl + Shift + Tab", "previous switch tab backward 上一标签"));
+                "⌘ [", "Ctrl + Shift + Tab", "previous switch tab backward 上一标签 Ctrl + Shift + Tab"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_RECONNECT,
                 "⌘ ⇧ R", "Ctrl + Shift + R", "reconnect ssh session 重新连接 重连"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_MAIN_WINDOW, I18nKeys.KEYMAP_ACTION_TOGGLE_TILED,
@@ -504,17 +504,17 @@ public class ShortcutManager implements KeyEventDispatcher {
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_CLOSE_SEARCH,
                 "Esc", "Esc", "close escape cancel overlay 关闭搜索"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FIND_NEXT,
-                "Enter / ↓", "Enter / ↓", "next match search down 下一处"));
+                "↓", "↓", "next match search down 下一处 Enter"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FIND_PREV,
-                "Shift + Enter / ↑", "Shift + Enter / ↑", "previous match search up 上一处"));
+                "↑", "↑", "previous match search up 上一处 Shift + Enter"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_COPY,
-                "⌘ C", "Ctrl + Insert / Ctrl + Shift + C", "copy clipboard selection 复制"));
+                "⌘ C", "Ctrl + Shift + C", "copy clipboard selection 复制 Ctrl + Insert"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_PASTE,
-                "⌘ V", "Shift + Insert / Ctrl + Shift + V", "paste insert terminal 粘贴"));
+                "⌘ V", "Ctrl + Shift + V", "paste insert terminal 粘贴 Shift + Insert"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_TERM_SELECT_ALL,
                 "⌘ A", "Ctrl + Shift + A", "select all terminal text 全选"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_ZOOM_IN,
-                "⌘ + / ⌘ =", "Ctrl + + / Ctrl + =", "font size larger zoom in 放大字体"));
+                "⌘ =", "Ctrl + =", "font size larger zoom in 放大字体 ⌘ + Ctrl + +"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_ZOOM_OUT,
                 "⌘ -", "Ctrl + -", "font size smaller zoom out 缩小字体"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TERMINAL, I18nKeys.KEYMAP_ACTION_FONT_RESET,
@@ -534,7 +534,7 @@ public class ShortcutManager implements KeyEventDispatcher {
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_FORMAT_SCRIPT,
                 "⌥ ⌘ L", "Ctrl + Alt + L", "format code shfmt beautify 格式化"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_SCRIPT_EDITOR, I18nKeys.KEYMAP_ACTION_EDITOR_UNDO_REDO,
-                "⌘ Z / ⌘ ⇧ Z", "Ctrl + Z / Ctrl + Y", "undo redo remote file editor 撤销 重做"));
+                "⌘ Z", "Ctrl + Z", "undo redo remote file editor 撤销 重做 ⌘ ⇧ Z Ctrl + Y"));
 
         // 5. 底部快速命令栏 (5 项)
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_QUICK_COMMAND, I18nKeys.KEYMAP_ACTION_FOCUS_QUICK_CMD,
@@ -552,9 +552,9 @@ public class ShortcutManager implements KeyEventDispatcher {
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_EXPLORER_CONNECT,
                 "Enter", "Enter", "session tree connect open server 连接服务器"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_SFTP_REFRESH,
-                "F5 / ⌘ R", "F5 / Ctrl + R", "sftp refresh reload local remote files 刷新目录"));
+                "⌘ R", "Ctrl + R", "sftp refresh reload local remote files 刷新目录 F5"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_SFTP_DELETE,
-                "Delete / ⌘ ⌫", "Delete", "delete remove file session 删除文件 删除会话"));
+                "⌘ ⌫", "Delete", "delete remove file session 删除文件 删除会话 Delete"));
         list.add(new SettingsDialog.KeymapEntry(I18nKeys.KEYMAP_CAT_TRANSFER_DIALOG, I18nKeys.KEYMAP_ACTION_DIALOG_CLOSE,
                 "Esc", "Esc", "dialog popup close cancel esc 关闭弹窗"));
 

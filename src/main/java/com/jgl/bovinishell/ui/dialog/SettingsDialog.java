@@ -1000,6 +1000,9 @@ public class SettingsDialog extends JDialog {
         areaWpBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
         areaWpBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         areaWpBrowseBtn.setPreferredSize(new Dimension(64, 30));
+        areaWpBrowseBtn.setMinimumSize(new Dimension(64, 30));
+        areaWpBrowseBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        areaWpBrowseBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         areaWpBrowseBtn.setFocusable(false);
         areaWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         areaWpBrowseBtn.addActionListener(e -> {
@@ -1022,6 +1025,9 @@ public class SettingsDialog extends JDialog {
         areaWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         areaWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         areaWpClearBtn.setPreferredSize(new Dimension(64, 30));
+        areaWpClearBtn.setMinimumSize(new Dimension(64, 30));
+        areaWpClearBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        areaWpClearBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         areaWpClearBtn.setFocusable(false);
         areaWpClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         areaWpClearBtn.addActionListener(e -> {
@@ -1035,11 +1041,12 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        JPanel wpBtns = new JPanel();
-        wpBtns.setLayout(new BoxLayout(wpBtns, BoxLayout.X_AXIS));
+        JPanel wpBtns = new JPanel(new GridLayout(1, 2, 6, 0));
         wpBtns.setOpaque(false);
+        wpBtns.setPreferredSize(new Dimension(134, 30));
+        wpBtns.setMinimumSize(new Dimension(134, 30));
+        wpBtns.setMaximumSize(new Dimension(134, 30));
         wpBtns.add(areaWpBrowseBtn);
-        wpBtns.add(Box.createHorizontalStrut(6));
         wpBtns.add(areaWpClearBtn);
 
         wpRow.add(areaWpPathField, BorderLayout.CENTER);
@@ -1470,6 +1477,9 @@ public class SettingsDialog extends JDialog {
         dialogWpBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
         dialogWpBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         dialogWpBrowseBtn.setPreferredSize(new Dimension(64, 30));
+        dialogWpBrowseBtn.setMinimumSize(new Dimension(64, 30));
+        dialogWpBrowseBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        dialogWpBrowseBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         dialogWpBrowseBtn.setFocusable(false);
         dialogWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dialogWpBrowseBtn.addActionListener(e -> {
@@ -1488,6 +1498,9 @@ public class SettingsDialog extends JDialog {
         dialogWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         dialogWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         dialogWpClearBtn.setPreferredSize(new Dimension(64, 30));
+        dialogWpClearBtn.setMinimumSize(new Dimension(64, 30));
+        dialogWpClearBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        dialogWpClearBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         dialogWpClearBtn.setFocusable(false);
         dialogWpClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dialogWpClearBtn.addActionListener(e -> {
@@ -1497,11 +1510,12 @@ public class SettingsDialog extends JDialog {
             updateAreaWallpaperPreview(currentSelectedDialogArea, "");
         });
 
-        JPanel wpBtns = new JPanel();
-        wpBtns.setLayout(new BoxLayout(wpBtns, BoxLayout.X_AXIS));
+        JPanel wpBtns = new JPanel(new GridLayout(1, 2, 6, 0));
         wpBtns.setOpaque(false);
+        wpBtns.setPreferredSize(new Dimension(134, 30));
+        wpBtns.setMinimumSize(new Dimension(134, 30));
+        wpBtns.setMaximumSize(new Dimension(134, 30));
         wpBtns.add(dialogWpBrowseBtn);
-        wpBtns.add(Box.createHorizontalStrut(6));
         wpBtns.add(dialogWpClearBtn);
 
         wpRow.add(dialogWpPathField, BorderLayout.CENTER);
@@ -2799,6 +2813,9 @@ public class SettingsDialog extends JDialog {
         wallpaperBrowseBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_BROWSE));
         wallpaperBrowseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         wallpaperBrowseBtn.setPreferredSize(new Dimension(64, 30));
+        wallpaperBrowseBtn.setMinimumSize(new Dimension(64, 30));
+        wallpaperBrowseBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        wallpaperBrowseBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         wallpaperBrowseBtn.setFocusable(false);
         wallpaperBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         wallpaperBrowseBtn.addActionListener(e -> {
@@ -2822,6 +2839,9 @@ public class SettingsDialog extends JDialog {
         wallpaperClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         wallpaperClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         wallpaperClearBtn.setPreferredSize(new Dimension(64, 30));
+        wallpaperClearBtn.setMinimumSize(new Dimension(64, 30));
+        wallpaperClearBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        wallpaperClearBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         wallpaperClearBtn.setFocusable(false);
         wallpaperClearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         wallpaperClearBtn.addActionListener(e -> {
@@ -2836,11 +2856,12 @@ public class SettingsDialog extends JDialog {
             }
         });
 
-        JPanel wpBtns = new JPanel();
-        wpBtns.setLayout(new BoxLayout(wpBtns, BoxLayout.X_AXIS));
+        JPanel wpBtns = new JPanel(new GridLayout(1, 2, 6, 0));
         wpBtns.setOpaque(false);
+        wpBtns.setPreferredSize(new Dimension(134, 30));
+        wpBtns.setMinimumSize(new Dimension(134, 30));
+        wpBtns.setMaximumSize(new Dimension(134, 30));
         wpBtns.add(wallpaperBrowseBtn);
-        wpBtns.add(Box.createHorizontalStrut(6));
         wpBtns.add(wallpaperClearBtn);
 
         wpRow.add(wallpaperPathField, BorderLayout.CENTER);

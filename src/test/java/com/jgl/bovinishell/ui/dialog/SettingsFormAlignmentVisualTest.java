@@ -42,6 +42,11 @@ public class SettingsFormAlignmentVisualTest {
                 renderAndSave(dialog, "settings_area_wallpapers_aligned.png");
                 verifyAreaWallpapersAlignment(dialog);
 
+                // 2.1 弹框背景面板
+                dialog.selectCard("card_dialog_wallpaper");
+                renderAndSave(dialog, "settings_dialog_wallpaper_aligned.png");
+                verifyDialogWallpaperAlignment(dialog);
+
                 // 3. MCP 服务面板
                 dialog.selectCard("card_mcp_server");
                 renderAndSave(dialog, "settings_mcp_server_aligned.png");
@@ -60,6 +65,11 @@ public class SettingsFormAlignmentVisualTest {
                 // 6. 脚本与剧本策略面板
                 dialog.selectCard("card_script_editor");
                 renderAndSave(dialog, "settings_script_editor_playbook_policy.png");
+
+                // 7. 快捷键面板
+                dialog.selectCard("card_keymap");
+                renderAndSave(dialog, "settings_keymap_aligned.png");
+                verifyKeymapAlignment(dialog);
 
                 dialog.dispose();
             } catch (Exception e) {
@@ -156,6 +166,22 @@ public class SettingsFormAlignmentVisualTest {
         assertEquals(frameColor.getHeight(), redSpinner.getHeight(), "R Spinner 高度必须与左侧正方形一致 (26px)");
         assertEquals(frameColor.getHeight(), greenSpinner.getHeight(), "G Spinner 高度必须与左侧正方形一致 (26px)");
         assertEquals(frameColor.getHeight(), blueSpinner.getHeight(), "B Spinner 高度必须与左侧正方形一致 (26px)");
+
+        Component browseBtn = getField(dialog, "areaWpBrowseBtn");
+        assertEquals(wpField.getHeight(), browseBtn.getHeight(), "areaWpBrowseBtn 高度必须与左侧输入框完全一致 (30px)");
+        assertEquals(wpField.getHeight(), clearBtn.getHeight(), "areaWpClearBtn 高度必须与左侧输入框完全一致 (30px)");
+        assertEquals(30, browseBtn.getHeight(), "areaWpBrowseBtn 高度必须为 30px");
+        assertEquals(30, clearBtn.getHeight(), "areaWpClearBtn 高度必须为 30px");
+    }
+
+    private void verifyDialogWallpaperAlignment(SettingsDialog dialog) throws Exception {
+        Component dlgWpField = getField(dialog, "dialogWpPathField");
+        Component dlgWpBrowse = getField(dialog, "dialogWpBrowseBtn");
+        Component dlgWpClear = getField(dialog, "dialogWpClearBtn");
+        assertEquals(dlgWpField.getHeight(), dlgWpBrowse.getHeight(), "dialogWpBrowseBtn 高度必须与左侧输入框完全一致 (30px)");
+        assertEquals(dlgWpField.getHeight(), dlgWpClear.getHeight(), "dialogWpClearBtn 高度必须与左侧输入框完全一致 (30px)");
+        assertEquals(30, dlgWpBrowse.getHeight(), "dialogWpBrowseBtn 高度必须为 30px");
+        assertEquals(30, dlgWpClear.getHeight(), "dialogWpClearBtn 高度必须为 30px");
     }
 
     private void verifyMcpServerAlignment(SettingsDialog dialog) throws Exception {
@@ -227,6 +253,14 @@ public class SettingsFormAlignmentVisualTest {
 
         assertEquals(expectedTerminalRight, actualSelCardRight, "selectionPreviewCard 右边缘必须与上方控件完全右对齐");
         assertEquals(expectedTerminalRight, actualWpCardRight, "wallpaperPreviewCard 右边缘必须与上方控件完全右对齐");
+
+        Component termWpField = getField(dialog, "wallpaperPathField");
+        Component termWpBrowse = getField(dialog, "wallpaperBrowseBtn");
+        Component termWpClear = getField(dialog, "wallpaperClearBtn");
+        assertEquals(termWpField.getHeight(), termWpBrowse.getHeight(), "wallpaperBrowseBtn 高度必须与左侧输入框完全一致 (30px)");
+        assertEquals(termWpField.getHeight(), termWpClear.getHeight(), "wallpaperClearBtn 高度必须与左侧输入框完全一致 (30px)");
+        assertEquals(30, termWpBrowse.getHeight(), "wallpaperBrowseBtn 高度必须为 30px");
+        assertEquals(30, termWpClear.getHeight(), "wallpaperClearBtn 高度必须为 30px");
     }
 
     private void verifyCloudSyncAlignment(SettingsDialog dialog) throws Exception {
@@ -272,6 +306,32 @@ public class SettingsFormAlignmentVisualTest {
         assertEquals(ptProv.x, ptPwd.x, "同步主密码 必须与后端选择框对齐");
         assertEquals(ptProv.x, ptDev.x, "本机设备标识 必须与后端选择框对齐");
         assertEquals(ptProv.x, ptCipher.x, "加密套件选择 必须与后端选择框对齐");
+    }
+
+    private void verifyKeymapAlignment(SettingsDialog dialog) throws Exception {
+        java.util.List<SettingsDialog.KeymapEntry> entries = com.jgl.bovinishell.ui.ShortcutManager.getAllKeymapEntries();
+        for (SettingsDialog.KeymapEntry entry : entries) {
+            if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_NEXT_TAB.equals(entry.getActionKey())) {
+                assertEquals("⌘ ]", entry.getMacShortcut(), "切换下一标签 Mac 快捷键应仅保留 ⌘ ]");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_PREV_TAB.equals(entry.getActionKey())) {
+                assertEquals("⌘ [", entry.getMacShortcut(), "切换上一标签 Mac 快捷键应仅保留 ⌘ [");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_SFTP_REFRESH.equals(entry.getActionKey())) {
+                assertEquals("⌘ R", entry.getMacShortcut(), "SFTP 刷新 Mac 快捷键应仅保留 ⌘ R");
+                assertEquals("Ctrl + R", entry.getWinShortcut(), "SFTP 刷新 Win 快捷键应仅保留 Ctrl + R");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_SFTP_DELETE.equals(entry.getActionKey())) {
+                assertEquals("⌘ ⌫", entry.getMacShortcut(), "SFTP 删除 Mac 快捷键应仅保留 ⌘ ⌫");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_FONT_ZOOM_IN.equals(entry.getActionKey())) {
+                assertEquals("⌘ =", entry.getMacShortcut(), "放大字号 Mac 快捷键应仅保留 ⌘ =");
+                assertEquals("Ctrl + =", entry.getWinShortcut(), "放大字号 Win 快捷键应仅保留 Ctrl + =");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_FIND_NEXT.equals(entry.getActionKey())) {
+                assertEquals("↓", entry.getMacShortcut(), "查找下一处 Mac 快捷键应仅保留 ↓");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_FIND_PREV.equals(entry.getActionKey())) {
+                assertEquals("↑", entry.getMacShortcut(), "查找上一处 Mac 快捷键应仅保留 ↑");
+            } else if (com.jgl.bovinishell.config.I18nKeys.KEYMAP_ACTION_EDITOR_UNDO_REDO.equals(entry.getActionKey())) {
+                assertEquals("⌘ Z", entry.getMacShortcut(), "编辑器撤销/重做 Mac 快捷键应仅保留 ⌘ Z");
+                assertEquals("Ctrl + Z", entry.getWinShortcut(), "编辑器撤销/重做 Win 快捷键应仅保留 Ctrl + Z");
+            }
+        }
     }
 
     private Component getField(Object obj, String fieldName) throws Exception {
