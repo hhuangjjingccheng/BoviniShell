@@ -11,6 +11,8 @@ import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -30,7 +32,7 @@ public class TiledTerminalPanel extends JPanel {
     private static final int DRAG_THRESHOLD_PX = 4;
     private static final Color DRAG_ACCENT_COLOR = Color.decode("#3574F0");
 
-    private final List<TerminalTileCard> tileCards = new ArrayList<>();
+    private final List<TerminalTileCard> tileCards = new CopyOnWriteArrayList<>();
     private final List<Component> gridCells = new ArrayList<>();
     private final List<SplitNode> splitNodes = new ArrayList<>();
     private Component rootSplitComponent = null;
@@ -257,11 +259,18 @@ public class TiledTerminalPanel extends JPanel {
                 return;
             }
 
-            TerminalTab targetActive = (preferredActiveTab != null && tabs.contains(preferredActiveTab))
-                    ? preferredActiveTab
-                    : tabs.get(0);
+            List<TerminalTab> validTabs = tabs.stream().filter(Objects::nonNull).toList();
+            if (validTabs.isEmpty()) {
+                revalidate();
+                repaint();
+                return;
+            }
 
-            for (TerminalTab tab : tabs) {
+            TerminalTab targetActive = (preferredActiveTab != null && validTabs.contains(preferredActiveTab))
+                    ? preferredActiveTab
+                    : validTabs.get(0);
+
+            for (TerminalTab tab : validTabs) {
                 TerminalTileCard card = new TerminalTileCard(
                         tab,
                         this::handleCardSelected,
@@ -286,7 +295,7 @@ public class TiledTerminalPanel extends JPanel {
                 }
             }
 
-            int n = tabs.size();
+            int n = validTabs.size();
             if (n == 1) {
                 rootSplitComponent = tileCards.get(0);
                 gridCells.add(rootSplitComponent);
@@ -374,7 +383,9 @@ public class TiledTerminalPanel extends JPanel {
         }
         this.activeTab = tab;
         for (TerminalTileCard card : tileCards) {
-            card.setActive(card.getTab() == tab, false);
+            if (card != null) {
+                card.setActive(card.getTab() == tab, false);
+            }
         }
         if (tabSelectCallback != null) {
             tabSelectCallback.accept(tab);
@@ -385,7 +396,9 @@ public class TiledTerminalPanel extends JPanel {
         if (tab == null) return;
         this.activeTab = tab;
         for (TerminalTileCard card : tileCards) {
-            card.setActive(card.getTab() == tab, false);
+            if (card != null) {
+                card.setActive(card.getTab() == tab, false);
+            }
         }
     }
 
@@ -397,19 +410,26 @@ public class TiledTerminalPanel extends JPanel {
         if (activeTab != null) {
             return activeTab.getTerminalPanel();
         }
-        if (!tileCards.isEmpty()) {
-            return tileCards.get(0).getTerminalPanel();
+        for (TerminalTileCard card : tileCards) {
+            if (card != null && card.getTerminalPanel() != null) {
+                return card.getTerminalPanel();
+            }
         }
         return null;
     }
 
     public TerminalTileCard getActiveCard() {
         for (TerminalTileCard card : tileCards) {
-            if (card.getTab() == activeTab) {
+            if (card != null && card.getTab() == activeTab) {
                 return card;
             }
         }
-        return !tileCards.isEmpty() ? tileCards.get(0) : null;
+        for (TerminalTileCard card : tileCards) {
+            if (card != null) {
+                return card;
+            }
+        }
+        return null;
     }
 
     public List<TerminalTileCard> getTileCards() {
@@ -658,7 +678,9 @@ public class TiledTerminalPanel extends JPanel {
      */
     public void updateConnectionStatus() {
         for (TerminalTileCard card : tileCards) {
-            card.updateConnectionStatus();
+            if (card != null) {
+                card.updateConnectionStatus();
+            }
         }
     }
 }

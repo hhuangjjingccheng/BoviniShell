@@ -341,6 +341,24 @@ class TiledTerminalLayoutTest {
         assertTrue(panel.getTileCards().get(1).isActive(), "第二个卡片图标点亮");
     }
 
+    @Test
+    @DisplayName("防御性健壮测试：验证平铺容器在卡片列表包含 null 或空值时的空指针免疫能力")
+    void testUpdateConnectionStatusNullSafety() {
+        TiledTerminalPanel panel = new TiledTerminalPanel();
+        List<TerminalTab> tabs = new ArrayList<>(createMockTabs(2));
+        tabs.add(1, null); // 模拟含有脏数据的标签列表
+
+        assertDoesNotThrow(() -> panel.arrangeTabs(tabs, null), "含有 null 标签时 arrangeTabs 不应崩溃");
+        assertDoesNotThrow(panel::updateConnectionStatus, "初始 updateConnectionStatus 不应抛出异常");
+
+        // 人为注入 null 元素模拟并发或脏状态
+        panel.getTileCards().add(null);
+        assertDoesNotThrow(panel::updateConnectionStatus, "tileCards 含 null 时 updateConnectionStatus 必须完全免疫 NPE");
+        assertDoesNotThrow(() -> panel.selectTab(null), "selectTab(null) 不应抛出异常");
+        assertDoesNotThrow(panel::getActiveCard, "getActiveCard 含 null 时不应抛出异常");
+        assertDoesNotThrow(panel::getActiveTerminalPanel, "getActiveTerminalPanel 含 null 时不应抛出异常");
+    }
+
     private void layoutRecursively(Container container) {
         container.doLayout();
         for (Component child : container.getComponents()) {

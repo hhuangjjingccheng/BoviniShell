@@ -1084,8 +1084,12 @@ public class TerminalAreaController {
                 tiledViewContainer.repaint();
                 tiledTerminalPanel.repaint();
                 tiledBottomBarCard.repaint();
-                for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
-                    card.repaint();
+                if (tiledTerminalPanel != null) {
+                    for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
+                        if (card != null) {
+                            card.repaint();
+                        }
+                    }
                 }
                 if (welcomeView != null) {
                     welcomeView.repaint();
@@ -1101,8 +1105,12 @@ public class TerminalAreaController {
             tiledViewContainer.repaint();
             tiledTerminalPanel.repaint();
             tiledBottomBarCard.repaint();
-            for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
-                card.repaint();
+            if (tiledTerminalPanel != null) {
+                for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
+                    if (card != null) {
+                        card.repaint();
+                    }
+                }
             }
             if (welcomeView != null) {
                 welcomeView.repaint();
@@ -2058,7 +2066,7 @@ public class TerminalAreaController {
      */
     public void updateConnectionStatus() {
         SwingUtilities.invokeLater(() -> {
-            if (isTiledMode()) {
+            if (isTiledMode() && tiledTerminalPanel != null) {
                 tiledTerminalPanel.updateConnectionStatus();
             }
             SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
