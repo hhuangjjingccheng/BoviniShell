@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.model.AreaType;
@@ -244,11 +245,35 @@ public class PlaybookPanel extends RoundedCardPanel {
                 return false;
             }
         };
-        stepsTable = new JTable(stepsTableModel);
+        stepsTable = new JTable(stepsTableModel) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int[] selRows = getSelectedRows();
+                    int w = getWidth() - 4;
+                    if (w > 0 && selRows != null) {
+                        g2.setColor(ThemeUtils.getSelectionBackground());
+                        for (int r : selRows) {
+                            if (r >= 0 && r < getRowCount()) {
+                                Rectangle sr = getCellRect(r, 0, true);
+                                g2.fillRoundRect(2, sr.y + 1, w, sr.height - 2, 6, 6);
+                            }
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         stepsTable.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
         stepsTable.setRowHeight(24);
         stepsTable.setOpaque(false);
         stepsTable.setShowGrid(false);
+        stepsTable.setSelectionBackground(ThemeUtils.getSelectionBackground());
+        stepsTable.setSelectionForeground(ThemeUtils.getSelectionForeground());
         stepsTable.getColumnModel().getColumn(0).setPreferredWidth(28);
         stepsTable.getColumnModel().getColumn(0).setMaxWidth(36);
 
@@ -261,11 +286,11 @@ public class PlaybookPanel extends RoundedCardPanel {
                 } else {
                     label.setHorizontalAlignment(SwingConstants.LEFT);
                 }
+                label.setOpaque(false);
                 if (isSelected) {
-                    label.setOpaque(true);
-                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                    label.setForeground(ThemeUtils.getSelectionForeground());
                 } else {
-                    label.setOpaque(false);
+                    label.setForeground(column == 0 ? UIManager.getColor("Label.disabledForeground") : UIManager.getColor("Label.foreground"));
                 }
                 return label;
             }
@@ -273,6 +298,14 @@ public class PlaybookPanel extends RoundedCardPanel {
         stepsTable.getColumnModel().getColumn(0).setCellRenderer(cellRenderer);
         stepsTable.getColumnModel().getColumn(1).setCellRenderer(cellRenderer);
         stepsTable.getColumnModel().getColumn(2).setCellRenderer(cellRenderer);
+
+        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> {
+                if (stepsTable != null) {
+                    stepsTable.repaint();
+                }
+            });
+        });
 
         JScrollPane tableScrollPane = new JScrollPane(stepsTable) {
             @Override

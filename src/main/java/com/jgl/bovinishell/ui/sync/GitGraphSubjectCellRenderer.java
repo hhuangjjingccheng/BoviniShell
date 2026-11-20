@@ -88,7 +88,7 @@ public class GitGraphSubjectCellRenderer extends JPanel implements TableCellRend
             int cursorX = 32 + Math.min(laneIndex, 3) * laneSpacing;
 
             Color textColor = selected
-                    ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
+                    ? ThemeUtils.getSelectionForeground()
                     : UIManager.getColor("Label.foreground");
 
             // 绘制分支与 Tag 引用胶囊徽标（如 main, origin/main）

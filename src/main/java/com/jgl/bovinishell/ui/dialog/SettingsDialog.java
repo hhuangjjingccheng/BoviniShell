@@ -56,6 +56,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -166,6 +167,18 @@ public class SettingsDialog extends JDialog {
     private JSpinner frameGreenSpinner;
     private JSpinner frameBlueSpinner;
     private JButton frameResetDefaultBtn;
+
+    // 1.2 全局统一选中高亮组件与状态（支持 0~100% 透明度与 RGB 实时微调）
+    private String currentGlobalSelectionColorHex = "#2F64CA";
+    private int currentGlobalSelectionOpacity = 100;
+    private boolean suppressGlobalSelectionSync = false;
+    private JSlider globalSelectionOpacitySlider;
+    private JButton globalSelectionColorBtn;
+    private JLabel globalSelectionColorHexLabel;
+    private JSpinner globalSelectionRSpinner;
+    private JSpinner globalSelectionGSpinner;
+    private JSpinner globalSelectionBSpinner;
+    private JPanel globalSelectionPreviewCard;
 
     // 1.1 主体多区域背景壁纸组件与状态（按 左 -> 中 -> 右 -> 下 空间直觉顺序排列）
     private static final AreaType[] ORDERED_AREA_TYPES = {
@@ -912,6 +925,9 @@ public class SettingsDialog extends JDialog {
         // 4. 四边半透明与 RGB 颜色
         appendFrameTranslucencySection(form, 11);
 
+        // 5. 选中效果与 RGB 颜色
+        appendGlobalSelectionSection(form, 15);
+
         return createFormWrapper(form);
     }
 
@@ -1348,6 +1364,316 @@ public class SettingsDialog extends JDialog {
             hexLabel.setText(String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue()));
             colorBtn.repaint();
         });
+    }
+
+    /**
+     * 1.2 全局统一选中效果与 RGB 颜色设置 (GlobalSelectionSection)
+     */
+    private void appendGlobalSelectionSection(JPanel form, int startRow) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = startRow;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.insets = new Insets(16, 0, 6, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_GLOBAL_SELECTION)), gbc);
+
+        // 1. 选中不透明度滑块 (0% ~ 100%, 默认 100%)
+        gbc.gridy = startRow + 1;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        gbc.insets = new Insets(4, 0, 4, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_GLOBAL_SELECTION_OPACITY)), gbc);
+
+        gbc.gridx = 1;
+        globalSelectionOpacitySlider = new JSlider(0, 100, currentGlobalSelectionOpacity);
+        globalSelectionOpacitySlider.setUI(new AlignedSliderUI(true));
+        globalSelectionOpacitySlider.setOpaque(false);
+        globalSelectionOpacitySlider.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        globalSelectionOpacitySlider.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        globalSelectionOpacitySlider.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+
+        globalSelectionOpacitySlider.addChangeListener(e -> {
+            globalSelectionOpacitySlider.repaint();
+            if (suppressGlobalSelectionSync) {
+                return;
+            }
+            currentGlobalSelectionOpacity = globalSelectionOpacitySlider.getValue();
+            syncGlobalSelectionControls();
+        });
+        form.add(globalSelectionOpacitySlider, gbc);
+
+        // 2. 选中 RGB 颜色调节 (拾色器按钮 + Hex 预览 + R / G / B 三个 0~255 数值调节器)
+        gbc.gridx = 0;
+        gbc.gridy = startRow + 2;
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_GLOBAL_SELECTION_COLOR)), gbc);
+
+        gbc.gridx = 1;
+        JPanel rgbRow = new JPanel(new BorderLayout(8, 0));
+        rgbRow.setOpaque(false);
+        rgbRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 26));
+        rgbRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 26));
+        rgbRow.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 26));
+
+        Color initColor = resolveCurrentGlobalSelectionColor();
+        globalSelectionColorBtn = new JButton() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color c = resolveCurrentGlobalSelectionColor();
+                    int w = getWidth();
+                    int h = getHeight();
+                    int size = Math.min(w, h);
+                    int x = (w - size) / 2;
+                    int y = (h - size) / 2;
+
+                    // 1. 绘制纯色方形（精致 4px 微圆角）
+                    g2.setColor(c);
+                    g2.fillRoundRect(x + 1, y + 1, size - 2, size - 2, 4, 4);
+
+                    // 2. 精致双重边框（内亮白高光 + 外黑暗边缘，保证深浅色下边界清晰不泛糊）
+                    g2.setColor(new Color(255, 255, 255, 45));
+                    g2.drawRoundRect(x + 1, y + 1, size - 3, size - 3, 4, 4);
+                    g2.setColor(new Color(0, 0, 0, 80));
+                    g2.drawRoundRect(x, y, size - 1, size - 1, 4, 4);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        globalSelectionColorBtn.setContentAreaFilled(false);
+        globalSelectionColorBtn.setBorderPainted(false);
+        globalSelectionColorBtn.setFocusPainted(false);
+        globalSelectionColorBtn.setOpaque(false);
+        Dimension swatchSize = new Dimension(26, 26);
+        globalSelectionColorBtn.setPreferredSize(swatchSize);
+        globalSelectionColorBtn.setMinimumSize(swatchSize);
+        globalSelectionColorBtn.setMaximumSize(swatchSize);
+        globalSelectionColorBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        globalSelectionColorBtn.setFocusable(false);
+        globalSelectionColorBtn.setToolTipText(I18nUtils.getString(I18nKeys.SETTINGS_GLOBAL_SELECTION_CHOOSER_TITLE));
+
+        globalSelectionColorHexLabel = new JLabel(String.format("#%02X%02X%02X", initColor.getRed(), initColor.getGreen(), initColor.getBlue()));
+        globalSelectionColorHexLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        globalSelectionColorHexLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        globalSelectionColorHexLabel.setPreferredSize(new Dimension(64, 26));
+
+        JPanel leftBox = new JPanel();
+        leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
+        leftBox.setOpaque(false);
+        leftBox.add(globalSelectionColorBtn);
+        leftBox.add(Box.createHorizontalStrut(6));
+        leftBox.add(globalSelectionColorHexLabel);
+
+        globalSelectionRSpinner = createRgbSpinner(initColor.getRed());
+        globalSelectionGSpinner = createRgbSpinner(initColor.getGreen());
+        globalSelectionBSpinner = createRgbSpinner(initColor.getBlue());
+
+        globalSelectionColorBtn.addActionListener(e -> {
+            Color initial = resolveCurrentGlobalSelectionColor();
+            Color chosen = JColorChooser.showDialog(this,
+                    I18nUtils.getString(I18nKeys.SETTINGS_GLOBAL_SELECTION_CHOOSER_TITLE), initial);
+            if (chosen != null) {
+                currentGlobalSelectionColorHex = String.format("#%02X%02X%02X", chosen.getRed(), chosen.getGreen(), chosen.getBlue());
+                syncGlobalSelectionControls();
+            }
+        });
+
+        javax.swing.event.ChangeListener rgbSpinnerListener = e -> {
+            if (suppressGlobalSelectionSync) {
+                return;
+            }
+            int r = ((Number) globalSelectionRSpinner.getValue()).intValue();
+            int gVal = ((Number) globalSelectionGSpinner.getValue()).intValue();
+            int b = ((Number) globalSelectionBSpinner.getValue()).intValue();
+            currentGlobalSelectionColorHex = String.format("#%02X%02X%02X", r, gVal, b);
+            syncGlobalSelectionControls();
+        };
+        globalSelectionRSpinner.addChangeListener(rgbSpinnerListener);
+        globalSelectionGSpinner.addChangeListener(rgbSpinnerListener);
+        globalSelectionBSpinner.addChangeListener(rgbSpinnerListener);
+
+        JLabel rLabel = new JLabel("R:");
+        rLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        JLabel gLabel = new JLabel("G:");
+        gLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        JLabel bLabel = new JLabel("B:");
+        bLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+
+        JPanel rgbInputsPanel = new JPanel(new GridLayout(1, 3, 6, 0));
+        rgbInputsPanel.setOpaque(false);
+
+        JPanel rPanel = new JPanel(new BorderLayout(2, 0));
+        rPanel.setOpaque(false);
+        rPanel.add(rLabel, BorderLayout.WEST);
+        rPanel.add(globalSelectionRSpinner, BorderLayout.CENTER);
+
+        JPanel gPanel = new JPanel(new BorderLayout(2, 0));
+        gPanel.setOpaque(false);
+        gPanel.add(gLabel, BorderLayout.WEST);
+        gPanel.add(globalSelectionGSpinner, BorderLayout.CENTER);
+
+        JPanel bPanel = new JPanel(new BorderLayout(2, 0));
+        bPanel.setOpaque(false);
+        bPanel.add(bLabel, BorderLayout.WEST);
+        bPanel.add(globalSelectionBSpinner, BorderLayout.CENTER);
+
+        rgbInputsPanel.add(rPanel);
+        rgbInputsPanel.add(gPanel);
+        rgbInputsPanel.add(bPanel);
+
+        rgbRow.add(leftBox, BorderLayout.WEST);
+        rgbRow.add(rgbInputsPanel, BorderLayout.CENTER);
+        form.add(rgbRow, gbc);
+
+        // 3. 实时微缩预览卡片 (展示统一选中效果与半透明底色)
+        gbc.gridx = 0;
+        gbc.gridy = startRow + 3;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(6, 0, 4, 12);
+        globalSelectionPreviewCard = createGlobalSelectionPreviewCard();
+        form.add(globalSelectionPreviewCard, gbc);
+
+        // 4. 说明提示
+        gbc.gridx = 0;
+        gbc.gridy = startRow + 4;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(2, 0, 8, 12);
+        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_GLOBAL_SELECTION_HINT)), gbc);
+    }
+
+    private Color resolveCurrentGlobalSelectionColor() {
+        if (currentGlobalSelectionColorHex == null || currentGlobalSelectionColorHex.isBlank()) {
+            return Color.decode("#2F64CA");
+        }
+        try {
+            return Color.decode(currentGlobalSelectionColorHex.trim());
+        } catch (Exception ex) {
+            return Color.decode("#2F64CA");
+        }
+    }
+
+    private Color resolveCurrentGlobalSelectionColorWithAlpha() {
+        Color base = resolveCurrentGlobalSelectionColor();
+        int alpha = Math.round(currentGlobalSelectionOpacity * 255.0f / 100.0f);
+        return new Color(base.getRed(), base.getGreen(), base.getBlue(), Math.clamp(alpha, 0, 255));
+    }
+
+    private void syncGlobalSelectionControls() {
+        suppressGlobalSelectionSync = true;
+        try {
+            Color c = resolveCurrentGlobalSelectionColor();
+            String hex = String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
+            currentGlobalSelectionColorHex = hex;
+            if (globalSelectionColorHexLabel != null) {
+                globalSelectionColorHexLabel.setText(hex);
+            }
+            if (globalSelectionColorBtn != null) {
+                globalSelectionColorBtn.repaint();
+            }
+            if (globalSelectionRSpinner != null && !globalSelectionRSpinner.getValue().equals(c.getRed())) {
+                globalSelectionRSpinner.setValue(c.getRed());
+            }
+            if (globalSelectionGSpinner != null && !globalSelectionGSpinner.getValue().equals(c.getGreen())) {
+                globalSelectionGSpinner.setValue(c.getGreen());
+            }
+            if (globalSelectionBSpinner != null && !globalSelectionBSpinner.getValue().equals(c.getBlue())) {
+                globalSelectionBSpinner.setValue(c.getBlue());
+            }
+            if (globalSelectionOpacitySlider != null && globalSelectionOpacitySlider.getValue() != currentGlobalSelectionOpacity) {
+                globalSelectionOpacitySlider.setValue(currentGlobalSelectionOpacity);
+            }
+            if (globalSelectionPreviewCard != null) {
+                globalSelectionPreviewCard.repaint();
+            }
+            // 实时预览同步至左侧导航树
+            Color selColorWithAlpha = resolveCurrentGlobalSelectionColorWithAlpha();
+            UIManager.put("Tree.selectionBackground", selColorWithAlpha);
+            UIManager.put("Tree.selectionInactiveBackground", selColorWithAlpha);
+            UIManager.put("Table.selectionBackground", selColorWithAlpha);
+            UIManager.put("Table.selectionInactiveBackground", selColorWithAlpha);
+            UIManager.put("List.selectionBackground", selColorWithAlpha);
+            UIManager.put("List.selectionInactiveBackground", selColorWithAlpha);
+            if (navTree != null) {
+                navTree.repaint();
+            }
+        } finally {
+            suppressGlobalSelectionSync = false;
+        }
+    }
+
+    private JPanel createGlobalSelectionPreviewCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    int w = getWidth();
+                    int h = getHeight();
+
+                    // 1. 绘制模拟区域背景与微棋盘格底纹（使半透明度所见即所得直观显现）
+                    g2.setColor(ThemeUtils.isDark() ? new Color(24, 25, 28) : new Color(240, 242, 245));
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+
+                    int checkSize = 10;
+                    Color checker = ThemeUtils.isDark() ? new Color(34, 36, 40) : new Color(225, 228, 232);
+                    Shape clip = g2.getClip();
+                    g2.setClip(new RoundRectangle2D.Float(0, 0, w, h, 8, 8));
+                    for (int y = 0; y < h; y += checkSize) {
+                        for (int x = 0; x < w; x += checkSize) {
+                            if (((x / checkSize) + (y / checkSize)) % 2 == 0) {
+                                g2.setColor(checker);
+                                g2.fillRect(x, y, checkSize, checkSize);
+                            }
+                        }
+                    }
+                    g2.setClip(clip);
+
+                    // 2. 绘制示例卡片边框
+                    g2.setColor(ThemeUtils.getHeaderSeparatorColor());
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+
+                    // 3. 绘制选中行示例：标准 26px 行高，arc: 6
+                    int rowH = 26;
+                    int rowY = (h - rowH) / 2;
+                    int rowMargin = 6;
+                    int rowW = w - rowMargin * 2;
+
+                    Color selColorWithAlpha = resolveCurrentGlobalSelectionColorWithAlpha();
+                    g2.setColor(selColorWithAlpha);
+                    g2.fillRoundRect(rowMargin, rowY, rowW, rowH, 6, 6);
+
+                    // 4. 绘制选中项图标与文字（纯白高对比度）
+                    g2.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+                    FontMetrics fm = g2.getFontMetrics();
+                    int textY = rowY + (rowH + fm.getAscent() - fm.getDescent()) / 2;
+
+                    Icon icon = AppIcons.UBUNTU.get(AppIcons.SIZE_SMALL);
+                    int iconX = rowMargin + 8;
+                    int iconY = rowY + (rowH - icon.getIconHeight()) / 2;
+                    icon.paintIcon(this, g2, iconX, iconY);
+
+                    g2.setColor(Color.WHITE);
+                    int textX = iconX + icon.getIconWidth() + 8;
+                    g2.drawString("47.99.33.228  (统一选中效果 · 所见即所得实时预览)", textX, textY);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        card.setOpaque(false);
+        card.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 44));
+        card.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 44));
+        return card;
     }
 
     /**
@@ -3776,6 +4102,9 @@ public class SettingsDialog extends JDialog {
         currentFrameColorHex = config.getFrameBackgroundColor();
         currentFrameTransparency = config.getFrameBackgroundTransparency();
         syncFrameTranslucencyControls();
+        currentGlobalSelectionColorHex = config.getSelectionColor();
+        currentGlobalSelectionOpacity = config.getSelectionOpacity();
+        syncGlobalSelectionControls();
 
         // 2. 系统
         restoreSessionsCheckBox.setSelected(config.isRestoreActiveSessions());
@@ -4003,7 +4332,10 @@ public class SettingsDialog extends JDialog {
         restoreDefaultsBtn.addActionListener(e -> restoreDefaults());
 
         // 底部动作按钮
-        cancelBtn.addActionListener(e -> dispose());
+        cancelBtn.addActionListener(e -> {
+            ThemeUtils.applySelectionColors(loadConfig());
+            dispose();
+        });
 
         applyBtn.addActionListener(e -> {
             boolean langChanged = saveSettings();
@@ -4095,6 +4427,9 @@ public class SettingsDialog extends JDialog {
         currentFrameColorHex = "";
         currentFrameTransparency = 100;
         syncFrameTranslucencyControls();
+        currentGlobalSelectionColorHex = "#2F64CA";
+        currentGlobalSelectionOpacity = 100;
+        syncGlobalSelectionControls();
         restoreSessionsCheckBox.setSelected(true);
         confirmExitCheckBox.setSelected(true);
         if (autoCheckUpdateCheckBox != null) {
@@ -4181,6 +4516,9 @@ public class SettingsDialog extends JDialog {
         config.setCompactMode(compactModeCheckBox.isSelected());
         config.setFrameBackgroundColor(currentFrameColorHex);
         config.setFrameBackgroundTransparency(currentFrameTransparency);
+        config.setSelectionColor(currentGlobalSelectionColorHex);
+        config.setSelectionOpacity(currentGlobalSelectionOpacity);
+        ThemeUtils.applySelectionColors(config);
 
         // 系统
         config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
@@ -4450,6 +4788,42 @@ public class SettingsDialog extends JDialog {
 
     public String getCurrentCustomColorHex() {
         return currentCustomColorHex;
+    }
+
+    public JSlider getGlobalSelectionOpacitySlider() {
+        return globalSelectionOpacitySlider;
+    }
+
+    public JButton getGlobalSelectionColorBtn() {
+        return globalSelectionColorBtn;
+    }
+
+    public JLabel getGlobalSelectionColorHexLabel() {
+        return globalSelectionColorHexLabel;
+    }
+
+    public JSpinner getGlobalSelectionRSpinner() {
+        return globalSelectionRSpinner;
+    }
+
+    public JSpinner getGlobalSelectionGSpinner() {
+        return globalSelectionGSpinner;
+    }
+
+    public JSpinner getGlobalSelectionBSpinner() {
+        return globalSelectionBSpinner;
+    }
+
+    public JPanel getGlobalSelectionPreviewCard() {
+        return globalSelectionPreviewCard;
+    }
+
+    public String getCurrentGlobalSelectionColorHex() {
+        return currentGlobalSelectionColorHex;
+    }
+
+    public int getCurrentGlobalSelectionOpacity() {
+        return currentGlobalSelectionOpacity;
     }
 
     public JCheckBox getAutoCheckUpdateCheckBox() {

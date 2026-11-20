@@ -366,9 +366,9 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
                             g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
                             g2.fillRoundRect(2, hr.y + 1, w, hr.height - 2, 6, 6);
                         }
-                        // 2. 选中高亮（以左侧 Commit 为标准：四角圆润 arc: 6，淡雅半透明质感）
+                        // 2. 选中高亮（以左侧 Commit 为标准：四角圆润 arc: 6，统一选中高亮色彩）
                         if (selRows != null) {
-                            g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                            g2.setColor(ThemeUtils.getSelectionBackground());
                             for (int r : selRows) {
                                 if (r >= 0 && r < getRowCount()) {
                                     Rectangle sr = getCellRect(r, 0, true);
@@ -411,7 +411,7 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
                 setOpaque(false);
                 setBackground(new Color(0, 0, 0, 0));
                 if (isSelected) {
-                    setForeground(ThemeUtils.isDark() ? new Color(0xDF, 0xE1, 0xE5) : new Color(0x47, 0x55, 0x69));
+                    setForeground(ThemeUtils.getSelectionForeground());
                 } else {
                     setForeground(UIManager.getColor("Label.disabledForeground"));
                 }

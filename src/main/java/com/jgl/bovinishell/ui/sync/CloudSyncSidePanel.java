@@ -323,7 +323,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     try {
                         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                         if (isSelected) {
-                            g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                            g2.setColor(ThemeUtils.getSelectionBackground());
                         } else {
                             g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
                         }
@@ -750,7 +750,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     try {
                         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                         if (isSelectedRow) {
-                            g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                            g2.setColor(ThemeUtils.getSelectionBackground());
                         } else {
                             g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
                         }

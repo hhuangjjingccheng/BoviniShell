@@ -51,7 +51,7 @@ public class BranchTreeCellRenderer extends DefaultTreeCellRenderer {
                 || "HEAD (Current Branch)".equals(text) || "Tags".equals(text) || text.startsWith("★");
         setFont(FontUtils.getUIFont(isBold ? Font.BOLD : Font.PLAIN, 12f));
         setForeground(isSelected
-                ? (ThemeUtils.isDark() ? Color.WHITE : new Color(0x1E, 0x29, 0x3B))
+                ? ThemeUtils.getSelectionForeground()
                 : UIManager.getColor("Label.foreground"));
         return this;
     }
@@ -62,7 +62,7 @@ public class BranchTreeCellRenderer extends DefaultTreeCellRenderer {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                g2.setColor(ThemeUtils.getSelectionBackground());
                 g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 6, 6);
             } finally {
                 g2.dispose();

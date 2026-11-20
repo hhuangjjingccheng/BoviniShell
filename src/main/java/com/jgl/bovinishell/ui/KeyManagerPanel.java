@@ -196,7 +196,29 @@ public class KeyManagerPanel extends RoundedCardPanel {
             }
         };
 
-        keyTable = new JTable(tableModel);
+        keyTable = new JTable(tableModel) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int[] selRows = getSelectedRows();
+                    int w = getWidth() - 4;
+                    if (w > 0 && selRows != null) {
+                        g2.setColor(ThemeUtils.getSelectionBackground());
+                        for (int r : selRows) {
+                            if (r >= 0 && r < getRowCount()) {
+                                Rectangle sr = getCellRect(r, 0, true);
+                                g2.fillRoundRect(2, sr.y + 1, w, sr.height - 2, 6, 6);
+                            }
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         keyTable.setRowHeight(TABLE_ROW_HEIGHT);
         keyTable.setShowGrid(false);
         keyTable.setShowHorizontalLines(true);
@@ -248,11 +270,11 @@ public class KeyManagerPanel extends RoundedCardPanel {
                 label.setIcon(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
                 label.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
                 label.setBorder(new EmptyBorder(0, 6, 0, 6));
+                label.setOpaque(false);
                 if (isSelected) {
-                    label.setOpaque(true);
-                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                    label.setForeground(ThemeUtils.getSelectionForeground());
                 } else {
-                    label.setOpaque(false);
+                    label.setForeground(UIManager.getColor("Label.foreground"));
                 }
                 return label;
             }
@@ -267,11 +289,11 @@ public class KeyManagerPanel extends RoundedCardPanel {
                 label.setBorder(new EmptyBorder(0, 6, 0, 6));
                 String fullPath = value != null ? value.toString() : "";
                 label.setToolTipText(fullPath);
+                label.setOpaque(false);
                 if (isSelected) {
-                    label.setOpaque(true);
-                    label.setBackground(ThemeUtils.isDark() ? new Color(255, 255, 255, 32) : new Color(0, 0, 0, 22));
+                    label.setForeground(ThemeUtils.getSelectionForeground());
                 } else {
-                    label.setOpaque(false);
+                    label.setForeground(UIManager.getColor("Label.disabledForeground"));
                 }
                 return label;
             }

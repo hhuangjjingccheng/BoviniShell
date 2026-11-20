@@ -45,6 +45,8 @@
   "floatingPopoverBackgroundStyle": "COVER",
   "frameBackgroundColor": "",
   "frameBackgroundTransparency": 100,
+  "selectionColor": "#2F64CA",
+  "selectionOpacity": 100,
   "sshTimeoutSeconds": 15,
   "sshKeepAliveInterval": 30,
   "restoreActiveSessions": true,

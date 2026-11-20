@@ -50,8 +50,8 @@ public class CommitFileListCellRenderer extends JPanel implements ListCellRender
             nameLabel.setIcon(AppIcons.FILE.get(AppIcons.SIZE_TINY, resolveGitStatusColor(value.status())));
             nameLabel.setText(value.getFileName());
             if (isSelected) {
-                nameLabel.setForeground(ThemeUtils.isDark() ? Color.WHITE : resolveGitStatusColor(value.status()));
-                statsLabel.setForeground(ThemeUtils.isDark() ? new Color(0xDF, 0xE1, 0xE5) : UIManager.getColor("Label.disabledForeground"));
+                nameLabel.setForeground(ThemeUtils.getSelectionForeground());
+                statsLabel.setForeground(ThemeUtils.getSelectionForeground());
             } else {
                 nameLabel.setForeground(resolveGitStatusColor(value.status()));
                 statsLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
@@ -68,7 +68,7 @@ public class CommitFileListCellRenderer extends JPanel implements ListCellRender
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 if (isSelected) {
-                    g2.setColor(ThemeUtils.isDark() ? new Color(45, 90, 150, 95) : new Color(53, 116, 240, 45));
+                    g2.setColor(ThemeUtils.getSelectionBackground());
                 } else {
                     g2.setColor(ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 12));
                 }

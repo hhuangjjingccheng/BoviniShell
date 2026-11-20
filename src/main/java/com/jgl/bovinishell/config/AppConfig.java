@@ -4,6 +4,7 @@ import com.jgl.bovinishell.model.AreaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -95,6 +96,14 @@ public class AppConfig {
      * 主窗口四边半透明边框透明度百分比（0 ~ 100，默认 100 表示 100% 纯净毛玻璃透光）。
      */
     private int frameBackgroundTransparency = 100;
+    /**
+     * 全局统一选中高亮颜色（默认截图中会话树的标准亮蓝 #2F64CA）。
+     */
+    private String selectionColor = "#2F64CA";
+    /**
+     * 全局统一选中高亮不透明度百分比（0 ~ 100，默认 100 表示 100% 纯色，可按需调节半透明度）。
+     */
+    private int selectionOpacity = 100;
     /**
      * SSH 连接超时时间（秒）。
      */
@@ -503,6 +512,36 @@ public class AppConfig {
 
     public void setFrameBackgroundTransparency(int frameBackgroundTransparency) {
         this.frameBackgroundTransparency = Math.clamp(frameBackgroundTransparency, 0, 100);
+    }
+
+    public String getSelectionColor() {
+        return (selectionColor != null && !selectionColor.trim().isEmpty()) ? selectionColor.trim() : "#2F64CA";
+    }
+
+    public void setSelectionColor(String selectionColor) {
+        this.selectionColor = (selectionColor != null && !selectionColor.trim().isEmpty()) ? selectionColor.trim() : "#2F64CA";
+    }
+
+    public int getSelectionOpacity() {
+        return Math.clamp(selectionOpacity, 0, 100);
+    }
+
+    public void setSelectionOpacity(int selectionOpacity) {
+        this.selectionOpacity = Math.clamp(selectionOpacity, 0, 100);
+    }
+
+    /**
+     * 获取带有透明度通道的生效选中背景高亮色。
+     */
+    public Color getEffectiveSelectionColor() {
+        Color base;
+        try {
+            base = Color.decode(getSelectionColor());
+        } catch (Exception e) {
+            base = new Color(47, 100, 202);
+        }
+        int alpha = Math.round(getSelectionOpacity() * 255.0f / 100.0f);
+        return new Color(base.getRed(), base.getGreen(), base.getBlue(), Math.clamp(alpha, 0, 255));
     }
 
     public String getExplorerBackgroundImagePath() {

@@ -308,13 +308,12 @@ public class ThemeUtils {
             UIManager.put("TitlePane.inactiveBackground", cardBg);
             UIManager.put("SplitPane.background", mainBg);
             UIManager.put("SplitPaneDivider.draggingColor", mainBg);
-            UIManager.put("Tree.selectionBackground", Color.decode("#2f65ca"));
-            UIManager.put("Tree.selectionInactiveBackground", Color.decode("#2f65ca"));
-            UIManager.put("Tree.selectionForeground", Color.WHITE);
-            UIManager.put("Tree.selectionInactiveForeground", Color.WHITE);
         } else {
             FlatMacLightLaf.setup();
         }
+
+        // 全局配置统一选中色彩规范（树形、表格、列表及前景色与弧度）
+        applySelectionColors(getAppConfig());
 
         // 注册 BoviniShell 语义色彩设计令牌字典
         registerSemanticTokens(isDark);
@@ -331,6 +330,54 @@ public class ThemeUtils {
 
         // 启用 FlatLaf 的 UI 缩放支持
         FlatLaf.setUseNativeWindowDecorations(true);
+    }
+
+    /**
+     * 全局应用统一选中高亮色彩与透明度至 Swing 与 FlatLaf UIManager。
+     */
+    public static void applySelectionColors(AppConfig config) {
+        Color selColor = config != null ? config.getEffectiveSelectionColor() : new Color(47, 100, 202, 255);
+        Color fgColor = Color.WHITE;
+
+        UIManager.put("Tree.selectionBackground", selColor);
+        UIManager.put("Tree.selectionInactiveBackground", selColor);
+        UIManager.put("Tree.selectionForeground", fgColor);
+        UIManager.put("Tree.selectionInactiveForeground", fgColor);
+        UIManager.put("Tree.selectionArc", 6);
+
+        UIManager.put("Table.selectionBackground", selColor);
+        UIManager.put("Table.selectionInactiveBackground", selColor);
+        UIManager.put("Table.selectionForeground", fgColor);
+        UIManager.put("Table.selectionInactiveForeground", fgColor);
+        UIManager.put("Table.selectionArc", 6);
+
+        UIManager.put("List.selectionBackground", selColor);
+        UIManager.put("List.selectionInactiveBackground", selColor);
+        UIManager.put("List.selectionForeground", fgColor);
+        UIManager.put("List.selectionInactiveForeground", fgColor);
+        UIManager.put("List.selectionArc", 6);
+    }
+
+    /**
+     * 获取全局统一生效的选中背景高亮色（含用户配置的 RGB 与透明度 Alpha 通道）。
+     */
+    public static Color getSelectionBackground() {
+        Color c = UIManager.getColor("Tree.selectionBackground");
+        if (c != null) {
+            return c;
+        }
+        return getAppConfig().getEffectiveSelectionColor();
+    }
+
+    /**
+     * 获取全局统一生效的选中文本前景色（默认纯白以保证在蓝调背景下的极致对比度）。
+     */
+    public static Color getSelectionForeground() {
+        Color c = UIManager.getColor("Tree.selectionForeground");
+        if (c != null) {
+            return c;
+        }
+        return Color.WHITE;
     }
 
     /**

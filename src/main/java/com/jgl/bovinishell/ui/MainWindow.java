@@ -114,20 +114,13 @@ public class MainWindow extends JFrame {
                 UIManager.put("SplitPane.background", ThemeUtils.getMainBackgroundColor());
                 UIManager.put("SplitPaneDivider.draggingColor", ThemeUtils.getMainBackgroundColor());
             } else {
-                UIManager.put("Tree.selectionBackground", Color.decode("#3574F0"));
-                UIManager.put("Tree.selectionInactiveBackground", Color.decode("#3574F0"));
                 UIManager.put("SplitPane.background", new Color(0xEB, 0xEC, 0xF0));
                 UIManager.put("SplitPaneDivider.draggingColor", new Color(0xEB, 0xEC, 0xF0));
             }
             UIManager.put("Component.focusWidth", 0);
             UIManager.put("Component.innerFocusWidth", 0);
             ThemeUtils.configureGlobalArcStyles();
-            UIManager.put("Tree.selectionForeground", Color.WHITE);
-            UIManager.put("Tree.selectionInactiveForeground", Color.WHITE);
-            UIManager.put("Table.selectionBackground", UIManager.getColor("Tree.selectionBackground"));
-            UIManager.put("Table.selectionInactiveBackground", UIManager.getColor("Tree.selectionInactiveBackground"));
-            UIManager.put("Table.selectionForeground", Color.WHITE);
-            UIManager.put("Table.selectionInactiveForeground", Color.WHITE);
+            ThemeUtils.applySelectionColors(config);
             UIManager.put("SplitPane.dividerSize", 1);
             UIManager.put("defaultFont", FontUtils.getUIFont(Font.PLAIN, config.getUiFontSize() > 0 ? config.getUiFontSize() : 13f));
         } catch (Exception e) {
@@ -402,6 +395,8 @@ public class MainWindow extends JFrame {
                 if (event != null && event.getConfig() != null) {
                     applyCompactMode(event.getConfig().isCompactMode());
                     refreshFrameTranslucency();
+                    ThemeUtils.applySelectionColors(event.getConfig());
+                    repaint();
                 }
             });
         });

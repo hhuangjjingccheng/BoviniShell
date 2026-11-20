@@ -296,6 +296,11 @@ public interface I18nKeys {
     String SETTINGS_BTN_FRAME_COLOR_RESET = "settings.btn.frame_color_reset";
     String SETTINGS_DESC_FRAME_TRANSLUCENCY = "settings.desc.frame_translucency";
     String SETTINGS_FRAME_COLOR_CHOOSER_TITLE = "settings.frame.color_chooser_title";
+    String SETTINGS_SECTION_GLOBAL_SELECTION = "settings.section.global_selection";
+    String SETTINGS_LABEL_GLOBAL_SELECTION_OPACITY = "settings.label.global_selection_opacity";
+    String SETTINGS_LABEL_GLOBAL_SELECTION_COLOR = "settings.label.global_selection_color";
+    String SETTINGS_DESC_GLOBAL_SELECTION_HINT = "settings.desc.global_selection_hint";
+    String SETTINGS_GLOBAL_SELECTION_CHOOSER_TITLE = "settings.global_selection.chooser_title";
     String SETTINGS_SHFMT_CHOOSER_TITLE = "settings.shfmt.chooser_title";
     String SETTINGS_SHFMT_CUSTOM_AVAILABLE = "settings.shfmt.custom_available";
     String SETTINGS_SHFMT_CUSTOM_UNAVAILABLE = "settings.shfmt.custom_unavailable";
