@@ -69,6 +69,8 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Window;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -136,6 +138,8 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
     // Console 视图
     private JTextArea consoleTextArea;
     private JButton clearConsoleBtn;
+    private JTextField consoleInputField;
+    private JButton runConsoleCmdBtn;
 
     private String selectedBranchFilter = "All";
     private String selectedUserFilter = "All";
@@ -173,7 +177,7 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
         String lightGlassFieldStyle = ThemeUtils.isDark()
                 ? "background: #FFFFFF1A; focusedBackground: #FFFFFF2E; borderColor: #FFFFFF2E; focusedBorderColor: #5C98FFB8; arc: 6;"
                 : "background: #FFFFFFA8; focusedBackground: #FFFFFFCC; borderColor: #00000026; focusedBorderColor: #3574F0; arc: 6;";
-        for (JTextField tf : new JTextField[]{branchSearchField, logSearchField}) {
+        for (JTextField tf : new JTextField[]{branchSearchField, logSearchField, consoleInputField}) {
             if (tf != null) {
                 if (hasWallpaper) {
                     tf.setOpaque(false);
@@ -182,6 +186,11 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
                 } else {
                     tf.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
                 }
+            }
+        }
+        for (DropdownSelectButton<?> btn : new DropdownSelectButton<?>[]{branchFilterBtn, userFilterBtn, dateFilterBtn}) {
+            if (btn != null) {
+                btn.applyGlassStyle(hasWallpaper);
             }
         }
         if (commitTable != null && commitTable.getTableHeader() != null) {
@@ -540,6 +549,31 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
         scroll.getViewport().setOpaque(false);
         ScrollBarUtils.applyIdeaScrollBar(scroll);
         panel.add(scroll, BorderLayout.CENTER);
+
+        // 底部 Git 交互式命令行输入栏（支持直接执行 status、checkout、branch、log 等命令）
+        JPanel bottomRow = new JPanel(new BorderLayout(8, 0));
+        bottomRow.setOpaque(false);
+        bottomRow.setBorder(new EmptyBorder(6, 2, 2, 2));
+
+        JLabel promptLabel = new JLabel("git >");
+        promptLabel.setFont(FontUtils.getTerminalFont(Font.BOLD, 12f));
+        promptLabel.setForeground(ThemeUtils.getInfoColor());
+        bottomRow.add(promptLabel, BorderLayout.WEST);
+
+        consoleInputField = new JTextField();
+        consoleInputField.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
+        consoleInputField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Enter Git command (e.g. status, log -5, branch -a, checkout main)...");
+        consoleInputField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        bottomRow.add(consoleInputField, BorderLayout.CENTER);
+
+        runConsoleCmdBtn = new JButton("Execute");
+        runConsoleCmdBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        runConsoleCmdBtn.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        runConsoleCmdBtn.setFocusable(false);
+        runConsoleCmdBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        bottomRow.add(runConsoleCmdBtn, BorderLayout.EAST);
+        panel.add(bottomRow, BorderLayout.SOUTH);
+
         return panel;
     }
 
@@ -548,12 +582,57 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
         consoleTabBtn.addActionListener(e -> {
             switchTab(false);
             refreshConsoleText();
+            if (consoleInputField != null) {
+                consoleInputField.requestFocusInWindow();
+            }
         });
 
         minimizeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
 
         clearConsoleBtn.addActionListener(e -> GitEnvironmentService.clearCommandLogs());
         GitEnvironmentService.addCommandLogListener(() -> SwingUtilities.invokeLater(this::refreshConsoleText));
+
+        // Console 命令行执行交互与历史回溯
+        List<String> commandHistory = new ArrayList<>();
+        int[] historyIndex = new int[]{-1};
+        Runnable runAction = () -> {
+            if (consoleInputField == null) return;
+            String text = consoleInputField.getText();
+            if (text == null || text.isBlank()) return;
+            String trimmed = text.trim();
+            commandHistory.add(trimmed);
+            historyIndex[0] = commandHistory.size();
+            consoleInputField.setText("");
+            presenter.executeConsoleCommand(trimmed);
+        };
+
+        if (runConsoleCmdBtn != null) {
+            runConsoleCmdBtn.addActionListener(e -> runAction.run());
+        }
+        if (consoleInputField != null) {
+            consoleInputField.addActionListener(e -> runAction.run());
+            consoleInputField.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    if (e.getKeyCode() == KeyEvent.VK_UP) {
+                        if (!commandHistory.isEmpty() && historyIndex[0] > 0) {
+                            historyIndex[0]--;
+                            consoleInputField.setText(commandHistory.get(historyIndex[0]));
+                        }
+                        e.consume();
+                    } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
+                        if (historyIndex[0] < commandHistory.size() - 1) {
+                            historyIndex[0]++;
+                            consoleInputField.setText(commandHistory.get(historyIndex[0]));
+                        } else {
+                            historyIndex[0] = commandHistory.size();
+                            consoleInputField.setText("");
+                        }
+                        e.consume();
+                    }
+                }
+            });
+        }
 
         // 分支树点击过滤或双击检出
         branchTree.addTreeSelectionListener(e -> {
@@ -571,6 +650,9 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
                     selectedBranchFilter = remoteName + "/" + branch;
                 } else {
                     selectedBranchFilter = branch;
+                }
+                if (!updatingFilters && branchFilterBtn != null) {
+                    branchFilterBtn.setSelectedItem(selectedBranchFilter);
                 }
                 presenter.reloadCommitsAsync();
             }
@@ -907,6 +989,11 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
     public void updateBranchTree(GitBranchInfo info, String filterText) {
         this.currentBranchInfo = info;
         rebuildBranchTree(info, filterText);
+        if (logTabBtn != null) {
+            String branch = (info != null && info.currentBranch() != null && !info.currentBranch().isBlank())
+                    ? info.currentBranch() : "main";
+            logTabBtn.setText("Log: " + branch);
+        }
     }
 
     @Override
@@ -1020,6 +1107,7 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
             sb.append("\n");
         }
         consoleTextArea.setText(sb.toString());
+        consoleTextArea.setCaretPosition(consoleTextArea.getDocument().getLength());
     }
 
     @Override

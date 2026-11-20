@@ -11,6 +11,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
+import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
@@ -22,6 +23,7 @@ import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
+import com.jgl.bovinishell.sync.git.GitTaskContext;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncResult.ActionType;
 import com.jgl.bovinishell.sync.model.SyncStatus;
@@ -1013,20 +1015,28 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             gitSubmenu.add(createMenuItem("Open Git Log", AppIcons.GIT.get(AppIcons.SIZE_SMALL),
                     () -> EventBusManager.post(new ToggleToolWindowEvent("GitLog"))));
             gitSubmenu.add(createMenuItem("Fetch", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> {
+                GitTaskContext taskContext = new GitTaskContext();
+                EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", taskContext::cancel));
                 CompletableFuture.runAsync(() -> {
-                    CloudSyncConfig cfg = loadSyncConfig();
-                    GitEnvironmentService gitService = getGitServiceSafely();
-                    String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-                    File repoDir = resolveLocalRepoDir(cfg);
-                    GitEnvironmentService.GitExecResult res = gitService.fetch(gitPath, repoDir);
-                    SwingUtilities.invokeLater(() -> {
-                        if (res.isSuccess()) {
-                            ToastUtils.showSuccess(target, "Git fetch completed");
-                            syncWorkingTreeAndReloadChangesAsync();
-                        } else {
-                            ToastUtils.showError(target, "Fetch failed: " + res.stderr());
-                        }
-                    });
+                    try {
+                        CloudSyncConfig cfg = loadSyncConfig();
+                        GitEnvironmentService gitService = getGitServiceSafely();
+                        String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+                        File repoDir = resolveLocalRepoDir(cfg);
+                        GitEnvironmentService.GitExecResult res = gitService.fetch(gitPath, repoDir, taskContext::registerProcess);
+                        SwingUtilities.invokeLater(() -> {
+                            if (taskContext.isCancelled()) {
+                                ToastUtils.showToast(target, "Git fetch cancelled");
+                            } else if (res.isSuccess()) {
+                                ToastUtils.showSuccess(target, "Git fetch completed");
+                                syncWorkingTreeAndReloadChangesAsync();
+                            } else {
+                                ToastUtils.showError(target, "Fetch failed: " + res.stderr());
+                            }
+                        });
+                    } finally {
+                        EventBusManager.post(GitTaskProgressEvent.finish());
+                    }
                 }, AppExecutors.virtualExecutor());
             }));
             gitSubmenu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL), () -> executeIdeaCommit(true)));
@@ -1486,7 +1496,14 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     GitEnvironmentService.GitExecResult pushRes = gitService.push(gitPath, repoDir, branch);
                     if (!pushRes.isSuccess() && pushRes.getMergedOutput().contains("non-fast-forward")) {
                         log.info("Push rejected due to remote updates, attempting automatic pull --rebase...");
-                        GitEnvironmentService.GitExecResult pullRes = gitService.pullRebase(gitPath, repoDir, branch);
+                        EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", null));
+                        GitEnvironmentService.GitExecResult pullRes;
+                        try {
+                            pullRes = gitService.pullRebase(gitPath, repoDir, branch);
+                        } finally {
+                            EventBusManager.post(GitTaskProgressEvent.finish());
+                        }
+                        gitService.resolveVaultFileConflictIfNeeded(gitPath, repoDir);
                         if (pullRes.isSuccess()) {
                             pushRes = gitService.push(gitPath, repoDir, branch);
                         } else if (gitService.isRebaseInProgress(repoDir)) {

@@ -28,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -213,6 +214,18 @@ public class GitEnvironmentService {
         notifyCommandLogListeners();
     }
 
+    public static void recordExplicitCommandLog(List<String> args, int exitCode, String output, long durationMs) {
+        if (args == null || args.isEmpty()) {
+            return;
+        }
+        String cmdStr = "git " + String.join(" ", args);
+        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, output, durationMs));
+        while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
+            COMMAND_LOGS.remove(0);
+        }
+        notifyCommandLogListeners();
+    }
+
     public static void addCommandLogListener(Runnable listener) {
         if (listener != null) {
             COMMAND_LOG_LISTENERS.add(listener);
@@ -342,6 +355,10 @@ public class GitEnvironmentService {
      * @return GitExecResult 执行结果
      */
     public GitExecResult execGit(String gitPath, File workingDir, List<String> args, int timeoutSeconds) {
+        return execGit(gitPath, workingDir, args, timeoutSeconds, null);
+    }
+
+    public GitExecResult execGit(String gitPath, File workingDir, List<String> args, int timeoutSeconds, Consumer<Process> processConsumer) {
         if (gitPath == null || gitPath.isBlank()) {
             return new GitExecResult(-1, "", "Git executable path is empty");
         }
@@ -363,6 +380,13 @@ public class GitEnvironmentService {
         long startNs = System.nanoTime();
         try {
             Process process = pb.start();
+            if (processConsumer != null) {
+                try {
+                    processConsumer.accept(process);
+                } catch (Exception ex) {
+                    log.debug("Process consumer exception: {}", ex.getMessage());
+                }
+            }
             StringBuilder stdoutBuf = new StringBuilder();
             StringBuilder stderrBuf = new StringBuilder();
 
@@ -408,6 +432,25 @@ public class GitEnvironmentService {
             log.error("Failed to execute git command {}: {}", command, e.getMessage());
             return new GitExecResult(-1, "", e.getMessage());
         }
+    }
+
+    /**
+     * 在 Git Console 控制台显式执行 Git 命令，并确保无遗漏完整记入控制台输出历史。
+     */
+    public GitExecResult execConsoleGit(String gitPath, File repoDir, List<String> args, int timeoutSeconds) {
+        long startNs = System.nanoTime();
+        GitExecResult res = execGit(gitPath, repoDir, args, timeoutSeconds);
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+        if (args != null && !args.isEmpty()) {
+            String first = args.get(0);
+            boolean noisy = "rev-parse".equals(first)
+                    || ("config".equals(first) && args.contains("--get"))
+                    || "--version".equals(first);
+            if (noisy) {
+                recordExplicitCommandLog(args, res.exitCode(), res.getMergedOutput(), elapsedMs);
+            }
+        }
+        return res;
     }
 
     // ==================== 高级 Git 仓库操作工作流 ====================
@@ -465,10 +508,55 @@ public class GitEnvironmentService {
 
     /**
      * 从远程拉取并变基合并。
+     * 自动附加 --autostash 参数以应对工作区存在未提交/未暂存修改的场景，并在变基后自动恢复，
+     * 彻底解决 IDEA Update Project 时报 cannot pull with rebase: You have unstaged changes 的问题。
      */
     public GitExecResult pullRebase(String gitPath, File repoDir, String branch) {
+        return pullRebase(gitPath, repoDir, branch, null);
+    }
+
+    public GitExecResult pullRebase(String gitPath, File repoDir, String branch, Consumer<Process> processConsumer) {
         String effectiveBranch = (branch != null && !branch.isBlank()) ? branch.trim() : "main";
-        return execGit(gitPath, repoDir, List.of("pull", "--rebase", "origin", effectiveBranch), 15);
+        GitExecResult res = execGit(gitPath, repoDir, List.of("pull", "--rebase", "--autostash", "origin", effectiveBranch), 30, processConsumer);
+        if (!res.isSuccess() && (res.getMergedOutput().contains("unknown option `autostash'")
+                || res.getMergedOutput().contains("unrecognized option"))) {
+            res = execGit(gitPath, repoDir, List.of("pull", "--rebase", "origin", effectiveBranch), 30, processConsumer);
+        }
+        return res;
+    }
+
+    /**
+     * 若拉取后因本地临时状态导致 bovinishell-vault.json 产生冲突，自动采用远端检出版本并清理残留 autostash。
+     */
+    public void resolveVaultFileConflictIfNeeded(String gitPath, File repoDir) {
+        if (gitPath == null || repoDir == null) return;
+        GitExecResult res = execGit(gitPath, repoDir, List.of("status", "--porcelain", "--", "bovinishell-vault.json"), 3);
+        if (res.isSuccess() && (res.stdout().contains("UD") || res.stdout().contains("UU") || res.stdout().contains("DU"))) {
+            execGit(gitPath, repoDir, List.of("checkout", "HEAD", "--", "bovinishell-vault.json"), 5);
+            execGit(gitPath, repoDir, List.of("stash", "drop"), 3);
+        }
+    }
+
+    /**
+     * 检查本地仓库当前是否存在尚未解决的合并/变基冲突。
+     */
+    public boolean hasUnmergedConflicts(String gitPath, File repoDir) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return false;
+        }
+        GitExecResult res = execGit(gitPath, repoDir, List.of("status", "--porcelain"), 3);
+        if (res.isSuccess() && !res.stdout().isBlank()) {
+            for (String line : res.stdout().split("\r?\n")) {
+                if (line.length() >= 2) {
+                    String code = line.substring(0, 2);
+                    if (code.equals("UU") || code.equals("AA") || code.equals("UD") || code.equals("DU")
+                            || code.equals("DD") || code.equals("AU") || code.equals("UA")) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -512,10 +600,14 @@ public class GitEnvironmentService {
      * 将本地提交推送到远程 Origin。
      */
     public GitExecResult push(String gitPath, File repoDir, String branch) {
+        return push(gitPath, repoDir, branch, null);
+    }
+
+    public GitExecResult push(String gitPath, File repoDir, String branch, Consumer<Process> processConsumer) {
         String effectiveBranch = (branch != null && !branch.isBlank()) ? branch.trim() : "main";
-        GitExecResult res = execGit(gitPath, repoDir, List.of("push", "-u", "origin", effectiveBranch), 15);
+        GitExecResult res = execGit(gitPath, repoDir, List.of("push", "-u", "origin", effectiveBranch), 15, processConsumer);
         if (!res.isSuccess()) {
-            res = execGit(gitPath, repoDir, List.of("push", "origin", effectiveBranch), 15);
+            res = execGit(gitPath, repoDir, List.of("push", "origin", effectiveBranch), 15, processConsumer);
         }
         return res;
     }
@@ -535,6 +627,24 @@ public class GitEnvironmentService {
             return revRes.stdout().trim();
         }
         return "";
+    }
+
+    /**
+     * 检查本地 Git 仓库是否存在任何提交（包括 HEAD、本地分支或远程分支提交）。
+     * 用于区分「全新空仓库尚未提交」与「已有提交但本地 HEAD 尚未对齐远程」的场景。
+     */
+    public boolean hasAnyCommits(String gitPath, File repoDir) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return false;
+        }
+        // 1. 优先校验当前 HEAD
+        GitExecResult headRes = execGit(gitPath, repoDir, List.of("rev-parse", "--verify", "HEAD"), 3);
+        if (headRes.isSuccess() && !headRes.stdout().isBlank()) {
+            return true;
+        }
+        // 2. 若 HEAD 尚未产生 commit（如拉取了远程分支但本地处于 unborn 状态），检查是否存在本地或远程分支 commit
+        GitExecResult refsRes = execGit(gitPath, repoDir, List.of("rev-parse", "--branches", "--remotes"), 3);
+        return refsRes.isSuccess() && !refsRes.stdout().isBlank();
     }
 
     /**
@@ -775,7 +885,7 @@ public class GitEnvironmentService {
         if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
             return List.of();
         }
-        if (getLastCommitSha(gitPath, repoDir, null).isBlank()) {
+        if (!hasAnyCommits(gitPath, repoDir)) {
             return List.of();
         }
 
@@ -986,20 +1096,45 @@ public class GitEnvironmentService {
     }
 
     /**
-     * 切换或新建分支。
+     * 切换或新建分支。若工作区存在未跟踪同名文件发生检出碰撞，支持优雅强制检出。
      */
     public GitExecResult checkoutBranch(String gitPath, File repoDir, String branchName, boolean createNew) {
         if (createNew) {
             return execGit(gitPath, repoDir, List.of("checkout", "-b", branchName.trim()), 5);
         }
-        return execGit(gitPath, repoDir, List.of("checkout", branchName.trim()), 5);
+        GitExecResult res = execGit(gitPath, repoDir, List.of("checkout", branchName.trim()), 5);
+        if (!res.isSuccess() && res.getMergedOutput().contains("overwritten by checkout")) {
+            res = execGit(gitPath, repoDir, List.of("checkout", "-f", branchName.trim()), 5);
+        }
+        return res;
+    }
+
+    /**
+     * 将尚未产生本地 commit 的本地空分支（unborn branch）自动对齐并跟踪已拉取的远程分支，
+     * 解决本地刚初始化后 HEAD 为空导致无法查看提交历史以及检出冲突报错的问题。
+     */
+    public GitExecResult alignUnbornBranchToRemote(String gitPath, File repoDir, String localBranch, String remoteBranch) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || remoteBranch == null || remoteBranch.isBlank()) {
+            return new GitExecResult(-1, "", "Invalid arguments");
+        }
+        String cleanLocal = (localBranch != null && !localBranch.isBlank()) ? localBranch.trim() : "main";
+        String cleanRemote = remoteBranch.trim();
+        GitExecResult coRes = execGit(gitPath, repoDir, List.of("checkout", "-f", "-B", cleanLocal, cleanRemote), 10);
+        if (coRes.isSuccess()) {
+            execGit(gitPath, repoDir, List.of("branch", "-u", cleanRemote), 5);
+        }
+        return coRes;
     }
 
     /**
      * 从远程 Origin 抓取最新引用（git fetch）。
      */
     public GitExecResult fetch(String gitPath, File repoDir) {
-        return execGit(gitPath, repoDir, List.of("fetch", "--all", "--prune"), 15);
+        return fetch(gitPath, repoDir, null);
+    }
+
+    public GitExecResult fetch(String gitPath, File repoDir, Consumer<Process> processConsumer) {
+        return execGit(gitPath, repoDir, List.of("fetch", "--all", "--prune"), 15, processConsumer);
     }
 
     /**
@@ -1069,19 +1204,34 @@ public class GitEnvironmentService {
     }
 
     /**
-     * 从远程指定分支拉取（支持 rebase 或 merge 模式）。
+     * 从远程指定分支拉取（支持 rebase 或 merge 模式）。rebase 模式下自动开启 --autostash。
      */
     public GitExecResult pullBranch(String gitPath, File repoDir, String remote, String branch, boolean rebase) {
+        return pullBranch(gitPath, repoDir, remote, branch, rebase, null);
+    }
+
+    public GitExecResult pullBranch(String gitPath, File repoDir, String remote, String branch, boolean rebase, Consumer<Process> processConsumer) {
         List<String> args = new ArrayList<>();
         args.add("pull");
-        args.add(rebase ? "--rebase" : "--no-rebase");
+        if (rebase) {
+            args.add("--rebase");
+            args.add("--autostash");
+        } else {
+            args.add("--no-rebase");
+        }
         if (remote != null && !remote.isBlank()) {
             args.add(remote.trim());
         }
         if (branch != null && !branch.isBlank()) {
             args.add(branch.trim());
         }
-        return execGit(gitPath, repoDir, args, 30);
+        GitExecResult res = execGit(gitPath, repoDir, args, 30, processConsumer);
+        if (!res.isSuccess() && rebase && (res.getMergedOutput().contains("unknown option `autostash'")
+                || res.getMergedOutput().contains("unrecognized option"))) {
+            args.remove("--autostash");
+            res = execGit(gitPath, repoDir, args, 30, processConsumer);
+        }
+        return res;
     }
 
     /**

@@ -13,6 +13,7 @@ import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -351,6 +352,10 @@ public class ExplorerPanel extends RoundedCardPanel {
                 this.currentFolder = event.getFolderName();
                 refreshTree();
             });
+        });
+
+        EventBusManager.subscribe(LocalDataSavedEvent.class, event -> {
+            SwingUtilities.invokeLater(this::refreshTree);
         });
     }
 

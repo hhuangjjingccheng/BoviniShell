@@ -22,6 +22,7 @@ public class StatusBarPanel extends JPanel {
     private JLabel statusTextLabel;
     private JProgressBar progressBar;
     private JPanel rightBox;
+    private com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget gitTaskStatusBarWidget;
     private com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget transferStatusBarWidget;
 
     /**
@@ -63,6 +64,9 @@ public class StatusBarPanel extends JPanel {
         progressBar.setPreferredSize(new Dimension(120, 14));
         progressBar.setVisible(false);
         rightBox.add(progressBar);
+
+        gitTaskStatusBarWidget = new com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget();
+        rightBox.add(gitTaskStatusBarWidget);
 
         transferStatusBarWidget = new com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget();
         rightBox.add(transferStatusBarWidget);
@@ -164,6 +168,9 @@ public class StatusBarPanel extends JPanel {
             int rx = cardRightX - rw;
             rightBox.setBounds(rx, ry, rw, rh);
             rightBox.doLayout();
+            if (gitTaskStatusBarWidget != null) {
+                gitTaskStatusBarWidget.doLayout();
+            }
             if (transferStatusBarWidget != null) {
                 transferStatusBarWidget.doLayout();
             }
@@ -201,6 +208,9 @@ public class StatusBarPanel extends JPanel {
         SwingUtilities.invokeLater(() -> {
             statusTextLabel.setText("");
             progressBar.setVisible(false);
+            if (gitTaskStatusBarWidget != null) {
+                gitTaskStatusBarWidget.hideTask();
+            }
         });
     }
 
@@ -208,7 +218,14 @@ public class StatusBarPanel extends JPanel {
         SwingUtilities.invokeLater(() -> {
             progressBar.setVisible(true);
             progressBar.setValue(percent);
+            if (gitTaskStatusBarWidget != null) {
+                gitTaskStatusBarWidget.showTask("Updating...", percent, null);
+            }
         });
+    }
+
+    public com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget getGitTaskStatusBarWidget() {
+        return gitTaskStatusBarWidget;
     }
 
     public com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget getTransferStatusBarWidget() {

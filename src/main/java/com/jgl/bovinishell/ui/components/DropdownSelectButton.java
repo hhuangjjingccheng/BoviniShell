@@ -67,6 +67,7 @@ public class DropdownSelectButton<T> extends JButton {
         setFont(FontUtils.getUIFont(Font.PLAIN, BUTTON_FONT_SIZE));
         setFocusable(false);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        setOpaque(false);
         applyInputFieldStyle();
 
         super.addActionListener(e -> showDropdownMenu());
@@ -85,17 +86,17 @@ public class DropdownSelectButton<T> extends JButton {
      * @param glass true 时启用微透水晶玻璃底色与冰晶微亮描边（用于壁纸开启场景），false 时恢复默认实心底色
      */
     public void applyGlassStyle(boolean glass) {
+        setOpaque(false);
         if (glass) {
-            setOpaque(false);
             putClientProperty(FlatClientProperties.STYLE, com.jgl.bovinishell.utils.ThemeUtils.getGlassDropdownStyle());
         } else {
-            setOpaque(true);
             putClientProperty(FlatClientProperties.STYLE,
                     "background: $TextField.background;" +
                     "borderColor: $Component.borderColor;" +
                     "hoverBackground: $TextField.background;" +
                     "hoverBorderColor: $Component.focusedBorderColor;" +
                     "borderWidth: 1;" +
+                    "focusWidth: 0; innerFocusWidth: 0;" +
                     "arc: 6; margin: 2,8,2,8;");
         }
     }

@@ -107,22 +107,44 @@ public class JsonSessionRepository implements SessionRepository {
             for (SessionConfig s : list) {
                 if (s != null) {
                     if (s.getPassword() != null && !s.getPassword().isEmpty()) {
+                        if (!PasswordCrypto.isEncrypted(s.getPassword())) {
+                            throw new IllegalArgumentException("Unencrypted session password detected for: " + s.getName());
+                        }
                         if (PasswordCrypto.isLegacyCipherText(s.getPassword())) {
                             needsKeyUpgrade = true;
                         }
-                        s.setPassword(PasswordCrypto.decrypt(s.getPassword()));
+                        try {
+                            s.setPassword(PasswordCrypto.decrypt(s.getPassword()));
+                        } catch (Exception e) {
+                            log.warn("解密会话 [{}] 密码异常，置为空以保证数据完整加载: {}", s.getName(), e.getMessage());
+                            s.setPassword("");
+                            needsKeyUpgrade = true;
+                        }
                     }
                     if (s.getRawHost() != null && PasswordCrypto.isEncrypted(s.getRawHost())) {
                         if (PasswordCrypto.isLegacyCipherText(s.getRawHost())) {
                             needsKeyUpgrade = true;
                         }
-                        s.setHost(PasswordCrypto.decrypt(s.getRawHost()));
+                        try {
+                            s.setHost(PasswordCrypto.decrypt(s.getRawHost()));
+                        } catch (Exception e) {
+                            String fallback = (s.getName() != null && !s.getName().isBlank()) ? s.getName().trim() : "";
+                            log.warn("解密会话 [{}] 主机地址异常，回退使用会话名称: {}", s.getName(), fallback);
+                            s.setHost(fallback);
+                            needsKeyUpgrade = true;
+                        }
                     }
                     if (s.getRawUsername() != null && PasswordCrypto.isEncrypted(s.getRawUsername())) {
                         if (PasswordCrypto.isLegacyCipherText(s.getRawUsername())) {
                             needsKeyUpgrade = true;
                         }
-                        s.setUsername(PasswordCrypto.decrypt(s.getRawUsername()));
+                        try {
+                            s.setUsername(PasswordCrypto.decrypt(s.getRawUsername()));
+                        } catch (Exception e) {
+                            log.warn("解密会话 [{}] 用户名异常，使用默认 root: {}", s.getName(), e.getMessage());
+                            s.setUsername("root");
+                            needsKeyUpgrade = true;
+                        }
                     }
                     if (s.getRawPort() != null && PasswordCrypto.isEncrypted(s.getRawPort())) {
                         if (PasswordCrypto.isLegacyCipherText(s.getRawPort())) {
@@ -131,7 +153,9 @@ public class JsonSessionRepository implements SessionRepository {
                         try {
                             s.setPort(Integer.parseInt(PasswordCrypto.decrypt(s.getRawPort())));
                         } catch (Exception e) {
-                            log.debug("解密会话端口异常 [{}]: {}", s.getId(), e.getMessage());
+                            log.debug("解密会话端口异常 [{}]: {}, 使用默认 22", s.getId(), e.getMessage());
+                            s.setPort(22);
+                            needsKeyUpgrade = true;
                         }
                     }
                 }

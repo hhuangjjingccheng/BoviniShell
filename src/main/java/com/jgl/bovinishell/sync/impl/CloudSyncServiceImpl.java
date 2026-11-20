@@ -13,6 +13,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.EventBusManager.ThreadMode;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
+import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
@@ -416,7 +417,14 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     @Override
     public CompletableFuture<SyncResult> pullNowAsync(ImportStrategy strategy) {
-        return CompletableFuture.supplyAsync(() -> pullNow(strategy), AppExecutors.virtualExecutor());
+        eventBusManager.doPost(GitTaskProgressEvent.start("Updating branches...", null));
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return pullNow(strategy);
+            } finally {
+                eventBusManager.doPost(GitTaskProgressEvent.finish());
+            }
+        }, AppExecutors.virtualExecutor());
     }
 
     @Override

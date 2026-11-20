@@ -15,6 +15,7 @@ import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.CommandCategory;
@@ -517,6 +518,12 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                     if (!obj.has("name") && !obj.has("host")) {
                         throw new IllegalArgumentException("Session entry must contain 'name' or 'host'");
                     }
+                    if (obj.has("password") && !obj.get("password").isJsonNull()) {
+                        String pwd = obj.get("password").getAsString();
+                        if (!pwd.isEmpty() && !PasswordCrypto.isEncrypted(pwd)) {
+                            throw new IllegalArgumentException("Session password must be encrypted with ENC(...) format");
+                        }
+                    }
                 }
             }
         }
@@ -644,23 +651,43 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
             case SESSIONS -> {
                 List<SessionConfig> imported = gson.fromJson(json, new TypeToken<List<SessionConfig>>() {}.getType());
                 if (imported == null) imported = new ArrayList<>();
-                // 解密还原内存明文凭据（密码、主机 IP、端口、用户名）
+                // 解密还原内存明文凭据（密码、主机 IP、端口、用户名），对异常密文或跨机未匹配密文进行弹性容错
                 for (SessionConfig imp : imported) {
                     if (imp != null) {
                         if (imp.getPassword() != null && !imp.getPassword().isEmpty()) {
-                            imp.setPassword(PasswordCrypto.decrypt(imp.getPassword()));
+                            if (!PasswordCrypto.isEncrypted(imp.getPassword())) {
+                                throw new IllegalArgumentException("Session password must be encrypted: " + imp.getName());
+                            }
+                            try {
+                                imp.setPassword(PasswordCrypto.decrypt(imp.getPassword()));
+                            } catch (Exception e) {
+                                log.warn("无法解密会话 [{}] 的密码凭据，置为空以保障配置顺利加载: {}", imp.getName(), e.getMessage());
+                                imp.setPassword("");
+                            }
                         }
                         if (imp.getRawHost() != null && PasswordCrypto.isEncrypted(imp.getRawHost())) {
-                            imp.setHost(PasswordCrypto.decrypt(imp.getRawHost()));
+                            try {
+                                imp.setHost(PasswordCrypto.decrypt(imp.getRawHost()));
+                            } catch (Exception e) {
+                                String fallbackHost = (imp.getName() != null && !imp.getName().isBlank()) ? imp.getName().trim() : "";
+                                log.warn("无法解密会话 [{}] 的主机地址，回退使用名称 [{}]", imp.getName(), fallbackHost);
+                                imp.setHost(fallbackHost);
+                            }
                         }
                         if (imp.getRawUsername() != null && PasswordCrypto.isEncrypted(imp.getRawUsername())) {
-                            imp.setUsername(PasswordCrypto.decrypt(imp.getRawUsername()));
+                            try {
+                                imp.setUsername(PasswordCrypto.decrypt(imp.getRawUsername()));
+                            } catch (Exception e) {
+                                log.warn("无法解密会话 [{}] 的用户名，使用默认 root", imp.getName());
+                                imp.setUsername("root");
+                            }
                         }
                         if (imp.getRawPort() != null && PasswordCrypto.isEncrypted(imp.getRawPort())) {
                             try {
                                 imp.setPort(Integer.parseInt(PasswordCrypto.decrypt(imp.getRawPort())));
                             } catch (Exception e) {
-                                log.debug("解密会话端口失败: {}", e.getMessage());
+                                log.warn("无法解密会话 [{}] 的端口，使用默认 22", imp.getName());
+                                imp.setPort(22);
                             }
                         }
                     }
@@ -706,7 +733,7 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
 
     private void triggerPostImportEvents() {
         try {
-            EventBusManager.post(new FolderSwitchedEvent(AppConstants.DEFAULT_FOLDER));
+            EventBusManager.post(new LocalDataSavedEvent("ConfigImport"));
         } catch (Exception e) {
             log.debug("广播导入后事件失败: {}", e.getMessage());
         }

@@ -11,6 +11,7 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.service.SessionHierarchyService;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
@@ -428,6 +429,10 @@ public class TopBarPanel extends JPanel {
 
         EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(event.getFolderName()));
+        });
+
+        EventBusManager.subscribe(LocalDataSavedEvent.class, event -> {
+            SwingUtilities.invokeLater(() -> updateProjectDropdown(resolveCurrentFolder()));
         });
 
         // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（zoom:）

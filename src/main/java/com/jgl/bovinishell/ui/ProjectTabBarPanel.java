@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
@@ -90,6 +91,7 @@ public class ProjectTabBarPanel extends JPanel {
      */
     private void initEvents() {
         EventBusManager.subscribe(FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribe(LocalDataSavedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         EventBusManager.subscribe(OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         EventBusManager.subscribe(TerminalTabSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         EventBusManager.subscribe(SessionSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));

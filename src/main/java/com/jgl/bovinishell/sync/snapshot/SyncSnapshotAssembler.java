@@ -779,11 +779,32 @@ public class SyncSnapshotAssembler {
         for (ConfigFileType type : selectedTypes) {
             try {
                 String json = switch (type) {
-                    case COMMANDS -> prettyGson.toJson(commandRepository.findAll());
+                    case COMMANDS -> {
+                        List<CommandCategory> allCommands = commandRepository.findAll();
+                        File targetCommandsFile = new File(repoDir, type.getFileName());
+                        if ((allCommands.isEmpty() || allCommands.stream().allMatch(c -> c.getCommands() == null || c.getCommands().isEmpty()))
+                                && targetCommandsFile.isFile() && targetCommandsFile.length() > 5) {
+                            try {
+                                importExportService.importSingle(ConfigFileType.COMMANDS, targetCommandsFile, ImportStrategy.OVERWRITE);
+                                allCommands = commandRepository.findAll();
+                            } catch (Exception e) {
+                                log.warn("从 Git 工作区自动补充加载已有快捷指令失败: {}", e.getMessage());
+                            }
+                        }
+                        yield prettyGson.toJson(allCommands);
+                    }
                     case HISTORY -> prettyGson.toJson(historyRepository.loadHistory());
                     case KEYS -> {
                         List<KeyConfig> allKeys = keyRepository.findAll();
                         File targetKeysFile = new File(repoDir, type.getFileName());
+                        if (allKeys.isEmpty() && targetKeysFile.isFile() && targetKeysFile.length() > 5) {
+                            try {
+                                applyWorkingTreeFilesToRepositories(repoDir, List.of(type.getFileName()));
+                                allKeys = keyRepository.findAll();
+                            } catch (Exception e) {
+                                log.warn("从 Git 工作区自动补充加载已有密钥失败: {}", e.getMessage());
+                            }
+                        }
                         Map<String, String> existingEncryptedKeyMap = new LinkedHashMap<>();
                         if (targetKeysFile.isFile()) {
                             try {
@@ -820,10 +841,31 @@ public class SyncSnapshotAssembler {
                         }
                         yield prettyGson.toJson(encryptedKeys);
                     }
-                    case PROJECTS -> prettyGson.toJson(projectRepository.findAll());
+                    case PROJECTS -> {
+                        List<String> allProjects = projectRepository.findAll();
+                        File targetProjectsFile = new File(repoDir, type.getFileName());
+                        if ((allProjects.isEmpty() || (allProjects.size() == 1 && AppConstants.DEFAULT_FOLDER.equalsIgnoreCase(allProjects.get(0))))
+                                && targetProjectsFile.isFile() && targetProjectsFile.length() > 5) {
+                            try {
+                                importExportService.importSingle(ConfigFileType.PROJECTS, targetProjectsFile, ImportStrategy.OVERWRITE);
+                                allProjects = projectRepository.findAll();
+                            } catch (Exception e) {
+                                log.warn("从 Git 工作区自动补充加载已有工程失败: {}", e.getMessage());
+                            }
+                        }
+                        yield prettyGson.toJson(allProjects);
+                    }
                     case SESSIONS -> {
                         List<SessionConfig> allSessions = sessionRepository.findAll();
                         File targetSessionsFile = new File(repoDir, type.getFileName());
+                        if (allSessions.isEmpty() && targetSessionsFile.isFile() && targetSessionsFile.length() > 5) {
+                            try {
+                                importExportService.importSingle(ConfigFileType.SESSIONS, targetSessionsFile, ImportStrategy.OVERWRITE);
+                                allSessions = sessionRepository.findAll();
+                            } catch (Exception e) {
+                                log.warn("从 Git 工作区自动补充加载已有会话失败: {}", e.getMessage());
+                            }
+                        }
                         Map<String, SessionConfig> existingSessionMap = new LinkedHashMap<>();
                         if (targetSessionsFile.isFile()) {
                             try {

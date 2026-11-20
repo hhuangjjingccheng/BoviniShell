@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
@@ -14,6 +15,7 @@ import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitExecResult;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
+import com.jgl.bovinishell.sync.git.GitTaskContext;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog.DiffFileItem;
@@ -89,19 +91,43 @@ public class GitLogPresenter {
     }
 
     public void fetchRemoteBranchesAsync(String gitPath, File repoDir, GitEnvironmentService gitService) {
+        GitTaskContext taskContext = new GitTaskContext();
+        EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", taskContext::cancel));
         CompletableFuture.runAsync(() -> {
-            GitExecResult fetchRes = gitService.fetch(gitPath, repoDir);
-            if (fetchRes.isSuccess()) {
-                GitBranchInfo updated = gitService.getBranchesAndTags(gitPath, repoDir);
-                if (!updated.remoteBranches().isEmpty()) {
-                    List<GitCommitRecord> updatedCommits = queryFilteredCommits(gitService, gitPath, repoDir);
-                    SwingUtilities.invokeLater(() -> {
-                        this.currentBranchInfo = updated;
-                        view.updateBranchTree(updated, view.getBranchSearchKeyword());
-                        view.updateFilterDropdownOptions(updated, updatedCommits);
-                        view.updateCommitTable(updatedCommits);
-                    });
+            try {
+                GitExecResult fetchRes = gitService.fetch(gitPath, repoDir, taskContext::registerProcess);
+                if (taskContext.isCancelled()) {
+                    return;
                 }
+                if (fetchRes.isSuccess()) {
+                    GitBranchInfo updated = gitService.getBranchesAndTags(gitPath, repoDir);
+                    boolean headHasCommits = !gitService.getLastCommitSha(gitPath, repoDir, null).isBlank();
+                    if (!headHasCommits && !updated.remoteBranches().isEmpty()) {
+                        CloudSyncConfig cfg = loadSyncConfig();
+                        String targetBranch = cfg.getRepoBranch().isBlank() ? "main" : cfg.getRepoBranch().trim();
+                        String remoteRef = "origin/" + targetBranch;
+                        if (!updated.remoteBranches().contains(remoteRef) && !updated.remoteBranches().isEmpty()) {
+                            remoteRef = updated.remoteBranches().get(0);
+                        }
+                        gitService.alignUnbornBranchToRemote(gitPath, repoDir, targetBranch, remoteRef);
+                        syncWorkingTreeToLocalRepoSafely(repoDir);
+                        updated = gitService.getBranchesAndTags(gitPath, repoDir);
+                    }
+
+                    if (!updated.remoteBranches().isEmpty()) {
+                        List<GitCommitRecord> updatedCommits = queryFilteredCommits(gitService, gitPath, repoDir);
+                        GitBranchInfo finalInfo = updated;
+                        SwingUtilities.invokeLater(() -> {
+                            this.currentBranchInfo = finalInfo;
+                            view.updateBranchTree(finalInfo, view.getBranchSearchKeyword());
+                            view.updateFilterDropdownOptions(finalInfo, updatedCommits);
+                            view.updateCommitTable(updatedCommits);
+                            view.selectFirstCommitRowIfAvailable();
+                        });
+                    }
+                }
+            } finally {
+                EventBusManager.post(GitTaskProgressEvent.finish());
             }
         }, AppExecutors.virtualExecutor());
     }
@@ -217,49 +243,65 @@ public class GitLogPresenter {
      */
     public void runGitRemoteAction(String actionName, boolean isFetch, boolean isPull, boolean isPush) {
         Window owner = view.getOwnerWindow();
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            if (gitPath.isBlank()) {
-                SwingUtilities.invokeLater(() -> view.showError("Git executable not found"));
-                return;
-            }
-            File repoDir = resolveRepoDir(cfg);
-            String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
-            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
-            String branch = currentBranchInfo.currentBranch();
-            GitExecResult res;
-            if (isFetch) {
-                res = gitService.fetch(gitPath, repoDir);
-            } else if (isPull) {
-                res = gitService.pullRebase(gitPath, repoDir, branch);
-                if (res.isSuccess()) {
-                    SyncSnapshotAssembler assembler = getAssemblerSafely();
-                    if (assembler != null) {
-                        assembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
-                                "sessions.json", "command_management.json", "key_management.json",
-                                "project_management.json", "history.json", "playbooks.json"
-                        ));
-                    }
-                } else if (gitService.isRebaseInProgress(repoDir)) {
-                    gitService.abortRebase(gitPath, repoDir);
-                }
-            } else {
-                res = gitService.push(gitPath, repoDir, branch);
-            }
+        String taskTitle = isPull ? "Updating branches..." : (isFetch ? "Fetching remote..." : "Pushing commits...");
+        GitTaskContext taskContext = new GitTaskContext();
+        EventBusManager.post(GitTaskProgressEvent.start(taskTitle, taskContext::cancel));
 
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    if (isPull) {
-                        view.notifyMainWindowDataRefresh();
-                    }
-                    view.showSuccess("Git " + actionName + " succeeded");
-                    refreshAllAsync();
-                } else {
-                    view.showError("Git " + actionName + " failed: " + res.getMergedOutput());
+        CompletableFuture.runAsync(() -> {
+            try {
+                GitEnvironmentService gitService = getGitService();
+                CloudSyncConfig cfg = loadSyncConfig();
+                String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+                if (gitPath.isBlank()) {
+                    SwingUtilities.invokeLater(() -> view.showError("Git executable not found"));
+                    return;
                 }
-            });
+                File repoDir = resolveRepoDir(cfg);
+                String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
+                gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
+                String branch = currentBranchInfo.currentBranch();
+                GitExecResult res;
+                if (isFetch) {
+                    res = gitService.fetch(gitPath, repoDir, taskContext::registerProcess);
+                } else if (isPull) {
+                    res = gitService.pullRebase(gitPath, repoDir, branch, taskContext::registerProcess);
+                    gitService.resolveVaultFileConflictIfNeeded(gitPath, repoDir);
+                    if (res.isSuccess()) {
+                        gitService.execGit(gitPath, repoDir, List.of("checkout", "HEAD", "--", "."), 5);
+                        SyncSnapshotAssembler assembler = getAssemblerSafely();
+                        if (assembler != null) {
+                            assembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
+                                    "sessions.json", "command_management.json", "key_management.json",
+                                    "project_management.json", "history.json", "playbooks.json"
+                            ));
+                        }
+                    } else if (gitService.isRebaseInProgress(repoDir)) {
+                        gitService.abortRebase(gitPath, repoDir);
+                    }
+                } else {
+                    res = gitService.push(gitPath, repoDir, branch, taskContext::registerProcess);
+                }
+
+                SwingUtilities.invokeLater(() -> {
+                    if (taskContext.isCancelled()) {
+                        if (gitService.isRebaseInProgress(repoDir)) {
+                            gitService.abortRebase(gitPath, repoDir);
+                        }
+                        view.showToast("Git " + actionName + " cancelled");
+                        refreshAllAsync();
+                    } else if (res.isSuccess()) {
+                        if (isPull) {
+                            view.notifyMainWindowDataRefresh();
+                        }
+                        view.showSuccess("Git " + actionName + " succeeded");
+                        refreshAllAsync();
+                    } else {
+                        view.showError("Git " + actionName + " failed: " + res.getMergedOutput());
+                    }
+                });
+            } finally {
+                EventBusManager.post(GitTaskProgressEvent.finish());
+            }
         }, AppExecutors.virtualExecutor());
     }
 
@@ -292,6 +334,12 @@ public class GitLogPresenter {
     }
 
     public void syncWorkingTreeToLocalRepoSafely(File repoDir) {
+        GitEnvironmentService gitService = getGitService();
+        CloudSyncConfig cfg = loadSyncConfig();
+        String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+        if (!gitPath.isBlank()) {
+            gitService.execGit(gitPath, repoDir, List.of("checkout", "HEAD", "--", "."), 5);
+        }
         SyncSnapshotAssembler assembler = getAssemblerSafely();
         if (assembler != null) {
             assembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
@@ -428,14 +476,15 @@ public class GitLogPresenter {
             String localName = fullRemoteBranch.contains("/")
                     ? fullRemoteBranch.substring(fullRemoteBranch.indexOf('/') + 1)
                     : fullRemoteBranch;
-            boolean localExists = currentBranchInfo.localBranches().contains(localName);
+            boolean headHasCommits = !gitService.getLastCommitSha(gitPath, repoDir, null).isBlank();
+            boolean localExists = currentBranchInfo.localBranches().contains(localName) && headHasCommits;
             GitExecResult res;
             if (localExists) {
                 res = gitService.checkoutBranch(gitPath, repoDir, localName, false);
             } else {
-                res = gitService.execGit(gitPath, repoDir, List.of("checkout", "--track", fullRemoteBranch), 10);
+                res = gitService.alignUnbornBranchToRemote(gitPath, repoDir, localName, fullRemoteBranch);
                 if (!res.isSuccess()) {
-                    res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", localName, fullRemoteBranch), 10);
+                    res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-f", "-b", localName, fullRemoteBranch), 10);
                 }
             }
             GitExecResult finalRes = res;
@@ -449,6 +498,87 @@ public class GitLogPresenter {
                 }
             });
         }, AppExecutors.virtualExecutor());
+    }
+
+    /**
+     * 在 Git Console 控制台中异步执行任意用户输入的 Git CLI 命令，并实时捕获输出更新视图。
+     */
+    public void executeConsoleCommand(String rawCommand) {
+        if (rawCommand == null || rawCommand.isBlank()) return;
+        String trimmed = rawCommand.trim();
+        if (trimmed.startsWith("git ")) {
+            trimmed = trimmed.substring(4).trim();
+        }
+        if (trimmed.isEmpty()) return;
+
+        List<String> args = parseCommandLineArgs(trimmed);
+        if (args.isEmpty()) return;
+
+        CompletableFuture.runAsync(() -> {
+            GitEnvironmentService gitService = getGitService();
+            CloudSyncConfig cfg = loadSyncConfig();
+            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            if (gitPath.isBlank()) {
+                GitEnvironmentService.recordExplicitCommandLog(args, -1, "Git executable not found or not configured", 0);
+                SwingUtilities.invokeLater(() -> {
+                    view.refreshConsoleText();
+                    view.showError("Git executable not found");
+                });
+                return;
+            }
+            File repoDir = resolveRepoDir(cfg);
+            gitService.execConsoleGit(gitPath, repoDir, args, 30);
+
+            SwingUtilities.invokeLater(() -> {
+                view.refreshConsoleText();
+                String first = args.get(0).toLowerCase();
+                if (first.equals("checkout") || first.equals("switch") || first.equals("branch")
+                        || first.equals("commit") || first.equals("pull") || first.equals("fetch")
+                        || first.equals("merge") || first.equals("rebase") || first.equals("reset")
+                        || first.equals("tag") || first.equals("restore")) {
+                    refreshAllAsync();
+                }
+            });
+        }, AppExecutors.virtualExecutor());
+    }
+
+    /**
+     * 解析命令行参数字符串，支持双引号/单引号包裹空格参数及反斜杠转义。
+     */
+    public static List<String> parseCommandLineArgs(String commandLine) {
+        if (commandLine == null || commandLine.isBlank()) {
+            return List.of();
+        }
+        List<String> tokens = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inDoubleQuote = false;
+        boolean inSingleQuote = false;
+        boolean escaped = false;
+
+        for (int i = 0; i < commandLine.length(); i++) {
+            char c = commandLine.charAt(i);
+            if (escaped) {
+                cur.append(c);
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == '"' && !inSingleQuote) {
+                inDoubleQuote = !inDoubleQuote;
+            } else if (c == '\'' && !inDoubleQuote) {
+                inSingleQuote = !inSingleQuote;
+            } else if (Character.isWhitespace(c) && !inDoubleQuote && !inSingleQuote) {
+                if (!cur.isEmpty()) {
+                    tokens.add(cur.toString());
+                    cur.setLength(0);
+                }
+            } else {
+                cur.append(c);
+            }
+        }
+        if (!cur.isEmpty()) {
+            tokens.add(cur.toString());
+        }
+        return tokens;
     }
 
     public void promptMergeIntoCurrent(String targetRef) {
@@ -508,21 +638,35 @@ public class GitLogPresenter {
     public void pullIntoCurrent(String remote, String branch, boolean rebase) {
         Window owner = view.getOwnerWindow();
         String currentBranch = currentBranchInfo.currentBranch();
+        String taskTitle = "Updating branches...";
+        GitTaskContext taskContext = new GitTaskContext();
+        EventBusManager.post(GitTaskProgressEvent.start(taskTitle, taskContext::cancel));
+
         CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitService();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveRepoDir(cfg);
-            GitExecResult res = gitService.pullBranch(gitPath, repoDir, remote, branch, rebase);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
-                    view.showToast("Pulled " + remote + "/" + branch + " into " + currentBranch + (rebase ? " (Rebase)" : " (Merge)"));
-                    refreshAllAsync();
-                } else {
-                    view.showError("Pull failed:\n" + res.getMergedOutput());
-                }
-            });
+            try {
+                GitEnvironmentService gitService = getGitService();
+                CloudSyncConfig cfg = loadSyncConfig();
+                String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+                File repoDir = resolveRepoDir(cfg);
+                GitExecResult res = gitService.pullBranch(gitPath, repoDir, remote, branch, rebase, taskContext::registerProcess);
+                SwingUtilities.invokeLater(() -> {
+                    if (taskContext.isCancelled()) {
+                        if (gitService.isRebaseInProgress(repoDir)) {
+                            gitService.abortRebase(gitPath, repoDir);
+                        }
+                        view.showToast("Pull cancelled");
+                        refreshAllAsync();
+                    } else if (res.isSuccess()) {
+                        syncWorkingTreeToLocalRepoSafely(repoDir);
+                        view.showToast("Pulled " + remote + "/" + branch + " into " + currentBranch + (rebase ? " (Rebase)" : " (Merge)"));
+                        refreshAllAsync();
+                    } else {
+                        view.showError("Pull failed:\n" + res.getMergedOutput());
+                    }
+                });
+            } finally {
+                EventBusManager.post(GitTaskProgressEvent.finish());
+            }
         }, AppExecutors.virtualExecutor());
     }
 

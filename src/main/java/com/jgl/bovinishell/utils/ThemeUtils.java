@@ -251,8 +251,8 @@ public class ThemeUtils {
      */
     public static String getGlassDropdownStyle() {
         return isDark()
-                ? "background: #FFFFFF1A; hoverBackground: #FFFFFF2E; pressedBackground: #FFFFFF40; focusedBackground: #FFFFFF24; disabledBackground: #FFFFFF12; borderColor: #FFFFFF2E; hoverBorderColor: #FFFFFF4D; focusedBorderColor: #5C98FFB8; disabledBorderColor: #FFFFFF1A; borderWidth: 1; arc: 6; margin: 2,8,2,8;"
-                : "background: #FFFFFFA8; hoverBackground: #FFFFFFCC; pressedBackground: #FFFFFFE6; focusedBackground: #FFFFFFB8; disabledBackground: #FFFFFF78; borderColor: #00000026; hoverBorderColor: #00000040; focusedBorderColor: #3574F0; disabledBorderColor: #00000018; borderWidth: 1; arc: 6; margin: 2,8,2,8;";
+                ? "background: #FFFFFF1A; hoverBackground: #FFFFFF2E; pressedBackground: #FFFFFF40; focusedBackground: #FFFFFF24; disabledBackground: #FFFFFF12; borderColor: #FFFFFF2E; hoverBorderColor: #FFFFFF4D; focusedBorderColor: #5C98FFB8; disabledBorderColor: #FFFFFF1A; borderWidth: 1; focusWidth: 0; innerFocusWidth: 0; arc: 6; margin: 2,8,2,8;"
+                : "background: #FFFFFFA8; hoverBackground: #FFFFFFCC; pressedBackground: #FFFFFFE6; focusedBackground: #FFFFFFB8; disabledBackground: #FFFFFF78; borderColor: #00000026; hoverBorderColor: #00000040; focusedBorderColor: #3574F0; disabledBorderColor: #00000018; borderWidth: 1; focusWidth: 0; innerFocusWidth: 0; arc: 6; margin: 2,8,2,8;";
     }
 
     /**
