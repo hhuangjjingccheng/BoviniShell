@@ -61,6 +61,7 @@ import java.util.List;
  * 2. 彻底废除打断工作流的传统弹窗模式，提供一体化的侧边栏常驻/抽屉切换体验。
  * 3. 紧凑适配 260~320px 窄宽侧边栏空间，支持即时过滤搜索、密钥列表管理、公钥即时预览、一键生成/导入/复制/删除及全量透明防遮挡渲染。
  */
+@SuppressWarnings("DuplicatedCode")
 public class KeyManagerPanel extends RoundedCardPanel {
     private static final Logger log = LoggerFactory.getLogger(KeyManagerPanel.class);
     private static final int TABLE_ROW_HEIGHT = 28;
@@ -87,8 +88,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
     private final KeyRepository keyRepository;
 
     /**
-     * @wbp.parser.constructor
-     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     * 设计时无参构造函数（专供 WindowBuilder 可视化设计器使用）
      */
     public KeyManagerPanel() {
         this(null);
@@ -503,7 +503,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
                 int row = keyTable.getSelectedRow();
                 if (row >= 0 && row < currentDisplayList.size()) {
                     int col = keyTable.getSelectedColumn();
-                    openKeyEditDialog(row, col >= 0 ? col : 0);
+                    openKeyEditDialog(row, Math.max(col, 0));
                 }
             }
         });
@@ -722,8 +722,8 @@ public class KeyManagerPanel extends RoundedCardPanel {
                 I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_NEW_KEY_NAME), "id_ed25519");
         if (name == null || name.trim().isEmpty()) return;
         File sshDir = new File(System.getProperty("user.home"), ".ssh");
-        if (!sshDir.exists()) {
-            sshDir.mkdirs();
+        if (!sshDir.exists() && !sshDir.mkdirs()) {
+            log.warn("无法创建 .ssh 目录: {}", sshDir.getAbsolutePath());
         }
         File privFile = new File(sshDir, name.trim());
         if (privFile.exists()) {
@@ -733,7 +733,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
-        AppExecutors.virtualExecutor().execute(() -> {
+        AppExecutors.executeVirtual(() -> {
             try {
                 Process p = new ProcessBuilder("ssh-keygen", "-t", "ed25519", "-f", privFile.getAbsolutePath(), "-N", "").start();
                 int exitCode = p.waitFor();
@@ -751,9 +751,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
                         ToastUtils.showToast(KeyManagerPanel.this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
                     });
                 } else {
-                    SwingUtilities.invokeLater(() -> {
-                        ToastUtils.showError(KeyManagerPanel.this, "ssh-keygen 执行异常: 退出码 " + exitCode);
-                    });
+                    SwingUtilities.invokeLater(() -> ToastUtils.showError(KeyManagerPanel.this, "ssh-keygen 执行异常: 退出码 " + exitCode));
                 }
             } catch (Exception e) {
                 log.error("Generate key failed", e);
@@ -773,7 +771,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         String name = JOptionPane.showInputDialog(owner != null ? owner : this,
                 I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_NEW_KEY_NAME), "id_sm2");
         if (name == null || name.trim().isEmpty()) return;
-        AppExecutors.virtualExecutor().execute(() -> {
+        AppExecutors.executeVirtual(() -> {
             try {
                 KeyManagerService.generateSM2Key(name.trim() + " SM2 Key", name.trim());
                 File privFile = new File(System.getProperty("user.home") + File.separator + ".ssh", name.trim());
@@ -834,7 +832,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         List<Path> discovered = Pkcs11HardwareKeyService.discoverLibraries();
         String libPath;
         if (!discovered.isEmpty()) {
-            libPath = discovered.get(0).toString();
+            libPath = discovered.getFirst().toString();
         } else {
             libPath = JOptionPane.showInputDialog(owner != null ? owner : this,
                     I18nUtils.getString(I18nKeys.KEYMANAGER_PKCS11_NOT_FOUND) + "\n请输入 PKCS#11 驱动库绝对路径:",
@@ -924,20 +922,12 @@ public class KeyManagerPanel extends RoundedCardPanel {
         return keyTable;
     }
 
-    public DefaultTableModel getTableModel() {
-        return tableModel;
-    }
-
     public JScrollPane getTableScrollPane() {
         return tableScrollPane;
     }
 
     public JTextArea getPublicKeyArea() {
         return publicKeyArea;
-    }
-
-    public JScrollPane getPubScrollPane() {
-        return pubScrollPane;
     }
 
     public JButton getImportBtn() {
@@ -948,14 +938,6 @@ public class KeyManagerPanel extends RoundedCardPanel {
         return generateBtn;
     }
 
-    public JButton getGenerateSm2Btn() {
-        return generateSm2Btn;
-    }
-
-    public JButton getLoadPkcs11Btn() {
-        return loadPkcs11Btn;
-    }
-
     public JButton getCopyPubBtn() {
         return copyPubBtn;
     }
@@ -964,15 +946,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         return removeBtn;
     }
 
-    public List<KeyConfig> getKeyList() {
-        return keyList;
-    }
-
     public List<KeyConfig> getCurrentDisplayList() {
         return currentDisplayList;
-    }
-
-    public KeyRepository getKeyRepository() {
-        return keyRepository;
     }
 }

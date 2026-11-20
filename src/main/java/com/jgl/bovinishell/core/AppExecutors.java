@@ -204,6 +204,15 @@ public final class AppExecutors {
     }
 
     /**
+     * 在全局通用虚拟线程调度器中异步调度执行任务。
+     *
+     * @param command 待执行的异步任务
+     */
+    public static void executeVirtual(Runnable command) {
+        VIRTUAL_EXECUTOR.execute(command);
+    }
+
+    /**
      * 获取高吞吐虚拟线程 IO 调度器。
      *
      * @return 虚拟线程 IO 执行器实例

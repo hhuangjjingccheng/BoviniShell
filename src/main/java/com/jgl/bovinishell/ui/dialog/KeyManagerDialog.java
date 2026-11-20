@@ -54,6 +54,7 @@ import java.util.List;
  *             与系统信息和通知共享侧边栏停靠空间并原生支持区域壁纸渲染。保留此类仅供向后兼容。
  */
 @Deprecated
+@SuppressWarnings("DuplicatedCode")
 public class KeyManagerDialog extends JDialog {
 
     private static final String KEYS_FILE = "keys.json";
@@ -87,8 +88,7 @@ public class KeyManagerDialog extends JDialog {
     private final KeyRepository keyRepository;
 
     /**
-     * @wbp.parser.constructor
-     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     * 设计时无参构造函数（专供 WindowBuilder 可视化设计器使用）
      */
     public KeyManagerDialog() {
         this(null);
