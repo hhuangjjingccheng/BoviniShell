@@ -24,6 +24,7 @@ import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.crypto.SyncVaultCrypto;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.sync.model.ConflictResolution;
+import com.jgl.bovinishell.sync.model.RepoMetadata;
 import com.jgl.bovinishell.sync.model.SyncConflictInfo;
 import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
 import com.jgl.bovinishell.sync.model.SyncResult;
@@ -32,6 +33,7 @@ import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.sync.provider.impl.GitNativeSyncProvider;
+import com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider.RemoteUploadResult;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider.RemoteVaultRecord;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
@@ -141,6 +143,26 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     public CompletableFuture<Void> testConnectionAsync(CloudSyncConfig draftConfig) {
         CloudSyncConfig snapshotCopy = draftConfig != null ? draftConfig.copy() : loadCloudSyncConfig().copy();
         return CompletableFuture.runAsync(() -> testConnection(snapshotCopy), AppExecutors.virtualExecutor());
+    }
+
+    @Override
+    public RepoMetadata fetchRepoMetadata(CloudSyncConfig draftConfig) {
+        if (draftConfig == null) {
+            throw new IllegalArgumentException("draftConfig 不能为 null");
+        }
+        CloudSyncProviderType type = draftConfig.getProviderTypeEnum();
+        CloudSyncProvider provider = providerMap.get(type);
+        if (provider instanceof GitRepoContentsSyncProvider gitProvider) {
+            return gitProvider.fetchRepoMetadata(draftConfig);
+        }
+        throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                "当前存储后端类型 (" + (type != null ? type.getDisplayName() : "null") + ") 不支持拉取仓库元信息");
+    }
+
+    @Override
+    public CompletableFuture<RepoMetadata> fetchRepoMetadataAsync(CloudSyncConfig draftConfig) {
+        CloudSyncConfig snapshotCopy = draftConfig != null ? draftConfig.copy() : loadCloudSyncConfig().copy();
+        return CompletableFuture.supplyAsync(() -> fetchRepoMetadata(snapshotCopy), AppExecutors.virtualExecutor());
     }
 
     @Override

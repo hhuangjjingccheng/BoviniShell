@@ -24,6 +24,7 @@ import com.jgl.bovinishell.sync.crypto.SyncVaultCrypto;
 import com.jgl.bovinishell.sync.impl.CloudSyncServiceImpl;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.sync.model.ConflictResolution;
+import com.jgl.bovinishell.sync.model.RepoMetadata;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncResult.ActionType;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
@@ -177,6 +178,13 @@ public class CloudSyncProvidersAndServiceTest {
         assertTrue(latest.isPresent());
         assertEquals(2L, latest.get().envelope().getRevision());
         assertEquals(secondCommit.versionToken(), latest.get().versionToken());
+
+        // 测试拉取远端仓库元信息（所属者、仓库名称、默认分支）
+        RepoMetadata meta = provider.fetchRepoMetadata(giteeCfg);
+        assertNotNull(meta);
+        assertEquals("devteam", meta.owner());
+        assertEquals("bovini-vault", meta.repo());
+        assertEquals("main", meta.defaultBranch());
     }
 
     @Test
@@ -204,6 +212,16 @@ public class CloudSyncProvidersAndServiceTest {
         String[] parts = CloudSyncConfig.parseOwnerAndRepo("bovini-org/vault");
         assertEquals("bovini-org", parts[0]);
         assertEquals("vault", parts[1]);
+
+        // 5. 包含分支树路径的 Web URL 智能解析
+        assertEquals("develop", CloudSyncConfig.parseBranchFromUrl("https://github.com/owner/repo/tree/develop"));
+        assertEquals("release/1.0", CloudSyncConfig.parseBranchFromUrl("https://gitee.com/owner/repo/tree/release/1.0"));
+
+        // 6. setGitRemoteUrl 联动自动推导 repoOwner 与 repoName
+        CloudSyncConfig cfg4 = new CloudSyncConfig();
+        cfg4.setGitRemoteUrl("https://github.com/hhuangjjingccheng/vps.git");
+        assertEquals("hhuangjjingccheng", cfg4.getRepoOwner());
+        assertEquals("vps", cfg4.getRepoName());
     }
 
     @Test
@@ -792,7 +810,7 @@ public class CloudSyncProvidersAndServiceTest {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 
         if (!path.contains("/contents/")) {
-            respondJson(exchange, 200, "{\"full_name\":\"devteam/bovini-vault\",\"private\":true}");
+            respondJson(exchange, 200, "{\"full_name\":\"devteam/bovini-vault\",\"name\":\"bovini-vault\",\"owner\":{\"login\":\"devteam\"},\"default_branch\":\"main\",\"private\":true}");
             return;
         }
 

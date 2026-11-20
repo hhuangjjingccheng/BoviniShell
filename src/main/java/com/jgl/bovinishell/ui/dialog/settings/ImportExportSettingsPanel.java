@@ -153,12 +153,12 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
         }
 
         gbc.gridy = 2;
-        gbc.insets = new Insets(2, 0, 8, 16);
+        gbc.insets = new Insets(2, 0, 8, 0);
         form.add(exportCard, gbc);
 
         // 导出操作按钮区（全选、全不选、导出全部 ZIP、导出所选 ZIP）
         gbc.gridy = 3;
-        gbc.insets = new Insets(2, 0, 14, 16);
+        gbc.insets = new Insets(2, 0, 14, 0);
         JPanel exportActionBox = new JPanel(new BorderLayout());
         exportActionBox.setOpaque(false);
 
@@ -223,7 +223,7 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
 
         // 导入策略选择
         gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 4, 16);
+        gbc.insets = new Insets(4, 0, 4, 0);
         JPanel strategyPanel = new JPanel(new GridLayout(2, 1, 0, 4));
         strategyPanel.setOpaque(false);
 
@@ -259,7 +259,7 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
 
         // 导入按钮区
         gbc.gridy = 7;
-        gbc.insets = new Insets(12, 0, 8, 16);
+        gbc.insets = new Insets(12, 0, 8, 0);
         JPanel importButtonsBox = new JPanel();
         importButtonsBox.setLayout(new BoxLayout(importButtonsBox, BoxLayout.X_AXIS));
         importButtonsBox.setOpaque(false);
@@ -289,7 +289,7 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setOpaque(false);
-        wrapper.setBorder(new EmptyBorder(8, 20, 12, 20));
+        wrapper.setBorder(new EmptyBorder(8, 16, 12, 16));
         wrapper.add(form, BorderLayout.NORTH);
 
         add(wrapper, BorderLayout.CENTER);

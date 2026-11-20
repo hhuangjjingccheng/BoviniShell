@@ -759,10 +759,6 @@ public class SettingsDialog extends JDialog {
 
         @Override
         public boolean getScrollableTracksViewportWidth() {
-            Container parent = getParent();
-            if (parent instanceof JViewport vp) {
-                return vp.getWidth() > getPreferredSize().width;
-            }
             return true;
         }
 
@@ -773,7 +769,14 @@ public class SettingsDialog extends JDialog {
     }
 
     private JScrollPane createScrollablePanel(JPanel content) {
-        JScrollPane scroll = new JScrollPane(content);
+        JPanel view = content;
+        if (!(content instanceof Scrollable)) {
+            ScrollableFormWrapper wrapper = new ScrollableFormWrapper(new BorderLayout());
+            wrapper.setOpaque(false);
+            wrapper.add(content, BorderLayout.CENTER);
+            view = wrapper;
+        }
+        JScrollPane scroll = new JScrollPane(view);
         scroll.setBorder(null);
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
@@ -786,7 +789,7 @@ public class SettingsDialog extends JDialog {
     private JPanel createFormWrapper(JPanel formContent) {
         ScrollableFormWrapper wrapper = new ScrollableFormWrapper(new BorderLayout());
         wrapper.setOpaque(false);
-        wrapper.setBorder(new EmptyBorder(4, 16, 12, 0));
+        wrapper.setBorder(new EmptyBorder(4, 16, 12, 16));
         wrapper.add(formContent, BorderLayout.NORTH);
         return wrapper;
     }
@@ -942,7 +945,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(2, 0, 8, 12);
+        gbc.insets = new Insets(2, 0, 8, 0);
         areaWpPreviewCard = createAreaWallpaperPreviewCard();
         form.add(areaWpPreviewCard, gbc);
 
@@ -1413,7 +1416,7 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(2, 0, 8, 12);
+        gbc.insets = new Insets(2, 0, 8, 0);
         dialogWpPreviewCard = createDialogWallpaperPreviewCard();
         form.add(dialogWpPreviewCard, gbc);
 

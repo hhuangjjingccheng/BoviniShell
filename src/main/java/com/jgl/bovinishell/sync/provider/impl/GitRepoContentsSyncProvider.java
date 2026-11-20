@@ -12,6 +12,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
+import com.jgl.bovinishell.sync.model.RepoMetadata;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -74,6 +75,58 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
             handleHttpError("私有仓库访问校验", resp, isGitee);
         }
+    }
+
+    /**
+     * 根据配置中的远程仓库信息与访问令牌，向 GitHub 或 Gitee API 拉取仓库的真实所属者、仓库名称及默认分支。
+     *
+     * @param config 云同步配置（需包含有效的 repoOwner/repoName 或 gitRemoteUrl，以及可选的 PAT 访问令牌）
+     * @return 远端仓库元信息
+     */
+    public RepoMetadata fetchRepoMetadata(CloudSyncConfig config) {
+        if (config == null) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "云同步配置不能为空");
+        }
+        String owner = config.getRepoOwner();
+        String repo = config.getRepoName();
+        if (owner.isBlank() || repo.isBlank()) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                    I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_REPO_INCOMPLETE));
+        }
+
+        String token = config.getAccessTokenPlain().trim();
+        boolean isGitee = config.getProviderTypeEnum() == CloudSyncProviderType.GITEE_REPO;
+        String repoUrl = resolveBaseUrl(config) + "/repos/"
+                + encodeSegment(owner) + "/" + encodeSegment(repo);
+
+        HttpRequest req = baseRequest(repoUrl, token, isGitee).GET().build();
+        HttpResponse<String> resp = sendRequest(req);
+        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            handleHttpError("拉取仓库元信息", resp, isGitee);
+        }
+
+        JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
+        String resolvedOwner = owner;
+        if (obj.has("owner") && obj.get("owner").isJsonObject()) {
+            JsonObject ownerObj = obj.getAsJsonObject("owner");
+            if (ownerObj.has("login") && !ownerObj.get("login").getAsString().isBlank()) {
+                resolvedOwner = ownerObj.get("login").getAsString().trim();
+            }
+        }
+        String resolvedRepo = repo;
+        if (obj.has("name") && !obj.get("name").getAsString().isBlank()) {
+            resolvedRepo = obj.get("name").getAsString().trim();
+        }
+        String defaultBranch = AppConstants.DEFAULT_CLOUD_SYNC_BRANCH;
+        if (obj.has("default_branch") && !obj.get("default_branch").getAsString().isBlank()) {
+            defaultBranch = obj.get("default_branch").getAsString().trim();
+        }
+        String htmlUrl = obj.has("html_url") ? obj.get("html_url").getAsString() : "";
+        boolean isPrivate = obj.has("private") && obj.get("private").getAsBoolean();
+        String description = obj.has("description") && !obj.get("description").isJsonNull()
+                ? obj.get("description").getAsString() : "";
+
+        return new RepoMetadata(resolvedOwner, resolvedRepo, defaultBranch, htmlUrl, isPrivate, description);
     }
 
     @Override
@@ -230,11 +283,15 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
                 .timeout(Duration.ofSeconds(AppConstants.CLOUD_SYNC_HTTP_TIMEOUT_SECONDS))
                 .header("User-Agent", "BoviniShell/" + AppConstants.APP_VERSION);
         if (isGitee) {
-            builder.header("Authorization", "token " + token)
-                    .header("Accept", "application/json");
+            if (token != null && !token.isBlank()) {
+                builder.header("Authorization", "token " + token);
+            }
+            builder.header("Accept", "application/json");
         } else {
-            builder.header("Authorization", "Bearer " + token)
-                    .header("Accept", "application/vnd.github+json")
+            if (token != null && !token.isBlank()) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            builder.header("Accept", "application/vnd.github+json")
                     .header("X-GitHub-Api-Version", "2022-11-28");
         }
         return builder;

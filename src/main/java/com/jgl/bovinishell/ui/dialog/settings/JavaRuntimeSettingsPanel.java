@@ -88,7 +88,7 @@ public class JavaRuntimeSettingsPanel extends JPanel implements SettingsSection 
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_JVM_RUNTIME)), gbc);
 
         gbc.gridy = 1;
-        gbc.insets = new Insets(6, 0, 6, 16);
+        gbc.insets = new Insets(6, 0, 6, 0);
         JPanel jvmInfoCard = new JPanel(new GridLayout(2, 1, 2, 4));
         jvmInfoCard.setOpaque(false);
         jvmInfoCard.setBorder(BorderFactory.createCompoundBorder(

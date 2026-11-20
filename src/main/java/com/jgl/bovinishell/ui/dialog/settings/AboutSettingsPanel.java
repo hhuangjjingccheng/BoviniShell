@@ -101,11 +101,11 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // 3. 自动更新与版本升级區塊 (GitHub Releases 方案 B)
         gbc.gridy = 2;
-        gbc.insets = new Insets(4, 0, 8, 16);
+        gbc.insets = new Insets(4, 0, 8, 0);
         form.add(new TitledSeparator(isEn ? "Software Update" : "版本更新与自动升级"), gbc);
 
         gbc.gridy = 3;
-        gbc.insets = new Insets(2, 4, 6, 16);
+        gbc.insets = new Insets(2, 0, 6, 0);
         updateStatusLabel = new JLabel(isEn
                 ? "Click \"Check for Updates\" to query the latest release from GitHub."
                 : "点击「检查更新」获取 GitHub Releases 最新版本信息");
@@ -114,7 +114,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // 按钮操作栏
         gbc.gridy = 4;
-        gbc.insets = new Insets(2, 0, 6, 16);
+        gbc.insets = new Insets(2, 0, 6, 0);
         JPanel updateBtnRow = new JPanel();
         updateBtnRow.setLayout(new BoxLayout(updateBtnRow, BoxLayout.X_AXIS));
         updateBtnRow.setOpaque(false);
@@ -169,7 +169,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // 下载进度条
         gbc.gridy = 5;
-        gbc.insets = new Insets(2, 4, 6, 16);
+        gbc.insets = new Insets(2, 0, 6, 0);
         updateProgressBar = new JProgressBar(0, 100);
         updateProgressBar.setStringPainted(true);
         updateProgressBar.setPreferredSize(new Dimension(540, 18));
@@ -178,7 +178,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // Release Notes 更新日志展示框
         gbc.gridy = 6;
-        gbc.insets = new Insets(2, 4, 8, 16);
+        gbc.insets = new Insets(2, 0, 8, 0);
         releaseNotesArea = new JTextArea();
         releaseNotesArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         releaseNotesArea.setEditable(false);
@@ -199,7 +199,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // 启动时自动检查更新开关
         gbc.gridy = 7;
-        gbc.insets = new Insets(0, 0, 12, 16);
+        gbc.insets = new Insets(0, 0, 12, 0);
         autoCheckUpdateCheckBox = new JCheckBox(isEn
                 ? "Automatically check for updates on startup"
                 : "启动时自动检查新版本更新");
@@ -216,14 +216,14 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // 4. 开源声明小标题 Third-Party Open Source Licenses:
         gbc.gridy = 8;
-        gbc.insets = new Insets(4, 0, 6, 12);
+        gbc.insets = new Insets(4, 0, 6, 0);
         JLabel licenseTitle = new JLabel("Third-Party Open Source Licenses:");
         licenseTitle.setFont(FontUtils.getUIFont(Font.PLAIN, 13f));
         form.add(licenseTitle, gbc);
 
         // 5. 开源许可协议多行文本滚动框
         gbc.gridy = 9;
-        gbc.insets = new Insets(0, 0, 8, 16);
+        gbc.insets = new Insets(0, 0, 8, 0);
         JTextArea licenseArea = new JTextArea(AppConstants.THIRD_PARTY_LICENSES);
         licenseArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
         licenseArea.setEditable(false);
@@ -247,7 +247,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setOpaque(false);
-        wrapper.setBorder(new EmptyBorder(8, 20, 12, 20));
+        wrapper.setBorder(new EmptyBorder(8, 16, 12, 16));
         wrapper.add(form, BorderLayout.NORTH);
 
         add(wrapper, BorderLayout.CENTER);

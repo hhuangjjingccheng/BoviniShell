@@ -475,6 +475,36 @@ public class CloudSyncConfig {
         return new String[]{"", ""};
     }
 
+    /**
+     * 从 Git 仓库 Web URL 中尝试解析分支名称（例如: https://github.com/owner/repo/tree/dev）。
+     *
+     * @param raw 原始 Web URL
+     * @return 分支名称，若未包含分支路径则返回空字符串
+     */
+    public static String parseBranchFromUrl(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String s = raw.trim();
+        int treeIdx = s.indexOf("/tree/");
+        if (treeIdx >= 0) {
+            String sub = s.substring(treeIdx + 6);
+            int qIdx = sub.indexOf('?');
+            if (qIdx >= 0) {
+                sub = sub.substring(0, qIdx);
+            }
+            int hashIdx = sub.indexOf('#');
+            if (hashIdx >= 0) {
+                sub = sub.substring(0, hashIdx);
+            }
+            while (sub.endsWith("/")) {
+                sub = sub.substring(0, sub.length() - 1);
+            }
+            return sub.trim();
+        }
+        return "";
+    }
+
     public String getRepoOwner() {
         String owner = repoOwner != null ? repoOwner.trim() : "";
         if (!owner.isBlank()) {
@@ -487,6 +517,12 @@ public class CloudSyncConfig {
         String repo = repoName != null ? repoName.trim() : "";
         if (!repo.isBlank()) {
             String[] parts = parseOwnerAndRepo(repo);
+            if (!parts[0].isBlank()) {
+                return parts[0];
+            }
+        }
+        if (gitRemoteUrl != null && !gitRemoteUrl.isBlank()) {
+            String[] parts = parseOwnerAndRepo(gitRemoteUrl);
             if (!parts[0].isBlank()) {
                 return parts[0];
             }
@@ -512,6 +548,12 @@ public class CloudSyncConfig {
         String[] parts = parseOwnerAndRepo(repo);
         if (!parts[1].isBlank()) {
             return parts[1];
+        }
+        if (gitRemoteUrl != null && !gitRemoteUrl.isBlank()) {
+            String[] urlParts = parseOwnerAndRepo(gitRemoteUrl);
+            if (!urlParts[1].isBlank()) {
+                return urlParts[1];
+            }
         }
         return repo;
     }
@@ -730,6 +772,20 @@ public class CloudSyncConfig {
 
     public void setGitRemoteUrl(String gitRemoteUrl) {
         this.gitRemoteUrl = gitRemoteUrl != null ? gitRemoteUrl.trim() : "";
+        if (!this.gitRemoteUrl.isBlank()) {
+            String[] parts = parseOwnerAndRepo(this.gitRemoteUrl);
+            if (!parts[0].isBlank() && (this.repoOwner == null || this.repoOwner.isBlank())) {
+                this.repoOwner = parts[0];
+            }
+            if (!parts[1].isBlank() && (this.repoName == null || this.repoName.isBlank())) {
+                this.repoName = parts[1];
+            }
+            String branch = parseBranchFromUrl(this.gitRemoteUrl);
+            if (!branch.isBlank() && (this.repoBranch == null || this.repoBranch.isBlank()
+                    || this.repoBranch.equals(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH))) {
+                this.repoBranch = branch;
+            }
+        }
     }
 
     public String getGitLocalRepoDir() {

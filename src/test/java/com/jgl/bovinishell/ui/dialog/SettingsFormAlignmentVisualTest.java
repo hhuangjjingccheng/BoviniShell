@@ -235,6 +235,12 @@ public class SettingsFormAlignmentVisualTest {
         CloudSyncSettingsPanel syncPanel = (CloudSyncSettingsPanel) fSync.get(dialog);
         assertNotNull(syncPanel);
 
+        // 验证 Scrollable 视口宽度锁定与卡片左右间隙严格对称 (16px)
+        assertEquals(syncPanel.getParent().getWidth(), syncPanel.getWidth(), "syncPanel 宽度必须与视口宽度严格一致");
+        Component child = syncPanel.getComponent(0);
+        assertEquals(16, child.getX(), "syncPanel 内容左边距必须为 16px");
+        assertEquals(syncPanel.getWidth() - 16, child.getX() + child.getWidth(), "syncPanel 内容右边距必须严格为 16px (左右间隙完全一致并闭合卡片)");
+
         Component providerSel = getField(syncPanel, "providerSelectBtn");
         Component gistToken = getField(syncPanel, "gistTokenField");
         Component gistId = getField(syncPanel, "gistIdField");

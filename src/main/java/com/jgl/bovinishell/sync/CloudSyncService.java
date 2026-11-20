@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.model.ConflictResolution;
+import com.jgl.bovinishell.sync.model.RepoMetadata;
 import com.jgl.bovinishell.sync.model.SyncConflictInfo;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncStatus;
@@ -47,6 +48,22 @@ public interface CloudSyncService {
      * @return 异步完成句柄
      */
     CompletableFuture<Void> testConnectionAsync(CloudSyncConfig draftConfig);
+
+    /**
+     * 异步向远端后端（GitHub / Gitee）拉取仓库的真实所属者、仓库名与默认分支。
+     *
+     * @param draftConfig 包含仓库地址与可选 Token 的草稿配置
+     * @return 远端仓库元信息 CompletableFuture
+     */
+    CompletableFuture<RepoMetadata> fetchRepoMetadataAsync(CloudSyncConfig draftConfig);
+
+    /**
+     * 同步向远端后端（GitHub / Gitee）拉取仓库的真实所属者、仓库名与默认分支。
+     *
+     * @param draftConfig 包含仓库地址与可选 Token 的草稿配置
+     * @return 远端仓库元信息
+     */
+    RepoMetadata fetchRepoMetadata(CloudSyncConfig draftConfig);
 
     /**
      * 执行三路状态检测的智能同步（自动识别无需同步、安全拉取、安全推送或双端冲突）。

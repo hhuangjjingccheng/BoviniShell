@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.repository.ConfigRepository;
@@ -17,9 +18,11 @@ import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
+import com.jgl.bovinishell.sync.model.RepoMetadata;
 import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncStatus;
+import com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
@@ -40,6 +43,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
@@ -55,10 +59,13 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.beans.Beans;
 import java.io.File;
+import java.text.MessageFormat;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
@@ -67,7 +74,7 @@ import java.util.function.Consumer;
  * 支持切换 GitHub/Gitee Gist、GitHub/Gitee 私有仓库、WebDAV 及 iCloud Drive 本地云盘目录，
  * 内置零知识主密码配置、同步范围精细勾选及一键智能同步/推送/拉取/备份恢复操作。
  */
-public class CloudSyncSettingsPanel extends JPanel {
+public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private static final Logger log = LoggerFactory.getLogger(CloudSyncSettingsPanel.class);
     private static final String SUBCARD_GIST = "subcard_gist";
     private static final String SUBCARD_REPO = "subcard_repo";
@@ -106,6 +113,8 @@ public class CloudSyncSettingsPanel extends JPanel {
 
     // 私有 Git 仓库表单控件 (REST API)
     private JPasswordField repoTokenField;
+    private JTextField repoRemoteUrlField;
+    private JButton fetchRepoInfoBtn;
     private JTextField repoOwnerField;
     private JTextField repoNameField;
     private JTextField repoBranchField;
@@ -220,7 +229,7 @@ public class CloudSyncSettingsPanel extends JPanel {
 
         gbc.gridy = row++;
         gbc.insets = new Insets(0, 2, 8, 0);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_DESC_MASTER_PASSWORD)), gbc);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_DESC_MASTER_PASSWORD), 520), gbc);
 
         // ==================== 4. 同步范围与自动化策略 ====================
         gbc.gridy = row++;
@@ -344,7 +353,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         hintGbc.fill = GridBagConstraints.HORIZONTAL;
         hintGbc.anchor = GridBagConstraints.WEST;
         hintGbc.insets = new Insets(0, 0, 2, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_GIST_HINT)), hintGbc);
+        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_GIST_HINT), 320), hintGbc);
         return p;
     }
 
@@ -353,14 +362,57 @@ public class CloudSyncSettingsPanel extends JPanel {
         p.setOpaque(false);
 
         repoTokenField = createPasswordField(0);
+
+        repoRemoteUrlField = createTextField(0);
+        repoRemoteUrlField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_PLACEHOLDER_REPO_URL));
+
+        fetchRepoInfoBtn = new JButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_FETCH_REPO_INFO));
+        fetchRepoInfoBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        fetchRepoInfoBtn.setPreferredSize(new Dimension(84, 30));
+        fetchRepoInfoBtn.setMinimumSize(new Dimension(84, 30));
+        fetchRepoInfoBtn.setFocusable(false);
+        fetchRepoInfoBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        fetchRepoInfoBtn.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+
+        JPanel repoUrlBox = new JPanel(new BorderLayout(6, 0));
+        repoUrlBox.setOpaque(false);
+        repoUrlBox.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        repoUrlBox.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        repoUrlBox.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        repoUrlBox.add(repoRemoteUrlField, BorderLayout.CENTER);
+        repoUrlBox.add(fetchRepoInfoBtn, BorderLayout.EAST);
+
         repoOwnerField = createTextField(STANDARD_FIELD_WIDTH);
-        repoOwnerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "如: username");
+        repoOwnerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_PLACEHOLDER_REPO_OWNER));
         repoNameField = createTextField(STANDARD_FIELD_WIDTH);
-        repoNameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "如: repo 或完整 URL");
+        repoNameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_PLACEHOLDER_REPO_NAME));
         repoBranchField = createTextField(COMPACT_FIELD_WIDTH);
         repoBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
         repoPathField = createTextField(STANDARD_FIELD_WIDTH);
         repoPathField.setText(AppConstants.CLOUD_SYNC_VAULT_FILENAME);
+
+        fetchRepoInfoBtn.addActionListener(e -> fetchRepoMetadataFromUi(true));
+
+        repoRemoteUrlField.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                parseRepoUrlAndFetchIfNeeded(false);
+            }
+        });
+        repoRemoteUrlField.addActionListener(e -> fetchRepoMetadataFromUi(true));
+
+        repoTokenField.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                String token = new String(repoTokenField.getPassword()).trim();
+                if (!token.isBlank() && !repoRemoteUrlField.getText().trim().isBlank()) {
+                    fetchRepoMetadataFromUi(false);
+                }
+            }
+        });
 
         java.awt.event.FocusAdapter repoUrlAdapter = new java.awt.event.FocusAdapter() {
             @Override
@@ -371,11 +423,34 @@ public class CloudSyncSettingsPanel extends JPanel {
         repoOwnerField.addFocusListener(repoUrlAdapter);
         repoNameField.addFocusListener(repoUrlAdapter);
 
+        // 防御性纠错：如果用户误将远端仓库地址粘贴到同步存储文件输入框中，自动纠正
+        repoPathField.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                String val = repoPathField.getText().trim();
+                if (val.contains("github.com") || val.contains("gitee.com")
+                        || (val.contains("://") && val.endsWith(".git"))
+                        || val.startsWith("git@")) {
+                    repoRemoteUrlField.setText(val);
+                    repoPathField.setText(AppConstants.CLOUD_SYNC_VAULT_FILENAME);
+                    parseRepoUrlAndFetchIfNeeded(false);
+                }
+            }
+        });
+
+        // 栅格垂直排版：优化后更直观的自上而下层级配置顺序
+        // 0. 个人访问令牌
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_TOKEN), wrapPasswordWithEye(repoTokenField));
-        addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_OWNER), repoOwnerField);
-        addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_NAME), repoNameField);
-        addFormRow(p, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), repoBranchField);
-        addFormRow(p, 4, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_PATH), repoPathField);
+        // 1. 远端仓库路径 (含远端地址输入框与拉取信息按钮)
+        addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_REMOTE_URL), repoUrlBox);
+        // 2. 仓库所属者 (拉取后自动填充)
+        addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_OWNER), repoOwnerField);
+        // 3. 仓库名称 (拉取后自动填充)
+        addFormRow(p, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_NAME), repoNameField);
+        // 4. 分支名称 (拉取后自动识别默认分支)
+        addFormRow(p, 4, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), repoBranchField);
+        // 5. 同步存储文件 (默认 bovinishell-vault.json)
+        addFormRow(p, 5, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_PATH), repoPathField);
         return p;
     }
 
@@ -415,7 +490,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         hint1Gbc.fill = GridBagConstraints.HORIZONTAL;
         hint1Gbc.anchor = GridBagConstraints.WEST;
         hint1Gbc.insets = new Insets(0, 0, 4, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL_HINT)), hint1Gbc);
+        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL_HINT), 320), hint1Gbc);
 
         addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), gitNativeBranchField);
         addFormRow(p, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR), localDirBox);
@@ -427,7 +502,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         hint2Gbc.fill = GridBagConstraints.HORIZONTAL;
         hint2Gbc.anchor = GridBagConstraints.WEST;
         hint2Gbc.insets = new Insets(0, 0, 4, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR_HINT)), hint2Gbc);
+        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR_HINT), 320), hint2Gbc);
 
         return p;
     }
@@ -571,7 +646,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         hintGbc.fill = GridBagConstraints.HORIZONTAL;
         hintGbc.anchor = GridBagConstraints.WEST;
         hintGbc.insets = new Insets(2, 0, 2, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_LOCAL_HINT)), hintGbc);
+        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_LOCAL_HINT), 320), hintGbc);
         return p;
     }
 
@@ -713,12 +788,14 @@ public class CloudSyncSettingsPanel extends JPanel {
         repoTokenField.setText(plainToken);
         gistIdField.setText(cfg.getGistId());
 
+        String rawRemoteUrl = cfg.getRawGitRemoteUrl();
+        repoRemoteUrlField.setText(!rawRemoteUrl.isBlank() ? rawRemoteUrl : cfg.getEffectiveGitRemoteUrl());
         repoOwnerField.setText(cfg.getRepoOwner());
         repoNameField.setText(cfg.getRepoName());
-        repoBranchField.setText(cfg.getRepoBranch());
-        repoPathField.setText(cfg.getRepoFilePath());
+        repoBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
+        repoPathField.setText(cfg.getRepoFilePath().isBlank() ? AppConstants.CLOUD_SYNC_VAULT_FILENAME : cfg.getRepoFilePath());
 
-        gitRemoteUrlField.setText(cfg.getRawGitRemoteUrl());
+        gitRemoteUrlField.setText(rawRemoteUrl);
         gitNativeBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
         gitLocalDirField.setText(cfg.getGitLocalRepoDir());
 
@@ -780,6 +857,9 @@ public class CloudSyncSettingsPanel extends JPanel {
         enabledCheckBox.setSelected(false);
         providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITHUB_GIST);
         switchSubFormByProvider(CloudSyncProviderType.GITHUB_GIST);
+        repoRemoteUrlField.setText("");
+        repoOwnerField.setText("");
+        repoNameField.setText("");
         repoBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
         repoPathField.setText(AppConstants.CLOUD_SYNC_VAULT_FILENAME);
         gitRemoteUrlField.setText("");
@@ -840,8 +920,19 @@ public class CloudSyncSettingsPanel extends JPanel {
         if (repoOwnerField == null || repoNameField == null) {
             return;
         }
+        String urlText = repoRemoteUrlField != null ? repoRemoteUrlField.getText().trim() : "";
         String ownerText = repoOwnerField.getText().trim();
         String repoText = repoNameField.getText().trim();
+
+        if (!urlText.isBlank()) {
+            String[] parts = CloudSyncConfig.parseOwnerAndRepo(urlText);
+            if (!parts[0].isBlank()) {
+                repoOwnerField.setText(parts[0]);
+            }
+            if (!parts[1].isBlank()) {
+                repoNameField.setText(parts[1]);
+            }
+        }
 
         if (ownerText.contains("/") || ownerText.contains("://") || ownerText.contains("@")) {
             String[] parts = CloudSyncConfig.parseOwnerAndRepo(ownerText);
@@ -850,6 +941,9 @@ public class CloudSyncSettingsPanel extends JPanel {
             }
             if (!parts[1].isBlank() && repoText.isBlank()) {
                 repoNameField.setText(parts[1]);
+            }
+            if (repoRemoteUrlField != null && repoRemoteUrlField.getText().trim().isBlank()) {
+                repoRemoteUrlField.setText(ownerText);
             }
         }
         if (repoText.contains("/") || repoText.contains("://") || repoText.contains("@")) {
@@ -860,7 +954,134 @@ public class CloudSyncSettingsPanel extends JPanel {
             if (!parts[1].isBlank()) {
                 repoNameField.setText(parts[1]);
             }
+            if (repoRemoteUrlField != null && repoRemoteUrlField.getText().trim().isBlank()) {
+                repoRemoteUrlField.setText(repoText);
+            }
         }
+
+        // 若远端仓库路径输入框为空，但所属者与仓库名称已填写，自动合成标准 URL
+        if (repoRemoteUrlField != null && repoRemoteUrlField.getText().trim().isBlank()) {
+            String o = repoOwnerField.getText().trim();
+            String r = repoNameField.getText().trim();
+            if (!o.isBlank() && !r.isBlank()) {
+                boolean isGitee = providerSelectBtn != null && providerSelectBtn.getSelectedItem() == CloudSyncProviderType.GITEE_REPO;
+                String host = isGitee ? "gitee.com" : "github.com";
+                repoRemoteUrlField.setText("https://" + host + "/" + o + "/" + r + ".git");
+            }
+        }
+    }
+
+    private void parseRepoUrlAndFetchIfNeeded(boolean manualTrigger) {
+        if (repoRemoteUrlField == null) {
+            return;
+        }
+        String urlText = repoRemoteUrlField.getText().trim();
+        if (urlText.isEmpty()) {
+            return;
+        }
+
+        // 根据 URL 智能切换 GitHub / Gitee
+        if (urlText.contains("gitee.com") && providerSelectBtn != null) {
+            if (providerSelectBtn.getSelectedItem() != CloudSyncProviderType.GITEE_REPO) {
+                providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITEE_REPO);
+            }
+        } else if (urlText.contains("github.com") && providerSelectBtn != null) {
+            if (providerSelectBtn.getSelectedItem() != CloudSyncProviderType.GITHUB_REPO) {
+                providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITHUB_REPO);
+            }
+        }
+
+        // 立即执行本地秒级解析
+        String[] parts = CloudSyncConfig.parseOwnerAndRepo(urlText);
+        if (!parts[0].isBlank()) {
+            repoOwnerField.setText(parts[0]);
+        }
+        if (!parts[1].isBlank()) {
+            repoNameField.setText(parts[1]);
+        }
+
+        String branchFromUrl = CloudSyncConfig.parseBranchFromUrl(urlText);
+        if (!branchFromUrl.isBlank()) {
+            repoBranchField.setText(branchFromUrl);
+        }
+
+        fetchRepoMetadataFromUi(manualTrigger);
+    }
+
+    private void fetchRepoMetadataFromUi(boolean manualTrigger) {
+        if (repoRemoteUrlField == null || repoOwnerField == null || repoNameField == null) {
+            return;
+        }
+        splitRepoUrlIfNeeded();
+
+        String owner = repoOwnerField.getText().trim();
+        String repo = repoNameField.getText().trim();
+        if (owner.isBlank() || repo.isBlank()) {
+            if (manualTrigger) {
+                Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
+                ToastUtils.showWarning(target, "请先填写远端仓库路径或仓库所属者与仓库名称");
+            }
+            return;
+        }
+
+        CloudSyncConfig draft = buildDraftConfigFromForm();
+        draft.setRepoOwner(owner);
+        draft.setRepoName(repo);
+        draft.setGitRemoteUrl(repoRemoteUrlField.getText().trim());
+
+        if (fetchRepoInfoBtn != null) {
+            fetchRepoInfoBtn.setEnabled(false);
+            fetchRepoInfoBtn.setText("拉取中...");
+        }
+
+        CloudSyncService service = getSyncServiceSafely();
+        CompletableFuture<RepoMetadata> future;
+        if (service != null) {
+            future = service.fetchRepoMetadataAsync(draft);
+        } else {
+            future = CompletableFuture.supplyAsync(
+                    () -> new GitRepoContentsSyncProvider().fetchRepoMetadata(draft),
+                    AppExecutors.virtualExecutor()
+            );
+        }
+
+        future.whenComplete((meta, ex) -> SwingUtilities.invokeLater(() -> {
+            if (fetchRepoInfoBtn != null) {
+                fetchRepoInfoBtn.setEnabled(true);
+                fetchRepoInfoBtn.setText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_FETCH_REPO_INFO));
+            }
+            Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
+            if (ex != null) {
+                if (manualTrigger) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    ToastUtils.showError(target, MessageFormat.format(
+                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_ERR),
+                            cause.getMessage()
+                    ));
+                }
+            } else if (meta != null) {
+                if (!meta.owner().isBlank()) {
+                    repoOwnerField.setText(meta.owner());
+                }
+                if (!meta.repo().isBlank()) {
+                    repoNameField.setText(meta.repo());
+                }
+                if (!meta.defaultBranch().isBlank()) {
+                    repoBranchField.setText(meta.defaultBranch());
+                }
+                if (repoRemoteUrlField.getText().trim().isEmpty() || !repoRemoteUrlField.getText().trim().contains("://")) {
+                    repoRemoteUrlField.setText(!meta.htmlUrl().isBlank()
+                            ? meta.htmlUrl() + ".git"
+                            : draft.getEffectiveGitRemoteUrl());
+                }
+                if (manualTrigger) {
+                    ToastUtils.showSuccess(target, MessageFormat.format(
+                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_OK),
+                            meta.owner(), meta.repo(), meta.defaultBranch()
+                    ));
+                }
+            }
+        }));
     }
 
     private void populateSyncConfigFromForm(CloudSyncConfig cfg) {
@@ -876,6 +1097,7 @@ public class CloudSyncSettingsPanel extends JPanel {
             cfg.setAccessTokenPlain(new String(gistTokenField.getPassword()).trim());
         } else if (selectedType == CloudSyncProviderType.GITHUB_REPO || selectedType == CloudSyncProviderType.GITEE_REPO) {
             cfg.setAccessTokenPlain(new String(repoTokenField.getPassword()).trim());
+            cfg.setGitRemoteUrl(repoRemoteUrlField.getText().trim());
         }
 
         cfg.setGistId(gistIdField.getText().trim());
@@ -883,6 +1105,7 @@ public class CloudSyncSettingsPanel extends JPanel {
         cfg.setRepoName(repoNameField.getText().trim());
         if (selectedType == CloudSyncProviderType.GIT_NATIVE) {
             cfg.setRepoBranch(gitNativeBranchField.getText().trim());
+            cfg.setGitRemoteUrl(gitRemoteUrlField.getText().trim());
         } else {
             cfg.setRepoBranch(repoBranchField.getText().trim());
         }
@@ -1181,7 +1404,12 @@ public class CloudSyncSettingsPanel extends JPanel {
     }
 
     private static JLabel createDescriptionLabel(String text) {
-        JLabel label = new JLabel("<html><body style='width: 480px;'>" + text + "</body></html>");
+        return createDescriptionLabel(text, 0);
+    }
+
+    private static JLabel createDescriptionLabel(String text, int wrapWidth) {
+        String style = wrapWidth > 0 ? "style='width: " + wrapWidth + "px;'" : "";
+        JLabel label = new JLabel("<html><body " + style + ">" + text + "</body></html>");
         label.setFont(FontUtils.getUIFont(Font.PLAIN, DESC_FONT_SIZE));
         label.setForeground(UIManager.getColor("Label.disabledForeground"));
         return label;
@@ -1301,6 +1529,34 @@ public class CloudSyncSettingsPanel extends JPanel {
         return gitRemoteUrlField;
     }
 
+    public JTextField getRepoRemoteUrlField() {
+        return repoRemoteUrlField;
+    }
+
+    public JButton getFetchRepoInfoBtn() {
+        return fetchRepoInfoBtn;
+    }
+
+    public JTextField getRepoOwnerField() {
+        return repoOwnerField;
+    }
+
+    public JTextField getRepoNameField() {
+        return repoNameField;
+    }
+
+    public JTextField getRepoBranchField() {
+        return repoBranchField;
+    }
+
+    public JTextField getRepoPathField() {
+        return repoPathField;
+    }
+
+    public JPasswordField getRepoTokenField() {
+        return repoTokenField;
+    }
+
     public JTextField getGitCommitTemplateField() {
         return gitCommitTemplateField;
     }
@@ -1383,5 +1639,32 @@ public class CloudSyncSettingsPanel extends JPanel {
         } catch (Exception ignored) {
             return new GitEnvironmentService();
         }
+    }
+
+    // ==================== Scrollable 实现 ====================
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+        return 20;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+        return 60;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return false;
     }
 }

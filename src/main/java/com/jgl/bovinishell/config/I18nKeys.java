@@ -659,6 +659,13 @@ public interface I18nKeys {
     String CLOUD_SYNC_FIELD_REPO_NAME = "cloud_sync.field.repo_name";
     String CLOUD_SYNC_FIELD_REPO_BRANCH = "cloud_sync.field.repo_branch";
     String CLOUD_SYNC_FIELD_REPO_PATH = "cloud_sync.field.repo_path";
+    String CLOUD_SYNC_FIELD_REPO_REMOTE_URL = "cloud_sync.field.repo_remote_url";
+    String CLOUD_SYNC_BTN_FETCH_REPO_INFO = "cloud_sync.btn.fetch_repo_info";
+    String CLOUD_SYNC_TOAST_FETCH_REPO_OK = "cloud_sync.toast.fetch_repo_ok";
+    String CLOUD_SYNC_TOAST_FETCH_REPO_ERR = "cloud_sync.toast.fetch_repo_err";
+    String CLOUD_SYNC_PLACEHOLDER_REPO_URL = "cloud_sync.placeholder.repo_url";
+    String CLOUD_SYNC_PLACEHOLDER_REPO_OWNER = "cloud_sync.placeholder.repo_owner";
+    String CLOUD_SYNC_PLACEHOLDER_REPO_NAME = "cloud_sync.placeholder.repo_name";
     String CLOUD_SYNC_FIELD_WEBDAV_URL = "cloud_sync.field.webdav_url";
     String CLOUD_SYNC_FIELD_WEBDAV_USER = "cloud_sync.field.webdav_user";
     String CLOUD_SYNC_FIELD_WEBDAV_PASS = "cloud_sync.field.webdav_pass";
