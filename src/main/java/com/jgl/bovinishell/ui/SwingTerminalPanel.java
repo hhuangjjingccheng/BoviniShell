@@ -424,13 +424,6 @@ public class SwingTerminalPanel extends JPanel {
         return tp != null ? tp.getInputMethodRequests() : null;
     }
 
-    /**
-     * 更新所有终端面板的主题
-     */
-    public static void updateAllThemes() {
-        // 这里可以遍历所有打开的终端面板并更新主题
-    }
-
     private JediTermWidget createTerminalWidget() {
         DefaultSettingsProvider settingsProvider = new DefaultSettingsProvider() {
             @Override

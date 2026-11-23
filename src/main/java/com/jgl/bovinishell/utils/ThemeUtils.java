@@ -8,7 +8,6 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.repository.ConfigRepository;
-import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 
 import javax.swing.*;
@@ -604,30 +603,5 @@ public class ThemeUtils {
     public static Color getPingColor() {
         Color c = UIManager.getColor("Bovini.ping");
         return c != null ? c : (isDark() ? new Color(0x64, 0xD2, 0xFF) : new Color(0x00, 0xBE, 0xBE));
-    }
-
-    /**
-     * 全局动态切换主题，实时应用到当前所有打开的窗口。
-     */
-    public static void switchThemeGlobal(String targetThemeId) {
-        currentThemeOverride = targetThemeId;
-        String effectiveTheme = getEffectiveTheme();
-        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(effectiveTheme);
-        if (isDark) {
-            FlatMacDarkLaf.setup();
-        } else {
-            FlatMacLightLaf.setup();
-        }
-
-        registerSemanticTokens(isDark);
-        configureGlobalArcStyles();
-
-        // 更新所有打开的窗口
-        for (Window window : Window.getWindows()) {
-            SwingUtilities.updateComponentTreeUI(window);
-        }
-
-        // 通知所有终端组件更新主题
-        SwingTerminalPanel.updateAllThemes();
     }
 }
