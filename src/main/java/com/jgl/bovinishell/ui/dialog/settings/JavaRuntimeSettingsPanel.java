@@ -152,18 +152,14 @@ public class JavaRuntimeSettingsPanel extends JPanel implements SettingsSection 
 
         // 4. 实时校验状态
         gbc.gridy = 5;
-        gbc.insets = new Insets(6, 0, 2, 12);
+        gbc.insets = new Insets(6, 0, 8, 12);
         javaStatusLabel = new JLabel();
         javaStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         form.add(javaStatusLabel, gbc);
 
-        gbc.gridy = 6;
-        gbc.insets = new Insets(0, 0, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_JAVA_RESTART)), gbc);
-
         // 底部垂直弹性填充
         gbc.gridx = 0;
-        gbc.gridy = 7;
+        gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;

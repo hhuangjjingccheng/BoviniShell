@@ -91,33 +91,25 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SCRIPT_EXEC)), gbc);
 
         gbc.gridy = 1;
-        gbc.insets = new Insets(4, 0, 2, 12);
+        gbc.insets = new Insets(4, 0, 6, 12);
         clearAfterSendCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND));
         clearAfterSendCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         clearAfterSendCheckBox.setOpaque(false);
         form.add(clearAfterSendCheckBox, gbc);
 
         gbc.gridy = 2;
-        gbc.insets = new Insets(0, 22, 10, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CLEAR_AFTER_SEND)), gbc);
-
-        gbc.gridy = 3;
-        gbc.insets = new Insets(4, 0, 2, 12);
+        gbc.insets = new Insets(4, 0, 8, 12);
         appendCRCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.CMDEDITOR_ADD_CR));
         appendCRCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         appendCRCheckBox.setOpaque(false);
         form.add(appendCRCheckBox, gbc);
 
-        gbc.gridy = 4;
-        gbc.insets = new Insets(0, 22, 12, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_ADD_CR)), gbc);
-
         // 2. Shell 格式化引擎配置 (shfmt)
-        gbc.gridy = 5;
+        gbc.gridy = 3;
         gbc.insets = new Insets(14, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FORMATTING_ENGINE)), gbc);
 
-        gbc.gridy = 6;
+        gbc.gridy = 4;
         gbc.insets = new Insets(4, 0, 4, 12);
         JPanel shfmtInputPanel = new JPanel(new BorderLayout(8, 0));
         shfmtInputPanel.setOpaque(false);
@@ -147,22 +139,18 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
         shfmtInputPanel.add(shfmtBtnBox, BorderLayout.EAST);
         form.add(shfmtInputPanel, gbc);
 
-        gbc.gridy = 7;
-        gbc.insets = new Insets(2, 0, 2, 12);
+        gbc.gridy = 5;
+        gbc.insets = new Insets(2, 0, 8, 12);
         shfmtStatusLabel = new JLabel();
         shfmtStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         form.add(shfmtStatusLabel, gbc);
 
-        gbc.gridy = 8;
-        gbc.insets = new Insets(0, 0, 12, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_SHFMT_ENGINE)), gbc);
-
         // 3. 默认快捷键
-        gbc.gridy = 9;
+        gbc.gridy = 6;
         gbc.insets = new Insets(14, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_SHORTCUTS)), gbc);
 
-        gbc.gridy = 10;
+        gbc.gridy = 7;
         gbc.insets = new Insets(4, 4, 4, 12);
         JPanel shortcutBox = new JPanel(new GridLayout(3, 1, 4, 6));
         shortcutBox.setOpaque(false);
@@ -180,12 +168,12 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
         form.add(shortcutBox, gbc);
 
         // 4. 运维自动化剧本 (Playbook) 策略
-        gbc.gridy = 11;
+        gbc.gridy = 8;
         gbc.insets = new Insets(14, 0, 8, 0);
         form.add(new TitledSeparator("运维剧本编排策略"), gbc);
 
-        gbc.gridy = 12;
-        gbc.insets = new Insets(4, 0, 4, 12);
+        gbc.gridy = 9;
+        gbc.insets = new Insets(4, 0, 8, 12);
         JPanel policyRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         policyRow.setOpaque(false);
         JLabel policyLabel = createFormLabel("失败阻断策略: ");
@@ -201,13 +189,9 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
         policyRow.add(playbookPolicySelectBtn);
         form.add(policyRow, gbc);
 
-        gbc.gridy = 13;
-        gbc.insets = new Insets(0, 0, 12, 12);
-        form.add(createDescriptionLabel("💡 运维剧本任一步骤执行失败或退出码非 0 时的全局默认阻断调度行为。"), gbc);
-
         // 底部垂直弹性填充
         gbc.gridx = 0;
-        gbc.gridy = 14;
+        gbc.gridy = 10;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
         gbc.fill = GridBagConstraints.BOTH;

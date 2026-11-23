@@ -37,6 +37,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -74,6 +75,7 @@ import java.util.function.Consumer;
  * 支持切换 GitHub/Gitee Gist、GitHub/Gitee 私有仓库、WebDAV 及 iCloud Drive 本地云盘目录，
  * 内置零知识主密码配置、同步范围精细勾选及一键智能同步/推送/拉取/备份恢复操作。
  */
+@SuppressWarnings({"DuplicatedCode", "SpellCheckingInspection"})
 public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private static final Logger log = LoggerFactory.getLogger(CloudSyncSettingsPanel.class);
     private static final String SUBCARD_GIST = "subcard_gist";
@@ -83,15 +85,14 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private static final String SUBCARD_LOCAL = "subcard_local";
 
     private static final float LABEL_FONT_SIZE = 12.5f;
-    private static final float DESC_FONT_SIZE = 11.5f;
 
     // 标准化表单栅格尺寸常数 (遵循 macOS HIG 与 IntelliJ IDEA 严苛对齐体系)
     private static final int STANDARD_LABEL_WIDTH = 140;
     private static final int STANDARD_FIELD_WIDTH = 320;
-    private static final int MEDIUM_FIELD_WIDTH = 200;
     private static final int COMPACT_FIELD_WIDTH = 160;
 
     private final Window ownerWindow;
+    private EventBusManager.Subscription syncStateSubscription;
 
     // 顶部状态与快捷按钮
     private JCheckBox enabledCheckBox;
@@ -189,54 +190,48 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.WEST;
 
-        int row = 0;
-
         // ==================== 1. 同步状态与快捷操作 ====================
-        gbc.gridy = row++;
+        gbc.gridy = 0;
         gbc.insets = new Insets(4, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.CLOUD_SYNC_SECTION_STATUS)), gbc);
 
-        gbc.gridy = row++;
+        gbc.gridy = 1;
         gbc.insets = new Insets(2, 0, 8, 0);
         form.add(createStatusBannerCard(), gbc);
 
         // ==================== 2. 无服务器存储后端配置 ====================
-        gbc.gridy = row++;
+        gbc.gridy = 2;
         gbc.insets = new Insets(8, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.CLOUD_SYNC_SECTION_PROVIDER)), gbc);
 
-        gbc.gridy = row++;
+        gbc.gridy = 3;
         gbc.insets = new Insets(2, 0, 8, 0);
         form.add(createProviderConfigCard(), gbc);
 
         // ==================== 2.1 本机 Git 运行环境（参考 IDEA Git 架构） ====================
-        gbc.gridy = row++;
+        gbc.gridy = 4;
         gbc.insets = new Insets(8, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_SECTION_TITLE)), gbc);
 
-        gbc.gridy = row++;
+        gbc.gridy = 5;
         gbc.insets = new Insets(2, 0, 8, 0);
         form.add(createGitEnvCard(), gbc);
 
         // ==================== 3. 零知识端到端加密 ====================
-        gbc.gridy = row++;
+        gbc.gridy = 6;
         gbc.insets = new Insets(8, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.CLOUD_SYNC_SECTION_CRYPTO)), gbc);
 
-        gbc.gridy = row++;
-        gbc.insets = new Insets(2, 0, 4, 0);
+        gbc.gridy = 7;
+        gbc.insets = new Insets(2, 0, 8, 0);
         form.add(createCryptoFormPanel(), gbc);
 
-        gbc.gridy = row++;
-        gbc.insets = new Insets(0, 2, 8, 0);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_DESC_MASTER_PASSWORD), 520), gbc);
-
         // ==================== 4. 同步范围与自动化策略 ====================
-        gbc.gridy = row++;
+        gbc.gridy = 8;
         gbc.insets = new Insets(8, 0, 6, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.CLOUD_SYNC_SECTION_SCOPE)), gbc);
 
-        gbc.gridy = row++;
+        gbc.gridy = 9;
         gbc.insets = new Insets(2, 0, 8, 0);
         form.add(createScopeAndAutomationCard(), gbc);
 
@@ -281,15 +276,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         backupsBtn = createActionButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BACKUPS),
                 AppIcons.FOLDER, iconFg, false);
 
-        actionRow.add(smartSyncBtn);
-        actionRow.add(Box.createHorizontalStrut(8));
-        actionRow.add(pushBtn);
-        actionRow.add(Box.createHorizontalStrut(8));
-        actionRow.add(pullBtn);
-        actionRow.add(Box.createHorizontalStrut(8));
-        actionRow.add(testConnBtn);
-        actionRow.add(Box.createHorizontalStrut(8));
-        actionRow.add(backupsBtn);
+        for (JButton btn : new JButton[]{smartSyncBtn, pushBtn, pullBtn, testConnBtn, backupsBtn}) {
+            if (actionRow.getComponentCount() > 0) {
+                actionRow.add(Box.createHorizontalStrut(8));
+            }
+            actionRow.add(btn);
+        }
         card.add(actionRow, BorderLayout.SOUTH);
 
         return card;
@@ -340,20 +332,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         JPanel p = new JPanel(new GridBagLayout());
         p.setOpaque(false);
 
-        gistTokenField = createPasswordField(0);
+        gistTokenField = createPasswordField();
         gistIdField = createTextField(STANDARD_FIELD_WIDTH);
 
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_TOKEN), wrapPasswordWithEye(gistTokenField));
         addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_GIST_ID), gistIdField);
-
-        GridBagConstraints hintGbc = new GridBagConstraints();
-        hintGbc.gridx = 1;
-        hintGbc.gridy = 2;
-        hintGbc.weightx = 1.0;
-        hintGbc.fill = GridBagConstraints.HORIZONTAL;
-        hintGbc.anchor = GridBagConstraints.WEST;
-        hintGbc.insets = new Insets(0, 0, 2, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_GIST_HINT), 320), hintGbc);
         return p;
     }
 
@@ -361,7 +344,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         JPanel p = new JPanel(new GridBagLayout());
         p.setOpaque(false);
 
-        repoTokenField = createPasswordField(0);
+        repoTokenField = createPasswordField();
 
         repoRemoteUrlField = createTextField(0);
         repoRemoteUrlField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
@@ -375,13 +358,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         fetchRepoInfoBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         fetchRepoInfoBtn.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
 
-        JPanel repoUrlBox = new JPanel(new BorderLayout(6, 0));
-        repoUrlBox.setOpaque(false);
-        repoUrlBox.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        repoUrlBox.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        repoUrlBox.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        repoUrlBox.add(repoRemoteUrlField, BorderLayout.CENTER);
-        repoUrlBox.add(fetchRepoInfoBtn, BorderLayout.EAST);
+        JPanel repoUrlBox = createInputWithActionBox(repoRemoteUrlField, fetchRepoInfoBtn);
 
         repoOwnerField = createTextField(STANDARD_FIELD_WIDTH);
         repoOwnerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
@@ -399,7 +376,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         repoRemoteUrlField.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
-                parseRepoUrlAndFetchIfNeeded(false);
+                parseRepoUrlAndFetchIfNeeded();
             }
         });
         repoRemoteUrlField.addActionListener(e -> fetchRepoMetadataFromUi(true));
@@ -433,7 +410,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                         || val.startsWith("git@")) {
                     repoRemoteUrlField.setText(val);
                     repoPathField.setText(AppConstants.CLOUD_SYNC_VAULT_FILENAME);
-                    parseRepoUrlAndFetchIfNeeded(false);
+                    parseRepoUrlAndFetchIfNeeded();
                 }
             }
         });
@@ -473,36 +450,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         browseGitLocalDirBtn.setMinimumSize(new Dimension(74, 30));
         browseGitLocalDirBtn.setFocusable(false);
 
-        JPanel localDirBox = new JPanel(new BorderLayout(6, 0));
-        localDirBox.setOpaque(false);
-        localDirBox.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        localDirBox.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        localDirBox.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        localDirBox.add(gitLocalDirField, BorderLayout.CENTER);
-        localDirBox.add(browseGitLocalDirBtn, BorderLayout.EAST);
+        JPanel localDirBox = createInputWithActionBox(gitLocalDirField, browseGitLocalDirBtn);
 
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL), gitRemoteUrlField);
-
-        GridBagConstraints hint1Gbc = new GridBagConstraints();
-        hint1Gbc.gridx = 1;
-        hint1Gbc.gridy = 1;
-        hint1Gbc.weightx = 1.0;
-        hint1Gbc.fill = GridBagConstraints.HORIZONTAL;
-        hint1Gbc.anchor = GridBagConstraints.WEST;
-        hint1Gbc.insets = new Insets(0, 0, 4, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL_HINT), 320), hint1Gbc);
-
-        addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), gitNativeBranchField);
-        addFormRow(p, 3, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR), localDirBox);
-
-        GridBagConstraints hint2Gbc = new GridBagConstraints();
-        hint2Gbc.gridx = 1;
-        hint2Gbc.gridy = 4;
-        hint2Gbc.weightx = 1.0;
-        hint2Gbc.fill = GridBagConstraints.HORIZONTAL;
-        hint2Gbc.anchor = GridBagConstraints.WEST;
-        hint2Gbc.insets = new Insets(0, 0, 4, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR_HINT), 320), hint2Gbc);
+        addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), gitNativeBranchField);
+        addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR), localDirBox);
 
         return p;
     }
@@ -533,18 +485,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         testGitBtn.setFocusable(false);
         testGitBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        JPanel gitBtns = new JPanel(new GridLayout(1, 2, 6, 0));
-        gitBtns.setOpaque(false);
-        gitBtns.add(browseGitExecBtn);
-        gitBtns.add(testGitBtn);
+        JPanel gitButtons = new JPanel(new GridLayout(1, 2, 6, 0));
+        gitButtons.setOpaque(false);
+        gitButtons.add(browseGitExecBtn);
+        gitButtons.add(testGitBtn);
 
-        JPanel execPathBox = new JPanel(new BorderLayout(6, 0));
-        execPathBox.setOpaque(false);
-        execPathBox.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        execPathBox.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        execPathBox.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        execPathBox.add(gitExecPathField, BorderLayout.CENTER);
-        execPathBox.add(gitBtns, BorderLayout.EAST);
+        JPanel execPathBox = createInputWithActionBox(gitExecPathField, gitButtons);
 
         addFormRow(card, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_EXECUTABLE), execPathBox);
 
@@ -595,7 +541,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         webDavUrlField = createTextField(STANDARD_FIELD_WIDTH);
         webDavUrlField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "https://dav.jianguoyun.com/dav/");
         webDavUserField = createTextField(STANDARD_FIELD_WIDTH);
-        webDavPassField = createPasswordField(0);
+        webDavPassField = createPasswordField();
         webDavDirField = createTextField(STANDARD_FIELD_WIDTH);
         webDavDirField.setText(AppConstants.DEFAULT_CLOUD_SYNC_WEBDAV_DIR);
 
@@ -622,31 +568,16 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         locateICloudBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         locateICloudBtn.setFocusable(false);
 
-        JPanel dirBtns = new JPanel();
-        dirBtns.setLayout(new BoxLayout(dirBtns, BoxLayout.X_AXIS));
-        dirBtns.setOpaque(false);
-        dirBtns.add(browseLocalBtn);
-        dirBtns.add(Box.createHorizontalStrut(6));
-        dirBtns.add(locateICloudBtn);
+        JPanel dirButtons = new JPanel();
+        dirButtons.setLayout(new BoxLayout(dirButtons, BoxLayout.X_AXIS));
+        dirButtons.setOpaque(false);
+        dirButtons.add(browseLocalBtn);
+        dirButtons.add(Box.createHorizontalStrut(6));
+        dirButtons.add(locateICloudBtn);
 
-        JPanel dirBox = new JPanel(new BorderLayout(6, 0));
-        dirBox.setOpaque(false);
-        dirBox.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        dirBox.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        dirBox.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        dirBox.add(localFolderField, BorderLayout.CENTER);
-        dirBox.add(dirBtns, BorderLayout.EAST);
+        JPanel dirBox = createInputWithActionBox(localFolderField, dirButtons);
 
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_LOCAL_DIR), dirBox);
-
-        GridBagConstraints hintGbc = new GridBagConstraints();
-        hintGbc.gridx = 1;
-        hintGbc.gridy = 1;
-        hintGbc.weightx = 1.0;
-        hintGbc.fill = GridBagConstraints.HORIZONTAL;
-        hintGbc.anchor = GridBagConstraints.WEST;
-        hintGbc.insets = new Insets(2, 0, 2, 0);
-        p.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_LOCAL_HINT), 320), hintGbc);
         return p;
     }
 
@@ -658,7 +589,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 new EmptyBorder(8, 12, 8, 12)
         ));
 
-        masterPasswordField = createPasswordField(0);
+        masterPasswordField = createPasswordField();
         deviceNameField = createTextField(STANDARD_FIELD_WIDTH);
         cipherSuiteSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.CLOUD_SYNC_CIPHER_AES256),
@@ -713,7 +644,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     }
 
     private void initEvents() {
-        providerSelectBtn.addSelectionListener(item -> switchSubFormByProvider(item));
+        providerSelectBtn.addSelectionListener(this::switchSubFormByProvider);
 
         browseLocalBtn.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser();
@@ -767,7 +698,16 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         pullBtn.addActionListener(e -> runPullNow());
         backupsBtn.addActionListener(e -> openLocalBackupRestoreChooser());
 
-        EventBusManager.subscribe(CloudSyncStateEvent.class, stateEventSubscriber);
+        syncStateSubscription = EventBusManager.subscribeWeak(this, CloudSyncStateEvent.class, stateEventSubscriber);
+    }
+
+    @Override
+    public void removeNotify() {
+        super.removeNotify();
+        if (syncStateSubscription != null) {
+            syncStateSubscription.close();
+            syncStateSubscription = null;
+        }
     }
 
     /**
@@ -964,14 +904,15 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             String o = repoOwnerField.getText().trim();
             String r = repoNameField.getText().trim();
             if (!o.isBlank() && !r.isBlank()) {
-                boolean isGitee = providerSelectBtn != null && providerSelectBtn.getSelectedItem() == CloudSyncProviderType.GITEE_REPO;
-                String host = isGitee ? "gitee.com" : "github.com";
+                //noinspection SpellCheckingInspection
+                String host = (providerSelectBtn != null && providerSelectBtn.getSelectedItem() == CloudSyncProviderType.GITEE_REPO)
+                        ? "gitee.com" : "github.com";
                 repoRemoteUrlField.setText("https://" + host + "/" + o + "/" + r + ".git");
             }
         }
     }
 
-    private void parseRepoUrlAndFetchIfNeeded(boolean manualTrigger) {
+    private void parseRepoUrlAndFetchIfNeeded() {
         if (repoRemoteUrlField == null) {
             return;
         }
@@ -1005,7 +946,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             repoBranchField.setText(branchFromUrl);
         }
 
-        fetchRepoMetadataFromUi(manualTrigger);
+        fetchRepoMetadataFromUi(false);
     }
 
     private void fetchRepoMetadataFromUi(boolean manualTrigger) {
@@ -1268,9 +1209,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             ToastUtils.showWarning(target, I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_NO_BACKUPS));
             return;
         }
-        JFileChooser chooser = new JFileChooser(backups.get(0).getParentFile());
+        JFileChooser chooser = new JFileChooser(backups.getFirst().getParentFile());
         chooser.setDialogTitle(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BACKUP_CHOOSER_TITLE));
-        chooser.setSelectedFile(backups.get(0));
+        chooser.setSelectedFile(backups.getFirst());
         chooser.setFileFilter(new FileNameExtensionFilter("ZIP (*.zip)", "zip"));
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
             File chosen = chooser.getSelectedFile();
@@ -1403,48 +1344,39 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         return label;
     }
 
-    private static JLabel createDescriptionLabel(String text) {
-        return createDescriptionLabel(text, 0);
-    }
-
-    private static JLabel createDescriptionLabel(String text, int wrapWidth) {
-        String style = wrapWidth > 0 ? "style='width: " + wrapWidth + "px;'" : "";
-        JLabel label = new JLabel("<html><body " + style + ">" + text + "</body></html>");
-        label.setFont(FontUtils.getUIFont(Font.PLAIN, DESC_FONT_SIZE));
-        label.setForeground(UIManager.getColor("Label.disabledForeground"));
-        return label;
-    }
-
-    private static JTextField createTextField(int width) {
-        JTextField field = new JTextField();
-        if (width > 0) {
-            field.setPreferredSize(new Dimension(width, 30));
-            field.setMinimumSize(new Dimension(width, 30));
-        }
-        field.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        field.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        return field;
-    }
-
-    private static JPasswordField createPasswordField(int width) {
-        JPasswordField field = new JPasswordField();
-        if (width > 0) {
-            field.setPreferredSize(new Dimension(width, 30));
-            field.setMinimumSize(new Dimension(width, 30));
-        }
-        field.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
-        field.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        return field;
-    }
-
-    private static JPanel wrapPasswordWithEye(JPasswordField pwdField) {
+    private static JPanel createInputWithActionBox(Component centerComp, Component eastComp) {
         JPanel box = new JPanel(new BorderLayout(6, 0));
         box.setOpaque(false);
         box.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         box.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         box.setMaximumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
-        box.add(pwdField, BorderLayout.CENTER);
+        box.add(centerComp, BorderLayout.CENTER);
+        if (eastComp != null) {
+            box.add(eastComp, BorderLayout.EAST);
+        }
+        return box;
+    }
 
+    private static <T extends JComponent> T applyFieldStyle(T field) {
+        field.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        field.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        return field;
+    }
+
+    private static JTextField createTextField(int width) {
+        JTextField field = applyFieldStyle(new JTextField());
+        if (width > 0) {
+            field.setPreferredSize(new Dimension(width, 30));
+            field.setMinimumSize(new Dimension(width, 30));
+        }
+        return field;
+    }
+
+    private static JPasswordField createPasswordField() {
+        return applyFieldStyle(new JPasswordField());
+    }
+
+    private static JPanel wrapPasswordWithEye(JPasswordField pwdField) {
         char defaultEcho = pwdField.getEchoChar();
         JButton eyeBtn = new JButton(AppIcons.EYE_CLOSE.get(AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
         eyeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -1462,8 +1394,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 eyeBtn.setIcon(AppIcons.EYE_CLOSE.get(AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
             }
         });
-        box.add(eyeBtn, BorderLayout.EAST);
-        return box;
+        return createInputWithActionBox(pwdField, eyeBtn);
     }
 
     private static JCheckBox createStyledCheckBox(String text) {
@@ -1499,26 +1430,6 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
     public JPasswordField getMasterPasswordField() {
         return masterPasswordField;
-    }
-
-    public DropdownSelectButton<String> getCipherSuiteSelectBtn() {
-        return cipherSuiteSelectBtn;
-    }
-
-    public JCheckBox getIncludeKeyFilesCheckBox() {
-        return includeKeyFilesCheckBox;
-    }
-
-    public JTextField getGitExecPathField() {
-        return gitExecPathField;
-    }
-
-    public JButton getTestGitBtn() {
-        return testGitBtn;
-    }
-
-    public JLabel getGitStatusBadgeLabel() {
-        return gitStatusBadgeLabel;
     }
 
     public JTextField getGitAuthorField() {

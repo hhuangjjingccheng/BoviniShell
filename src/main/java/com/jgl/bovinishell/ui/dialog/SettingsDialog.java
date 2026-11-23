@@ -856,22 +856,16 @@ public class SettingsDialog extends JDialog {
         langSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(langSelectBtn, gbc);
 
-        gbc.gridx = 0;
-        gbc.gridy = 3;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_LANGUAGE_RESTART)), gbc);
-
         // 2. 界面字体
         gbc.gridx = 0;
-        gbc.gridy = 4;
+        gbc.gridy = 3;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_FONT)), gbc);
 
-        gbc.gridy = 5;
+        gbc.gridy = 4;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -886,7 +880,7 @@ public class SettingsDialog extends JDialog {
         form.add(uiFontSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 6;
+        gbc.gridy = 5;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FONT_SIZE)), gbc);
 
         gbc.gridx = 1;
@@ -896,37 +890,27 @@ public class SettingsDialog extends JDialog {
         uiFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(uiFontSizeSelectBtn, gbc);
 
-        gbc.gridx = 0;
-        gbc.gridy = 7;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_UI_FONT_RESTART)), gbc);
-
         // 3. 界面排版
         gbc.gridx = 0;
-        gbc.gridy = 8;
+        gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_UI_OPTIONS)), gbc);
 
-        gbc.gridy = 9;
-        gbc.insets = new Insets(4, 0, 2, 12);
+        gbc.gridy = 7;
+        gbc.insets = new Insets(4, 0, 6, 12);
         compactModeCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_COMPACT_MODE));
         compactModeCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         compactModeCheckBox.setOpaque(false);
         form.add(compactModeCheckBox, gbc);
 
-        gbc.gridy = 10;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_COMPACT_MODE)), gbc);
-
         // 4. 四边半透明与 RGB 颜色
-        appendFrameTranslucencySection(form, 11);
+        appendFrameTranslucencySection(form, 8);
 
         // 5. 选中效果与 RGB 颜色
-        appendGlobalSelectionSection(form, 15);
+        appendGlobalSelectionSection(form, 12);
 
         return createFormWrapper(form);
     }
@@ -951,23 +935,19 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(2, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_AREA_WALLPAPERS)), gbc);
 
-        gbc.gridy = 1;
-        gbc.insets = new Insets(0, 0, 6, 12);
-        form.add(createDescriptionLabel("✦ " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_AREA_WALLPAPER_HINT)), gbc);
-
         // 2. 1:1 窗口微缩布局交互预览图 (Mini-Map：支持左/中/右/下点击秒切、双击选图与四区同屏壁纸预览)
         gbc.gridx = 0;
-        gbc.gridy = 2;
+        gbc.gridy = 1;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(2, 0, 8, 0);
+        gbc.insets = new Insets(4, 0, 8, 0);
         areaWpPreviewCard = createAreaWallpaperPreviewCard();
         form.add(areaWpPreviewCard, gbc);
 
         // 3. 当前配置区域（按 左 -> 中 -> 右 -> 下 空间顺序排列，与上方微缩布局图双向实时联动）
         gbc.gridx = 0;
-        gbc.gridy = 3;
+        gbc.gridy = 2;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -996,7 +976,7 @@ public class SettingsDialog extends JDialog {
 
         // 4. 背景壁纸文件路径
         gbc.gridx = 0;
-        gbc.gridy = 4;
+        gbc.gridy = 3;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
 
         gbc.gridx = 1;
@@ -1071,7 +1051,7 @@ public class SettingsDialog extends JDialog {
 
         // 5. 适应模式
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 4;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_STYLE)), gbc);
 
         gbc.gridx = 1;
@@ -1096,7 +1076,7 @@ public class SettingsDialog extends JDialog {
 
         // 6. 壁纸不透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
-        gbc.gridy = 6;
+        gbc.gridy = 5;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
@@ -1120,7 +1100,7 @@ public class SettingsDialog extends JDialog {
         form.add(areaWpOpacitySlider, gbc);
 
         // 7. 四边半透明与 RGB 颜色（与「外观」面板双向实时联动）
-        appendFrameTranslucencySection(form, 7);
+        appendFrameTranslucencySection(form, 6);
 
         return createFormWrapper(form);
     }
@@ -1329,15 +1309,10 @@ public class SettingsDialog extends JDialog {
         rgbRow.add(rgbInputsPanel, BorderLayout.CENTER);
         form.add(rgbRow, gbc);
 
-        // 3. 说明提示
+        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
         gbc.gridy = startRow + 3;
         gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 4, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_FRAME_TRANSLUCENCY)), gbc);
-
-        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
-        gbc.gridy = startRow + 4;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
         gbc.fill = GridBagConstraints.BOTH;
@@ -1537,16 +1512,9 @@ public class SettingsDialog extends JDialog {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(6, 0, 4, 12);
+        gbc.insets = new Insets(6, 0, 8, 12);
         globalSelectionPreviewCard = createGlobalSelectionPreviewCard();
         form.add(globalSelectionPreviewCard, gbc);
-
-        // 4. 说明提示
-        gbc.gridx = 0;
-        gbc.gridy = startRow + 4;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 8, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_GLOBAL_SELECTION_HINT)), gbc);
     }
 
     private Color resolveCurrentGlobalSelectionColor() {
@@ -1739,23 +1707,19 @@ public class SettingsDialog extends JDialog {
         gbc.insets = new Insets(2, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DIALOG_WALLPAPER)), gbc);
 
-        gbc.gridy = 1;
-        gbc.insets = new Insets(0, 0, 6, 12);
-        form.add(createDescriptionLabel("✦ " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_DIALOG_WALLPAPER_HINT)), gbc);
-
         // 2. 1:1 弹框与菜单三合一拟真预览画板（模态窗口 + 右键菜单 + 传输记录浮窗，双击直接选图）
         gbc.gridx = 0;
-        gbc.gridy = 2;
+        gbc.gridy = 1;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        gbc.insets = new Insets(2, 0, 8, 0);
+        gbc.insets = new Insets(4, 0, 8, 0);
         dialogWpPreviewCard = createDialogWallpaperPreviewCard();
         form.add(dialogWpPreviewCard, gbc);
 
         // 3. 当前配置区域（按 窗 -> 菜 -> 浮 顺序排列，与上方三合一微缩预览画板双向实时联动）
         gbc.gridx = 0;
-        gbc.gridy = 3;
+        gbc.gridy = 2;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -1783,7 +1747,7 @@ public class SettingsDialog extends JDialog {
 
         // 4. 背景壁纸文件路径
         gbc.gridx = 0;
-        gbc.gridy = 4;
+        gbc.gridy = 3;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_TERMINAL_WALLPAPER)), gbc);
 
         gbc.gridx = 1;
@@ -1850,7 +1814,7 @@ public class SettingsDialog extends JDialog {
 
         // 5. 适应模式
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 4;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_STYLE)), gbc);
 
         gbc.gridx = 1;
@@ -1872,7 +1836,7 @@ public class SettingsDialog extends JDialog {
 
         // 6. 壁纸不透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
-        gbc.gridy = 6;
+        gbc.gridy = 5;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_OPACITY)), gbc);
 
         gbc.gridx = 1;
@@ -1894,7 +1858,7 @@ public class SettingsDialog extends JDialog {
 
         // 7. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
-        gbc.gridy = 7;
+        gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
@@ -2942,34 +2906,26 @@ public class SettingsDialog extends JDialog {
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_STARTUP_EXIT)), gbc);
 
         gbc.gridy = 1;
-        gbc.insets = new Insets(4, 0, 2, 12);
+        gbc.insets = new Insets(4, 0, 6, 12);
         restoreSessionsCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_RESTORE_SESSIONS));
         restoreSessionsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         restoreSessionsCheckBox.setOpaque(false);
         form.add(restoreSessionsCheckBox, gbc);
 
         gbc.gridy = 2;
-        gbc.insets = new Insets(0, 22, 10, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_RESTORE_SESSIONS)), gbc);
-
-        gbc.gridy = 3;
-        gbc.insets = new Insets(4, 0, 2, 12);
+        gbc.insets = new Insets(4, 0, 6, 12);
         confirmExitCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CONFIRM_EXIT));
         confirmExitCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         confirmExitCheckBox.setOpaque(false);
         form.add(confirmExitCheckBox, gbc);
 
-        gbc.gridy = 4;
-        gbc.insets = new Insets(0, 22, 12, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CONFIRM_EXIT)), gbc);
-
         // 2. 数据与工作区
-        gbc.gridy = 5;
+        gbc.gridy = 3;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DATA_STORAGE)), gbc);
 
-        gbc.gridy = 6;
-        gbc.insets = new Insets(4, 0, 2, 12);
+        gbc.gridy = 4;
+        gbc.insets = new Insets(4, 0, 6, 12);
         JPanel pathRow = new JPanel();
         pathRow.setLayout(new BoxLayout(pathRow, BoxLayout.X_AXIS));
         pathRow.setOpaque(false);
@@ -2999,13 +2955,9 @@ public class SettingsDialog extends JDialog {
         pathRow.add(dataPathValueLabel);
         form.add(pathRow, gbc);
 
-        gbc.gridy = 7;
-        gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_DATA_STORAGE)), gbc);
-
         // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
-        gbc.gridy = 8;
+        gbc.gridy = 5;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
@@ -3059,22 +3011,16 @@ public class SettingsDialog extends JDialog {
         termFontSizeSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(termFontSizeSelectBtn, gbc);
 
-        gbc.gridx = 0;
-        gbc.gridy = 3;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 6, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_TERM_FONT_RESTART)), gbc);
-
         // 2. 光标样式
         gbc.gridx = 0;
-        gbc.gridy = 4;
+        gbc.gridy = 3;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_CURSOR_STYLE)), gbc);
 
-        gbc.gridy = 5;
+        gbc.gridy = 4;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -3093,21 +3039,17 @@ public class SettingsDialog extends JDialog {
         form.add(cursorShapeSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 6;
+        gbc.gridy = 5;
         gbc.gridwidth = 2;
-        gbc.insets = new Insets(6, 0, 2, 12);
+        gbc.insets = new Insets(6, 0, 6, 12);
         cursorBlinkCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CURSOR_BLINK));
         cursorBlinkCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         cursorBlinkCheckBox.setOpaque(false);
         form.add(cursorBlinkCheckBox, gbc);
 
-        gbc.gridy = 7;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_CURSOR_BLINK)), gbc);
-
         // 3. 终端背景壁纸
         gbc.gridx = 0;
-        gbc.gridy = 8;
+        gbc.gridy = 6;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
@@ -3251,17 +3193,10 @@ public class SettingsDialog extends JDialog {
         });
         form.add(wallpaperOpacitySlider, gbc);
 
-        // 3.4 提示说明
+        // 3.4 预览卡片 (右边缘与上方控件 698px 基准线严格右对齐)
         gbc.gridx = 0;
-        gbc.gridy = 12;
+        gbc.gridy = 11;
         gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(2, 0, 8, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_WALLPAPER_HINT)), gbc);
-
-        // 3.5 预览卡片 (右边缘与上方控件 698px 基准线严格右对齐)
-        gbc.gridy = 13;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(4, 0, 10, 12);
@@ -3270,7 +3205,7 @@ public class SettingsDialog extends JDialog {
 
         // 4. 终端文本选区效果
         gbc.gridx = 0;
-        gbc.gridy = 14;
+        gbc.gridy = 12;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
@@ -3278,7 +3213,7 @@ public class SettingsDialog extends JDialog {
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_SELECTION)), gbc);
 
         // 4.1 选区策略模式
-        gbc.gridy = 15;
+        gbc.gridy = 13;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -3301,7 +3236,7 @@ public class SettingsDialog extends JDialog {
 
         // 4.2 自定义背景颜色选择
         gbc.gridx = 0;
-        gbc.gridy = 16;
+        gbc.gridy = 14;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_COLOR)), gbc);
 
         gbc.gridx = 1;
@@ -3370,10 +3305,9 @@ public class SettingsDialog extends JDialog {
         colorRow.add(selectionColorHexLabel);
         form.add(colorRow, gbc);
 
-        // 4.3 选区不透明度 (滑块 + 实时数字)
         // 4.3 选区透明度 (滑块居中显示百分比，满宽 320px 右对齐)
         gbc.gridx = 0;
-        gbc.gridy = 17;
+        gbc.gridy = 15;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_SELECTION_OPACITY)), gbc);
 
         gbc.gridx = 1;
@@ -3399,17 +3333,10 @@ public class SettingsDialog extends JDialog {
         });
         form.add(selectionOpacitySlider, gbc);
 
-        // 4.4 提示说明
+        // 4.4 预览卡片 (右边缘与上方控件 698px 基准线严格右对齐)
         gbc.gridx = 0;
-        gbc.gridy = 18;
+        gbc.gridy = 16;
         gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0;
-        gbc.insets = new Insets(2, 0, 8, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.SETTINGS_DESC_SELECTION_HINT)), gbc);
-
-        // 4.5 预览卡片 (右边缘与上方控件 698px 基准线严格右对齐)
-        gbc.gridy = 19;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         gbc.insets = new Insets(4, 0, 10, 12);
@@ -3418,39 +3345,31 @@ public class SettingsDialog extends JDialog {
 
         // 5. 智能辅助与输出语法高亮
         gbc.gridx = 0;
-        gbc.gridy = 20;
+        gbc.gridy = 17;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_TERMINAL_ASSIST)), gbc);
 
-        gbc.gridy = 21;
+        gbc.gridy = 18;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
-        gbc.insets = new Insets(6, 0, 2, 12);
+        gbc.insets = new Insets(6, 0, 6, 12);
         inlineAutocompleteCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_INLINE_AUTOCOMPLETE));
         inlineAutocompleteCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         inlineAutocompleteCheckBox.setOpaque(false);
         form.add(inlineAutocompleteCheckBox, gbc);
 
-        gbc.gridy = 22;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_INLINE_AUTOCOMPLETE)), gbc);
-
-        gbc.gridy = 23;
-        gbc.insets = new Insets(6, 0, 2, 12);
+        gbc.gridy = 19;
+        gbc.insets = new Insets(6, 0, 6, 12);
         keywordHighlightCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_KEYWORD_HIGHLIGHT));
         keywordHighlightCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         keywordHighlightCheckBox.setOpaque(false);
         form.add(keywordHighlightCheckBox, gbc);
 
-        gbc.gridy = 24;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEYWORD_HIGHLIGHT)), gbc);
-
-        gbc.gridy = 25;
-        gbc.insets = new Insets(6, 0, 2, 12);
+        gbc.gridy = 20;
+        gbc.insets = new Insets(6, 0, 6, 12);
         mmapScrollbackCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK));
         mmapScrollbackCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         mmapScrollbackCheckBox.setOpaque(false);
@@ -3461,12 +3380,8 @@ public class SettingsDialog extends JDialog {
         });
         form.add(mmapScrollbackCheckBox, gbc);
 
-        gbc.gridy = 26;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK_DESC)), gbc);
-
         gbc.gridx = 0;
-        gbc.gridy = 27;
+        gbc.gridy = 21;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -3489,31 +3404,17 @@ public class SettingsDialog extends JDialog {
         form.add(mmapScrollbackSizeSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 28;
+        gbc.gridy = 22;
         gbc.gridwidth = 2;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_MMAP_SCROLLBACK_SIZE_DESC)), gbc);
-
-        gbc.gridy = 29;
-        gbc.insets = new Insets(6, 0, 2, 12);
+        gbc.insets = new Insets(6, 0, 6, 12);
         aiErrorInterceptCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_AI_ERROR_INTERCEPT));
         aiErrorInterceptCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
         aiErrorInterceptCheckBox.setOpaque(false);
         form.add(aiErrorInterceptCheckBox, gbc);
 
-        gbc.gridy = 30;
-        gbc.insets = new Insets(0, 22, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_TERMINAL_AI_ERROR_INTERCEPT_DESC)), gbc);
-
-        // 6. 当前激活的 GPU 硬件加速渲染管线（只读状态）
-        gbc.gridy = 31;
-        gbc.insets = new Insets(8, 0, 10, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(
-                I18nKeys.SETTINGS_TERMINAL_GPU_PIPELINE_STATUS, GpuRenderPipeline.describeActivePipeline())), gbc);
-
-        // 7. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
+        // 6. 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
-        gbc.gridy = 32;
+        gbc.gridy = 23;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;

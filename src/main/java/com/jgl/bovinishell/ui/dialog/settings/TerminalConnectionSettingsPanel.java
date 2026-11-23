@@ -110,12 +110,6 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         gbc.gridx = 0;
         gbc.gridy = 4;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_KEEPALIVE)), gbc);
-
-        gbc.gridx = 0;
-        gbc.gridy = 5;
         gbc.gridwidth = 1;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
@@ -138,15 +132,9 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         hostKeyPolicySelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(hostKeyPolicySelectBtn, gbc);
 
-        gbc.gridx = 0;
-        gbc.gridy = 6;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(6, 0, 6, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_HOST_KEY_POLICY)), gbc);
-
         // 底部垂直弹性填充
         gbc.gridx = 0;
-        gbc.gridy = 7;
+        gbc.gridy = 5;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
         gbc.fill = GridBagConstraints.BOTH;

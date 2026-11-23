@@ -80,10 +80,6 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
         gbc.insets = new Insets(4, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_EXPORT)), gbc);
 
-        gbc.gridy = 1;
-        gbc.insets = new Insets(0, 0, 8, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_DESC_EXPORT)), gbc);
-
         // 5 个配置项复选框列表卡片
         JPanel exportCard = new JPanel(new GridBagLayout());
         exportCard.setOpaque(false);
@@ -101,6 +97,8 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
             rGbc.gridx = 0;
             rGbc.gridy = row;
             rGbc.anchor = GridBagConstraints.WEST;
+            rGbc.weightx = 1.0;
+            rGbc.fill = GridBagConstraints.HORIZONTAL;
             rGbc.insets = new Insets(4, 0, 4, 8);
 
             JCheckBox cb = new JCheckBox(I18nUtils.getString(type.getNameKey()), true);
@@ -111,14 +109,6 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
             exportCard.add(cb, rGbc);
 
             rGbc.gridx = 1;
-            rGbc.weightx = 1.0;
-            rGbc.fill = GridBagConstraints.HORIZONTAL;
-            JLabel desc = new JLabel(I18nUtils.getString(type.getDescKey()));
-            desc.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-            desc.setForeground(UIManager.getColor("Label.disabledForeground"));
-            exportCard.add(desc, rGbc);
-
-            rGbc.gridx = 2;
             rGbc.weightx = 0;
             rGbc.fill = GridBagConstraints.NONE;
             rGbc.anchor = GridBagConstraints.EAST;
@@ -152,12 +142,12 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
             row++;
         }
 
-        gbc.gridy = 2;
+        gbc.gridy = 1;
         gbc.insets = new Insets(2, 0, 8, 0);
         form.add(exportCard, gbc);
 
         // 导出操作按钮区（全选、全不选、导出全部 ZIP、导出所选 ZIP）
-        gbc.gridy = 3;
+        gbc.gridy = 2;
         gbc.insets = new Insets(2, 0, 14, 0);
         JPanel exportActionBox = new JPanel(new BorderLayout());
         exportActionBox.setOpaque(false);
@@ -213,16 +203,12 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
         form.add(exportActionBox, gbc);
 
         // 2. 分区：配置导入与恢复
-        gbc.gridy = 4;
+        gbc.gridy = 3;
         gbc.insets = new Insets(10, 0, 4, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_SECTION_IMPORT)), gbc);
 
-        gbc.gridy = 5;
-        gbc.insets = new Insets(0, 0, 8, 12);
-        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_DESC_IMPORT)), gbc);
-
         // 导入策略选择
-        gbc.gridy = 6;
+        gbc.gridy = 4;
         gbc.insets = new Insets(4, 0, 4, 0);
         JPanel strategyPanel = new JPanel(new GridLayout(2, 1, 0, 4));
         strategyPanel.setOpaque(false);
@@ -243,22 +229,18 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
         overwriteRow.setLayout(new BoxLayout(overwriteRow, BoxLayout.X_AXIS));
         overwriteRow.setOpaque(false);
         overwriteRow.add(overwriteRadio);
-        overwriteRow.add(Box.createHorizontalStrut(4));
-        overwriteRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_OVERWRITE_DESC)));
 
         JPanel mergeRow = new JPanel();
         mergeRow.setLayout(new BoxLayout(mergeRow, BoxLayout.X_AXIS));
         mergeRow.setOpaque(false);
         mergeRow.add(mergeRadio);
-        mergeRow.add(Box.createHorizontalStrut(4));
-        mergeRow.add(createDescriptionLabel("— " + I18nUtils.getString(I18nKeys.IMPORT_EXPORT_MODE_MERGE_DESC)));
 
         strategyPanel.add(overwriteRow);
         strategyPanel.add(mergeRow);
         form.add(strategyPanel, gbc);
 
         // 导入按钮区
-        gbc.gridy = 7;
+        gbc.gridy = 5;
         gbc.insets = new Insets(12, 0, 8, 0);
         JPanel importButtonsBox = new JPanel();
         importButtonsBox.setLayout(new BoxLayout(importButtonsBox, BoxLayout.X_AXIS));

@@ -155,22 +155,16 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         mcpCopyConfigBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         form.add(mcpCopyConfigBtn, gbc);
 
-        gbc.gridx = 0;
-        gbc.gridy = 5;
-        gbc.gridwidth = 2;
-        gbc.insets = new Insets(2, 0, 8, 12);
-        form.add(createDescriptionLabel("💡 " + I18nUtils.getString(I18nKeys.MCP_DESC_SERVER)), gbc);
-
         // 2. 安全围栏与执行策略
         gbc.gridx = 0;
-        gbc.gridy = 6;
+        gbc.gridy = 5;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.MCP_SECTION_SECURITY)), gbc);
 
-        gbc.gridy = 7;
+        gbc.gridy = 6;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
@@ -189,7 +183,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         form.add(mcpPolicySelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 8;
+        gbc.gridy = 7;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_TIMEOUT_LABEL)), gbc);
 
         gbc.gridx = 1;
@@ -200,7 +194,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         form.add(mcpTimeoutSelectBtn, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 9;
+        gbc.gridy = 8;
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.MCP_MAX_OUTPUT_LABEL)), gbc);
 
         gbc.gridx = 1;
@@ -212,7 +206,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
 
         // 底部垂直弹性填充，吸收多余高度
         gbc.gridx = 0;
-        gbc.gridy = 10;
+        gbc.gridy = 9;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
