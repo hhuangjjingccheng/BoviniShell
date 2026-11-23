@@ -243,6 +243,32 @@ public class CloudSyncConfig {
     }
 
     /**
+     * 判断当前云端同步是否已启用且关键参数已配置完成。
+     *
+     * @return true 若已启用且各存储后端关键连接凭据均已配置
+     */
+    public boolean isConfigured() {
+        if (!enabled) {
+            return false;
+        }
+        CloudSyncProviderType type = getProviderTypeEnum();
+        if (type == null) {
+            return false;
+        }
+        if (!type.isGitRepositoryMode() && getMasterPasswordPlain().isBlank()) {
+            return false;
+        }
+        return switch (type) {
+            case GITHUB_GIST, GITEE_GIST -> !getAccessTokenPlain().isBlank();
+            case GITHUB_REPO, GITEE_REPO -> !getAccessTokenPlain().isBlank()
+                    && (!getRawGitRemoteUrl().isBlank() || (!getRepoOwner().isBlank() && !getRepoName().isBlank()));
+            case GIT_NATIVE -> !getRawGitRemoteUrl().isBlank();
+            case WEBDAV -> !getWebDavUrl().isBlank() && !getWebDavUsername().isBlank();
+            case LOCAL_FOLDER -> !getLocalSyncFolderPath().isBlank();
+        };
+    }
+
+    /**
      * 解密并获取明文同步主密码（仅在内存加解密瞬间使用）。
      *
      * @return 明文同步主密码，未设置时返回空字符串

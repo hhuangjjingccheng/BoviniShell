@@ -1,13 +1,17 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.model.SyncStatus;
+import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -166,8 +170,8 @@ public class FarLeftBarPanel extends JPanel {
      */
     private void initEvents() {
         explorerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Explorer")));
-        cloudSyncIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CloudSync")));
-        gitLogIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
+        cloudSyncIcon.addActionListener(e -> handleToolWindowToggle("CloudSync"));
+        gitLogIcon.addActionListener(e -> handleToolWindowToggle("GitLog"));
         sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
 
@@ -176,7 +180,130 @@ public class FarLeftBarPanel extends JPanel {
                 updateCloudSyncIndicator(event.getStatus(), event.getDetailMessage());
             }
         });
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
+            refreshInitialCloudSyncIndicator();
+            checkAndCloseIfUnconfigured();
+        });
         refreshInitialCloudSyncIndicator();
+    }
+
+    /**
+     * 响应左侧工具栏图标点击，对 Git Log 与 Commit 面板实施未配置前置阻断拦截。
+     *
+     * @param toolWindowId 工具窗口唯一标识 (如 "CloudSync", "GitLog")
+     */
+    public void handleToolWindowToggle(String toolWindowId) {
+        if ("CloudSync".equalsIgnoreCase(toolWindowId) || "GitLog".equalsIgnoreCase(toolWindowId)) {
+            // 如果窗口当前已经处于激活展开状态，允许用户点击该图标将其折叠收起
+            if (isToolWindowActive(toolWindowId)) {
+                EventBusManager.post(new ToggleToolWindowEvent(toolWindowId));
+                return;
+            }
+            // 校验云端同步是否已启用且配置完整
+            if (!isCloudSyncConfigured()) {
+                promptConfigureCloudSync();
+                return;
+            }
+        }
+        EventBusManager.post(new ToggleToolWindowEvent(toolWindowId));
+    }
+
+    /**
+     * 检查指定的工具窗口是否正在主窗口中展示。
+     */
+    public boolean isToolWindowActive(String toolWindowId) {
+        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+            ToolWindowManager twm = mainWindow.getToolWindowManager();
+            if ("CloudSync".equalsIgnoreCase(toolWindowId)) {
+                return "CloudSync".equalsIgnoreCase(twm.getActiveLeftWindow());
+            } else if ("GitLog".equalsIgnoreCase(toolWindowId)) {
+                return "GitLog".equalsIgnoreCase(twm.getActiveBottomWindow());
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 当全局配置变更且云同步被禁用或配置被清空时，若面板处于展开状态则自动收起。
+     */
+    private void checkAndCloseIfUnconfigured() {
+        if (!isCloudSyncConfigured()) {
+            if (isToolWindowActive("CloudSync")) {
+                EventBusManager.post(new ToggleToolWindowEvent("CloudSync"));
+            }
+            if (isToolWindowActive("GitLog")) {
+                EventBusManager.post(new ToggleToolWindowEvent("GitLog"));
+            }
+        }
+    }
+
+    /**
+     * 检查当前系统是否已配置并启用了无服务器云端同步。
+     */
+    public boolean isCloudSyncConfigured() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null && cfg.getCloudSync() != null) {
+                    return cfg.getCloudSync().isConfigured();
+                }
+            }
+        } catch (Exception e) {
+            log.debug("读取云端同步配置异常: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    private static boolean promptDialogEnabled = true;
+
+    public static void setPromptDialogEnabled(boolean enabled) {
+        promptDialogEnabled = enabled;
+    }
+
+    /**
+     * 弹出未配置提示对话框，指引用户前往「设置 -> 云端同步」进行配置。
+     */
+    private void promptConfigureCloudSync() {
+        if (!promptDialogEnabled || GraphicsEnvironment.isHeadless()) {
+            log.info("测试禁用弹窗或 Headless 模式下拦截未配置云端同步操作");
+            return;
+        }
+        Window owner = resolveOwnerWindow();
+        String title = I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOT_CONFIGURED_TITLE);
+        String msg = I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOT_CONFIGURED_MSG);
+        Object[] options = new Object[]{
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_GO_TO_SETTINGS),
+                I18nUtils.getString(I18nKeys.COMMON_CANCEL)
+        };
+        int choice = JOptionPane.showOptionDialog(
+                owner,
+                msg,
+                title,
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                options,
+                options[0]
+        );
+        if (choice == JOptionPane.YES_OPTION) {
+            SettingsDialog.showDialog(owner, SettingsDialog.CARD_CLOUD_SYNC);
+        }
+    }
+
+    private Window resolveOwnerWindow() {
+        if (mainWindow != null) {
+            return mainWindow;
+        }
+        Window w = SwingUtilities.getWindowAncestor(this);
+        if (w != null) {
+            return w;
+        }
+        return JOptionPane.getRootFrame();
+    }
+
+    public void setMainWindow(MainWindow mainWindow) {
+        this.mainWindow = mainWindow;
     }
 
     private void refreshInitialCloudSyncIndicator() {
@@ -184,13 +311,17 @@ public class FarLeftBarPanel extends JPanel {
             CloudSyncService service = AppContext.getService(CloudSyncService.class);
             if (service != null) {
                 updateCloudSyncIndicator(service.getCurrentStatus(), service.getLastStatusMessage());
+                return;
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             log.debug("刷新初始云同步状态指示异常: {}", e.getMessage());
         }
+        updateCloudSyncIndicator(SyncStatus.DISABLED, null);
     }
 
-    private void updateCloudSyncIndicator(SyncStatus status, String detailMessage) {
+    public void updateCloudSyncIndicator(SyncStatus status, String detailMessage) {
+        boolean configured = isCloudSyncConfigured();
+        applyIndicatorTooltips(configured, status, detailMessage);
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(() -> updateCloudSyncIndicator(status, detailMessage));
             return;
@@ -202,13 +333,22 @@ public class FarLeftBarPanel extends JPanel {
             case ERROR -> ThemeUtils.getDangerColor();
             case DISABLED, IDLE -> null;
         };
+        cloudSyncIcon.repaint();
+        gitLogIcon.repaint();
+    }
+
+    private void applyIndicatorTooltips(boolean configured, SyncStatus status, String detailMessage) {
         String baseTitle = I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE);
-        if (detailMessage != null && !detailMessage.isBlank() && status != SyncStatus.DISABLED) {
+        if (!configured) {
+            cloudSyncIcon.setToolTipText(baseTitle + " (" + I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_UNCONFIGURED) + ")");
+            gitLogIcon.setToolTipText("Git Log & Console (" + I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_UNCONFIGURED) + ")");
+        } else if (detailMessage != null && !detailMessage.isBlank() && status != SyncStatus.DISABLED) {
             cloudSyncIcon.setToolTipText(baseTitle + " (" + detailMessage + ")");
+            gitLogIcon.setToolTipText("Git Log & Console");
         } else {
             cloudSyncIcon.setToolTipText(baseTitle);
+            gitLogIcon.setToolTipText("Git Log & Console");
         }
-        cloudSyncIcon.repaint();
     }
 
     /**

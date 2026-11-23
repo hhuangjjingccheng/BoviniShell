@@ -539,6 +539,7 @@ class ShortcutVerificationTest {
             assertFalse(tac.isSearchOverlayVisible());
             assertTrue(dispatchKeyPressed(sm, tpComp, KeyEvent.VK_F, InputEvent.META_DOWN_MASK));
             assertTrue(tac.isSearchOverlayVisible(), "#16 ⌘ F 应打开终端搜索浮层");
+            SwingUtilities.invokeAndWait(() -> {});
 
             // --- [#18 & #19] 查找下一处匹配 (Enter / ↓ / 下箭头按钮) 与 上一处匹配 (Shift+Enter / ↑ / 上箭头按钮) ---
             JTextField searchField = tac.getSearchField();

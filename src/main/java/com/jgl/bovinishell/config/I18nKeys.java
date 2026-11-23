@@ -638,6 +638,10 @@ public interface I18nKeys {
     String CLOUD_SYNC_SECTION_SCOPE = "cloud_sync.section.scope";
     String CLOUD_SYNC_ENABLE_CHECKBOX = "cloud_sync.enable.checkbox";
     String CLOUD_SYNC_STATUS_DISABLED = "cloud_sync.status.disabled";
+    String CLOUD_SYNC_STATUS_UNCONFIGURED = "cloud_sync.status.unconfigured";
+    String CLOUD_SYNC_NOT_CONFIGURED_TITLE = "cloud_sync.not_configured.title";
+    String CLOUD_SYNC_NOT_CONFIGURED_MSG = "cloud_sync.not_configured.msg";
+    String CLOUD_SYNC_GO_TO_SETTINGS = "cloud_sync.go_to_settings";
     String CLOUD_SYNC_STATUS_IDLE = "cloud_sync.status.idle";
     String CLOUD_SYNC_STATUS_SYNCING = "cloud_sync.status.syncing";
     String CLOUD_SYNC_STATUS_UP_TO_DATE = "cloud_sync.status.up_to_date";

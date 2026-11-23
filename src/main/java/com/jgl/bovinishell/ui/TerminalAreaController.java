@@ -1650,11 +1650,16 @@ public class TerminalAreaController {
         if (searchOverlayVisible) {
             terminalContentArea.revalidate();
             terminalContentArea.repaint();
-            SwingUtilities.invokeLater(() -> {
+            Runnable focusAndSearch = () -> {
                 searchField.requestFocusInWindow();
                 searchField.selectAll();
                 performSearch();
-            });
+            };
+            if (SwingUtilities.isEventDispatchThread()) {
+                focusAndSearch.run();
+            } else {
+                SwingUtilities.invokeLater(focusAndSearch);
+            }
         } else {
             hideSearchOverlay();
         }
