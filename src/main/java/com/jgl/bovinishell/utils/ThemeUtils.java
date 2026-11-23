@@ -279,6 +279,17 @@ public class ThemeUtils {
         return config.getTheme() != null ? config.getTheme() : AppConstants.THEME_LIGHT;
     }
 
+    /**
+     * 显式设置或重置运行时主题覆盖状态。
+     */
+    public static void setCurrentThemeOverride(String themeId) {
+        currentThemeOverride = themeId;
+    }
+
+    public static void resetThemeOverride() {
+        currentThemeOverride = null;
+    }
+
     public static boolean isDark() {
         String effectiveTheme = getEffectiveTheme();
         return effectiveTheme != null && effectiveTheme.toLowerCase().contains("dark");
@@ -293,25 +304,27 @@ public class ThemeUtils {
 
         String theme = getEffectiveTheme();
         boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(theme);
+        currentThemeOverride = isDark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
         if (isDark) {
             FlatMacDarkLaf.setup();
-            Color mainBg = getMainBackgroundColor();
-            Color cardBg = getCardBackgroundColor();
-            UIManager.put("Panel.background", cardBg);
-            UIManager.put("window", cardBg);
-            UIManager.put("control", cardBg);
-            UIManager.put("RootPane.background", cardBg);
-            UIManager.put("Dialog.background", cardBg);
-            UIManager.put("OptionPane.background", cardBg);
-            UIManager.put("OptionPane.messageArea.background", cardBg);
-            UIManager.put("OptionPane.buttonArea.background", cardBg);
-            UIManager.put("TitlePane.background", cardBg);
-            UIManager.put("TitlePane.inactiveBackground", cardBg);
-            UIManager.put("SplitPane.background", mainBg);
-            UIManager.put("SplitPaneDivider.draggingColor", mainBg);
         } else {
             FlatMacLightLaf.setup();
         }
+
+        Color mainBg = getMainBackgroundColor();
+        Color cardBg = getCardBackgroundColor();
+        UIManager.put("Panel.background", cardBg);
+        UIManager.put("window", cardBg);
+        UIManager.put("control", cardBg);
+        UIManager.put("RootPane.background", cardBg);
+        UIManager.put("Dialog.background", cardBg);
+        UIManager.put("OptionPane.background", cardBg);
+        UIManager.put("OptionPane.messageArea.background", cardBg);
+        UIManager.put("OptionPane.buttonArea.background", cardBg);
+        UIManager.put("TitlePane.background", cardBg);
+        UIManager.put("TitlePane.inactiveBackground", cardBg);
+        UIManager.put("SplitPane.background", mainBg);
+        UIManager.put("SplitPaneDivider.draggingColor", mainBg);
 
         // 全局配置统一选中色彩规范（树形、表格、列表及前景色与弧度）
         applySelectionColors(getAppConfig());

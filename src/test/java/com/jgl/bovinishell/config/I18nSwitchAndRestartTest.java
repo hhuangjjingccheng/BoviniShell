@@ -66,6 +66,55 @@ public class I18nSwitchAndRestartTest {
         assertEquals("立即重启", I18nUtils.getString(I18nKeys.SETTINGS_RESTART_NOW));
         assertEquals("稍后", I18nUtils.getString(I18nKeys.SETTINGS_RESTART_LATER));
         assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_DESC_LANGUAGE_RESTART).contains("语言设置"));
+        assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG_THEME).contains("界面主题已更改"));
+        assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG_BOTH).contains("界面主题与语言设置已更改"));
+    }
+
+    @Test
+    @DisplayName("测试在英文环境下验证主题与语言重启提示国际化资源词条")
+    void testThemeAndLanguageRestartI18nInEnglish() {
+        I18nUtils.setLocale(Locale.of("en", "US"));
+        assertEquals("Restart Application", I18nUtils.getString(I18nKeys.SETTINGS_RESTART_TITLE));
+        assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG_THEME).contains("Theme setting has been changed"));
+        assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG_BOTH).contains("Theme and language settings have been changed"));
+    }
+
+    @Test
+    @DisplayName("测试主题切换后点击应用触发重启提示，并安全持久化切换的主题配置")
+    void testThemeSwitchTriggersRestartPromptAndPersistsConfig() throws Exception {
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        AppLifecycleManager.setExitOnRestart(false);
+        com.jgl.bovinishell.utils.ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_DARK);
+
+        com.jgl.bovinishell.ui.dialog.SettingsDialog dialog = new com.jgl.bovinishell.ui.dialog.SettingsDialog(null);
+        try {
+            // 切换主题为 Light (索引 1)
+            dialog.getThemeSelectBtn().setSelectedIndex(1);
+
+            java.lang.reflect.Method saveMethod = com.jgl.bovinishell.ui.dialog.SettingsDialog.class.getDeclaredMethod("saveSettings");
+            saveMethod.setAccessible(true);
+            Object resObj = saveMethod.invoke(dialog);
+
+            assertNotNull(resObj);
+            assertTrue(resObj instanceof com.jgl.bovinishell.ui.dialog.SettingsDialog.SettingsSaveResult);
+            com.jgl.bovinishell.ui.dialog.SettingsDialog.SettingsSaveResult res =
+                    (com.jgl.bovinishell.ui.dialog.SettingsDialog.SettingsSaveResult) resObj;
+
+            assertTrue(res.themeChanged(), "切换为 Light 后应识别为主题发生变更");
+            assertTrue(res.restartNeeded(), "主题变更必须标记为需要重启");
+
+            // 验证已持久化至应用配置，确保重启后应用切换的主题生效
+            com.jgl.bovinishell.repository.ConfigRepository repo = com.jgl.bovinishell.core.AppContext.getService(com.jgl.bovinishell.repository.ConfigRepository.class);
+            if (repo != null) {
+                AppConfig savedCfg = repo.loadConfig();
+                assertEquals(AppConstants.THEME_LIGHT, savedCfg.getTheme(), "持久化配置中的主题必须更新为 Light，重启后生效");
+            }
+        } finally {
+            dialog.dispose();
+            com.jgl.bovinishell.utils.ThemeUtils.resetThemeOverride();
+        }
     }
 
     @Test

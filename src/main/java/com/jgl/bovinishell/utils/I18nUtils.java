@@ -60,6 +60,13 @@ public class I18nUtils {
     }
 
     /**
+     * 判断当前是否为英文语言环境
+     */
+    public static boolean isEnglish() {
+        return getCurrentLocale().getLanguage().startsWith("en");
+    }
+
+    /**
      * 重新加载当前语言环境下的资源包
      */
     public static void reload() {

@@ -206,6 +206,8 @@ public interface I18nKeys {
     String SETTINGS_DESC_UI_FONT_RESTART = "settings.desc.ui_font_restart";
     String SETTINGS_RESTART_TITLE = "settings.restart.title";
     String SETTINGS_RESTART_MSG = "settings.restart.msg";
+    String SETTINGS_RESTART_MSG_THEME = "settings.restart.msg.theme";
+    String SETTINGS_RESTART_MSG_BOTH = "settings.restart.msg.both";
     String SETTINGS_RESTART_NOW = "settings.restart.now";
     String SETTINGS_RESTART_LATER = "settings.restart.later";
     String SETTINGS_DIALOG_TITLE = "settings.dialog.title";

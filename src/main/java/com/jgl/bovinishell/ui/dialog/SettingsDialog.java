@@ -4127,9 +4127,9 @@ public class SettingsDialog extends JDialog {
         });
 
         applyBtn.addActionListener(e -> {
-            boolean langChanged = saveSettings();
-            if (langChanged) {
-                promptRestart();
+            SettingsSaveResult res = saveSettings();
+            if (res.restartNeeded()) {
+                promptRestart(res.themeChanged(), res.langChanged());
             } else {
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
             }
@@ -4142,9 +4142,9 @@ public class SettingsDialog extends JDialog {
         });
 
         okBtn.addActionListener(e -> {
-            boolean langChanged = saveSettings();
-            if (langChanged) {
-                promptRestart();
+            SettingsSaveResult res = saveSettings();
+            if (res.restartNeeded()) {
+                promptRestart(res.themeChanged(), res.langChanged());
             }
             dispose();
         });
@@ -4284,19 +4284,26 @@ public class SettingsDialog extends JDialog {
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_RESTORED));
     }
 
-    private boolean saveSettings() {
+    public record SettingsSaveResult(boolean themeChanged, boolean langChanged) {
+        public boolean restartNeeded() {
+            return themeChanged || langChanged;
+        }
+    }
+
+    private SettingsSaveResult saveSettings() {
         AppConfig config = loadConfig();
 
         // 外观
         boolean dark = themeSelectBtn.getSelectedIndex() == 0;
-        String oldTheme = config.getTheme();
+        String currentRunningTheme = ThemeUtils.getEffectiveTheme();
         String newTheme = dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+        boolean themeChanged = !newTheme.equalsIgnoreCase(currentRunningTheme);
         config.setTheme(newTheme);
 
         boolean en = langSelectBtn.getSelectedIndex() == 1;
-        String oldLang = config.getLanguage();
+        String currentRunningLang = I18nUtils.isEnglish() ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
         String newLang = en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
-        boolean langChanged = !newLang.equalsIgnoreCase(oldLang);
+        boolean langChanged = !newLang.equalsIgnoreCase(currentRunningLang);
         config.setLanguage(newLang);
 
         String selectedUiFont = uiFontSelectBtn.getSelectedItem();
@@ -4438,26 +4445,30 @@ public class SettingsDialog extends JDialog {
             I18nUtils.setLocale(targetLocale);
         }
 
-        // 若主题发生变更，触发全局即时热重载
-        if (!newTheme.equalsIgnoreCase(oldTheme)) {
-            try {
-                ThemeUtils.switchThemeGlobal(newTheme);
-            } catch (Exception ex) {
-                log.error("Failed to switch theme globally", ex);
-            }
-        }
-
-        return langChanged;
+        return new SettingsSaveResult(themeChanged, langChanged);
     }
 
     private void promptRestart() {
+        promptRestart(false, true);
+    }
+
+    private void promptRestart(boolean themeChanged, boolean langChanged) {
+        String msg;
+        if (themeChanged && langChanged) {
+            msg = I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG_BOTH);
+        } else if (themeChanged) {
+            msg = I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG_THEME);
+        } else {
+            msg = I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG);
+        }
+
         Object[] options = new Object[]{
                 I18nUtils.getString(I18nKeys.SETTINGS_RESTART_NOW),
                 I18nUtils.getString(I18nKeys.SETTINGS_RESTART_LATER)
         };
         int choice = JOptionPane.showOptionDialog(
                 this,
-                I18nUtils.getString(I18nKeys.SETTINGS_RESTART_MSG),
+                msg,
                 I18nUtils.getString(I18nKeys.SETTINGS_RESTART_TITLE),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
@@ -4716,5 +4727,21 @@ public class SettingsDialog extends JDialog {
 
     public JButton getDialogImportThemeBtn() {
         return topImportThemeBtn;
+    }
+
+    public DropdownSelectButton<String> getThemeSelectBtn() {
+        return themeSelectBtn;
+    }
+
+    public DropdownSelectButton<String> getLangSelectBtn() {
+        return langSelectBtn;
+    }
+
+    public JButton getApplyBtn() {
+        return applyBtn;
+    }
+
+    public JButton getOkBtn() {
+        return okBtn;
     }
 }
