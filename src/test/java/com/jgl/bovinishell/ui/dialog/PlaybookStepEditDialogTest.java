@@ -62,6 +62,7 @@ public class PlaybookStepEditDialogTest {
                 }
 
                 File out = new File("target/test-snapshots/playbook_step_edit_dialog_visual.png");
+                out.getParentFile().mkdirs();
                 ImageIO.write(img, "png", out);
                 System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
 

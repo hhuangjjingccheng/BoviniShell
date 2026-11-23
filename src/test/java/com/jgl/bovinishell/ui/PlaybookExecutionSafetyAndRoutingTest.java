@@ -84,6 +84,7 @@ public class PlaybookExecutionSafetyAndRoutingTest {
                 }
 
                 File out = new File("target/test-snapshots/playbook_no_ssh_intercepted_visual.png");
+                out.getParentFile().mkdirs();
                 ImageIO.write(img, "png", out);
                 System.out.println("Saved interception visual artifact: " + out.getAbsolutePath());
 

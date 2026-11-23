@@ -138,7 +138,9 @@ public class GitLogPanelTreeTest {
                     g2.dispose();
                     frame.dispose();
 
-                    ImageIO.write(bi, "png", new File("target/test-snapshots/gitlog_panel_verified.png"));
+                    File out = new File("target/test-snapshots/gitlog_panel_verified.png");
+                    out.getParentFile().mkdirs();
+                    ImageIO.write(bi, "png", out);
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }

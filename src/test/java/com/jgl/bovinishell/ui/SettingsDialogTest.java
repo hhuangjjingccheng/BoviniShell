@@ -128,6 +128,7 @@ public class SettingsDialogTest {
         g2.dispose();
 
         File out = new File("target/test-snapshots/navtree_render.png");
+        out.getParentFile().mkdirs();
         ImageIO.write(img, "png", out);
         dialog.dispose();
     }

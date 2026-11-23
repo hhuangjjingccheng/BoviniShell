@@ -369,6 +369,7 @@ public class SettingsFormAlignmentVisualTest {
         }
 
         File out = new File("target/test-snapshots/" + fileName);
+        out.getParentFile().mkdirs();
         ImageIO.write(image, "png", out);
         System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
     }

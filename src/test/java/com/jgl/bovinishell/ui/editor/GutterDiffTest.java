@@ -200,6 +200,7 @@ class GutterDiffTest {
                 g2.dispose();
 
                 File out = new File("target/test-snapshots/gutter_diff_visual.png");
+                out.getParentFile().mkdirs();
                 javax.imageio.ImageIO.write(img, "PNG", out);
 
                 // Now also render GutterDiffPopup content

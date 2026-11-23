@@ -341,6 +341,7 @@ public class GlobalSelectionUnifiedTest {
                 g2.dispose();
 
                 File out = new File("target/test-snapshots/playbook_selection_verified.png");
+                out.getParentFile().mkdirs();
                 javax.imageio.ImageIO.write(img, "png", out);
             } catch (Exception e) {
                 fail("生成 PlaybookPanel 视觉验证图失败: " + e.getMessage());

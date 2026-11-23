@@ -176,6 +176,7 @@ public class SessionReplayDialogTest {
         // 导出图片到 artifacts 目录供直观验证
         try {
             File out = new File("target/test-snapshots/session_replay_dialog_visual.png");
+            out.getParentFile().mkdirs();
             ImageIO.write(img, "png", out);
         } catch (Exception ignored) {
         }

@@ -73,6 +73,7 @@ public class KeyTableVisualRegressionTest {
         g1Sel.dispose();
 
         File keyOut = new File("target/test-snapshots/key_panel_rendered_comparison.png");
+        keyOut.getParentFile().mkdirs();
         ImageIO.write(keyImgSelected, "png", keyOut);
         System.out.println("KeyManagerPanel rendered to " + keyOut.getAbsolutePath());
 

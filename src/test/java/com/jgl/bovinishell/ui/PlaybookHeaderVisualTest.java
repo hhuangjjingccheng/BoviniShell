@@ -240,6 +240,7 @@ public class PlaybookHeaderVisualTest {
 
     private void saveImage(BufferedImage img, String filename) throws Exception {
         File out = new File("target/test-snapshots/" + filename);
+        out.getParentFile().mkdirs();
         ImageIO.write(img, "png", out);
         System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
     }
