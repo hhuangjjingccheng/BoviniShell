@@ -4,9 +4,12 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
+import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitBranchInfo;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommandLogEntry;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
@@ -591,6 +594,13 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
 
         clearConsoleBtn.addActionListener(e -> GitEnvironmentService.clearCommandLogs());
         GitEnvironmentService.addCommandLogListener(() -> SwingUtilities.invokeLater(this::refreshConsoleText));
+
+        EventBusManager.subscribeWeak(this, CloudSyncStateEvent.class, event -> {
+            if (event != null && event.getStatus() == SyncStatus.UP_TO_DATE) {
+                refreshAllAsync();
+            }
+        });
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> refreshAllAsync());
 
         // Console 命令行执行交互与历史回溯
         List<String> commandHistory = new ArrayList<>();

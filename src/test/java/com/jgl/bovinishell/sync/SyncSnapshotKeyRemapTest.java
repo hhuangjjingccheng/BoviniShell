@@ -249,6 +249,73 @@ public class SyncSnapshotKeyRemapTest {
         assertEquals("admin", restoredSess.getUsername(), "环境 B 中恢复的会话在内存中必须成功解密为原始用户名");
     }
 
+    @Test
+    @DisplayName("验证 Git 历史凭据自愈：当最新提交因 .master.key 重置导致密码置空或 Tag mismatch 时，自动从 Git 历史提交恢复真实密码")
+    void testHealSessionPasswordsAndKeysFromGitHistoryAfterMasterKeyReset() throws Exception {
+        com.jgl.bovinishell.sync.git.GitEnvironmentService gitService = new com.jgl.bovinishell.sync.git.GitEnvironmentService();
+        String gitPath = gitService.detectGitExecutable("");
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        Path gitRepoDir = tempRoot.resolve("git-heal-repo");
+        Path localAppDir = tempRoot.resolve("local-heal-app");
+        gitService.ensureRepository(gitPath, gitRepoDir.toFile(), "", "main");
+
+        // 1. Commit #1: 含有可跨机解密的真实会话密码
+        String encHost = com.jgl.bovinishell.utils.PasswordCrypto.encryptWithLegacyKey("192.168.20.230");
+        String encPort = com.jgl.bovinishell.utils.PasswordCrypto.encryptWithLegacyKey("2222");
+        String encUser = com.jgl.bovinishell.utils.PasswordCrypto.encryptWithLegacyKey("ubuntu");
+        String encPwd = com.jgl.bovinishell.utils.PasswordCrypto.encryptWithLegacyKey("RealVpsPassword#2026");
+
+        String validCommitJson = """
+                [
+                  {
+                    "id": "6718f078-4b71-440c-bc69-566c1e178698",
+                    "name": "192.168.20.230",
+                    "host": "%s",
+                    "port": "%s",
+                    "username": "%s",
+                    "password": "%s",
+                    "folderName": "测试"
+                  }
+                ]
+                """.formatted(encHost, encPort, encUser, encPwd);
+        Files.writeString(gitRepoDir.resolve("sessions.json"), validCommitJson, StandardCharsets.UTF_8);
+        gitService.commitAllWorkingTreeChanges(gitPath, gitRepoDir.toFile(), "commit 1: valid portable credentials", "Tester", "test@bovini.local");
+
+        // 2. Commit #2: 模拟因旧本机随机 .master.key 丢失后导入失败被置空 password: "" 的损坏提交
+        String corruptedCommitJson = """
+                [
+                  {
+                    "id": "6718f078-4b71-440c-bc69-566c1e178698",
+                    "name": "192.168.20.230",
+                    "host": "192.168.20.230",
+                    "port": 22,
+                    "username": "root",
+                    "password": "",
+                    "folderName": "测试"
+                  }
+                ]
+                """;
+        Files.writeString(gitRepoDir.resolve("sessions.json"), corruptedCommitJson, StandardCharsets.UTF_8);
+        gitService.commitAllWorkingTreeChanges(gitPath, gitRepoDir.toFile(), "commit 2: wiped password", "Tester", "test@bovini.local");
+
+        // 3. 在全新的本地环境导入并触发自愈
+        WorkspaceEnv env = createIsolatedWorkspace(localAppDir);
+        env.assembler.applyWorkingTreeFilesToRepositories(gitRepoDir.toFile(), List.of("sessions.json"));
+
+        List<SessionConfig> healed = env.sessionRepo.findAll();
+        assertEquals(1, healed.size());
+        assertEquals("RealVpsPassword#2026", healed.get(0).getPassword(), "自愈引擎必须从 Git 历史提交中找回真实的会话密码");
+        assertEquals("ubuntu", healed.get(0).getUsername(), "自愈引擎必须从 Git 历史提交中找回真实的用户名");
+        assertEquals(2222, healed.get(0).getPort(), "自愈引擎必须从 Git 历史提交中找回真实的端口");
+
+        // 验证本地磁盘 sessions.json 中的 password 已重新落盘为 ENC(...) 密文，绝非空字符串
+        String diskJson = Files.readString(localAppDir.resolve("sessions.json"), StandardCharsets.UTF_8);
+        assertTrue(diskJson.contains("\"password\": \"ENC("), "自愈后本地 sessions.json 必须包含 ENC(...) 密文密码");
+    }
+
     private record WorkspaceEnv(
             ProjectRepository projectRepo,
             KeyRepository keyRepo,

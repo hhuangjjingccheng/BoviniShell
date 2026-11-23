@@ -662,11 +662,18 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             }
             File repoDir = resolveLocalRepoDir(syncCfg);
             String branch = syncCfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : syncCfg.getRepoBranch();
-            gitService.ensureRepository(gitPath, repoDir, syncCfg.getGitRemoteUrl(), branch);
+            gitService.ensureRepository(gitPath, repoDir, syncCfg.getEffectiveGitRemoteUrl(), branch);
 
             SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
             if (assembler != null) {
                 assembler.syncWorkingTreeFromRepositories(repoDir, syncCfg);
+                if (!gitService.hasLocalBranchRef(gitPath, repoDir, branch) && syncCfg.getLastSyncedRevision() > 0) {
+                    gitService.commitAllWorkingTreeChanges(
+                            gitPath, repoDir,
+                            syncCfg.resolveCommitMessage(syncCfg.getLastSyncedRevision()),
+                            syncCfg.getGitAuthorName(), syncCfg.getGitAuthorEmail()
+                    );
+                }
             }
             return gitService.getWorkingTreeChanges(gitPath, repoDir);
         }, AppExecutors.virtualExecutor()).whenComplete((changes, ex) -> {
@@ -1515,7 +1522,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     }
                 } else {
                     CloudSyncService syncService = getSyncServiceSafely();
-                    if (syncService != null && syncCfg.isEnabled() && !syncCfg.getMasterPasswordPlain().isBlank()) {
+                    if (syncService != null && syncCfg.isEnabled()
+                            && (syncCfg.getProviderTypeEnum().isGitRepositoryMode() || !syncCfg.getMasterPasswordPlain().isBlank())) {
                         return syncService.pushNow(false, finalCommitMsg);
                     }
                 }
@@ -1525,7 +1533,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             String msg = pushAfterCommit
                     ? "Committed & Pushed (" + shortSha + ")"
                     : "Committed " + filesToCommit.size() + " files (" + shortSha + ")";
-            return SyncResult.ok(ActionType.PUSHED, syncCfg.getLastSyncedRevision() + 1L, filesToCommit.size(), Map.of(), msg);
+            long nextRev = syncCfg.getLastSyncedRevision() + 1L;
+            EventBusManager.post(new CloudSyncStateEvent(SyncStatus.UP_TO_DATE, nextRev, msg));
+            return SyncResult.ok(ActionType.PUSHED, nextRev, filesToCommit.size(), Map.of(), msg);
         }, AppExecutors.virtualExecutor()).whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
             pullBtn.setEnabled(true);
             pushBtn.setEnabled(true);

@@ -70,7 +70,20 @@ public class GitLogPresenter {
             }
             File repoDir = resolveRepoDir(cfg);
             String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
-            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, cfg.getRepoBranch());
+            String targetBranch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
+            gitService.ensureRepository(gitPath, repoDir, effectiveRemote, targetBranch);
+
+            if (!gitService.hasLocalBranchRef(gitPath, repoDir, targetBranch) && cfg.getLastSyncedRevision() > 0) {
+                SyncSnapshotAssembler assembler = getAssemblerSafely();
+                if (assembler != null) {
+                    assembler.syncWorkingTreeFromRepositories(repoDir, cfg);
+                    gitService.commitAllWorkingTreeChanges(
+                            gitPath, repoDir,
+                            cfg.resolveCommitMessage(cfg.getLastSyncedRevision()),
+                            cfg.getGitAuthorName(), cfg.getGitAuthorEmail()
+                    );
+                }
+            }
 
             GitBranchInfo branchInfo = gitService.getBranchesAndTags(gitPath, repoDir);
             List<GitCommitRecord> commits = queryFilteredCommits(gitService, gitPath, repoDir);
@@ -314,16 +327,17 @@ public class GitLogPresenter {
     }
 
     public void checkoutBranchAsync(String branchName, boolean createNew) {
-        Window owner = view.getOwnerWindow();
         CompletableFuture.runAsync(() -> {
             GitEnvironmentService gitService = getGitService();
             CloudSyncConfig cfg = loadSyncConfig();
             String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
             File repoDir = resolveRepoDir(cfg);
             GitExecResult res = gitService.checkoutBranch(gitPath, repoDir, branchName, createNew);
+            if (res.isSuccess()) {
+                syncWorkingTreeToLocalRepoSafely(repoDir);
+            }
             SwingUtilities.invokeLater(() -> {
                 if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
                     view.showSuccess("Switched to branch " + branchName);
                     refreshAllAsync();
                 } else {
@@ -337,7 +351,7 @@ public class GitLogPresenter {
         GitEnvironmentService gitService = getGitService();
         CloudSyncConfig cfg = loadSyncConfig();
         String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-        if (!gitPath.isBlank()) {
+        if (!gitPath.isBlank() && !gitService.getLastCommitSha(gitPath, repoDir, null).isBlank()) {
             gitService.execGit(gitPath, repoDir, List.of("checkout", "HEAD", "--", "."), 5);
         }
         SyncSnapshotAssembler assembler = getAssemblerSafely();
@@ -347,7 +361,11 @@ public class GitLogPresenter {
                     "project_management.json", "history.json", "playbooks.json"
             ));
         }
-        view.notifyMainWindowDataRefresh();
+        if (SwingUtilities.isEventDispatchThread()) {
+            view.notifyMainWindowDataRefresh();
+        } else {
+            SwingUtilities.invokeLater(view::notifyMainWindowDataRefresh);
+        }
         EventBusManager.post(new LocalDataSavedEvent("GitSync"));
     }
 
@@ -422,21 +440,28 @@ public class GitLogPresenter {
             CloudSyncConfig cfg = loadSyncConfig();
             String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
             File repoDir = resolveRepoDir(cfg);
-            GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", name.trim(), baseRef.trim()), 10);
+            GitExecResult res;
+            if (!gitService.hasAnyCommits(gitPath, repoDir)) {
+                res = gitService.checkoutBranch(gitPath, repoDir, name.trim(), true);
+            } else {
+                res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-b", name.trim(), baseRef.trim()), 10);
+            }
+            if (res.isSuccess()) {
+                syncWorkingTreeToLocalRepoSafely(repoDir);
+            }
+            GitExecResult finalRes = res;
             SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
+                if (finalRes.isSuccess()) {
                     view.showSuccess("Created and switched to branch " + name.trim());
                     refreshAllAsync();
                 } else {
-                    view.showError("Failed to create branch: " + res.getMergedOutput());
+                    view.showError("Failed to create branch: " + finalRes.getMergedOutput());
                 }
             });
         }, AppExecutors.virtualExecutor());
     }
 
     public void checkoutAndRebaseOnto(String branchToCheckout, String ontoBranch) {
-        Window owner = view.getOwnerWindow();
         CompletableFuture.runAsync(() -> {
             GitEnvironmentService gitService = getGitService();
             CloudSyncConfig cfg = loadSyncConfig();
@@ -447,16 +472,18 @@ public class GitLogPresenter {
                 String localName = branchToCheckout.substring(branchToCheckout.indexOf('/') + 1);
                 coRes = gitService.execGit(gitPath, repoDir, List.of("checkout", "-B", localName, branchToCheckout), 10);
             } else {
-                coRes = gitService.execGit(gitPath, repoDir, List.of("checkout", branchToCheckout), 10);
+                coRes = gitService.checkoutBranch(gitPath, repoDir, branchToCheckout, false);
             }
             if (!coRes.isSuccess()) {
                 SwingUtilities.invokeLater(() -> view.showError("Checkout failed: " + coRes.getMergedOutput()));
                 return;
             }
             GitExecResult rbRes = gitService.rebase(gitPath, repoDir, ontoBranch);
+            if (rbRes.isSuccess()) {
+                syncWorkingTreeToLocalRepoSafely(repoDir);
+            }
             SwingUtilities.invokeLater(() -> {
                 if (rbRes.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
                     view.showToast("Checked out and rebased onto " + ontoBranch);
                     refreshAllAsync();
                 } else {
@@ -467,7 +494,6 @@ public class GitLogPresenter {
     }
 
     public void checkoutRemoteBranch(String fullRemoteBranch) {
-        Window owner = view.getOwnerWindow();
         CompletableFuture.runAsync(() -> {
             GitEnvironmentService gitService = getGitService();
             CloudSyncConfig cfg = loadSyncConfig();
@@ -476,8 +502,7 @@ public class GitLogPresenter {
             String localName = fullRemoteBranch.contains("/")
                     ? fullRemoteBranch.substring(fullRemoteBranch.indexOf('/') + 1)
                     : fullRemoteBranch;
-            boolean headHasCommits = !gitService.getLastCommitSha(gitPath, repoDir, null).isBlank();
-            boolean localExists = currentBranchInfo.localBranches().contains(localName) && headHasCommits;
+            boolean localExists = gitService.hasLocalBranchRef(gitPath, repoDir, localName);
             GitExecResult res;
             if (localExists) {
                 res = gitService.checkoutBranch(gitPath, repoDir, localName, false);
@@ -487,10 +512,12 @@ public class GitLogPresenter {
                     res = gitService.execGit(gitPath, repoDir, List.of("checkout", "-f", "-b", localName, fullRemoteBranch), 10);
                 }
             }
+            if (res.isSuccess()) {
+                syncWorkingTreeToLocalRepoSafely(repoDir);
+            }
             GitExecResult finalRes = res;
             SwingUtilities.invokeLater(() -> {
                 if (finalRes.isSuccess()) {
-                    syncWorkingTreeToLocalRepoSafely(repoDir);
                     view.showSuccess("Switched to branch " + localName);
                     refreshAllAsync();
                 } else {

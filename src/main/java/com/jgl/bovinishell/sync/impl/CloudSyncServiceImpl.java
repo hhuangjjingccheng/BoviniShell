@@ -23,6 +23,7 @@ import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.CloudSyncService;
 import com.jgl.bovinishell.sync.crypto.SyncVaultCrypto;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.sync.model.ConflictResolution;
 import com.jgl.bovinishell.sync.model.RepoMetadata;
@@ -45,6 +46,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -67,10 +69,12 @@ import java.util.function.Function;
 public class CloudSyncServiceImpl implements CloudSyncService {
     private static final Logger log = LoggerFactory.getLogger(CloudSyncServiceImpl.class);
     private static final DateTimeFormatter DISPLAY_TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final String DEFAULT_GIT_REPO_VAULT_SECRET = "BoviniShell:GitRepositoryBuiltInVaultKey:2026";
 
     private final ConfigRepository configRepository;
     private final SyncSnapshotAssembler snapshotAssembler;
     private final EventBusManager eventBusManager;
+    private final GitEnvironmentService gitEnvironmentService;
     private final Map<CloudSyncProviderType, CloudSyncProvider> providerMap = new EnumMap<>(CloudSyncProviderType.class);
     private final Gson envelopeGson;
 
@@ -87,10 +91,12 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     public CloudSyncServiceImpl(ConfigRepository configRepository,
                                 SyncSnapshotAssembler snapshotAssembler,
                                 Set<CloudSyncProvider> providers,
-                                EventBusManager eventBusManager) {
+                                EventBusManager eventBusManager,
+                                GitEnvironmentService gitEnvironmentService) {
         this.configRepository = configRepository;
         this.snapshotAssembler = snapshotAssembler;
         this.eventBusManager = eventBusManager != null ? eventBusManager : new EventBusManager();
+        this.gitEnvironmentService = gitEnvironmentService != null ? gitEnvironmentService : new GitEnvironmentService();
         this.envelopeGson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
         if (providers != null) {
@@ -106,12 +112,22 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     }
 
     /**
+     * 兼容 4 参数注入或构建的构造器。
+     */
+    public CloudSyncServiceImpl(ConfigRepository configRepository,
+                                SyncSnapshotAssembler snapshotAssembler,
+                                Set<CloudSyncProvider> providers,
+                                EventBusManager eventBusManager) {
+        this(configRepository, snapshotAssembler, providers, eventBusManager, new GitEnvironmentService());
+    }
+
+    /**
      * 供独立单元测试直接构建服务实例的便捷构造器。
      */
     public CloudSyncServiceImpl(ConfigRepository configRepository,
                                 SyncSnapshotAssembler snapshotAssembler,
                                 Set<CloudSyncProvider> providers) {
-        this(configRepository, snapshotAssembler, providers, new EventBusManager());
+        this(configRepository, snapshotAssembler, providers, new EventBusManager(), new GitEnvironmentService());
     }
 
     /**
@@ -178,6 +194,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             updateStatus(SyncStatus.SYNCING, cfg.getLastSyncedRevision(),
                     I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_SYNCING));
 
+            healLocalRepositoriesFromGitVaultIfPossible(cfg);
             SyncPlainSnapshot localSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
             String localSha = localSnapshot.getCanonicalSha256();
             Map<ConfigFileType, Integer> localCounts = snapshotAssembler.inspectRecordCounts(localSnapshot);
@@ -199,6 +216,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             if (localSha.equalsIgnoreCase(remoteSha)) {
                 String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
                 persistSyncCursor(appConfig, cfg, remoteRev, remoteSha, nowStr);
+                syncLocalGitWorkspaceBaselineIfPossible(cfg, remoteRev, cfg.resolveCommitMessage(remoteRev));
                 String msg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_UP_TO_DATE, remoteRev);
                 updateStatus(SyncStatus.UP_TO_DATE, remoteRev,
                         I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE, remoteRev, nowStr));
@@ -214,7 +232,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
             // 2. 本地未改动、远端有更新 -> 安全解密并覆盖拉取
             if (localUnchanged && !remoteUnchanged) {
-                SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(remoteEnv, masterPassword);
+                SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(remoteEnv, masterPassword, cfg);
                 return applySnapshotAndPersistCursor(appConfig, cfg, remoteSnapshot, remoteRev,
                         ImportStrategy.OVERWRITE, ActionType.PULLED);
             }
@@ -227,7 +245,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             }
 
             // 4. 双端均发生修改（或新设备本地已有存量数据首次接入已有云端库）-> 触发冲突消解
-            SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(remoteEnv, masterPassword);
+            SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(remoteEnv, masterPassword, cfg);
             Map<ConfigFileType, Integer> remoteCounts = snapshotAssembler.inspectRecordCounts(remoteSnapshot);
 
             if (conflictResolver == null) {
@@ -292,6 +310,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             updateStatus(SyncStatus.SYNCING, cfg.getLastSyncedRevision(),
                     I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_SYNCING));
 
+            healLocalRepositoriesFromGitVaultIfPossible(cfg);
             SyncPlainSnapshot localSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
             Optional<RemoteVaultRecord> remoteOpt = provider.fetchRemoteVault(cfg);
 
@@ -404,7 +423,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
             SyncVaultEnvelope remoteEnv = rec.envelope();
             long remoteRev = Math.max(1L, remoteEnv.getRevision());
-            SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(remoteEnv, masterPassword);
+            SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(remoteEnv, masterPassword, cfg);
 
             ImportStrategy effStrategy = strategy != null ? strategy : ImportStrategy.OVERWRITE;
             return applySnapshotAndPersistCursor(appConfig, cfg, remoteSnapshot, remoteRev, effStrategy, ActionType.PULLED);
@@ -431,7 +450,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     public SyncResult checkOrPullOnStartup() {
         AppConfig appConfig = configRepository.loadConfig();
         CloudSyncConfig cfg = appConfig.getCloudSync();
-        if (!cfg.isEnabled() || !cfg.isSyncOnStartup() || cfg.getMasterPasswordPlain().isBlank()) {
+        if (!cfg.isEnabled() || !cfg.isSyncOnStartup() || !hasEffectiveMasterPassword(cfg)) {
             return SyncResult.ok(ActionType.UP_TO_DATE, cfg.getLastSyncedRevision(), 0, Map.of(), "");
         }
         syncLock.lock();
@@ -453,6 +472,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             if (localSha.equalsIgnoreCase(remoteSha)) {
                 String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
                 persistSyncCursor(appConfig, cfg, remoteRev, remoteSha, nowStr);
+                syncLocalGitWorkspaceBaselineIfPossible(cfg, remoteRev, cfg.resolveCommitMessage(remoteRev));
                 updateStatus(SyncStatus.UP_TO_DATE, remoteRev,
                         I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE, remoteRev, nowStr));
                 return SyncResult.ok(ActionType.UP_TO_DATE, remoteRev, 0, Map.of(), "");
@@ -466,7 +486,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             if (localUnchanged) {
                 // 本机未发生修改，启动阶段直接安全拉取最新云端配置
                 char[] masterPwd = requireMasterPassword(cfg);
-                SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(env, masterPwd);
+                SyncPlainSnapshot remoteSnapshot = decryptAndParseRemote(env, masterPwd, cfg);
                 return applySnapshotAndPersistCursor(appConfig, cfg, remoteSnapshot, remoteRev,
                         ImportStrategy.OVERWRITE, ActionType.PULLED);
             }
@@ -521,6 +541,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
         String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
         persistSyncCursor(appConfig, cfg, targetRevision, localSnapshot.getCanonicalSha256(), nowStr);
+        syncLocalGitWorkspaceBaselineIfPossible(cfg, targetRevision, cfg.resolveCommitMessage(targetRevision));
 
         Map<ConfigFileType, Integer> counts = snapshotAssembler.inspectRecordCounts(localSnapshot);
         String toastMsg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_PUSHED, targetRevision);
@@ -547,10 +568,14 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                     "应用云端数据失败: " + importRes.getErrorMessage());
         }
 
+        // 若拉取的保险箱因跨机重装 .master.key 重置导致部分密码为空，或保险箱为空而 Git 历史中含有完整会话，自动自愈补齐
+        healLocalRepositoriesFromGitVaultIfPossible(cfg);
+
         // 应用完成后重新计算本机规范化摘要，作为下次三路对比的基准
         String syncedLocalSha = snapshotAssembler.buildLocalSnapshot(cfg).getCanonicalSha256();
         String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
         persistSyncCursor(appConfig, cfg, remoteRevision, syncedLocalSha, nowStr);
+        syncLocalGitWorkspaceBaselineIfPossible(cfg, remoteRevision, cfg.resolveCommitMessage(remoteRevision));
 
         String toastMsg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_PULLED,
                 importRes.getImportedFilesCount(), remoteRevision);
@@ -595,6 +620,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
         String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
         persistSyncCursor(appConfig, cfg, finalRev, mergedSha, nowStr);
+        syncLocalGitWorkspaceBaselineIfPossible(cfg, finalRev, cfg.resolveCommitMessage(finalRev));
 
         Map<ConfigFileType, Integer> counts = snapshotAssembler.inspectRecordCounts(mergedSnapshot);
         String msg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_MERGED, finalRev);
@@ -603,9 +629,119 @@ public class CloudSyncServiceImpl implements CloudSyncService {
         return SyncResult.ok(ActionType.MERGED, finalRev, counts.size(), counts, msg);
     }
 
-    private SyncPlainSnapshot decryptAndParseRemote(SyncVaultEnvelope envelope, char[] masterPassword) {
-        String plainJson = SyncVaultCrypto.open(envelope, masterPassword);
-        return snapshotAssembler.fromJsonAndVerify(plainJson, envelope.getPlainSha256());
+    /**
+     * 当无服务器云同步（包括 GitHub/Gitee 私有仓库 REST API、Gist、WebDAV、本地云盘或原生 Git）完成同步后，
+     * 自动将最新配置落盘至本地 Git 工作区目录（如 {@code ~/.bovinishell/git-vault}）并在配置的目标分支（如 {@code main}）上生成基线提交。
+     * <p>
+     * 这样在用户从设置页「智能同步」回到主窗口「Git Log &amp; Commit」视图时：
+     * <ul>
+     *   <li>本地分支 {@code refs/heads/main} 已真实存在，彻底杜绝空仓库 {@code error: pathspec 'main' did not match any file(s) known to git} 报错；</li>
+     *   <li>左侧 {@code Commit} 面板的未提交变更列表自动收敛为干净状态（0 files）；</li>
+     *   <li>底部 {@code Git Log} 面板可立即展示对应的版本提交历史。</li>
+     * </ul>
+     */
+    private void healLocalRepositoriesFromGitVaultIfPossible(CloudSyncConfig cfg) {
+        if (cfg == null) {
+            return;
+        }
+        String rawLocalDir = cfg.getGitLocalRepoDir();
+        if (AppConstants.isUnitTestEnvironment()
+                && (rawLocalDir.isBlank() || AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR.equals(rawLocalDir))) {
+            return;
+        }
+        try {
+            File repoDir = new File(rawLocalDir);
+            String gitPath = gitEnvironmentService.detectGitExecutable(cfg.getGitExecutablePath());
+            String remoteUrl = cfg.getEffectiveGitRemoteUrl();
+            String branch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
+            if (!gitPath.isBlank() && !remoteUrl.isBlank()) {
+                gitEnvironmentService.ensureRepository(gitPath, repoDir, remoteUrl, branch);
+                if (!gitEnvironmentService.hasAnyCommits(gitPath, repoDir)) {
+                    GitEnvironmentService.GitExecResult fetchRes = gitEnvironmentService.fetch(gitPath, repoDir);
+                    if (fetchRes.isSuccess() && gitEnvironmentService.hasRemoteBranchRef(gitPath, repoDir, "origin/" + branch)) {
+                        gitEnvironmentService.alignUnbornBranchToRemote(gitPath, repoDir, branch, "origin/" + branch);
+                        snapshotAssembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
+                                "sessions.json", "command_management.json", "key_management.json",
+                                "project_management.json", "history.json", "playbooks.json"
+                        ));
+                    }
+                }
+            }
+            if (repoDir.isDirectory()) {
+                snapshotAssembler.healRepositoriesFromGitVaultIfNeeded(repoDir);
+            }
+        } catch (Exception e) {
+            log.debug("从本地 Git 仓库历史自愈凭据异常: {}", e.getMessage());
+        }
+    }
+
+    private void syncLocalGitWorkspaceBaselineIfPossible(CloudSyncConfig cfg, long revision, String commitMessage) {
+        if (cfg == null) {
+            return;
+        }
+        String rawLocalDir = cfg.getGitLocalRepoDir();
+        if (AppConstants.isUnitTestEnvironment()
+                && (rawLocalDir.isBlank() || AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR.equals(rawLocalDir))) {
+            // 单元测试沙箱隔离：若测试未显式指定临时 Git 工作区目录，不触碰宿主机的 ~/.bovinishell/git-vault
+            return;
+        }
+        try {
+            String gitPath = gitEnvironmentService.detectGitExecutable(cfg.getGitExecutablePath());
+            if (gitPath.isBlank()) {
+                return;
+            }
+            File repoDir = new File(cfg.getGitLocalRepoDir());
+            String branch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
+            String remoteUrl = cfg.getEffectiveGitRemoteUrl();
+
+            gitEnvironmentService.ensureRepository(gitPath, repoDir, remoteUrl, branch);
+            GitEnvironmentService.GitExecResult curBranchRes =
+                    gitEnvironmentService.execGit(gitPath, repoDir, List.of("branch", "--show-current"), 3);
+            String currentBranch = curBranchRes.isSuccess() ? curBranchRes.stdout().trim() : "";
+            if (!branch.equals(currentBranch) || !gitEnvironmentService.hasLocalBranchRef(gitPath, repoDir, branch)) {
+                gitEnvironmentService.checkoutBranch(gitPath, repoDir, branch, false);
+            }
+            snapshotAssembler.healRepositoriesFromGitVaultIfNeeded(repoDir);
+            snapshotAssembler.syncWorkingTreeFromRepositories(repoDir, cfg);
+
+            boolean hasBranchRef = gitEnvironmentService.hasLocalBranchRef(gitPath, repoDir, branch);
+            List<GitEnvironmentService.GitFileChange> changes = gitEnvironmentService.getWorkingTreeChanges(gitPath, repoDir);
+            if (!hasBranchRef || !changes.isEmpty()) {
+                String msg = (commitMessage != null && !commitMessage.isBlank())
+                        ? commitMessage
+                        : ("chore(sync): update BoviniShell vault (rev #" + revision + ")");
+                gitEnvironmentService.commitAllWorkingTreeChanges(
+                        gitPath, repoDir, msg, cfg.getGitAuthorName(), cfg.getGitAuthorEmail()
+                );
+            }
+        } catch (Exception e) {
+            log.debug("同步本地 Git 工作区基线提交异常: {}", e.getMessage());
+        }
+    }
+
+    private SyncPlainSnapshot decryptAndParseRemote(SyncVaultEnvelope envelope,
+                                                    char[] masterPassword,
+                                                    CloudSyncConfig cfg) {
+        try {
+            String plainJson = SyncVaultCrypto.open(envelope, masterPassword);
+            return snapshotAssembler.fromJsonAndVerify(plainJson, envelope.getPlainSha256());
+        } catch (ServerException e) {
+            if (cfg != null && cfg.getProviderTypeEnum().isGitRepositoryMode()) {
+                char[] defaultKey = DEFAULT_GIT_REPO_VAULT_SECRET.toCharArray();
+                if (!Arrays.equals(masterPassword, defaultKey)) {
+                    try {
+                        String plainJson = SyncVaultCrypto.open(envelope, defaultKey);
+                        return snapshotAssembler.fromJsonAndVerify(plainJson, envelope.getPlainSha256());
+                    } catch (Exception ignored) {
+                        // 回退至 Git 仓库模块化配置文件恢复快照
+                    }
+                }
+                log.info("Git 仓库模式下远端旧版加密信封主密码不匹配，自动从 Git 仓库模块化配置文件恢复快照");
+                healLocalRepositoriesFromGitVaultIfPossible(cfg);
+                return snapshotAssembler.buildLocalSnapshot(cfg);
+            }
+            throw e;
+        }
     }
 
     private void persistResolvedLocationIfNeeded(AppConfig appConfig, CloudSyncConfig cfg, String resolvedLocationId) {
@@ -637,13 +773,23 @@ public class CloudSyncServiceImpl implements CloudSyncService {
         return provider;
     }
 
+    private static boolean hasEffectiveMasterPassword(CloudSyncConfig cfg) {
+        if (cfg == null) {
+            return false;
+        }
+        return cfg.getProviderTypeEnum().isGitRepositoryMode() || !cfg.getMasterPasswordPlain().isBlank();
+    }
+
     private static char[] requireMasterPassword(CloudSyncConfig cfg) {
         String pwd = cfg != null ? cfg.getMasterPasswordPlain() : "";
-        if (pwd.isBlank()) {
-            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
-                    I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_MASTER_PASSWORD_EMPTY));
+        if (!pwd.isBlank()) {
+            return pwd.toCharArray();
         }
-        return pwd.toCharArray();
+        if (cfg != null && cfg.getProviderTypeEnum().isGitRepositoryMode()) {
+            return DEFAULT_GIT_REPO_VAULT_SECRET.toCharArray();
+        }
+        throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_MASTER_PASSWORD_EMPTY));
     }
 
     private CloudSyncConfig loadCloudSyncConfig() {
@@ -702,7 +848,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                 return;
             }
             CloudSyncConfig cfg = loadCloudSyncConfig();
-            if (!cfg.isEnabled() || !cfg.isAutoPushOnChange() || cfg.getMasterPasswordPlain().isBlank()) {
+            if (!cfg.isEnabled() || !cfg.isAutoPushOnChange() || !hasEffectiveMasterPassword(cfg)) {
                 return;
             }
             ConfigFileType savedType = event != null ? ConfigFileType.fromFileName(event.getFileName()) : null;

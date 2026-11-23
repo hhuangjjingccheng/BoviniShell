@@ -678,6 +678,7 @@ public interface I18nKeys {
     String CLOUD_SYNC_FIELD_LOCAL_DIR = "cloud_sync.field.local_dir";
     String CLOUD_SYNC_FIELD_LOCAL_HINT = "cloud_sync.field.local_hint";
     String CLOUD_SYNC_FIELD_MASTER_PASSWORD = "cloud_sync.field.master_password";
+    String CLOUD_SYNC_PLACEHOLDER_MASTER_PASSWORD_GIT_DISABLED = "cloud_sync.placeholder.master_password_git_disabled";
     String CLOUD_SYNC_FIELD_DEVICE_NAME = "cloud_sync.field.device_name";
     String CLOUD_SYNC_DESC_MASTER_PASSWORD = "cloud_sync.desc.master_password";
     String CLOUD_SYNC_SCOPE_SESSIONS = "cloud_sync.scope.sessions";

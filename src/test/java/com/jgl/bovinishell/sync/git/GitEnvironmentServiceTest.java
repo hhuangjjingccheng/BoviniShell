@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -80,7 +81,7 @@ public class GitEnvironmentServiceTest {
         // 写入测试文件并提交
         File testFile = new File(repoDir, "bovinishell-vault.json");
         try {
-            java.nio.file.Files.writeString(testFile.toPath(), "{\"revision\":1,\"cipher\":\"AES\"}");
+            Files.writeString(testFile.toPath(), "{\"revision\":1,\"cipher\":\"AES\"}");
         } catch (Exception e) {
             fail(e);
         }
@@ -114,5 +115,48 @@ public class GitEnvironmentServiceTest {
         // 测试获取差异列表
         List<String> diffList = gitService.getDiffFileList(gitPath, repoDir, "main", "feature-renamed");
         assertNotNull(diffList);
+    }
+
+    @Test
+    @DisplayName("回归测试：空仓库 unborn 分支或仅拉取远端时检出 main 绝不报 pathspec 'main' did not match any file(s) known to git")
+    void testCheckoutUnbornBranchAndRemoteTrackingAlignmentWithoutPathspecError() throws Exception {
+        String gitPath = gitService.detectGitExecutable(null);
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        // 1. 全新初始化但尚未产生任何 commit 的 unborn 仓库
+        File unbornRepo = tempDir.resolve("unborn-repo").toFile();
+        gitService.ensureRepository(gitPath, unbornRepo, null, "main");
+        assertFalse(gitService.hasLocalBranchRef(gitPath, unbornRepo, "main"), "尚未提交时 refs/heads/main 尚未落盘");
+
+        // 在 unborn 状态下直接执行 checkoutBranch("main", false) 与控制台 checkout main，必须平滑成功而不报 pathspec 错误
+        GitEnvironmentService.GitExecResult coUnborn = gitService.checkoutBranch(gitPath, unbornRepo, "main", false);
+        assertTrue(coUnborn.isSuccess(), "在空仓库检出 main 分支应自动自愈成功，不报 pathspec 错误: " + coUnborn.getMergedOutput());
+        assertFalse(coUnborn.getMergedOutput().contains("did not match any file(s) known to git"));
+
+        GitEnvironmentService.GitExecResult consoleCo = gitService.execConsoleGit(gitPath, unbornRepo, List.of("checkout", "main"), 5);
+        assertTrue(consoleCo.isSuccess(), "Git Console 执行 checkout main 同样不得报 pathspec 错误: " + consoleCo.getMergedOutput());
+
+        // 2. 模拟远端仓库已有 main 分支提交，本地刚 init + fetch 但本地 refs/heads/main 尚不存在的场景
+        File bareRemote = tempDir.resolve("bare-remote.git").toFile();
+        gitService.execGit(gitPath, null, List.of("init", "--bare", "-b", "main", bareRemote.getAbsolutePath()), 5);
+
+        File seedRepo = tempDir.resolve("seed-remote").toFile();
+        gitService.ensureRepository(gitPath, seedRepo, bareRemote.getAbsolutePath(), "main");
+        Files.writeString(new File(seedRepo, "sessions.json").toPath(), "[{\"name\":\"vps-01\"}]\n");
+        gitService.commitAllWorkingTreeChanges(gitPath, seedRepo, "chore(sync): rev #2", "Tester", "tester@example.com");
+        gitService.push(gitPath, seedRepo, "main");
+
+        File freshLocal = tempDir.resolve("fresh-local").toFile();
+        gitService.ensureRepository(gitPath, freshLocal, bareRemote.getAbsolutePath(), "main");
+        gitService.fetch(gitPath, freshLocal);
+        assertFalse(gitService.hasLocalBranchRef(gitPath, freshLocal, "main"), "fetch 后本地 refs/heads/main 仍未创建");
+        assertTrue(gitService.hasRemoteBranchRef(gitPath, freshLocal, "origin/main"), "fetch 后 refs/remotes/origin/main 已存在");
+
+        // 执行 checkoutBranch("main", false) 应自动对齐到 origin/main 并建立本地 refs/heads/main
+        GitEnvironmentService.GitExecResult coAligned = gitService.checkoutBranch(gitPath, freshLocal, "main", false);
+        assertTrue(coAligned.isSuccess(), "存在 origin/main 时检出 main 应自动对齐远端分支: " + coAligned.getMergedOutput());
+        assertTrue(gitService.hasLocalBranchRef(gitPath, freshLocal, "main"), "对齐后本地 refs/heads/main 必须真实存在");
     }
 }

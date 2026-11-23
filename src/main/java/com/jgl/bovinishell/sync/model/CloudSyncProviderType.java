@@ -61,6 +61,18 @@ public enum CloudSyncProviderType {
     }
 
     /**
+     * 判断当前存储后端是否为 Git 仓库模式（GitHub 私有 Git 仓库、Gitee 私有 Git 仓库或通用本机 Git 仓库）。
+     * <p>
+     * 在 Git 仓库模式下，各模块数据已采用内置字段级凭据加密（{@code PasswordCrypto}）保护，
+     * 无需用户手动填写额外的「同步主密码」。
+     *
+     * @return 若为 Git 仓库模式返回 true
+     */
+    public boolean isGitRepositoryMode() {
+        return this == GITHUB_REPO || this == GITEE_REPO || this == GIT_NATIVE;
+    }
+
+    /**
      * 根据标识字符串安全解析后端类型枚举，无法匹配时默认返回 GITHUB_GIST。
      *
      * @param code 类型标识字符串

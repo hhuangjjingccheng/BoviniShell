@@ -23,6 +23,7 @@ import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.sync.crypto.SyncVaultCrypto;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
 import com.jgl.bovinishell.sync.model.SyncPlainSnapshot.SyncedKeyBlob;
 import com.jgl.bovinishell.utils.PasswordCrypto;
@@ -36,6 +37,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
@@ -163,10 +165,10 @@ public class SyncSnapshotAssembler {
                             continue;
                         }
                         SessionConfig copy = s.copy();
-                        copy.setRawPassword(PasswordCrypto.encrypt(copy.getPassword()));
-                        copy.setRawHost(PasswordCrypto.encrypt(copy.getHost()));
-                        copy.setRawUsername(PasswordCrypto.encrypt(copy.getUsername()));
-                        copy.setRawPort(PasswordCrypto.encrypt(String.valueOf(copy.getPort())));
+                        copy.setRawPassword(PasswordCrypto.encryptWithLegacyKey(copy.getPassword()));
+                        copy.setRawHost(PasswordCrypto.encryptWithLegacyKey(copy.getHost()));
+                        copy.setRawUsername(PasswordCrypto.encryptWithLegacyKey(copy.getUsername()));
+                        copy.setRawPort(PasswordCrypto.encryptWithLegacyKey(String.valueOf(copy.getPort())));
                         encryptedSessions.add(copy);
                     }
                     yield gson.toJson(encryptedSessions);
@@ -768,6 +770,7 @@ public class SyncSnapshotAssembler {
         if (!repoDir.exists() && !repoDir.mkdirs()) {
             return;
         }
+        healRepositoriesFromGitVaultIfNeeded(repoDir);
         CloudSyncConfig cfg = syncConfig != null ? syncConfig : new CloudSyncConfig();
         Set<ConfigFileType> selectedTypes = cfg.getSelectedConfigTypes();
         Gson prettyGson = new GsonBuilder()
@@ -1007,11 +1010,277 @@ public class SyncSnapshotAssembler {
             } else if (AppConstants.PLAYBOOKS_FILENAME.equals(file.getName()) || "app_config.json".equals(file.getName())) {
                 try {
                     Files.copy(file.toPath(), new File(baseDir, file.getName()).toPath(),
-                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            StandardCopyOption.REPLACE_EXISTING);
                 } catch (Exception e) {
                     log.debug("从 Git 工作区复制附加文件 {} 失败: {}", file.getName(), e.getMessage());
                 }
             }
+        }
+        healRepositoriesFromGitVaultIfNeeded(repoDir);
+    }
+
+    /**
+     * 从本地 Git 仓库（工作区与历史提交链）自愈恢复因跨机重装或动态 {@code .master.key} 变更而失联的会话密码、主机凭据及 SSH 私钥。
+     * <p>
+     * 典型场景：用户清理或重装了本机 {@code Application Support/BoviniShell} 目录（导致随机生成的 {@code .master.key} 重置），
+     * 若远端最近一次提交的 {@code sessions.json} / {@code key_management.json} 使用了旧的本机密钥加密，直接导入会触发 GCM Tag mismatch 并将密码置空。
+     * 本方法自动扫描工作区与 Git 历史提交链，找回可正常解密的历史凭据载荷并重映射落盘至本地仓储。
+     *
+     * @param repoDir 本地 Git 仓库目录
+     */
+    public void healRepositoriesFromGitVaultIfNeeded(File repoDir) {
+        if (repoDir == null || !repoDir.isDirectory()) {
+            return;
+        }
+        try {
+            healSessionsFromGitHistoryIfNeeded(repoDir);
+            healKeysFromGitHistoryIfNeeded(repoDir);
+            File repoPlaybooks = new File(repoDir, AppConstants.PLAYBOOKS_FILENAME);
+            File localPlaybooks = new File(baseDir, AppConstants.PLAYBOOKS_FILENAME);
+            if (repoPlaybooks.isFile() && repoPlaybooks.length() > 5
+                    && (!localPlaybooks.isFile() || localPlaybooks.length() <= 5)) {
+                Files.copy(repoPlaybooks.toPath(), localPlaybooks.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) {
+            log.debug("从 Git 历史自愈恢复本地仓储凭据异常: {}", e.getMessage());
+        }
+    }
+
+    private void healSessionsFromGitHistoryIfNeeded(File repoDir) {
+        List<SessionConfig> currentSessions = sessionRepository.findAll();
+        File targetSessionsFile = new File(repoDir, ConfigFileType.SESSIONS.getFileName());
+        if (currentSessions.isEmpty() && targetSessionsFile.isFile() && targetSessionsFile.length() > 5) {
+            try {
+                importExportService.importSingle(ConfigFileType.SESSIONS, targetSessionsFile, ImportStrategy.OVERWRITE);
+                currentSessions = sessionRepository.findAll();
+            } catch (Exception e) {
+                log.debug("加载 Git 工作区 sessions.json 异常: {}", e.getMessage());
+            }
+        }
+
+        boolean needsPasswordHeal = currentSessions.isEmpty()
+                || currentSessions.stream().anyMatch(s -> s != null && (s.getPassword() == null || s.getPassword().isEmpty()));
+        if (!needsPasswordHeal || !new File(repoDir, ".git").exists()) {
+            return;
+        }
+
+        GitEnvironmentService gitService = new GitEnvironmentService();
+        String gitPath = gitService.detectGitExecutable("");
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        GitEnvironmentService.GitExecResult logRes = gitService.execGit(
+                gitPath, repoDir, List.of("log", "--all", "-n", "50", "--format=%H", "--", ConfigFileType.SESSIONS.getFileName()), 5);
+        if (!logRes.isSuccess() || logRes.stdout().isBlank()) {
+            return;
+        }
+
+        Map<String, SessionConfig> recoveredById = new LinkedHashMap<>();
+        List<SessionConfig> latestStructuralList = new ArrayList<>();
+
+        for (String shaLine : logRes.stdout().split("\r?\n")) {
+            String sha = shaLine.trim();
+            if (sha.isEmpty()) continue;
+            String rawJson = gitService.getFileContentAtRevision(gitPath, repoDir, sha, ConfigFileType.SESSIONS.getFileName());
+            if (rawJson == null || rawJson.isBlank()) continue;
+            try {
+                List<SessionConfig> histList = gson.fromJson(rawJson, new TypeToken<List<SessionConfig>>() {}.getType());
+                if (histList == null || histList.isEmpty()) continue;
+                if (latestStructuralList.isEmpty()) {
+                    latestStructuralList.addAll(histList);
+                }
+                for (SessionConfig hs : histList) {
+                    if (hs == null || hs.getId() == null || recoveredById.containsKey(hs.getId())) {
+                        continue;
+                    }
+                    String encPwd = hs.getRawPassword();
+                    if (encPwd != null && PasswordCrypto.isEncrypted(encPwd)) {
+                        try {
+                            String plainPwd = PasswordCrypto.decrypt(encPwd);
+                            if (plainPwd != null && !plainPwd.isEmpty()) {
+                                SessionConfig recovered = hs.copy();
+                                recovered.setPassword(plainPwd);
+                                if (hs.getRawHost() != null && PasswordCrypto.isEncrypted(hs.getRawHost())) {
+                                    try {
+                                        recovered.setHost(PasswordCrypto.decrypt(hs.getRawHost()));
+                                    } catch (Exception ignored) {
+                                        recovered.setHost(hs.getName());
+                                    }
+                                }
+                                if (hs.getRawUsername() != null && PasswordCrypto.isEncrypted(hs.getRawUsername())) {
+                                    try {
+                                        recovered.setUsername(PasswordCrypto.decrypt(hs.getRawUsername()));
+                                    } catch (Exception ignored) {
+                                        recovered.setUsername("root");
+                                    }
+                                }
+                                if (hs.getRawPort() != null && PasswordCrypto.isEncrypted(hs.getRawPort())) {
+                                    try {
+                                        recovered.setPort(Integer.parseInt(PasswordCrypto.decrypt(hs.getRawPort())));
+                                    } catch (Exception ignored) {
+                                        recovered.setPort(22);
+                                    }
+                                }
+                                recoveredById.put(hs.getId(), recovered);
+                            }
+                        } catch (Exception ignored) {
+                            // 该历史版本的密文不属于当前或兼容密钥，继续回溯更早提交
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (recoveredById.isEmpty() && latestStructuralList.isEmpty()) {
+            return;
+        }
+
+        boolean modified = false;
+        if (currentSessions.isEmpty() && !latestStructuralList.isEmpty()) {
+            List<SessionConfig> rebuilt = new ArrayList<>();
+            for (SessionConfig base : latestStructuralList) {
+                if (base == null) continue;
+                SessionConfig rec = base.getId() != null ? recoveredById.get(base.getId()) : null;
+                SessionConfig item = base.copy();
+                if (rec != null) {
+                    item.setPassword(rec.getPassword());
+                    item.setHost(rec.getHost());
+                    item.setUsername(rec.getUsername());
+                    item.setPort(rec.getPort());
+                } else {
+                    item.setPassword("");
+                    item.setHost(base.getName() != null ? base.getName() : "");
+                    item.setUsername("root");
+                    item.setPort(22);
+                }
+                rebuilt.add(item);
+            }
+            currentSessions = rebuilt;
+            modified = true;
+        } else {
+            for (SessionConfig s : currentSessions) {
+                if (s == null || s.getId() == null) continue;
+                if (s.getPassword() == null || s.getPassword().isEmpty()) {
+                    SessionConfig rec = recoveredById.get(s.getId());
+                    if (rec != null && rec.getPassword() != null && !rec.getPassword().isEmpty()) {
+                        s.setPassword(rec.getPassword());
+                        if (rec.getHost() != null && !rec.getHost().isBlank()) {
+                            s.setHost(rec.getHost());
+                        }
+                        if (rec.getUsername() != null && !rec.getUsername().isBlank()) {
+                            s.setUsername(rec.getUsername());
+                        }
+                        if (rec.getPort() > 0) {
+                            s.setPort(rec.getPort());
+                        }
+                        modified = true;
+                    }
+                }
+            }
+        }
+
+        if (modified) {
+            sessionRepository.saveAll(currentSessions);
+            log.info("已从 Git 历史提交链自愈恢复 {} 个会话的加密凭据", recoveredById.size());
+        }
+    }
+
+    private void healKeysFromGitHistoryIfNeeded(File repoDir) {
+        if (!new File(repoDir, ".git").exists()) {
+            return;
+        }
+        List<KeyConfig> currentKeys = keyRepository.findAll();
+        boolean anyMissingKeyFile = currentKeys.isEmpty()
+                || currentKeys.stream().anyMatch(k -> k != null && (k.getPath() == null || k.getPath().isBlank() || !resolveTildeFile(k.getPath()).isFile()));
+        if (!anyMissingKeyFile) {
+            return;
+        }
+
+        GitEnvironmentService gitService = new GitEnvironmentService();
+        String gitPath = gitService.detectGitExecutable("");
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        GitEnvironmentService.GitExecResult logRes = gitService.execGit(
+                gitPath, repoDir, List.of("log", "--all", "-n", "50", "--format=%H", "--", ConfigFileType.KEYS.getFileName()), 5);
+        if (!logRes.isSuccess() || logRes.stdout().isBlank()) {
+            return;
+        }
+
+        Map<String, String> recoveredPemByName = new LinkedHashMap<>();
+        List<KeyConfig> latestKeyStructure = new ArrayList<>();
+
+        for (String shaLine : logRes.stdout().split("\r?\n")) {
+            String sha = shaLine.trim();
+            if (sha.isEmpty()) continue;
+            String rawJson = gitService.getFileContentAtRevision(gitPath, repoDir, sha, ConfigFileType.KEYS.getFileName());
+            if (rawJson == null || rawJson.isBlank()) continue;
+            try {
+                List<KeyConfig> histKeys = gson.fromJson(rawJson, new TypeToken<List<KeyConfig>>() {}.getType());
+                if (histKeys == null || histKeys.isEmpty()) continue;
+                if (latestKeyStructure.isEmpty()) {
+                    latestKeyStructure.addAll(histKeys);
+                }
+                for (KeyConfig hk : histKeys) {
+                    if (hk == null || hk.getName() == null || recoveredPemByName.containsKey(hk.getName())) {
+                        continue;
+                    }
+                    if (hk.getEncryptedPrivateKey() != null && PasswordCrypto.isEncrypted(hk.getEncryptedPrivateKey())) {
+                        try {
+                            String rawPem = PasswordCrypto.decrypt(hk.getEncryptedPrivateKey());
+                            if (rawPem != null && !rawPem.isBlank()) {
+                                recoveredPemByName.put(hk.getName(), rawPem);
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (recoveredPemByName.isEmpty()) {
+            return;
+        }
+
+        if (currentKeys.isEmpty() && !latestKeyStructure.isEmpty()) {
+            currentKeys = new ArrayList<>(latestKeyStructure);
+        }
+
+        File syncedKeysDir = new File(baseDir, SYNCED_KEYS_DIR_NAME);
+        if (!syncedKeysDir.exists()) {
+            syncedKeysDir.mkdirs();
+        }
+
+        boolean modified = false;
+        for (KeyConfig k : currentKeys) {
+            if (k == null || k.getName() == null) continue;
+            File localFile = (k.getPath() != null && !k.getPath().isBlank()) ? resolveTildeFile(k.getPath()) : null;
+            if (localFile == null || !localFile.isFile()) {
+                String rawPem = recoveredPemByName.get(k.getName());
+                if (rawPem != null && !rawPem.isBlank()) {
+                    try {
+                        String safeName = sanitizeFileName(k.getName());
+                        String shortHash = SyncVaultCrypto.sha256Hex(rawPem.getBytes(StandardCharsets.UTF_8)).substring(0, 8);
+                        File targetKey = new File(syncedKeysDir, safeName + "-" + shortHash + ".pem");
+                        Files.writeString(targetKey.toPath(), rawPem, StandardCharsets.UTF_8);
+                        applyStrictKeyFilePermissions(targetKey.toPath());
+                        k.setPath(targetKey.getAbsolutePath());
+                        k.setEncryptedPrivateKey(PasswordCrypto.encryptWithLegacyKey(rawPem));
+                        modified = true;
+                    } catch (Exception e) {
+                        log.debug("恢复并落盘历史 SSH 私钥 [{}] 异常: {}", k.getName(), e.getMessage());
+                    }
+                }
+            }
+        }
+
+        if (modified) {
+            keyRepository.saveAll(currentKeys);
+            log.info("已从 Git 历史提交链自愈恢复并落盘 {} 个 SSH 私钥", recoveredPemByName.size());
         }
     }
 
@@ -1031,16 +1300,16 @@ public class SyncSnapshotAssembler {
         }
         if (existingEnc != null && PasswordCrypto.isEncrypted(existingEnc)) {
             try {
-                if (!PasswordCrypto.isLegacyCipherText(existingEnc)) {
+                if (PasswordCrypto.isLegacyCipherText(existingEnc)) {
                     String decrypted = PasswordCrypto.decrypt(existingEnc);
                     if (rawPlain.equals(decrypted)) {
-                        return existingEnc; // 复用稳定密文，避免 AES-GCM / SM4-GCM 随机 IV 导致 Git 伪变更
+                        return existingEnc; // 复用跨设备可移植稳定密文，既保障异机/重装 100% 可解密，又避免随机 IV 导致 Git 伪变更
                     }
                 }
             } catch (Exception e) {
                 log.trace("解密已有密文比对异常: {}", e.getMessage());
             }
         }
-        return PasswordCrypto.encrypt(rawPlain);
+        return PasswordCrypto.encryptWithLegacyKey(rawPlain);
     }
 }

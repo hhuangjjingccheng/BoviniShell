@@ -26,6 +26,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -247,6 +248,9 @@ public class GitEnvironmentService {
         String first = args.get(0);
         // 避免高频后台只读查询刷屏 Console，仅记录用户可感知的仓库操作与探活命令
         boolean noisyRead = "rev-parse".equals(first)
+                || "show-ref".equals(first)
+                || "symbolic-ref".equals(first)
+                || "for-each-ref".equals(first)
                 || ("config".equals(first) && args.contains("--get"))
                 || "--version".equals(first);
         if (noisyRead) {
@@ -369,6 +373,7 @@ public class GitEnvironmentService {
 
         List<String> command = new ArrayList<>();
         command.add(gitPath.trim());
+        injectHttpsTokenHeaderIfApplicable(args, command);
         if (args != null) {
             command.addAll(args);
         }
@@ -439,15 +444,76 @@ public class GitEnvironmentService {
     }
 
     /**
+     * 若当前执行的 Git 命令为远程网络通信指令（fetch / pull / push / ls-remote），且云同步配置中提供了针对 HTTPS 私有仓库的
+     * Personal Access Token，则在内存中通过 {@code -c http.extraHeader} 透明注入 HTTP Basic 鉴权头，
+     * 既确保私有仓库 fetch/pull/push 零配置免密畅通，又杜绝将明文 Token 写入 {@code .git/config} 或审计日志。
+     */
+    private static void injectHttpsTokenHeaderIfApplicable(List<String> args, List<String> commandOut) {
+        if (args == null || args.isEmpty()) {
+            return;
+        }
+        String subCmd = args.get(0);
+        boolean isRemoteNetCmd = "fetch".equals(subCmd) || "pull".equals(subCmd)
+                || "push".equals(subCmd) || "ls-remote".equals(subCmd);
+        if (!isRemoteNetCmd) {
+            return;
+        }
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            AppConfig appCfg = repo != null ? repo.loadConfig() : null;
+            CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : null;
+            if (syncCfg == null) {
+                return;
+            }
+            String token = syncCfg.getAccessTokenPlain();
+            if (token == null || token.isBlank()) {
+                return;
+            }
+            String remoteUrl = syncCfg.getEffectiveGitRemoteUrl();
+            for (String arg : args) {
+                if (arg != null && (arg.startsWith("https://") || arg.startsWith("http://"))) {
+                    remoteUrl = arg;
+                    break;
+                }
+            }
+            if (remoteUrl == null || (!remoteUrl.startsWith("https://") && !remoteUrl.startsWith("http://"))) {
+                return;
+            }
+            int protoIdx = remoteUrl.indexOf("://");
+            int slashIdx = remoteUrl.indexOf('/', protoIdx + 3);
+            String authority = slashIdx > 0 ? remoteUrl.substring(protoIdx + 3, slashIdx) : remoteUrl.substring(protoIdx + 3);
+            if (authority.contains("@")) {
+                return; // URL 已内联包含认证凭据
+            }
+            boolean isGitee = authority.toLowerCase(Locale.ROOT).contains("gitee.com");
+            String user = isGitee
+                    ? (!syncCfg.getRepoOwner().isBlank() ? syncCfg.getRepoOwner().trim() : "oauth2")
+                    : "x-access-token";
+            String basicToken = Base64.getEncoder().encodeToString((user + ":" + token.trim()).getBytes(StandardCharsets.UTF_8));
+            commandOut.add("-c");
+            commandOut.add("http.extraHeader=Authorization: Basic " + basicToken);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
      * 在 Git Console 控制台显式执行 Git 命令，并确保无遗漏完整记入控制台输出历史。
      */
     public GitExecResult execConsoleGit(String gitPath, File repoDir, List<String> args, int timeoutSeconds) {
+        if (args != null && args.size() == 2
+                && ("checkout".equalsIgnoreCase(args.get(0)) || "switch".equalsIgnoreCase(args.get(0)))
+                && !args.get(1).startsWith("-")) {
+            return checkoutBranch(gitPath, repoDir, args.get(1), false);
+        }
         long startNs = System.nanoTime();
         GitExecResult res = execGit(gitPath, repoDir, args, timeoutSeconds);
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
         if (args != null && !args.isEmpty()) {
             String first = args.get(0);
             boolean noisy = "rev-parse".equals(first)
+                    || "show-ref".equals(first)
+                    || "symbolic-ref".equals(first)
+                    || "for-each-ref".equals(first)
                     || ("config".equals(first) && args.contains("--get"))
                     || "--version".equals(first);
             if (noisy) {
@@ -495,6 +561,12 @@ public class GitEnvironmentService {
             GitExecResult initRes = execGit(gitPath, repoDir, List.of("init", "-b", effectiveBranch), 5);
             if (!initRes.isSuccess()) {
                 execGit(gitPath, repoDir, List.of("init"), 5);
+                execGit(gitPath, repoDir, List.of("checkout", "-B", effectiveBranch), 5);
+            }
+        } else if (!hasAnyCommits(gitPath, repoDir)) {
+            // 若仓库已初始化但仍处于无任何提交的 unborn 状态，确保 HEAD 符号引用对齐到当前配置的分支名（如 main）
+            GitExecResult symRes = execGit(gitPath, repoDir, List.of("symbolic-ref", "HEAD", "refs/heads/" + effectiveBranch), 3);
+            if (!symRes.isSuccess()) {
                 execGit(gitPath, repoDir, List.of("checkout", "-B", effectiveBranch), 5);
             }
         }
@@ -581,16 +653,19 @@ public class GitEnvironmentService {
         // 检查是否有 staged 变动
         GitExecResult diffRes = execGit(gitPath, repoDir, List.of("diff", "--cached", "--quiet"), 3);
         if (diffRes.exitCode() != 0) {
-            // 有改动，执行 commit
+            String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
+            String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
             List<String> commitArgs = new ArrayList<>();
+            commitArgs.add("-c");
+            commitArgs.add("user.name=" + effName);
+            commitArgs.add("-c");
+            commitArgs.add("user.email=" + effEmail);
             commitArgs.add("commit");
             commitArgs.add("-m");
             commitArgs.add(commitMessage != null && !commitMessage.isBlank()
                     ? commitMessage.trim() : "chore(sync): update BoviniShell vault");
+            commitArgs.add("--author=" + effName + " <" + effEmail + ">");
 
-            if (authorName != null && !authorName.isBlank() && authorEmail != null && !authorEmail.isBlank()) {
-                commitArgs.add("--author=" + authorName.trim() + " <" + authorEmail.trim() + ">");
-            }
             GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 5);
             if (!cRes.isSuccess()) {
                 log.warn("Git commit finished with non-zero exit code: {}", cRes.getMergedOutput());
@@ -598,6 +673,44 @@ public class GitEnvironmentService {
         }
 
         return getLastCommitSha(gitPath, repoDir, filename);
+    }
+
+    /**
+     * 将本地 Git 工作区内的全部变更文件一键暂存并生成基线提交（专供无服务器云同步完成后的本地 Git 镜像同步）。
+     *
+     * @param gitPath       Git 可执行文件路径
+     * @param repoDir       本地仓库目录
+     * @param commitMessage 提交说明
+     * @param authorName    可选作者名
+     * @param authorEmail   可选作者邮箱
+     * @return 最新生成的 Commit SHA（若无变更则返回当前 HEAD SHA）
+     */
+    public String commitAllWorkingTreeChanges(String gitPath, File repoDir, String commitMessage,
+                                              String authorName, String authorEmail) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
+            return "";
+        }
+        execGit(gitPath, repoDir, List.of("add", "-A"), 6);
+        GitExecResult diffRes = execGit(gitPath, repoDir, List.of("diff", "--cached", "--quiet"), 3);
+        if (diffRes.exitCode() != 0) {
+            String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
+            String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
+            List<String> commitArgs = new ArrayList<>();
+            commitArgs.add("-c");
+            commitArgs.add("user.name=" + effName);
+            commitArgs.add("-c");
+            commitArgs.add("user.email=" + effEmail);
+            commitArgs.add("commit");
+            commitArgs.add("-m");
+            commitArgs.add(commitMessage != null && !commitMessage.isBlank()
+                    ? commitMessage.trim() : "chore(sync): synchronize BoviniShell workspace");
+            commitArgs.add("--author=" + effName + " <" + effEmail + ">");
+            GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 6);
+            if (!cRes.isSuccess()) {
+                log.debug("Local workspace baseline commit result: {}", cRes.getMergedOutput());
+            }
+        }
+        return getLastCommitSha(gitPath, repoDir, null);
     }
 
     /**
@@ -649,6 +762,37 @@ public class GitEnvironmentService {
         // 2. 若 HEAD 尚未产生 commit（如拉取了远程分支但本地处于 unborn 状态），检查是否存在本地或远程分支 commit
         GitExecResult refsRes = execGit(gitPath, repoDir, List.of("rev-parse", "--branches", "--remotes"), 3);
         return refsRes.isSuccess() && !refsRes.stdout().isBlank();
+    }
+
+    /**
+     * 检查指定的本地分支引用（{@code refs/heads/<branchName>}）是否已真实落盘（区分已提交分支与 unborn 悬空分支）。
+     */
+    public boolean hasLocalBranchRef(String gitPath, File repoDir, String branchName) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || branchName == null || branchName.isBlank()) {
+            return false;
+        }
+        if (!new File(repoDir, ".git").exists()) {
+            return false;
+        }
+        GitExecResult res = execGit(gitPath, repoDir,
+                List.of("show-ref", "--verify", "--quiet", "refs/heads/" + branchName.trim()), 3);
+        return res.isSuccess();
+    }
+
+    /**
+     * 检查指定的远程跟踪分支引用（{@code refs/remotes/<remoteBranchRef>}）是否已存在。
+     */
+    public boolean hasRemoteBranchRef(String gitPath, File repoDir, String remoteBranchRef) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || remoteBranchRef == null || remoteBranchRef.isBlank()) {
+            return false;
+        }
+        if (!new File(repoDir, ".git").exists()) {
+            return false;
+        }
+        String clean = remoteBranchRef.trim();
+        String fullRef = clean.startsWith("refs/remotes/") ? clean : ("refs/remotes/" + clean);
+        GitExecResult res = execGit(gitPath, repoDir, List.of("show-ref", "--verify", "--quiet", fullRef), 3);
+        return res.isSuccess();
     }
 
     /**
@@ -802,7 +946,13 @@ public class GitEnvironmentService {
             execGit(gitPath, repoDir, addArgs, 6);
         }
 
+        String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
+        String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
         List<String> commitArgs = new ArrayList<>();
+        commitArgs.add("-c");
+        commitArgs.add("user.name=" + effName);
+        commitArgs.add("-c");
+        commitArgs.add("user.email=" + effEmail);
         commitArgs.add("commit");
         if (amend && hasHead) {
             commitArgs.add("--amend");
@@ -810,10 +960,7 @@ public class GitEnvironmentService {
         commitArgs.add("-m");
         commitArgs.add(commitMessage != null && !commitMessage.isBlank()
                 ? commitMessage.trim() : "chore(sync): update BoviniShell configuration");
-
-        if (authorName != null && !authorName.isBlank() && authorEmail != null && !authorEmail.isBlank()) {
-            commitArgs.add("--author=" + authorName.trim() + " <" + authorEmail.trim() + ">");
-        }
+        commitArgs.add("--author=" + effName + " <" + effEmail + ">");
 
         GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 8);
         if (!cRes.isSuccess()) {
@@ -898,7 +1045,15 @@ public class GitEnvironmentService {
         if (branchFilter == null || branchFilter.isBlank() || "All".equalsIgnoreCase(branchFilter) || "全部".equals(branchFilter)) {
             args.add("--all");
         } else {
-            args.add(branchFilter.trim());
+            String targetFilter = branchFilter.trim();
+            GitExecResult verifyRes = execGit(gitPath, repoDir, List.of("rev-parse", "--verify", "--quiet", targetFilter), 3);
+            if (verifyRes.isSuccess()) {
+                args.add(targetFilter);
+            } else if (!targetFilter.contains("/") && hasRemoteBranchRef(gitPath, repoDir, "origin/" + targetFilter)) {
+                args.add("origin/" + targetFilter);
+            } else {
+                return List.of();
+            }
         }
         args.add("--topo-order");
         args.add("-n");
@@ -1100,15 +1255,65 @@ public class GitEnvironmentService {
     }
 
     /**
-     * 切换或新建分支。若工作区存在未跟踪同名文件发生检出碰撞，支持优雅强制检出。
+     * 切换或新建分支。
+     * <p>
+     * 具备三级容错与自愈能力：
+     * <ol>
+     *   <li>若本地分支 {@code refs/heads/<branch>} 已存在，直接检出（发生未跟踪文件碰撞时自动使用 {@code -f}）；</li>
+     *   <li>若本地分支处于尚未提交的悬空态（unborn branch），但已存在远端同名跟踪分支 {@code origin/<branch>}，自动对齐并建立跟踪关系；</li>
+     *   <li>若本地与远端均尚无该分支引用（如刚初始化的空仓库或首次切换至主同步分支 {@code main}），自动降级使用 {@code git checkout -B <branch>}
+     *       安全切换分支头指针，彻底消除 {@code error: pathspec 'main' did not match any file(s) known to git} 异常。</li>
+     * </ol>
      */
     public GitExecResult checkoutBranch(String gitPath, File repoDir, String branchName, boolean createNew) {
-        if (createNew) {
-            return execGit(gitPath, repoDir, List.of("checkout", "-b", branchName.trim()), 5);
+        if (branchName == null || branchName.isBlank()) {
+            return new GitExecResult(-1, "", "Branch name is empty");
         }
-        GitExecResult res = execGit(gitPath, repoDir, List.of("checkout", branchName.trim()), 5);
+        String target = branchName.trim();
+        if (createNew) {
+            if (!hasAnyCommits(gitPath, repoDir)) {
+                return execGit(gitPath, repoDir, List.of("checkout", "-B", target), 5);
+            }
+            GitExecResult createRes = execGit(gitPath, repoDir, List.of("checkout", "-b", target), 5);
+            if (!createRes.isSuccess() && createRes.getMergedOutput().contains("already exists")) {
+                return execGit(gitPath, repoDir, List.of("checkout", target), 5);
+            }
+            return createRes;
+        }
+
+        // 1. 本地分支引用已真实存在
+        if (hasLocalBranchRef(gitPath, repoDir, target)) {
+            GitExecResult res = execGit(gitPath, repoDir, List.of("checkout", target), 5);
+            if (!res.isSuccess() && res.getMergedOutput().contains("overwritten by checkout")) {
+                res = execGit(gitPath, repoDir, List.of("checkout", "-f", target), 5);
+            }
+            return res;
+        }
+
+        // 2. 本地分支尚未落盘，但存在已抓取的远程同名跟踪分支 origin/<target>
+        String remoteCandidate = target.contains("/") ? target : ("origin/" + target);
+        String localTarget = target.contains("/") ? target.substring(target.indexOf('/') + 1) : target;
+        if (hasRemoteBranchRef(gitPath, repoDir, remoteCandidate)) {
+            return alignUnbornBranchToRemote(gitPath, repoDir, localTarget, remoteCandidate);
+        }
+
+        // 3. 尝试常规检出（支持 Tag 或 Commit SHA 检出）
+        GitExecResult res = execGit(gitPath, repoDir, List.of("checkout", target), 5);
         if (!res.isSuccess() && res.getMergedOutput().contains("overwritten by checkout")) {
-            res = execGit(gitPath, repoDir, List.of("checkout", "-f", branchName.trim()), 5);
+            res = execGit(gitPath, repoDir, List.of("checkout", "-f", target), 5);
+        }
+
+        // 4. 若因仓库处于 unborn 空提交状态或目标分支尚未创建而触发 pathspec not match，自动通过 checkout -B 安全对齐分支引用
+        if (!res.isSuccess()) {
+            String merged = res.getMergedOutput();
+            if (merged.contains("did not match any file(s) known to git")
+                    || merged.contains("invalid reference")
+                    || !hasAnyCommits(gitPath, repoDir)) {
+                GitExecResult resetBranchRes = execGit(gitPath, repoDir, List.of("checkout", "-B", localTarget), 5);
+                if (resetBranchRes.isSuccess()) {
+                    return resetBranchRes;
+                }
+            }
         }
         return res;
     }

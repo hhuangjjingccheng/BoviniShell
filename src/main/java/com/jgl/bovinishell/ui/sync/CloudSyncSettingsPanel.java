@@ -148,7 +148,10 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private JButton locateICloudBtn;
 
     // 端到端加密区控件
+    private JLabel masterPasswordLabel;
     private JPasswordField masterPasswordField;
+    private JButton masterPasswordEyeBtn;
+    private char masterPasswordDefaultEchoChar;
     private JTextField deviceNameField;
     private DropdownSelectButton<String> cipherSuiteSelectBtn;
 
@@ -236,6 +239,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         form.add(createScopeAndAutomationCard(), gbc);
 
         add(form, BorderLayout.NORTH);
+        updateMasterPasswordState(providerSelectBtn.getSelectedItem());
     }
 
     private JPanel createStatusBannerCard() {
@@ -590,6 +594,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         ));
 
         masterPasswordField = createPasswordField();
+        masterPasswordDefaultEchoChar = masterPasswordField.getEchoChar();
         deviceNameField = createTextField(STANDARD_FIELD_WIDTH);
         cipherSuiteSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.CLOUD_SYNC_CIPHER_AES256),
@@ -598,7 +603,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         cipherSuiteSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         cipherSuiteSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
 
-        addFormRow(card, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_MASTER_PASSWORD), wrapPasswordWithEye(masterPasswordField));
+        JPanel masterPwdBox = wrapPasswordWithEye(masterPasswordField);
+        if (masterPwdBox.getComponentCount() > 1 && masterPwdBox.getComponent(1) instanceof JButton eyeBtn) {
+            masterPasswordEyeBtn = eyeBtn;
+        }
+        masterPasswordLabel = addFormRow(card, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_MASTER_PASSWORD), masterPwdBox);
         addFormRow(card, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_DEVICE_NAME), deviceNameField);
         addFormRow(card, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_LABEL_CIPHER_SUITE), cipherSuiteSelectBtn);
         return card;
@@ -729,13 +738,14 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         gistIdField.setText(cfg.getGistId());
 
         String rawRemoteUrl = cfg.getRawGitRemoteUrl();
-        repoRemoteUrlField.setText(!rawRemoteUrl.isBlank() ? rawRemoteUrl : cfg.getEffectiveGitRemoteUrl());
+        String effectiveRemoteUrl = !rawRemoteUrl.isBlank() ? rawRemoteUrl : cfg.getEffectiveGitRemoteUrl();
+        repoRemoteUrlField.setText(effectiveRemoteUrl);
         repoOwnerField.setText(cfg.getRepoOwner());
         repoNameField.setText(cfg.getRepoName());
         repoBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
         repoPathField.setText(cfg.getRepoFilePath().isBlank() ? AppConstants.CLOUD_SYNC_VAULT_FILENAME : cfg.getRepoFilePath());
 
-        gitRemoteUrlField.setText(rawRemoteUrl);
+        gitRemoteUrlField.setText(!rawRemoteUrl.isBlank() ? rawRemoteUrl : effectiveRemoteUrl);
         gitNativeBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
         gitLocalDirField.setText(cfg.getGitLocalRepoDir());
 
@@ -1038,7 +1048,6 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             cfg.setAccessTokenPlain(new String(gistTokenField.getPassword()).trim());
         } else if (selectedType == CloudSyncProviderType.GITHUB_REPO || selectedType == CloudSyncProviderType.GITEE_REPO) {
             cfg.setAccessTokenPlain(new String(repoTokenField.getPassword()).trim());
-            cfg.setGitRemoteUrl(repoRemoteUrlField.getText().trim());
         }
 
         cfg.setGistId(gistIdField.getText().trim());
@@ -1046,13 +1055,22 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         cfg.setRepoName(repoNameField.getText().trim());
         if (selectedType == CloudSyncProviderType.GIT_NATIVE) {
             cfg.setRepoBranch(gitNativeBranchField.getText().trim());
-            cfg.setGitRemoteUrl(gitRemoteUrlField.getText().trim());
+            String nativeRemote = gitRemoteUrlField.getText().trim();
+            cfg.setGitRemoteUrl(!nativeRemote.isEmpty() ? nativeRemote : repoRemoteUrlField.getText().trim());
+        } else if (selectedType == CloudSyncProviderType.GITHUB_REPO || selectedType == CloudSyncProviderType.GITEE_REPO) {
+            cfg.setRepoBranch(repoBranchField.getText().trim());
+            String repoRemote = repoRemoteUrlField.getText().trim();
+            cfg.setGitRemoteUrl(!repoRemote.isEmpty() ? repoRemote : gitRemoteUrlField.getText().trim());
         } else {
             cfg.setRepoBranch(repoBranchField.getText().trim());
+            String fallbackRemote = !gitRemoteUrlField.getText().trim().isEmpty()
+                    ? gitRemoteUrlField.getText().trim()
+                    : repoRemoteUrlField.getText().trim();
+            if (!fallbackRemote.isEmpty()) {
+                cfg.setGitRemoteUrl(fallbackRemote);
+            }
         }
         cfg.setRepoFilePath(repoPathField.getText().trim());
-
-        cfg.setGitRemoteUrl(gitRemoteUrlField.getText().trim());
         cfg.setGitLocalRepoDir(gitLocalDirField.getText().trim());
         cfg.setGitExecutablePath(gitExecPathField.getText().trim());
         cfg.setGitCommitMessageTemplate(gitCommitTemplateField.getText().trim());
@@ -1299,6 +1317,26 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             repoTokenField.setText(gistTok);
         }
 
+        // 切换私有 Git 仓库与通用原生 Git 仓库时保持远端仓库 URL 与分支名称同步
+        if (repoRemoteUrlField != null && gitRemoteUrlField != null) {
+            String repoUrl = repoRemoteUrlField.getText().trim();
+            String nativeUrl = gitRemoteUrlField.getText().trim();
+            if (nativeUrl.isEmpty() && !repoUrl.isEmpty()) {
+                gitRemoteUrlField.setText(repoUrl);
+            } else if (repoUrl.isEmpty() && !nativeUrl.isEmpty()) {
+                repoRemoteUrlField.setText(nativeUrl);
+            }
+        }
+        if (repoBranchField != null && gitNativeBranchField != null) {
+            String repoBr = repoBranchField.getText().trim();
+            String nativeBr = gitNativeBranchField.getText().trim();
+            if ((nativeBr.isEmpty() || AppConstants.DEFAULT_CLOUD_SYNC_BRANCH.equals(nativeBr)) && !repoBr.isEmpty()) {
+                gitNativeBranchField.setText(repoBr);
+            } else if ((repoBr.isEmpty() || AppConstants.DEFAULT_CLOUD_SYNC_BRANCH.equals(repoBr)) && !nativeBr.isEmpty()) {
+                repoBranchField.setText(nativeBr);
+            }
+        }
+
         switch (type) {
             case GITHUB_GIST, GITEE_GIST -> providerCardLayout.show(providerCardsPanel, SUBCARD_GIST);
             case GITHUB_REPO, GITEE_REPO -> providerCardLayout.show(providerCardsPanel, SUBCARD_REPO);
@@ -1306,8 +1344,43 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             case WEBDAV -> providerCardLayout.show(providerCardsPanel, SUBCARD_WEBDAV);
             case LOCAL_FOLDER -> providerCardLayout.show(providerCardsPanel, SUBCARD_LOCAL);
         }
+        updateMasterPasswordState(type);
         revalidate();
         repaint();
+    }
+
+    /**
+     * 根据存储后端类型动态更新「同步主密码」输入框的启用/置灰状态。
+     * <p>
+     * 在 Git 仓库模式（{@link CloudSyncProviderType#GITHUB_REPO}、{@link CloudSyncProviderType#GITEE_REPO}、
+     * {@link CloudSyncProviderType#GIT_NATIVE}）下，各模块配置已通过内置字段级加密（{@code PasswordCrypto}）保护，
+     * 无需填写额外的同步主密码，因此将输入框与显示切换按钮置灰。
+     */
+    private void updateMasterPasswordState(CloudSyncProviderType type) {
+        if (masterPasswordField == null) {
+            return;
+        }
+        boolean required = (type == null || !type.isGitRepositoryMode());
+        masterPasswordField.setEnabled(required);
+        if (masterPasswordEyeBtn != null) {
+            masterPasswordEyeBtn.setEnabled(required);
+        }
+        if (masterPasswordLabel != null) {
+            masterPasswordLabel.setEnabled(required);
+        }
+        if (!required) {
+            masterPasswordField.setEchoChar(masterPasswordDefaultEchoChar);
+            if (masterPasswordEyeBtn != null) {
+                masterPasswordEyeBtn.setIcon(AppIcons.EYE_CLOSE.get(
+                        AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+            }
+            String disabledHint = I18nUtils.getString(I18nKeys.CLOUD_SYNC_PLACEHOLDER_MASTER_PASSWORD_GIT_DISABLED);
+            masterPasswordField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, disabledHint);
+            masterPasswordField.setToolTipText(disabledHint);
+        } else {
+            masterPasswordField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, null);
+            masterPasswordField.setToolTipText(null);
+        }
     }
 
     private static CloudSyncService getSyncServiceSafely() {
@@ -1318,7 +1391,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         }
     }
 
-    private static void addFormRow(JPanel panel, int row, String labelText, Component fieldComp) {
+    private static JLabel addFormRow(JPanel panel, int row, String labelText, Component fieldComp) {
         GridBagConstraints lGbc = new GridBagConstraints();
         lGbc.gridx = 0;
         lGbc.gridy = row;
@@ -1336,6 +1409,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         fGbc.anchor = GridBagConstraints.WEST;
         fGbc.insets = new Insets(4, 0, 4, 0);
         panel.add(fieldComp, fGbc);
+        return lbl;
     }
 
     private static JLabel createFormLabel(String text) {
@@ -1430,6 +1504,14 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
     public JPasswordField getMasterPasswordField() {
         return masterPasswordField;
+    }
+
+    public JLabel getMasterPasswordLabel() {
+        return masterPasswordLabel;
+    }
+
+    public JButton getMasterPasswordEyeBtn() {
+        return masterPasswordEyeBtn;
     }
 
     public JTextField getGitAuthorField() {

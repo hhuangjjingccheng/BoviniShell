@@ -19,6 +19,7 @@ import com.jgl.bovinishell.repository.impl.JsonProjectRepository;
 import com.jgl.bovinishell.repository.impl.JsonSessionRepository;
 import com.jgl.bovinishell.service.ConfigImportExportService;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
+import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.service.impl.ConfigImportExportServiceImpl;
 import com.jgl.bovinishell.sync.crypto.SyncVaultCrypto;
 import com.jgl.bovinishell.sync.impl.CloudSyncServiceImpl;
@@ -316,6 +317,62 @@ public class CloudSyncProvidersAndServiceTest {
         assertFalse(winBackups.isEmpty(), "执行拉取或合并前必须自动生成本地还原点 ZIP");
         ImportResult restoreRes = win.syncService.restoreFromLocalBackup(winBackups.get(0));
         assertTrue(restoreRes.isSuccess(), "从本地安全还原点恢复应当成功");
+
+        // 7. 验证智能同步完成后回到 Git Log & Commit 主界面时：本地 Git 工作区 main 分支已自动完成基线提交，
+        //    检出 main 分支 100% 成功（不报 error: pathspec 'main' did not match any file(s) known to git），且无未提交残留
+        GitEnvironmentService gitService = new GitEnvironmentService();
+        String gitPath = gitService.detectGitExecutable("");
+        if (!gitPath.isBlank()) {
+            File macGitVault = macDir.resolve("git-vault").toFile();
+            assertTrue(gitService.hasLocalBranchRef(gitPath, macGitVault, "main"),
+                    "智能同步完成后本地 Git 工作区必须已生成 refs/heads/main 分支引用");
+            assertTrue(gitService.getWorkingTreeChanges(gitPath, macGitVault).isEmpty(),
+                    "智能同步完成后本地 Git 工作区应处于已提交干净态（0 uncommitted changes）");
+            GitEnvironmentService.GitExecResult coRes = gitService.checkoutBranch(gitPath, macGitVault, "main", false);
+            assertTrue(coRes.isSuccess(), "回到 Git Log & Commit 界面检出 main 分支必须成功: " + coRes.getMergedOutput());
+            List<GitCommitRecord> macLogs = gitService.getCommitLog(gitPath, macGitVault, "main", null, null, null, 10);
+            assertFalse(macLogs.isEmpty(), "智能同步完成后 Git Log 必须立即能查询到版本提交历史");
+        }
+    }
+
+    @Test
+    @DisplayName("验证私有 Git 仓库模式 (GITHUB_REPO) 无需填写同步主密码即可完成推送、拉取与智能同步")
+    void testGitRepoModePasswordlessSmartSyncAndPull() {
+        Path devA = tempRoot.resolve("git-repo-dev-a");
+        Path devB = tempRoot.resolve("git-repo-dev-b");
+        Path dummyFolder = tempRoot.resolve("dummy-cloud");
+
+        DeviceStack stackA = createDeviceStack(devA, "GitRepo-Mac", dummyFolder);
+        DeviceStack stackB = createDeviceStack(devB, "GitRepo-Win", dummyFolder);
+
+        // 将两台设备均切换为 GITHUB_REPO 且清空同步主密码（模拟同步主密码置灰不填的场景）
+        for (DeviceStack st : List.of(stackA, stackB)) {
+            AppConfig appCfg = st.configRepo.loadConfig();
+            CloudSyncConfig syncCfg = appCfg.getCloudSync();
+            syncCfg.setProviderTypeEnum(CloudSyncProviderType.GITHUB_REPO);
+            syncCfg.setCustomApiBaseUrl(baseUrl);
+            syncCfg.setAccessTokenPlain("ghp_repo_token_001");
+            syncCfg.setRepoOwner("devteam");
+            syncCfg.setRepoName("bovini-passwordless-repo");
+            syncCfg.setMasterPasswordPlain("");
+            st.configRepo.saveConfig(appCfg);
+        }
+
+        SessionConfig s1 = createSession("repo-s1", "Passwordless-VPS-01", "192.168.50.10");
+        stackA.sessionRepo.saveAll(List.of(s1));
+
+        // 设备 A 在未填写同步主密码的情况下执行智能同步 -> 必须成功推送
+        SyncResult pushRes = stackA.syncService.syncSmart(null);
+        assertTrue(pushRes.success(), "私有 Git 仓库模式未填写同步主密码时智能同步必须成功: " + pushRes.errorMessage());
+        assertEquals(ActionType.PUSHED, pushRes.actionType());
+
+        // 设备 B 在未填写同步主密码的情况下执行从云端拉取 -> 必须成功解密并恢复会话与密码
+        SyncResult pullRes = stackB.syncService.pullNow(ImportStrategy.OVERWRITE);
+        assertTrue(pullRes.success(), "私有 Git 仓库模式未填写同步主密码时从云端拉取必须成功: " + pullRes.errorMessage());
+        assertEquals(ActionType.PULLED, pullRes.actionType());
+        assertEquals(1, stackB.sessionRepo.findAll().size());
+        assertEquals("Pwd#repo-s1", stackB.sessionRepo.findAll().get(0).getPassword(),
+                "拉取后的会话密码必须完整还原");
     }
 
     @Test
@@ -360,6 +417,8 @@ public class CloudSyncProvidersAndServiceTest {
 
         panel.getEnabledCheckBox().setSelected(true);
         panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.WEBDAV);
+        assertTrue(panel.getMasterPasswordField().isEnabled(), "WebDAV 模式下同步主密码输入框必须为启用态");
+        assertTrue(panel.getMasterPasswordEyeBtn().isEnabled(), "WebDAV 模式下同步主密码显隐按钮必须为启用态");
         panel.getMasterPasswordField().setText("UiTestMaster#99");
 
         AppConfig cfg = new AppConfig();
@@ -368,8 +427,35 @@ public class CloudSyncProvidersAndServiceTest {
         assertEquals(CloudSyncProviderType.WEBDAV, cfg.getCloudSync().getProviderTypeEnum());
         assertEquals("UiTestMaster#99", cfg.getCloudSync().getMasterPasswordPlain());
 
+        // 测试切换到 GITHUB_REPO 存储后端：同步主密码应自动置灰，且 repoRemoteUrlField 不会被空的 gitRemoteUrlField 覆盖丢失
+        panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.GITHUB_REPO);
+        assertFalse(panel.getMasterPasswordField().isEnabled(), "私有 Git 仓库 (GITHUB_REPO) 模式下同步主密码输入框必须置灰禁用");
+        assertFalse(panel.getMasterPasswordEyeBtn().isEnabled(), "私有 Git 仓库 (GITHUB_REPO) 模式下同步主密码显隐按钮必须置灰禁用");
+        assertFalse(panel.getMasterPasswordLabel().isEnabled(), "私有 Git 仓库 (GITHUB_REPO) 模式下同步主密码标签必须置灰禁用");
+        panel.getGitRemoteUrlField().setText("");
+        panel.getRepoRemoteUrlField().setText("https://github.com/hhuangjjingccheng/vps.git");
+        panel.getRepoOwnerField().setText("hhuangjjingccheng");
+        panel.getRepoNameField().setText("vps");
+        panel.getRepoBranchField().setText("main");
+        panel.getRepoTokenField().setText("ghp_test_token_vps");
+
+        AppConfig repoCfg = new AppConfig();
+        panel.applyToConfig(repoCfg);
+        assertEquals(CloudSyncProviderType.GITHUB_REPO, repoCfg.getCloudSync().getProviderTypeEnum());
+        assertEquals("https://github.com/hhuangjjingccheng/vps.git", repoCfg.getCloudSync().getRawGitRemoteUrl(),
+                "GITHUB_REPO 模式下填写的远端仓库路径绝不能被 GIT_NATIVE 卡片的空输入框覆盖");
+        assertEquals("https://github.com/hhuangjjingccheng/vps.git", repoCfg.getCloudSync().getGitRemoteUrl());
+        assertEquals("main", repoCfg.getCloudSync().getRepoBranch());
+
+        // 测试切换到 GITHUB_GIST 时同步主密码自动恢复启用，再切回 GIT_NATIVE 时再次置灰
+        panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.GITHUB_GIST);
+        assertTrue(panel.getMasterPasswordField().isEnabled(), "切换到 Gist 模式时同步主密码输入框应恢复启用");
+        assertTrue(panel.getMasterPasswordEyeBtn().isEnabled(), "切换到 Gist 模式时同步主密码显隐按钮应恢复启用");
+
         // 测试切换到 GIT_NATIVE 存储后端并设置 Git 专属环境参数（仿 IDEA Git 架构）
         panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.GIT_NATIVE);
+        assertFalse(panel.getMasterPasswordField().isEnabled(), "原生 Git 仓库 (GIT_NATIVE) 模式下同步主密码输入框必须置灰禁用");
+        assertFalse(panel.getMasterPasswordEyeBtn().isEnabled(), "原生 Git 仓库 (GIT_NATIVE) 模式下同步主密码显隐按钮必须置灰禁用");
         panel.getGitRemoteUrlField().setText("git@github.com:bovinishell/sync-vault.git");
         panel.getGitAuthorField().setText("Architect <arch@example.com>");
         panel.getGitCommitTemplateField().setText("chore(sync): vault rev #{rev}");
@@ -687,6 +773,8 @@ public class CloudSyncProvidersAndServiceTest {
         syncCfg.setEnabled(true);
         syncCfg.setProviderTypeEnum(CloudSyncProviderType.LOCAL_FOLDER);
         syncCfg.setLocalSyncFolderPath(sharedCloudFolder.toAbsolutePath().toString());
+        syncCfg.setGitLocalRepoDir(deviceDir.resolve("git-vault").toAbsolutePath().toString());
+        syncCfg.setRepoBranch("main");
         syncCfg.setMasterPasswordPlain("SharedE2EE#MasterKey2026");
         syncCfg.setDeviceName(deviceName);
         syncCfg.setGitShowCommitDialog(false);
