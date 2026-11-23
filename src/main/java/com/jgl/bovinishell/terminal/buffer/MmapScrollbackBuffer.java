@@ -647,6 +647,6 @@ public class MmapScrollbackBuffer implements AutoCloseable {
      */
     public static void main(String[] args) {
         int cleaned = cleanupOrphanBackingFiles();
-        System.out.println("Cleaned " + cleaned + " orphan mmap buffer files.");
+        log.info("Cleaned {} orphan mmap buffer files.", cleaned);
     }
 }

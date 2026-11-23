@@ -2,6 +2,7 @@ package com.jgl.bovinishell.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 命令分类实体，用于在命令面板中归类和管理一组快速命令。
@@ -110,12 +111,12 @@ public class CommandCategory {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         CommandCategory that = (CommandCategory) o;
-        return java.util.Objects.equals(name, that.name);
+        return Objects.equals(name, that.name);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(name);
+        return Objects.hash(name);
     }
 
     @Override

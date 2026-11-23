@@ -2,6 +2,8 @@ package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ClearStatusBarEvent;
+import com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget;
+import com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,8 +24,8 @@ public class StatusBarPanel extends JPanel {
     private JLabel statusTextLabel;
     private JProgressBar progressBar;
     private JPanel rightBox;
-    private com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget gitTaskStatusBarWidget;
-    private com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget transferStatusBarWidget;
+    private GitTaskStatusBarWidget gitTaskStatusBarWidget;
+    private TransferStatusBarWidget transferStatusBarWidget;
 
     /**
      * @wbp.parser.constructor
@@ -65,10 +67,10 @@ public class StatusBarPanel extends JPanel {
         progressBar.setVisible(false);
         rightBox.add(progressBar);
 
-        gitTaskStatusBarWidget = new com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget();
+        gitTaskStatusBarWidget = new GitTaskStatusBarWidget();
         rightBox.add(gitTaskStatusBarWidget);
 
-        transferStatusBarWidget = new com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget();
+        transferStatusBarWidget = new TransferStatusBarWidget();
         rightBox.add(transferStatusBarWidget);
 
         add(rightBox);
@@ -197,7 +199,7 @@ public class StatusBarPanel extends JPanel {
      * 运行时事件绑定
      */
     private void initEvents() {
-        EventBusManager.subscribe(ClearStatusBarEvent.class, e -> clearStatus());
+        EventBusManager.subscribeWeak(this, ClearStatusBarEvent.class, e -> clearStatus());
     }
 
     public void setStatusText(String text) {
@@ -224,11 +226,11 @@ public class StatusBarPanel extends JPanel {
         });
     }
 
-    public com.jgl.bovinishell.ui.sync.GitTaskStatusBarWidget getGitTaskStatusBarWidget() {
+    public GitTaskStatusBarWidget getGitTaskStatusBarWidget() {
         return gitTaskStatusBarWidget;
     }
 
-    public com.jgl.bovinishell.ui.transfer.TransferStatusBarWidget getTransferStatusBarWidget() {
+    public TransferStatusBarWidget getTransferStatusBarWidget() {
         return transferStatusBarWidget;
     }
 

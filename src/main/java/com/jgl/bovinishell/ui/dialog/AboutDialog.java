@@ -5,6 +5,8 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -126,7 +128,7 @@ public class AboutDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     if (hasWp) {
                         g2.setColor(ThemeUtils.getGlassCardBackground());
                         g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);

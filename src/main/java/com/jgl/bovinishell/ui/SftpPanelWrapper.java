@@ -13,6 +13,7 @@ import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SftpBrowserWidget;
 import com.jgl.bovinishell.ssh.SftpFileItem;
+import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -262,16 +263,16 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             }
         });
 
-        EventBusManager.subscribe(TerminalTabSwitchedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, TerminalTabSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateSftpView(event.getTabId()));
         });
-        EventBusManager.subscribe(SessionSwitchedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(this::refreshCurrentSession);
         });
-        EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(this::refreshCurrentSession);
         });
-        EventBusManager.subscribe(SshSessionStatusEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, event -> {
             SwingUtilities.invokeLater(this::refreshCurrentSession);
         });
     }
@@ -303,7 +304,7 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             remoteContainerPanel.add(remoteNoSessionPanel, BorderLayout.CENTER);
         } else {
             TerminalTab tab = terminalAreaController.getModel().getTab(tabId);
-            com.jgl.bovinishell.ssh.SshService sshService = tab != null ? tab.getSshService() : null;
+            SshService sshService = tab != null ? tab.getSshService() : null;
             if (tab != null && sshService != null && sshService.isConnected()) {
                 String name = tab.getConfig() != null && tab.getConfig().getName() != null && !tab.getConfig().getName().isEmpty()
                         ? tab.getConfig().getName() : (tab.getConfig() != null ? tab.getConfig().getHost() : "");

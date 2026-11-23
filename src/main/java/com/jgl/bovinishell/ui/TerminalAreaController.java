@@ -5,7 +5,6 @@ import com.jediterm.terminal.ui.TerminalPanel;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
-import com.jgl.bovinishell.config.HistoryManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionStatus;
@@ -14,15 +13,12 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.*;
-import com.jgl.bovinishell.core.event.ConnectionStateChangedEvent;
-import com.jgl.bovinishell.core.event.TerminalTabSwitchedEvent;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
-import com.jgl.bovinishell.event.CommandExecutedEvent;
 import com.jgl.bovinishell.pipeline.CommandExecutionContext;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
@@ -105,6 +101,7 @@ public class TerminalAreaController {
     // 核心组件
     private final TerminalModel model;
     private final TerminalSessionManager sessionManager;
+    private final HistoryRepository historyRepository;
     // 连接状态指示色彩常量
     private static final Color STATUS_CONNECTED_GREEN = new Color(0x10, 0xB9, 0x81);
     private static final Color STATUS_DISCONNECTED_RED = new Color(0xEF, 0x44, 0x44);
@@ -123,6 +120,7 @@ public class TerminalAreaController {
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         this.model = new TerminalModel();
+        this.historyRepository = AppContext.getService(HistoryRepository.class);
         ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
         AppConfig appConfig = configRepo != null ? configRepo.loadConfig() : null;
         if (appConfig != null) {
@@ -140,7 +138,7 @@ public class TerminalAreaController {
                 try {
                     int headerH = ThemeUtils.getHeaderHeight();
                     Color cardBg = ThemeUtils.getCardBackgroundColor();
-                    if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                    if (!AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                         // 无壁纸时：在底层统一绘制整条顶栏背景，消除空白区发黑与背景断层
                         g2.setColor(cardBg);
                         g2.fillRect(0, 0, getWidth(), headerH);
@@ -163,7 +161,7 @@ public class TerminalAreaController {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     Color sepColor = ThemeUtils.getHeaderSeparatorColor();
-                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                    if (AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                         sepColor = new Color(sepColor.getRed(), sepColor.getGreen(), sepColor.getBlue(), 120);
                     }
                     g2.setColor(sepColor);
@@ -183,7 +181,7 @@ public class TerminalAreaController {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    boolean hasWallpaper = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+                    boolean hasWallpaper = AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper();
                     Color bg = hasWallpaper
                             ? (ThemeUtils.isDark() ? new Color(16, 18, 24, 185) : new Color(255, 255, 255, 210))
                             : ThemeUtils.getCardBackgroundColor();
@@ -233,8 +231,8 @@ public class TerminalAreaController {
                     // 1. 绘制标准圆角卡片基底与立体微投影
                     ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
                     // 2. 若配置了壁纸，统一向上覆盖标签栏、向右覆盖滚动条、向下覆盖命令行区域
-                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
-                        TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                    if (AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
+                        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).paintWallpaper(g2, w, h, arc, isDark);
                         if (isDark) {
                             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                             g2.setColor(new Color(255, 255, 255, 12));
@@ -259,7 +257,7 @@ public class TerminalAreaController {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     Color sepColor = ThemeUtils.getHeaderSeparatorColor();
-                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                    if (AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                         // 壁纸模式下向下包含命令行区域，微弱半透明磨砂质感
                         Color cardBg = ThemeUtils.getCardBackgroundColor();
                         g2.setColor(new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), 35));
@@ -286,7 +284,7 @@ public class TerminalAreaController {
         this.tiledBottomBarCard = new RoundedCardPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
-                if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                if (!AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                     super.paintComponent(g);
                 }
             }
@@ -306,8 +304,8 @@ public class TerminalAreaController {
                     // 1. 绘制标准圆角卡片基底与立体微投影
                     ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
                     // 2. 若配置了壁纸，统一向上覆盖标签栏、向右覆盖滚动条、向下覆盖命令行区域及所有平铺终端卡片
-                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
-                        TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                    if (AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
+                        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).paintWallpaper(g2, w, h, arc, isDark);
                         if (isDark) {
                             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                             g2.setColor(new Color(255, 255, 255, 12));
@@ -594,8 +592,8 @@ public class TerminalAreaController {
                     // 1. 绘制标准圆角卡片基底与立体微投影
                     ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
                     // 2. 默认欢迎页与终端共用同一个区域背景：配置壁纸后统一呈现全景壁纸
-                    if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
-                        TerminalWallpaperRenderer.getInstance().paintWallpaper(g2, w, h, arc, isDark);
+                    if (AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
+                        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).paintWallpaper(g2, w, h, arc, isDark);
                         if (isDark) {
                             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                             g2.setColor(new Color(255, 255, 255, 12));
@@ -610,7 +608,7 @@ public class TerminalAreaController {
         JLabel descLabel = new JLabel(I18nUtils.getString(I18nKeys.INDEX_WELCOME_DESC)) {
             @Override
             public Color getForeground() {
-                if (TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                if (AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                     return ThemeUtils.isDark() ? new Color(225, 228, 234) : new Color(30, 36, 45);
                 }
                 return super.getForeground();
@@ -763,7 +761,7 @@ public class TerminalAreaController {
 
             @Override
             public void keyPressed(KeyEvent e) {
-                List<String> history = HistoryManager.getHistory();
+                List<String> history = historyRepository != null ? historyRepository.loadHistory() : List.of();
                 if (e.getKeyCode() == KeyEvent.VK_UP) {
                     if (!history.isEmpty()) {
                         if (historyNavIndex == -1) {
@@ -1034,21 +1032,23 @@ public class TerminalAreaController {
     }
 
     private void subscribeEvents() {
-        EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
-        EventBusManager.subscribe(ShowExplorerViewEvent.class, this::onShowExplorerView);
-        EventBusManager.subscribe(MountSftpEvent.class, this::onMountSftp);
-        EventBusManager.subscribe(OpenDetailedSystemInfoEvent.class, this::onOpenDetailedSystemInfo);
-        EventBusManager.subscribe(CommandExecutedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, this::onOpenSession);
+        EventBusManager.subscribeWeak(this, ShowExplorerViewEvent.class, this::onShowExplorerView);
+        EventBusManager.subscribeWeak(this, MountSftpEvent.class, this::onMountSftp);
+        EventBusManager.subscribeWeak(this, OpenDetailedSystemInfoEvent.class, this::onOpenDetailedSystemInfo);
+        EventBusManager.subscribeWeak(this, CommandExecutedEvent.class, event -> {
             if (event != null && event.getCommand() != null) {
                 SwingUtilities.invokeLater(() -> {
-                    HistoryManager.addCommand(event.getCommand());
+                    if (historyRepository != null) {
+                        historyRepository.addHistory(event.getCommand());
+                    }
                     if (historyPopup != null && historyPopup.isShowing()) {
                         filterHistory();
                     }
                 });
             }
         });
-        EventBusManager.subscribe(SendCommandEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, SendCommandEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 CommandExecutionContext ctx = executePipeline(event.getCommand(), event.getTarget());
                 if (ctx == null) {
@@ -1059,23 +1059,25 @@ public class TerminalAreaController {
                 } else {
                     sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
                 }
-                HistoryManager.addCommand(ctx.getProcessedCommand());
+                if (historyRepository != null) {
+                    historyRepository.addHistory(ctx.getProcessedCommand());
+                }
                 if (historyPopup != null && historyPopup.isShowing()) {
                     filterHistory();
                 }
             });
         });
-        EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
-        EventBusManager.subscribe(ConnectionStateChangedEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribe(SshSessionStatusEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribe(SessionSwitchedEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribe(TerminalTabSwitchedEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, this::onFolderSwitched);
+        EventBusManager.subscribeWeak(this, ConnectionStateChangedEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, TerminalTabSwitchedEvent.class, event -> updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 if (event != null && event.getConfig() != null) {
                     this.clearAfterSend = event.getConfig().isClearAfterSend();
                 }
-                TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+                AreaWallpaperRenderer.forArea(AreaType.TERMINAL).reloadWallpaperConfig();
                 DialogWallpaperSupport.syncAreaGlassStyle(terminalBottomBar, AreaType.TERMINAL);
                 DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.TERMINAL);
                 terminalAreaView.repaint();
@@ -1096,7 +1098,7 @@ public class TerminalAreaController {
                 }
             });
         });
-        TerminalWallpaperRenderer.getInstance().addChangeListener(() -> {
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addChangeListener(() -> {
             DialogWallpaperSupport.syncAreaGlassStyle(terminalBottomBar, AreaType.TERMINAL);
             DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.TERMINAL);
             terminalAreaView.repaint();
@@ -1578,7 +1580,9 @@ public class TerminalAreaController {
                 } else {
                     sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
                 }
-                HistoryManager.addCommand(ctx.getProcessedCommand());
+                if (historyRepository != null) {
+                    historyRepository.addHistory(ctx.getProcessedCommand());
+                }
                 if (historyPopup != null && historyPopup.isShowing()) {
                     filterHistory();
                 }
@@ -1926,7 +1930,7 @@ public class TerminalAreaController {
         String filter = historySearchField.getText() != null ? historySearchField.getText().trim().toLowerCase() : "";
         DefaultListModel<String> model = (DefaultListModel<String>) historyListView.getModel();
         model.clear();
-        List<String> all = HistoryManager.getHistory();
+        List<String> all = historyRepository != null ? historyRepository.loadHistory() : List.of();
         for (String cmd : all) {
             if (filter.isEmpty() || cmd.toLowerCase().contains(filter)) {
                 model.addElement(cmd);
@@ -1946,7 +1950,9 @@ public class TerminalAreaController {
                 JOptionPane.QUESTION_MESSAGE
         );
         if (confirm == JOptionPane.YES_OPTION) {
-            HistoryManager.clearHistory();
+            if (historyRepository != null) {
+                historyRepository.clearHistory();
+            }
             filterHistory();
             ToastUtils.showToast(mainWindow, I18nUtils.getString(I18nKeys.INDEX_HISTORY_CONFIRM_CLEAR_TITLE));
         }
@@ -1955,7 +1961,9 @@ public class TerminalAreaController {
     private void executeHistoryCommand(String cmd) {
         if (cmd == null || cmd.trim().isEmpty()) return;
         sessionManager.sendCommandToCurrent(cmd);
-        HistoryManager.addCommand(cmd);
+        if (historyRepository != null) {
+            historyRepository.addHistory(cmd);
+        }
         if (clearAfterSend) {
             commandInputField.setText("");
         } else {
@@ -2012,7 +2020,9 @@ public class TerminalAreaController {
         deleteItem.setIcon(AppIcons.TAG_MINUS.get(AppIcons.SIZE_SMALL));
         deleteItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         deleteItem.addActionListener(ev -> {
-            HistoryManager.removeCommand(selected);
+            if (historyRepository != null) {
+                historyRepository.removeHistory(selected);
+            }
             filterHistory();
         });
         menu.add(deleteItem);

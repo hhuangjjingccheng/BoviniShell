@@ -368,7 +368,7 @@ public class SettingsFormAlignmentVisualTest {
             g2.dispose();
         }
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/18b7f468-fe8c-4970-ac74-e111d297128c/" + fileName);
+        File out = new File("target/test-snapshots/" + fileName);
         ImageIO.write(image, "png", out);
         System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
     }

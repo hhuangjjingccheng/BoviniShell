@@ -171,7 +171,7 @@ public class FarLeftBarPanel extends JPanel {
         sftpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Sftp")));
         cmdIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("CommandEditor")));
 
-        EventBusManager.subscribe(CloudSyncStateEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, CloudSyncStateEvent.class, event -> {
             if (event != null) {
                 updateCloudSyncIndicator(event.getStatus(), event.getDetailMessage());
             }

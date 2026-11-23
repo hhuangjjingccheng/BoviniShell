@@ -25,6 +25,7 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ShellCodeFormatter;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -557,7 +558,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         sendBtn.addActionListener(e -> sendCommands());
 
         // 10. 监听全局配置热更新
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 if (event != null && event.getConfig() != null) {
                     this.clearAfterSend = event.getConfig().isClearAfterSend();
@@ -1076,7 +1077,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         String text = commandTextArea.getText();
         if (text == null || text.trim().isEmpty()) return;
         int caretPos = commandTextArea.getCaretPosition();
-        String formatted = com.jgl.bovinishell.utils.ShellCodeFormatter.format(text);
+        String formatted = ShellCodeFormatter.format(text);
         if (!text.equals(formatted)) {
             commandTextArea.setText(formatted);
             commandTextArea.setCaretPosition(Math.min(caretPos, formatted.length()));

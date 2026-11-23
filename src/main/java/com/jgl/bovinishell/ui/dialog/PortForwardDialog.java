@@ -5,7 +5,6 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
-import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.domain.ValidationResult;
@@ -46,9 +45,12 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
@@ -202,10 +204,10 @@ public class PortForwardDialog extends JDialog {
 
         JScrollPane scrollPane = new JScrollPane(ruleTable) {
             @Override
-            protected void paintComponent(java.awt.Graphics g) {
-                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
                 try {
-                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     if (hasWp) {
                         g2.setColor(ThemeUtils.getGlassCardBackground());
@@ -280,10 +282,10 @@ public class PortForwardDialog extends JDialog {
     private JPanel createAddRuleFormPanel() {
         JPanel form = new JPanel(new GridBagLayout()) {
             @Override
-            protected void paintComponent(java.awt.Graphics g) {
-                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
                 try {
-                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     if (hasWp) {
                         g2.setColor(ThemeUtils.getGlassCardBackground());
@@ -562,15 +564,10 @@ public class PortForwardDialog extends JDialog {
             SessionRepository repo = AppContext.getService(SessionRepository.class);
             if (repo != null) {
                 repo.save(liveSessionConfig);
-                return;
             }
         } catch (Exception e) {
             log.debug("通过 SessionRepository 持久化端口转发规则异常: {}", e.getMessage());
         }
-        List<SessionConfig> all = SessionManager.loadSessions();
-        all.removeIf(s -> s.getId().equals(liveSessionConfig.getId()));
-        all.add(liveSessionConfig);
-        SessionManager.saveSessions(all);
     }
 
     public List<PortForwardRule> getWorkingRules() {

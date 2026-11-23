@@ -10,7 +10,10 @@ import java.awt.image.BufferedImage;
  * <p>
  * 现已作为 {@link AreaWallpaperRenderer#forArea(AreaType)} (TERMINAL) 的统一门面委托，
  * 保持向前向后兼容性。
+ *
+ * @deprecated 建议直接调用 {@code AreaWallpaperRenderer.forArea(AreaType.TERMINAL)}
  */
+@Deprecated
 public class TerminalWallpaperRenderer {
     private static final TerminalWallpaperRenderer INSTANCE = new TerminalWallpaperRenderer();
 

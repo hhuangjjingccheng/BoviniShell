@@ -38,7 +38,7 @@ public class ToolWindowManager {
         this.rightAnchor = rightAnchor;
         this.bottomAnchor = bottomAnchor;
         this.mainWindow = mainWindow;
-        EventBusManager.subscribe(ToggleToolWindowEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, ToggleToolWindowEvent.class, event -> {
             SwingUtilities.invokeLater(() -> toggleToolWindow(event.getToolWindowId()));
         });
         // Initially hide right and bottom to remove empty space and dividers

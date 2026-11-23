@@ -199,7 +199,7 @@ class GutterDiffTest {
                 panel.paint(g2);
                 g2.dispose();
 
-                File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/gutter_diff_visual.png");
+                File out = new File("target/test-snapshots/gutter_diff_visual.png");
                 javax.imageio.ImageIO.write(img, "PNG", out);
 
                 // Now also render GutterDiffPopup content
@@ -222,7 +222,7 @@ class GutterDiffTest {
                 popupContent.paint(popupG2);
                 popupG2.dispose();
 
-                File popupOut = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/gutter_popup_visual.png");
+                File popupOut = new File("target/test-snapshots/gutter_popup_visual.png");
                 javax.imageio.ImageIO.write(popupImg, "PNG", popupOut);
                 popupFrame.dispose();
 
@@ -232,7 +232,7 @@ class GutterDiffTest {
             }
         });
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/gutter_diff_visual.png");
+        File out = new File("target/test-snapshots/gutter_diff_visual.png");
         assertTrue(out.exists(), "视觉快照应已成功生成");
     }
 }

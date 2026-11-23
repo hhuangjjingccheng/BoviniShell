@@ -127,7 +127,7 @@ public class SettingsDialogTest {
         navTree.paint(g2);
         g2.dispose();
 
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/18b7f468-fe8c-4970-ac74-e111d297128c/navtree_render.png");
+        File out = new File("target/test-snapshots/navtree_render.png");
         ImageIO.write(img, "png", out);
         dialog.dispose();
     }

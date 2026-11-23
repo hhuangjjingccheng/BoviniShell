@@ -4,7 +4,9 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ssh.SftpFileItem;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -186,7 +188,7 @@ public class SftpBatchDeleteDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     g2.setColor(hasWp ? ThemeUtils.getGlassCardBackground() : ThemeUtils.getInputFieldBackground());
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                 } finally {
@@ -255,7 +257,7 @@ public class SftpBatchDeleteDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     g2.setColor(hasWp ? ThemeUtils.getGlassInputBackground() : ThemeUtils.getInputFieldBackground());
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
                     g2.setColor(ThemeUtils.getGlassBorderColor());

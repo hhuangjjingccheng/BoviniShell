@@ -5,7 +5,6 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
-import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.model.AreaType;
@@ -347,14 +346,14 @@ public class ExplorerPanel extends RoundedCardPanel {
             }
         });
 
-        EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 this.currentFolder = event.getFolderName();
                 refreshTree();
             });
         });
 
-        EventBusManager.subscribe(LocalDataSavedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
             SwingUtilities.invokeLater(this::refreshTree);
         });
     }
@@ -399,10 +398,6 @@ public class ExplorerPanel extends RoundedCardPanel {
         if (confirm == JOptionPane.YES_OPTION) {
             if (sessionRepository != null) {
                 sessionRepository.deleteById(session.getId());
-            } else {
-                List<SessionConfig> list = SessionManager.loadSessions();
-                list.removeIf(s -> s.getId().equals(session.getId()));
-                SessionManager.saveSessions(list);
             }
             refreshTree();
         }
@@ -416,7 +411,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         rootNode.removeAllChildren();
         String displayFolder = (currentFolder != null && !currentFolder.isBlank()) ? currentFolder : AppConstants.DEFAULT_FOLDER;
         titleLabel.setText(displayFolder);
-        List<SessionConfig> sessions = sessionRepository != null ? sessionRepository.findAll() : SessionManager.loadSessions();
+        List<SessionConfig> sessions = sessionRepository != null ? sessionRepository.findAll() : List.of();
         for (SessionConfig session : sessions) {
             String sFolder = session.getFolderName() != null ? session.getFolderName() : AppConstants.DEFAULT_FOLDER;
             if (sFolder.equals(currentFolder)) {
@@ -450,11 +445,6 @@ public class ExplorerPanel extends RoundedCardPanel {
             } else if (sessionRepository != null) {
                 SessionConfig dup = session.cloneWithNewName(session.getDisplayName() + "_Copy");
                 sessionRepository.save(dup);
-            } else {
-                SessionConfig dup = session.cloneWithNewName(session.getDisplayName() + "_Copy");
-                List<SessionConfig> list = SessionManager.loadSessions();
-                list.add(dup);
-                SessionManager.saveSessions(list);
             }
             refreshTree();
         });

@@ -603,15 +603,15 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         pullBtn.addActionListener(e -> executeIdeaCommit(false));
         pushBtn.addActionListener(e -> executeIdeaCommit(true));
 
-        EventBusManager.subscribe(CloudSyncStateEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, CloudSyncStateEvent.class, event -> {
             if (event != null) {
                 updateStatusDisplay(event.getStatus(), event.getRevision(), event.getDetailMessage());
                 syncWorkingTreeAndReloadChangesAsync();
             }
         });
 
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> refreshPanelState());
-        EventBusManager.subscribe(LocalDataSavedEvent.class, event -> syncWorkingTreeAndReloadChangesAsync());
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> refreshPanelState());
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> syncWorkingTreeAndReloadChangesAsync());
     }
 
     /**

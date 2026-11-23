@@ -272,7 +272,7 @@ public class SessionCastPlayer implements AutoCloseable {
                             break;
                         }
                         long remainingMillis = (totalWaitNanos - elapsedNanos) / 1_000_000L;
-                        long sleepChunk = Math.min(TICK_INTERVAL_MS, Math.max(1L, remainingMillis));
+                        long sleepChunk = Math.clamp(remainingMillis, 1L, TICK_INTERVAL_MS);
                         try {
                             Thread.sleep(sleepChunk);
                         } catch (InterruptedException e) {

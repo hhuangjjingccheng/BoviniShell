@@ -192,7 +192,7 @@ public class GitTaskStatusBarWidgetTest {
                 statusBar.paint(g2);
                 g2.dispose();
 
-                File artifactDir = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/46b1e75e-a936-40ed-8afd-4512dd68cbb9");
+                File artifactDir = new File("target/test-snapshots");
                 if (artifactDir.exists()) {
                     File outImg = new File(artifactDir, "git_status_bar_updating_branches.png");
                     javax.imageio.ImageIO.write(img, "png", outImg);

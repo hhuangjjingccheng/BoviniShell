@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,6 +14,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -88,7 +90,7 @@ public class DropdownSelectButton<T> extends JButton {
     public void applyGlassStyle(boolean glass) {
         setOpaque(false);
         if (glass) {
-            putClientProperty(FlatClientProperties.STYLE, com.jgl.bovinishell.utils.ThemeUtils.getGlassDropdownStyle());
+            putClientProperty(FlatClientProperties.STYLE, ThemeUtils.getGlassDropdownStyle());
         } else {
             putClientProperty(FlatClientProperties.STYLE,
                     "background: $TextField.background;" +
@@ -176,7 +178,7 @@ public class DropdownSelectButton<T> extends JButton {
     }
 
     public void setSelectedItem(T item) {
-        boolean changed = !java.util.Objects.equals(this.selectedItem, item);
+        boolean changed = !Objects.equals(this.selectedItem, item);
         this.selectedItem = item;
         setText(item != null ? textExtractor.apply(item) : "");
         if (!changed) {

@@ -14,8 +14,8 @@ import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.ShortcutManager;
-import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
@@ -28,19 +28,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.CaretEvent;
 import javax.swing.event.CaretListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.Element;
 import javax.swing.undo.UndoManager;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.io.File;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -68,7 +73,7 @@ public class SftpFileEditorPanel extends JPanel {
     private final String remotePath;
     private final String fileName;
     private final long fileSize;
-    private final java.io.File localFile;
+    private final File localFile;
     private final Runnable onSavedCallback;
 
     private JTextArea textArea;
@@ -94,9 +99,9 @@ public class SftpFileEditorPanel extends JPanel {
 
     private String baseContent = "";
     private boolean isGitTracked = false;
-    private java.io.File gitRepoDir = null;
+    private File gitRepoDir = null;
     private String gitRelativePath = null;
-    private javax.swing.Timer diffDebounceTimer;
+    private Timer diffDebounceTimer;
     private GutterDiffPopup currentDiffPopup;
     private Runnable wallpaperChangeListener;
 
@@ -121,7 +126,7 @@ public class SftpFileEditorPanel extends JPanel {
             DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
             repaint();
         };
-        TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addWeakChangeListener(this, wallpaperChangeListener);
         loadFile();
     }
 
@@ -131,7 +136,7 @@ public class SftpFileEditorPanel extends JPanel {
      * @param localFile       本地文件
      * @param onSavedCallback 保存成功后的回调（可为空）
      */
-    public SftpFileEditorPanel(java.io.File localFile, Runnable onSavedCallback) {
+    public SftpFileEditorPanel(File localFile, Runnable onSavedCallback) {
         this.sshService = null;
         this.sftpService = null;
         this.sessionConfig = null;
@@ -152,7 +157,7 @@ public class SftpFileEditorPanel extends JPanel {
             DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
             repaint();
         };
-        TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addWeakChangeListener(this, wallpaperChangeListener);
         loadFile();
     }
 
@@ -248,7 +253,7 @@ public class SftpFileEditorPanel extends JPanel {
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
 
-        diffDebounceTimer = new javax.swing.Timer(150, e -> doRecomputeDiff());
+        diffDebounceTimer = new Timer(150, e -> doRecomputeDiff());
         diffDebounceTimer.setRepeats(false);
 
         gutter = new LineNumberGutter(textArea);
@@ -626,7 +631,7 @@ public class SftpFileEditorPanel extends JPanel {
      */
     public void dispose() {
         if (wallpaperChangeListener != null) {
-            TerminalWallpaperRenderer.getInstance().removeChangeListener(wallpaperChangeListener);
+            AreaWallpaperRenderer.forArea(AreaType.TERMINAL).removeChangeListener(wallpaperChangeListener);
             wallpaperChangeListener = null;
         }
         if (diffDebounceTimer != null && diffDebounceTimer.isRunning()) {
@@ -920,11 +925,11 @@ public class SftpFileEditorPanel extends JPanel {
 
     // ================= VCS & Diff Tracking =================
 
-    public static java.io.File findGitRepo(java.io.File file) {
+    public static File findGitRepo(File file) {
         if (file == null) return null;
-        java.io.File cur = file.isDirectory() ? file : file.getParentFile();
+        File cur = file.isDirectory() ? file : file.getParentFile();
         while (cur != null) {
-            java.io.File gitDir = new java.io.File(cur, ".git");
+            File gitDir = new File(cur, ".git");
             if (gitDir.exists()) {
                 return cur;
             }
@@ -944,7 +949,7 @@ public class SftpFileEditorPanel extends JPanel {
 
     private void findAndInitGitTracking(String loadedContent) {
         if (localFile != null) {
-            java.io.File repo = findGitRepo(localFile);
+            File repo = findGitRepo(localFile);
             if (repo != null) {
                 try {
                     GitEnvironmentService gitService = getGitServiceSafely();
@@ -986,7 +991,7 @@ public class SftpFileEditorPanel extends JPanel {
         String current = (textArea != null) ? textArea.getText() : "";
         String base = (this.baseContent != null) ? this.baseContent : "";
         AppExecutors.io().execute(() -> {
-            java.util.List<GutterChangeChunk> chunks = GutterDiffComputer.computeChunks(base, current);
+            List<GutterChangeChunk> chunks = GutterDiffComputer.computeChunks(base, current);
             SwingUtilities.invokeLater(() -> {
                 if (gutter != null) {
                     gutter.setChangeChunks(chunks);
@@ -1027,7 +1032,7 @@ public class SftpFileEditorPanel extends JPanel {
     }
 
     private void navigateToChunk(GutterChangeChunk current, int delta) {
-        java.util.List<GutterChangeChunk> list = gutter.getChangeChunks();
+        List<GutterChangeChunk> list = gutter.getChangeChunks();
         if (list.isEmpty()) return;
         int curIdx = list.indexOf(current);
         if (curIdx < 0) curIdx = 0;
@@ -1045,7 +1050,7 @@ public class SftpFileEditorPanel extends JPanel {
 
     public void scrollToLine(int line) {
         try {
-            javax.swing.text.Element root = textArea.getDocument().getDefaultRootElement();
+            Element root = textArea.getDocument().getDefaultRootElement();
             int total = root.getElementCount();
             int lineIdx = Math.clamp(line - 1, 0, Math.max(0, total - 1));
             int offset = root.getElement(lineIdx).getStartOffset();
@@ -1058,7 +1063,7 @@ public class SftpFileEditorPanel extends JPanel {
     }
 
     public void openFullDiffDialog(GutterChangeChunk targetChunk) {
-        java.util.List<GitDiffDialog.DiffFileItem> items = new java.util.ArrayList<>();
+        List<GitDiffDialog.DiffFileItem> items = new ArrayList<>();
         int initIdx = 0;
         Window owner = SwingUtilities.getWindowAncestor(this);
 
@@ -1070,7 +1075,7 @@ public class SftpFileEditorPanel extends JPanel {
                 GitEnvironmentService gitService = getGitServiceSafely();
                 String gitPath = gitService.detectGitExecutable(syncCfg != null ? syncCfg.getGitExecutablePath() : null);
 
-                java.util.List<GitEnvironmentService.GitFileChange> changes = gitService.getWorkingTreeChanges(gitPath, gitRepoDir);
+                List<GitEnvironmentService.GitFileChange> changes = gitService.getWorkingTreeChanges(gitPath, gitRepoDir);
                 for (int i = 0; i < changes.size(); i++) {
                     GitEnvironmentService.GitFileChange ch = changes.get(i);
                     if (ch.relativePath().equals(gitRelativePath)) {
@@ -1115,7 +1120,7 @@ public class SftpFileEditorPanel extends JPanel {
     public void rollbackChunk(GutterChangeChunk chunk) {
         if (chunk == null) return;
         try {
-            javax.swing.text.Element root = textArea.getDocument().getDefaultRootElement();
+            Element root = textArea.getDocument().getDefaultRootElement();
             int totalLines = root.getElementCount();
             if (chunk.type() == GutterChangeType.INSERT) {
                 int startIdx = Math.max(1, chunk.startLine()) - 1;

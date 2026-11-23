@@ -6,6 +6,7 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.JSlider;
+import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -53,7 +54,7 @@ public class AlignedSliderUI extends FlatSliderUI {
                 if (!slider.isEnabled()) {
                     return;
                 }
-                if (javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
                     if (thumbRect == null || !thumbRect.contains(e.getPoint())) {
                         int pos = e.getX();
                         int totalW = slider.getWidth();

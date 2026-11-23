@@ -6,13 +6,12 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
-import com.jgl.bovinishell.config.ProjectManager;
 import com.jgl.bovinishell.config.SessionConfig;
-import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
@@ -422,7 +421,9 @@ public class NewSessionDialog extends JDialog {
      * 运行时数据加载
      */
     private void initData(SessionConfig existingConfig, String defaultFolder) {
-        for (String f : ProjectManager.getProjects()) {
+        ProjectRepository projectRepo = AppContext.getService(ProjectRepository.class);
+        List<String> projects = projectRepo != null ? projectRepo.findAll() : List.of(AppConstants.DEFAULT_FOLDER);
+        for (String f : projects) {
             folderSelectBtn.addItem(f);
         }
         if (defaultFolder != null) {
@@ -436,13 +437,8 @@ public class NewSessionDialog extends JDialog {
         // 加载可选跳板机列表（排除当前自身与本地终端）
         jumpCandidateSessions.clear();
         jumpHostSelectBtn.addItem(I18nUtils.getString(I18nKeys.INDEX_DIALOG_JUMP_NONE));
-        List<SessionConfig> allSessions;
         SessionRepository repo = AppContext.getService(SessionRepository.class);
-        if (repo != null) {
-            allSessions = repo.findAll();
-        } else {
-            allSessions = SessionManager.loadSessions();
-        }
+        List<SessionConfig> allSessions = repo != null ? repo.findAll() : List.of();
         String selfId = existingConfig != null ? existingConfig.getId() : null;
         int selectedJumpIndex = 0;
         String currentJumpId = existingConfig != null ? existingConfig.getJumpSessionId() : null;
@@ -835,11 +831,6 @@ public class NewSessionDialog extends JDialog {
         SessionRepository repo = AppContext.getService(SessionRepository.class);
         if (repo != null) {
             repo.save(config);
-        } else {
-            List<SessionConfig> sessions = SessionManager.loadSessions();
-            sessions.removeIf(s -> s.getId().equals(config.getId()));
-            sessions.add(config);
-            SessionManager.saveSessions(sessions);
         }
         this.resultConfig = config;
         return true;

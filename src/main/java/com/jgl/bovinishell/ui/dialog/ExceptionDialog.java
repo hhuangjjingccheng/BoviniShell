@@ -8,6 +8,8 @@ import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ExceptionCategory;
 import com.jgl.bovinishell.exception.ProgramException;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -186,7 +188,7 @@ public class ExceptionDialog extends JDialog {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                    boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     g2.setColor(hasWp ? ThemeUtils.getGlassCardBackground() : new Color(0x22, 0x24, 0x27));
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                 } finally {

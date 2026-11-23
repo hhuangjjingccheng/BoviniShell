@@ -1,11 +1,15 @@
 package com.jgl.bovinishell.sync.git;
 
 import com.google.inject.Singleton;
+import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1375,5 +1379,36 @@ public class GitEnvironmentService {
             list.add("/snap/bin/git");
         }
         return list;
+    }
+
+    /**
+     * 解析目标 Git 仓库目录：若显式指定了路径则优先使用，否则自动解析当前云同步配置的默认 Git 本地工作区目录。
+     *
+     * @param explicitPath     调用方显式传入的仓库路径（可为空）
+     * @param configRepository 配置仓储（可为空，为空时自动从 AppContext 回退获取）
+     * @return 解析出的本地 Git 仓库目录对象
+     */
+    public File resolveWorkspaceRepoDir(String explicitPath, ConfigRepository configRepository) {
+        if (explicitPath != null && !explicitPath.isBlank()) {
+            return new File(explicitPath.trim());
+        }
+        try {
+            AppConfig appConfig = configRepository != null ? configRepository.loadConfig() : null;
+            if (appConfig == null) {
+                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+                if (repo != null) {
+                    appConfig = repo.loadConfig();
+                }
+            }
+            CloudSyncConfig syncCfg = appConfig != null ? appConfig.getCloudSync() : null;
+            String custom = syncCfg != null ? syncCfg.getGitLocalRepoDir() : "";
+            File dir = new File((custom != null && !custom.isBlank()) ? custom : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);
+            if (dir.exists()) {
+                return dir;
+            }
+        } catch (Throwable t) {
+            log.trace("解析默认 Git 仓库目录异常: {}", t.getMessage());
+        }
+        return new File(".");
     }
 }

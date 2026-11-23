@@ -11,6 +11,8 @@ import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
@@ -711,7 +713,7 @@ public class CloudSyncConfig {
         String template = (gitCommitMessageTemplate != null && !gitCommitMessageTemplate.isBlank())
                 ? gitCommitMessageTemplate
                 : AppConstants.DEFAULT_GIT_COMMIT_MESSAGE_TEMPLATE;
-        String nowStr = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String nowStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         return template
                 .replace("{rev}", String.valueOf(rev))
                 .replace("{deviceName}", getDeviceName())

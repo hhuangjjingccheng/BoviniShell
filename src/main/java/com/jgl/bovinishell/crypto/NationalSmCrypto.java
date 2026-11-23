@@ -29,6 +29,7 @@ import java.security.SecureRandom;
 import java.security.Security;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
+import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
@@ -126,7 +127,7 @@ public final class NationalSmCrypto {
             return keyParam.getKey();
         } finally {
             // 清理临时密码字节
-            java.util.Arrays.fill(passwordBytes, (byte) 0);
+            Arrays.fill(passwordBytes, (byte) 0);
         }
     }
 

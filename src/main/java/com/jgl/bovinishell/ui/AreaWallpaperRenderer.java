@@ -1,7 +1,6 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
@@ -24,6 +23,8 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -188,7 +189,7 @@ public class AreaWallpaperRenderer {
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
     private final List<WeakListener> weakListeners = new CopyOnWriteArrayList<>();
 
-    private record WeakListener(java.lang.ref.WeakReference<Object> ownerRef, Runnable delegate) {
+    private record WeakListener(WeakReference<Object> ownerRef, Runnable delegate) {
         boolean isDead() {
             return ownerRef.get() == null;
         }
@@ -213,7 +214,7 @@ public class AreaWallpaperRenderer {
     private AreaWallpaperRenderer(AreaType areaType) {
         this.areaType = areaType;
         reloadWallpaperConfig();
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> reloadWallpaperConfig());
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> reloadWallpaperConfig());
     }
 
     public AreaType getAreaType() {
@@ -271,7 +272,7 @@ public class AreaWallpaperRenderer {
             List<WeakListener> deadListeners = null;
             for (WeakListener wl : weakListeners) {
                 if (wl.isDead()) {
-                    if (deadListeners == null) deadListeners = new java.util.ArrayList<>();
+                    if (deadListeners == null) deadListeners = new ArrayList<>();
                     deadListeners.add(wl);
                 } else {
                     try {
@@ -299,12 +300,6 @@ public class AreaWallpaperRenderer {
             }
         } catch (Throwable t) {
             log.trace("获取 ConfigRepository 异常: {}", t.getMessage());
-        }
-        if (config == null) {
-            try {
-                config = AppConfigManager.loadConfig();
-            } catch (Throwable ignored) {
-            }
         }
         if (config == null) return;
 

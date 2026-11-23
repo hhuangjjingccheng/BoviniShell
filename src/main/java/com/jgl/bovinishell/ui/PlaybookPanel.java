@@ -41,8 +41,12 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 右侧抽屉式交互式自动化运维剧本工作台面板 (PlaybookPanel)。
@@ -299,7 +303,7 @@ public class PlaybookPanel extends RoundedCardPanel {
         stepsTable.getColumnModel().getColumn(1).setCellRenderer(cellRenderer);
         stepsTable.getColumnModel().getColumn(2).setCellRenderer(cellRenderer);
 
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 if (stepsTable != null) {
                     stepsTable.repaint();
@@ -831,13 +835,13 @@ public class PlaybookPanel extends RoundedCardPanel {
         Process p = pb.start();
 
         StringBuilder out = new StringBuilder();
-        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+        try (var reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 out.append(line).append("\n");
             }
         }
-        boolean finished = p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS);
+        boolean finished = p.waitFor(timeoutSeconds, TimeUnit.SECONDS);
         if (!finished) {
             p.destroyForcibly();
             return new PlaybookExecutionEngine.StepExecutionResult(-1, "执行超时 (" + timeoutSeconds + "s)");

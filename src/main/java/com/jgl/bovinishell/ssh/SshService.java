@@ -4,7 +4,6 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
-import com.jgl.bovinishell.config.SessionManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -320,13 +319,7 @@ public class SshService {
                 }
             }
         } catch (Exception e) {
-            log.debug("从 SessionRepository 读取会话配置失败，降级回退: {}", e.getMessage());
-        }
-        List<SessionConfig> allSessions = SessionManager.loadSessions();
-        for (SessionConfig sc : allSessions) {
-            if (sc != null && sessionId.equals(sc.getId())) {
-                return sc;
-            }
+            log.debug("从 SessionRepository 读取会话配置失败: {}", e.getMessage());
         }
         return null;
     }

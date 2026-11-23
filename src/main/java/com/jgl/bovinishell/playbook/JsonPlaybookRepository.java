@@ -45,7 +45,10 @@ public class JsonPlaybookRepository implements PlaybookRepository {
 
     @Inject
     public JsonPlaybookRepository(@Named("app.data.dir") String appDataDir) {
-        this.storageFile = new File(appDataDir, AppConstants.PLAYBOOKS_FILENAME);
+        String effectiveDir = (AppConstants.isUnitTestEnvironment() && AppConstants.APP_DATA_DIR.equals(appDataDir))
+                ? new File(System.getProperty("java.io.tmpdir"), "bovinishell-test-playbooks").getAbsolutePath()
+                : appDataDir;
+        this.storageFile = new File(effectiveDir, AppConstants.PLAYBOOKS_FILENAME);
         this.gson = new GsonBuilder().setPrettyPrinting().create();
         loadFromDisk();
     }

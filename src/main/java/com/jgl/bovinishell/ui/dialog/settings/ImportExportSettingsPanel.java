@@ -41,6 +41,7 @@ import java.awt.Window;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -89,7 +90,7 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
         ));
 
         ConfigFileType[] allTypes = ConfigFileType.values();
-        Map<ConfigFileType, JCheckBox> checkBoxes = new java.util.EnumMap<>(ConfigFileType.class);
+        Map<ConfigFileType, JCheckBox> checkBoxes = new EnumMap<>(ConfigFileType.class);
 
         int row = 0;
         for (ConfigFileType type : allTypes) {

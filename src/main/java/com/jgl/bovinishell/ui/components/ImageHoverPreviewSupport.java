@@ -4,7 +4,9 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -429,7 +431,7 @@ public final class ImageHoverPreviewSupport {
                 boolean isEn = I18nUtils.getCurrentLocale() != null
                         && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
 
-                boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG).hasWallpaper();
+                boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                 Color cardBg = hasWp
                         ? ThemeUtils.getGlassCardBackground()
                         : (isDark ? new Color(26, 28, 32, 248) : new Color(252, 253, 255, 248));

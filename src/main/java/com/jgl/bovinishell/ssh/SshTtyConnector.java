@@ -5,7 +5,7 @@ import com.jediterm.terminal.TtyConnector;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
-import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.core.event.CommandExecutedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import org.apache.sshd.client.channel.ChannelShell;
@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.Dimension;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -22,8 +23,6 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
-
-@SuppressWarnings("deprecation")
 
 /**
  * TTY 连接器实现，负责桥接 JediTerm 终端模拟器和 Apache MINA SSHD 的 SSH Shell 通道。
@@ -120,7 +119,7 @@ public class SshTtyConnector implements TtyConnector {
         }
     }
 
-    private void safeClose(java.io.Closeable closeable, String name) {
+    private void safeClose(Closeable closeable, String name) {
         if (closeable != null) {
             try {
                 closeable.close();

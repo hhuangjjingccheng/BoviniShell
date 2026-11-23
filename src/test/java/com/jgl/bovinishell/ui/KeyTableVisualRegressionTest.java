@@ -72,7 +72,7 @@ public class KeyTableVisualRegressionTest {
         keyPanel.paint(g1Sel);
         g1Sel.dispose();
 
-        File keyOut = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/key_panel_rendered_comparison.png");
+        File keyOut = new File("target/test-snapshots/key_panel_rendered_comparison.png");
         ImageIO.write(keyImgSelected, "png", keyOut);
         System.out.println("KeyManagerPanel rendered to " + keyOut.getAbsolutePath());
 
@@ -82,7 +82,7 @@ public class KeyTableVisualRegressionTest {
         gc.drawImage(keyImgUnselected, 0, 0, null);
         gc.drawImage(keyImgSelected, 380, 0, null);
         gc.dispose();
-        ImageIO.write(combined, "png", new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/key_selection_comparison.png"));
+        ImageIO.write(combined, "png", new File("target/test-snapshots/key_selection_comparison.png"));
 
         // 2. PlaybookPanel
         PlaybookPanel playbookPanel = new PlaybookPanel();
@@ -94,7 +94,7 @@ public class KeyTableVisualRegressionTest {
         playbookPanel.paint(g2);
         g2.dispose();
 
-        File pbOut = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/playbook_panel_rendered_comparison.png");
+        File pbOut = new File("target/test-snapshots/playbook_panel_rendered_comparison.png");
         ImageIO.write(pbImg, "png", pbOut);
         System.out.println("PlaybookPanel rendered to " + pbOut.getAbsolutePath());
 

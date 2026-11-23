@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.model;
 
+import java.util.Objects;
+
 /**
  * 代表一个可快速执行的自定义 SSH 命令项。
  */
@@ -80,12 +82,12 @@ public class CommandItem {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         CommandItem that = (CommandItem) o;
-        return java.util.Objects.equals(name, that.name);
+        return Objects.equals(name, that.name);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(name);
+        return Objects.hash(name);
     }
 
     @Override

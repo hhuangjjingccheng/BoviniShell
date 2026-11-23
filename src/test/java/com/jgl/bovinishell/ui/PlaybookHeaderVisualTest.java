@@ -239,7 +239,7 @@ public class PlaybookHeaderVisualTest {
     }
 
     private void saveImage(BufferedImage img, String filename) throws Exception {
-        File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/" + filename);
+        File out = new File("target/test-snapshots/" + filename);
         ImageIO.write(img, "png", out);
         System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
     }

@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.core.transfer;
 
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.ssh.SftpNotificationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -106,15 +107,15 @@ public class TransferManager {
                     }
                     if (task.getStatus() == TransferTask.Status.COMPLETED) {
                         if (task.getType() == TransferTask.Type.UPLOAD) {
-                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadSuccess(task);
+                            SftpNotificationUtils.notifyUploadSuccess(task);
                         } else {
-                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadSuccess(task);
+                            SftpNotificationUtils.notifyDownloadSuccess(task);
                         }
                     } else if (task.getStatus() == TransferTask.Status.FAILED) {
                         if (task.getType() == TransferTask.Type.UPLOAD) {
-                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadFailed(task);
+                            SftpNotificationUtils.notifyUploadFailed(task);
                         } else {
-                            com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadFailed(task);
+                            SftpNotificationUtils.notifyDownloadFailed(task);
                         }
                     }
                 }
@@ -125,18 +126,18 @@ public class TransferManager {
                 } else {
                     task.fail("Transfer interrupted");
                     if (task.getType() == TransferTask.Type.UPLOAD) {
-                        com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadFailed(task);
+                        SftpNotificationUtils.notifyUploadFailed(task);
                     } else {
-                        com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadFailed(task);
+                        SftpNotificationUtils.notifyDownloadFailed(task);
                     }
                 }
             } catch (Exception e) {
                 log.error("Transfer failed for task: {}", task.getFileName(), e);
                 task.fail(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
                 if (task.getType() == TransferTask.Type.UPLOAD) {
-                    com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyUploadFailed(task);
+                    SftpNotificationUtils.notifyUploadFailed(task);
                 } else {
-                    com.jgl.bovinishell.ssh.SftpNotificationUtils.notifyDownloadFailed(task);
+                    SftpNotificationUtils.notifyDownloadFailed(task);
                 }
             } finally {
                 if (acquired) {

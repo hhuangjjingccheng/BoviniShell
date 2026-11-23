@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui.editor;
 
-import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -180,7 +181,7 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         try {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+            if (!AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                 g2.setColor(ThemeUtils.getCardBackgroundColor());
                 g2.fillRect(0, 0, getWidth(), getHeight());
             }

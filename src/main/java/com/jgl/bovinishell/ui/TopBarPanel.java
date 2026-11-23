@@ -427,11 +427,11 @@ public class TopBarPanel extends JPanel {
             showMorePopupMenu(moreBtn);
         });
 
-        EventBusManager.subscribe(FolderSwitchedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(event.getFolderName()));
         });
 
-        EventBusManager.subscribe(LocalDataSavedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(resolveCurrentFolder()));
         });
 

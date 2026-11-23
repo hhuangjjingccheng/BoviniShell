@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.ShortcutManager;
+import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -334,7 +335,7 @@ public class KeymapSettingsPanel extends JPanel implements SettingsSection {
         }
     }
 
-    public static class KeycapBadge extends com.jgl.bovinishell.ui.dialog.SettingsDialog.KeycapBadge {
+    public static class KeycapBadge extends SettingsDialog.KeycapBadge {
         public KeycapBadge(String text, boolean isSelected) {
             super(text, isSelected);
         }

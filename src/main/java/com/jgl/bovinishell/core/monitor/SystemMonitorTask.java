@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -74,7 +75,7 @@ public class SystemMonitorTask implements Runnable {
             }
         } catch (IOException e) {
             if (Thread.currentThread().isInterrupted()
-                    || e instanceof java.io.InterruptedIOException
+                    || e instanceof InterruptedIOException
                     || (e.getMessage() != null && e.getMessage().contains("Interrupted"))) {
                 cancelled = true;
                 Thread.currentThread().interrupt();

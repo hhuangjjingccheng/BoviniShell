@@ -540,8 +540,8 @@ public class SystemInfoPanel extends RoundedCardPanel {
             }
         });
 
-        EventBusManager.subscribe(SessionSwitchedEvent.class, this::onSessionSwitched);
-        EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSessionStatus);
+        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, this::onSessionSwitched);
+        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, this::onSessionStatus);
     }
 
     public void onSessionSwitched(SessionSwitchedEvent event) {

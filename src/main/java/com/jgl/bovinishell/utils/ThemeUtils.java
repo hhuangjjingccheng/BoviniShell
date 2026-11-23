@@ -9,6 +9,7 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 
 import javax.swing.*;
 import org.slf4j.Logger;
@@ -415,7 +416,7 @@ public class ThemeUtils {
         UIManager.put("ComboBox.arc", compArc);
 
         // 统一 PopupMenu / MenuItem 全局菜单标准，消除蓝色选中项，统一使用暗色悬浮圆角与弹框背景壁纸
-        UIManager.put("PopupMenuUI", com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.WallpaperPopupMenuUI.class.getName());
+        UIManager.put("PopupMenuUI", DialogWallpaperSupport.WallpaperPopupMenuUI.class.getName());
         UIManager.put("PopupMenu.background", cardBg);
         UIManager.put("PopupMenu.borderColor", separatorColor);
         UIManager.put("PopupMenu.borderCornerRadius", 8);
@@ -428,7 +429,7 @@ public class ThemeUtils {
         UIManager.put("RadioButtonMenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
 
         // 全局注册弹框与弹窗背景壁纸拦截支持
-        com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.initGlobalSupport();
+        DialogWallpaperSupport.initGlobalSupport();
 
         // 全局注册 IDEA 规范的悬浮极简滚动条
         ScrollBarUtils.configureGlobalScrollBarDefaults();

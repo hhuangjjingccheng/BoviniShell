@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.ui.dialog.DialogTitleBarPanel;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FileUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -265,7 +266,7 @@ public class FolderTransferDetailDialog extends JDialog {
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW
         );
-        com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.install(this);
+        DialogWallpaperSupport.install(this);
     }
 
     private void loadData() {

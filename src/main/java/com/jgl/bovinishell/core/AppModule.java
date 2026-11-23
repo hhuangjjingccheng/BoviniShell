@@ -34,11 +34,21 @@ import com.jgl.bovinishell.mcp.tools.SftpFileTool;
 import com.jgl.bovinishell.mcp.tools.SshBackgroundExecTool;
 import com.jgl.bovinishell.mcp.tools.TerminalReadScreenTool;
 import com.jgl.bovinishell.mcp.tools.TerminalSendCommandTool;
+import com.jgl.bovinishell.pipeline.CommandFilter;
+import com.jgl.bovinishell.pipeline.CommandPipeline;
+import com.jgl.bovinishell.pipeline.filter.DangerousCommandFilter;
+import com.jgl.bovinishell.pipeline.filter.HistoryAuditFilter;
+import com.jgl.bovinishell.pipeline.filter.VariableInterpolationFilter;
+import com.jgl.bovinishell.pipeline.impl.DefaultCommandPipeline;
 import com.jgl.bovinishell.playbook.JsonPlaybookRepository;
 import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
 import com.jgl.bovinishell.playbook.PlaybookRepository;
 import com.jgl.bovinishell.repository.*;
 import com.jgl.bovinishell.repository.impl.*;
+import com.jgl.bovinishell.service.ConfigImportExportService;
+import com.jgl.bovinishell.service.SessionHierarchyService;
+import com.jgl.bovinishell.service.impl.ConfigImportExportServiceImpl;
+import com.jgl.bovinishell.service.impl.SessionHierarchyServiceImpl;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
@@ -87,21 +97,21 @@ public class AppModule extends AbstractModule {
         bind(ContainerDiscoveryService.class).asEagerSingleton();
 
         // 领域服务绑定
-        bind(com.jgl.bovinishell.service.SessionHierarchyService.class)
-                .to(com.jgl.bovinishell.service.impl.SessionHierarchyServiceImpl.class)
+        bind(SessionHierarchyService.class)
+                .to(SessionHierarchyServiceImpl.class)
                 .asEagerSingleton();
-        bind(com.jgl.bovinishell.service.ConfigImportExportService.class)
-                .to(com.jgl.bovinishell.service.impl.ConfigImportExportServiceImpl.class)
+        bind(ConfigImportExportService.class)
+                .to(ConfigImportExportServiceImpl.class)
                 .asEagerSingleton();
 
         // 命令执行责任链管道与过滤器 (Pipeline / Chain of Responsibility)
-        Multibinder<com.jgl.bovinishell.pipeline.CommandFilter> filterBinder =
-                Multibinder.newSetBinder(binder(), com.jgl.bovinishell.pipeline.CommandFilter.class);
-        filterBinder.addBinding().to(com.jgl.bovinishell.pipeline.filter.VariableInterpolationFilter.class);
-        filterBinder.addBinding().to(com.jgl.bovinishell.pipeline.filter.DangerousCommandFilter.class);
-        filterBinder.addBinding().to(com.jgl.bovinishell.pipeline.filter.HistoryAuditFilter.class);
-        bind(com.jgl.bovinishell.pipeline.CommandPipeline.class)
-                .to(com.jgl.bovinishell.pipeline.impl.DefaultCommandPipeline.class)
+        Multibinder<CommandFilter> filterBinder =
+                Multibinder.newSetBinder(binder(), CommandFilter.class);
+        filterBinder.addBinding().to(VariableInterpolationFilter.class);
+        filterBinder.addBinding().to(DangerousCommandFilter.class);
+        filterBinder.addBinding().to(HistoryAuditFilter.class);
+        bind(CommandPipeline.class)
+                .to(DefaultCommandPipeline.class)
                 .asEagerSingleton();
 
         // 网络与 SSH 单例服务

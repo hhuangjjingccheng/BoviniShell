@@ -3,6 +3,7 @@ package com.jgl.bovinishell.repository;
 import com.jgl.bovinishell.config.KeyConfig;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * SSH 密钥凭据仓储接口。
@@ -20,7 +21,7 @@ public interface KeyRepository {
      * @param name 密钥名称
      * @return 匹配的密钥配置，若不存在则为 empty
      */
-    java.util.Optional<KeyConfig> findByName(String name);
+    Optional<KeyConfig> findByName(String name);
 
     /**
      * 全量持久化保存密钥配置列表。

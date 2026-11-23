@@ -131,7 +131,7 @@ public class BoviniShellLauncher {
         // 若用户在配置中开启了本地嵌入式 MCP Server，则在后台按配置自动启动
         if (startupConfig != null && startupConfig.getMcp() != null && startupConfig.getMcp().isEnabled()
                 && !AppConstants.isUnitTestEnvironment()) {
-            AppExecutors.virtualExecutor().execute(() -> {
+            AppExecutors.executeVirtual(() -> {
                 try {
                     EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
                     if (mcpServer != null) {
@@ -212,8 +212,8 @@ public class BoviniShellLauncher {
                                 ReleaseInfo rel = result.latestRelease();
                                 boolean isEn = I18nUtils.getCurrentLocale() != null
                                         && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
-                                String nowTime = java.time.LocalDateTime.now()
-                                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
+                                String nowTime = LocalDateTime.now()
+                                        .format(DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
                                 NotificationItem item = new NotificationItem(
                                         isEn ? "New Version Available: v" + rel.getVersion() : "发现新版本：v" + rel.getVersion(),
                                         isEn ? "Open Settings > About to download and update with one click."

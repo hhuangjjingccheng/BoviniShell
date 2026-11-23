@@ -149,29 +149,9 @@ public class GitDiffTool implements McpToolHandler {
     }
 
     private File resolveRepoDir(JsonObject arguments) {
-        if (arguments != null && arguments.has("repoPath") && !arguments.get("repoPath").isJsonNull()) {
-            String path = arguments.get("repoPath").getAsString().trim();
-            if (!path.isEmpty()) {
-                return new File(path);
-            }
-        }
-        try {
-            AppConfig appConfig = configRepository != null ? configRepository.loadConfig() : null;
-            if (appConfig == null) {
-                ConfigRepository repo = AppContext.getService(ConfigRepository.class);
-                if (repo != null) {
-                    appConfig = repo.loadConfig();
-                }
-            }
-            CloudSyncConfig syncCfg = appConfig != null ? appConfig.getCloudSync() : null;
-            String custom = syncCfg != null ? syncCfg.getGitLocalRepoDir() : "";
-            File dir = new File((custom != null && !custom.isBlank()) ? custom : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);
-            if (dir.exists()) {
-                return dir;
-            }
-        } catch (Throwable t) {
-            log.trace("解析默认 Git 仓库目录异常: {}", t.getMessage());
-        }
-        return new File(".");
+        String explicitPath = (arguments != null && arguments.has("repoPath") && !arguments.get("repoPath").isJsonNull())
+                ? arguments.get("repoPath").getAsString()
+                : null;
+        return gitEnvironmentService.resolveWorkspaceRepoDir(explicitPath, configRepository);
     }
 }

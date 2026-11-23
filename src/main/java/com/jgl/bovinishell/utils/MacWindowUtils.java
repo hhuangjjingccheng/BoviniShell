@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.utils;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.sun.jna.Callback;
@@ -27,6 +28,11 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -85,9 +91,9 @@ public final class MacWindowUtils {
     private static LayoutCallback swizzledLayoutCallback = null;
     private static final ReentrantLock MAC_LOCK = new ReentrantLock();
 
-    private static final java.util.Map<Pointer, Double> windowTargetYMap = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Map<Window, Double> javaWindowTargetYMap = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-    private static final java.util.Set<LibDispatch.DispatchCallback> ACTIVE_DISPATCH_CALLBACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Map<Pointer, Double> windowTargetYMap = new ConcurrentHashMap<>();
+    private static final Map<Window, Double> javaWindowTargetYMap = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Set<LibDispatch.DispatchCallback> ACTIVE_DISPATCH_CALLBACKS = ConcurrentHashMap.newKeySet();
 
     /**
      * 强引用保活分发到 AppKit 主线程队列执行，彻底杜绝 JNA 匿名回调被 JVM GC 提前回收导致的 SIGSEGV 原生闪退。
@@ -136,7 +142,7 @@ public final class MacWindowUtils {
     });
 
     private static volatile ScheduledFuture<?> pendingResizeAdjustmentFuture = null;
-    private static final Object RESIZE_LOCK = new Object();
+    private static final ReentrantLock RESIZE_LOCK = new ReentrantLock();
     private static volatile long lastZoomTimestamp = 0;
 
     /**
@@ -492,9 +498,9 @@ public final class MacWindowUtils {
         });
 
         // 2. 窗口首次物理打开事件 (windowOpened) 再次确保无缝完成透明度与红绿灯校准
-        window.addWindowListener(new java.awt.event.WindowAdapter() {
+        window.addWindowListener(new WindowAdapter() {
             @Override
-            public void windowOpened(java.awt.event.WindowEvent e) {
+            public void windowOpened(WindowEvent e) {
                 triggerInitialAdjustment(window);
             }
         });
@@ -504,7 +510,8 @@ public final class MacWindowUtils {
             @Override
             public void componentResized(ComponentEvent e) {
                 if (cachedMainWindowPtr != null) {
-                    synchronized (RESIZE_LOCK) {
+                    RESIZE_LOCK.lock();
+                    try {
                         if (pendingResizeAdjustmentFuture != null && !pendingResizeAdjustmentFuture.isDone()) {
                             pendingResizeAdjustmentFuture.cancel(false);
                         }
@@ -515,6 +522,8 @@ public final class MacWindowUtils {
                                 }
                             });
                         }, 120, TimeUnit.MILLISECONDS);
+                    } finally {
+                        RESIZE_LOCK.unlock();
                     }
                 }
             }
@@ -542,7 +551,7 @@ public final class MacWindowUtils {
             rootPane.putClientProperty("apple.awt.fullWindowContent", true);
             rootPane.putClientProperty("apple.awt.transparentTitleBar", true);
             rootPane.putClientProperty("apple.awt.windowTitleVisible", false);
-            rootPane.putClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
+            rootPane.putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
         }
 
         if (!nativeInitialized) {
@@ -579,7 +588,8 @@ public final class MacWindowUtils {
             @Override
             public void componentResized(ComponentEvent e) {
                 if (dialog.isShowing()) {
-                    synchronized (RESIZE_LOCK) {
+                    RESIZE_LOCK.lock();
+                    try {
                         if (pendingResizeAdjustmentFuture != null && !pendingResizeAdjustmentFuture.isDone()) {
                             pendingResizeAdjustmentFuture.cancel(false);
                         }
@@ -592,6 +602,8 @@ public final class MacWindowUtils {
                                 }
                             });
                         }, 120, TimeUnit.MILLISECONDS);
+                    } finally {
+                        RESIZE_LOCK.unlock();
                     }
                 }
             }

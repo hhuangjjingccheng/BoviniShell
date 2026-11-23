@@ -83,7 +83,7 @@ public class PlaybookExecutionSafetyAndRoutingTest {
                     g2.dispose();
                 }
 
-                File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/playbook_no_ssh_intercepted_visual.png");
+                File out = new File("target/test-snapshots/playbook_no_ssh_intercepted_visual.png");
                 ImageIO.write(img, "png", out);
                 System.out.println("Saved interception visual artifact: " + out.getAbsolutePath());
 

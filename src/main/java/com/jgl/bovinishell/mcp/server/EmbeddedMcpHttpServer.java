@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -175,7 +176,7 @@ public class EmbeddedMcpHttpServer {
         } catch (IOException e) {
             this.running = false;
             this.failedPort = port;
-            boolean isBindConflict = e instanceof java.net.BindException
+            boolean isBindConflict = e instanceof BindException
                     || (e.getMessage() != null && (e.getMessage().contains("Address already in use") || e.getMessage().contains("already in use")));
             if (isBindConflict) {
                 this.lastErrorMessage = I18nUtils.getString(I18nKeys.MCP_STATUS_PORT_OCCUPIED, String.valueOf(port));

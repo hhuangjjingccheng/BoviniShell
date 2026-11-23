@@ -138,7 +138,7 @@ public class GitLogPanelTreeTest {
                     g2.dispose();
                     frame.dispose();
 
-                    ImageIO.write(bi, "png", new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/gitlog_panel_verified.png"));
+                    ImageIO.write(bi, "png", new File("target/test-snapshots/gitlog_panel_verified.png"));
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }

@@ -7,10 +7,13 @@ import com.google.inject.Singleton;
 import com.google.inject.name.Named;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.CloudSyncConfig;
+import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.utils.PasswordCrypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -144,24 +147,24 @@ public class JsonConfigRepository implements ConfigRepository {
 
     private void upgradeSensitiveConfigFieldsIfNeeded(AppConfig config) {
         boolean upgraded = false;
-        com.jgl.bovinishell.config.CloudSyncConfig cs = config.getCloudSync();
+        CloudSyncConfig cs = config.getCloudSync();
         if (cs != null) {
-            if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(cs.getEncryptedMasterPassword())) {
-                cs.setEncryptedMasterPassword(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(cs.getEncryptedMasterPassword()));
+            if (PasswordCrypto.isLegacyCipherText(cs.getEncryptedMasterPassword())) {
+                cs.setEncryptedMasterPassword(PasswordCrypto.encrypt(cs.getEncryptedMasterPassword()));
                 upgraded = true;
             }
-            if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(cs.getEncryptedAccessToken())) {
-                cs.setEncryptedAccessToken(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(cs.getEncryptedAccessToken()));
+            if (PasswordCrypto.isLegacyCipherText(cs.getEncryptedAccessToken())) {
+                cs.setEncryptedAccessToken(PasswordCrypto.encrypt(cs.getEncryptedAccessToken()));
                 upgraded = true;
             }
-            if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(cs.getEncryptedWebDavPassword())) {
-                cs.setEncryptedWebDavPassword(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(cs.getEncryptedWebDavPassword()));
+            if (PasswordCrypto.isLegacyCipherText(cs.getEncryptedWebDavPassword())) {
+                cs.setEncryptedWebDavPassword(PasswordCrypto.encrypt(cs.getEncryptedWebDavPassword()));
                 upgraded = true;
             }
         }
-        com.jgl.bovinishell.config.McpConfig mcp = config.getMcp();
+        McpConfig mcp = config.getMcp();
         if (mcp != null && "bs_mcp_default_token_auto_replaced".equals(mcp.getRawAuthToken())) {
-            mcp.setAuthToken(com.jgl.bovinishell.config.McpConfig.generateRandomToken());
+            mcp.setAuthToken(McpConfig.generateRandomToken());
             upgraded = true;
         }
         if (upgraded && (!AppConstants.isUnitTestEnvironment() || devFileOverride != null || !AppConstants.APP_DATA_DIR.equals(baseDir))) {

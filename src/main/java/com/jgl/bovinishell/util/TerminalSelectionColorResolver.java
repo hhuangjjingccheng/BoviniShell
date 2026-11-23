@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.TerminalConfig;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.awt.Color;
 import java.util.Objects;
 
 /**
@@ -193,13 +194,13 @@ public final class TerminalSelectionColorResolver {
         }
 
         @NotNull
-        public java.awt.Color getAwtBackground() {
-            return new java.awt.Color(background.getRGB(), true);
+        public Color getAwtBackground() {
+            return new Color(background.getRGB(), true);
         }
 
         @NotNull
-        public java.awt.Color getAwtForeground() {
-            return new java.awt.Color(foreground.getRGB(), true);
+        public Color getAwtForeground() {
+            return new Color(foreground.getRGB(), true);
         }
 
         @Override

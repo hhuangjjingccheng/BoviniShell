@@ -12,6 +12,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.utils.PasswordCrypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -114,12 +115,12 @@ public class JsonKeyRepository implements KeyRepository {
             if (list != null) {
                 for (KeyConfig key : list) {
                     if (key != null && key.getName() != null && !key.getName().trim().isEmpty()) {
-                        if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(key.getEncryptedPrivateKey())) {
-                            key.setEncryptedPrivateKey(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(key.getEncryptedPrivateKey()));
+                        if (PasswordCrypto.isLegacyCipherText(key.getEncryptedPrivateKey())) {
+                            key.setEncryptedPrivateKey(PasswordCrypto.encrypt(key.getEncryptedPrivateKey()));
                             needsUpgrade = true;
                         }
-                        if (com.jgl.bovinishell.utils.PasswordCrypto.isLegacyCipherText(key.getEncryptedPassphrase())) {
-                            key.setEncryptedPassphrase(com.jgl.bovinishell.utils.PasswordCrypto.encrypt(key.getEncryptedPassphrase()));
+                        if (PasswordCrypto.isLegacyCipherText(key.getEncryptedPassphrase())) {
+                            key.setEncryptedPassphrase(PasswordCrypto.encrypt(key.getEncryptedPassphrase()));
                             needsUpgrade = true;
                         }
                         cache.add(key);

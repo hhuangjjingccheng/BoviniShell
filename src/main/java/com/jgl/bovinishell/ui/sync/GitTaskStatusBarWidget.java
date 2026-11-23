@@ -73,7 +73,7 @@ public class GitTaskStatusBarWidget extends JPanel {
     }
 
     private void initEvents() {
-        EventBusManager.subscribe(GitTaskProgressEvent.class, this::onGitTaskProgressEvent);
+        EventBusManager.subscribeWeak(this, GitTaskProgressEvent.class, this::onGitTaskProgressEvent);
     }
 
     private void onGitTaskProgressEvent(GitTaskProgressEvent event) {

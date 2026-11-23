@@ -32,6 +32,7 @@ import java.awt.event.MouseEvent;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -520,7 +521,7 @@ public class SftpBrowserWidget extends JPanel {
 
         // 配置拖拽传输处理器 (DnD：支持外部拖入上传、向外拖出下载、内部拖拽移动)
         SftpTransferHandler transferHandler = new SftpTransferHandler(this, fileTable);
-        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+        if (!GraphicsEnvironment.isHeadless()) {
             fileTable.setDragEnabled(true);
             fileTable.setDropMode(DropMode.ON);
         }
@@ -927,7 +928,7 @@ public class SftpBrowserWidget extends JPanel {
     public List<SftpFileItem> getSelectedItems() {
         int[] selectedRows = fileTable.getSelectedRows();
         if (selectedRows == null || selectedRows.length == 0) {
-            return java.util.Collections.emptyList();
+            return Collections.emptyList();
         }
         List<SftpFileItem> items = new ArrayList<>();
         for (int row : selectedRows) {

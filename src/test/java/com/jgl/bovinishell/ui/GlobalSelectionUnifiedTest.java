@@ -340,7 +340,7 @@ public class GlobalSelectionUnifiedTest {
                 panel.paint(g2);
                 g2.dispose();
 
-                File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/46b1e75e-a936-40ed-8afd-4512dd68cbb9/playbook_selection_verified.png");
+                File out = new File("target/test-snapshots/playbook_selection_verified.png");
                 javax.imageio.ImageIO.write(img, "png", out);
             } catch (Exception e) {
                 fail("生成 PlaybookPanel 视觉验证图失败: " + e.getMessage());

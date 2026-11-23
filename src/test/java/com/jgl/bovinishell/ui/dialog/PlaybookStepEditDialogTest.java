@@ -61,12 +61,12 @@ public class PlaybookStepEditDialogTest {
                     g2.dispose();
                 }
 
-                File out = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/playbook_step_edit_dialog_visual.png");
+                File out = new File("target/test-snapshots/playbook_step_edit_dialog_visual.png");
                 ImageIO.write(img, "png", out);
                 System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
 
                 // 生成与用户原图体验的对比验证图 (对比狭窄行内编辑 vs 现代化全量弹窗编辑)
-                File userUploaded = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/.user_uploaded/media_1794622252600_5282aecb.jpg");
+                File userUploaded = new File("target/test-snapshots/.user_uploaded/media_1794622252600_5282aecb.jpg");
                 if (userUploaded.exists()) {
                     BufferedImage userImg = ImageIO.read(userUploaded);
                     int compW = userImg.getWidth() + img.getWidth() + 40;
@@ -91,7 +91,7 @@ public class PlaybookStepEditDialogTest {
                     } finally {
                         cg2.dispose();
                     }
-                    File compOut = new File("/Users/hhuangjjingccheng/.gemini/antigravity/brain/1c0209dd-5ffd-4c0c-87be-546a57326f7b/playbook_step_edit_comparison.png");
+                    File compOut = new File("target/test-snapshots/playbook_step_edit_comparison.png");
                     ImageIO.write(comp, "png", compOut);
                     System.out.println("Saved comparison artifact: " + compOut.getAbsolutePath());
                 }

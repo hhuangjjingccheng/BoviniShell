@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.AlignedSliderUI;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
@@ -29,6 +30,7 @@ import com.jgl.bovinishell.ui.dialog.settings.ImportExportSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.JavaRuntimeSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.McpSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.ScriptEditorSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.SystemGeneralSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.TerminalConnectionSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.ThemePackageImporter;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -227,6 +229,7 @@ public class SettingsDialog extends JDialog {
     private JPanel dialogWpPreviewCard;
 
     // 2. 系统面板组件
+    private SystemGeneralSettingsPanel systemGeneralSettingsPanel;
     private JCheckBox restoreSessionsCheckBox;
     private JCheckBox confirmExitCheckBox;
     private JLabel dataPathValueLabel;
@@ -587,7 +590,11 @@ public class SettingsDialog extends JDialog {
         cardsPanel.add(createScrollablePanel(createAppearancePanel()), CARD_APPEARANCE);
         cardsPanel.add(createScrollablePanel(createAreaWallpapersPanel()), CARD_AREA_WALLPAPERS);
         cardsPanel.add(createScrollablePanel(createDialogWallpaperPanel()), CARD_DIALOG_WALLPAPER);
-        cardsPanel.add(createScrollablePanel(createSystemSettingsPanel()), CARD_SYSTEM);
+        systemGeneralSettingsPanel = new SystemGeneralSettingsPanel();
+        restoreSessionsCheckBox = systemGeneralSettingsPanel.getRestoreSessionsCheckBox();
+        confirmExitCheckBox = systemGeneralSettingsPanel.getConfirmExitCheckBox();
+        dataPathValueLabel = systemGeneralSettingsPanel.getDataPathValueLabel();
+        cardsPanel.add(createScrollablePanel(systemGeneralSettingsPanel), CARD_SYSTEM);
         keymapSettingsPanel = new KeymapSettingsPanel();
         cardsPanel.add(keymapSettingsPanel, CARD_KEYMAP);
         cardsPanel.add(createScrollablePanel(createTerminalDisplayPanel()), CARD_TERMINAL_DISPLAY);
@@ -1922,7 +1929,7 @@ public class SettingsDialog extends JDialog {
                     boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
 
                     // 1. 外框与顶栏说明（弹框壁纸开启时自动切换为方案 A 微透水晶玻璃外框）
-                    boolean hasDialogWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    boolean hasDialogWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     Color winFrameBg = hasDialogWp
                             ? ThemeUtils.getGlassCardBackground()
                             : (isDark ? new Color(20, 21, 24) : new Color(238, 241, 246));
@@ -2551,7 +2558,7 @@ public class SettingsDialog extends JDialog {
                     boolean isEn = langSelectBtn != null && langSelectBtn.getSelectedIndex() == 1;
 
                     // 1. 绘制微缩主窗口外框与顶部标题栏 (macOS 红绿灯 + 布局说明，实时预览四边自定义 RGB 与透明度)
-                    boolean hasDialogWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                    boolean hasDialogWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                     Color customBase = resolveCurrentFrameColor();
                     int previewAlpha = currentFrameTransparency < 100
                             ? Math.max(45, Math.round(255 * (100 - currentFrameTransparency) / 100.0f))
@@ -2886,85 +2893,8 @@ public class SettingsDialog extends JDialog {
         };
     }
 
-    /**
-     * 2. 系统与常规面板 (SystemSettingsPanel)
-     */
-    private JPanel createSystemSettingsPanel() {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 0, 6, 12);
-        gbc.anchor = GridBagConstraints.WEST;
-
-        // 1. 启动与退出
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 1;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(4, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_STARTUP_EXIT)), gbc);
-
-        gbc.gridy = 1;
-        gbc.insets = new Insets(4, 0, 6, 12);
-        restoreSessionsCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_RESTORE_SESSIONS));
-        restoreSessionsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        restoreSessionsCheckBox.setOpaque(false);
-        form.add(restoreSessionsCheckBox, gbc);
-
-        gbc.gridy = 2;
-        gbc.insets = new Insets(4, 0, 6, 12);
-        confirmExitCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_CONFIRM_EXIT));
-        confirmExitCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        confirmExitCheckBox.setOpaque(false);
-        form.add(confirmExitCheckBox, gbc);
-
-        // 2. 数据与工作区
-        gbc.gridy = 3;
-        gbc.insets = new Insets(18, 0, 8, 0);
-        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DATA_STORAGE)), gbc);
-
-        gbc.gridy = 4;
-        gbc.insets = new Insets(4, 0, 6, 12);
-        JPanel pathRow = new JPanel();
-        pathRow.setLayout(new BoxLayout(pathRow, BoxLayout.X_AXIS));
-        pathRow.setOpaque(false);
-        JLabel pLbl = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_DATA_PATH));
-        pLbl.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
-        File configDir = new File(AppConstants.APP_DATA_DIR);
-        dataPathValueLabel = new JLabel(configDir.getAbsolutePath());
-        dataPathValueLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
-        dataPathValueLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        dataPathValueLabel.setToolTipText(configDir.getAbsolutePath());
-        dataPathValueLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        dataPathValueLabel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                try {
-                    if (!configDir.exists()) {
-                        configDir.mkdirs();
-                    }
-                    Desktop.getDesktop().open(configDir);
-                } catch (Exception ex) {
-                    log.warn("Failed to open data directory: {}", ex.getMessage());
-                }
-            }
-        });
-        pathRow.add(pLbl);
-        pathRow.add(Box.createHorizontalStrut(6));
-        pathRow.add(dataPathValueLabel);
-        form.add(pathRow, gbc);
-
-        // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
-        gbc.gridx = 0;
-        gbc.gridy = 5;
-        gbc.gridwidth = 2;
-        gbc.weightx = 1.0;
-        gbc.weighty = 1.0;
-        gbc.fill = GridBagConstraints.BOTH;
-        form.add(Box.createGlue(), gbc);
-
-        return createFormWrapper(form);
+    public SystemGeneralSettingsPanel getSystemGeneralSettingsPanel() {
+        return systemGeneralSettingsPanel;
     }
 
     /**
@@ -3533,7 +3463,7 @@ public class SettingsDialog extends JDialog {
 
                     // 2. 若存在壁纸则复用壁纸轻量底图
                     if (previewImageCache != null) {
-                        g2.clip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
+                        g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
                         try {
                             int imgW = previewImageCache.getWidth();
                             int imgH = previewImageCache.getHeight();
@@ -3664,7 +3594,7 @@ public class SettingsDialog extends JDialog {
 
                     // 3. 图片与遮罩
                     if (previewImageCache != null) {
-                        g2.clip(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
+                        g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, 7, 7));
                         try {
                             int imgW = previewImageCache.getWidth();
                             int imgH = previewImageCache.getHeight();
@@ -3765,49 +3695,6 @@ public class SettingsDialog extends JDialog {
         return mcpSettingsPanel;
     }
 
-    private String getMcpPolicyByIndex(int index) {
-        return McpSettingsPanel.getMcpPolicyByIndex(index);
-    }
-
-    private int getIndexByMcpPolicy(String policy) {
-        return McpSettingsPanel.getIndexByMcpPolicy(policy);
-    }
-
-    /**
-     * 7. 关于面板 (AboutPanel) — 委托至独立配置段组件 AboutSettingsPanel
-     */
-    private JPanel createAboutPanel() {
-        if (aboutSettingsPanel == null) {
-            aboutSettingsPanel = new AboutSettingsPanel(this);
-            checkUpdateBtn = aboutSettingsPanel.getCheckUpdateBtn();
-            downloadUpdateBtn = aboutSettingsPanel.getDownloadUpdateBtn();
-            applyUpdateBtn = aboutSettingsPanel.getApplyUpdateBtn();
-            autoCheckUpdateCheckBox = aboutSettingsPanel.getAutoCheckUpdateCheckBox();
-            updateStatusLabel = aboutSettingsPanel.getUpdateStatusLabel();
-        }
-        return (JPanel) aboutSettingsPanel.createComponent();
-    }
-
-    /**
-     * 快捷键中心面板 (KeymapPanel) — 委托至独立配置段组件 KeymapSettingsPanel
-     */
-    private JPanel createKeymapPanel() {
-        if (keymapSettingsPanel == null) {
-            keymapSettingsPanel = new KeymapSettingsPanel();
-        }
-        return keymapSettingsPanel;
-    }
-
-    /**
-     * 导入导出设置面板 (ImportExportPanel) — 委托至独立配置段组件 ImportExportSettingsPanel
-     */
-    private JPanel createImportExportPanel() {
-        if (importExportSettingsPanel == null) {
-            importExportSettingsPanel = new ImportExportSettingsPanel(this);
-        }
-        return (JPanel) importExportSettingsPanel.createComponent();
-    }
-
     public static class KeymapEntry extends KeymapSettingsPanel.KeymapEntry {
         public KeymapEntry(String categoryKey, String actionKey, String macShortcut, String winShortcut, String keywords) {
             super(categoryKey, actionKey, macShortcut, winShortcut, keywords);
@@ -3859,7 +3746,7 @@ public class SettingsDialog extends JDialog {
                 int arc = 6;
 
                 boolean dark = ThemeUtils.isDark();
-                boolean hasWp = com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
                 Color bg;
                 Color border;
                 Color fg;
@@ -4008,8 +3895,9 @@ public class SettingsDialog extends JDialog {
         syncGlobalSelectionControls();
 
         // 2. 系统
-        restoreSessionsCheckBox.setSelected(config.isRestoreActiveSessions());
-        confirmExitCheckBox.setSelected(config.isConfirmExit());
+        if (systemGeneralSettingsPanel != null) {
+            systemGeneralSettingsPanel.loadFromConfig(config);
+        }
         if (autoCheckUpdateCheckBox != null) {
             autoCheckUpdateCheckBox.setSelected(config.isAutoCheckUpdate());
         }
@@ -4331,8 +4219,9 @@ public class SettingsDialog extends JDialog {
         currentGlobalSelectionColorHex = "#2F64CA";
         currentGlobalSelectionOpacity = 100;
         syncGlobalSelectionControls();
-        restoreSessionsCheckBox.setSelected(true);
-        confirmExitCheckBox.setSelected(true);
+        if (systemGeneralSettingsPanel != null) {
+            systemGeneralSettingsPanel.resetDefaults();
+        }
         if (autoCheckUpdateCheckBox != null) {
             autoCheckUpdateCheckBox.setSelected(true);
         }
@@ -4422,8 +4311,9 @@ public class SettingsDialog extends JDialog {
         ThemeUtils.applySelectionColors(config);
 
         // 系统
-        config.setRestoreActiveSessions(restoreSessionsCheckBox.isSelected());
-        config.setConfirmExit(confirmExitCheckBox.isSelected());
+        if (systemGeneralSettingsPanel != null) {
+            systemGeneralSettingsPanel.applyToConfig(config);
+        }
         if (autoCheckUpdateCheckBox != null) {
             config.setAutoCheckUpdate(autoCheckUpdateCheckBox.isSelected());
         }

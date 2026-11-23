@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.config;
 
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ProjectRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -213,12 +215,15 @@ public class AppConfig {
     @Deprecated
     public List<String> getFolders() {
         try {
-            return ProjectManager.getProjects();
+            ProjectRepository repo = AppContext.getService(ProjectRepository.class);
+            if (repo != null) {
+                return repo.findAll();
+            }
         } catch (Exception ignored) {
-            List<String> fallback = new ArrayList<>();
-            fallback.add(AppConstants.DEFAULT_FOLDER);
-            return fallback;
         }
+        List<String> fallback = new ArrayList<>();
+        fallback.add(AppConstants.DEFAULT_FOLDER);
+        return fallback;
     }
 
     /**
@@ -230,7 +235,10 @@ public class AppConfig {
     @Deprecated
     public void setFolders(List<String> folders) {
         try {
-            ProjectManager.saveProjects(folders);
+            ProjectRepository repo = AppContext.getService(ProjectRepository.class);
+            if (repo != null) {
+                repo.saveAll(folders);
+            }
         } catch (Exception e) {
             log.debug("兼容保存项目列表异常: {}", e.getMessage());
         }

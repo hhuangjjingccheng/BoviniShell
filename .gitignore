@@ -36,3 +36,6 @@ build/
 .DS_Store
 
 *.log
+hs_err_pid*.log
+cp.txt
+extensions.idx

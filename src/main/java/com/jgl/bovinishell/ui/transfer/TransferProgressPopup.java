@@ -5,6 +5,9 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -72,7 +75,7 @@ public class TransferProgressPopup extends JWindow {
         }
         initComponents();
         initListeners();
-        com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.FLOATING_POPOVER)
+        AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER)
                 .addChangeListener(wallpaperChangeListener);
     }
 
@@ -89,7 +92,7 @@ public class TransferProgressPopup extends JWindow {
                     int h = getHeight();
 
                     // 绘制统一弹框卡片底色、弹框背景壁纸 (AreaType.DIALOG) 与精细圆角边框
-                    com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport.paintPopupCardBackground(g2, w, h, arc, isDark);
+                    DialogWallpaperSupport.paintPopupCardBackground(g2, w, h, arc, isDark);
                 } finally {
                     g2.dispose();
                 }
@@ -607,7 +610,9 @@ public class TransferProgressPopup extends JWindow {
 
     @Override
     public void dispose() {
-        com.jgl.bovinishell.ui.AreaWallpaperRenderer.forArea(com.jgl.bovinishell.model.AreaType.DIALOG)
+        AreaWallpaperRenderer.forArea(AreaType.FLOATING_POPOVER)
+                .removeChangeListener(wallpaperChangeListener);
+        AreaWallpaperRenderer.forArea(AreaType.DIALOG)
                 .removeChangeListener(wallpaperChangeListener);
         if (transferListener != null) {
             TransferManager.getInstance().removeListener(transferListener);

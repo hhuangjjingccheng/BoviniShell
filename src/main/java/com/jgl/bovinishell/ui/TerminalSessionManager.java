@@ -79,13 +79,13 @@ public class TerminalSessionManager {
         // 启动时自动清理：扫描回滚缓存目录并清除历史残留的孤儿 MMAP 临时文件
         MmapScrollbackBuffer.cleanupOrphanBackingFiles();
         // 订阅事件
-        EventBusManager.subscribe(OpenSessionEvent.class, this::onOpenSession);
-        EventBusManager.subscribe(OpenRemoteFileEvent.class, this::onOpenRemoteFile);
-        EventBusManager.subscribe(OpenLocalFileEvent.class, this::onOpenLocalFile);
-        EventBusManager.subscribe(SshSessionStatusEvent.class, this::onSshSessionStatus);
-        EventBusManager.subscribe(ConnectionStateChangedEvent.class, this::onConnectionStateChanged);
-        EventBusManager.subscribe(CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
-        EventBusManager.subscribe(FolderSwitchedEvent.class, this::onFolderSwitched);
+        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, this::onOpenSession);
+        EventBusManager.subscribeWeak(this, OpenRemoteFileEvent.class, this::onOpenRemoteFile);
+        EventBusManager.subscribeWeak(this, OpenLocalFileEvent.class, this::onOpenLocalFile);
+        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, this::onSshSessionStatus);
+        EventBusManager.subscribeWeak(this, ConnectionStateChangedEvent.class, this::onConnectionStateChanged);
+        EventBusManager.subscribeWeak(this, CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, this::onFolderSwitched);
     }
 
     /**

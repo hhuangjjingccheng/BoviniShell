@@ -5,7 +5,7 @@ import com.jediterm.terminal.TtyConnector;
 import com.pty4j.PtyProcess;
 import com.pty4j.WinSize;
 import com.jgl.bovinishell.core.EventBusManager;
-import com.jgl.bovinishell.event.CommandExecutedEvent;
+import com.jgl.bovinishell.core.event.CommandExecutedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

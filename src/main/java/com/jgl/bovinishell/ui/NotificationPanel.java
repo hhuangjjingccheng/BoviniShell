@@ -28,6 +28,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneLayout;
+import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -43,6 +44,8 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.LayoutManager;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -144,7 +147,7 @@ public class NotificationPanel extends RoundedCardPanel {
             }
 
             @Override
-            public void setLayout(java.awt.LayoutManager layout) {
+            public void setLayout(LayoutManager layout) {
                 super.setLayout(new OverlayScrollPaneLayout());
             }
         };
@@ -214,7 +217,7 @@ public class NotificationPanel extends RoundedCardPanel {
     private void initEvents() {
         clearBtn.addActionListener(e -> clearAll());
         try {
-            EventBusManager.subscribe(NewNotificationEvent.class, event -> {
+            EventBusManager.subscribeWeak(this, NewNotificationEvent.class, event -> {
                 SwingUtilities.invokeLater(() -> addNotification(event.getItem()));
             });
         } catch (Throwable t) {
@@ -414,7 +417,7 @@ public class NotificationPanel extends RoundedCardPanel {
     /**
      * 强制视口宽度 100% 同步的滚动面板容器 (ScrollableListPanel)
      */
-    private static class ScrollableListPanel extends JPanel implements javax.swing.Scrollable {
+    private static class ScrollableListPanel extends JPanel implements Scrollable {
         public ScrollableListPanel() {
             super();
         }
@@ -425,12 +428,12 @@ public class NotificationPanel extends RoundedCardPanel {
         }
 
         @Override
-        public int getScrollableUnitIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
             return 16;
         }
 
         @Override
-        public int getScrollableBlockIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
             return 64;
         }
 

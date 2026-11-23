@@ -1,9 +1,10 @@
 package com.jgl.bovinishell.ui.components;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
-import com.jgl.bovinishell.ui.TerminalWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -93,7 +94,7 @@ public class TerminalTileCard extends RoundedCardPanel {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     Color bg = ThemeUtils.getCardBackgroundColor();
-                    if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+                    if (!AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                         // 与平铺前的 SSH 标签栏及下方主区域严格保持一致的底色，消除任何色差
                         g2.setColor(bg);
                         g2.fillRect(0, 0, getWidth(), getHeight());
@@ -244,7 +245,7 @@ public class TerminalTileCard extends RoundedCardPanel {
 
         // --- 2. 中心终端控制台 ---
         if (terminalPanel != null) {
-            boolean hasWp = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+            boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper();
             terminalPanel.setOpaque(!hasWp);
             terminalPanel.setBackground(hasWp ? new Color(0, 0, 0, 0) : ThemeUtils.getCardBackgroundColor());
             terminalPanel.setVisible(true);
@@ -426,7 +427,7 @@ public class TerminalTileCard extends RoundedCardPanel {
             unbindFocusListenersRecursively(terminalPanel);
             remove(terminalPanel);
             terminalPanel.setVisible(true);
-            boolean hasWp = TerminalWallpaperRenderer.getInstance().hasWallpaper();
+            boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper();
             terminalPanel.setOpaque(!hasWp);
             terminalPanel.setBackground(hasWp ? new Color(0, 0, 0, 0) : ThemeUtils.getCardBackgroundColor());
         }
@@ -500,7 +501,7 @@ public class TerminalTileCard extends RoundedCardPanel {
             int h = getHeight();
             int arc = getArc();
             boolean isDark = ThemeUtils.isDark();
-            if (!TerminalWallpaperRenderer.getInstance().hasWallpaper()) {
+            if (!AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper()) {
                 ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
             } else {
                 // 壁纸模式下透出平铺大壁纸，叠加轻微半透明磨砂与高质感圆角边框

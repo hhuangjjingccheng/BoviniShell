@@ -111,26 +111,30 @@ public class EventBusManager {
     }
 
     public void doPost(Object event) {
-        Class<?> eventType = event.getClass();
-        CopyOnWriteArrayList<EventSubscription<?>> subscriptions = listeners.get(eventType);
-        if (subscriptions != null) {
-            List<EventSubscription<?>> deadSubscriptions = null;
-            for (EventSubscription<?> subscription : subscriptions) {
-                if (subscription.isDead()) {
-                    if (deadSubscriptions == null) {
-                        deadSubscriptions = new ArrayList<>();
+        Class<?> currType = event.getClass();
+        while (currType != null && currType != Object.class) {
+            Class<?> eventType = currType;
+            CopyOnWriteArrayList<EventSubscription<?>> subscriptions = listeners.get(eventType);
+            if (subscriptions != null) {
+                List<EventSubscription<?>> deadSubscriptions = null;
+                for (EventSubscription<?> subscription : subscriptions) {
+                    if (subscription.isDead()) {
+                        if (deadSubscriptions == null) {
+                            deadSubscriptions = new ArrayList<>();
+                        }
+                        deadSubscriptions.add(subscription);
+                    } else {
+                        dispatch(event, subscription);
                     }
-                    deadSubscriptions.add(subscription);
-                } else {
-                    dispatch(event, subscription);
+                }
+                if (deadSubscriptions != null) {
+                    subscriptions.removeAll(deadSubscriptions);
+                    if (subscriptions.isEmpty()) {
+                        listeners.remove(eventType, subscriptions);
+                    }
                 }
             }
-            if (deadSubscriptions != null) {
-                subscriptions.removeAll(deadSubscriptions);
-                if (subscriptions.isEmpty()) {
-                    listeners.remove(eventType, subscriptions);
-                }
-            }
+            currType = currType.getSuperclass();
         }
     }
 

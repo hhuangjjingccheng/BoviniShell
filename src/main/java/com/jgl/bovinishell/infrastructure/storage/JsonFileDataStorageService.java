@@ -42,7 +42,11 @@ public class JsonFileDataStorageService implements DataStorageService {
 
     @Inject
     public JsonFileDataStorageService(@Named("app.data.dir") String baseDir, EventBusManager eventBusManager) {
-        this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
+        String effectiveDir = (baseDir != null && !baseDir.isEmpty()) ? baseDir : AppConstants.APP_DATA_DIR;
+        if (AppConstants.isUnitTestEnvironment() && AppConstants.APP_DATA_DIR.equals(effectiveDir)) {
+            effectiveDir = new File(System.getProperty("java.io.tmpdir"), "bovinishell-test-appdata").getAbsolutePath();
+        }
+        this.baseDir = effectiveDir;
         this.eventBusManager = eventBusManager;
         this.gson = new GsonBuilder()
                 .setPrettyPrinting()

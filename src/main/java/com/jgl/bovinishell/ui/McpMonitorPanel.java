@@ -225,7 +225,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
         });
 
         try {
-            EventBusManager.subscribe(McpAuditEvent.class, event -> {
+            EventBusManager.subscribeWeak(this, McpAuditEvent.class, event -> {
                 if (event != null && event.getRecord() != null) {
                     if (SwingUtilities.isEventDispatchThread()) {
                         addAuditRecord(event.getRecord());
@@ -234,14 +234,14 @@ public class McpMonitorPanel extends RoundedCardPanel {
                     }
                 }
             });
-            EventBusManager.subscribe(McpServerStateEvent.class, event -> {
+            EventBusManager.subscribeWeak(this, McpServerStateEvent.class, event -> {
                 if (SwingUtilities.isEventDispatchThread()) {
                     refreshServerStatus();
                 } else {
                     SwingUtilities.invokeLater(this::refreshServerStatus);
                 }
             });
-            EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+            EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
                 if (SwingUtilities.isEventDispatchThread()) {
                     refreshServerStatus();
                 } else {

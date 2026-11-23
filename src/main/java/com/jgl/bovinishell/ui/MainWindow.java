@@ -14,6 +14,7 @@ import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
+import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
@@ -31,7 +32,9 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.beans.Beans;
 import java.io.File;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 主窗口 (MainWindow)
@@ -378,19 +381,19 @@ public class MainWindow extends JFrame {
     }
 
     private void subscribeEvents() {
-        EventBusManager.subscribe(OpenNewSessionDialogEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, OpenNewSessionDialogEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 SessionConfig result = NewSessionDialog.showDialog(this, null, terminalAreaController.getCurrentFolder());
                 if (result != null) refreshData();
             });
         });
-        EventBusManager.subscribe(EditSessionEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, EditSessionEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 SessionConfig result = NewSessionDialog.showDialog(this, event.getSessionConfig(), terminalAreaController.getCurrentFolder());
                 if (result != null) refreshData();
             });
         });
-        EventBusManager.subscribe(AppConfigChangedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 if (event != null && event.getConfig() != null) {
                     applyCompactMode(event.getConfig().isCompactMode());
@@ -511,11 +514,11 @@ public class MainWindow extends JFrame {
         AppConfig config = loadAppConfig();
         boolean hasConnectedSessions = false;
         if (terminalAreaController != null && terminalAreaController.getModel() != null) {
-            java.util.Map<String, java.util.List<com.jgl.bovinishell.model.TerminalTab>> folderTabs =
+            Map<String, List<TerminalTab>> folderTabs =
                     terminalAreaController.getModel().getFolderTabsMap();
-            for (java.util.List<com.jgl.bovinishell.model.TerminalTab> tabs : folderTabs.values()) {
+            for (List<TerminalTab> tabs : folderTabs.values()) {
                 if (tabs != null) {
-                    for (com.jgl.bovinishell.model.TerminalTab tab : tabs) {
+                    for (TerminalTab tab : tabs) {
                         if (tab.isConnected()) {
                             hasConnectedSessions = true;
                             break;

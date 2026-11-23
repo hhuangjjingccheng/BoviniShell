@@ -90,11 +90,11 @@ public class ProjectTabBarPanel extends JPanel {
      * 运行时事件绑定
      */
     private void initEvents() {
-        EventBusManager.subscribe(FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
-        EventBusManager.subscribe(LocalDataSavedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
-        EventBusManager.subscribe(OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
-        EventBusManager.subscribe(TerminalTabSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
-        EventBusManager.subscribe(SessionSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribeWeak(this, TerminalTabSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
+        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
         terminalTabbedPane.addChangeListener(e -> SwingUtilities.invokeLater(this::refreshProjectTabs));
     }
 

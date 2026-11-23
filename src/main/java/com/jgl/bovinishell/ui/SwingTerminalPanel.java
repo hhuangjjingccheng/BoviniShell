@@ -45,6 +45,7 @@ import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
 import com.jgl.bovinishell.util.TerminalInlineCompletionProvider;
@@ -318,7 +319,7 @@ public class SwingTerminalPanel extends JPanel {
             SwingUtilities.invokeLater(() -> aiDiagnosticBadge.show(match));
         });
         this.wallpaperChangeListener = this::applyTheme;
-        TerminalWallpaperRenderer.getInstance().addWeakChangeListener(this, wallpaperChangeListener);
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addWeakChangeListener(this, wallpaperChangeListener);
         this.appConfigSubscription = EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             runtimeFontSizeOverride = null;
             SwingUtilities.invokeLater(() -> {
@@ -1555,7 +1556,7 @@ public class SwingTerminalPanel extends JPanel {
             appConfigSubscription = null;
         }
         if (wallpaperChangeListener != null) {
-            TerminalWallpaperRenderer.getInstance().removeChangeListener(wallpaperChangeListener);
+            AreaWallpaperRenderer.forArea(AreaType.TERMINAL).removeChangeListener(wallpaperChangeListener);
             wallpaperChangeListener = null;
         }
     }
@@ -2100,38 +2101,38 @@ public class SwingTerminalPanel extends JPanel {
      * 判断当前是否启用了有效的终端壁纸
      */
     public boolean hasWallpaper() {
-        return TerminalWallpaperRenderer.getInstance().hasWallpaper() ||
-                TerminalWallpaperRenderer.getInstance().hasWallpaperConfigured();
+        return AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper() ||
+                AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaperConfigured();
     }
 
     /**
      * 重新从全局配置加载终端背景壁纸
      */
     public void reloadWallpaperConfig() {
-        TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).reloadWallpaperConfig();
         applyTheme();
     }
 
     public String getWallpaperPath() {
-        return TerminalWallpaperRenderer.getInstance().getWallpaperPath();
+        return AreaWallpaperRenderer.forArea(AreaType.TERMINAL).getWallpaperPath();
     }
 
     public float getWallpaperOpacity() {
-        return TerminalWallpaperRenderer.getInstance().getWallpaperOpacity();
+        return AreaWallpaperRenderer.forArea(AreaType.TERMINAL).getWallpaperOpacity();
     }
 
     public String getWallpaperStyle() {
-        return TerminalWallpaperRenderer.getInstance().getWallpaperStyle();
+        return AreaWallpaperRenderer.forArea(AreaType.TERMINAL).getWallpaperStyle();
     }
 
     public BufferedImage getWallpaperImage() {
-        return TerminalWallpaperRenderer.getInstance().getWallpaperImage();
+        return AreaWallpaperRenderer.forArea(AreaType.TERMINAL).getWallpaperImage();
     }
 
     /**
      * 在终端视口绘制背景壁纸及高对比度半透明遮罩（向后兼容调用）
      */
     public void paintWallpaper(Graphics g, int w, int h) {
-        TerminalWallpaperRenderer.getInstance().paintWallpaper(g, w, h, 0, isDarkTheme);
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).paintWallpaper(g, w, h, 0, isDarkTheme);
     }
 }

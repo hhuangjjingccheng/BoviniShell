@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.updater.AutoUpdateService;
 import com.jgl.bovinishell.updater.ReleaseInfo;
+import com.jgl.bovinishell.updater.VersionComparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -37,7 +38,9 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Window;
 import java.io.File;
+import java.net.URI;
 import java.util.Locale;
 
 /**
@@ -50,7 +53,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
     private static final Logger log = LoggerFactory.getLogger(AboutSettingsPanel.class);
     public static final String CARD_KEY = "about";
 
-    private final java.awt.Window parentWindow;
+    private final Window parentWindow;
 
     private JLabel updateStatusLabel;
     private JButton checkUpdateBtn;
@@ -65,7 +68,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
     private ReleaseInfo pendingReleaseInfo;
     private File downloadedUpdateFile;
 
-    public AboutSettingsPanel(java.awt.Window parentWindow) {
+    public AboutSettingsPanel(Window parentWindow) {
         super(new BorderLayout());
         this.parentWindow = parentWindow;
         setOpaque(false);
@@ -151,7 +154,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
                     : AppConstants.GITHUB_RELEASES_HTML_URL;
             try {
                 if (Desktop.isDesktopSupported()) {
-                    Desktop.getDesktop().browse(java.net.URI.create(url));
+                    Desktop.getDesktop().browse(URI.create(url));
                 }
             } catch (Exception ex) {
                 log.warn("Failed to open browser for URL: {}", url, ex);
@@ -210,7 +213,7 @@ public class AboutSettingsPanel extends JPanel implements SettingsSection {
 
         // 若后台静默检查已发现新版本，打开关于页时直接回显
         ReleaseInfo cachedRelease = AutoUpdateService.getInstance().getLastDetectedRelease();
-        if (cachedRelease != null && com.jgl.bovinishell.updater.VersionComparator.isNewer(cachedRelease.getVersion(), AppConstants.APP_VERSION)) {
+        if (cachedRelease != null && VersionComparator.isNewer(cachedRelease.getVersion(), AppConstants.APP_VERSION)) {
             applyDetectedReleaseToUI(cachedRelease, isEn);
         }
 

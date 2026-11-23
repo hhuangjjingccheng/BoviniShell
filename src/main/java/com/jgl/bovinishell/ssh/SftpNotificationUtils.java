@@ -7,6 +7,7 @@ import com.jgl.bovinishell.model.NotificationItem;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -119,7 +120,7 @@ public final class SftpNotificationUtils {
             notifyDeleteSuccess(result.getSucceededPaths());
         } else if (result.isAllFailed()) {
             String firstError = result.getFailedPaths().values().stream().findFirst().orElse("操作失败");
-            notifyDeleteFailed(new java.util.ArrayList<>(result.getFailedPaths().keySet()), firstError);
+            notifyDeleteFailed(new ArrayList<>(result.getFailedPaths().keySet()), firstError);
         } else {
             List<String> success = result.getSucceededPaths();
             Map<String, String> failed = result.getFailedPaths();

@@ -152,7 +152,7 @@ public class FarRightBarPanel extends JPanel {
         mcpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("McpMonitor")));
         playbookIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Playbook")));
 
-        EventBusManager.subscribe(SessionSwitchedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 this.hasActiveSession = event.getSshService() != null &&
                         event.getSshService().getSession() != null &&

@@ -15,6 +15,7 @@ import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -534,7 +535,7 @@ public class GitCommitDialog extends JDialog {
         );
         if (messageTextArea != null) {
             messageTextArea.getInputMap(JComponent.WHEN_FOCUSED).put(commitShortcut, "commitAndPush");
-            messageTextArea.getActionMap().put("commitAndPush", new javax.swing.AbstractAction() {
+            messageTextArea.getActionMap().put("commitAndPush", new AbstractAction() {
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent e) {
                     onCommitAndPush();
