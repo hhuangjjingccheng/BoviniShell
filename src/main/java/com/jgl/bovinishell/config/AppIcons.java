@@ -53,6 +53,7 @@ public enum AppIcons {
     MINIMIZE("minimize.svg"),
     MINUS("minus.svg"),
     MORE_VERTICAL("more-vertical.svg"),
+    NOTICE("notice.svg"),
     NOTICE_ACTIVE("notice-active.svg"),
     REFRESH("refresh.svg"),
     SEARCH("search.svg"),

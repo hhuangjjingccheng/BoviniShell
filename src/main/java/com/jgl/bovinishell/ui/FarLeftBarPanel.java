@@ -112,16 +112,8 @@ public class FarLeftBarPanel extends JPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                if (syncBadgeColor != null) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    try {
-                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        g2.setColor(syncBadgeColor);
-                        g2.fillOval(getWidth() - 9, getHeight() - 9, 6, 6);
-                    } finally {
-                        g2.dispose();
-                    }
-                }
+                SideBarBadgePainter.paintBadge(g, getWidth(), getHeight(), syncBadgeColor,
+                        SideBarBadgePainter.BadgeCorner.TOP_LEFT);
             }
         };
         GridBagConstraints gbc_cloudSync = new GridBagConstraints();
@@ -352,15 +344,26 @@ public class FarLeftBarPanel extends JPanel {
     }
 
     /**
-     * 动态应用紧凑排版模式（缩小左侧导航栏宽度）
+     * 动态应用紧凑排版模式（缩小左侧导航栏宽度与外边距，与右侧栏保持镜像对称）
      */
     public void applyCompactMode(boolean compact) {
         int width = compact ? 30 : 36;
         setPreferredSize(new Dimension(width, 0));
         setMinimumSize(new Dimension(width, 0));
         setMaximumSize(new Dimension(width, Integer.MAX_VALUE));
+        setBorder(new EmptyBorder(0, compact ? 2 : 4, 0, 0));
         revalidate();
         repaint();
+    }
+
+    public Color getSyncBadgeColor() {
+        return syncBadgeColor;
+    }
+
+    public Rectangle getSyncBadgeBounds() {
+        int w = cloudSyncIcon.getWidth() > 0 ? cloudSyncIcon.getWidth() : cloudSyncIcon.getPreferredSize().width;
+        int h = cloudSyncIcon.getHeight() > 0 ? cloudSyncIcon.getHeight() : cloudSyncIcon.getPreferredSize().height;
+        return SideBarBadgePainter.computeBadgeBounds(w, h, SideBarBadgePainter.BadgeCorner.TOP_LEFT);
     }
 
     /**

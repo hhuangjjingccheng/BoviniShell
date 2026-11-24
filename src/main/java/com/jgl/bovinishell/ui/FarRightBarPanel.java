@@ -3,10 +3,11 @@ package com.jgl.bovinishell.ui;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
+import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.utils.I18nUtils;
-import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -32,6 +33,8 @@ public class FarRightBarPanel extends JPanel {
     private boolean hasActiveSession = false;
     private JPanel topGroup;
     private GridBagConstraints gbc_sysInfo;
+    private Color notificationBadgeColor;
+    private boolean hasUnreadErrorNotification = false;
 
     public static class RightToolIconButton extends JButton {
         public RightToolIconButton() {
@@ -103,8 +106,15 @@ public class FarRightBarPanel extends JPanel {
         gbc_sysInfo.insets = new Insets(28, 0, 4, 0);
         topGroup.add(sysInfoIcon, gbc_sysInfo);
 
-        notificationIcon = new RightToolIconButton(AppIcons.NOTICE_ACTIVE,
-                I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE) + ShortcutManager.getToolWindowShortcutHint(5));
+        notificationIcon = new RightToolIconButton(AppIcons.NOTICE,
+                I18nUtils.getString(I18nKeys.NOTIFICATION_TITLE) + ShortcutManager.getToolWindowShortcutHint(5)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                SideBarBadgePainter.paintBadge(g, getWidth(), getHeight(), notificationBadgeColor,
+                        SideBarBadgePainter.BadgeCorner.TOP_RIGHT);
+            }
+        };
         GridBagConstraints gbc_notification = new GridBagConstraints();
         gbc_notification.gridx = 0;
         gbc_notification.gridy = 1;
@@ -147,7 +157,10 @@ public class FarRightBarPanel extends JPanel {
      */
     private void initEvents() {
         sysInfoIcon.addActionListener(e -> toggleSystemInfo());
-        notificationIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Notification")));
+        notificationIcon.addActionListener(e -> {
+            clearNotificationBadge();
+            EventBusManager.post(new ToggleToolWindowEvent("Notification"));
+        });
         keyManagerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
         mcpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("McpMonitor")));
         playbookIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Playbook")));
@@ -159,6 +172,83 @@ public class FarRightBarPanel extends JPanel {
                         !event.getSshService().getSession().isClosed();
             });
         });
+
+        EventBusManager.subscribeWeak(this, NewNotificationEvent.class, event -> {
+            if (event != null && event.getItem() != null) {
+                onNotificationReceived(event.getItem());
+            }
+        });
+
+        EventBusManager.subscribeWeak(this, ToggleToolWindowEvent.class, event -> {
+            if (event != null && "Notification".equalsIgnoreCase(event.getToolWindowId())) {
+                clearNotificationBadge();
+            }
+        });
+    }
+
+    /**
+     * 处理新到达的通知并在右上角点亮提示圆点：
+     * <ul>
+     *   <li>若通知面板当前已展开，则直接视为已读，不重复点亮圆点；</li>
+     *   <li>错误通知（{@link NotificationItem.NotificationType#ERROR}）点亮为红色并具有最高优先级；</li>
+     *   <li>正常通知（{@code INFO / SUCCESS / WARNING}）点亮为绿色（未读期间若有错误通知则保持红色直至已读）。</li>
+     * </ul>
+     */
+    public void onNotificationReceived(NotificationItem item) {
+        if (item == null) {
+            return;
+        }
+        Runnable task = () -> {
+            if (isNotificationPanelActive()) {
+                return;
+            }
+            boolean isError = item.getType() == NotificationItem.NotificationType.ERROR;
+            if (isError) {
+                hasUnreadErrorNotification = true;
+                notificationBadgeColor = ThemeUtils.getDangerColor();
+            } else if (!hasUnreadErrorNotification) {
+                notificationBadgeColor = ThemeUtils.getSuccessColor();
+            }
+            notificationIcon.repaint();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+    }
+
+    /**
+     * 清除右侧通知图标右上角的未读提示圆点。
+     */
+    public void clearNotificationBadge() {
+        Runnable task = () -> {
+            hasUnreadErrorNotification = false;
+            notificationBadgeColor = null;
+            notificationIcon.repaint();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+    }
+
+    private boolean isNotificationPanelActive() {
+        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+            return "Notification".equalsIgnoreCase(mainWindow.getToolWindowManager().getActiveRightWindow());
+        }
+        return false;
+    }
+
+    public Color getNotificationBadgeColor() {
+        return notificationBadgeColor;
+    }
+
+    public Rectangle getNotificationBadgeBounds() {
+        int w = notificationIcon.getWidth() > 0 ? notificationIcon.getWidth() : notificationIcon.getPreferredSize().width;
+        int h = notificationIcon.getHeight() > 0 ? notificationIcon.getHeight() : notificationIcon.getPreferredSize().height;
+        return SideBarBadgePainter.computeBadgeBounds(w, h, SideBarBadgePainter.BadgeCorner.TOP_RIGHT);
     }
 
     /**
