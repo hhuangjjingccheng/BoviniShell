@@ -52,7 +52,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import javax.swing.SwingConstants;
 
-import javax.imageio.ImageIO;
+import com.jgl.bovinishell.utils.ImageDecodeUtils;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
@@ -2316,12 +2316,25 @@ public class SettingsDialog extends JDialog {
     private void updateAreaWallpaperPreview(AreaType area, String path) {
         AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(area, k -> new AreaWallpaperState());
         if (path != null && !path.isBlank()) {
+            final String targetPath = path;
             AppExecutors.io().execute(() -> {
                 try {
-                    File f = new File(path);
-                    BufferedImage img = (f.exists() && f.isFile()) ? ImageIO.read(f) : null;
+                    File f = new File(targetPath);
+                    BufferedImage img = (f.exists() && f.isFile())
+                            ? ImageDecodeUtils.decodeDownsampled(f, ImageDecodeUtils.PREVIEW_MAX_DIMENSION)
+                            : null;
                     SwingUtilities.invokeLater(() -> {
+                        if (!isDisplayable()) {
+                            if (img != null) {
+                                img.flush();
+                            }
+                            return;
+                        }
+                        BufferedImage old = state.previewImg;
                         state.previewImg = img;
+                        if (old != null && old != img) {
+                            old.flush();
+                        }
                         if (areaWpPreviewCard != null) {
                             areaWpPreviewCard.repaint();
                         }
@@ -2329,9 +2342,13 @@ public class SettingsDialog extends JDialog {
                             dialogWpPreviewCard.repaint();
                         }
                     });
-                } catch (Exception ex) {
+                } catch (Throwable ex) {
                     SwingUtilities.invokeLater(() -> {
+                        BufferedImage old = state.previewImg;
                         state.previewImg = null;
+                        if (old != null) {
+                            old.flush();
+                        }
                         if (areaWpPreviewCard != null) {
                             areaWpPreviewCard.repaint();
                         }
@@ -2342,7 +2359,11 @@ public class SettingsDialog extends JDialog {
                 }
             });
         } else {
+            BufferedImage old = state.previewImg;
             state.previewImg = null;
+            if (old != null) {
+                old.flush();
+            }
             if (areaWpPreviewCard != null) {
                 areaWpPreviewCard.repaint();
             }
@@ -3643,12 +3664,25 @@ public class SettingsDialog extends JDialog {
 
     private void updateWallpaperPreview(String path) {
         if (path != null && !path.isBlank()) {
+            final String targetPath = path;
             AppExecutors.io().execute(() -> {
                 try {
-                    File f = new File(path);
-                    BufferedImage img = (f.exists() && f.isFile()) ? ImageIO.read(f) : null;
+                    File f = new File(targetPath);
+                    BufferedImage img = (f.exists() && f.isFile())
+                            ? ImageDecodeUtils.decodeDownsampled(f, ImageDecodeUtils.PREVIEW_MAX_DIMENSION)
+                            : null;
                     SwingUtilities.invokeLater(() -> {
+                        if (!isDisplayable()) {
+                            if (img != null) {
+                                img.flush();
+                            }
+                            return;
+                        }
+                        BufferedImage old = this.previewImageCache;
                         this.previewImageCache = img;
+                        if (old != null && old != img) {
+                            old.flush();
+                        }
                         if (wallpaperPreviewCard != null) {
                             wallpaperPreviewCard.repaint();
                         }
@@ -3656,9 +3690,13 @@ public class SettingsDialog extends JDialog {
                             selectionPreviewCard.repaint();
                         }
                     });
-                } catch (Exception ex) {
+                } catch (Throwable ex) {
                     SwingUtilities.invokeLater(() -> {
+                        BufferedImage old = this.previewImageCache;
                         this.previewImageCache = null;
+                        if (old != null) {
+                            old.flush();
+                        }
                         if (wallpaperPreviewCard != null) {
                             wallpaperPreviewCard.repaint();
                         }
@@ -3669,7 +3707,11 @@ public class SettingsDialog extends JDialog {
                 }
             });
         } else {
+            BufferedImage old = this.previewImageCache;
             this.previewImageCache = null;
+            if (old != null) {
+                old.flush();
+            }
             if (wallpaperPreviewCard != null) {
                 wallpaperPreviewCard.repaint();
             }
@@ -4481,6 +4523,24 @@ public class SettingsDialog extends JDialog {
         } else {
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
         }
+    }
+
+    @Override
+    public void dispose() {
+        BufferedImage oldMain = this.previewImageCache;
+        this.previewImageCache = null;
+        if (oldMain != null) {
+            oldMain.flush();
+        }
+        if (areaWallpaperStates != null) {
+            for (AreaWallpaperState state : areaWallpaperStates.values()) {
+                if (state != null && state.previewImg != null) {
+                    state.previewImg.flush();
+                    state.previewImg = null;
+                }
+            }
+        }
+        super.dispose();
     }
 
     public static void showDialog(Window owner) {

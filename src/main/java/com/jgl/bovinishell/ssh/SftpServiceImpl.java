@@ -513,12 +513,42 @@ public class SftpServiceImpl implements SftpService {
         }
     }
 
+    /**
+     * 内置文本编辑器允许读取的远程文件最大体积（10 MB），防止误点超大日志或二进制文件引发 JVM 堆内存溢出。
+     */
+    public static final long MAX_READ_TEXT_FILE_BYTES = 10L * 1024 * 1024;
+
     @Override
     public CompletableFuture<String> readTextFile(String remotePath) {
         return CompletableFuture.supplyAsync(() -> {
-            try (SftpClient client = createClient();
-                 InputStream in = client.read(remotePath)) {
-                return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            try (SftpClient client = createClient()) {
+                try {
+                    SftpClient.Attributes attrs = client.stat(remotePath);
+                    if (attrs != null && attrs.getSize() > MAX_READ_TEXT_FILE_BYTES) {
+                        throw new IOException(String.format(
+                                "远程文件体积过大 (%.2f MB)，超过编辑器安全上限 (10 MB)，请使用下载功能查看",
+                                attrs.getSize() / (1024.0 * 1024.0)));
+                    }
+                } catch (IOException statEx) {
+                    if (statEx.getMessage() != null && statEx.getMessage().contains("超过编辑器安全上限")) {
+                        throw statEx;
+                    }
+                    // 部分虚拟文件系统（如 /proc）stat 大小为 0 或不支持 stat，继续通过受限流式读取兜底
+                }
+                try (InputStream in = client.read(remotePath)) {
+                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(8192);
+                    byte[] buf = new byte[8192];
+                    long total = 0;
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        total += n;
+                        if (total > MAX_READ_TEXT_FILE_BYTES) {
+                            throw new IOException("远程文件体积超过编辑器安全上限 (10 MB)，已中止读取以防止内存溢出");
+                        }
+                        baos.write(buf, 0, n);
+                    }
+                    return baos.toString(java.nio.charset.StandardCharsets.UTF_8);
+                }
             } catch (IOException e) {
                 logSftpError("read text file", remotePath, e);
                 throw new RuntimeException(e);

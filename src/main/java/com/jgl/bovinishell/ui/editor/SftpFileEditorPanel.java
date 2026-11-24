@@ -484,6 +484,11 @@ public class SftpFileEditorPanel extends JPanel {
         if (localFile != null) {
             isLoading = true;
             try {
+                if (localFile.isFile() && localFile.length() > com.jgl.bovinishell.ssh.SftpServiceImpl.MAX_READ_TEXT_FILE_BYTES) {
+                    statusLabel.setText(String.format("文件体积过大 (%.2f MB)，超过编辑器安全上限 (10 MB)",
+                            localFile.length() / (1024.0 * 1024.0)));
+                    return;
+                }
                 String content = localFile.isFile()
                         ? java.nio.file.Files.readString(localFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)
                         : "";
@@ -636,6 +641,12 @@ public class SftpFileEditorPanel extends JPanel {
         }
         if (diffDebounceTimer != null && diffDebounceTimer.isRunning()) {
             diffDebounceTimer.stop();
+        }
+        if (undoManager != null) {
+            undoManager.discardAllEdits();
+        }
+        if (textArea != null) {
+            textArea.setText("");
         }
     }
 

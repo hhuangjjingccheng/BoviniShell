@@ -208,8 +208,25 @@ public class GitEnvironmentService {
     }
 
     private static final int MAX_COMMAND_LOGS = 200;
+    private static final int MAX_COMMAND_LOG_OUTPUT_CHARS = 16 * 1024;
+    private static final int MAX_GIT_EXEC_OUTPUT_CHARS = 8 * 1024 * 1024;
+    private static final long MAX_WORKING_TREE_READ_BYTES = 8L * 1024 * 1024;
     private static final List<GitCommandLogEntry> COMMAND_LOGS = new CopyOnWriteArrayList<>();
     private static final List<Runnable> COMMAND_LOG_LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<WeakCommandLogListener> WEAK_COMMAND_LOG_LISTENERS = new CopyOnWriteArrayList<>();
+
+    private record WeakCommandLogListener(java.lang.ref.WeakReference<Object> ownerRef, Runnable delegate) {
+        boolean isDead() {
+            return ownerRef.get() == null;
+        }
+    }
+
+    private static String truncateForCommandLog(String output) {
+        if (output == null || output.length() <= MAX_COMMAND_LOG_OUTPUT_CHARS) {
+            return output;
+        }
+        return output.substring(0, MAX_COMMAND_LOG_OUTPUT_CHARS) + "\n... [truncated for log buffer]";
+    }
 
     public static List<GitCommandLogEntry> getCommandLogs() {
         return Collections.unmodifiableList(new ArrayList<>(COMMAND_LOGS));
@@ -225,7 +242,7 @@ public class GitEnvironmentService {
             return;
         }
         String cmdStr = "git " + String.join(" ", args);
-        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, output, durationMs));
+        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, truncateForCommandLog(output), durationMs));
         while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
             COMMAND_LOGS.remove(0);
         }
@@ -235,6 +252,13 @@ public class GitEnvironmentService {
     public static void addCommandLogListener(Runnable listener) {
         if (listener != null) {
             COMMAND_LOG_LISTENERS.add(listener);
+        }
+    }
+
+    public static void addWeakCommandLogListener(Object owner, Runnable listener) {
+        if (owner != null && listener != null) {
+            WEAK_COMMAND_LOG_LISTENERS.removeIf(WeakCommandLogListener::isDead);
+            WEAK_COMMAND_LOG_LISTENERS.add(new WeakCommandLogListener(new java.lang.ref.WeakReference<>(owner), listener));
         }
     }
 
@@ -258,7 +282,7 @@ public class GitEnvironmentService {
             return;
         }
         String cmdStr = "git " + String.join(" ", args);
-        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, output, durationMs));
+        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, truncateForCommandLog(output), durationMs));
         while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
             COMMAND_LOGS.remove(0);
         }
@@ -272,6 +296,21 @@ public class GitEnvironmentService {
             } catch (Exception e) {
                 log.trace("命令日志监听器执行异常: {}", e.getMessage());
             }
+        }
+        boolean hasDead = false;
+        for (WeakCommandLogListener wl : WEAK_COMMAND_LOG_LISTENERS) {
+            if (wl.isDead()) {
+                hasDead = true;
+                continue;
+            }
+            try {
+                wl.delegate().run();
+            } catch (Exception e) {
+                log.trace("弱引用命令日志监听器执行异常: {}", e.getMessage());
+            }
+        }
+        if (hasDead) {
+            WEAK_COMMAND_LOG_LISTENERS.removeIf(WeakCommandLogListener::isDead);
         }
     }
 
@@ -403,8 +442,16 @@ public class GitEnvironmentService {
             Thread outThread = Thread.ofVirtual().start(() -> {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
+                    boolean truncated = false;
                     while ((line = reader.readLine()) != null) {
-                        stdoutBuf.append(line).append('\n');
+                        if (!truncated) {
+                            if (stdoutBuf.length() + line.length() + 1 <= MAX_GIT_EXEC_OUTPUT_CHARS) {
+                                stdoutBuf.append(line).append('\n');
+                            } else {
+                                stdoutBuf.append("... [git stdout truncated: exceeded 8 MB safety limit]\n");
+                                truncated = true;
+                            }
+                        }
                     }
                 } catch (Exception e) {
                     log.debug("读取 Git 进程 stdout 流结束或异常: {}", e.getMessage());
@@ -414,8 +461,16 @@ public class GitEnvironmentService {
             Thread errThread = Thread.ofVirtual().start(() -> {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
                     String line;
+                    boolean truncated = false;
                     while ((line = reader.readLine()) != null) {
-                        stderrBuf.append(line).append('\n');
+                        if (!truncated) {
+                            if (stderrBuf.length() + line.length() + 1 <= MAX_GIT_EXEC_OUTPUT_CHARS) {
+                                stderrBuf.append(line).append('\n');
+                            } else {
+                                stderrBuf.append("... [git stderr truncated: exceeded 8 MB safety limit]\n");
+                                truncated = true;
+                            }
+                        }
                     }
                 } catch (Exception e) {
                     log.debug("读取 Git 进程 stderr 流结束或异常: {}", e.getMessage());
@@ -1220,7 +1275,7 @@ public class GitEnvironmentService {
             return "";
         }
         File target = new File(repoDir, relativePath);
-        if (!target.isFile()) {
+        if (!target.isFile() || target.length() > MAX_WORKING_TREE_READ_BYTES) {
             return "";
         }
         try {

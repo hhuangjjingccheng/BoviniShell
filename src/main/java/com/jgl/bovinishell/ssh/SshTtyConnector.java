@@ -35,6 +35,7 @@ public class SshTtyConnector implements TtyConnector {
 
     private final SshService sshService;
     private final String name;
+    private static final int MAX_COMMAND_BUF_LENGTH = 8192;
     private final StringBuilder commandBuf = new StringBuilder();
 
     private ChannelShell channel;
@@ -194,7 +195,9 @@ public class SshTtyConnector implements TtyConnector {
                     commandBuf.setLength(0);
                 }
             } else if (c >= 32) { // 允许所有可打印字符，包括中文 (c >= 32)
-                commandBuf.append(c);
+                if (commandBuf.length() < MAX_COMMAND_BUF_LENGTH) {
+                    commandBuf.append(c);
+                }
             }
         }
     }

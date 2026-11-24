@@ -31,6 +31,7 @@ public class PtyProcessTtyConnector implements TtyConnector {
     private final String name;
     private final InputStreamReader reader;
     private final OutputStream writer;
+    private static final int MAX_COMMAND_BUF_LENGTH = 8192;
     private final StringBuilder commandBuf = new StringBuilder();
     private final AtomicBoolean disconnectNotified = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
@@ -218,7 +219,9 @@ public class PtyProcessTtyConnector implements TtyConnector {
                     commandBuf.setLength(0);
                 }
             } else if (c >= 32) {
-                commandBuf.append(c);
+                if (commandBuf.length() < MAX_COMMAND_BUF_LENGTH) {
+                    commandBuf.append(c);
+                }
             }
         }
     }

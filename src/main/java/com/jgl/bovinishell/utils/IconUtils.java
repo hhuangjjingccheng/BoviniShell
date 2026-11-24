@@ -8,8 +8,9 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionListener;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 全局统一 SVG 矢量图标加载与缓存管理工具 (IconUtils)。
@@ -18,7 +19,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class IconUtils {
     private static final Logger log = LoggerFactory.getLogger(IconUtils.class);
-    private static final Map<String, Icon> ICON_CACHE = new ConcurrentHashMap<>();
+    private static final int MAX_ICON_CACHE_SIZE = 512;
+    private static final Map<String, Icon> ICON_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(128, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Icon> eldest) {
+                    return size() > MAX_ICON_CACHE_SIZE;
+                }
+            }
+    );
 
     static {
         // 全局配置 FlatSVGIcon 管道过滤器：所有 SVG 矢量图标均统一转为纯白色 (#FFFFFF)
@@ -156,20 +165,25 @@ public final class IconUtils {
         }
         final Color finalColor = color;
         String cacheKey = finalIcon.getResourcePath() + "_" + width + "x" + height + "_c" + Integer.toHexString(finalColor.getRGB());
-        return ICON_CACHE.computeIfAbsent(cacheKey, k -> {
-            try {
-                FlatSVGIcon svgIcon = new FlatSVGIcon(finalIcon.getResourcePath(), width, height);
-                svgIcon.setColorFilter(new FlatSVGIcon.ColorFilter(c -> {
-                    if (c == null) return finalColor;
-                    int alpha = c.getAlpha();
-                    return alpha == 0 ? c : new Color(finalColor.getRed(), finalColor.getGreen(), finalColor.getBlue(), alpha);
-                }));
-                return svgIcon;
-            } catch (Exception e) {
-                log.warn("无法加载彩色 SVG 图标: {}", finalIcon.getResourcePath(), e);
-                return getIcon(finalIcon, width, height);
-            }
-        });
+        Icon cached = ICON_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        Icon created;
+        try {
+            FlatSVGIcon svgIcon = new FlatSVGIcon(finalIcon.getResourcePath(), width, height);
+            svgIcon.setColorFilter(new FlatSVGIcon.ColorFilter(c -> {
+                if (c == null) return finalColor;
+                int alpha = c.getAlpha();
+                return alpha == 0 ? c : new Color(finalColor.getRed(), finalColor.getGreen(), finalColor.getBlue(), alpha);
+            }));
+            created = svgIcon;
+        } catch (Exception e) {
+            log.warn("无法加载彩色 SVG 图标: {}", finalIcon.getResourcePath(), e);
+            return getIcon(finalIcon, width, height);
+        }
+        ICON_CACHE.put(cacheKey, created);
+        return created;
     }
 
     /**
@@ -201,14 +215,19 @@ public final class IconUtils {
      */
     private static Icon getIconByPath(String resourcePath, int width, int height) {
         String cacheKey = resourcePath + "_" + width + "x" + height;
-        return ICON_CACHE.computeIfAbsent(cacheKey, k -> {
-            try {
-                return new FlatSVGIcon(resourcePath, width, height);
-            } catch (Exception e) {
-                log.warn("无法加载 SVG 图标: {}, 降级使用 jar.svg", resourcePath, e);
-                return new FlatSVGIcon(AppIcons.JAR.getResourcePath(), width, height);
-            }
-        });
+        Icon cached = ICON_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        Icon created;
+        try {
+            created = new FlatSVGIcon(resourcePath, width, height);
+        } catch (Exception e) {
+            log.warn("无法加载 SVG 图标: {}, 降级使用 jar.svg", resourcePath, e);
+            created = new FlatSVGIcon(AppIcons.JAR.getResourcePath(), width, height);
+        }
+        ICON_CACHE.put(cacheKey, created);
+        return created;
     }
 
     /**

@@ -601,7 +601,7 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
         minimizeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("GitLog")));
 
         clearConsoleBtn.addActionListener(e -> GitEnvironmentService.clearCommandLogs());
-        GitEnvironmentService.addCommandLogListener(() -> SwingUtilities.invokeLater(this::refreshConsoleText));
+        GitEnvironmentService.addWeakCommandLogListener(this, () -> SwingUtilities.invokeLater(this::refreshConsoleText));
 
         EventBusManager.subscribeWeak(this, CloudSyncStateEvent.class, event -> {
             if (event != null && event.getStatus() == SyncStatus.UP_TO_DATE) {

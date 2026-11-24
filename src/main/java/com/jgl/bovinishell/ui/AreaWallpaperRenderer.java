@@ -9,11 +9,11 @@ import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.render.GpuRenderPipeline;
+import com.jgl.bovinishell.utils.ImageDecodeUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -22,7 +22,7 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.io.IOException;
+import java.lang.ref.SoftReference;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -73,9 +73,10 @@ public class AreaWallpaperRenderer {
     ) {}
 
     private static final int L1_SOURCE_CACHE_CAPACITY = 8;
-    private static final int L2_FRAME_CACHE_CAPACITY = 16;
+    private static final int L2_FRAME_CACHE_CAPACITY = 10;
 
     private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
+    private static final ReentrantLock SOURCE_LOAD_LOCK = new ReentrantLock();
     private static final Map<SourceImageKey, BufferedImage> L1_SOURCE_CACHE =
             new LinkedHashMap<>(16, 0.75f, true) {
                 @Override
@@ -84,11 +85,19 @@ public class AreaWallpaperRenderer {
                 }
             };
 
-    private static final Map<RenderFrameKey, BufferedImage> L2_FRAME_CACHE =
-            new LinkedHashMap<>(32, 0.75f, true) {
+    private static final Map<RenderFrameKey, SoftReference<BufferedImage>> L2_FRAME_CACHE =
+            new LinkedHashMap<>(16, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<RenderFrameKey, BufferedImage> eldest) {
-                    return size() > L2_FRAME_CACHE_CAPACITY;
+                protected boolean removeEldestEntry(Map.Entry<RenderFrameKey, SoftReference<BufferedImage>> eldest) {
+                    if (size() > L2_FRAME_CACHE_CAPACITY) {
+                        SoftReference<BufferedImage> ref = eldest.getValue();
+                        BufferedImage old = ref != null ? ref.get() : null;
+                        if (old != null) {
+                            old.flush();
+                        }
+                        return true;
+                    }
+                    return false;
                 }
             };
 
@@ -127,12 +136,36 @@ public class AreaWallpaperRenderer {
     }
 
     /**
+     * 仅清空二级离屏渲染帧缓存（L2），用于在内存吃紧时快速释放 Retina 离屏缓冲且不影响原图渲染。
+     */
+    public static void clearL2Cache() {
+        CACHE_LOCK.lock();
+        try {
+            for (SoftReference<BufferedImage> ref : L2_FRAME_CACHE.values()) {
+                BufferedImage img = ref != null ? ref.get() : null;
+                if (img != null) {
+                    img.flush();
+                }
+            }
+            L2_FRAME_CACHE.clear();
+        } finally {
+            CACHE_LOCK.unlock();
+        }
+    }
+
+    /**
      * 清空全局所有级别的壁纸缓存（L1 原图加速纹理与 L2 离屏渲染帧）。
      */
     public static void clearAllCaches() {
         CACHE_LOCK.lock();
         try {
             L1_SOURCE_CACHE.clear();
+            for (SoftReference<BufferedImage> ref : L2_FRAME_CACHE.values()) {
+                BufferedImage img = ref != null ? ref.get() : null;
+                if (img != null) {
+                    img.flush();
+                }
+            }
             L2_FRAME_CACHE.clear();
         } finally {
             CACHE_LOCK.unlock();
@@ -351,42 +384,53 @@ public class AreaWallpaperRenderer {
                 int maxDim = getMaxDimForArea(areaType);
                 SourceImageKey sourceKey = new SourceImageKey(effectiveTargetPath, lastModified, maxDim);
 
-                BufferedImage cachedSource = null;
-                CACHE_LOCK.lock();
-                try {
-                    cachedSource = L1_SOURCE_CACHE.get(sourceKey);
-                } finally {
-                    CACHE_LOCK.unlock();
-                }
-
                 BufferedImage optimizedImg;
-                if (cachedSource != null) {
-                    optimizedImg = cachedSource;
-                } else {
-                    BufferedImage rawImg = ImageIO.read(loadFile);
-                    if (rawImg == null) {
-                        log.warn("[{}] 背景壁纸文件无法被 ImageIO 解析解码 (返回 null，格式不受支持或文件损坏): {}", areaType, effectiveTargetPath);
-                        wallpaperLock.lock();
-                        try {
-                            if (effectiveTargetPath.equals(wallpaperPath)) {
-                                wallpaperImage = null;
-                                invalidateRenderCache();
-                            }
-                        } finally {
-                            wallpaperLock.unlock();
-                        }
-                        notifyChange();
-                        return;
-                    }
-                    // 预缩放后转换为屏幕设备兼容的托管图像，使其常驻 GPU 显存纹理（Metal / Direct3D / XRender）
-                    optimizedImg = GpuRenderPipeline.toCompatibleAcceleratedImage(
-                            prepareOptimizedSourceImage(rawImg, areaType));
+                SOURCE_LOAD_LOCK.lock();
+                try {
+                    BufferedImage cachedSource;
                     CACHE_LOCK.lock();
                     try {
-                        L1_SOURCE_CACHE.put(sourceKey, optimizedImg);
+                        cachedSource = L1_SOURCE_CACHE.get(sourceKey);
                     } finally {
                         CACHE_LOCK.unlock();
                     }
+
+                    if (cachedSource != null) {
+                        optimizedImg = cachedSource;
+                    } else {
+                        BufferedImage rawImg = ImageDecodeUtils.decodeDownsampled(loadFile, maxDim);
+                        if (rawImg == null) {
+                            log.warn("[{}] 背景壁纸文件无法安全解码 (格式不受支持、文件损坏或内存受限): {}", areaType, effectiveTargetPath);
+                            wallpaperLock.lock();
+                            try {
+                                if (effectiveTargetPath.equals(wallpaperPath)) {
+                                    wallpaperImage = null;
+                                    invalidateRenderCache();
+                                }
+                            } finally {
+                                wallpaperLock.unlock();
+                            }
+                            notifyChange();
+                            return;
+                        }
+                        // 预缩放后转换为屏幕设备兼容的托管图像，使其常驻 GPU 显存纹理（Metal / Direct3D / XRender）
+                        BufferedImage prepared = prepareOptimizedSourceImage(rawImg, areaType);
+                        if (prepared != rawImg) {
+                            rawImg.flush();
+                        }
+                        optimizedImg = GpuRenderPipeline.toCompatibleAcceleratedImage(prepared);
+                        if (optimizedImg != prepared && prepared != null) {
+                            prepared.flush();
+                        }
+                        CACHE_LOCK.lock();
+                        try {
+                            L1_SOURCE_CACHE.put(sourceKey, optimizedImg);
+                        } finally {
+                            CACHE_LOCK.unlock();
+                        }
+                    }
+                } finally {
+                    SOURCE_LOAD_LOCK.unlock();
                 }
 
                 wallpaperLock.lock();
@@ -399,8 +443,11 @@ public class AreaWallpaperRenderer {
                     wallpaperLock.unlock();
                 }
                 notifyChange();
-            } catch (IOException e) {
+            } catch (Throwable e) {
                 log.error("[{}] 读取区域背景壁纸异常: {}", areaType, effectiveTargetPath, e);
+                if (e instanceof OutOfMemoryError) {
+                    clearL2Cache();
+                }
                 wallpaperLock.lock();
                 try {
                     if (effectiveTargetPath.equals(wallpaperPath)) {
@@ -540,7 +587,13 @@ public class AreaWallpaperRenderer {
             BufferedImage rendered = null;
             CACHE_LOCK.lock();
             try {
-                rendered = L2_FRAME_CACHE.get(frameKey);
+                SoftReference<BufferedImage> ref = L2_FRAME_CACHE.get(frameKey);
+                if (ref != null) {
+                    rendered = ref.get();
+                    if (rendered == null) {
+                        L2_FRAME_CACHE.remove(frameKey);
+                    }
+                }
             } finally {
                 CACHE_LOCK.unlock();
             }
@@ -565,26 +618,31 @@ public class AreaWallpaperRenderer {
             }
 
             // 窗口尺寸稳定后：生成当前静态尺寸的托管显存离屏缓冲，供后续高频局部刷新极速复用
-            rendered = GpuRenderPipeline.createCompatibleTranslucentImage(pixelW, pixelH);
-            Graphics2D gOff = rendered.createGraphics();
             try {
-                if (sx != 1.0 || sy != 1.0) {
-                    gOff.scale(sx, sy);
+                rendered = GpuRenderPipeline.createCompatibleTranslucentImage(pixelW, pixelH);
+                Graphics2D gOff = rendered.createGraphics();
+                try {
+                    if (sx != 1.0 || sy != 1.0) {
+                        gOff.scale(sx, sy);
+                    }
+                    renderWallpaperDirect(gOff, w, h, arc, baseBg, img, style, opacity);
+                } finally {
+                    gOff.dispose();
                 }
-                renderWallpaperDirect(gOff, w, h, arc, baseBg, img, style, opacity);
-            } finally {
-                gOff.dispose();
-            }
 
-            CACHE_LOCK.lock();
-            try {
-                L2_FRAME_CACHE.put(frameKey, rendered);
-            } finally {
-                CACHE_LOCK.unlock();
-            }
+                CACHE_LOCK.lock();
+                try {
+                    L2_FRAME_CACHE.put(frameKey, new SoftReference<>(rendered));
+                } finally {
+                    CACHE_LOCK.unlock();
+                }
 
-            g.drawImage(rendered, 0, 0, w, h, null);
-            return;
+                g.drawImage(rendered, 0, 0, w, h, null);
+                return;
+            } catch (OutOfMemoryError oom) {
+                log.warn("[{}] 分配离屏壁纸缓存帧触发内存紧张 ({}x{})，已清理 L2 缓存并降级为直绘模式", areaType, pixelW, pixelH);
+                clearL2Cache();
+            }
         }
 
         Graphics2D g2 = (Graphics2D) g.create();

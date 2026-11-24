@@ -14,7 +14,7 @@ import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.imageio.ImageIO;
+import com.jgl.bovinishell.utils.ImageDecodeUtils;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
@@ -88,11 +88,19 @@ public final class ImageHoverPreviewSupport {
         }
     }
 
-    private static final Map<String, ImagePreviewMeta> THUMB_CACHE = Collections.synchronizedMap(
+    private static final Map<String, java.lang.ref.SoftReference<ImagePreviewMeta>> THUMB_CACHE = Collections.synchronizedMap(
             new LinkedHashMap<>(24, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<String, ImagePreviewMeta> eldest) {
-                    return size() > 32;
+                protected boolean removeEldestEntry(Map.Entry<String, java.lang.ref.SoftReference<ImagePreviewMeta>> eldest) {
+                    if (size() > 32) {
+                        java.lang.ref.SoftReference<ImagePreviewMeta> ref = eldest.getValue();
+                        ImagePreviewMeta old = ref != null ? ref.get() : null;
+                        if (old != null && old.getThumbnail() != null) {
+                            old.getThumbnail().flush();
+                        }
+                        return true;
+                    }
+                    return false;
                 }
             }
     );
@@ -305,7 +313,8 @@ public final class ImageHoverPreviewSupport {
     private static void loadAndDisplayPreview(File file, PreviewCanvasPanel accessoryCanvas) {
         if (file == null || accessoryCanvas == null) return;
         String key = buildCacheKey(file);
-        ImagePreviewMeta cached = THUMB_CACHE.get(key);
+        java.lang.ref.SoftReference<ImagePreviewMeta> ref = THUMB_CACHE.get(key);
+        ImagePreviewMeta cached = ref != null ? ref.get() : null;
         if (cached != null) {
             accessoryCanvas.showPreview(cached);
             return;
@@ -316,7 +325,7 @@ public final class ImageHoverPreviewSupport {
         AppExecutors.io().execute(() -> {
             ImagePreviewMeta meta = decodeThumbnailMeta(file);
             if (meta != null) {
-                THUMB_CACHE.put(key, meta);
+                THUMB_CACHE.put(key, new java.lang.ref.SoftReference<>(meta));
             }
             SwingUtilities.invokeLater(() -> {
                 if (meta != null && file.equals(accessoryCanvas.getTargetFile())) {
@@ -329,32 +338,14 @@ public final class ImageHoverPreviewSupport {
     public static ImagePreviewMeta decodeThumbnailMeta(File file) {
         if (!isImageFile(file)) return null;
         try {
-            BufferedImage raw = ImageIO.read(file);
-            if (raw == null || raw.getWidth() <= 0 || raw.getHeight() <= 0) {
+            ImageDecodeUtils.DecodedImageResult decoded =
+                    ImageDecodeUtils.decodeWithOriginalSize(file, MAX_THUMB_DIMENSION);
+            if (decoded == null || decoded.image() == null) {
                 return null;
             }
-            int origW = raw.getWidth();
-            int origH = raw.getHeight();
-            BufferedImage thumb;
-            if (origW <= MAX_THUMB_DIMENSION && origH <= MAX_THUMB_DIMENSION) {
-                thumb = raw;
-            } else {
-                double scale = Math.min((double) MAX_THUMB_DIMENSION / origW, (double) MAX_THUMB_DIMENSION / origH);
-                int tw = Math.max(1, (int) Math.round(origW * scale));
-                int th = Math.max(1, (int) Math.round(origH * scale));
-                thumb = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g2 = thumb.createGraphics();
-                try {
-                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                    g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.drawImage(raw, 0, 0, tw, th, null);
-                } finally {
-                    g2.dispose();
-                }
-            }
-            return new ImagePreviewMeta(file, thumb, origW, origH, file.length());
-        } catch (Exception e) {
+            return new ImagePreviewMeta(
+                    file, decoded.image(), decoded.originalWidth(), decoded.originalHeight(), file.length());
+        } catch (Throwable e) {
             return null;
         }
     }

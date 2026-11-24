@@ -116,32 +116,76 @@ public final class ShellCodeFormatter {
         return null;
     }
 
+    private static final int MAX_SHFMT_OUTPUT_BYTES = 4 * 1024 * 1024;
+
     /**
      * 调用外部 shfmt 命令进行格式化
      */
     private static String formatWithShfmt(String script, String shfmtPath) {
+        if (script == null || script.length() > MAX_SHFMT_OUTPUT_BYTES) {
+            return null;
+        }
+        Process process = null;
         try {
             // shfmt 常用生产参数：-i 4（缩进4格） -ci（case语句缩进） -sr（重定向操作符空格规范）
             ProcessBuilder pb = new ProcessBuilder(shfmtPath, "-i", "4", "-ci", "-sr");
-            Process process = pb.start();
+            process = pb.start();
+
+            final Process p = process;
+            Thread errDrain = Thread.ofVirtual().start(() -> {
+                try (InputStream es = p.getErrorStream()) {
+                    byte[] sink = new byte[1024];
+                    while (es.read(sink) != -1) {
+                        // 排空 stderr 防止子进程管道阻塞
+                    }
+                } catch (Exception ignored) {
+                }
+            });
 
             try (OutputStream os = process.getOutputStream()) {
                 os.write(script.getBytes(StandardCharsets.UTF_8));
                 os.flush();
             }
 
-            ByteArrayOutputStream outputBuffer = new ByteArrayOutputStream();
+            ByteArrayOutputStream outputBuffer = new ByteArrayOutputStream(Math.min(script.length() + 256, 65536));
+            boolean exceeded = false;
             try (InputStream is = process.getInputStream()) {
-                is.transferTo(outputBuffer);
+                byte[] buf = new byte[8192];
+                int total = 0;
+                int n;
+                while ((n = is.read(buf)) != -1) {
+                    total += n;
+                    if (total > MAX_SHFMT_OUTPUT_BYTES) {
+                        exceeded = true;
+                        break;
+                    }
+                    outputBuffer.write(buf, 0, n);
+                }
             }
 
-            int exitCode = process.waitFor();
+            if (exceeded) {
+                process.destroyForcibly();
+                log.warn("shfmt 输出超过 4 MB 安全上限，已中止并回退内置引擎");
+                return null;
+            }
+
+            boolean finished = process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+            errDrain.join(500);
+            if (!finished) {
+                process.destroyForcibly();
+                log.warn("shfmt 格式化超时 (10s)，已中止并回退内置引擎");
+                return null;
+            }
+            int exitCode = process.exitValue();
             if (exitCode == 0) {
                 return outputBuffer.toString(StandardCharsets.UTF_8);
             } else {
                 log.debug("shfmt process returned non-zero exit code: {}", exitCode);
             }
         } catch (Exception e) {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
             log.warn("Failed to format script using shfmt: {}", e.getMessage());
         }
         return null;

@@ -4,8 +4,9 @@ import net.sourceforge.pinyin4j.PinyinHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -19,7 +20,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class PinyinUtils {
     private static final Logger log = LoggerFactory.getLogger(PinyinUtils.class);
 
-    private static final Map<String, String> INITIAL_CACHE = new ConcurrentHashMap<>();
+    private static final int MAX_CACHE_SIZE = 2048;
+    private static final int MAX_CACHEABLE_KEY_LENGTH = 128;
+    private static final Map<String, String> INITIAL_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(128, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > MAX_CACHE_SIZE;
+                }
+            }
+    );
     private static final AtomicBoolean WARMUP_STARTED = new AtomicBoolean(false);
 
     private PinyinUtils() {
@@ -64,7 +74,16 @@ public final class PinyinUtils {
         if (trimmed.isEmpty()) {
             return "?";
         }
-        return INITIAL_CACHE.computeIfAbsent(trimmed, PinyinUtils::computeInitialLetters);
+        if (trimmed.length() > MAX_CACHEABLE_KEY_LENGTH) {
+            return computeInitialLetters(trimmed);
+        }
+        String cached = INITIAL_CACHE.get(trimmed);
+        if (cached != null) {
+            return cached;
+        }
+        String computed = computeInitialLetters(trimmed);
+        INITIAL_CACHE.put(trimmed, computed);
+        return computed;
     }
 
     private static String computeInitialLetters(String trimmed) {

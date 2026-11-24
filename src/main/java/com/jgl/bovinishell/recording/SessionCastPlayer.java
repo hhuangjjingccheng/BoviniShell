@@ -71,9 +71,25 @@ public class SessionCastPlayer implements AutoCloseable {
         loadCastFile();
     }
 
+    /**
+     * 录像回放安全内存上限：单文件最大 32 MB、最多加载 20 万帧，进度拖拽重绘快照最多保留末尾 2 MB 文本，杜绝超大录像文件引发 OOM。
+     */
+    public static final long MAX_CAST_FILE_BYTES = 32L * 1024 * 1024;
+    public static final int MAX_CAST_EVENTS = 200_000;
+    public static final int MAX_SEEK_REPLAY_CHARS = 2 * 1024 * 1024;
+
     private void loadCastFile() {
         if (!Files.isRegularFile(castFile)) {
             throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "录像文件不存在: " + castFile);
+        }
+        try {
+            long fileSize = Files.size(castFile);
+            if (fileSize > MAX_CAST_FILE_BYTES) {
+                throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR,
+                        String.format("录像文件体积过大 (%.2f MB)，超过回放安全上限 (32 MB)", fileSize / (1024.0 * 1024.0)));
+            }
+        } catch (IOException e) {
+            throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, "读取录像文件大小失败: " + castFile, e);
         }
         try (BufferedReader reader = Files.newBufferedReader(castFile, StandardCharsets.UTF_8)) {
             String firstLine = reader.readLine();
@@ -84,6 +100,10 @@ public class SessionCastPlayer implements AutoCloseable {
 
             String line;
             while ((line = reader.readLine()) != null) {
+                if (events.size() >= MAX_CAST_EVENTS) {
+                    log.warn("录像文件帧数超过安全上限 ({} 帧)，已截断后续帧以保护堆内存: {}", MAX_CAST_EVENTS, castFile.getFileName());
+                    break;
+                }
                 line = line.trim();
                 if (line.isEmpty()) {
                     continue;
@@ -185,7 +205,13 @@ public class SessionCastPlayer implements AutoCloseable {
             while (idx < events.size() && events.get(idx).time() <= target) {
                 SessionCastEvent ev = events.get(idx);
                 if (SessionCastEvent.TYPE_OUTPUT.equals(ev.type()) || SessionCastEvent.TYPE_INPUT.equals(ev.type())) {
-                    replayedText.append(ev.data());
+                    String data = ev.data();
+                    if (data != null && !data.isEmpty()) {
+                        replayedText.append(data);
+                        if (replayedText.length() > MAX_SEEK_REPLAY_CHARS) {
+                            replayedText.delete(0, replayedText.length() - MAX_SEEK_REPLAY_CHARS);
+                        }
+                    }
                 }
                 idx++;
             }

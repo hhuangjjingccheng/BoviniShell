@@ -35,6 +35,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -208,6 +209,7 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
         ImportStrategy effStrategy = strategy != null ? strategy : ImportStrategy.OVERWRITE;
         try {
             Map<ConfigFileType, String> extracted = new EnumMap<>(ConfigFileType.class);
+            long totalExtractedBytes = 0L;
             try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile), StandardCharsets.UTF_8)) {
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
@@ -220,9 +222,9 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                     }
                     ConfigFileType type = ConfigFileType.fromFileName(entryName);
                     if (type != null) {
-                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                        zis.transferTo(baos);
-                        String json = baos.toString(StandardCharsets.UTF_8);
+                        byte[] bytes = readBoundedZipEntry(zis, MAX_IMPORT_ENTRY_BYTES, MAX_IMPORT_TOTAL_BYTES - totalExtractedBytes);
+                        totalExtractedBytes += bytes.length;
+                        String json = new String(bytes, StandardCharsets.UTF_8);
                         extracted.put(type, json);
                     }
                 }
@@ -269,7 +271,7 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
         }
 
         try {
-            String rawJson = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8);
+            String rawJson = readBoundedJsonFile(jsonFile);
             ConfigFileType targetType = type != null ? type : detectConfigFileType(jsonFile);
             if (targetType == null) {
                 return ImportResult.fail("Unable to automatically determine configuration type for: " + jsonFile.getName());
@@ -306,7 +308,7 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
         }
 
         try {
-            String content = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8).trim();
+            String content = readBoundedJsonFile(jsonFile).trim();
             if (content.isEmpty()) return null;
 
             JsonElement root = JsonParser.parseString(content);
@@ -363,6 +365,7 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
         Map<ConfigFileType, Integer> counts = new EnumMap<>(ConfigFileType.class);
         if (zipFile == null || !zipFile.exists()) return counts;
 
+        long totalInspectedBytes = 0L;
         try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
@@ -371,9 +374,9 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
                 if (name == null) continue;
                 ConfigFileType type = ConfigFileType.fromFileName(name);
                 if (type != null) {
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    zis.transferTo(baos);
-                    String json = baos.toString(StandardCharsets.UTF_8);
+                    byte[] bytes = readBoundedZipEntry(zis, MAX_IMPORT_ENTRY_BYTES, MAX_IMPORT_TOTAL_BYTES - totalInspectedBytes);
+                    totalInspectedBytes += bytes.length;
+                    String json = new String(bytes, StandardCharsets.UTF_8);
                     counts.put(type, countRecords(type, json));
                 }
             }
@@ -387,12 +390,38 @@ public class ConfigImportExportServiceImpl implements ConfigImportExportService 
     public int inspectSingleJson(ConfigFileType type, File jsonFile) {
         if (jsonFile == null || !jsonFile.exists()) return 0;
         try {
-            String json = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8);
+            String json = readBoundedJsonFile(jsonFile);
             ConfigFileType t = type != null ? type : detectConfigFileType(jsonFile);
             return t != null ? countRecords(t, json) : 0;
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    private static final long MAX_IMPORT_ENTRY_BYTES = 32L * 1024 * 1024;
+    private static final long MAX_IMPORT_TOTAL_BYTES = 64L * 1024 * 1024;
+
+    private static String readBoundedJsonFile(File jsonFile) throws IOException {
+        if (jsonFile.length() > MAX_IMPORT_ENTRY_BYTES) {
+            throw new IllegalArgumentException("配置文件体积超过安全上限 (32 MB): " + jsonFile.getName());
+        }
+        return Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8);
+    }
+
+    private static byte[] readBoundedZipEntry(ZipInputStream zis, long maxEntryBytes, long maxRemainingTotalBytes) throws IOException {
+        long limit = Math.min(maxEntryBytes, Math.max(0L, maxRemainingTotalBytes));
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(4096);
+        byte[] buf = new byte[8192];
+        long read = 0L;
+        int n;
+        while ((n = zis.read(buf)) != -1) {
+            read += n;
+            if (read > limit) {
+                throw new IllegalArgumentException("ZIP 导入包解压体积超过安全上限，已拦截潜在的 Zip Bomb 风险");
+            }
+            baos.write(buf, 0, n);
+        }
+        return baos.toByteArray();
     }
 
     /**

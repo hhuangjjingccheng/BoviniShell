@@ -555,13 +555,19 @@ public class SshService {
      * @return 远端执行的输出与退出状态码
      * @throws IOException 如果网络异常或会话已断开
      */
+    /**
+     * 单次远端命令执行允许缓存在内存中的最大输出字节数（4 MB），超出部分自动丢弃并附加截断提示，
+     * 防止远端命令产生海量输出在超时前击穿 JVM 堆内存。
+     */
+    public static final int MAX_REMOTE_EXEC_OUTPUT_BYTES = 4 * 1024 * 1024;
+
     public RemoteExecResult executeRemoteCommandWithExitCode(String command, int timeoutSeconds) throws IOException {
         if (session == null || !session.isOpen()) {
             throw new IOException("SSH Session is not active.");
         }
         int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : 60;
         try (ChannelExec channel = session.createExecChannel(command)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            BoundedOutputStream out = new BoundedOutputStream(MAX_REMOTE_EXEC_OUTPUT_BYTES);
             channel.setOut(out);
             channel.setErr(out);
             channel.open().verify(Math.min(10, effectiveTimeout), TimeUnit.SECONDS);
@@ -574,7 +580,58 @@ public class SshService {
             }
             Integer exitStatus = channel.getExitStatus();
             int exitCode = (exitStatus != null) ? exitStatus : 0;
-            return new RemoteExecResult(exitCode, out.toString(StandardCharsets.UTF_8).trim());
+            String text = out.toUtf8String().trim();
+            if (out.isTruncated()) {
+                text = text + "\n... [output truncated: exceeded " + (MAX_REMOTE_EXEC_OUTPUT_BYTES / (1024 * 1024)) + " MB safety limit]";
+            }
+            return new RemoteExecResult(exitCode, text);
+        }
+    }
+
+    /**
+     * 内存有界输出流：达到上限后静默丢弃后续字节以保持通道不阻塞，同时杜绝无限扩容导致 OOM。
+     */
+    private static final class BoundedOutputStream extends java.io.OutputStream {
+        private final ByteArrayOutputStream delegate = new ByteArrayOutputStream(4096);
+        private final int maxBytes;
+        private boolean truncated = false;
+
+        BoundedOutputStream(int maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        @Override
+        public synchronized void write(int b) {
+            if (delegate.size() < maxBytes) {
+                delegate.write(b);
+            } else {
+                truncated = true;
+            }
+        }
+
+        @Override
+        public synchronized void write(byte[] b, int off, int len) {
+            if (b == null || len <= 0) {
+                return;
+            }
+            int remaining = maxBytes - delegate.size();
+            if (remaining <= 0) {
+                truncated = true;
+                return;
+            }
+            int toWrite = Math.min(len, remaining);
+            delegate.write(b, off, toWrite);
+            if (toWrite < len) {
+                truncated = true;
+            }
+        }
+
+        synchronized boolean isTruncated() {
+            return truncated;
+        }
+
+        synchronized String toUtf8String() {
+            return delegate.toString(StandardCharsets.UTF_8);
         }
     }
 

@@ -384,7 +384,12 @@ public class EmbeddedMcpHttpServer {
             return;
         }
 
-        String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String requestBody = readBoundedRequestBody(exchange);
+        if (requestBody == null) {
+            sendJson(exchange, 413, JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request body exceeds 4 MB limit")));
+            return;
+        }
         String responseJson = dispatcher.handleRawJson(requestBody, "http-client");
         if (responseJson == null) {
             exchange.sendResponseHeaders(202, -1);
@@ -392,6 +397,25 @@ public class EmbeddedMcpHttpServer {
             return;
         }
         sendJson(exchange, 200, responseJson);
+    }
+
+    private static final int MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
+
+    private static String readBoundedRequestBody(HttpExchange exchange) throws IOException {
+        try (java.io.InputStream is = exchange.getRequestBody()) {
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(4096);
+            byte[] buf = new byte[8192];
+            int total = 0;
+            int n;
+            while ((n = is.read(buf)) != -1) {
+                total += n;
+                if (total > MAX_REQUEST_BODY_BYTES) {
+                    return null;
+                }
+                baos.write(buf, 0, n);
+            }
+            return baos.toString(StandardCharsets.UTF_8);
+        }
     }
 
     private void handleSseConnect(HttpExchange exchange) throws IOException {
@@ -438,7 +462,12 @@ public class EmbeddedMcpHttpServer {
             return;
         }
         String sessionId = extractQueryParam(exchange.getRequestURI(), "sessionId");
-        String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String requestBody = readBoundedRequestBody(exchange);
+        if (requestBody == null) {
+            sendJson(exchange, 413, JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request body exceeds 4 MB limit")));
+            return;
+        }
         String responseJson = dispatcher.handleRawJson(requestBody, sessionId != null ? sessionId : "sse-client");
 
         if (responseJson != null && sessionId != null) {
