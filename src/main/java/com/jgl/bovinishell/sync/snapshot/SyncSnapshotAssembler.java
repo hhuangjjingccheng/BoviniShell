@@ -54,6 +54,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -87,6 +89,7 @@ public class SyncSnapshotAssembler {
     private final String baseDir;
     private final Gson gson;
     private final Gson canonicalGson;
+    private final ReentrantLock workingTreeLock = new ReentrantLock();
 
     @Inject
     public SyncSnapshotAssembler(CommandRepository commandRepository,
@@ -770,6 +773,15 @@ public class SyncSnapshotAssembler {
         if (!repoDir.exists() && !repoDir.mkdirs()) {
             return;
         }
+        workingTreeLock.lock();
+        try {
+            doSyncWorkingTreeFromRepositories(repoDir, syncConfig);
+        } finally {
+            workingTreeLock.unlock();
+        }
+    }
+
+    private void doSyncWorkingTreeFromRepositories(File repoDir, CloudSyncConfig syncConfig) {
         healRepositoriesFromGitVaultIfNeeded(repoDir);
         CloudSyncConfig cfg = syncConfig != null ? syncConfig : new CloudSyncConfig();
         Set<ConfigFileType> selectedTypes = cfg.getSelectedConfigTypes();
@@ -932,10 +944,11 @@ public class SyncSnapshotAssembler {
         // 同步 playbooks.json 与 app_config.json（若存在于数据目录）
         for (String extraFile : List.of(AppConstants.PLAYBOOKS_FILENAME, "app_config.json")) {
             File src = new File(baseDir, extraFile);
-            if (src.isFile()) {
+            File dst = new File(repoDir, extraFile);
+            if (src.isFile() && !src.equals(dst)) {
                 try {
                     String content = Files.readString(src.toPath(), StandardCharsets.UTF_8);
-                    writeIfChanged(new File(repoDir, extraFile), content);
+                    writeIfChanged(dst, content);
                 } catch (Exception e) {
                     log.debug("同步附加配置文件 [{}] 失败: {}", extraFile, e.getMessage());
                 }
@@ -951,6 +964,12 @@ public class SyncSnapshotAssembler {
                 log.trace("清理废弃单体 vault 文件异常: {}", e.getMessage());
             }
         }
+
+        // 清理旧版本可能残留的 git-vault 冗余子目录
+        File obsoleteVaultDir = new File(repoDir, "git-vault");
+        if (obsoleteVaultDir.isDirectory()) {
+            deleteRecursivelySilently(obsoleteVaultDir);
+        }
     }
 
     /**
@@ -963,6 +982,15 @@ public class SyncSnapshotAssembler {
         if (repoDir == null || relativePaths == null || relativePaths.isEmpty()) {
             return;
         }
+        workingTreeLock.lock();
+        try {
+            doApplyWorkingTreeFilesToRepositories(repoDir, relativePaths);
+        } finally {
+            workingTreeLock.unlock();
+        }
+    }
+
+    private void doApplyWorkingTreeFilesToRepositories(File repoDir, List<String> relativePaths) {
         for (String relPath : relativePaths) {
             if (relPath == null || relPath.isBlank()) continue;
             File file = new File(repoDir, relPath);
@@ -1008,11 +1036,13 @@ public class SyncSnapshotAssembler {
                     }
                 }
             } else if (AppConstants.PLAYBOOKS_FILENAME.equals(file.getName()) || "app_config.json".equals(file.getName())) {
-                try {
-                    Files.copy(file.toPath(), new File(baseDir, file.getName()).toPath(),
-                            StandardCopyOption.REPLACE_EXISTING);
-                } catch (Exception e) {
-                    log.debug("从 Git 工作区复制附加文件 {} 失败: {}", file.getName(), e.getMessage());
+                File targetDest = new File(baseDir, file.getName());
+                if (!file.equals(targetDest)) {
+                    try {
+                        Files.copy(file.toPath(), targetDest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    } catch (Exception e) {
+                        log.debug("从 Git 工作区复制附加文件 {} 失败: {}", file.getName(), e.getMessage());
+                    }
                 }
             }
         }
@@ -1032,17 +1062,37 @@ public class SyncSnapshotAssembler {
         if (repoDir == null || !repoDir.isDirectory()) {
             return;
         }
+        workingTreeLock.lock();
         try {
             healSessionsFromGitHistoryIfNeeded(repoDir);
             healKeysFromGitHistoryIfNeeded(repoDir);
             File repoPlaybooks = new File(repoDir, AppConstants.PLAYBOOKS_FILENAME);
             File localPlaybooks = new File(baseDir, AppConstants.PLAYBOOKS_FILENAME);
             if (repoPlaybooks.isFile() && repoPlaybooks.length() > 5
-                    && (!localPlaybooks.isFile() || localPlaybooks.length() <= 5)) {
+                    && (!localPlaybooks.isFile() || localPlaybooks.length() <= 5)
+                    && !repoPlaybooks.equals(localPlaybooks)) {
                 Files.copy(repoPlaybooks.toPath(), localPlaybooks.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
             log.debug("从 Git 历史自愈恢复本地仓储凭据异常: {}", e.getMessage());
+        } finally {
+            workingTreeLock.unlock();
+        }
+    }
+
+    private static void deleteRecursivelySilently(File file) {
+        if (file == null || !file.exists()) return;
+        try {
+            if (file.isDirectory()) {
+                File[] children = file.listFiles();
+                if (children != null) {
+                    for (File c : children) {
+                        deleteRecursivelySilently(c);
+                    }
+                }
+            }
+            file.delete();
+        } catch (Exception ignored) {
         }
     }
 
@@ -1291,7 +1341,24 @@ public class SyncSnapshotAssembler {
                 return;
             }
         }
-        Files.writeString(target.toPath(), newContent, StandardCharsets.UTF_8);
+        File parentDir = target.getParentFile();
+        if (parentDir != null && !parentDir.exists()) {
+            parentDir.mkdirs();
+        }
+        File tmpFile = new File(parentDir, "." + target.getName() + "." + UUID.randomUUID() + ".tmp");
+        try {
+            Files.writeString(tmpFile.toPath(), newContent, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmpFile.toPath(), target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception moveEx) {
+                Files.move(tmpFile.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            if (tmpFile.exists()) {
+                tmpFile.delete();
+            }
+        }
     }
 
     private static String resolveStableCiphertext(String rawPlain, String existingEnc) {
@@ -1300,16 +1367,14 @@ public class SyncSnapshotAssembler {
         }
         if (existingEnc != null && PasswordCrypto.isEncrypted(existingEnc)) {
             try {
-                if (PasswordCrypto.isLegacyCipherText(existingEnc)) {
-                    String decrypted = PasswordCrypto.decrypt(existingEnc);
-                    if (rawPlain.equals(decrypted)) {
-                        return existingEnc; // 复用跨设备可移植稳定密文，既保障异机/重装 100% 可解密，又避免随机 IV 导致 Git 伪变更
-                    }
+                String decrypted = PasswordCrypto.decrypt(existingEnc);
+                if (rawPlain.equals(decrypted)) {
+                    return existingEnc; // 复用稳定密文，既保障 100% 可解密，又避免随机 IV 导致 Git 伪变更
                 }
             } catch (Exception e) {
                 log.trace("解密已有密文比对异常: {}", e.getMessage());
             }
         }
-        return PasswordCrypto.encryptWithLegacyKey(rawPlain);
+        return PasswordCrypto.encrypt(rawPlain);
     }
 }

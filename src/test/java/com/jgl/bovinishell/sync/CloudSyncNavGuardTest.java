@@ -94,9 +94,41 @@ public class CloudSyncNavGuardTest {
         cfg.setMasterPasswordPlain("TestMasterPass123!");
         assertTrue(cfg.isConfigured(), "Gist 模式设置了 Token 与主密码应判定为已配置");
 
-        // 6. 用户关闭启用开关
+        // 6. 即使尚未手动勾选启用开关，只要后端关键连接凭据已完整配置，依然判定为已配置（允许打开 Git Log & Commit 面板）
         cfg.setEnabled(false);
-        assertFalse(cfg.isConfigured(), "关闭启用开关后必须判定为未配置");
+        assertTrue(cfg.isConfigured(), "后端凭据已完整配置时，即使未手动勾选启用开关也应判定为已配置");
+
+        // 7. 清空关键凭据后才判定为未配置
+        cfg.setAccessTokenPlain("");
+        assertFalse(cfg.isConfigured(), "清空关键连接凭据后必须判定为未配置");
+    }
+
+    @Test
+    @DisplayName("测试用户在设置面板填写完整凭据并应用或拉取后，自动联动启用开关且允许打开 Git 面板")
+    void testSettingsPanelAutoEnablesWhenCredentialsConfigured() {
+        com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel panel =
+                new com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel(null);
+        AppConfig appConfig = new AppConfig();
+        panel.loadFromConfig(appConfig);
+        assertFalse(panel.getEnabledCheckBox().isSelected(), "初始空白配置下启用复选框应未勾选");
+
+        // 模拟用户选择 GitHub 私有 Git 仓库并填写 Token、远端 URL、所属者与仓库名，未手动点击顶部启用复选框
+        panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.GITHUB_REPO);
+        panel.getRepoTokenField().setText("ghp_real_user_pat_token_999");
+        panel.getRepoRemoteUrlField().setText("https://github.com/hhuangjjingccheng/vps.git");
+        panel.getRepoOwnerField().setText("hhuangjjingccheng");
+        panel.getRepoNameField().setText("vps");
+        panel.getRepoBranchField().setText("main");
+
+        panel.applyToConfig(appConfig);
+
+        assertTrue(panel.getEnabledCheckBox().isSelected(), "填写完整凭据并应用后应自动勾选启用复选框");
+        assertTrue(appConfig.getCloudSync().isEnabled(), "配置实体的 enabled 应自动设为 true");
+        assertTrue(appConfig.getCloudSync().isConfigured(), "配置实体应判定为已配置");
+
+        configRepository.saveConfig(appConfig);
+        FarLeftBarPanel farLeft = new FarLeftBarPanel();
+        assertTrue(farLeft.isCloudSyncConfigured(), "左侧导航栏应识别为已配置");
     }
 
     @Test

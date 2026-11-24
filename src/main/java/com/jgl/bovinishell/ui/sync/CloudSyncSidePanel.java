@@ -189,6 +189,14 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         }
     }
 
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        if (!Beans.isDesignTime()) {
+            refreshPanelState();
+        }
+    }
+
     private AppConfig loadAppConfig() {
         try {
             ConfigRepository repo = AppContext.getService(ConfigRepository.class);
@@ -656,11 +664,20 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             AppConfig appCfg = loadAppConfig();
             CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
             GitEnvironmentService gitService = getGitServiceSafely();
-            String gitPath = gitService.detectGitExecutable(syncCfg.getGitExecutablePath());
+            String gitPath = gitService != null ? gitService.detectGitExecutable(syncCfg.getGitExecutablePath()) : "";
+            File repoDir = resolveLocalRepoDir(syncCfg);
+
+            // 守卫：未配置或未启用云端同步时，严禁静默初始化 Git 仓库，并安全清理启动时误初始化的空仓库
+            if (syncCfg == null || !syncCfg.isConfigured()) {
+                if (gitService != null) {
+                    gitService.cleanupUnconfiguredEmptyRepo(gitPath, repoDir, syncCfg);
+                }
+                return List.<GitFileChange>of();
+            }
+
             if (gitPath.isEmpty()) {
                 return List.<GitFileChange>of();
             }
-            File repoDir = resolveLocalRepoDir(syncCfg);
             String branch = syncCfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : syncCfg.getRepoBranch();
             gitService.ensureRepository(gitPath, repoDir, syncCfg.getEffectiveGitRemoteUrl(), branch);
 
@@ -1522,7 +1539,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                     }
                 } else {
                     CloudSyncService syncService = getSyncServiceSafely();
-                    if (syncService != null && syncCfg.isEnabled()
+                    if (syncService != null && syncCfg.isConfigured()
                             && (syncCfg.getProviderTypeEnum().isGitRepositoryMode() || !syncCfg.getMasterPasswordPlain().isBlank())) {
                         return syncService.pushNow(false, finalCommitMsg);
                     }
@@ -1585,6 +1602,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         String path = (config != null && !config.getGitLocalRepoDir().isBlank())
                 ? config.getGitLocalRepoDir()
                 : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+        if (AppConstants.isUnitTestEnvironment() && AppConstants.APP_DATA_DIR.equals(path)) {
+            return new File(System.getProperty("java.io.tmpdir"), "bovinishell-test-appdata");
+        }
         return new File(path);
     }
 

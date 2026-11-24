@@ -631,7 +631,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     /**
      * 当无服务器云同步（包括 GitHub/Gitee 私有仓库 REST API、Gist、WebDAV、本地云盘或原生 Git）完成同步后，
-     * 自动将最新配置落盘至本地 Git 工作区目录（如 {@code ~/.bovinishell/git-vault}）并在配置的目标分支（如 {@code main}）上生成基线提交。
+     * 自动将最新配置落盘至本地 Git 工作区目录（直接对齐应用数据根目录 {@code APP_DATA_DIR}）并在配置的目标分支（如 {@code main}）上生成基线提交。
      * <p>
      * 这样在用户从设置页「智能同步」回到主窗口「Git Log &amp; Commit」视图时：
      * <ul>
@@ -682,7 +682,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
         String rawLocalDir = cfg.getGitLocalRepoDir();
         if (AppConstants.isUnitTestEnvironment()
                 && (rawLocalDir.isBlank() || AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR.equals(rawLocalDir))) {
-            // 单元测试沙箱隔离：若测试未显式指定临时 Git 工作区目录，不触碰宿主机的 ~/.bovinishell/git-vault
+            // 单元测试沙箱隔离：若测试未显式指定临时 Git 工作区目录，不触碰宿主机的 APP_DATA_DIR 真实目录
             return;
         }
         try {
@@ -758,6 +758,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     private void persistSyncCursor(AppConfig appConfig, CloudSyncConfig cfg,
                                    long revision, String sha256, String syncedAt) {
+        cfg.setEnabled(true);
         cfg.setLastSyncedRevision(revision);
         cfg.setLastSyncedSha256(sha256);
         cfg.setLastSyncedAt(syncedAt);
@@ -806,17 +807,25 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     private void refreshInitialStatusFromConfig() {
         try {
-            CloudSyncConfig cfg = loadCloudSyncConfig();
-            if (!cfg.isEnabled()) {
+            AppConfig appConfig = configRepository.loadConfig();
+            CloudSyncConfig cfg = appConfig.getCloudSync();
+            if (!cfg.isEnabled() && cfg.isConfigured() && cfg.getLastSyncedRevision() > 0) {
+                cfg.setEnabled(true);
+                configRepository.saveConfig(appConfig);
+            }
+            if (!cfg.isEnabled() && !cfg.isConfigured()) {
                 currentStatus = SyncStatus.DISABLED;
                 lastStatusMessage = I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED);
             } else if (cfg.getLastSyncedRevision() > 0) {
                 currentStatus = SyncStatus.UP_TO_DATE;
                 lastStatusMessage = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE,
                         cfg.getLastSyncedRevision(), cfg.getLastSyncedAt());
-            } else {
+            } else if (cfg.isEnabled() || cfg.isConfigured()) {
                 currentStatus = SyncStatus.IDLE;
                 lastStatusMessage = I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_IDLE);
+            } else {
+                currentStatus = SyncStatus.DISABLED;
+                lastStatusMessage = I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED);
             }
         } catch (Exception e) {
             log.debug("初始化云同步状态提示异常: {}", e.getMessage());
@@ -829,9 +838,17 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                 CloudSyncConfig cfg = event.getConfig().getCloudSync();
                 if (!cfg.isEnabled()) {
                     cancelPendingDebounce();
-                    updateStatus(SyncStatus.DISABLED, cfg.getLastSyncedRevision(),
-                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED));
-                } else if (currentStatus == SyncStatus.DISABLED) {
+                    if (!cfg.isConfigured()) {
+                        updateStatus(SyncStatus.DISABLED, cfg.getLastSyncedRevision(),
+                                I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED));
+                    } else if (cfg.getLastSyncedRevision() > 0) {
+                        updateStatus(SyncStatus.UP_TO_DATE, cfg.getLastSyncedRevision(),
+                                I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE,
+                                        cfg.getLastSyncedRevision(), cfg.getLastSyncedAt()));
+                    } else {
+                        updateStatus(SyncStatus.IDLE, 0L, I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_IDLE));
+                    }
+                } else if (currentStatus == SyncStatus.DISABLED || currentStatus == SyncStatus.IDLE) {
                     if (cfg.getLastSyncedRevision() > 0) {
                         updateStatus(SyncStatus.UP_TO_DATE, cfg.getLastSyncedRevision(),
                                 I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE,

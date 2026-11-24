@@ -50,6 +50,7 @@ public class JsonFileDataStorageService implements DataStorageService {
         this.eventBusManager = eventBusManager;
         this.gson = new GsonBuilder()
                 .setPrettyPrinting()
+                .disableHtmlEscaping()
                 .excludeFieldsWithModifiers(Modifier.TRANSIENT, Modifier.STATIC)
                 .create();
     }

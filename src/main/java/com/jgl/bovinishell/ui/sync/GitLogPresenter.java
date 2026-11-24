@@ -63,12 +63,28 @@ public class GitLogPresenter {
         CompletableFuture.runAsync(() -> {
             GitEnvironmentService gitService = getGitService();
             CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
+            File repoDir = resolveRepoDir(cfg);
+            String gitPath = gitService != null ? gitService.detectGitExecutable(cfg.getGitExecutablePath()) : "";
+
+            // 守卫：未配置或未启用云端同步时，绝不初始化 Git 仓库与抓取历史，并安全清理误触创建的空仓库
+            if (cfg == null || !cfg.isConfigured()) {
+                log.debug("云端同步未启用或未配置，跳过 Git 仓库初始化与历史刷新");
+                if (gitService != null) {
+                    gitService.cleanupUnconfiguredEmptyRepo(gitPath, repoDir, cfg);
+                }
+                SwingUtilities.invokeLater(() -> {
+                    this.currentBranchInfo = new GitBranchInfo("", List.of(), List.of(), List.of());
+                    view.updateBranchTree(this.currentBranchInfo, "");
+                    view.updateFilterDropdownOptions(this.currentBranchInfo, List.of());
+                    view.updateCommitTable(List.of());
+                });
+                return;
+            }
+
             if (gitPath.isBlank()) {
                 log.debug("Git 可执行文件路径未配置或未找到，跳过全量刷新");
                 return;
             }
-            File repoDir = resolveRepoDir(cfg);
             String effectiveRemote = cfg.getEffectiveGitRemoteUrl();
             String targetBranch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
             gitService.ensureRepository(gitPath, repoDir, effectiveRemote, targetBranch);
@@ -264,6 +280,10 @@ public class GitLogPresenter {
             try {
                 GitEnvironmentService gitService = getGitService();
                 CloudSyncConfig cfg = loadSyncConfig();
+                if (cfg == null || !cfg.isConfigured()) {
+                    SwingUtilities.invokeLater(() -> view.showError("Cloud sync is not configured"));
+                    return;
+                }
                 String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
                 if (gitPath.isBlank()) {
                     SwingUtilities.invokeLater(() -> view.showError("Git executable not found"));
@@ -673,6 +693,10 @@ public class GitLogPresenter {
             try {
                 GitEnvironmentService gitService = getGitService();
                 CloudSyncConfig cfg = loadSyncConfig();
+                if (cfg == null || !cfg.isConfigured()) {
+                    SwingUtilities.invokeLater(() -> view.showError("Cloud sync is not configured"));
+                    return;
+                }
                 String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
                 File repoDir = resolveRepoDir(cfg);
                 GitExecResult res = gitService.pullBranch(gitPath, repoDir, remote, branch, rebase, taskContext::registerProcess);
@@ -931,6 +955,10 @@ public class GitLogPresenter {
 
     public static File resolveRepoDir(CloudSyncConfig cfg) {
         String custom = cfg != null ? cfg.getGitLocalRepoDir() : "";
-        return new File((custom != null && !custom.isBlank()) ? custom : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR);
+        String path = (custom != null && !custom.isBlank()) ? custom : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+        if (AppConstants.isUnitTestEnvironment() && AppConstants.APP_DATA_DIR.equals(path)) {
+            return new File(System.getProperty("java.io.tmpdir"), "bovinishell-test-appdata");
+        }
+        return new File(path);
     }
 }

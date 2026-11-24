@@ -171,6 +171,14 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
         }
     }
 
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        if (!Beans.isDesignTime()) {
+            refreshAllAsync();
+        }
+    }
+
     public GitLogPresenter getPresenter() {
         return presenter;
     }

@@ -243,14 +243,11 @@ public class CloudSyncConfig {
     }
 
     /**
-     * 判断当前云端同步是否已启用且关键参数已配置完成。
+     * 判断当前存储后端的关键连接凭据是否已填写完整（不依赖 enabled 开关状态）。
      *
-     * @return true 若已启用且各存储后端关键连接凭据均已配置
+     * @return true 若当前选择的存储后端必填连接凭据均已配置完成
      */
-    public boolean isConfigured() {
-        if (!enabled) {
-            return false;
-        }
+    public boolean hasValidBackendCredentials() {
         CloudSyncProviderType type = getProviderTypeEnum();
         if (type == null) {
             return false;
@@ -260,12 +257,24 @@ public class CloudSyncConfig {
         }
         return switch (type) {
             case GITHUB_GIST, GITEE_GIST -> !getAccessTokenPlain().isBlank();
-            case GITHUB_REPO, GITEE_REPO -> !getAccessTokenPlain().isBlank()
+            case GITHUB_REPO, GITEE_REPO -> (!getAccessTokenPlain().isBlank() || !getEncryptedAccessToken().isBlank())
                     && (!getRawGitRemoteUrl().isBlank() || (!getRepoOwner().isBlank() && !getRepoName().isBlank()));
             case GIT_NATIVE -> !getRawGitRemoteUrl().isBlank();
             case WEBDAV -> !getWebDavUrl().isBlank() && !getWebDavUsername().isBlank();
             case LOCAL_FOLDER -> !getLocalSyncFolderPath().isBlank();
         };
+    }
+
+    /**
+     * 判断当前云端同步是否已配置完成（允许打开左侧 Git Commit 与底部 Git Log 面板）。
+     * <p>
+     * 只要当前存储后端的关键连接参数（如 Token、远程仓库地址/所属者与仓库名、或主密码等）已配置完整，
+     * 即判定为已配置状态，不再因用户未手动勾选顶部「启用」复选框而拦截已配置好的 Git 提交与版本历史面板。
+     *
+     * @return true 若各存储后端关键连接凭据均已配置
+     */
+    public boolean isConfigured() {
+        return hasValidBackendCredentials();
     }
 
     /**
@@ -817,16 +826,33 @@ public class CloudSyncConfig {
     }
 
     public String getGitLocalRepoDir() {
-        if (gitLocalRepoDir == null || gitLocalRepoDir.isBlank()) {
+        if (gitLocalRepoDir == null || gitLocalRepoDir.isBlank() || isObsoleteGitVaultPath(gitLocalRepoDir)) {
             return AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
         }
         return gitLocalRepoDir.trim();
     }
 
     public void setGitLocalRepoDir(String gitLocalRepoDir) {
-        this.gitLocalRepoDir = (gitLocalRepoDir != null && !gitLocalRepoDir.isBlank())
-                ? gitLocalRepoDir.trim()
-                : AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+        if (gitLocalRepoDir == null || gitLocalRepoDir.isBlank() || isObsoleteGitVaultPath(gitLocalRepoDir)) {
+            this.gitLocalRepoDir = AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR;
+            return;
+        }
+        this.gitLocalRepoDir = gitLocalRepoDir.trim();
+    }
+
+    /**
+     * 判断指定路径是否属于旧版生成的冗余 git-vault 子目录。
+     */
+    public static boolean isObsoleteGitVaultPath(String path) {
+        if (path == null || path.isBlank()) {
+            return false;
+        }
+        String normalized = path.replace('\\', '/').trim();
+        String defaultNorm = (AppConstants.APP_DATA_DIR + "/git-vault").replace('\\', '/');
+        return normalized.equals(defaultNorm)
+                || normalized.endsWith("/BoviniShell/git-vault")
+                || normalized.endsWith("/.bovinishell/git-vault")
+                || normalized.equals("git-vault");
     }
 
     public String getGitCommitMessageTemplate() {

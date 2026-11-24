@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -554,6 +555,11 @@ public class GitEnvironmentService {
         if (!repoDir.exists()) {
             repoDir.mkdirs();
         }
+        // 1. 自动检测并迁移旧版本中遗留在子目录的 git-vault（将 git-vault/.git 移至应用根目录，并清除多余的冗余文件）
+        migrateAndCleanObsoleteGitVault(repoDir);
+        // 2. 确保工作区根目录具备完善的 .gitignore 规则，绝对排除本机主密钥、活跃会话、日志与临时文件
+        ensureGitIgnore(repoDir);
+
         File gitDir = new File(repoDir, ".git");
         String effectiveBranch = (branch != null && !branch.isBlank()) ? branch.trim() : "main";
 
@@ -571,6 +577,8 @@ public class GitEnvironmentService {
             }
         }
 
+        sanitizeTrackedSensitiveFiles(gitPath, repoDir);
+
         if (remoteUrl != null && !remoteUrl.isBlank()) {
             String cleanRemote = remoteUrl.trim();
             GitExecResult remotes = execGit(gitPath, repoDir, List.of("remote"), 3);
@@ -579,6 +587,201 @@ public class GitEnvironmentService {
             } else {
                 execGit(gitPath, repoDir, List.of("remote", "add", "origin", cleanRemote), 3);
             }
+        }
+    }
+
+    /**
+     * 自动检测并迁移旧版本中遗留在子目录的 git-vault。
+     * 若 git-vault/.git 存在而根目录 .git 尚不存在，将 .git 向上移动至应用根目录；
+     * 随后安全递归清理 git-vault 子目录，彻底消灭双份 JSON 文件的冗余。
+     */
+    public void migrateAndCleanObsoleteGitVault(File repoDir) {
+        if (repoDir == null || !repoDir.isDirectory()) {
+            return;
+        }
+        File obsoleteVault = new File(repoDir, "git-vault");
+        if (!obsoleteVault.isDirectory()) {
+            return;
+        }
+        File obsoleteGit = new File(obsoleteVault, ".git");
+        File targetGit = new File(repoDir, ".git");
+        if (obsoleteGit.isDirectory() && !targetGit.exists()) {
+            try {
+                Files.move(obsoleteGit.toPath(), targetGit.toPath(), StandardCopyOption.ATOMIC_MOVE);
+                log.info("成功将旧版 git-vault/.git 迁移至应用根目录: {}", targetGit.getAbsolutePath());
+            } catch (Exception ex) {
+                try {
+                    Files.move(obsoleteGit.toPath(), targetGit.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    log.info("成功将旧版 git-vault/.git 替换迁移至应用根目录: {}", targetGit.getAbsolutePath());
+                } catch (Exception e2) {
+                    log.warn("迁移旧版 git-vault/.git 至应用根目录异常: {}", e2.getMessage());
+                }
+            }
+        }
+        deleteRecursivelySilently(obsoleteVault);
+    }
+
+    /**
+     * 当云端同步未启用或未配置时，若发现本地数据目录中存在之前因启动误初始化的空仓库（无任何提交记录且未配置任何远程仓库），
+     * 安全清理该 .git 目录与自动生成的 .gitignore 模板，保持数据目录纯净无污染。
+     *
+     * @param gitPath Git 执行路径（可为空）
+     * @param repoDir 本地仓库目录
+     * @param syncCfg 云端同步配置
+     */
+    public void cleanupUnconfiguredEmptyRepo(String gitPath, File repoDir, CloudSyncConfig syncCfg) {
+        if (repoDir == null || !repoDir.isDirectory()) {
+            return;
+        }
+        if (syncCfg != null && syncCfg.isConfigured()) {
+            return;
+        }
+        // 清理可能遗留的旧版空子目录 git-vault
+        File obsoleteVault = new File(repoDir, "git-vault");
+        if (obsoleteVault.isDirectory()) {
+            deleteRecursivelySilently(obsoleteVault);
+        }
+
+        File gitDir = new File(repoDir, ".git");
+        if (!gitDir.isDirectory()) {
+            return;
+        }
+        try {
+            // 安全防线 1：若存在可执行 git，检查是否有任何提交记录
+            if (gitPath != null && !gitPath.isBlank()) {
+                if (hasAnyCommits(gitPath, repoDir)) {
+                    return; // 存在提交历史，绝不清理
+                }
+                // 安全防线 2：检查是否已配置 remote URL
+                GitExecResult remoteRes = execGit(gitPath, repoDir, List.of("remote"), 3);
+                if (remoteRes.isSuccess() && !remoteRes.stdout().trim().isBlank()) {
+                    return; // 存在远程仓库配置，绝不清理
+                }
+            } else {
+                File headsDir = new File(gitDir, "refs/heads");
+                if (headsDir.isDirectory()) {
+                    String[] heads = headsDir.list();
+                    if (heads != null && heads.length > 0) {
+                        return; // 存在本地分支引用，绝不清理
+                    }
+                }
+            }
+            // 确认为未配置且无提交的空白误创仓库，递归删除 .git
+            deleteRecursivelySilently(gitDir);
+            log.info("未配置云端同步，已安全清理启动时误初始化的空 .git 目录: {}", gitDir.getAbsolutePath());
+
+            // 对应清理标准 .gitignore（仅当它包含标准规则时清理，不误删用户自定义的 .gitignore）
+            File gitignoreFile = new File(repoDir, ".gitignore");
+            if (gitignoreFile.isFile()) {
+                String content = Files.readString(gitignoreFile.toPath(), StandardCharsets.UTF_8);
+                if (content.contains(".master.key") && content.contains("active_sessions.json")) {
+                    gitignoreFile.delete();
+                    log.info("已安全清理自动生成的 .gitignore 模板: {}", gitignoreFile.getAbsolutePath());
+                }
+            }
+        } catch (Exception e) {
+            log.debug("清理未配置的空 .git 目录异常: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 确保工作区根目录具备完善的 .gitignore 规则，
+     * 绝对排除本机独立主密钥 (.master.key)、活跃终端会话 (active_sessions.json)、备份 ZIP、日志与临时文件。
+     */
+    public void ensureGitIgnore(File repoDir) {
+        if (repoDir == null || !repoDir.isDirectory()) {
+            return;
+        }
+        File gitignoreFile = new File(repoDir, ".gitignore");
+        if (!isBoviniShellDataDir(repoDir) && !gitignoreFile.exists()) {
+            return;
+        }
+        String standardRules = """
+                # BoviniShell Machine-Specific Sensitive & Runtime Files
+                .master.key
+                active_sessions.json
+                sync-backups/
+                logs/
+                updates/
+                recordings/
+                scrollback-cache/
+                notifications.json
+                *.tmp
+                *.backup.*
+                .DS_Store
+                git-vault/
+                """;
+        try {
+            if (!gitignoreFile.exists()) {
+                Files.writeString(gitignoreFile.toPath(), standardRules.trim() + "\n", StandardCharsets.UTF_8);
+            } else {
+                String existing = Files.readString(gitignoreFile.toPath(), StandardCharsets.UTF_8);
+                List<String> requiredRules = List.of(
+                        ".master.key", "active_sessions.json", "sync-backups/",
+                        "logs/", "updates/", "recordings/", "scrollback-cache/",
+                        "notifications.json", "*.tmp", "*.backup.*", ".DS_Store", "git-vault/"
+                );
+                StringBuilder toAppend = new StringBuilder();
+                for (String rule : requiredRules) {
+                    if (!existing.contains(rule)) {
+                        toAppend.append(rule).append("\n");
+                    }
+                }
+                if (toAppend.length() > 0) {
+                    Files.writeString(gitignoreFile.toPath(), existing.trim() + "\n" + toAppend, StandardCharsets.UTF_8);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("创建或更新 .gitignore 文件异常: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 判断指定目录是否为 BoviniShell 的应用数据根目录或包含其核心配置文件。
+     */
+    public static boolean isBoviniShellDataDir(File repoDir) {
+        if (repoDir == null) return false;
+        String path = repoDir.getAbsolutePath().replace('\\', '/');
+        String appData = AppConstants.APP_DATA_DIR.replace('\\', '/');
+        if (path.equalsIgnoreCase(appData) || path.endsWith("/BoviniShell") || path.endsWith("/.bovinishell")) {
+            return true;
+        }
+        return new File(repoDir, ".master.key").exists()
+                || new File(repoDir, "app_config.json").exists()
+                || new File(repoDir, "active_sessions.json").exists()
+                || new File(repoDir, "sync-backups").isDirectory();
+    }
+
+    /**
+     * 安全防御：若 .master.key 意外进入了暂存区或版本控制，自动执行 git rm --cached 移出跟踪（保留本地磁盘文件）。
+     */
+    public void sanitizeTrackedSensitiveFiles(String gitPath, File repoDir) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").isDirectory()) {
+            return;
+        }
+        try {
+            GitExecResult res = execGit(gitPath, repoDir, List.of("ls-files", ".master.key"), 3);
+            if (res.isSuccess() && res.stdout().contains(".master.key")) {
+                execGit(gitPath, repoDir, List.of("rm", "--cached", "-f", ".master.key"), 3);
+                log.info("已自动将 .master.key 从 Git 跟踪列表中移出（保留本地文件）");
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void deleteRecursivelySilently(File file) {
+        if (file == null || !file.exists()) return;
+        try {
+            if (file.isDirectory()) {
+                File[] children = file.listFiles();
+                if (children != null) {
+                    for (File c : children) {
+                        deleteRecursivelySilently(c);
+                    }
+                }
+            }
+            file.delete();
+        } catch (Exception ignored) {
         }
     }
 

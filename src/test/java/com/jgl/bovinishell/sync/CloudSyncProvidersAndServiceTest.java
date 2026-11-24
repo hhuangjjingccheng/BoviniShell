@@ -323,7 +323,7 @@ public class CloudSyncProvidersAndServiceTest {
         GitEnvironmentService gitService = new GitEnvironmentService();
         String gitPath = gitService.detectGitExecutable("");
         if (!gitPath.isBlank()) {
-            File macGitVault = macDir.resolve("git-vault").toFile();
+            File macGitVault = macDir.toFile();
             assertTrue(gitService.hasLocalBranchRef(gitPath, macGitVault, "main"),
                     "智能同步完成后本地 Git 工作区必须已生成 refs/heads/main 分支引用");
             assertTrue(gitService.getWorkingTreeChanges(gitPath, macGitVault).isEmpty(),
@@ -773,7 +773,7 @@ public class CloudSyncProvidersAndServiceTest {
         syncCfg.setEnabled(true);
         syncCfg.setProviderTypeEnum(CloudSyncProviderType.LOCAL_FOLDER);
         syncCfg.setLocalSyncFolderPath(sharedCloudFolder.toAbsolutePath().toString());
-        syncCfg.setGitLocalRepoDir(deviceDir.resolve("git-vault").toAbsolutePath().toString());
+        syncCfg.setGitLocalRepoDir(deviceDir.toAbsolutePath().toString());
         syncCfg.setRepoBranch("main");
         syncCfg.setMasterPasswordPlain("SharedE2EE#MasterKey2026");
         syncCfg.setDeviceName(deviceName);

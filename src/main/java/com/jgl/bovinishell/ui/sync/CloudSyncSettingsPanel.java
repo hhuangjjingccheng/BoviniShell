@@ -165,6 +165,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private JCheckBox syncOnStartupCheckBox;
     private JCheckBox autoPushOnChangeCheckBox;
 
+    private boolean userExplicitlyUncheckedEnabled = false;
     private final Consumer<CloudSyncStateEvent> stateEventSubscriber = this::onSyncStateEvent;
 
     /**
@@ -653,6 +654,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     }
 
     private void initEvents() {
+        enabledCheckBox.addActionListener(e -> userExplicitlyUncheckedEnabled = !enabledCheckBox.isSelected());
         providerSelectBtn.addSelectionListener(this::switchSubFormByProvider);
 
         browseLocalBtn.addActionListener(e -> {
@@ -727,7 +729,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     public void loadFromConfig(AppConfig appConfig) {
         CloudSyncConfig cfg = appConfig != null ? appConfig.getCloudSync() : new CloudSyncConfig();
 
-        enabledCheckBox.setSelected(cfg.isEnabled());
+        userExplicitlyUncheckedEnabled = false;
+        boolean autoEnabled = cfg.isEnabled() || cfg.hasValidBackendCredentials() || cfg.getLastSyncedRevision() > 0;
+        enabledCheckBox.setSelected(autoEnabled);
         CloudSyncProviderType type = cfg.getProviderTypeEnum();
         providerSelectBtn.setSelectedItem(type);
         switchSubFormByProvider(type);
@@ -780,7 +784,14 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         autoPushOnChangeCheckBox.setSelected(cfg.isAutoPushOnChange());
 
         CloudSyncService service = getSyncServiceSafely();
-        if (service != null) {
+        if (service != null && service.getCurrentStatus() != SyncStatus.DISABLED) {
+            refreshStatusBadge(service.getCurrentStatus(), service.getLastStatusMessage());
+        } else if (cfg.getLastSyncedRevision() > 0 && cfg.isConfigured()) {
+            refreshStatusBadge(SyncStatus.UP_TO_DATE, I18nUtils.getMessage(
+                    I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE, cfg.getLastSyncedRevision(), cfg.getLastSyncedAt()));
+        } else if (cfg.isConfigured() || autoEnabled) {
+            refreshStatusBadge(SyncStatus.IDLE, I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_IDLE));
+        } else if (service != null) {
             refreshStatusBadge(service.getCurrentStatus(), service.getLastStatusMessage());
         }
 
@@ -1025,6 +1036,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                             ? meta.htmlUrl() + ".git"
                             : draft.getEffectiveGitRemoteUrl());
                 }
+                userExplicitlyUncheckedEnabled = false;
+                enabledCheckBox.setSelected(true);
                 if (manualTrigger) {
                     ToastUtils.showSuccess(target, MessageFormat.format(
                             I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_OK),
@@ -1099,6 +1112,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         cfg.setSyncHistory(syncHistoryCheckBox.isSelected());
         cfg.setSyncOnStartup(syncOnStartupCheckBox.isSelected());
         cfg.setAutoPushOnChange(autoPushOnChangeCheckBox.isSelected());
+
+        // 当用户已完整填写存储后端关键连接凭据且未主动取消勾选「启用」时，自动联动开启云端同步开关
+        if (!cfg.isEnabled() && !userExplicitlyUncheckedEnabled && cfg.hasValidBackendCredentials()) {
+            enabledCheckBox.setSelected(true);
+            cfg.setEnabled(true);
+        }
     }
 
     private void flushFormToPersistentConfig() {
@@ -1121,6 +1140,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                 ToastUtils.showError(target, cause.getMessage());
             } else {
+                userExplicitlyUncheckedEnabled = false;
+                enabledCheckBox.setSelected(true);
                 ToastUtils.showSuccess(target, I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_TEST_OK));
             }
         }));
@@ -1131,6 +1152,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (service == null) {
             return;
         }
+        userExplicitlyUncheckedEnabled = false;
+        enabledCheckBox.setSelected(true);
         flushFormToPersistentConfig();
         setButtonsBusy(true);
         service.syncSmartAsync(info -> CloudSyncConflictDialog.showAndResolve(this, info))
@@ -1146,6 +1169,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (service == null) {
             return;
         }
+        userExplicitlyUncheckedEnabled = false;
+        enabledCheckBox.setSelected(true);
         flushFormToPersistentConfig();
         CloudSyncConfig cfg = loadAppConfig().getCloudSync();
 
@@ -1207,6 +1232,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (service == null) {
             return;
         }
+        userExplicitlyUncheckedEnabled = false;
+        enabledCheckBox.setSelected(true);
         flushFormToPersistentConfig();
         setButtonsBusy(true);
         service.pullNowAsync(ImportStrategy.OVERWRITE).whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {

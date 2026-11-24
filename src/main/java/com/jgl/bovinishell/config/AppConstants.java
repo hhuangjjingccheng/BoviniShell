@@ -251,9 +251,9 @@ public class AppConstants {
      */
     public static final int CLOUD_SYNC_MAX_UNCOMPRESSED_BYTES = 67_108_864;
     /**
-     * 云同步原生 Git 默认本地检出工作区目录 (APP_DATA_DIR/git-vault)
+     * 云同步原生 Git 默认本地检出工作区目录（直接对齐应用配置与数据根目录 APP_DATA_DIR，不再嵌套 git-vault 子目录）
      */
-    public static final String DEFAULT_GIT_LOCAL_REPO_DIR = APP_DATA_DIR + File.separator + "git-vault";
+    public static final String DEFAULT_GIT_LOCAL_REPO_DIR = APP_DATA_DIR;
     /**
      * 云同步原生 Git 默认提交信息模板（支持 {rev}, {deviceName}, {date} 变量）
      */

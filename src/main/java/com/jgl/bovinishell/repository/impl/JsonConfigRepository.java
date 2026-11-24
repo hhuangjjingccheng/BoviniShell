@@ -149,6 +149,10 @@ public class JsonConfigRepository implements ConfigRepository {
         boolean upgraded = false;
         CloudSyncConfig cs = config.getCloudSync();
         if (cs != null) {
+            if (!cs.isEnabled() && (cs.getLastSyncedRevision() > 0 || cs.hasValidBackendCredentials())) {
+                cs.setEnabled(true);
+                upgraded = true;
+            }
             if (PasswordCrypto.isLegacyCipherText(cs.getEncryptedMasterPassword())) {
                 cs.setEncryptedMasterPassword(PasswordCrypto.encrypt(cs.getEncryptedMasterPassword()));
                 upgraded = true;
