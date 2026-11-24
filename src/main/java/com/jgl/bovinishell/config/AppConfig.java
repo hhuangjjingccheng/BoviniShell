@@ -115,6 +115,13 @@ public class AppConfig {
      */
     private int sshKeepAliveInterval = 30;
     /**
+     * 客户端 SSH 空闲自动断开超时时间（分钟）。
+     * <p>
+     * 默认 {@code 0} 表示禁用客户端空闲强踢（永不因本地空闲主动断开）；
+     * 正整数表示在无数据交互达到指定分钟数后由客户端主动断开连接（范围 1 ~ 1440 分钟）。
+     */
+    private int sshIdleTimeoutMinutes = 0;
+    /**
      * SSH 主机公钥校验策略：
      * <ul>
      *   <li>{@code PROMPT} - 变更时弹窗确认并自动更新（默认推荐）</li>
@@ -443,6 +450,22 @@ public class AppConfig {
 
     public void setSshKeepAliveInterval(int sshKeepAliveInterval) {
         this.sshKeepAliveInterval = sshKeepAliveInterval > 0 ? sshKeepAliveInterval : 30;
+    }
+
+    /**
+     * 获取客户端 SSH 空闲自动断开超时时间（分钟）。
+     * {@code 0} 表示禁用客户端空闲强踢，正整数范围 {@code [1, 1440]}。
+     */
+    public int getSshIdleTimeoutMinutes() {
+        return Math.max(0, Math.min(sshIdleTimeoutMinutes, 1440));
+    }
+
+    /**
+     * 设置客户端 SSH 空闲自动断开超时时间（分钟）。
+     * {@code <= 0} 自动归零（禁用），超过 1440 分钟自动封顶至 1440 分钟。
+     */
+    public void setSshIdleTimeoutMinutes(int sshIdleTimeoutMinutes) {
+        this.sshIdleTimeoutMinutes = Math.max(0, Math.min(sshIdleTimeoutMinutes, 1440));
     }
 
     public String getSshHostKeyPolicy() {

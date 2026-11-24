@@ -10,6 +10,7 @@ import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.ssh.SshClientManager;
 import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.core.AppExecutors;
 import java.util.concurrent.CompletableFuture;
@@ -719,7 +720,7 @@ public class SettingsDialog extends JDialog {
         terminalCategory.add(new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_DISPLAY), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_DISPLAY, "font size cursor blink")));
         terminalCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_CONNECTION), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_CONN, "port timeout keepalive")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_CONNECTION), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_CONN, "port timeout keepalive idle disconnect 空闲 超时 断连 心跳")));
         root.add(terminalCategory);
 
         // 4. Java 运行环境
@@ -4464,6 +4465,9 @@ public class SettingsDialog extends JDialog {
         }
 
         saveConfig(config);
+
+        // 实时同步全局 SshClient 的心跳保活与客户端空闲超时策略（新建立会话即时生效）
+        SshClientManager.syncConnectionProperties(config);
 
         // 实时同步嵌入式 MCP Server 启停状态与监听端口
         try {

@@ -145,8 +145,10 @@ public class SshService {
         }
         int timeoutSec = appConfig.getSshTimeoutSeconds();
         int keepAliveSec = appConfig.getSshKeepAliveInterval();
+        int idleTimeoutMin = appConfig.getSshIdleTimeoutMinutes();
         Duration timeout = Duration.ofSeconds(timeoutSec > 0 ? timeoutSec : 15);
         Duration keepAlive = Duration.ofSeconds(keepAliveSec > 0 ? keepAliveSec : 30);
+        Duration idleTimeout = idleTimeoutMin > 0 ? Duration.ofMinutes(idleTimeoutMin) : Duration.ZERO;
 
         String connectHost = config.getHost();
         int connectPort = config.getEffectivePort();
@@ -194,13 +196,13 @@ public class SshService {
 
             // 第一步：建立 TCP/SSH 通道连接（直连或通过跳板机本地隧道）
             try {
+                // 必须在 client.connect() 创建 ClientSessionImpl 与 ClientConnectionService 之前写入全局属性，
+                // 否则 ClientConnectionService 构造函数会直接把 HEARTBEAT_INTERVAL 冻结为 0 并沿用 10 分钟默认空闲超时。
+                SshClientManager.applyConnectionProperties(client, keepAlive, idleTimeout);
                 session = client.connect(config.getUsername(), connectHost, connectPort)
                         .verify(timeout)
                         .getSession();
-                session.setSessionHeartbeat(SessionHeartbeatController.HeartbeatType.NONE, keepAlive);
-                CoreModuleProperties.HEARTBEAT_INTERVAL.set(session, keepAlive);
-                CoreModuleProperties.HEARTBEAT_REQUEST.set(session, LIVENESS_REQUEST_NAME);
-                CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(session, 3);
+                configureSessionHeartbeatAndIdleTimeout(session, keepAlive, idleTimeout);
             } catch (Exception e) {
                 if (isHostKeyMismatch(e)) {
                     log.error("SSH 主机公钥校验失败: {}:{}", config.getHost(), config.getPort(), e);
@@ -273,7 +275,7 @@ public class SshService {
                                 I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED_SUBTITLE, target),
                                 LocalDateTime.now().format(NOTIFICATION_TIME_FMT),
                                 null, null,
-                                NotificationItem.NotificationType.ERROR
+                                NotificationItem.NotificationType.WARNING
                         );
                         EventBusManager.post(new NewNotificationEvent(item));
                     }
@@ -294,6 +296,33 @@ public class SshService {
             cleanupJumpAndForwardsSync();
             log.error(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
             throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
+        }
+    }
+
+    /**
+     * 在已建立的 {@link ClientSession} 上固化会话级空闲超时与保活策略：
+     * <ul>
+     *   <li>{@code idleTimeout == 0}（禁用客户端空闲强踢）：显式设置 {@code IDLE_TIMEOUT=0}，
+     *       依赖前置已装配到 {@code SshClient} 的双向 {@code keepalive@openssh.com} 心跳，
+     *       并关闭会话级 {@code IGNORE} 心跳避免重复发包；</li>
+     *   <li>{@code idleTimeout > 0}（启用自定义客户端空闲断开）：将 {@code IDLE_TIMEOUT} 固化到会话上，
+     *       并启用会话级 {@code SSH_MSG_IGNORE} 单向保活（维持 NAT/防火墙活性，且不重置 SSHD 空闲计时器）。</li>
+     * </ul>
+     */
+    static void configureSessionHeartbeatAndIdleTimeout(ClientSession session, Duration keepAlive, Duration idleTimeout) {
+        if (session == null) {
+            return;
+        }
+        Duration effectiveKeepAlive = (keepAlive != null && !keepAlive.isNegative() && !keepAlive.isZero())
+                ? keepAlive : Duration.ofSeconds(30);
+        Duration effectiveIdleTimeout = (idleTimeout != null && !idleTimeout.isNegative())
+                ? idleTimeout : Duration.ZERO;
+
+        CoreModuleProperties.IDLE_TIMEOUT.set(session, effectiveIdleTimeout);
+        if (effectiveIdleTimeout.isZero()) {
+            session.setSessionHeartbeat(SessionHeartbeatController.HeartbeatType.NONE, Duration.ZERO);
+        } else {
+            session.setSessionHeartbeat(SessionHeartbeatController.HeartbeatType.IGNORE, effectiveKeepAlive);
         }
     }
 

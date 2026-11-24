@@ -33,6 +33,8 @@ import java.util.List;
 public class TerminalConnectionSettingsPanel extends JPanel implements SettingsSection {
 
     public static final String CARD_KEY = "card_terminal_conn";
+    public static final int IDLE_TIMEOUT_CUSTOM_SENTINEL = -1;
+    private static final int[] IDLE_TIMEOUT_PRESETS = {0, 5, 10, 15, 30, 60, 120};
 
     private static final float LABEL_FONT_SIZE = 12.5f;
     private static final int STANDARD_FIELD_WIDTH = 320;
@@ -42,6 +44,9 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
     private JTextField defaultPortField;
     private DropdownSelectButton<Integer> timeoutSelectBtn;
     private DropdownSelectButton<Integer> keepAliveSelectBtn;
+    private DropdownSelectButton<Integer> idleTimeoutSelectBtn;
+    private JTextField customIdleTimeoutField;
+    private JLabel customIdleTimeoutUnitLabel;
     private DropdownSelectButton<String> hostKeyPolicySelectBtn;
 
     public TerminalConnectionSettingsPanel() {
@@ -113,6 +118,63 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         gbc.gridwidth = 1;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_IDLE_TIMEOUT)), gbc);
+
+        gbc.gridx = 1;
+        gbc.insets = new Insets(6, 0, 2, 12);
+        JPanel idleTimeoutRow = new JPanel(new BorderLayout(8, 0));
+        idleTimeoutRow.setOpaque(false);
+        idleTimeoutRow.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+        idleTimeoutRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
+
+        idleTimeoutSelectBtn = new DropdownSelectButton<>(this::formatIdleTimeoutOption);
+        for (int preset : IDLE_TIMEOUT_PRESETS) {
+            idleTimeoutSelectBtn.addItem(preset);
+        }
+        idleTimeoutSelectBtn.addItem(IDLE_TIMEOUT_CUSTOM_SENTINEL);
+        idleTimeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        idleTimeoutRow.add(idleTimeoutSelectBtn, BorderLayout.CENTER);
+
+        JPanel customIdleBox = new JPanel(new BorderLayout(4, 0));
+        customIdleBox.setOpaque(false);
+        customIdleTimeoutField = new JTextField("10");
+        customIdleTimeoutField.setPreferredSize(new Dimension(72, 30));
+        customIdleTimeoutField.setMinimumSize(new Dimension(72, 30));
+        customIdleTimeoutField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
+        customIdleTimeoutField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "1-1440");
+        customIdleTimeoutField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        customIdleTimeoutUnitLabel = createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_UNIT));
+        customIdleBox.add(customIdleTimeoutField, BorderLayout.CENTER);
+        customIdleBox.add(customIdleTimeoutUnitLabel, BorderLayout.EAST);
+        customIdleBox.setVisible(false);
+        idleTimeoutRow.add(customIdleBox, BorderLayout.EAST);
+
+        idleTimeoutSelectBtn.addSelectionListener(selected -> {
+            boolean isCustom = Integer.valueOf(IDLE_TIMEOUT_CUSTOM_SENTINEL).equals(selected);
+            customIdleBox.setVisible(isCustom);
+            idleTimeoutRow.revalidate();
+            idleTimeoutRow.repaint();
+            if (isCustom && customIdleTimeoutField != null) {
+                customIdleTimeoutField.requestFocusInWindow();
+                customIdleTimeoutField.selectAll();
+            }
+        });
+        form.add(idleTimeoutRow, gbc);
+
+        gbc.gridx = 1;
+        gbc.gridy = 5;
+        gbc.gridwidth = 1;
+        gbc.weightx = 1.0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(0, 0, 6, 12);
+        form.add(createDescriptionLabel(I18nUtils.getString(I18nKeys.SETTINGS_DESC_IDLE_TIMEOUT)), gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 6;
+        gbc.gridwidth = 1;
+        gbc.weightx = 0;
+        gbc.fill = GridBagConstraints.NONE;
         gbc.insets = new Insets(6, 0, 6, 12);
         form.add(createFormLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_HOST_KEY_POLICY)), gbc);
 
@@ -134,13 +196,35 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         // 底部垂直弹性填充
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 7;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
         gbc.fill = GridBagConstraints.BOTH;
         form.add(Box.createGlue(), gbc);
 
         return wrapForm(form);
+    }
+
+    private String formatIdleTimeoutOption(Integer value) {
+        if (value == null || value == 0) {
+            return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_NEVER);
+        }
+        if (value == IDLE_TIMEOUT_CUSTOM_SENTINEL) {
+            return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_CUSTOM);
+        }
+        if (value == 10) {
+            return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_DEFAULT_TEN);
+        }
+        return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_MINUTES, value);
+    }
+
+    private boolean isIdleTimeoutPreset(int minutes) {
+        for (int preset : IDLE_TIMEOUT_PRESETS) {
+            if (preset == minutes) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -154,6 +238,17 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         }
         if (keepAliveSelectBtn != null) {
             keepAliveSelectBtn.setSelectedItem(config.getSshKeepAliveInterval());
+        }
+        if (idleTimeoutSelectBtn != null) {
+            int idleMinutes = config.getSshIdleTimeoutMinutes();
+            if (isIdleTimeoutPreset(idleMinutes)) {
+                idleTimeoutSelectBtn.setSelectedItem(idleMinutes);
+            } else {
+                if (customIdleTimeoutField != null) {
+                    customIdleTimeoutField.setText(String.valueOf(idleMinutes));
+                }
+                idleTimeoutSelectBtn.setSelectedItem(IDLE_TIMEOUT_CUSTOM_SENTINEL);
+            }
         }
         if (hostKeyPolicySelectBtn != null) {
             hostKeyPolicySelectBtn.setSelectedItem(config.getSshHostKeyPolicy());
@@ -178,6 +273,20 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         if (keepAliveSelectBtn != null && keepAliveSelectBtn.getSelectedItem() != null) {
             config.setSshKeepAliveInterval(keepAliveSelectBtn.getSelectedItem());
         }
+        if (idleTimeoutSelectBtn != null && idleTimeoutSelectBtn.getSelectedItem() != null) {
+            int selected = idleTimeoutSelectBtn.getSelectedItem();
+            if (selected == IDLE_TIMEOUT_CUSTOM_SENTINEL) {
+                if (customIdleTimeoutField != null) {
+                    try {
+                        int customMinutes = Integer.parseInt(customIdleTimeoutField.getText().trim());
+                        config.setSshIdleTimeoutMinutes(customMinutes);
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            } else {
+                config.setSshIdleTimeoutMinutes(selected);
+            }
+        }
         if (hostKeyPolicySelectBtn != null && hostKeyPolicySelectBtn.getSelectedItem() != null) {
             config.setSshHostKeyPolicy(hostKeyPolicySelectBtn.getSelectedItem());
         }
@@ -193,6 +302,15 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         }
         if (keepAliveSelectBtn != null) {
             keepAliveSelectBtn.setSelectedItem(30);
+        }
+        if (idleTimeoutSelectBtn != null) {
+            idleTimeoutSelectBtn.setSelectedItem(0);
+        }
+        if (customIdleTimeoutField != null) {
+            customIdleTimeoutField.setText("10");
+        }
+        if (hostKeyPolicySelectBtn != null) {
+            hostKeyPolicySelectBtn.setSelectedItem(BoviniServerKeyVerifier.POLICY_PROMPT);
         }
     }
 
@@ -227,5 +345,17 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
     public DropdownSelectButton<Integer> getKeepAliveSelectBtn() {
         return keepAliveSelectBtn;
+    }
+
+    public DropdownSelectButton<Integer> getIdleTimeoutSelectBtn() {
+        return idleTimeoutSelectBtn;
+    }
+
+    public JTextField getCustomIdleTimeoutField() {
+        return customIdleTimeoutField;
+    }
+
+    public DropdownSelectButton<String> getHostKeyPolicySelectBtn() {
+        return hostKeyPolicySelectBtn;
     }
 }

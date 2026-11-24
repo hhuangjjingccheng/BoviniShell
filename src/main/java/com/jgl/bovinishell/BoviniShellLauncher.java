@@ -103,10 +103,10 @@ public class BoviniShellLauncher {
         KeyManagerService.ensureEdDSASupport();
         log.info("Starting BoviniShell Launcher on Java {}...", System.getProperty("java.version"));
 
-        // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示
+        // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示（被动断连等常规通知仅记录在通知栏，不弹堆栈报错框）
         EventBusManager.subscribe(NewNotificationEvent.class, event -> {
             NotificationItem item = event.getItem();
-            if (item != null && item.getType() == NotificationItem.NotificationType.ERROR) {
+            if (shouldPopupExceptionDialog(item)) {
                 BaseException ex = new ServerException(
                         ErrorCode.SERVER_TIMEOUT,
                         item.getTitle() + (item.getSubtitle() != null ? "\n" + item.getSubtitle() : "")
@@ -235,5 +235,23 @@ public class BoviniShellLauncher {
                 System.exit(1);
             }
         });
+    }
+
+    /**
+     * 判断一条全局通知是否需要弹出模态 {@link ExceptionDialog}。
+     * <ul>
+     *   <li>仅 {@link NotificationItem.NotificationType#ERROR} 级别允许弹窗；</li>
+     *   <li>普通 SSH 被动断开连接通知仅在通知栏展示并触发终端重连横幅，不弹出带 Java 堆栈的报错弹窗。</li>
+     * </ul>
+     */
+    static boolean shouldPopupExceptionDialog(NotificationItem item) {
+        if (item == null || item.getType() != NotificationItem.NotificationType.ERROR) {
+            return false;
+        }
+        String title = item.getTitle();
+        if (title != null && title.equals(I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED))) {
+            return false;
+        }
+        return true;
     }
 }

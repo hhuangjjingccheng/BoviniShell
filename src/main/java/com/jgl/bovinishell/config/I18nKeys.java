@@ -227,6 +227,13 @@ public interface I18nKeys {
     String SETTINGS_DESC_HOST_KEY_POLICY = "settings.desc.host_key_policy";
     String SETTINGS_LABEL_FONT_SIZE = "settings.label.font_size";
     String SETTINGS_LABEL_KEEPALIVE_INTERVAL = "settings.label.keepalive_interval";
+    String SETTINGS_LABEL_IDLE_TIMEOUT = "settings.label.idle_timeout";
+    String SETTINGS_DESC_IDLE_TIMEOUT = "settings.desc.idle_timeout";
+    String SETTINGS_IDLE_TIMEOUT_NEVER = "settings.idle_timeout.never";
+    String SETTINGS_IDLE_TIMEOUT_MINUTES = "settings.idle_timeout.minutes";
+    String SETTINGS_IDLE_TIMEOUT_DEFAULT_TEN = "settings.idle_timeout.default_ten";
+    String SETTINGS_IDLE_TIMEOUT_CUSTOM = "settings.idle_timeout.custom";
+    String SETTINGS_IDLE_TIMEOUT_UNIT = "settings.idle_timeout.unit";
     String SETTINGS_LABEL_LANGUAGE = "settings.label.language";
     String SETTINGS_LABEL_RESTORE_SESSIONS = "settings.label.restore_sessions";
     String SETTINGS_LABEL_TERMINAL_FONT = "settings.label.terminal_font";

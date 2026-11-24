@@ -1,10 +1,12 @@
 package com.jgl.bovinishell.ssh;
 
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.config.hosts.HostConfigEntryResolver;
 import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
-import org.apache.sshd.client.keyverifier.DefaultKnownHostsServerKeyVerifier;
 import org.apache.sshd.common.FactoryManager;
 import org.apache.sshd.common.io.AbstractIoServiceFactoryFactory;
 import org.apache.sshd.common.io.IoServiceFactory;
@@ -16,6 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -33,6 +36,8 @@ import java.util.concurrent.locks.ReentrantLock;
 public final class SshClientManager {
     private static final Logger log = LoggerFactory.getLogger(SshClientManager.class);
     private static final int DEFAULT_NIO_WORKERS = 2;
+    public static final String KEEPALIVE_REQUEST_NAME = "keepalive@openssh.com";
+    public static final int DEFAULT_HEARTBEAT_NO_REPLY_MAX = 3;
 
     private static volatile SshClient sharedClient;
     private static final ReentrantLock CLIENT_LOCK = new ReentrantLock();
@@ -88,8 +93,81 @@ public final class SshClientManager {
         }
         client.setKeyIdentityProvider(KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
         client.setHostConfigEntryResolver(HostConfigEntryResolver.EMPTY);
+        // 在 SshClient 启动与会话创建前预先注入心跳保活与客户端空闲超时策略，
+        // 避免 Apache MINA SSHD 的 ClientConnectionService 构造函数将心跳冻结为 0 或沿用默认 10 分钟空闲强踢。
+        applyConnectionProperties(client, loadAppConfigSafe());
         client.start();
         return client;
+    }
+
+    /**
+     * 将最新的 {@link AppConfig} 中的 SSH 心跳与客户端空闲超时策略实时同步到全局 {@link SshClient}。
+     * 若全局客户端尚未初始化则静默跳过（待首次初始化时自动加载）。
+     */
+    public static void syncConnectionProperties(AppConfig appConfig) {
+        SshClient client = sharedClient;
+        if (client == null || client.isClosed()) {
+            return;
+        }
+        applyConnectionProperties(client, appConfig != null ? appConfig : loadAppConfigSafe());
+    }
+
+    /**
+     * 将 {@link AppConfig} 中的心跳与空闲超时策略应用到指定 {@link SshClient} 实例。
+     */
+    public static void applyConnectionProperties(SshClient client, AppConfig appConfig) {
+        if (client == null) {
+            return;
+        }
+        AppConfig cfg = appConfig != null ? appConfig : new AppConfig();
+        Duration keepAlive = Duration.ofSeconds(Math.max(5, cfg.getSshKeepAliveInterval()));
+        int idleMinutes = cfg.getSshIdleTimeoutMinutes();
+        Duration idleTimeout = idleMinutes > 0 ? Duration.ofMinutes(idleMinutes) : Duration.ZERO;
+        applyConnectionProperties(client, keepAlive, idleTimeout);
+    }
+
+    /**
+     * 在建立连接之前，将心跳与空闲超时属性写入 {@link SshClient}。
+     * <ul>
+     *   <li>当 {@code idleTimeout <= 0}（默认禁用客户端空闲强踢）：启用 {@code keepalive@openssh.com}
+     *       双向保活心跳（连续 3 次无响应即判定链路断开），同时将 {@code IDLE_TIMEOUT} 设为 {@link Duration#ZERO}；</li>
+     *   <li>当 {@code idleTimeout > 0}（用户启用自定义客户端空闲断开）：将 {@code IDLE_TIMEOUT} 设为目标分钟数，
+     *       并将双向全局请求心跳设为 {@link Duration#ZERO}，防止服务端回包不断重置 SSHD 的 {@code idleStart} 计时器
+     *       （由会话级 {@code SSH_MSG_IGNORE} 单向保活维持 NAT/防火墙连接活性）。</li>
+     * </ul>
+     */
+    public static void applyConnectionProperties(SshClient client, Duration keepAlive, Duration idleTimeout) {
+        if (client == null) {
+            return;
+        }
+        Duration effectiveKeepAlive = (keepAlive != null && !keepAlive.isNegative() && !keepAlive.isZero())
+                ? keepAlive : Duration.ofSeconds(30);
+        Duration effectiveIdleTimeout = (idleTimeout != null && !idleTimeout.isNegative())
+                ? idleTimeout : Duration.ZERO;
+
+        CoreModuleProperties.IDLE_TIMEOUT.set(client, effectiveIdleTimeout);
+        CoreModuleProperties.HEARTBEAT_REQUEST.set(client, KEEPALIVE_REQUEST_NAME);
+        CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(client, DEFAULT_HEARTBEAT_NO_REPLY_MAX);
+        if (effectiveIdleTimeout.isZero()) {
+            CoreModuleProperties.HEARTBEAT_INTERVAL.set(client, effectiveKeepAlive);
+        } else {
+            CoreModuleProperties.HEARTBEAT_INTERVAL.set(client, Duration.ZERO);
+        }
+    }
+
+    private static AppConfig loadAppConfigSafe() {
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null) {
+                    return cfg;
+                }
+            }
+        } catch (Throwable t) {
+            log.trace("读取 AppConfig 用于初始化 SshClient 失败，使用默认配置: {}", t.getMessage());
+        }
+        return new AppConfig();
     }
 
     /**
