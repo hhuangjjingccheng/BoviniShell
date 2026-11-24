@@ -97,6 +97,7 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         gbc.gridx = 1;
         timeoutSelectBtn = new DropdownSelectButton<>(new Integer[]{10, 15, 30, 60});
+        timeoutSelectBtn.setTrailingUnit(I18nUtils.getString(I18nKeys.SETTINGS_UNIT_SECONDS));
         timeoutSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         timeoutSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         timeoutSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
@@ -108,6 +109,7 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         gbc.gridx = 1;
         keepAliveSelectBtn = new DropdownSelectButton<>(new Integer[]{15, 30, 60, 120});
+        keepAliveSelectBtn.setTrailingUnit(I18nUtils.getString(I18nKeys.SETTINGS_UNIT_SECONDS));
         keepAliveSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         keepAliveSelectBtn.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         keepAliveSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
@@ -129,6 +131,8 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         idleTimeoutRow.setMinimumSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
 
         idleTimeoutSelectBtn = new DropdownSelectButton<>(this::formatIdleTimeoutOption);
+        idleTimeoutSelectBtn.setTrailingUnitExtractor(value ->
+                (value != null && value > 0) ? I18nUtils.getString(I18nKeys.SETTINGS_UNIT_MINUTES) : "");
         for (int preset : IDLE_TIMEOUT_PRESETS) {
             idleTimeoutSelectBtn.addItem(preset);
         }
@@ -212,10 +216,7 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
         if (value == IDLE_TIMEOUT_CUSTOM_SENTINEL) {
             return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_CUSTOM);
         }
-        if (value == 10) {
-            return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_DEFAULT_TEN);
-        }
-        return I18nUtils.getString(I18nKeys.SETTINGS_IDLE_TIMEOUT_MINUTES, value);
+        return String.valueOf(value);
     }
 
     private boolean isIdleTimeoutPreset(int minutes) {
@@ -325,11 +326,13 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
     private JLabel createFormLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+        label.setMinimumSize(label.getPreferredSize());
         return label;
     }
 
     private JLabel createDescriptionLabel(String text) {
-        JLabel label = new JLabel(text);
+        String safeText = text != null ? text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") : "";
+        JLabel label = new JLabel("<html><body style='width:" + (STANDARD_FIELD_WIDTH - 12) + "px'>" + safeText + "</body></html>");
         label.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         label.setForeground(UIManager.getColor("Label.disabledForeground"));
         return label;

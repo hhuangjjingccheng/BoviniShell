@@ -49,6 +49,8 @@ public class SshIdleTimeoutAndKeepAliveTest {
             SshClientManager.applyConnectionProperties(client, config);
 
             assertEquals(Duration.ZERO, CoreModuleProperties.IDLE_TIMEOUT.getRequired(client));
+            assertEquals(Duration.ZERO, CoreModuleProperties.NIO2_READ_TIMEOUT.getRequired(client));
+            assertEquals(Boolean.TRUE, CoreModuleProperties.SOCKET_KEEPALIVE.getRequired(client));
             assertEquals(Duration.ofSeconds(45), CoreModuleProperties.HEARTBEAT_INTERVAL.getRequired(client));
             assertEquals(SshClientManager.KEEPALIVE_REQUEST_NAME, CoreModuleProperties.HEARTBEAT_REQUEST.getRequired(client));
             assertEquals(SshClientManager.DEFAULT_HEARTBEAT_NO_REPLY_MAX, CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.getRequired(client));
@@ -104,12 +106,14 @@ public class SshIdleTimeoutAndKeepAliveTest {
         // 场景 1：禁用空闲强踢（默认）
         SshService.configureSessionHeartbeatAndIdleTimeout(proxySession, Duration.ofSeconds(30), Duration.ZERO);
         assertEquals(Duration.ZERO, CoreModuleProperties.IDLE_TIMEOUT.getRequired(proxySession));
+        assertEquals(Duration.ZERO, CoreModuleProperties.NIO2_READ_TIMEOUT.getRequired(proxySession));
         assertEquals(SessionHeartbeatController.HeartbeatType.NONE, capturedType.get());
         assertEquals(Duration.ZERO, capturedInterval.get());
 
         // 场景 2：自定义 15 分钟空闲强踢
         SshService.configureSessionHeartbeatAndIdleTimeout(proxySession, Duration.ofSeconds(60), Duration.ofMinutes(15));
         assertEquals(Duration.ofMinutes(15), CoreModuleProperties.IDLE_TIMEOUT.getRequired(proxySession));
+        assertEquals(Duration.ZERO, CoreModuleProperties.NIO2_READ_TIMEOUT.getRequired(proxySession));
         assertEquals(SessionHeartbeatController.HeartbeatType.IGNORE, capturedType.get());
         assertEquals(Duration.ofSeconds(60), capturedInterval.get());
     }
@@ -121,12 +125,22 @@ public class SshIdleTimeoutAndKeepAliveTest {
             TerminalConnectionSettingsPanel panel = new TerminalConnectionSettingsPanel();
             assertNotNull(panel.getIdleTimeoutSelectBtn());
             assertNotNull(panel.getCustomIdleTimeoutField());
+            assertFalse(panel.getTimeoutSelectBtn().getTrailingUnitText().isBlank(),
+                    "连接超时下拉框右侧应显示时间单位（秒 / sec）");
+            assertFalse(panel.getKeepAliveSelectBtn().getTrailingUnitText().isBlank(),
+                    "心跳保活下拉框右侧应显示时间单位（秒 / sec）");
 
-            // 1. 加载预设值（10 分钟）
+            // 1. 加载预设值（10 分钟）并验证数值居中、单位右对齐展示（与连接超时/心跳保活一致）且不再标记 SSHD 默认
             AppConfig presetConfig = new AppConfig();
             presetConfig.setSshIdleTimeoutMinutes(10);
             panel.loadFromConfig(presetConfig);
             assertEquals(10, panel.getIdleTimeoutSelectBtn().getSelectedItem());
+            assertEquals("10", panel.getIdleTimeoutSelectBtn().getText(),
+                    "客户端空闲断开选择数值档位时，按钮中间应只显示数字，单位统一显示在右侧");
+            assertFalse(panel.getIdleTimeoutSelectBtn().getTrailingUnitText().isBlank(),
+                    "客户端空闲断开选择正整数档位时，右侧应显示单位（分钟 / min）");
+            assertFalse(panel.getIdleTimeoutSelectBtn().getText().contains("SSHD"),
+                    "10 分钟选项不应再标注为 SSHD 默认，SSHD 与客户端默认均为永不超时");
 
             AppConfig outPreset = new AppConfig();
             panel.applyToConfig(outPreset);
@@ -146,9 +160,11 @@ public class SshIdleTimeoutAndKeepAliveTest {
             panel.applyToConfig(outCustom);
             assertEquals(42, outCustom.getSshIdleTimeoutMinutes());
 
-            // 3. 恢复默认设置应回到 0（禁用空闲强踢）
+            // 3. 恢复默认设置应回到 0（禁用空闲强踢），此时右侧不显示多余单位
             panel.resetDefaults();
             assertEquals(0, panel.getIdleTimeoutSelectBtn().getSelectedItem());
+            assertEquals("", panel.getIdleTimeoutSelectBtn().getTrailingUnitText(),
+                    "永不超时选项右侧不应显示多余单位");
             AppConfig outReset = new AppConfig();
             outReset.setSshIdleTimeoutMinutes(30);
             panel.applyToConfig(outReset);

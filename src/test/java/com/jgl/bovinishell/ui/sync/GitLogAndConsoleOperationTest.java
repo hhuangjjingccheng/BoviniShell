@@ -408,4 +408,34 @@ public class GitLogAndConsoleOperationTest {
         EventBusManager.post(GitTaskProgressEvent.finish());
         assertTrue(finishReceived.get(), "底栏必须收到 finish 隐藏事件");
     }
+
+    @Test
+    @DisplayName("打开或刷新 Git Log 面板时仅读取本地记录，不应主动触发 Updating branches 远端拉取")
+    void testRefreshAllAsyncDoesNotAutoTriggerUpdatingBranches() throws Exception {
+        AtomicBoolean autoUpdatingBranchesTriggered = new AtomicBoolean(false);
+        Object subscriberAnchor = new Object();
+        EventBusManager.subscribeWeak(subscriberAnchor, GitTaskProgressEvent.class, evt -> {
+            if (evt != null && evt.isActive() && "Updating branches...".equals(evt.getTaskTitle())) {
+                autoUpdatingBranchesTriggered.set(true);
+            }
+        });
+
+        GitLogView stubView = (GitLogView) java.lang.reflect.Proxy.newProxyInstance(
+                GitLogView.class.getClassLoader(),
+                new Class<?>[]{GitLogView.class},
+                (proxy, method, args) -> {
+                    Class<?> ret = method.getReturnType();
+                    if (ret == String.class) return "";
+                    if (ret == boolean.class) return false;
+                    return null;
+                });
+
+        GitLogPresenter presenter = new GitLogPresenter(stubView);
+        presenter.refreshAllAsync();
+        Thread.sleep(300);
+
+        assertFalse(autoUpdatingBranchesTriggered.get(),
+                "点击打开/刷新 Git Log 面板时不得主动触发 Updating branches... 远端拉取");
+        assertNotNull(subscriberAnchor);
+    }
 }

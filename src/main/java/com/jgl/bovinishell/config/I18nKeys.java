@@ -234,6 +234,8 @@ public interface I18nKeys {
     String SETTINGS_IDLE_TIMEOUT_DEFAULT_TEN = "settings.idle_timeout.default_ten";
     String SETTINGS_IDLE_TIMEOUT_CUSTOM = "settings.idle_timeout.custom";
     String SETTINGS_IDLE_TIMEOUT_UNIT = "settings.idle_timeout.unit";
+    String SETTINGS_UNIT_SECONDS = "settings.unit.seconds";
+    String SETTINGS_UNIT_MINUTES = "settings.unit.minutes";
     String SETTINGS_LABEL_LANGUAGE = "settings.label.language";
     String SETTINGS_LABEL_RESTORE_SESSIONS = "settings.label.restore_sessions";
     String SETTINGS_LABEL_TERMINAL_FONT = "settings.label.terminal_font";

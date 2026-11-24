@@ -55,6 +55,7 @@ public class DropdownSelectButton<T> extends JButton {
 
     private final List<T> items = new ArrayList<>();
     private final Function<T, String> textExtractor;
+    private Function<T, String> trailingUnitExtractor;
     private final List<Consumer<T>> selectionListeners = new ArrayList<>();
     private final List<ActionListener> selectionActionListeners = new ArrayList<>();
     private T selectedItem;
@@ -130,6 +131,67 @@ public class DropdownSelectButton<T> extends JButton {
 
     public int getPopupWidth() {
         return customPopupWidth;
+    }
+
+    /**
+     * 设置固定展示在按钮右侧尾部的单位文案（如 "秒"、"分钟"、"ms"）。
+     */
+    public void setTrailingUnit(String unitText) {
+        if (unitText == null || unitText.isBlank()) {
+            this.trailingUnitExtractor = null;
+        } else {
+            this.trailingUnitExtractor = item -> unitText;
+        }
+        repaint();
+    }
+
+    /**
+     * 设置按当前选中值动态计算右侧尾部单位文案的提取器。
+     */
+    public void setTrailingUnitExtractor(Function<T, String> trailingUnitExtractor) {
+        this.trailingUnitExtractor = trailingUnitExtractor;
+        repaint();
+    }
+
+    /**
+     * 获取当前选中项对应的右侧尾部单位文案；未配置时返回空字符串。
+     */
+    public String getTrailingUnitText() {
+        if (trailingUnitExtractor == null) {
+            return "";
+        }
+        String unit = trailingUnitExtractor.apply(selectedItem);
+        return unit != null ? unit.trim() : "";
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        String unit = getTrailingUnitText();
+        if (unit.isEmpty()) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Font unitFont = FontUtils.getUIFont(Font.PLAIN, 11.5f);
+            g2.setFont(unitFont);
+            Color muted = UIManager.getColor("Label.disabledForeground");
+            if (muted == null) {
+                Color fg = getForeground();
+                muted = fg != null ? new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 150) : Color.GRAY;
+            }
+            g2.setColor(muted);
+            FontMetrics fm = g2.getFontMetrics();
+            int rightPadding = 12;
+            int x = getWidth() - rightPadding - fm.stringWidth(unit);
+            int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+            if (x > 8) {
+                g2.drawString(unit, x, y);
+            }
+        } finally {
+            g2.dispose();
+        }
     }
 
     public void addItem(T item) {
@@ -226,7 +288,14 @@ public class DropdownSelectButton<T> extends JButton {
         JPopupMenu menu = new JPopupMenu();
         for (T item : items) {
             boolean isSelected = item != null && item.equals(selectedItem);
-            JCheckBoxMenuItem menuItem = new JCheckBoxMenuItem(textExtractor.apply(item), isSelected);
+            String label = textExtractor.apply(item);
+            if (trailingUnitExtractor != null) {
+                String unit = trailingUnitExtractor.apply(item);
+                if (unit != null && !unit.isBlank() && label != null && !label.endsWith(unit.trim())) {
+                    label = label + " " + unit.trim();
+                }
+            }
+            JCheckBoxMenuItem menuItem = new JCheckBoxMenuItem(label, isSelected);
             menuItem.setFont(FontUtils.getUIFont(Font.PLAIN, MENU_FONT_SIZE));
             menuItem.addActionListener(e -> setSelectedItem(item));
             menu.add(menuItem);

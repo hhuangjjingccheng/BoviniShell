@@ -146,6 +146,8 @@ public final class SshClientManager {
                 ? idleTimeout : Duration.ZERO;
 
         CoreModuleProperties.IDLE_TIMEOUT.set(client, effectiveIdleTimeout);
+        CoreModuleProperties.NIO2_READ_TIMEOUT.set(client, Duration.ZERO);
+        CoreModuleProperties.SOCKET_KEEPALIVE.set(client, true);
         CoreModuleProperties.HEARTBEAT_REQUEST.set(client, KEEPALIVE_REQUEST_NAME);
         CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(client, DEFAULT_HEARTBEAT_NO_REPLY_MAX);
         if (effectiveIdleTimeout.isZero()) {

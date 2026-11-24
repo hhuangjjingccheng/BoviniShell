@@ -319,6 +319,7 @@ public class SshService {
                 ? idleTimeout : Duration.ZERO;
 
         CoreModuleProperties.IDLE_TIMEOUT.set(session, effectiveIdleTimeout);
+        CoreModuleProperties.NIO2_READ_TIMEOUT.set(session, Duration.ZERO);
         if (effectiveIdleTimeout.isZero()) {
             session.setSessionHeartbeat(SessionHeartbeatController.HeartbeatType.NONE, Duration.ZERO);
         } else {

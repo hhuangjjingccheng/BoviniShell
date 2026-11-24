@@ -57,7 +57,10 @@ public class GitLogPresenter {
     }
 
     /**
-     * 全量异步刷新分支树、提交历史表格、过滤器与底层控制台
+     * 全量异步刷新本地分支树、提交历史表格、过滤器与底层控制台。
+     * <p>
+     * 仅读取本地 Git 仓库快照与引用，不主动发起远端 {@code git fetch}（{@code Updating branches...}）；
+     * 远端分支拉取交由用户显式触发 Fetch / Update / Pull 操作时执行。
      */
     public void refreshAllAsync() {
         CompletableFuture.runAsync(() -> {
@@ -112,10 +115,6 @@ public class GitLogPresenter {
                 view.refreshConsoleText();
                 view.selectFirstCommitRowIfAvailable();
             });
-
-            if (!effectiveRemote.isBlank()) {
-                fetchRemoteBranchesAsync(gitPath, repoDir, gitService);
-            }
         }, AppExecutors.virtualExecutor());
     }
 
