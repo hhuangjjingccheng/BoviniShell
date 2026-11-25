@@ -221,13 +221,9 @@ public class KeyManagerPanel extends RoundedCardPanel {
         };
         keyTable.setRowHeight(TABLE_ROW_HEIGHT);
         keyTable.setShowGrid(false);
-        keyTable.setShowHorizontalLines(true);
+        keyTable.setShowHorizontalLines(false);
         keyTable.setShowVerticalLines(false);
-        keyTable.setIntercellSpacing(new Dimension(0, 1));
-        Color sepColor = UIManager.getColor("TableHeader.separatorColor") != null
-                ? UIManager.getColor("TableHeader.separatorColor")
-                : ThemeUtils.getHeaderSeparatorColor();
-        keyTable.setGridColor(sepColor);
+        keyTable.setIntercellSpacing(new Dimension(0, 0));
         keyTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         keyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         keyTable.setOpaque(false);

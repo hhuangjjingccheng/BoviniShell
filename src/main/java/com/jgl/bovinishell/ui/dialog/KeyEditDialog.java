@@ -158,8 +158,16 @@ public class KeyEditDialog extends JDialog {
         });
     }
 
+    private static final int STANDARD_FIELD_HEIGHT = 30;
+
     private JPanel createNameRow() {
-        JPanel panel = new JPanel(new BorderLayout(0, 5));
+        JPanel panel = new JPanel(new BorderLayout(0, 5)) {
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref != null ? pref.height : STANDARD_FIELD_HEIGHT + 24);
+            }
+        };
         panel.setOpaque(false);
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -170,10 +178,12 @@ public class KeyEditDialog extends JDialog {
 
         nameField = new JTextField();
         nameField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        nameField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,7,3,7;");
+        nameField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         nameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "输入密钥别名，例如：dev-jump-server");
         nameField.setText(keyConfig.getName());
-        nameField.setPreferredSize(new Dimension(-1, 30));
+        nameField.setPreferredSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        nameField.setMinimumSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        nameField.setMaximumSize(new Dimension(Integer.MAX_VALUE, STANDARD_FIELD_HEIGHT));
         nameField.addActionListener(e -> {
             pathField.requestFocusInWindow();
             pathField.selectAll();
@@ -184,7 +194,13 @@ public class KeyEditDialog extends JDialog {
     }
 
     private JPanel createPathRow() {
-        JPanel panel = new JPanel(new BorderLayout(0, 5));
+        JPanel panel = new JPanel(new BorderLayout(0, 5)) {
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref != null ? pref.height : STANDARD_FIELD_HEIGHT + 24);
+            }
+        };
         panel.setOpaque(false);
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -195,13 +211,18 @@ public class KeyEditDialog extends JDialog {
 
         JPanel inputWrap = new JPanel(new BorderLayout(8, 0));
         inputWrap.setOpaque(false);
+        inputWrap.setPreferredSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        inputWrap.setMinimumSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        inputWrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, STANDARD_FIELD_HEIGHT));
 
         pathField = new JTextField();
         pathField.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
-        pathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,7,3,7;");
+        pathField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         pathField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "私钥在本地的绝对路径（例如 ~/.ssh/id_rsa）或 PKCS#11 URI");
         pathField.setText(keyConfig.getPath());
-        pathField.setPreferredSize(new Dimension(-1, 30));
+        pathField.setPreferredSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        pathField.setMinimumSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        pathField.setMaximumSize(new Dimension(Integer.MAX_VALUE, STANDARD_FIELD_HEIGHT));
         pathField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -223,6 +244,9 @@ public class KeyEditDialog extends JDialog {
         browseBtn = new JButton(I18nUtils.getString(I18nKeys.KEYMANAGER_EDIT_BTN_BROWSE), AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         browseBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         browseBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        browseBtn.setPreferredSize(new Dimension(browseBtn.getPreferredSize().width, STANDARD_FIELD_HEIGHT));
+        browseBtn.setMinimumSize(new Dimension(browseBtn.getMinimumSize().width, STANDARD_FIELD_HEIGHT));
+        browseBtn.setMaximumSize(new Dimension(browseBtn.getMaximumSize().width, STANDARD_FIELD_HEIGHT));
         browseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         browseBtn.setFocusable(false);
         browseBtn.addActionListener(e -> onBrowseFile());

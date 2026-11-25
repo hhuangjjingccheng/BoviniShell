@@ -128,6 +128,9 @@ public class KeyManagerPanelTest {
         }
         assertEquals(2, keyTable.getColumnCount(), "必须包含名称和路径两列");
         assertEquals(28, keyTable.getRowHeight(), "紧凑行高规范为 28px");
+        assertFalse(keyTable.getShowHorizontalLines(), "数据行不应绘制额外水平分割线（与编排引擎保持一致）");
+        assertFalse(keyTable.getShowVerticalLines(), "数据行不应绘制垂直分割线");
+        assertEquals(0, keyTable.getIntercellSpacing().height, "数据行垂直间距应为 0");
         assertEquals(ListSelectionModel.SINGLE_SELECTION, keyTable.getSelectionModel().getSelectionMode());
 
         // 4. 验证公钥预览区

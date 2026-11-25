@@ -384,9 +384,10 @@ public class PlaybookPanel extends RoundedCardPanel {
         execBtnsRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
 
         runBtn = new JButton(I18nUtils.getString(I18nKeys.PLAYBOOK_BTN_RUN), AppIcons.PLAY.get(AppIcons.SIZE_SMALL));
-        runBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        runBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6; focusWidth: 0; innerFocusWidth: 0;");
+        runBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        runBtn.setFocusable(false);
         runBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        runBtn.putClientProperty(FlatClientProperties.STYLE, "background: #16A34A; foreground: #FFFFFF; arc: 6;");
 
         stopBtn = new JButton(I18nUtils.getString(I18nKeys.PLAYBOOK_BTN_STOP), AppIcons.STOP.get(AppIcons.SIZE_SMALL));
         stopBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));

@@ -286,11 +286,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         subBtnRow.setOpaque(false);
 
         pullBtn = new JButton("Commit");
-        pullBtn.putClientProperty("JButton.buttonType", "default");
         pullBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6; focusWidth: 0; innerFocusWidth: 0;");
-        pullBtn.setBackground(ThemeUtils.getInfoColor());
-        pullBtn.setForeground(Color.WHITE);
-        pullBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        pullBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         pullBtn.setFocusable(false);
         pullBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         pullBtn.setToolTipText("Commit Checked Changes Locally (⌘+Enter)");

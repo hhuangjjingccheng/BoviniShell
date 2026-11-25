@@ -151,8 +151,16 @@ public class PlaybookStepEditDialog extends JDialog {
         });
     }
 
+    private static final int STANDARD_FIELD_HEIGHT = 30;
+
     private JPanel createNameRow() {
-        JPanel panel = new JPanel(new BorderLayout(0, 5));
+        JPanel panel = new JPanel(new BorderLayout(0, 5)) {
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref != null ? pref.height : STANDARD_FIELD_HEIGHT + 24);
+            }
+        };
         panel.setOpaque(false);
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -163,10 +171,12 @@ public class PlaybookStepEditDialog extends JDialog {
 
         nameField = new JTextField();
         nameField.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        nameField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,7,3,7;");
+        nameField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         nameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "输入步骤标题，例如：检查系统运行时间与平均负载");
         nameField.setText(step.getName());
-        nameField.setPreferredSize(new Dimension(-1, 30));
+        nameField.setPreferredSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        nameField.setMinimumSize(new Dimension(0, STANDARD_FIELD_HEIGHT));
+        nameField.setMaximumSize(new Dimension(Integer.MAX_VALUE, STANDARD_FIELD_HEIGHT));
         nameField.addActionListener(e -> {
             commandArea.requestFocusInWindow();
             commandArea.selectAll();
