@@ -95,6 +95,65 @@ public class GitNativeSyncProviderTest {
         assertEquals(3L, fetched3.get().envelope().getRevision());
     }
 
+    @Test
+    @DisplayName("测试本地未提交空分支目录已有未跟踪配置文件时，fetchRemoteVault 无损对齐远端分支且不报 untracked 覆盖错误")
+    void testFetchRemoteVaultOnUnbornRepoWithUntrackedLocalFiles() throws Exception {
+        String gitPath = gitEnvironmentService.detectGitExecutable(null);
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        // 1. 创建远端 bare 仓库并推送一条包含 .gitignore、sessions.json、bovinishell-vault.json 的初始提交
+        File bareRemote = tempDir.resolve("remote.git").toFile();
+        assertTrue(bareRemote.mkdirs());
+        assertTrue(gitEnvironmentService.execGit(gitPath, bareRemote, java.util.List.of("init", "--bare", "-b", "main"), 5).isSuccess());
+
+        File seedDir = tempDir.resolve("seed-client").toFile();
+        assertTrue(seedDir.mkdirs());
+        gitEnvironmentService.ensureRepository(gitPath, seedDir, bareRemote.getAbsolutePath(), "main");
+        java.nio.file.Files.writeString(seedDir.toPath().resolve(".gitignore"), "*.log\n");
+        java.nio.file.Files.writeString(seedDir.toPath().resolve("sessions.json"), "{\"remote\":true}");
+        java.nio.file.Files.writeString(seedDir.toPath().resolve(AppConstants.CLOUD_SYNC_VAULT_FILENAME),
+                buildSampleEnvelopeJson(5L, "sha-remote-5"));
+        GitEnvironmentService.GitExecResult addRes = gitEnvironmentService.execGit(
+                gitPath, seedDir, java.util.List.of("add", "-f", ".gitignore", "sessions.json", AppConstants.CLOUD_SYNC_VAULT_FILENAME), 5);
+        assertTrue(addRes.isSuccess(), "git add failed: " + addRes.getMergedOutput());
+        GitEnvironmentService.GitExecResult commitRes = gitEnvironmentService.execGit(gitPath, seedDir,
+                java.util.List.of("-c", "user.name=Seed", "-c", "user.email=seed@example.com", "commit", "-m", "init remote"), 5);
+        assertTrue(commitRes.isSuccess(), "git commit failed: " + commitRes.getMergedOutput());
+        assertTrue(gitEnvironmentService.push(gitPath, seedDir, "main").isSuccess());
+
+        // 2. 创建全新的本地工作区（尚未 git init / 无本地提交），但磁盘上已存在未跟踪的本地配置文件
+        File freshLocalDir = tempDir.resolve("fresh-local-appdata").toFile();
+        assertTrue(freshLocalDir.mkdirs());
+        String localCustomSessions = "{\"localCustom\":true,\"host\":\"10.0.0.88\"}";
+        java.nio.file.Files.writeString(freshLocalDir.toPath().resolve(".gitignore"), "*.log\n");
+        java.nio.file.Files.writeString(freshLocalDir.toPath().resolve("sessions.json"), localCustomSessions);
+
+        CloudSyncConfig cfg = new CloudSyncConfig();
+        cfg.setProviderTypeEnum(CloudSyncProviderType.GIT_NATIVE);
+        cfg.setGitExecutablePath(gitPath);
+        cfg.setGitLocalRepoDir(freshLocalDir.getAbsolutePath());
+        cfg.setGitRemoteUrl(bareRemote.getAbsolutePath());
+        cfg.setRepoBranch("main");
+
+        // 3. 调用 fetchRemoteVault：不应抛出 "untracked working tree files would be overwritten" 异常
+        Optional<CloudSyncProvider.RemoteVaultRecord> remoteOpt = assertDoesNotThrow(() -> provider.fetchRemoteVault(cfg));
+        assertTrue(remoteOpt.isPresent(), "应能读取到远端分支中的加密保险箱版本");
+        assertEquals(5L, remoteOpt.get().envelope().getRevision());
+
+        // 4. 验证本地磁盘的自定义 sessions.json 100% 完好保留，未被远端强行覆盖
+        assertEquals(localCustomSessions, java.nio.file.Files.readString(freshLocalDir.toPath().resolve("sessions.json")),
+                "无损对齐远端分支时绝不可覆盖用户本地磁盘上现有的配置文件");
+        assertTrue(gitEnvironmentService.hasAnyCommits(gitPath, freshLocalDir),
+                "本地分支应已成功关联远端提交历史（不再处于 unborn 状态）");
+
+        // 5. 验证通用 Git 仓库「拉取...」按钮对应的 fetchRepoMetadata 能自动探测远端默认分支
+        com.jgl.bovinishell.sync.model.RepoMetadata meta = provider.fetchRepoMetadata(cfg);
+        assertNotNull(meta);
+        assertEquals("main", meta.defaultBranch(), "fetchRepoMetadata 应通过 ls-remote --symref 准确探测远端默认分支");
+    }
+
     private static String buildSampleEnvelopeJson(long revision, String contentSha) {
         SyncVaultEnvelope env = com.jgl.bovinishell.sync.crypto.SyncVaultCrypto.seal(
                 "{\"test\":true}", contentSha, "TestPwd123".toCharArray(), revision, "UnitTest-Device", 10_000

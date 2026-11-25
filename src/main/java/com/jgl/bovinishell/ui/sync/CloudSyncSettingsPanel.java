@@ -120,6 +120,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
     // 通用原生 Git 仓库表单控件 (SSH / HTTPS / Local CLI)
     private JTextField gitRemoteUrlField;
+    private JButton fetchGitNativeInfoBtn;
     private JTextField gitNativeBranchField;
     private JTextField gitLocalDirField;
     private JButton browseGitLocalDirBtn;
@@ -270,11 +271,20 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         enabledCheckBox.setFont(FontUtils.getUIFont(Font.BOLD, LABEL_FONT_SIZE));
         topRow.add(enabledCheckBox, BorderLayout.WEST);
 
-        statusBadgeLabel = new JLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED));
+        statusBadgeLabel = new JLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_DISABLED)) {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                // 限制首选宽度上限，防止长错误文本撑宽外层 ScrollPane 或与左侧复选框重叠
+                return new Dimension(Math.min(d.width, 280), d.height);
+            }
+        };
         statusBadgeLabel.setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
         statusBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        topRow.add(statusBadgeLabel, BorderLayout.EAST);
+        statusBadgeLabel.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+        statusBadgeLabel.setMinimumSize(new Dimension(0, 20));
+        topRow.add(statusBadgeLabel, BorderLayout.CENTER);
         card.add(topRow, BorderLayout.NORTH);
 
         statusActionRow = new JPanel();
@@ -437,9 +447,23 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         JPanel p = new JPanel(new GridBagLayout());
         p.setOpaque(false);
 
-        gitRemoteUrlField = createTextField(STANDARD_FIELD_WIDTH);
+        gitRemoteUrlField = createTextField(0);
         gitRemoteUrlField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
                 "git@github.com:username/bovini-vault.git 或 https://...");
+
+        fetchGitNativeInfoBtn = new JButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_FETCH_REPO_INFO));
+        fetchGitNativeInfoBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        fetchGitNativeInfoBtn.setPreferredSize(new Dimension(84, 30));
+        fetchGitNativeInfoBtn.setMinimumSize(new Dimension(84, 30));
+        fetchGitNativeInfoBtn.setFocusable(false);
+        fetchGitNativeInfoBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        fetchGitNativeInfoBtn.setIcon(AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+
+        fetchGitNativeInfoBtn.addActionListener(e -> fetchGitNativeMetadataFromUi(true));
+        gitRemoteUrlField.addActionListener(e -> fetchGitNativeMetadataFromUi(true));
+
+        JPanel nativeRemoteUrlBox = createInputWithActionBox(gitRemoteUrlField, fetchGitNativeInfoBtn);
+
         gitNativeBranchField = createTextField(COMPACT_FIELD_WIDTH);
         gitNativeBranchField.setText(AppConstants.DEFAULT_CLOUD_SYNC_BRANCH);
 
@@ -454,7 +478,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
         JPanel localDirBox = createInputWithActionBox(gitLocalDirField, browseGitLocalDirBtn);
 
-        addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL), gitRemoteUrlField);
+        addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL), nativeRemoteUrlBox);
         addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), gitNativeBranchField);
         addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR), localDirBox);
 
@@ -850,10 +874,10 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (!cfg.isConfigured()) {
             return false;
         }
-        // 通用 Git 仓库模式的所有提交与推送均由用户在 Git Log & Commit 面板手动执行，
-        // 切换或保存配置后不自动触发 syncSmart，避免静默生成 chore(sync) 自动提交记录
+        // 通用 Git 仓库模式下：普通切换/保存不触发自动同步（避免静默生成提交）；
+        // 仅当用户显式点击了「拉取...」成功探测远端后再点应用，才执行非静默上传的拉取与冲突检测
         if (cfg.getProviderTypeEnum() == CloudSyncProviderType.GIT_NATIVE) {
-            return false;
+            return fetchedMetadataInSession;
         }
         String currentIdentity = buildRemoteIdentity(cfg);
         return fetchedMetadataInSession
@@ -867,20 +891,19 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
      * 自动弹出 {@link CloudSyncConflictDialog}（「检测到云同步数据冲突」）供用户选择覆盖或合并策略，
      * 并将最终同步结果同步至右侧通知中心。
      * <p>
-     * 注意：通用 Git 仓库 ({@link CloudSyncProviderType#GIT_NATIVE}) 模式下不执行自动同步与自动提交，
-     * 所有 Git 操作统一在 Git Log &amp; Commit 面板中由用户手动完成。
+     * 注意：所有 Git 仓库模式调用均禁用静默自动上传（{@code allowSilentUpload = false}），
+     * 绝不自动生成 {@code chore(sync)} 提交记录。
      */
     public void triggerInitialSyncIfNeeded(Window parentWindow, AppConfig appliedConfig) {
-        if (appliedConfig != null && appliedConfig.getCloudSync() != null
-                && appliedConfig.getCloudSync().getProviderTypeEnum() == CloudSyncProviderType.GIT_NATIVE) {
-            CloudSyncConfig cfg = appliedConfig.getCloudSync();
-            wasConfiguredOnLoad = cfg.isConfigured();
-            wasEnabledOnLoad = cfg.isEnabled();
-            remoteIdentityOnLoad = buildRemoteIdentity(cfg);
-            fetchedMetadataInSession = false;
-            return;
-        }
         if (!shouldTriggerInitialSyncAfterApply(appliedConfig)) {
+            if (appliedConfig != null && appliedConfig.getCloudSync() != null
+                    && appliedConfig.getCloudSync().getProviderTypeEnum() == CloudSyncProviderType.GIT_NATIVE) {
+                CloudSyncConfig cfg = appliedConfig.getCloudSync();
+                wasConfiguredOnLoad = cfg.isConfigured();
+                wasEnabledOnLoad = cfg.isEnabled();
+                remoteIdentityOnLoad = buildRemoteIdentity(cfg);
+                fetchedMetadataInSession = false;
+            }
             return;
         }
         CloudSyncConfig cfg = appliedConfig.getCloudSync();
@@ -1132,10 +1155,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (service != null) {
             future = service.fetchRepoMetadataAsync(draft);
         } else {
-            future = CompletableFuture.supplyAsync(
-                    () -> new GitRepoContentsSyncProvider().fetchRepoMetadata(draft),
-                    AppExecutors.virtualExecutor()
-            );
+            future = runFallbackFetchWithBottomProgress(() -> new GitRepoContentsSyncProvider().fetchRepoMetadata(draft));
         }
 
         future.whenComplete((meta, ex) -> SwingUtilities.invokeLater(() -> {
@@ -1182,6 +1202,120 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 }
             }
         }));
+    }
+
+    private void fetchGitNativeMetadataFromUi(boolean manualTrigger) {
+        if (gitRemoteUrlField == null) {
+            return;
+        }
+        String remoteUrl = gitRemoteUrlField.getText().trim();
+        if (remoteUrl.isBlank()) {
+            if (manualTrigger) {
+                Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
+                ToastUtils.showWarning(target, "请先填写仓库远端地址");
+            }
+            return;
+        }
+
+        CloudSyncConfig draft = buildDraftConfigFromForm();
+        draft.setProviderTypeEnum(CloudSyncProviderType.GIT_NATIVE);
+        draft.setGitRemoteUrl(remoteUrl);
+
+        if (fetchGitNativeInfoBtn != null) {
+            fetchGitNativeInfoBtn.setEnabled(false);
+            fetchGitNativeInfoBtn.setText("拉取中...");
+        }
+
+        CloudSyncService service = getSyncServiceSafely();
+        CompletableFuture<RepoMetadata> future;
+        if (service != null) {
+            future = service.fetchRepoMetadataAsync(draft);
+        } else {
+            future = runFallbackFetchWithBottomProgress(
+                    () -> new com.jgl.bovinishell.sync.provider.impl.GitNativeSyncProvider(new GitEnvironmentService())
+                            .fetchRepoMetadata(draft));
+        }
+
+        future.whenComplete((meta, ex) -> SwingUtilities.invokeLater(() -> {
+            if (fetchGitNativeInfoBtn != null) {
+                fetchGitNativeInfoBtn.setEnabled(true);
+                fetchGitNativeInfoBtn.setText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_FETCH_REPO_INFO));
+            }
+            Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
+            if (ex != null) {
+                if (manualTrigger) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    String errMsg = MessageFormat.format(
+                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_ERR),
+                            cause.getMessage()
+                    );
+                    ToastUtils.showError(target, errMsg);
+                    CloudSyncNotificationHelper.postError("拉取仓库信息失败", errMsg);
+                }
+            } else if (meta != null) {
+                if (!meta.defaultBranch().isBlank()) {
+                    gitNativeBranchField.setText(meta.defaultBranch());
+                    if (repoBranchField != null) {
+                        repoBranchField.setText(meta.defaultBranch());
+                    }
+                }
+                if (!meta.owner().isBlank() && repoOwnerField != null) {
+                    repoOwnerField.setText(meta.owner());
+                }
+                if (!meta.repo().isBlank() && repoNameField != null) {
+                    repoNameField.setText(meta.repo());
+                }
+                if (repoRemoteUrlField != null) {
+                    repoRemoteUrlField.setText(remoteUrl);
+                }
+                userExplicitlyUncheckedEnabled = false;
+                enabledCheckBox.setSelected(true);
+                fetchedMetadataInSession = true;
+                if (manualTrigger) {
+                    String displayOwner = !meta.owner().isBlank() ? meta.owner() : "origin";
+                    String displayRepo = !meta.repo().isBlank() ? meta.repo() : remoteUrl;
+                    String okMsg = MessageFormat.format(
+                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_OK),
+                            displayOwner, displayRepo, meta.defaultBranch()
+                    );
+                    ToastUtils.showSuccess(target, okMsg);
+                    CloudSyncNotificationHelper.postSuccess("拉取仓库信息成功", okMsg);
+                }
+            }
+        }));
+    }
+
+    private static CompletableFuture<RepoMetadata> runFallbackFetchWithBottomProgress(
+            java.util.function.Supplier<RepoMetadata> supplier) {
+        java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicReference<CompletableFuture<RepoMetadata>> futureRef =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Runnable finishOnce = () -> {
+            if (finished.compareAndSet(false, true)) {
+                EventBusManager.post(com.jgl.bovinishell.core.event.GitTaskProgressEvent.finish());
+            }
+        };
+        EventBusManager.post(com.jgl.bovinishell.core.event.GitTaskProgressEvent.start("Updating branches...", () -> {
+            CompletableFuture<RepoMetadata> f = futureRef.get();
+            if (f != null) {
+                f.cancel(true);
+            }
+            finishOnce.run();
+        }));
+        CompletableFuture<RepoMetadata> future = CompletableFuture.supplyAsync(() -> {
+            try {
+                return supplier.get();
+            } finally {
+                finishOnce.run();
+            }
+        }, AppExecutors.virtualExecutor());
+        futureRef.set(future);
+        future.whenComplete((r, e) -> finishOnce.run());
+        return future;
+    }
+
+    public JButton getFetchGitNativeInfoBtn() {
+        return fetchGitNativeInfoBtn;
     }
 
     private void populateSyncConfigFromForm(CloudSyncConfig cfg) {
@@ -1478,8 +1612,23 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         };
         statusBadgeLabel.setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL, color));
         statusBadgeLabel.setForeground(color);
-        statusBadgeLabel.setText(message != null && !message.isBlank()
-                ? message : I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_IDLE));
+        String raw = (message != null && !message.isBlank())
+                ? message.trim()
+                : I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_IDLE);
+        // 折叠多行错误输出为单行摘要并支持自动省略号截断，完整内容放入悬停 Tooltip 避免遮挡左侧控件
+        String singleLine = raw.replaceAll("\\s*\\r?\\n\\s*", " ");
+        statusBadgeLabel.setText(singleLine);
+        statusBadgeLabel.setToolTipText(raw.length() > 36 || raw.contains("\n")
+                ? "<html><body style='width: 380px'>" + escapeHtml(raw).replace("\n", "<br>") + "</body></html>"
+                : null);
+    }
+
+    private static String escapeHtml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    public JLabel getStatusBadgeLabel() {
+        return statusBadgeLabel;
     }
 
     private void switchSubFormByProvider(CloudSyncProviderType type) {

@@ -16,19 +16,32 @@ import org.slf4j.LoggerFactory;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JRootPane;
+import javax.swing.RepaintManager;
+import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
+import java.awt.Desktop;
 import java.awt.Dialog;
+import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.GraphicsEnvironment;
 import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.Window;
+import java.awt.desktop.ScreenSleepEvent;
+import java.awt.desktop.ScreenSleepListener;
+import java.awt.desktop.SystemSleepEvent;
+import java.awt.desktop.SystemSleepListener;
+import java.awt.desktop.UserSessionEvent;
+import java.awt.desktop.UserSessionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -144,6 +157,14 @@ public final class MacWindowUtils {
     private static volatile ScheduledFuture<?> pendingResizeAdjustmentFuture = null;
     private static final ReentrantLock RESIZE_LOCK = new ReentrantLock();
     private static volatile long lastZoomTimestamp = 0;
+
+    private static volatile boolean wakeRecoveryListenersInstalled = false;
+    private static volatile boolean pendingWakeSurfaceRecovery = false;
+    private static volatile long lastWindowDeactivatedAt = 0L;
+    private static final long IDLE_ACTIVATION_RECOVERY_THRESHOLD_MS = 30_000L;
+    private static final ReentrantLock WAKE_RECOVERY_LOCK = new ReentrantLock();
+    private static final List<ScheduledFuture<?>> pendingWakeRecoveryFutures = new ArrayList<>();
+    private static final Set<Pointer> loggedTranslucencyWindows = ConcurrentHashMap.newKeySet();
 
     /**
      * NSTitlebarView layout 方法的回调签名。
@@ -497,11 +518,39 @@ public final class MacWindowUtils {
             }
         });
 
-        // 2. 窗口首次物理打开事件 (windowOpened) 再次确保无缝完成透明度与红绿灯校准
+        // 2. 窗口生命周期监听：首次打开校准、长时间熄屏/锁屏/后台切回后重建被系统回收的 Metal 离屏表面
+        installWakeRecoveryListeners();
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
                 triggerInitialAdjustment(window);
+            }
+
+            @Override
+            public void windowDeactivated(WindowEvent e) {
+                lastWindowDeactivatedAt = System.currentTimeMillis();
+            }
+
+            @Override
+            public void windowIconified(WindowEvent e) {
+                pendingWakeSurfaceRecovery = true;
+            }
+
+            @Override
+            public void windowDeiconified(WindowEvent e) {
+                pendingWakeSurfaceRecovery = false;
+                scheduleWakeSurfaceRecovery("windowDeiconified");
+            }
+
+            @Override
+            public void windowActivated(WindowEvent e) {
+                long deactivatedAt = lastWindowDeactivatedAt;
+                boolean idleTooLong = deactivatedAt > 0L
+                        && (System.currentTimeMillis() - deactivatedAt) >= IDLE_ACTIVATION_RECOVERY_THRESHOLD_MS;
+                if (pendingWakeSurfaceRecovery || idleTooLong) {
+                    pendingWakeSurfaceRecovery = false;
+                    scheduleWakeSurfaceRecovery(idleTooLong ? "windowActivatedAfterIdle" : "windowActivatedAfterWake");
+                }
             }
         });
 
@@ -939,9 +988,198 @@ public final class MacWindowUtils {
             Pointer sel_invalidateShadow = getSelector("invalidateShadow");
             objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_invalidateShadow});
 
-            log.info("已成功配置 macOS 底层 NSWindow 原生窗口透明度与 NSVisualEffectView 毛玻璃视效");
+            if (loggedTranslucencyWindows.add(windowPtr)) {
+                log.info("已成功配置 macOS 底层 NSWindow 原生窗口透明度与 NSVisualEffectView 毛玻璃视效");
+            } else {
+                log.debug("已刷新 macOS 底层 NSWindow 原生窗口透明度与 NSVisualEffectView 毛玻璃视效");
+            }
         } catch (Throwable t) {
             log.debug("配置 NSWindow 毛玻璃透明度失败: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 注册 macOS 熄屏唤醒、系统睡眠唤醒与锁屏解锁原生监听（基于 JDK 21 Desktop AppEventListener）。
+     * <p>
+     * 解决 macOS 长时间熄屏/休眠期间 WindowServer 回收 Apple Metal ({@code CAMetalLayer} / {@code VolatileImage})
+     * 显存后备缓冲区，导致唤醒后窗口仅剩底层 {@code NSVisualEffectView} 半透明黑底与零星重绘按钮的渲染丢失问题。
+     */
+    private static void installWakeRecoveryListeners() {
+        if (!IS_MAC || GraphicsEnvironment.isHeadless() || wakeRecoveryListenersInstalled) {
+            return;
+        }
+        MAC_LOCK.lock();
+        try {
+            if (wakeRecoveryListenersInstalled) {
+                return;
+            }
+            if (!Desktop.isDesktopSupported()) {
+                return;
+            }
+            Desktop desktop = Desktop.getDesktop();
+            desktop.addAppEventListener(new ScreenSleepListener() {
+                @Override
+                public void screenAboutToSleep(ScreenSleepEvent e) {
+                    pendingWakeSurfaceRecovery = true;
+                    log.debug("检测到 macOS 显示器即将熄屏，已标记唤醒后执行 Metal 表面恢复");
+                }
+
+                @Override
+                public void screenAwoke(ScreenSleepEvent e) {
+                    pendingWakeSurfaceRecovery = true;
+                    scheduleWakeSurfaceRecovery("screenAwoke");
+                }
+            });
+            desktop.addAppEventListener(new SystemSleepListener() {
+                @Override
+                public void systemAboutToSleep(SystemSleepEvent e) {
+                    pendingWakeSurfaceRecovery = true;
+                    log.debug("检测到 macOS 系统即将休眠，已标记唤醒后执行 Metal 表面恢复");
+                }
+
+                @Override
+                public void systemAwoke(SystemSleepEvent e) {
+                    pendingWakeSurfaceRecovery = true;
+                    scheduleWakeSurfaceRecovery("systemAwoke");
+                }
+            });
+            desktop.addAppEventListener(new UserSessionListener() {
+                @Override
+                public void userSessionDeactivated(UserSessionEvent e) {
+                    pendingWakeSurfaceRecovery = true;
+                }
+
+                @Override
+                public void userSessionActivated(UserSessionEvent e) {
+                    pendingWakeSurfaceRecovery = true;
+                    scheduleWakeSurfaceRecovery("userSessionActivated");
+                }
+            });
+            wakeRecoveryListenersInstalled = true;
+            log.info("已注册 macOS 熄屏/休眠/锁屏唤醒 Metal 渲染表面自动恢复引擎");
+        } catch (Throwable t) {
+            log.debug("注册 macOS 唤醒恢复监听失败: {}", t.getMessage());
+        } finally {
+            MAC_LOCK.unlock();
+        }
+    }
+
+    /**
+     * 调度三段式唤醒表面恢复（0ms / 200ms / 650ms），覆盖 macOS 亮屏后显示器重配置与 Metal 管线重建的异步窗口期。
+     */
+    static void scheduleWakeSurfaceRecovery(String reason) {
+        if (!IS_MAC || GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        log.info("触发 macOS 唤醒渲染表面自动恢复 (reason={})", reason);
+        WAKE_RECOVERY_LOCK.lock();
+        try {
+            for (ScheduledFuture<?> f : pendingWakeRecoveryFutures) {
+                if (f != null && !f.isDone()) {
+                    f.cancel(false);
+                }
+            }
+            pendingWakeRecoveryFutures.clear();
+            long[] delaysMs = {0L, 200L, 650L};
+            for (long delay : delaysMs) {
+                pendingWakeRecoveryFutures.add(fsScheduler.schedule(() -> {
+                    try {
+                        recoverAllDisplayableWindowSurfaces(reason);
+                    } catch (Throwable t) {
+                        log.debug("执行 macOS 表面恢复脉冲异常: {}", t.getMessage());
+                    }
+                }, delay, TimeUnit.MILLISECONDS));
+            }
+        } finally {
+            WAKE_RECOVERY_LOCK.unlock();
+        }
+    }
+
+    private static void recoverAllDisplayableWindowSurfaces(String reason) {
+        if (IS_MAC && nativeInitialized && cachedMainWindowPtr != null) {
+            dispatchOnMainQueue(ctx -> refreshNativeLayerDisplay(cachedMainWindowPtr));
+        }
+        SwingUtilities.invokeLater(() -> {
+            for (Window w : Window.getWindows()) {
+                if (w != null && w.isDisplayable() && w.isShowing()) {
+                    recoverWindowSurface(w);
+                }
+            }
+        });
+    }
+
+    /**
+     * 刷新指定 Swing 窗口的离屏双缓冲与全树重绘，修复 macOS 长时间熄屏/休眠后 Metal VolatileImage 表面失效导致的窗口空白穿透。
+     *
+     * @param window 目标 Swing 窗口（可为 null，安全空操作）
+     */
+    public static void recoverWindowSurface(Window window) {
+        if (window == null) {
+            return;
+        }
+        Runnable task = () -> {
+            if (!window.isDisplayable()) {
+                return;
+            }
+            if (window instanceof RootPaneContainer rpc && rpc.getRootPane() != null) {
+                JRootPane root = rpc.getRootPane();
+                RepaintManager rm = RepaintManager.currentManager(root);
+                if (rm != null) {
+                    // 触发 RepaintManager.clearImages() 立即 flush 并丢弃被 macOS 休眠回收的 Metal VolatileImage 后备纹理，
+                    // 迫使下一帧重新向 Apple Metal 管线申请全新干净的离屏渲染表面
+                    Dimension origMaxSize = rm.getDoubleBufferMaximumSize();
+                    rm.setDoubleBufferMaximumSize(new Dimension(0, 0));
+                    rm.setDoubleBufferMaximumSize(origMaxSize);
+                    rm.markCompletelyDirty(root);
+                }
+                root.revalidate();
+                root.repaint(0, 0, root.getWidth(), root.getHeight());
+                if (rm != null) {
+                    rm.paintDirtyRegions();
+                }
+            }
+            window.invalidate();
+            window.validate();
+            window.repaint();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+        if (IS_MAC && nativeInitialized && window == activeJavaWindow && cachedMainWindowPtr != null) {
+            dispatchOnMainQueue(ctx -> refreshNativeLayerDisplay(cachedMainWindowPtr));
+        }
+    }
+
+    /**
+     * 在 AppKit 主线程刷新 NSWindow、CAMetalLayer 与 NSVisualEffectView 的透明属性和显示脏标记。
+     */
+    private static void refreshNativeLayerDisplay(Pointer windowPtr) {
+        if (!nativeInitialized || windowPtr == null) {
+            return;
+        }
+        try {
+            enableWindowTranslucency(windowPtr);
+            Pointer sel_contentView = getSelector("contentView");
+            Pointer contentView = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowPtr, sel_contentView});
+            Pointer sel_setNeedsDisplay = getSelector("setNeedsDisplay:");
+            if (contentView != null) {
+                objc_msgSend.invoke(void.class, new Object[]{contentView, sel_setNeedsDisplay, (byte) 1});
+                Pointer sel_superview = getSelector("superview");
+                Pointer themeFrame = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{contentView, sel_superview});
+                if (themeFrame != null) {
+                    objc_msgSend.invoke(void.class, new Object[]{themeFrame, sel_setNeedsDisplay, (byte) 1});
+                }
+            }
+            if (cachedVisualEffectView != null) {
+                objc_msgSend.invoke(void.class, new Object[]{cachedVisualEffectView, sel_setNeedsDisplay, (byte) 1});
+            }
+            if (!isWindowFullScreen(windowPtr)) {
+                adjustWindowButtonsDirectly(windowPtr);
+            }
+        } catch (Throwable t) {
+            log.debug("刷新 AppKit 原生图层显示状态异常: {}", t.getMessage());
         }
     }
 

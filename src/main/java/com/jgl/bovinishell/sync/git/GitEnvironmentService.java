@@ -599,6 +599,52 @@ public class GitEnvironmentService {
     }
 
     /**
+     * 通过原生 {@code git ls-remote --symref <remoteUrl> HEAD} 探测远程仓库连通性与默认分支名称。
+     * 无需 Personal Access Token，天然复用本机 SSH 密钥与 Git 凭据助手；若远端尚无 HEAD symref，
+     * 则回退读取 {@code --heads} 中的首个分支或默认分支名 {@code main}。
+     */
+    public String detectRemoteDefaultBranch(String gitPath, String remoteUrl) {
+        if (remoteUrl == null || remoteUrl.isBlank()) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "请先填写仓库远端地址");
+        }
+        String cleanUrl = remoteUrl.trim();
+        GitExecResult symRes = execGit(gitPath, null, List.of("ls-remote", "--symref", cleanUrl, "HEAD"), 12);
+        if (!symRes.isSuccess()) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                    I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_ERR_GIT_REMOTE_FAILED, symRes.getMergedOutput()));
+        }
+        String out = symRes.stdout();
+        if (out != null && !out.isBlank()) {
+            for (String line : out.split("\r?\n")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("ref: refs/heads/") && trimmed.endsWith("HEAD")) {
+                    int tabIdx = trimmed.indexOf('\t');
+                    int spIdx = tabIdx > 0 ? tabIdx : trimmed.lastIndexOf(' ');
+                    if (spIdx > "ref: refs/heads/".length()) {
+                        String branch = trimmed.substring("ref: refs/heads/".length(), spIdx).trim();
+                        if (!branch.isBlank()) {
+                            return branch;
+                        }
+                    }
+                }
+            }
+        }
+        GitExecResult headsRes = execGit(gitPath, null, List.of("ls-remote", "--heads", cleanUrl), 12);
+        if (headsRes.isSuccess() && headsRes.stdout() != null && !headsRes.stdout().isBlank()) {
+            for (String line : headsRes.stdout().split("\r?\n")) {
+                int idx = line.indexOf("refs/heads/");
+                if (idx >= 0) {
+                    String b = line.substring(idx + "refs/heads/".length()).trim();
+                    if (!b.isBlank()) {
+                        return b;
+                    }
+                }
+            }
+        }
+        return AppConstants.DEFAULT_CLOUD_SYNC_BRANCH;
+    }
+
+    /**
      * 确保本地 Git 检出目录已正确初始化并绑定 Remote Origin。
      *
      * @param gitPath   Git 可执行文件路径
@@ -864,12 +910,78 @@ public class GitEnvironmentService {
 
     public GitExecResult pullRebase(String gitPath, File repoDir, String branch, Consumer<Process> processConsumer) {
         String effectiveBranch = (branch != null && !branch.isBlank()) ? branch.trim() : "main";
+
+        // 1. 若本地仓库刚初始化尚无任何本地提交（unborn HEAD），且工作区已有未跟踪配置文件：
+        //    直接 git pull --rebase 会因「The following untracked working tree files would be overwritten by merge」失败。
+        //    改用无损策略：先 git fetch，再通过 update-ref + reset --mixed 将 HEAD 对齐到 origin/<branch>，
+        //    完整保留磁盘上所有本地配置文件，零数据丢失且立即建立完整提交历史与上游跟踪关系。
+        if (!hasAnyCommits(gitPath, repoDir)) {
+            GitExecResult fetchRes = execGit(gitPath, repoDir, List.of("fetch", "origin", effectiveBranch), 30, processConsumer);
+            if (!fetchRes.isSuccess()) {
+                return fetchRes;
+            }
+            String remoteRef = "origin/" + effectiveBranch;
+            if (hasRemoteBranchRef(gitPath, repoDir, remoteRef)) {
+                return attachUnbornBranchToRemotePreservingWorkingTree(gitPath, repoDir, effectiveBranch, remoteRef);
+            }
+            return fetchRes;
+        }
+
         GitExecResult res = execGit(gitPath, repoDir, List.of("pull", "--rebase", "--autostash", "origin", effectiveBranch), 30, processConsumer);
         if (!res.isSuccess() && (res.getMergedOutput().contains("unknown option `autostash'")
                 || res.getMergedOutput().contains("unrecognized option"))) {
             res = execGit(gitPath, repoDir, List.of("pull", "--rebase", "origin", effectiveBranch), 30, processConsumer);
         }
+
+        // 2. 若已有本地提交，但远端新增了本地磁盘上恰好存在的未跟踪文件（--autostash 不包含 untracked 文件）：
+        //    安全暂存（含未跟踪文件）后重试 pull --rebase，随后恢复工作区文件。
+        if (!res.isSuccess() && res.getMergedOutput().contains("untracked working tree files would be overwritten")) {
+            log.info("检测到本地存在与远端同名的未跟踪文件，自动使用 git stash -u 临时保护后重试 pull --rebase...");
+            GitExecResult stashRes = execGit(gitPath, repoDir,
+                    List.of("stash", "push", "-u", "-m", "bovinishell-pull-untracked-backup"), 15);
+            if (stashRes.isSuccess() && !stashRes.stdout().contains("No local changes to save")) {
+                try {
+                    res = execGit(gitPath, repoDir, List.of("pull", "--rebase", "origin", effectiveBranch), 30, processConsumer);
+                } finally {
+                    GitExecResult popRes = execGit(gitPath, repoDir, List.of("stash", "pop"), 15);
+                    if (!popRes.isSuccess()) {
+                        log.warn("恢复暂存的未跟踪文件时产生冲突（文件已保留在工作区与 stash 中供手动审阅）: {}",
+                                popRes.getMergedOutput());
+                    }
+                }
+            }
+        }
         return res;
+    }
+
+    /**
+     * 无损对齐尚未产生本地提交的 unborn 分支到远端跟踪分支：
+     * 使用 {@code symbolic-ref + update-ref + reset --mixed} 建立分支与上游跟踪关系，
+     * 同时 100% 保留本地磁盘上的工作区文件，绝不覆盖用户现有配置。
+     */
+    public GitExecResult attachUnbornBranchToRemotePreservingWorkingTree(
+            String gitPath, File repoDir, String localBranch, String remoteBranch) {
+        if (gitPath == null || gitPath.isBlank() || repoDir == null || remoteBranch == null || remoteBranch.isBlank()) {
+            return new GitExecResult(-1, "", "Invalid arguments");
+        }
+        String cleanLocal = (localBranch != null && !localBranch.isBlank()) ? localBranch.trim() : "main";
+        String cleanRemote = remoteBranch.trim();
+        String remoteFullRef = cleanRemote.startsWith("refs/") ? cleanRemote : "refs/remotes/" + cleanRemote;
+
+        GitExecResult symRes = execGit(gitPath, repoDir, List.of("symbolic-ref", "HEAD", "refs/heads/" + cleanLocal), 5);
+        if (!symRes.isSuccess()) {
+            return symRes;
+        }
+        GitExecResult updRes = execGit(gitPath, repoDir, List.of("update-ref", "refs/heads/" + cleanLocal, remoteFullRef), 5);
+        if (!updRes.isSuccess()) {
+            return updRes;
+        }
+        GitExecResult resetRes = execGit(gitPath, repoDir, List.of("reset", "--mixed", "HEAD"), 10);
+        if (!resetRes.isSuccess()) {
+            return resetRes;
+        }
+        execGit(gitPath, repoDir, List.of("branch", "--set-upstream-to=" + cleanRemote, cleanLocal), 5);
+        return new GitExecResult(0, "Aligned local branch " + cleanLocal + " to " + cleanRemote + " (working tree preserved)", "");
     }
 
     /**

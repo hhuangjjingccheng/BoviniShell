@@ -10,6 +10,7 @@ import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
+import com.jgl.bovinishell.sync.model.RepoMetadata;
 import com.jgl.bovinishell.sync.model.SyncVaultEnvelope;
 import com.jgl.bovinishell.sync.provider.CloudSyncProvider;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -73,6 +74,28 @@ public class GitNativeSyncProvider implements CloudSyncProvider {
         }
     }
 
+    /**
+     * 通过本机原生 {@code git ls-remote --symref} 探测通用 Git 远程仓库的默认分支与路径元信息。
+     */
+    public RepoMetadata fetchRepoMetadata(CloudSyncConfig config) {
+        if (config == null) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "云同步配置不能为空");
+        }
+        String remoteUrl = config.getRawGitRemoteUrl();
+        if (remoteUrl.isBlank()) {
+            remoteUrl = config.getEffectiveGitRemoteUrl();
+        }
+        if (remoteUrl.isBlank()) {
+            throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR, "请先填写仓库远端地址");
+        }
+        String gitPath = requireGitPath(config);
+        String defaultBranch = gitEnvironmentService.detectRemoteDefaultBranch(gitPath, remoteUrl);
+        String[] ownerRepo = CloudSyncConfig.parseOwnerAndRepo(remoteUrl);
+        String owner = !ownerRepo[0].isBlank() ? ownerRepo[0] : config.getRepoOwner();
+        String repo = !ownerRepo[1].isBlank() ? ownerRepo[1] : config.getRepoName();
+        return new RepoMetadata(owner, repo, defaultBranch, remoteUrl, true, "");
+    }
+
     @Override
     public Optional<RemoteVaultRecord> fetchRemoteVault(CloudSyncConfig config) {
         String gitPath = requireGitPath(config);
@@ -94,13 +117,16 @@ public class GitNativeSyncProvider implements CloudSyncProvider {
         }
 
         File vaultFile = new File(localDir, AppConstants.CLOUD_SYNC_VAULT_FILENAME);
-        if (!vaultFile.exists() || !vaultFile.isFile()) {
-            return Optional.empty();
-        }
-
         try {
-            String rawJson = Files.readString(vaultFile.toPath(), StandardCharsets.UTF_8);
-            if (rawJson.isBlank()) {
+            String rawJson = "";
+            if (vaultFile.exists() && vaultFile.isFile()) {
+                rawJson = Files.readString(vaultFile.toPath(), StandardCharsets.UTF_8);
+            } else if (remoteUrl != null && !remoteUrl.isBlank()) {
+                // 当 unborn 本地仓库通过 reset --mixed 无损对齐远端分支时，工作区尚未落盘 vault 文件，直接从远端分支对象读取
+                rawJson = gitEnvironmentService.getFileContentAtRevision(
+                        gitPath, localDir, "origin/" + branch, vaultFile.getName());
+            }
+            if (rawJson == null || rawJson.isBlank()) {
                 return Optional.empty();
             }
             SyncVaultEnvelope envelope = gson.fromJson(rawJson, SyncVaultEnvelope.class);

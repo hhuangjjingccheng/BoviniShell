@@ -137,6 +137,34 @@ public class WindowTranslucencyTest {
     }
 
     @Test
+    @DisplayName("验证 macOS 熄屏/休眠唤醒表面恢复方法具备空指针防护与 RepaintManager 双缓冲重置能力")
+    void testMacWakeSurfaceRecovery() throws Exception {
+        assertDoesNotThrow(() -> MacWindowUtils.recoverWindowSurface(null), "空窗口恢复调用不应抛出异常");
+
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = new JFrame("WakeRecoveryTest");
+            try {
+                frame.setSize(400, 300);
+                frame.addNotify();
+                RepaintManager rm = RepaintManager.currentManager(frame.getRootPane());
+                Dimension origMaxSize = rm.getDoubleBufferMaximumSize();
+                boolean origDoubleBuffered = rm.isDoubleBufferingEnabled();
+                assertDoesNotThrow(() -> MacWindowUtils.recoverWindowSurface(frame),
+                        "唤醒表面恢复应安全清空失效 Metal 双缓冲并完成重绘");
+                assertEquals(origDoubleBuffered, rm.isDoubleBufferingEnabled(),
+                        "重置后 RepaintManager 双缓冲开关应保持原状态不泄漏");
+                assertEquals(origMaxSize, rm.getDoubleBufferMaximumSize(),
+                        "重置后 RepaintManager 双缓冲最大尺寸应完整还原");
+            } finally {
+                frame.dispose();
+            }
+        });
+    }
+
+    @Test
     @DisplayName("验证四边自定义 RGB 颜色与透明度配置以及 GitCommitDialog 提交信息区微透水晶玻璃化")
     void testCustomFrameRgbAndTransparencyAndGitCommitGlassStyle() {
         AppConfig config = AppConfigManager.loadConfig();

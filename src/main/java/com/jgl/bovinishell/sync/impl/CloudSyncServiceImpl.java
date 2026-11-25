@@ -172,6 +172,9 @@ public class CloudSyncServiceImpl implements CloudSyncService {
         if (provider instanceof GitRepoContentsSyncProvider gitProvider) {
             return gitProvider.fetchRepoMetadata(draftConfig);
         }
+        if (provider instanceof GitNativeSyncProvider nativeGitProvider) {
+            return nativeGitProvider.fetchRepoMetadata(draftConfig);
+        }
         throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
                 "当前存储后端类型 (" + (type != null ? type.getDisplayName() : "null") + ") 不支持拉取仓库元信息");
     }
@@ -179,7 +182,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     @Override
     public CompletableFuture<RepoMetadata> fetchRepoMetadataAsync(CloudSyncConfig draftConfig) {
         CloudSyncConfig snapshotCopy = draftConfig != null ? draftConfig.copy() : loadCloudSyncConfig().copy();
-        return CompletableFuture.supplyAsync(() -> fetchRepoMetadata(snapshotCopy), AppExecutors.virtualExecutor());
+        return runWithBottomProgressBar(() -> fetchRepoMetadata(snapshotCopy));
     }
 
     @Override
@@ -310,7 +313,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     @Override
     public CompletableFuture<SyncResult> syncSmartAsync(
             Function<SyncConflictInfo, ConflictResolution> conflictResolver, boolean allowSilentUpload) {
-        return CompletableFuture.supplyAsync(() -> syncSmart(conflictResolver, allowSilentUpload), AppExecutors.virtualExecutor());
+        return runWithBottomProgressBar(() -> syncSmart(conflictResolver, allowSilentUpload));
     }
 
     @Override
@@ -459,14 +462,39 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     @Override
     public CompletableFuture<SyncResult> pullNowAsync(ImportStrategy strategy) {
-        eventBusManager.doPost(GitTaskProgressEvent.start("Updating branches...", null));
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                return pullNow(strategy);
-            } finally {
+        return runWithBottomProgressBar(() -> pullNow(strategy));
+    }
+
+    /**
+     * 在虚拟线程中执行拉取/同步任务，并统一广播底部状态栏 {@link GitTaskProgressEvent}（与 Git Update 效果一致），
+     * 保证无论成功、异常还是用户点击取消按钮均严格成对结束进度胶囊。
+     */
+    private <T> CompletableFuture<T> runWithBottomProgressBar(java.util.function.Supplier<T> task) {
+        AtomicBoolean finished = new AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicReference<CompletableFuture<T>> futureRef =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Runnable finishOnce = () -> {
+            if (finished.compareAndSet(false, true)) {
                 eventBusManager.doPost(GitTaskProgressEvent.finish());
             }
+        };
+        eventBusManager.doPost(GitTaskProgressEvent.start("Updating branches...", () -> {
+            CompletableFuture<T> f = futureRef.get();
+            if (f != null) {
+                f.cancel(true);
+            }
+            finishOnce.run();
+        }));
+        CompletableFuture<T> future = CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.get();
+            } finally {
+                finishOnce.run();
+            }
         }, AppExecutors.virtualExecutor());
+        futureRef.set(future);
+        future.whenComplete((res, ex) -> finishOnce.run());
+        return future;
     }
 
     @Override

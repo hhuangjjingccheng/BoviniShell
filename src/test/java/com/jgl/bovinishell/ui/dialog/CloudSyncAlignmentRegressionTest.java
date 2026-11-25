@@ -79,6 +79,7 @@ public class CloudSyncAlignmentRegressionTest {
             assertNotNull(panel.getRepoTokenField(), "应包含个人令牌输入框");
             assertNotNull(panel.getRepoRemoteUrlField(), "应包含远端仓库路径输入框");
             assertNotNull(panel.getFetchRepoInfoBtn(), "应包含拉取信息按钮");
+            assertNotNull(panel.getFetchGitNativeInfoBtn(), "通用 Git 仓库也应包含与私有仓库一致的「拉取...」按钮");
             assertNotNull(panel.getRepoOwnerField(), "应包含仓库所属者输入框");
             assertNotNull(panel.getRepoNameField(), "应包含仓库名称输入框");
             assertNotNull(panel.getRepoBranchField(), "应包含分支名称输入框");

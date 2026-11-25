@@ -47,7 +47,40 @@ public class SettingsNavigationAndCloudSyncFlowTest {
             }
             assertEquals(1, buttons.size(), "状态操作栏应仅保留 1 个「测试连接」按钮");
             assertSame(panel.getTestConnBtn(), buttons.get(0));
+
+            // 验证超长多行错误信息展示在状态徽标时，不会与左侧「启用无服务器云端同步」复选框重叠
+            panel.setSize(620, 480);
+            try {
+                java.lang.reflect.Method refreshMethod = CloudSyncSettingsPanel.class.getDeclaredMethod(
+                        "refreshStatusBadge", com.jgl.bovinishell.sync.model.SyncStatus.class, String.class);
+                refreshMethod.setAccessible(true);
+                refreshMethod.invoke(panel, com.jgl.bovinishell.sync.model.SyncStatus.ERROR,
+                        "Git 远程变基同步失败:\nerror: The following untracked working tree files would be overwritten by merge:\n\tsessions.json\nPlease move or remove them before you merge. Aborting");
+            } catch (Exception ex) {
+                fail(ex);
+            }
+            panel.doLayout();
+            layoutRecursively(panel);
+
+            javax.swing.JCheckBox enableCb = panel.getEnabledCheckBox();
+            javax.swing.JLabel badge = panel.getStatusBadgeLabel();
+            java.awt.Point cbPt = SwingUtilities.convertPoint(enableCb, 0, 0, panel);
+            java.awt.Point badgePt = SwingUtilities.convertPoint(badge, 0, 0, panel);
+            assertTrue(badgePt.x >= cbPt.x + enableCb.getWidth(),
+                    "长错误文案徽标必须右对齐并截断在剩余宽度内，不得与左侧启用复选框重叠: cbRight="
+                            + (cbPt.x + enableCb.getWidth()) + ", badgeX=" + badgePt.x);
+            assertNotNull(badge.getToolTipText(), "长错误文案应提供完整悬停 Tooltip");
+            assertFalse(badge.getText().contains("\n"), "状态徽标应折叠为单行文本");
         });
+    }
+
+    private static void layoutRecursively(java.awt.Container c) {
+        c.doLayout();
+        for (Component child : c.getComponents()) {
+            if (child instanceof java.awt.Container sub) {
+                layoutRecursively(sub);
+            }
+        }
     }
 
     @Test
@@ -82,14 +115,20 @@ public class SettingsNavigationAndCloudSyncFlowTest {
             assertTrue(panel.shouldTriggerInitialSyncAfterApply(configured),
                     "执行「拉取...」成功后点击应用应触发智能同步与冲突决策弹窗");
 
-            // 切换到通用 Git 仓库模式并点击应用 -> 不应自动触发 syncSmart / 生成自动 commit log
+            // 切换到通用 Git 仓库模式：未点击「拉取...」直接应用 -> 不应自动触发同步
+            panel.markFetchedMetadataForTest(false);
             AppConfig nativeGitCfg = new AppConfig();
             nativeGitCfg.getCloudSync().setEnabled(true);
             nativeGitCfg.getCloudSync().setProviderTypeEnum(CloudSyncProviderType.GIT_NATIVE);
             nativeGitCfg.getCloudSync().setGitRemoteUrl("https://github.com/demoUser/demoRepo.git");
             nativeGitCfg.getCloudSync().setRepoBranch("main");
             assertFalse(panel.shouldTriggerInitialSyncAfterApply(nativeGitCfg),
-                    "通用 Git 仓库模式下保存配置不应自动触发同步提交，所有 Git 操作由用户在 Commit / Git Log 手动执行");
+                    "通用 Git 仓库模式下未点击拉取直接保存配置不应自动触发同步");
+
+            // 在通用 Git 仓库模式下显式点击「拉取...」成功后点击应用 -> 应触发非静默拉取与冲突检测
+            panel.markFetchedMetadataForTest(true);
+            assertTrue(panel.shouldTriggerInitialSyncAfterApply(nativeGitCfg),
+                    "通用 Git 仓库模式下点击「拉取...」成功后点击应用应触发安全拉取与冲突检测");
         });
     }
 
@@ -124,6 +163,59 @@ public class SettingsNavigationAndCloudSyncFlowTest {
             assertTrue(errItem.isSuppressExceptionDialog(), "拉取失败通知应抑制冗余 ExceptionDialog 堆栈框");
             assertEquals(ThemeUtils.getDangerColor(), barHolder[0].getNotificationBadgeColor());
         });
+        assertNotNull(anchor);
+    }
+
+    @Test
+    @DisplayName("3.1 所有方式拉取操作均应广播底部 GitTaskProgressEvent，与 Git Update 状态栏可视化一致")
+    void testFetchRepoMetadataAndSyncSmartBroadcastBottomProgressEvent() throws Exception {
+        List<com.jgl.bovinishell.core.event.GitTaskProgressEvent> events =
+                java.util.Collections.synchronizedList(new ArrayList<>());
+        Object anchor = new Object();
+        com.jgl.bovinishell.core.EventBusManager testBus = new com.jgl.bovinishell.core.EventBusManager();
+        testBus.doSubscribe(com.jgl.bovinishell.core.event.GitTaskProgressEvent.class, events::add,
+                com.jgl.bovinishell.core.EventBusManager.ThreadMode.MAIN);
+
+        com.jgl.bovinishell.sync.impl.CloudSyncServiceImpl svc = new com.jgl.bovinishell.sync.impl.CloudSyncServiceImpl(
+                new com.jgl.bovinishell.repository.ConfigRepository() {
+                    @Override
+                    public AppConfig loadConfig() {
+                        return new AppConfig();
+                    }
+
+                    @Override
+                    public void saveConfig(AppConfig config) {
+                    }
+                },
+                null,
+                java.util.Set.of(),
+                testBus
+        );
+
+        // 1. fetchRepoMetadataAsync（所有后端的「拉取...」按钮统一入口）应成对发布 start("Updating branches...") 与 finish()
+        com.jgl.bovinishell.config.CloudSyncConfig draft = new com.jgl.bovinishell.config.CloudSyncConfig();
+        draft.setProviderTypeEnum(CloudSyncProviderType.GIT_NATIVE);
+        try {
+            svc.fetchRepoMetadataAsync(draft).join();
+        } catch (Exception ignored) {
+            // 未注册 Provider 时预期抛异常，但底部进度条仍必须严格成对 start + finish
+        }
+        SwingUtilities.invokeAndWait(() -> {});
+
+        assertEquals(2, events.size(), "拉取元信息必须成对触发 start 与 finish 进度事件");
+        assertTrue(events.get(0).isActive(), "首个事件必须激活底部进度胶囊");
+        assertEquals("Updating branches...", events.get(0).getTaskTitle(), "任务标题应与 Git Update 保持一致");
+        assertNotNull(events.get(0).getCancelAction(), "底部进度胶囊应支持取消回调");
+        assertFalse(events.get(1).isActive(), "结束事件必须关闭底部进度胶囊");
+
+        // 2. syncSmartAsync（首次应用 / 拉取后同步入口）也必须成对发布 start 与 finish
+        events.clear();
+        svc.syncSmartAsync(info -> com.jgl.bovinishell.sync.model.ConflictResolution.CANCEL, false).join();
+        SwingUtilities.invokeAndWait(() -> {});
+        assertEquals(2, events.size(), "异步智能同步必须成对触发 start 与 finish 进度事件");
+        assertTrue(events.get(0).isActive());
+        assertEquals("Updating branches...", events.get(0).getTaskTitle());
+        assertFalse(events.get(1).isActive());
         assertNotNull(anchor);
     }
 
