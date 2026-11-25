@@ -48,9 +48,9 @@ public class KeyTableVisualRegressionTest {
 
         JTable panelTable = (JTable) findComponent(keyPanel, JTable.class);
         assertNotNull(panelTable, "KeyManagerPanel 必须包含密钥 JTable");
-        assertTrue(panelTable.getShowHorizontalLines(), "KeyManagerPanel 表格必须启用水平分割线");
+        assertFalse(panelTable.getShowHorizontalLines(), "KeyManagerPanel 数据行不应绘制额外水平分割线（与 PlaybookPanel 保持一致）");
         assertFalse(panelTable.getShowVerticalLines(), "KeyManagerPanel 数据行不应启用竖直分割线以保持轻量美观");
-        assertNotNull(panelTable.getGridColor(), "必须设置表格网格分割线颜色");
+        assertEquals(0, panelTable.getIntercellSpacing().height, "KeyManagerPanel 数据行垂直间距应为 0");
         assertEquals(-1, panelTable.getSelectedRow(), "初始加载时表格默认不选中任何行，所有数据行保持透明无灰色背景");
 
         JTableHeader panelHeader = panelTable.getTableHeader();

@@ -6,8 +6,6 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
-import com.jgl.bovinishell.core.EventBusManager;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
@@ -69,7 +67,6 @@ public class KeyManagerPanel extends RoundedCardPanel {
 
     private JLabel titleLabel;
     private JLabel countBadgeLabel;
-    private JButton closeBtn;
     private JTextField searchField;
     private JTable keyTable;
     private DefaultTableModel tableModel;
@@ -123,7 +120,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
 
-        // 1. 顶部 Header 标题栏 ("SSH 密钥管理" + 密钥数量计数徽标 + 关闭/折叠按钮)
+        // 1. 顶部 Header 标题栏 ("SSH 密钥管理" + 密钥数量计数徽标)
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
@@ -132,10 +129,6 @@ public class KeyManagerPanel extends RoundedCardPanel {
         JPanel headerLeft = new JPanel();
         headerLeft.setLayout(new BoxLayout(headerLeft, BoxLayout.X_AXIS));
         headerLeft.setOpaque(false);
-
-        JLabel titleIcon = new JLabel(AppIcons.KEY.get(AppIcons.SIZE_SMALL));
-        titleIcon.setBorder(new EmptyBorder(0, 0, 0, 6));
-        headerLeft.add(titleIcon);
 
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
@@ -149,15 +142,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         countBadgeLabel = new JLabel();
         countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        countBadgeLabel.setBorder(new EmptyBorder(0, 0, 0, 6));
         headerRight.add(countBadgeLabel);
-
-        closeBtn = new JButton(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
-        closeBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        closeBtn.setToolTipText(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_CLOSE));
-        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        closeBtn.setFocusable(false);
-        headerRight.add(closeBtn);
 
         headerPanel.add(headerLeft, BorderLayout.WEST);
         headerPanel.add(headerRight, BorderLayout.EAST);
@@ -514,7 +499,6 @@ public class KeyManagerPanel extends RoundedCardPanel {
         loadPkcs11Btn.addActionListener(e -> loadPkcs11Keys());
         copyPubBtn.addActionListener(e -> copyPublicKey());
         removeBtn.addActionListener(e -> removeSelectedKey());
-        closeBtn.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
     }
 
     private void showContextMenu(MouseEvent e) {
@@ -908,10 +892,6 @@ public class KeyManagerPanel extends RoundedCardPanel {
 
     public JLabel getCountBadgeLabel() {
         return countBadgeLabel;
-    }
-
-    public JButton getCloseBtn() {
-        return closeBtn;
     }
 
     public JTextField getSearchField() {

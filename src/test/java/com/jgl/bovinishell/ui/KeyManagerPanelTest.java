@@ -4,8 +4,6 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.KeyConfig;
-import com.jgl.bovinishell.core.EventBusManager;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -22,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -100,15 +97,19 @@ public class KeyManagerPanelTest {
         JLabel titleLabel = panel.getTitleLabel();
         assertNotNull(titleLabel);
         assertEquals(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE), titleLabel.getText());
+        assertNull(titleLabel.getIcon(), "标题文字本身不应附带图标");
+        Container headerLeft = titleLabel.getParent();
+        assertNotNull(headerLeft);
+        assertEquals(1, headerLeft.getComponentCount(), "标题栏左侧仅保留标题文字，不包含额外图标");
 
         JLabel countBadgeLabel = panel.getCountBadgeLabel();
         assertNotNull(countBadgeLabel);
         assertTrue(countBadgeLabel.getText().contains("0"));
 
-        JButton closeBtn = panel.getCloseBtn();
-        assertNotNull(closeBtn);
-        assertEquals("toolBarButton", closeBtn.getClientProperty("JButton.buttonType"));
-        assertEquals(Cursor.HAND_CURSOR, closeBtn.getCursor().getType());
+        // 标题栏右侧仅保留数量徽标，不再包含多余关闭按钮（由右侧栏对应图标控制展开/收起）
+        Container headerRight = countBadgeLabel.getParent();
+        assertNotNull(headerRight);
+        assertEquals(1, headerRight.getComponentCount(), "标题栏右侧不应包含关闭按钮");
 
         // 2. 验证搜索输入框
         JTextField searchField = panel.getSearchField();
@@ -233,26 +234,6 @@ public class KeyManagerPanelTest {
         } finally {
             Files.deleteIfExists(tempPriv);
             Files.deleteIfExists(tempPub);
-        }
-    }
-
-    @Test
-    @DisplayName("验证关闭按钮触发 ToggleToolWindowEvent('KeyManager') 事件")
-    void testCloseButtonTogglesKeyManager() throws Exception {
-        KeyManagerPanel panel = new KeyManagerPanel(new InMemoryKeyRepository(List.of()));
-        AtomicBoolean eventFired = new AtomicBoolean(false);
-
-        EventBusManager.Subscription sub = EventBusManager.subscribe(ToggleToolWindowEvent.class, event -> {
-            if ("KeyManager".equals(event.getToolWindowId())) {
-                eventFired.set(true);
-            }
-        }, EventBusManager.ThreadMode.BACKGROUND);
-
-        try {
-            panel.getCloseBtn().doClick();
-            assertTrue(eventFired.get(), "点击关闭按钮应触发 ToggleToolWindowEvent('KeyManager')");
-        } finally {
-            sub.unsubscribe();
         }
     }
 
