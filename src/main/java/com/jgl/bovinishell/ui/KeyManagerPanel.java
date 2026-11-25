@@ -379,12 +379,12 @@ public class KeyManagerPanel extends RoundedCardPanel {
         centerWrap.add(pubPanel, BorderLayout.SOUTH);
         add(centerWrap, BorderLayout.CENTER);
 
-        // 4. 底部紧凑操作按钮栏（2x2 优雅自适应栅格）
+        // 4. 底部紧凑操作按钮栏（3x2 规范栅格，按钮图标统一左对齐）
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
-        bottomBar.setBorder(new EmptyBorder(2, 10, 10, 10));
+        bottomBar.setBorder(new EmptyBorder(4, 10, 10, 10));
 
-        JPanel gridActions = new JPanel(new GridLayout(0, 2, 6, 6));
+        JPanel gridActions = new JPanel(new GridLayout(3, 2, 8, 6));
         gridActions.setOpaque(false);
 
         importBtn = createActionButton(I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_IMPORT), AppIcons.UPLOAD);
@@ -408,8 +408,12 @@ public class KeyManagerPanel extends RoundedCardPanel {
     private JButton createActionButton(String text, AppIcons icon) {
         JButton btn = new JButton(text, icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getCardArc() + "; margin: 2,4,2,4;");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getCardArc() + "; margin: 4,8,4,8;");
+        btn.setHorizontalAlignment(SwingConstants.LEFT);
+        btn.setHorizontalTextPosition(SwingConstants.RIGHT);
+        btn.setIconTextGap(6);
         btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        btn.setToolTipText(text);
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;

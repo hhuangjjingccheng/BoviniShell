@@ -107,8 +107,7 @@ public class FarLeftBarPanel extends JPanel {
         gbc_explorer.insets = new Insets(28, 0, 4, 0);
         topGroup.add(explorerIcon, gbc_explorer);
 
-        cloudSyncIcon = new ToolIconButton(AppIcons.GIT_COMMIT,
-                I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE)) {
+        cloudSyncIcon = new ToolIconButton(AppIcons.GIT_COMMIT, "Commit") {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -128,7 +127,7 @@ public class FarLeftBarPanel extends JPanel {
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
 
-        gitLogIcon = new ToolIconButton(AppIcons.GIT, "Git Log & Console");
+        gitLogIcon = new ToolIconButton(AppIcons.GIT, "Git");
         GridBagConstraints gbc_gitLog = new GridBagConstraints();
         gbc_gitLog.gridx = 0;
         gbc_gitLog.gridy = 0;
@@ -330,16 +329,13 @@ public class FarLeftBarPanel extends JPanel {
     }
 
     private void applyIndicatorTooltips(boolean configured, SyncStatus status, String detailMessage) {
-        String baseTitle = I18nUtils.getString(I18nKeys.CLOUD_SYNC_NAV_TITLE);
         if (!configured) {
-            cloudSyncIcon.setToolTipText(baseTitle + " (" + I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_UNCONFIGURED) + ")");
-            gitLogIcon.setToolTipText("Git Log & Console (" + I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_UNCONFIGURED) + ")");
-        } else if (detailMessage != null && !detailMessage.isBlank() && status != SyncStatus.DISABLED) {
-            cloudSyncIcon.setToolTipText(baseTitle + " (" + detailMessage + ")");
-            gitLogIcon.setToolTipText("Git Log & Console");
+            String unconfigured = I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_UNCONFIGURED);
+            cloudSyncIcon.setToolTipText("Commit (" + unconfigured + ")");
+            gitLogIcon.setToolTipText("Git (" + unconfigured + ")");
         } else {
-            cloudSyncIcon.setToolTipText(baseTitle);
-            gitLogIcon.setToolTipText("Git Log & Console");
+            cloudSyncIcon.setToolTipText("Commit");
+            gitLogIcon.setToolTipText("Git");
         }
     }
 
