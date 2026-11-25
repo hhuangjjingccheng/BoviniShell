@@ -109,6 +109,13 @@ public class PlaybookStepEditDialogTest {
                 JSpinner timeoutSpinner = findFieldComponent(dialog, "timeoutSpinner", JSpinner.class);
                 assertNotNull(timeoutSpinner);
                 assertEquals(30, timeoutSpinner.getValue());
+                Object spinnerStyle = timeoutSpinner.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE);
+                assertNotNull(spinnerStyle);
+                assertTrue(spinnerStyle.toString().contains("buttonStyle: standard"), "超时限制微调框应采用一体化标准按钮样式");
+                assertTrue(spinnerStyle.toString().contains("arc: 6"), "超时限制微调框应带 6px 圆角");
+                assertInstanceOf(JSpinner.DefaultEditor.class, timeoutSpinner.getEditor());
+                assertEquals(JTextField.CENTER, ((JSpinner.DefaultEditor) timeoutSpinner.getEditor()).getTextField().getHorizontalAlignment(),
+                        "超时限制数值应居中显示");
 
                 dialog.dispose();
             } catch (Exception e) {

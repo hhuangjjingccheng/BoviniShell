@@ -288,9 +288,7 @@ public class PlaybookStepEditDialog extends JDialog {
 
         gbc.gridx = 1;
         gbc.fill = GridBagConstraints.NONE;
-        timeoutSpinner = new JSpinner(new SpinnerNumberModel(Math.max(1, step.getTimeoutSeconds()), 1, 3600, 5));
-        timeoutSpinner.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        timeoutSpinner.setPreferredSize(new Dimension(80, 26));
+        timeoutSpinner = createStyledNumberSpinner(Math.max(1, step.getTimeoutSeconds()), 1, 3600, 5, 80);
         card.add(timeoutSpinner, gbc);
 
         gbc.gridx = 2;
@@ -351,6 +349,51 @@ public class PlaybookStepEditDialog extends JDialog {
         card.add(expectedRegexField, gbc);
 
         return card;
+    }
+
+    /**
+     * 创建与设置界面 RGB 微调框风格一致的一体化数字微调框
+     * （内置标准上下箭头按钮、水平分隔线、圆角边框与居中数值显示）
+     */
+    private JSpinner createStyledNumberSpinner(int initialValue, int min, int max, int stepSize, int width) {
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(initialValue, min, max, stepSize)) {
+            @Override
+            protected void paintChildren(Graphics g) {
+                super.paintChildren(g);
+                for (Component c : getComponents()) {
+                    if ("Spinner.nextButton".equals(c.getName())) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        try {
+                            Color sep = UIManager.getColor("Spinner.buttonSeparatorColor");
+                            if (sep == null) {
+                                sep = UIManager.getColor("Component.borderColor");
+                            }
+                            if (sep == null) {
+                                sep = new Color(255, 255, 255, 30);
+                            }
+                            g2.setColor(sep);
+                            int y = c.getY() + c.getHeight() - 1;
+                            g2.drawLine(c.getX(), y, c.getX() + c.getWidth() - 1, y);
+                        } finally {
+                            g2.dispose();
+                        }
+                        break;
+                    }
+                }
+            }
+        };
+        spinner.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        spinner.putClientProperty(FlatClientProperties.STYLE, "buttonStyle: standard; buttonSeparatorWidth: 1; arc: 6;");
+        if (spinner.getEditor() instanceof JSpinner.DefaultEditor ed) {
+            JTextField tf = ed.getTextField();
+            tf.setHorizontalAlignment(JTextField.CENTER);
+            tf.setMargin(new Insets(0, 2, 0, 2));
+        }
+        Dimension size = new Dimension(width, 26);
+        spinner.setPreferredSize(size);
+        spinner.setMinimumSize(size);
+        spinner.setMaximumSize(size);
+        return spinner;
     }
 
     private JPanel createBottomActionBar() {
