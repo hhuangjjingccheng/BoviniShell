@@ -1,0 +1,1717 @@
+package com.jgl.bovinishell.ui.dialog;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.core.monitor.ServerInspectionCollector;
+import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot;
+import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot.*;
+import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.ui.components.MetricBar;
+import com.jgl.bovinishell.ui.components.RoundedSelectionTable;
+import com.jgl.bovinishell.ui.components.TitledSeparator;
+import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
+import java.awt.*;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+
+/**
+ * 资深运维服务器深度诊断独立窗口 (ServerDetailDialog - 方案 C)。
+ * <p>
+ * 架构设计为完全独立的顶层 {@link JFrame} 窗口（无主窗口 owner 绑定，且开启 {@link Dialog.ModalExclusionType#APPLICATION_EXCLUDE}）：
+ * <ul>
+ *   <li>彻底不阻塞主窗口及任何终端/SFTP/设置操作，支持自由拖动到屏幕一侧、副屏或独立最小化/分屏对照查看；</li>
+ *   <li>支持多台主机同时各自打开独立诊断窗口并行对比；顶栏可选一键「置顶」按需悬浮；</li>
+ *   <li>左侧 6 大运维分类导航（总览与健康诊断 / 进程与资源 / 存储与 Inode / 网络与监听端口 / 服务与容器 / 内核与安全）；</li>
+ *   <li>右键菜单打通当前终端排障闭环（进程 lsof/kill、挂载点 du/inode 热点、端口 ss 连接、systemd/Docker/JVM 日志下钻）。</li>
+ * </ul>
+ */
+public class ServerDetailDialog extends JFrame {
+    private static final Logger log = LoggerFactory.getLogger(ServerDetailDialog.class);
+
+    public static final String CARD_OVERVIEW = "overview";
+    public static final String CARD_PROCESSES = "processes";
+    public static final String CARD_STORAGE = "storage";
+    public static final String CARD_NETWORK = "network";
+    public static final String CARD_SERVICES = "services";
+    public static final String CARD_KERNEL = "kernel";
+
+    private static final String[] NAV_KEYS = {
+            CARD_OVERVIEW, CARD_PROCESSES, CARD_STORAGE, CARD_NETWORK, CARD_SERVICES, CARD_KERNEL
+    };
+    private static final String[] NAV_LABELS = {
+            "总览与健康诊断",
+            "进程与资源",
+            "存储与 Inode",
+            "网络与监听端口",
+            "服务与容器运行时",
+            "内核参数与安全"
+    };
+
+    private static final Map<String, ServerDetailDialog> OPEN_DIALOGS = new ConcurrentHashMap<>();
+
+    private final String hostIp;
+    private final SshService sshService;
+    private final Consumer<String> terminalCommandSender;
+    private final AtomicBoolean collecting = new AtomicBoolean(false);
+
+    private volatile ServerInspectionSnapshot latestSnapshot;
+    private ScheduledFuture<?> autoRefreshFuture;
+
+    // 标题栏与顶栏工具组件
+    private DialogTitleBarPanel titleBarPanel;
+    private JToggleButton pinTopToggle;
+    private JButton refreshBtn;
+    private JButton exportBtn;
+    private JLabel footerStatusLabel;
+
+    // 左侧导航与右侧卡片区
+    private JList<String> navList;
+    private DefaultListModel<String> navListModel;
+    private CardLayout cardLayout;
+    private JPanel cardPanel;
+
+    // 1. 总览页组件
+    private JPanel alertsContainer;
+    private MetricBar cpuKpiBar;
+    private JLabel cpuDetailLabel;
+    private MetricBar memKpiBar;
+    private JLabel memDetailLabel;
+    private MetricBar swapKpiBar;
+    private JLabel swapDetailLabel;
+    private JLabel loadKpiValueLabel;
+    private JLabel procStatDetailLabel;
+    private JPanel hostSpecGrid;
+
+    // 2. 进程页组件
+    private DropdownSelectButton<String> procModeSelect;
+    private JTextField procSearchField;
+    private DefaultTableModel procTableModel;
+    private JTable procTable;
+    private TableRowSorter<DefaultTableModel> procSorter;
+
+    // 3. 存储页组件
+    private JCheckBox hideVirtualFsCheckBox;
+    private DefaultTableModel diskTableModel;
+    private JTable diskTable;
+    private DefaultTableModel blockTableModel;
+    private DefaultTableModel ioTableModel;
+
+    // 4. 网络页组件
+    private JLabel tcpEstVal;
+    private JLabel tcpTwVal;
+    private JLabel tcpCwVal;
+    private JLabel tcpListenVal;
+    private JLabel tcpSynVal;
+    private JLabel tcpTotalVal;
+    private JLabel routeDnsLabel;
+    private JTextField portSearchField;
+    private DefaultTableModel portTableModel;
+    private JTable portTable;
+    private TableRowSorter<DefaultTableModel> portSorter;
+    private DefaultTableModel netIfTableModel;
+
+    // 5. 服务与容器页组件
+    private DefaultTableModel failedSvcTableModel;
+    private JTable failedSvcTable;
+    private DefaultTableModel activeSvcTableModel;
+    private DefaultTableModel containerTableModel;
+    private JTable containerTable;
+    private DefaultTableModel jvmTableModel;
+    private JTable jvmTable;
+    private DefaultTableModel gpuTableModel;
+    private JTextArea cronArea;
+
+    // 6. 内核与安全页组件
+    private JPanel kernelSpecGrid;
+    private JTextArea oomLogArea;
+    private JTextArea kernelErrLogArea;
+    private JTextArea recentLoginArea;
+
+    /**
+     * 打开或激活指定主机的服务器深度诊断独立顶层窗口。
+     */
+    public static void openOrFocus(Window referenceWindow, String hostIp, SshService sshService,
+                                   Consumer<String> terminalCommandSender) {
+        String key = (hostIp != null && !hostIp.isBlank()) ? hostIp.trim() : "default";
+        ServerDetailDialog existing = OPEN_DIALOGS.get(key);
+        if (existing != null && existing.isDisplayable()) {
+            if ((existing.getExtendedState() & Frame.ICONIFIED) != 0) {
+                existing.setExtendedState(existing.getExtendedState() & ~Frame.ICONIFIED);
+            }
+            existing.setVisible(true);
+            existing.toFront();
+            existing.requestFocus();
+            existing.refreshAsync();
+            return;
+        }
+        ServerDetailDialog window = new ServerDetailDialog(referenceWindow, key, sshService, terminalCommandSender);
+        OPEN_DIALOGS.put(key, window);
+        window.setVisible(true);
+        window.refreshAsync();
+    }
+
+    public ServerDetailDialog(Window referenceWindow, String hostIp, SshService sshService, Consumer<String> terminalCommandSender) {
+        super("服务器深度诊断 — " + (hostIp != null ? hostIp : ""));
+        this.hostIp = hostIp != null ? hostIp : "";
+        this.sshService = sshService;
+        this.terminalCommandSender = terminalCommandSender;
+
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        // 关键架构保障：完全独立于主窗口，即使主窗口打开了模态设置/新建会话弹窗，本诊断窗口依然可自由查看与拖动
+        setModalExclusionType(Dialog.ModalExclusionType.APPLICATION_EXCLUDE);
+        setAlwaysOnTop(false);
+        if (referenceWindow instanceof Frame f && f.getIconImages() != null && !f.getIconImages().isEmpty()) {
+            setIconImages(f.getIconImages());
+        }
+
+        setSize(1060, 700);
+        setMinimumSize(new Dimension(860, 560));
+        positionIndependently(referenceWindow);
+
+        initUI();
+        initShortcutsAndLifecycle();
+        DialogWallpaperSupport.install(this);
+    }
+
+    /**
+     * 智能错位定位独立窗口：优先基于参考窗口所在屏幕向右下方微偏（多实例自动阶梯错开），
+     * 并严格约束在屏幕可用工作区内，方便用户直观拖至一侧或副屏进行分屏对照。
+     */
+    private void positionIndependently(Window referenceWindow) {
+        try {
+            GraphicsConfiguration gc = referenceWindow != null && referenceWindow.getGraphicsConfiguration() != null
+                    ? referenceWindow.getGraphicsConfiguration()
+                    : GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+            Rectangle bounds = gc.getBounds();
+            Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            int usableX = bounds.x + insets.left;
+            int usableY = bounds.y + insets.top;
+            int usableW = Math.max(getWidth(), bounds.width - insets.left - insets.right);
+            int usableH = Math.max(getHeight(), bounds.height - insets.top - insets.bottom);
+
+            int stagger = Math.min(OPEN_DIALOGS.size(), 5) * 28;
+            int targetX;
+            int targetY;
+            if (referenceWindow != null && referenceWindow.isShowing()) {
+                Point refLoc = referenceWindow.getLocationOnScreen();
+                targetX = refLoc.x + 56 + stagger;
+                targetY = refLoc.y + 42 + stagger;
+            } else {
+                targetX = usableX + (usableW - getWidth()) / 2 + stagger;
+                targetY = usableY + (usableH - getHeight()) / 2 + stagger;
+            }
+
+            targetX = Math.clamp(targetX, usableX, usableX + usableW - getWidth());
+            targetY = Math.clamp(targetY, usableY, usableY + usableH - getHeight());
+            setLocation(targetX, targetY);
+        } catch (Throwable ignored) {
+            setLocationRelativeTo(null);
+        }
+    }
+
+    private void initUI() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+        MacWindowUtils.applyStandaloneWindowTrafficLights(this, DialogTitleBarPanel.DEFAULT_HEIGHT);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.setOpaque(false);
+        root.setBackground(cardBg);
+
+        // 1. 统一 34px 标题栏 + 右侧工具槽
+        titleBarPanel = new DialogTitleBarPanel(
+                this,
+                "服务器深度诊断",
+                AppIcons.COMPUTER.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor())
+        );
+        titleBarPanel.setBadgeText(hostIp);
+
+        JPanel trailingTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        trailingTools.setOpaque(false);
+
+        pinTopToggle = new JToggleButton("置顶");
+        pinTopToggle.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        pinTopToggle.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
+        pinTopToggle.setFocusable(false);
+        pinTopToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        pinTopToggle.setToolTipText("切换窗口是否置顶悬浮（默认关闭，可自由切换主界面与分屏查看）");
+        pinTopToggle.addActionListener(e -> {
+            boolean pinned = pinTopToggle.isSelected();
+            setAlwaysOnTop(pinned);
+            pinTopToggle.setText(pinned ? "已置顶" : "置顶");
+        });
+
+        DropdownSelectButton<String> autoRefreshCombo = new DropdownSelectButton<>(
+                new String[]{"自动刷新: 关闭", "自动刷新: 3 秒", "自动刷新: 5 秒", "自动刷新: 10 秒"});
+        autoRefreshCombo.setPreferredSize(new Dimension(124, 24));
+        autoRefreshCombo.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        autoRefreshCombo.addSelectionListener(this::onAutoRefreshIntervalChanged);
+
+        refreshBtn = createSmallToolbarBtn("刷新", AppIcons.REFRESH);
+        refreshBtn.setToolTipText("重新采集服务器全量指标 (⌘+R)");
+        refreshBtn.addActionListener(e -> refreshAsync());
+
+        exportBtn = createSmallToolbarBtn("导出报告", AppIcons.DOWNLOAD);
+        exportBtn.setToolTipText("导出 Markdown / JSON 巡检报告或复制到剪贴板");
+        exportBtn.addActionListener(e -> showExportMenu());
+
+        trailingTools.add(pinTopToggle);
+        trailingTools.add(autoRefreshCombo);
+        trailingTools.add(refreshBtn);
+        trailingTools.add(exportBtn);
+        titleBarPanel.setTrailingComponent(trailingTools);
+        root.add(titleBarPanel, BorderLayout.NORTH);
+
+        // 2. 主体：左侧导航 + 右侧 CardLayout 内容区
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+
+        body.add(buildLeftNavPanel(), BorderLayout.WEST);
+
+        cardLayout = new CardLayout();
+        cardPanel = new JPanel(cardLayout);
+        cardPanel.setOpaque(false);
+        cardPanel.add(wrapInScroll(buildOverviewCard()), CARD_OVERVIEW);
+        cardPanel.add(buildProcessesCard(), CARD_PROCESSES);
+        cardPanel.add(buildStorageCard(), CARD_STORAGE);
+        cardPanel.add(buildNetworkCard(), CARD_NETWORK);
+        cardPanel.add(wrapInScroll(buildServicesCard()), CARD_SERVICES);
+        cardPanel.add(wrapInScroll(buildKernelSecurityCard()), CARD_KERNEL);
+        body.add(cardPanel, BorderLayout.CENTER);
+        root.add(body, BorderLayout.CENTER);
+
+        // 3. 底部状态栏
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setOpaque(false);
+        footer.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(7, 14, 7, 14)
+        ));
+
+        footerStatusLabel = new JLabel("就绪 · 快捷键 ⌘+R 刷新 / Esc 关闭");
+        footerStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        footerStatusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        footer.add(footerStatusLabel, BorderLayout.WEST);
+
+        JButton closeBtn = new JButton("关闭");
+        closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        closeBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,14,2,14; focusWidth: 0; innerFocusWidth: 0;");
+        closeBtn.setFocusable(false);
+        closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        closeBtn.addActionListener(e -> dispose());
+        footer.add(closeBtn, BorderLayout.EAST);
+        root.add(footer, BorderLayout.SOUTH);
+
+        setContentPane(root);
+    }
+
+    private JPanel buildLeftNavPanel() {
+        JPanel navWrap = new JPanel(new BorderLayout());
+        navWrap.setOpaque(false);
+        navWrap.setPreferredSize(new Dimension(186, -1));
+        navWrap.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()),
+                new EmptyBorder(10, 8, 10, 8)
+        ));
+
+        navListModel = new DefaultListModel<>();
+        for (String label : NAV_LABELS) {
+            navListModel.addElement(label);
+        }
+
+        navList = new JList<>(navListModel);
+        navList.setOpaque(false);
+        navList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        navList.setSelectedIndex(0);
+        navList.setFixedCellHeight(32);
+        navList.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        navList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                JLabel lbl = new JLabel(value != null ? value.toString() : "") {
+                    @Override
+                    protected void paintComponent(Graphics g) {
+                        if (isSelected) {
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            try {
+                                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                                g2.setColor(ThemeUtils.getSelectionBackground());
+                                g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 6, 6);
+                            } finally {
+                                g2.dispose();
+                            }
+                        }
+                        super.paintComponent(g);
+                    }
+                };
+                lbl.setOpaque(false);
+                lbl.setFont(FontUtils.getUIFont(isSelected ? Font.BOLD : Font.PLAIN, 12.5f));
+                lbl.setForeground(isSelected ? ThemeUtils.getSelectionForeground() : UIManager.getColor("Label.foreground"));
+                lbl.setBorder(new EmptyBorder(0, 10, 0, 10));
+                return lbl;
+            }
+        });
+        navList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                int idx = navList.getSelectedIndex();
+                if (idx >= 0 && idx < NAV_KEYS.length) {
+                    cardLayout.show(cardPanel, NAV_KEYS[idx]);
+                }
+            }
+        });
+
+        navWrap.add(navList, BorderLayout.CENTER);
+        return navWrap;
+    }
+
+    // ==================== 1. 总览与健康诊断 ====================
+
+    private JPanel buildOverviewCard() {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 16, 16, 16));
+
+        p.add(createSectionHeader("健康诊断告警"));
+        p.add(Box.createVerticalStrut(6));
+        alertsContainer = new JPanel();
+        alertsContainer.setLayout(new BoxLayout(alertsContainer, BoxLayout.Y_AXIS));
+        alertsContainer.setOpaque(false);
+        alertsContainer.setAlignmentX(Component.LEFT_ALIGNMENT);
+        alertsContainer.add(createMutedHintLabel("正在采集服务器基线指标..."));
+        p.add(alertsContainer);
+        p.add(Box.createVerticalStrut(12));
+
+        p.add(createSectionHeader("核心资源水位"));
+        p.add(Box.createVerticalStrut(8));
+
+        JPanel kpiGrid = new JPanel(new GridLayout(2, 2, 10, 10));
+        kpiGrid.setOpaque(false);
+        kpiGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        kpiGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 152));
+
+        cpuKpiBar = new MetricBar();
+        cpuDetailLabel = createSubStatLabel("us 0% · sy 0% · wa 0% · st 0%");
+        kpiGrid.add(createKpiCard("CPU 使用率与细分", cpuKpiBar, cpuDetailLabel));
+
+        memKpiBar = new MetricBar();
+        memDetailLabel = createSubStatLabel("可用 0 MB · Buffers 0 · Cached 0 · Slab 0");
+        kpiGrid.add(createKpiCard("物理内存构成", memKpiBar, memDetailLabel));
+
+        swapKpiBar = new MetricBar();
+        swapDetailLabel = createSubStatLabel("已用 0 MB / 总计 0 MB");
+        kpiGrid.add(createKpiCard("Swap 交换空间", swapKpiBar, swapDetailLabel));
+
+        loadKpiValueLabel = new JLabel("0.00 / 0.00 / 0.00");
+        loadKpiValueLabel.setFont(FontUtils.getTerminalFont(Font.BOLD, 14f));
+        loadKpiValueLabel.setForeground(UIManager.getColor("Label.foreground"));
+        procStatDetailLabel = createSubStatLabel("总进程 0 · 运行 0 · 僵尸 0 · D状态 0");
+        kpiGrid.add(createKpiCard("系统负载 (1/5/15m) 与进程态", loadKpiValueLabel, procStatDetailLabel));
+
+        p.add(kpiGrid);
+        p.add(Box.createVerticalStrut(14));
+
+        p.add(createSectionHeader("主机与硬件基线"));
+        p.add(Box.createVerticalStrut(8));
+        hostSpecGrid = new JPanel(new GridLayout(0, 2, 14, 6));
+        hostSpecGrid.setOpaque(false);
+        hostSpecGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel specCard = wrapCardBorder(hostSpecGrid);
+        specCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(specCard);
+
+        return p;
+    }
+
+    // ==================== 2. 进程与资源 ====================
+
+    private JPanel buildProcessesCard() {
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 16, 12, 16));
+
+        JPanel toolbar = new JPanel(new BorderLayout(8, 0));
+        toolbar.setOpaque(false);
+
+        procModeSelect = new DropdownSelectButton<>(new String[]{"Top 15 CPU 进程", "Top 15 内存进程", "异常进程 (Z 僵尸 / D 不可中断)"});
+        procModeSelect.setPreferredSize(new Dimension(220, 28));
+        procModeSelect.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        procModeSelect.addSelectionListener(mode -> populateProcessTable());
+        toolbar.add(procModeSelect, BorderLayout.WEST);
+
+        procSearchField = createSearchField("过滤 PID / 用户 / 命令行...");
+        procSearchField.getDocument().addDocumentListener(simpleDocListener(this::applyProcessFilter));
+        toolbar.add(procSearchField, BorderLayout.CENTER);
+        p.add(toolbar, BorderLayout.NORTH);
+
+        procTableModel = new DefaultTableModel(
+                new String[]{"PID", "PPID", "用户", "状态", "CPU%", "MEM%", "RSS(MB)", "运行时长", "命令行"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) { return false; }
+
+            @Override
+            public Class<?> getColumnClass(int columnIndex) {
+                return switch (columnIndex) {
+                    case 0, 1 -> Integer.class;
+                    case 4, 5, 6 -> Double.class;
+                    default -> String.class;
+                };
+            }
+        };
+
+        procTable = createCleanTable(procTableModel);
+        procSorter = new TableRowSorter<>(procTableModel);
+        procTable.setRowSorter(procSorter);
+        setColumnWidths(procTable, new int[]{62, 62, 74, 48, 56, 56, 72, 82, 320});
+        procTable.setDefaultRenderer(Object.class, createProcessCellRenderer());
+        procTable.setDefaultRenderer(Integer.class, createProcessCellRenderer());
+        procTable.setDefaultRenderer(Double.class, createProcessCellRenderer());
+        attachProcessContextMenu();
+
+        p.add(wrapTableInScroll(procTable), BorderLayout.CENTER);
+
+        JLabel tip = createMutedHintLabel("提示：右键任意进程可一键发送 lsof / /proc/status / pstree / kill -15 到当前 SSH 终端。");
+        p.add(tip, BorderLayout.SOUTH);
+        return p;
+    }
+
+    // ==================== 3. 存储与 Inode ====================
+
+    private JPanel buildStorageCard() {
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 16, 12, 16));
+
+        JPanel topBar = new JPanel(new BorderLayout());
+        topBar.setOpaque(false);
+        topBar.add(createSectionHeader("文件系统空间与 Inode 水位"), BorderLayout.WEST);
+
+        hideVirtualFsCheckBox = new JCheckBox("隐藏虚拟挂载 (overlay / tmpfs / snap)", true);
+        hideVirtualFsCheckBox.setOpaque(false);
+        hideVirtualFsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        hideVirtualFsCheckBox.addActionListener(e -> populateDiskTable());
+        topBar.add(hideVirtualFsCheckBox, BorderLayout.EAST);
+        p.add(topBar, BorderLayout.NORTH);
+
+        diskTableModel = new DefaultTableModel(
+                new String[]{"挂载点", "文件系统", "类型", "总容量", "已用", "可用", "空间%", "Inode总数", "Inode%"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        diskTable = createCleanTable(diskTableModel);
+        setColumnWidths(diskTable, new int[]{145, 130, 56, 62, 62, 62, 58, 78, 60});
+        diskTable.setDefaultRenderer(Object.class, createStorageAlertRenderer());
+        attachStorageContextMenu();
+
+        blockTableModel = new DefaultTableModel(
+                new String[]{"设备", "类型", "容量", "介质", "FS", "挂载点", "型号"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable blockTable = createCleanTable(blockTableModel);
+        setColumnWidths(blockTable, new int[]{56, 46, 56, 68, 48, 66, 90});
+
+        ioTableModel = new DefaultTableModel(
+                new String[]{"块设备", "读次数", "写次数", "读(MB)", "写(MB)", "队列"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable ioTable = createCleanTable(ioTableModel);
+        setColumnWidths(ioTable, new int[]{58, 72, 72, 74, 74, 44});
+
+        JPanel lowerSplit = new JPanel(new GridLayout(1, 2, 10, 0));
+        lowerSplit.setOpaque(false);
+        lowerSplit.add(wrapTitledTable("物理块设备 (lsblk)", blockTable));
+        lowerSplit.add(wrapTitledTable("磁盘累计 I/O (/proc/diskstats)", ioTable));
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, wrapTableInScroll(diskTable), lowerSplit);
+        split.setOpaque(false);
+        split.setBorder(null);
+        split.setDividerSize(6);
+        split.setResizeWeight(0.62);
+        p.add(split, BorderLayout.CENTER);
+
+        p.add(createMutedHintLabel("提示：右键任意挂载点可一键在终端排查大目录 (du -shx) 或小文件 Inode 热点。"), BorderLayout.SOUTH);
+        return p;
+    }
+
+    // ==================== 4. 网络与监听端口 ====================
+
+    private JPanel buildNetworkCard() {
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 16, 12, 16));
+
+        // 顶部 TCP 状态条 + 路由/DNS
+        JPanel northWrap = new JPanel();
+        northWrap.setLayout(new BoxLayout(northWrap, BoxLayout.Y_AXIS));
+        northWrap.setOpaque(false);
+
+        JPanel tcpGrid = new JPanel(new GridLayout(1, 6, 8, 0));
+        tcpGrid.setOpaque(false);
+        tcpGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tcpGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
+
+        tcpEstVal = createTcpPillValue();
+        tcpTwVal = createTcpPillValue();
+        tcpCwVal = createTcpPillValue();
+        tcpListenVal = createTcpPillValue();
+        tcpSynVal = createTcpPillValue();
+        tcpTotalVal = createTcpPillValue();
+
+        tcpGrid.add(createMiniPillCard("ESTABLISHED", tcpEstVal));
+        tcpGrid.add(createMiniPillCard("TIME_WAIT", tcpTwVal));
+        tcpGrid.add(createMiniPillCard("CLOSE_WAIT", tcpCwVal));
+        tcpGrid.add(createMiniPillCard("LISTEN", tcpListenVal));
+        tcpGrid.add(createMiniPillCard("SYN_RECV", tcpSynVal));
+        tcpGrid.add(createMiniPillCard("总 TCP 连接", tcpTotalVal));
+        northWrap.add(tcpGrid);
+        northWrap.add(Box.createVerticalStrut(6));
+
+        routeDnsLabel = createSubStatLabel("默认路由: —   |   DNS: —");
+        routeDnsLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        northWrap.add(routeDnsLabel);
+        p.add(northWrap, BorderLayout.NORTH);
+
+        // 中部：监听端口（带搜索 + 右键下钻） + 网卡明细
+        JPanel portsPanel = new JPanel(new BorderLayout(0, 6));
+        portsPanel.setOpaque(false);
+        JPanel portHeader = new JPanel(new BorderLayout(10, 0));
+        portHeader.setOpaque(false);
+        portHeader.add(createSectionHeader("监听端口与进程映射 (ss -tulnp)"), BorderLayout.WEST);
+        portSearchField = createSearchField("搜索端口 / 协议 / 进程名...");
+        portSearchField.setPreferredSize(new Dimension(240, 26));
+        portSearchField.getDocument().addDocumentListener(simpleDocListener(this::applyPortFilter));
+        portHeader.add(portSearchField, BorderLayout.EAST);
+        portsPanel.add(portHeader, BorderLayout.NORTH);
+
+        portTableModel = new DefaultTableModel(new String[]{"协议", "监听地址", "端口", "状态", "PID", "关联进程"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        portTable = createCleanTable(portTableModel);
+        portSorter = new TableRowSorter<>(portTableModel);
+        portTable.setRowSorter(portSorter);
+        setColumnWidths(portTable, new int[]{56, 150, 72, 76, 72, 180});
+        attachPortContextMenu();
+        portsPanel.add(wrapTableInScroll(portTable), BorderLayout.CENTER);
+
+        netIfTableModel = new DefaultTableModel(
+                new String[]{"网卡", "状态", "MTU", "IPv4", "MAC", "RX(MB)", "TX(MB)", "错误/丢包"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable netIfTable = createCleanTable(netIfTableModel);
+        setColumnWidths(netIfTable, new int[]{78, 56, 54, 130, 122, 74, 74, 82});
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, portsPanel, wrapTitledTable("网卡接口与错误丢包统计", netIfTable));
+        split.setOpaque(false);
+        split.setBorder(null);
+        split.setDividerSize(6);
+        split.setResizeWeight(0.58);
+        p.add(split, BorderLayout.CENTER);
+
+        p.add(createMutedHintLabel("提示：右键任意监听端口可一键在终端查看该端口实时连接 (ss -tnp) 或进程详情 (ps -fp)。"), BorderLayout.SOUTH);
+        return p;
+    }
+
+    // ==================== 5. 服务与容器运行时 ====================
+
+    private JPanel buildServicesCard() {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 16, 16, 16));
+
+        failedSvcTableModel = new DefaultTableModel(new String[]{"失败服务 Unit", "Load", "Active", "Sub", "说明"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        failedSvcTable = createCleanTable(failedSvcTableModel);
+        attachServiceContextMenu(failedSvcTable);
+        p.add(wrapFixedHeightTitledTable("异常 / 失败的 Systemd 服务（右键一键看日志）", failedSvcTable, 108));
+        p.add(Box.createVerticalStrut(10));
+
+        containerTableModel = new DefaultTableModel(new String[]{"运行时", "容器 ID", "名称", "镜像", "状态", "端口映射"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        containerTable = createCleanTable(containerTableModel);
+        attachContainerContextMenu();
+        p.add(wrapFixedHeightTitledTable("Docker / Podman 容器列表（右键查看日志/资源）", containerTable, 128));
+        p.add(Box.createVerticalStrut(10));
+
+        jvmTableModel = new DefaultTableModel(new String[]{"PID", "JVM 主类 / Jar", "启动参数"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        jvmTable = createCleanTable(jvmTableModel);
+        attachJvmContextMenu();
+        p.add(wrapFixedHeightTitledTable("JVM 进程探测 (jps，右键一键 jstat / jstack)", jvmTable, 108));
+        p.add(Box.createVerticalStrut(10));
+
+        gpuTableModel = new DefaultTableModel(new String[]{"GPU#", "型号", "算力%", "显存(MB)", "温度(°C)", "功耗"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable gpuTable = createCleanTable(gpuTableModel);
+        p.add(wrapFixedHeightTitledTable("NVIDIA GPU 硬件状态 (nvidia-smi)", gpuTable, 90));
+        p.add(Box.createVerticalStrut(10));
+
+        activeSvcTableModel = new DefaultTableModel(new String[]{"运行中服务 Unit", "Load", "Active", "Sub", "说明"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable activeSvcTable = createCleanTable(activeSvcTableModel);
+        attachServiceContextMenu(activeSvcTable);
+        p.add(wrapFixedHeightTitledTable("运行中的 Systemd 服务（前 40 项，右键查日志）", activeSvcTable, 150));
+        p.add(Box.createVerticalStrut(10));
+
+        cronArea = createReadOnlyLogArea(3);
+        p.add(wrapFixedHeightLogCard("当前用户 Crontab 定时任务", cronArea, 84));
+        return p;
+    }
+
+    // ==================== 6. 内核参数与安全 ====================
+
+    private JPanel buildKernelSecurityCard() {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 16, 16, 16));
+
+        JPanel hdr = new JPanel(new BorderLayout());
+        hdr.setOpaque(false);
+        hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
+        hdr.add(createSectionHeader("文件句柄、内核参数与安全基线"), BorderLayout.WEST);
+
+        JPanel quickBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        quickBtns.setOpaque(false);
+        JButton dmesgBtn = createSmallToolbarBtn("终端跟踪 dmesg", AppIcons.TERMINAL);
+        dmesgBtn.addActionListener(e -> dispatchToTerminal("dmesg -Tw 2>/dev/null || dmesg -w", false));
+        JButton sysctlBtn = createSmallToolbarBtn("查看全部 sysctl", AppIcons.TERMINAL);
+        sysctlBtn.addActionListener(e -> dispatchToTerminal("sysctl -a 2>/dev/null | head -n 80", false));
+        quickBtns.add(dmesgBtn);
+        quickBtns.add(sysctlBtn);
+        hdr.add(quickBtns, BorderLayout.EAST);
+        p.add(hdr);
+        p.add(Box.createVerticalStrut(8));
+
+        kernelSpecGrid = new JPanel(new GridLayout(0, 2, 14, 6));
+        kernelSpecGrid.setOpaque(false);
+        JPanel kernelCard = wrapCardBorder(kernelSpecGrid);
+        kernelCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(kernelCard);
+        p.add(Box.createVerticalStrut(12));
+
+        oomLogArea = createReadOnlyLogArea(4);
+        p.add(wrapFixedHeightLogCard("OOM Killer 历史击杀记录 (dmesg)", oomLogArea, 110));
+        p.add(Box.createVerticalStrut(10));
+
+        kernelErrLogArea = createReadOnlyLogArea(5);
+        p.add(wrapFixedHeightLogCard("近期内核严重错误日志 (dmesg err/crit)", kernelErrLogArea, 125));
+        p.add(Box.createVerticalStrut(10));
+
+        recentLoginArea = createReadOnlyLogArea(4);
+        p.add(wrapFixedHeightLogCard("最近系统登录审计 (last)", recentLoginArea, 105));
+        return p;
+    }
+
+    // ==================== 数据采集与刷新 ====================
+
+    public void refreshAsync() {
+        if (sshService == null || !sshService.isConnected()) {
+            footerStatusLabel.setText("当前 SSH 会话未连接，无法采集远端指标");
+            return;
+        }
+        if (!collecting.compareAndSet(false, true)) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> {
+            refreshBtn.setEnabled(false);
+            refreshBtn.setText("采集中...");
+            footerStatusLabel.setText("正在通过只读 SSH 通道采集 6 大维度运维指标...");
+        });
+
+        AppExecutors.executeVirtual(() -> {
+            try {
+                ServerInspectionSnapshot snap = ServerInspectionCollector.collect(hostIp, sshService);
+                SwingUtilities.invokeLater(() -> applySnapshot(snap));
+            } catch (Exception ex) {
+                log.warn("采集服务器深度巡检信息失败: {}", ex.getMessage());
+                SwingUtilities.invokeLater(() -> {
+                    footerStatusLabel.setText("采集失败: " + ex.getMessage());
+                    ToastUtils.showError(this, "服务器信息采集失败: " + ex.getMessage());
+                });
+            } finally {
+                collecting.set(false);
+                SwingUtilities.invokeLater(() -> {
+                    refreshBtn.setEnabled(true);
+                    refreshBtn.setText("刷新");
+                });
+            }
+        });
+    }
+
+    /**
+     * 将采集完成的巡检快照渲染至全部 6 个视图（也供单元测试直接注入快照验证 UI 渲染）。
+     */
+    public void applySnapshot(ServerInspectionSnapshot snap) {
+        if (snap == null) {
+            return;
+        }
+        this.latestSnapshot = snap;
+
+        int alertCount = snap.getHealthAlerts().size();
+        titleBarPanel.setBadgeText(hostIp + (alertCount > 0 ? "  ·  " + alertCount + " 项告警" : "  ·  健康"));
+        navListModel.set(0, alertCount > 0 ? "总览与健康诊断 (" + alertCount + ")" : "总览与健康诊断");
+        navListModel.set(4, !snap.getFailedServices().isEmpty()
+                ? "服务与容器 (" + snap.getFailedServices().size() + " 异常)"
+                : "服务与容器运行时");
+
+        renderOverview(snap);
+        populateProcessTable();
+        populateDiskTable();
+        populateBlockAndIoTables(snap);
+        renderNetwork(snap);
+        renderServicesAndRuntimes(snap);
+        renderKernelAndSecurity(snap);
+
+        footerStatusLabel.setText(String.format(Locale.ROOT,
+                "最近采集: %s  ·  耗时 %d ms  ·  主机会话: %s (%s)  ·  ⌘+R 刷新",
+                snap.getCollectedAt(), snap.getCollectDurationMs(), snap.getHostname(), snap.getHostIp()));
+        revalidate();
+        repaint();
+    }
+
+    private void renderOverview(ServerInspectionSnapshot s) {
+        alertsContainer.removeAll();
+        if (s.getHealthAlerts().isEmpty()) {
+            JLabel okLabel = new JLabel("✓ 未检测到高危基线异常（CPU、内存、Swap、Inode、Socket、Systemd 与 OOM 均正常）");
+            okLabel.setForeground(ThemeUtils.getSuccessColor());
+            okLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+            JPanel okCard = wrapCardBorder(okLabel);
+            okCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            alertsContainer.add(okCard);
+        } else {
+            for (HealthAlert alert : s.getHealthAlerts()) {
+                alertsContainer.add(buildAlertRow(alert));
+                alertsContainer.add(Box.createVerticalStrut(6));
+            }
+        }
+
+        cpuKpiBar.updateMetrics((int) Math.round(s.getCpuUsedPct()),
+                String.format(Locale.ROOT, "%.1f%%", s.getCpuUsedPct()),
+                s.getLogicalCores() + " vCPU");
+        String cpuText = String.format(Locale.ROOT,
+                "us %.1f%% · sy %.1f%% · wa %.1f%% · st %.1f%% · id %.1f%%",
+                s.getCpuUserPct(), s.getCpuSysPct(), s.getCpuIowaitPct(), s.getCpuStealPct(), s.getCpuIdlePct());
+        cpuDetailLabel.setText(cpuText);
+        cpuDetailLabel.setToolTipText(cpuText);
+
+        memKpiBar.updateMetrics((int) Math.round(s.getMemUsedPct()),
+                String.format(Locale.ROOT, "%.0f%%", s.getMemUsedPct()),
+                formatMb(s.getMemUsedMb()) + " / " + formatMb(s.getMemTotalMb()));
+        String memText = String.format(Locale.ROOT,
+                "可用 %s · Buffers %s · Cached %s · Slab %s",
+                formatMb(s.getMemAvailableMb()), formatMb(s.getMemBuffersMb()),
+                formatMb(s.getMemCachedMb()), formatMb(s.getMemSlabMb()));
+        memDetailLabel.setText(memText);
+        memDetailLabel.setToolTipText(memText);
+
+        swapKpiBar.updateMetrics((int) Math.round(s.getSwapUsedPct()),
+                String.format(Locale.ROOT, "%.0f%%", s.getSwapUsedPct()),
+                formatMb(s.getSwapUsedMb()) + " / " + formatMb(s.getSwapTotalMb()));
+        String swapText = s.getSwapTotalMb() > 0
+                ? String.format(Locale.ROOT, "空闲 %s · swappiness=%s", formatMb(s.getSwapFreeMb()), s.getSwappiness())
+                : "未开启 Swap 分区";
+        swapDetailLabel.setText(swapText);
+        swapDetailLabel.setToolTipText(swapText);
+
+        loadKpiValueLabel.setText(String.format(Locale.ROOT, "%.2f   %.2f   %.2f", s.getLoad1(), s.getLoad5(), s.getLoad15()));
+        if (s.getLogicalCores() > 0 && s.getLoad1() > s.getLogicalCores() * 1.5) {
+            loadKpiValueLabel.setForeground(ThemeUtils.getDangerColor());
+        } else {
+            loadKpiValueLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        String procStatText = String.format(Locale.ROOT,
+                "总进程 %d · 运行 %d · 僵尸(Z) %d · 不可中断(D) %d",
+                s.getTotalProcesses(), s.getRunningProcesses(), s.getZombieProcesses(), s.getUninterruptibleProcesses());
+        procStatDetailLabel.setText(procStatText);
+        procStatDetailLabel.setToolTipText(procStatText);
+
+        hostSpecGrid.removeAll();
+        addKvItem(hostSpecGrid, "主机名 (Hostname)", s.getHostname());
+        addKvItem(hostSpecGrid, "IP 地址", s.getHostIp());
+        addKvItem(hostSpecGrid, "操作系统", s.getOsPrettyName());
+        addKvItem(hostSpecGrid, "内核版本", s.getKernelVersion() + " (" + s.getArchitecture() + ")");
+        addKvItem(hostSpecGrid, "虚拟化环境", s.getVirtualization());
+        addKvItem(hostSpecGrid, "CPU 型号", s.getCpuModel());
+        addKvItem(hostSpecGrid, "CPU 拓扑 / 主频", s.getPhysicalSockets() + " 插槽 / " + s.getPhysicalCores()
+                + " 物理核 / " + s.getLogicalCores() + " 逻辑核 (" + s.getCpuMhz() + ")");
+        addKvItem(hostSpecGrid, "持续运行时长", s.getUptimePretty() + " (开机: " + s.getBootTime() + ")");
+        addKvItem(hostSpecGrid, "时区 / NTP 同步", s.getTimezone() + " · " + s.getNtpStatus());
+        addKvItem(hostSpecGrid, "当前用户 / 在线会话", s.getCurrentUser() + " · " + s.getLoggedInUsers());
+    }
+
+    private JPanel buildAlertRow(HealthAlert alert) {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setOpaque(false);
+        Color accent = alert.severity() == AlertSeverity.CRITICAL
+                ? ThemeUtils.getDangerColor()
+                : ThemeUtils.getWarningColor();
+
+        JPanel textCol = new JPanel();
+        textCol.setLayout(new BoxLayout(textCol, BoxLayout.Y_AXIS));
+        textCol.setOpaque(false);
+
+        JLabel title = new JLabel("[" + alert.category() + "] " + alert.title());
+        title.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        title.setForeground(accent);
+        title.setMinimumSize(new Dimension(0, 18));
+        title.setToolTipText(title.getText());
+        textCol.add(title);
+
+        JLabel detail = new JLabel(alert.detail());
+        detail.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        detail.setForeground(UIManager.getColor("Label.disabledForeground"));
+        detail.setMinimumSize(new Dimension(0, 16));
+        detail.setToolTipText(detail.getText());
+        textCol.add(detail);
+        textCol.setMinimumSize(new Dimension(0, 36));
+        row.add(textCol, BorderLayout.CENTER);
+
+        if (alert.suggestedCommand() != null && !alert.suggestedCommand().isBlank()) {
+            JButton diagBtn = createSmallToolbarBtn("终端排查", AppIcons.TERMINAL);
+            diagBtn.setToolTipText(alert.suggestedCommand());
+            diagBtn.addActionListener(e -> dispatchToTerminal(alert.suggestedCommand(), false));
+            row.add(diagBtn, BorderLayout.EAST);
+        }
+
+        JPanel card = wrapCardBorder(row);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(accent, 1, true),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+        return card;
+    }
+
+    private void populateProcessTable() {
+        procTableModel.setRowCount(0);
+        if (latestSnapshot == null) return;
+        int idx = procModeSelect != null ? procModeSelect.getSelectedIndex() : 0;
+        List<ProcessEntry> list = switch (idx) {
+            case 1 -> latestSnapshot.getTopMemProcesses();
+            case 2 -> latestSnapshot.getAbnormalProcesses();
+            default -> latestSnapshot.getTopCpuProcesses();
+        };
+        for (ProcessEntry pe : list) {
+            procTableModel.addRow(new Object[]{
+                    pe.pid(), pe.ppid(), pe.user(), pe.state(),
+                    pe.cpuPct(), pe.memPct(), Math.round(pe.rssMb() * 10.0) / 10.0,
+                    pe.elapsed(), pe.command()
+            });
+        }
+        applyProcessFilter();
+    }
+
+    private void populateDiskTable() {
+        diskTableModel.setRowCount(0);
+        if (latestSnapshot == null) return;
+        boolean hideVirtual = hideVirtualFsCheckBox == null || hideVirtualFsCheckBox.isSelected();
+        for (DiskUsageEntry d : latestSnapshot.getDiskUsages()) {
+            if (hideVirtual && d.virtualFs()) continue;
+            diskTableModel.addRow(new Object[]{
+                    d.mountPoint(), d.filesystem(), d.fsType(),
+                    d.size(), d.used(), d.avail(),
+                    d.usePct() + "%", d.inodesTotal(), d.inodeUsePct() + "%"
+            });
+        }
+    }
+
+    private void populateBlockAndIoTables(ServerInspectionSnapshot s) {
+        blockTableModel.setRowCount(0);
+        for (BlockDeviceEntry b : s.getBlockDevices()) {
+            blockTableModel.addRow(new Object[]{
+                    b.name(), b.type(), b.size(), b.mediaType(), b.fsType(), b.mountPoint(), b.model()
+            });
+        }
+        ioTableModel.setRowCount(0);
+        for (DiskIoEntry io : s.getDiskIos()) {
+            ioTableModel.addRow(new Object[]{
+                    io.device(), io.readsCompleted(), io.writesCompleted(),
+                    String.format(Locale.ROOT, "%.1f", io.readMb()),
+                    String.format(Locale.ROOT, "%.1f", io.writeMb()),
+                    io.ioInProgress()
+            });
+        }
+    }
+
+    private void renderNetwork(ServerInspectionSnapshot s) {
+        TcpStateSummary t = s.getTcpStates();
+        tcpEstVal.setText(String.valueOf(t.established()));
+        tcpTwVal.setText(String.valueOf(t.timeWait()));
+        tcpTwVal.setForeground(t.timeWait() >= 2000 ? ThemeUtils.getWarningColor() : UIManager.getColor("Label.foreground"));
+        tcpCwVal.setText(String.valueOf(t.closeWait()));
+        tcpCwVal.setForeground(t.closeWait() >= 50 ? ThemeUtils.getDangerColor() : UIManager.getColor("Label.foreground"));
+        tcpListenVal.setText(String.valueOf(t.listen()));
+        tcpSynVal.setText(String.valueOf(t.synRecv()));
+        tcpTotalVal.setText(String.valueOf(t.total()));
+
+        routeDnsLabel.setText("默认路由: " + s.getDefaultRoute() + "   |   DNS: "
+                + (s.getDnsServers().isEmpty() ? "—" : String.join(", ", s.getDnsServers())));
+
+        portTableModel.setRowCount(0);
+        for (ListeningPortEntry lp : s.getListeningPorts()) {
+            portTableModel.addRow(new Object[]{
+                    lp.protocol(), lp.localAddress(), lp.port(), lp.state(), lp.pid(), lp.processName()
+            });
+        }
+        applyPortFilter();
+
+        netIfTableModel.setRowCount(0);
+        for (NetworkInterfaceEntry ni : s.getNetworkInterfaces()) {
+            long errSum = ni.rxErrors() + ni.txErrors();
+            long dropSum = ni.rxDropped() + ni.txDropped();
+            netIfTableModel.addRow(new Object[]{
+                    ni.name(), ni.state(), ni.mtu(), ni.ipv4(), ni.mac(),
+                    String.format(Locale.ROOT, "%.1f", ni.rxMb()),
+                    String.format(Locale.ROOT, "%.1f", ni.txMb()),
+                    errSum + " / " + dropSum
+            });
+        }
+    }
+
+    private void renderServicesAndRuntimes(ServerInspectionSnapshot s) {
+        failedSvcTableModel.setRowCount(0);
+        for (SystemdServiceEntry svc : s.getFailedServices()) {
+            failedSvcTableModel.addRow(new Object[]{svc.unit(), svc.loadState(), svc.activeState(), svc.subState(), svc.description()});
+        }
+        activeSvcTableModel.setRowCount(0);
+        for (SystemdServiceEntry svc : s.getActiveServices()) {
+            activeSvcTableModel.addRow(new Object[]{svc.unit(), svc.loadState(), svc.activeState(), svc.subState(), svc.description()});
+        }
+        containerTableModel.setRowCount(0);
+        for (ContainerEntry c : s.getContainers()) {
+            containerTableModel.addRow(new Object[]{c.runtime(), c.id(), c.name(), c.image(), c.status(), c.ports()});
+        }
+        jvmTableModel.setRowCount(0);
+        for (JvmProcessEntry j : s.getJvmProcesses()) {
+            jvmTableModel.addRow(new Object[]{j.pid(), j.mainClass(), j.args()});
+        }
+        gpuTableModel.setRowCount(0);
+        for (GpuEntry g : s.getGpus()) {
+            gpuTableModel.addRow(new Object[]{
+                    g.index(), g.name(), g.utilPct() + "%",
+                    String.format(Locale.ROOT, "%.0f / %.0f", g.memUsedMb(), g.memTotalMb()),
+                    g.tempC() + "°C", g.powerDraw()
+            });
+        }
+        cronArea.setText(s.getCronSummary().isBlank() ? "当前用户无 Crontab 定时任务" : s.getCronSummary());
+        cronArea.setCaretPosition(0);
+    }
+
+    private void renderKernelAndSecurity(ServerInspectionSnapshot s) {
+        kernelSpecGrid.removeAll();
+        String fdUsage = s.getMaxFileHandles() > 0
+                ? String.format(Locale.ROOT, "%d / %d (%.2f%%)",
+                s.getOpenFileHandles(), s.getMaxFileHandles(), s.getOpenFileHandles() * 100.0 / s.getMaxFileHandles())
+                : "—";
+        addKvItem(kernelSpecGrid, "系统打开文件句柄 (file-nr)", fdUsage);
+        addKvItem(kernelSpecGrid, "单进程限制 (ulimit -n / -u)", s.getUlimitNofile() + " / " + s.getUlimitNproc());
+        addKvItem(kernelSpecGrid, "net.core.somaxconn", s.getSomaxconn());
+        addKvItem(kernelSpecGrid, "vm.swappiness", s.getSwappiness());
+        addKvItem(kernelSpecGrid, "ip_local_port_range", s.getIpLocalPortRange());
+        addKvItem(kernelSpecGrid, "tcp_tw_reuse / overcommit", s.getTcpTwReuse() + " / " + s.getOvercommitMemory());
+        addKvItem(kernelSpecGrid, "SELinux 状态", s.getSelinuxStatus());
+        addKvItem(kernelSpecGrid, "防火墙状态", s.getFirewallStatus());
+        addKvItem(kernelSpecGrid, "SSH 近期认证失败计数", String.valueOf(s.getSshFailedLoginCount()));
+        addKvItem(kernelSpecGrid, "OOM Killer 记录数", String.valueOf(s.getOomEvents().size()));
+
+        oomLogArea.setText(s.getOomEvents().isEmpty() ? "未检测到 OOM Killer 记录" : String.join("\n", s.getOomEvents()));
+        oomLogArea.setCaretPosition(0);
+        kernelErrLogArea.setText(s.getKernelErrors().isEmpty() ? "未检测到内核严重报错" : String.join("\n", s.getKernelErrors()));
+        kernelErrLogArea.setCaretPosition(0);
+        recentLoginArea.setText(s.getRecentLogins().isEmpty() ? "无最近登录记录" : String.join("\n", s.getRecentLogins()));
+        recentLoginArea.setCaretPosition(0);
+    }
+
+    // ==================== 方案 C：右键终端联动闭环 ====================
+
+    private void attachProcessContextMenu() {
+        procTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) { handlePopup(e); }
+            @Override
+            public void mouseReleased(MouseEvent e) { handlePopup(e); }
+            private void handlePopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int viewRow = procTable.rowAtPoint(e.getPoint());
+                if (viewRow < 0) return;
+                procTable.setRowSelectionInterval(viewRow, viewRow);
+                int modelRow = procTable.convertRowIndexToModel(viewRow);
+                String pid = String.valueOf(procTableModel.getValueAt(modelRow, 0));
+                String cmd = String.valueOf(procTableModel.getValueAt(modelRow, 8));
+
+                JPopupMenu menu = new JPopupMenu();
+                menu.add(createMenuItem("复制 PID (" + pid + ")", () -> copyToClipboard(pid)));
+                menu.add(createMenuItem("复制完整命令行", () -> copyToClipboard(cmd)));
+                menu.addSeparator();
+                menu.add(createMenuItem("终端查看打开文件句柄 (lsof -p " + pid + ")",
+                        () -> dispatchToTerminal("lsof -p " + pid + " 2>/dev/null | head -n 50", false)));
+                menu.add(createMenuItem("终端查看内存与状态 (/proc/" + pid + "/status)",
+                        () -> dispatchToTerminal("cat /proc/" + pid + "/status 2>/dev/null | grep -E 'Name|State|Threads|VmRSS|VmSwap|FDSize'", false)));
+                menu.add(createMenuItem("终端查看线程树 (ps -Lf -p " + pid + ")",
+                        () -> dispatchToTerminal("ps -Lf -p " + pid + " | head -n 40", false)));
+                menu.addSeparator();
+                menu.add(createMenuItem("发送优雅终止信号 (kill -15 " + pid + ")...",
+                        () -> dispatchToTerminal("kill -15 " + pid, true)));
+                menu.show(procTable, e.getX(), e.getY());
+            }
+        });
+    }
+
+    private void attachStorageContextMenu() {
+        diskTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) { handlePopup(e); }
+            @Override
+            public void mouseReleased(MouseEvent e) { handlePopup(e); }
+            private void handlePopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = diskTable.rowAtPoint(e.getPoint());
+                if (row < 0) return;
+                diskTable.setRowSelectionInterval(row, row);
+                String mount = String.valueOf(diskTableModel.getValueAt(row, 0));
+                String safeMount = "/".equals(mount) ? "" : "'" + mount.replace("'", "'\\''") + "'";
+
+                JPopupMenu menu = new JPopupMenu();
+                menu.add(createMenuItem("复制挂载点路径 (" + mount + ")", () -> copyToClipboard(mount)));
+                menu.addSeparator();
+                menu.add(createMenuItem("终端排查大目录 Top20 (du -shx)",
+                        () -> dispatchToTerminal("du -shx " + safeMount + "/* 2>/dev/null | sort -hr | head -n 20", false)));
+                menu.add(createMenuItem("终端排查 Inode 小文件热点目录",
+                        () -> dispatchToTerminal("find " + (safeMount.isEmpty() ? "/" : safeMount)
+                                + " -xdev -printf '%h\\n' 2>/dev/null | sort | uniq -c | sort -nr | head -n 15", false)));
+                menu.show(diskTable, e.getX(), e.getY());
+            }
+        });
+    }
+
+    private void attachPortContextMenu() {
+        portTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) { handlePopup(e); }
+            @Override
+            public void mouseReleased(MouseEvent e) { handlePopup(e); }
+            private void handlePopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int viewRow = portTable.rowAtPoint(e.getPoint());
+                if (viewRow < 0) return;
+                portTable.setRowSelectionInterval(viewRow, viewRow);
+                int modelRow = portTable.convertRowIndexToModel(viewRow);
+                String addr = String.valueOf(portTableModel.getValueAt(modelRow, 1));
+                String port = String.valueOf(portTableModel.getValueAt(modelRow, 2));
+                String pid = String.valueOf(portTableModel.getValueAt(modelRow, 4));
+
+                JPopupMenu menu = new JPopupMenu();
+                menu.add(createMenuItem("复制监听地址 (" + addr + ":" + port + ")", () -> copyToClipboard(addr + ":" + port)));
+                menu.addSeparator();
+                menu.add(createMenuItem("终端查看端口连接明细 (ss -tnp sport = :" + port + ")",
+                        () -> dispatchToTerminal("ss -tnp sport = :" + port + " | head -n 40", false)));
+                if (pid != null && pid.matches("\\d+")) {
+                    menu.add(createMenuItem("终端查看关联进程详情 (ps -fp " + pid + ")",
+                            () -> dispatchToTerminal("ps -fp " + pid + " -o pid,ppid,user,pcpu,pmem,etime,args", false)));
+                }
+                menu.show(portTable, e.getX(), e.getY());
+            }
+        });
+    }
+
+    private void attachServiceContextMenu(JTable table) {
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) { handlePopup(e); }
+            @Override
+            public void mouseReleased(MouseEvent e) { handlePopup(e); }
+            private void handlePopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = table.rowAtPoint(e.getPoint());
+                if (row < 0) return;
+                table.setRowSelectionInterval(row, row);
+                String unit = String.valueOf(table.getModel().getValueAt(row, 0));
+
+                JPopupMenu menu = new JPopupMenu();
+                menu.add(createMenuItem("终端查看服务状态 (systemctl status)",
+                        () -> dispatchToTerminal("systemctl status " + unit + " --no-pager", false)));
+                menu.add(createMenuItem("终端查看最近 80 行日志 (journalctl)",
+                        () -> dispatchToTerminal("journalctl -u " + unit + " -n 80 --no-pager", false)));
+                menu.add(createMenuItem("复制服务名称", () -> copyToClipboard(unit)));
+                menu.show(table, e.getX(), e.getY());
+            }
+        });
+    }
+
+    private void attachContainerContextMenu() {
+        containerTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) { handlePopup(e); }
+            @Override
+            public void mouseReleased(MouseEvent e) { handlePopup(e); }
+            private void handlePopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = containerTable.rowAtPoint(e.getPoint());
+                if (row < 0) return;
+                containerTable.setRowSelectionInterval(row, row);
+                String runtime = String.valueOf(containerTableModel.getValueAt(row, 0));
+                String id = String.valueOf(containerTableModel.getValueAt(row, 1));
+                String name = String.valueOf(containerTableModel.getValueAt(row, 2));
+
+                JPopupMenu menu = new JPopupMenu();
+                menu.add(createMenuItem("终端查看容器日志 (tail 100)",
+                        () -> dispatchToTerminal(runtime + " logs --tail 100 " + id, false)));
+                menu.add(createMenuItem("终端查看容器实时资源 (stats)",
+                        () -> dispatchToTerminal(runtime + " stats --no-stream " + id, false)));
+                menu.add(createMenuItem("复制容器名称 (" + name + ")", () -> copyToClipboard(name)));
+                menu.show(containerTable, e.getX(), e.getY());
+            }
+        });
+    }
+
+    private void attachJvmContextMenu() {
+        jvmTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) { handlePopup(e); }
+            @Override
+            public void mouseReleased(MouseEvent e) { handlePopup(e); }
+            private void handlePopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = jvmTable.rowAtPoint(e.getPoint());
+                if (row < 0) return;
+                jvmTable.setRowSelectionInterval(row, row);
+                String pid = String.valueOf(jvmTableModel.getValueAt(row, 0));
+
+                JPopupMenu menu = new JPopupMenu();
+                menu.add(createMenuItem("终端查看 GC 水位 (jstat -gcutil)",
+                        () -> dispatchToTerminal("jstat -gcutil " + pid + " 1000 5", false)));
+                menu.add(createMenuItem("终端查看线程状态统计 (jstack)",
+                        () -> dispatchToTerminal("jstack " + pid + " | grep 'java.lang.Thread.State' | sort | uniq -c", false)));
+                menu.add(createMenuItem("复制 JVM PID (" + pid + ")", () -> copyToClipboard(pid)));
+                menu.show(jvmTable, e.getX(), e.getY());
+            }
+        });
+    }
+
+    /**
+     * 安全下发运维诊断命令至当前活动 SSH 终端（敏感操作二次确认，无终端回调时自动降级复制到剪贴板）。
+     */
+    public void dispatchToTerminal(String command, boolean requireConfirm) {
+        if (command == null || command.isBlank()) {
+            return;
+        }
+        if (requireConfirm) {
+            int ans = JOptionPane.showConfirmDialog(
+                    this,
+                    "确认将以下敏感运维指令发送至当前 SSH 终端执行？\n\n" + command,
+                    "高危指令二次确认",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE
+            );
+            if (ans != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+        if (terminalCommandSender != null) {
+            terminalCommandSender.accept(command);
+            ToastUtils.showSuccess(this, "已发送指令至当前终端");
+        } else {
+            copyToClipboard(command);
+            ToastUtils.showToast(this, "未定位到活动终端，已将指令复制到剪贴板");
+        }
+    }
+
+    // ==================== 导出与自动轮询 ====================
+
+    private void showExportMenu() {
+        if (latestSnapshot == null) {
+            ToastUtils.showWarning(this, "尚未采集到服务器数据，请先点击刷新");
+            return;
+        }
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(createMenuItem("复制 Markdown 巡检报告到剪贴板", () -> {
+            copyToClipboard(latestSnapshot.toMarkdownReport());
+            ToastUtils.showSuccess(this, "已复制 Markdown 巡检报告");
+        }));
+        menu.add(createMenuItem("导出 Markdown 文件 (.md)...", () -> saveReportToFile("md", latestSnapshot.toMarkdownReport())));
+        menu.add(createMenuItem("导出 JSON 结构化数据 (.json)...", () -> saveReportToFile("json", latestSnapshot.toJsonReport())));
+        menu.show(exportBtn, 0, exportBtn.getHeight());
+    }
+
+    private void saveReportToFile(String ext, String content) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("导出服务器巡检报告");
+        String safeHost = hostIp.replaceAll("[^a-zA-Z0-9._-]", "_");
+        chooser.setSelectedFile(new File("server-inspect-" + safeHost + "." + ext));
+        chooser.setFileFilter(new FileNameExtensionFilter(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext));
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
+            try {
+                Files.writeString(chooser.getSelectedFile().toPath(), content, StandardCharsets.UTF_8);
+                ToastUtils.showSuccess(this, "已导出至: " + chooser.getSelectedFile().getName());
+            } catch (Exception ex) {
+                ToastUtils.showError(this, "导出失败: " + ex.getMessage());
+            }
+        }
+    }
+
+    private void onAutoRefreshIntervalChanged(String selected) {
+        stopAutoRefresh();
+        int seconds = switch (selected != null ? selected : "") {
+            case "自动刷新: 3 秒" -> 3;
+            case "自动刷新: 5 秒" -> 5;
+            case "自动刷新: 10 秒" -> 10;
+            default -> 0;
+        };
+        if (seconds > 0 && !AppExecutors.isShuttingDown()) {
+            autoRefreshFuture = AppExecutors.scheduleMonitorWithFixedDelay(
+                    () -> {
+                        if (isDisplayable() && isShowing()) {
+                            refreshAsync();
+                        }
+                    },
+                    seconds, seconds, TimeUnit.SECONDS
+            );
+        }
+    }
+
+    private void stopAutoRefresh() {
+        if (autoRefreshFuture != null) {
+            autoRefreshFuture.cancel(false);
+            autoRefreshFuture = null;
+        }
+    }
+
+    private void initShortcutsAndLifecycle() {
+        JRootPane rp = getRootPane();
+        rp.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeDialog");
+        rp.getActionMap().put("closeDialog", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) { dispose(); }
+        });
+        int menuMask = MacWindowUtils.isMac() ? KeyEvent.META_DOWN_MASK : KeyEvent.CTRL_DOWN_MASK;
+        rp.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_R, menuMask), "refreshMetrics");
+        rp.getActionMap().put("refreshMetrics", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) { refreshAsync(); }
+        });
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                stopAutoRefresh();
+                OPEN_DIALOGS.remove(hostIp, ServerDetailDialog.this);
+            }
+        });
+    }
+
+    @Override
+    public void dispose() {
+        stopAutoRefresh();
+        OPEN_DIALOGS.remove(hostIp, this);
+        super.dispose();
+    }
+
+    // ==================== 过滤与渲染辅助 ====================
+
+    private void applyProcessFilter() {
+        applyTableTextFilter(procSorter, procSearchField);
+    }
+
+    private void applyPortFilter() {
+        applyTableTextFilter(portSorter, portSearchField);
+    }
+
+    private static void applyTableTextFilter(TableRowSorter<DefaultTableModel> sorter, JTextField searchField) {
+        if (sorter == null || searchField == null) return;
+        String q = searchField.getText() != null ? searchField.getText().trim() : "";
+        if (q.isEmpty()) {
+            sorter.setRowFilter(null);
+        } else {
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(q)));
+        }
+    }
+
+    private DefaultTableCellRenderer createProcessCellRenderer() {
+        return new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                l.setOpaque(false);
+                l.setBorder(new EmptyBorder(0, 6, 0, 6));
+                l.setFont(column == 8 ? FontUtils.getTerminalFont(Font.PLAIN, 11.5f) : FontUtils.getUIFont(Font.PLAIN, 11.5f));
+                l.setHorizontalAlignment((column == 0 || column == 1 || column == 4 || column == 5 || column == 6)
+                        ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                if (!isSelected) {
+                    int mr = table.convertRowIndexToModel(row);
+                    String st = String.valueOf(procTableModel.getValueAt(mr, 3));
+                    if (st.startsWith("Z") || st.startsWith("D")) {
+                        l.setForeground(ThemeUtils.getDangerColor());
+                    } else if (column == 4 && value instanceof Double d && d >= 70.0) {
+                        l.setForeground(ThemeUtils.getWarningColor());
+                    } else {
+                        l.setForeground(UIManager.getColor("Label.foreground"));
+                    }
+                } else {
+                    l.setForeground(ThemeUtils.getSelectionForeground());
+                }
+                if (column == 8 && value != null) {
+                    l.setToolTipText(value.toString());
+                }
+                return l;
+            }
+        };
+    }
+
+    private DefaultTableCellRenderer createStorageAlertRenderer() {
+        return new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                l.setOpaque(false);
+                l.setBorder(new EmptyBorder(0, 6, 0, 6));
+                l.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+                l.setHorizontalAlignment(column >= 3 ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                if (!isSelected) {
+                    if ((column == 6 || column == 8) && value != null) {
+                        int pct = parsePctFromCell(value.toString());
+                        if (pct >= 95) {
+                            l.setForeground(ThemeUtils.getDangerColor());
+                        } else if (pct >= 85) {
+                            l.setForeground(ThemeUtils.getWarningColor());
+                        } else {
+                            l.setForeground(UIManager.getColor("Label.foreground"));
+                        }
+                    } else {
+                        l.setForeground(UIManager.getColor("Label.foreground"));
+                    }
+                } else {
+                    l.setForeground(ThemeUtils.getSelectionForeground());
+                }
+                return l;
+            }
+        };
+    }
+
+    private static int parsePctFromCell(String s) {
+        try {
+            return Integer.parseInt(s.replace("%", "").trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static JTable createCleanTable(DefaultTableModel model) {
+        return new RoundedSelectionTable(model);
+    }
+
+    private static void setColumnWidths(JTable t, int[] widths) {
+        for (int i = 0; i < widths.length && i < t.getColumnModel().getColumnCount(); i++) {
+            t.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+    }
+
+    private static JScrollPane wrapTableInScroll(JTable table) {
+        JScrollPane sp = new JScrollPane(table);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        if (sp.getColumnHeader() != null) {
+            sp.getColumnHeader().setOpaque(false);
+        }
+        sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        ScrollBarUtils.applyIdeaScrollBar(sp);
+        return sp;
+    }
+
+    private static JPanel wrapTitledTable(String title, JTable table) {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.setOpaque(false);
+        p.add(createSectionHeader(title), BorderLayout.NORTH);
+        p.add(wrapTableInScroll(table), BorderLayout.CENTER);
+        return p;
+    }
+
+    private static JPanel wrapFixedHeightTitledTable(String title, JTable table, int height) {
+        JPanel p = wrapTitledTable(title, table);
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.setPreferredSize(new Dimension(0, height));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        return p;
+    }
+
+    private static JTextArea createReadOnlyLogArea(int rows) {
+        JTextArea area = new JTextArea(rows, 40);
+        area.setEditable(false);
+        area.setOpaque(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(false);
+        area.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
+        area.setForeground(UIManager.getColor("Label.foreground"));
+        area.setBorder(new EmptyBorder(6, 8, 6, 8));
+        return area;
+    }
+
+    private static JPanel wrapFixedHeightLogCard(String title, JTextArea area, int height) {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.setOpaque(false);
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(createSectionHeader(title), BorderLayout.NORTH);
+        JScrollPane sp = new JScrollPane(area);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        ScrollBarUtils.applyIdeaScrollBar(sp);
+        p.add(sp, BorderLayout.CENTER);
+        p.setPreferredSize(new Dimension(0, height));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        return p;
+    }
+
+    private static JScrollPane wrapInScroll(JComponent content) {
+        ViewportWidthTrackingPanel wrapper = new ViewportWidthTrackingPanel(content);
+        JScrollPane sp = new JScrollPane(wrapper);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.setBorder(null);
+        sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        ScrollBarUtils.applyIdeaScrollBar(sp);
+        return sp;
+    }
+
+    /**
+     * 强制跟踪 JScrollPane 视口宽度的容器，彻底杜绝长文本（CPU 型号/内核版本/详情条）将右侧卡片挤出视口造成截断遮挡。
+     */
+    private static final class ViewportWidthTrackingPanel extends JPanel implements Scrollable {
+        ViewportWidthTrackingPanel(JComponent content) {
+            super(new BorderLayout());
+            setOpaque(false);
+            add(content, BorderLayout.NORTH);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(visibleRect.height - 32, 32);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private static JPanel createKpiCard(String title, JComponent centerComp, JLabel footerLabel) {
+        JPanel inner = new JPanel(new BorderLayout(0, 6));
+        inner.setOpaque(false);
+        inner.setMinimumSize(new Dimension(0, 64));
+        JLabel titleLbl = new JLabel(title);
+        titleLbl.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        titleLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+        inner.add(titleLbl, BorderLayout.NORTH);
+        inner.add(centerComp, BorderLayout.CENTER);
+        inner.add(footerLabel, BorderLayout.SOUTH);
+        JPanel card = wrapCardBorder(inner);
+        card.setMinimumSize(new Dimension(0, 76));
+        return card;
+    }
+
+    private static JPanel createMiniPillCard(String label, JLabel valueLabel) {
+        JPanel inner = new JPanel(new BorderLayout(0, 2));
+        inner.setOpaque(false);
+        JLabel t = new JLabel(label);
+        t.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
+        t.setForeground(UIManager.getColor("Label.disabledForeground"));
+        t.setHorizontalAlignment(SwingConstants.CENTER);
+        inner.add(t, BorderLayout.NORTH);
+        inner.add(valueLabel, BorderLayout.CENTER);
+        return wrapCardBorder(inner);
+    }
+
+    private static JLabel createTcpPillValue() {
+        JLabel l = new JLabel("0", SwingConstants.CENTER);
+        l.setFont(FontUtils.getTerminalFont(Font.BOLD, 14f));
+        l.setForeground(UIManager.getColor("Label.foreground"));
+        return l;
+    }
+
+    private static JPanel wrapCardBorder(JComponent content) {
+        JPanel card = new JPanel(new BorderLayout());
+        card.setOpaque(false);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
+                new EmptyBorder(8, 10, 8, 10)
+        ));
+        card.add(content, BorderLayout.CENTER);
+        return card;
+    }
+
+    private static TitledSeparator createSectionHeader(String title) {
+        TitledSeparator sep = new TitledSeparator(title);
+        sep.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return sep;
+    }
+
+    private static void addKvItem(JPanel grid, String key, String val) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setOpaque(false);
+        row.setMinimumSize(new Dimension(0, 20));
+        JLabel k = new JLabel(key + ":");
+        k.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        k.setForeground(UIManager.getColor("Label.disabledForeground"));
+        JLabel v = new JLabel(val != null && !val.isBlank() ? val : "—");
+        v.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
+        v.setForeground(UIManager.getColor("Label.foreground"));
+        v.setMinimumSize(new Dimension(0, 18));
+        v.setToolTipText(v.getText());
+        row.add(k, BorderLayout.WEST);
+        row.add(v, BorderLayout.CENTER);
+        grid.add(row);
+    }
+
+    private static JLabel createSubStatLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        l.setForeground(UIManager.getColor("Label.disabledForeground"));
+        l.setMinimumSize(new Dimension(0, 16));
+        return l;
+    }
+
+    private static JLabel createMutedHintLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        l.setForeground(UIManager.getColor("Label.disabledForeground"));
+        l.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return l;
+    }
+
+    private static JTextField createSearchField(String placeholder) {
+        JTextField tf = new JTextField();
+        tf.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, placeholder);
+        tf.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        tf.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
+        tf.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        return tf;
+    }
+
+    private static JButton createSmallToolbarBtn(String text, AppIcons icon) {
+        JButton b = new JButton(text);
+        if (icon != null) {
+            b.setIcon(icon.get(AppIcons.SIZE_SMALL, UIManager.getColor("Button.foreground")));
+        }
+        b.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        b.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
+        b.setFocusable(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return b;
+    }
+
+    private static JMenuItem createMenuItem(String label, Runnable action) {
+        JMenuItem item = new JMenuItem(label);
+        item.addActionListener(e -> action.run());
+        return item;
+    }
+
+    private static DocumentListener simpleDocListener(Runnable r) {
+        return new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { r.run(); }
+            @Override public void removeUpdate(DocumentEvent e) { r.run(); }
+            @Override public void changedUpdate(DocumentEvent e) { r.run(); }
+        };
+    }
+
+    private void copyToClipboard(String text) {
+        if (text == null) return;
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            ToastUtils.showToast(this, "已复制到剪贴板");
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String formatMb(long mb) {
+        if (mb >= 1024) {
+            return String.format(Locale.ROOT, "%.1f GB", mb / 1024.0);
+        }
+        return mb + " MB";
+    }
+
+    // ==================== 测试访问器 ====================
+
+    public JList<String> getNavList() { return navList; }
+    public JTable getProcTable() { return procTable; }
+    public JTable getDiskTable() { return diskTable; }
+    public JTable getPortTable() { return portTable; }
+    public JTable getFailedSvcTable() { return failedSvcTable; }
+    public JTable getContainerTable() { return containerTable; }
+    public JTable getJvmTable() { return jvmTable; }
+    public JCheckBox getHideVirtualFsCheckBox() { return hideVirtualFsCheckBox; }
+    public ServerInspectionSnapshot getLatestSnapshot() { return latestSnapshot; }
+    public void selectCategory(int index) {
+        if (index >= 0 && index < NAV_KEYS.length) {
+            navList.setSelectedIndex(index);
+            cardLayout.show(cardPanel, NAV_KEYS[index]);
+        }
+    }
+}

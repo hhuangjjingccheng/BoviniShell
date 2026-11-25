@@ -195,6 +195,20 @@ public final class AppExecutors {
     }
 
     /**
+     * 在系统性能监控专用调度器上按固定延迟周期性调度采集任务。
+     *
+     * @param command      周期执行的任务
+     * @param initialDelay 首次延迟
+     * @param delay        每次执行完成后的间隔延迟
+     * @param unit         时间单位
+     * @return 可取消的定时任务句柄
+     */
+    public static java.util.concurrent.ScheduledFuture<?> scheduleMonitorWithFixedDelay(
+            Runnable command, long initialDelay, long delay, TimeUnit unit) {
+        return MONITOR_SCHEDULER.scheduleWithFixedDelay(command, initialDelay, delay, unit);
+    }
+
+    /**
      * 获取 JDK 21 通用虚拟线程调度器。
      *
      * @return 虚拟线程执行器实例

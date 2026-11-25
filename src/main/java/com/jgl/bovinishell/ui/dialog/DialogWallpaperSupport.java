@@ -260,18 +260,52 @@ public final class DialogWallpaperSupport {
     }
 
     /**
-     * 为指定 JDialog 挂载「弹框背景壁纸 ({@link AreaType#DIALOG})」渲染画布、沉浸式无黑边标题栏与方案 A 微透水晶玻璃样式。
+     * 为指定独立顶层窗口 ({@link JFrame}) 挂载「弹框背景壁纸 ({@link AreaType#DIALOG})」渲染画布、
+     * 沉浸式无黑边标题栏与方案 A 微透水晶玻璃样式，同时保持窗口完全独立于主窗口操作。
      */
-    public static void install(JDialog dialog) {
-        if (dialog == null) return;
-        JRootPane rootPane = dialog.getRootPane();
+    public static void install(JFrame frame) {
+        if (frame == null) return;
+        JRootPane rootPane = frame.getRootPane();
         if (rootPane == null) return;
 
-        // 1. 统一启用 macOS 沉浸式全窗口内容与红绿灯对齐，彻底消除原生深黑标题栏色带
-        MacWindowUtils.applyDialogTrafficLights(dialog, DialogTitleBarPanel.DEFAULT_HEIGHT);
+        MacWindowUtils.applyStandaloneWindowTrafficLights(frame, DialogTitleBarPanel.DEFAULT_HEIGHT);
+        wrapContentPaneWithWallpaper(frame);
 
-        if (!(dialog.getContentPane() instanceof DialogWallpaperContentPane)) {
-            Container oldContent = dialog.getContentPane();
+        Container contentPane = frame.getContentPane();
+        syncContainerOpacityForWallpaper(contentPane);
+
+        rootPane.revalidate();
+        if (frame.isDisplayable() || frame.getWidth() > 0) {
+            frame.validate();
+            frame.repaint();
+        }
+
+        if (!Boolean.TRUE.equals(rootPane.getClientProperty(CLIENT_PROP_INSTALLED))) {
+            rootPane.putClientProperty(CLIENT_PROP_INSTALLED, Boolean.TRUE);
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.DIALOG);
+            Runnable listener = () -> {
+                syncContainerOpacityForWallpaper(frame.getContentPane());
+                frame.repaint();
+            };
+            renderer.addChangeListener(listener);
+            frame.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowOpened(WindowEvent e) {
+                    syncContainerOpacityForWallpaper(frame.getContentPane());
+                    frame.repaint();
+                }
+
+                @Override
+                public void windowClosed(WindowEvent e) {
+                    renderer.removeChangeListener(listener);
+                }
+            });
+        }
+    }
+
+    private static void wrapContentPaneWithWallpaper(RootPaneContainer container) {
+        if (!(container.getContentPane() instanceof DialogWallpaperContentPane)) {
+            Container oldContent = container.getContentPane();
             LayoutManager oldLayout = oldContent.getLayout();
             Color oldBg = oldContent.getBackground();
             Rectangle oldBounds = oldContent.getBounds();
@@ -298,7 +332,6 @@ public final class DialogWallpaperSupport {
                 wpPane.setBorder(jc.getBorder());
             }
 
-            // 迁移原有子组件与布局约束
             Component[] children = oldContent.getComponents();
             if (oldLayout instanceof BorderLayout bl) {
                 Component north = bl.getLayoutComponent(BorderLayout.NORTH);
@@ -321,8 +354,21 @@ public final class DialogWallpaperSupport {
                     wpPane.add(c);
                 }
             }
-            dialog.setContentPane(wpPane);
+            container.setContentPane(wpPane);
         }
+    }
+
+    /**
+     * 为指定 JDialog 挂载「弹框背景壁纸 ({@link AreaType#DIALOG})」渲染画布、沉浸式无黑边标题栏与方案 A 微透水晶玻璃样式。
+     */
+    public static void install(JDialog dialog) {
+        if (dialog == null) return;
+        JRootPane rootPane = dialog.getRootPane();
+        if (rootPane == null) return;
+
+        // 1. 统一启用 macOS 沉浸式全窗口内容与红绿灯对齐，彻底消除原生深黑标题栏色带
+        MacWindowUtils.applyDialogTrafficLights(dialog, DialogTitleBarPanel.DEFAULT_HEIGHT);
+        wrapContentPaneWithWallpaper(dialog);
 
         // 2. 若弹窗尚未挂载 DialogTitleBarPanel（如 JOptionPane 输入/确认弹窗），自动注入沉浸式透明标题栏
         Container contentPane = dialog.getContentPane();

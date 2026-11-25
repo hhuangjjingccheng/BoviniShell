@@ -119,26 +119,64 @@ public class DialogTitleBarPanel extends JPanel {
         if (hostWindow == null) {
             return;
         }
-        Point[] dragPoint = new Point[1];
+        // macOS 原生透明标题栏（apple.awt.fullWindowContent + transparentTitleBar）已由 AppKit 原生接管 120Hz 硬件拖动，
+        // 若再叠加 Swing 手动 setLocation 会与原生拖拽互相拉扯，导致拖动窗口时剧烈闪烁/抖动。
+        if (MacWindowUtils.isMac() && isDecoratedWindow(hostWindow)) {
+            return;
+        }
+        Point[] dragStartScreen = new Point[1];
+        Point[] windowStartLoc = new Point[1];
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                // 如果点击到东侧可交互输入控件（如搜索框），不触发拖动
-                if (trailingComponent != null && trailingComponent.getBounds().contains(e.getPoint())) {
+                if (!SwingUtilities.isLeftMouseButton(e)) {
                     return;
                 }
-                dragPoint[0] = e.getPoint();
+                if (isInsideTrailingComponent(e.getPoint())) {
+                    dragStartScreen[0] = null;
+                    windowStartLoc[0] = null;
+                    return;
+                }
+                dragStartScreen[0] = e.getLocationOnScreen();
+                windowStartLoc[0] = hostWindow.getLocation();
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                dragStartScreen[0] = null;
+                windowStartLoc[0] = null;
             }
         });
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseDragged(MouseEvent e) {
-                if (dragPoint[0] != null) {
-                    Point loc = hostWindow.getLocation();
-                    hostWindow.setLocation(loc.x + e.getX() - dragPoint[0].x, loc.y + e.getY() - dragPoint[0].y);
+                if (dragStartScreen[0] != null && windowStartLoc[0] != null) {
+                    Point cur = e.getLocationOnScreen();
+                    hostWindow.setLocation(
+                            windowStartLoc[0].x + (cur.x - dragStartScreen[0].x),
+                            windowStartLoc[0].y + (cur.y - dragStartScreen[0].y)
+                    );
                 }
             }
         });
+    }
+
+    private boolean isInsideTrailingComponent(Point p) {
+        if (trailingComponent == null || !trailingComponent.isShowing()) {
+            return false;
+        }
+        Point converted = SwingUtilities.convertPoint(this, p, trailingComponent);
+        return trailingComponent.contains(converted);
+    }
+
+    private static boolean isDecoratedWindow(Window window) {
+        if (window instanceof Dialog d) {
+            return !d.isUndecorated();
+        }
+        if (window instanceof Frame f) {
+            return !f.isUndecorated();
+        }
+        return false;
     }
 
     /**

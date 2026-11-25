@@ -22,6 +22,7 @@ import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
+import com.jgl.bovinishell.ui.dialog.ServerDetailDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -1208,8 +1209,19 @@ public class TerminalAreaController {
     }
 
     private void onOpenDetailedSystemInfo(OpenDetailedSystemInfoEvent event) {
-        // TODO: 打开系统信息详情
+        if (event == null || event.getSshService() == null) {
+            return;
+        }
         log.info("Open detailed system info for: {}", event.getIp());
+        SwingUtilities.invokeLater(() -> {
+            Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(rootPanel);
+            ServerDetailDialog.openOrFocus(
+                    owner,
+                    event.getIp(),
+                    event.getSshService(),
+                    cmd -> sessionManager.sendCommandToCurrent(cmd)
+            );
+        });
     }
 
     private void onTabSelectionChanged() {

@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.OpenDetailedSystemInfoEvent;
 import com.jgl.bovinishell.core.event.SessionSwitchedEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.core.monitor.DiskMountInfo;
@@ -167,6 +168,8 @@ public class SystemInfoPanel extends RoundedCardPanel {
         sysInfoBtn = new JButton(I18nUtils.getString(I18nKeys.SYSINFO_TITLE));
         sysInfoBtn.putClientProperty("JButton.buttonType", "default");
         sysInfoBtn.setFocusable(false);
+        sysInfoBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        sysInfoBtn.setToolTipText("打开资深运维服务器深度诊断面板");
         sysInfoBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         sysInfoBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         sysInfoBtn.setFont(sysInfoBtn.getFont().deriveFont(Font.BOLD, 12f));
@@ -535,6 +538,8 @@ public class SystemInfoPanel extends RoundedCardPanel {
             }
             if (currentSshService != null && currentSshService.getSession() != null && !currentSshService.getSession().isClosed()) {
                 AppExecutors.io().execute(new SystemMonitorTask(currentSshService, this::updateUIWithMetrics));
+                String ip = ipLabel.getText() != null ? ipLabel.getText().trim() : "";
+                EventBusManager.post(new OpenDetailedSystemInfoEvent(ip, currentSshService));
             } else {
                 ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.FAR_RIGHT_NO_ACTIVE_CONNECTION));
             }

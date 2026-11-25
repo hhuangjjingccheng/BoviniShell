@@ -53,6 +53,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
@@ -241,15 +242,21 @@ public class SshService {
                 session.addPasswordIdentity(config.getPassword());
             }
 
-            // 第三步：向服务器发起认证请求并等待结果（给予交互式公钥比对足够的响应宽限时间）
+            // 第三步：向服务器发起认证请求并等待结果
             try {
-                Duration authTimeout = Duration.ofSeconds(Math.max(timeoutSec, 60));
+                Duration authTimeout = Duration.ofSeconds(Math.max(timeoutSec > 0 ? timeoutSec : 15, 20));
                 session.auth().verify(authTimeout);
             } catch (Exception e) {
+                closeSessionSilently(session);
                 if (isHostKeyMismatch(e)) {
                     log.error("SSH 主机公钥校验失败: {}:{}", config.getHost(), config.getPort(), e);
                     throw new ServerException(ErrorCode.SERVER_SSH_HOST_KEY_MISMATCH,
                             "SSH 主机公钥校验失败：远程主机公钥与本地 known_hosts 记录不匹配（疑似服务器重置、公钥变更或用户取消信任）。", e);
+                }
+                if (isTimeoutException(e)) {
+                    log.error("SSH 认证握手超时: {}:{}", config.getHost(), config.getPort(), e);
+                    throw new ServerException(ErrorCode.SERVER_TIMEOUT,
+                            "SSH 认证握手超时，远程主机未在规定时间内响应，请检查网络链路或重试。", e);
                 }
                 if (e.getMessage() != null && (e.getMessage().contains("Session is being closed") || e.getMessage().contains("closed"))) {
                     log.error("远程服务器主动断开连接: {}:{}", config.getHost(), config.getPort(), e);
@@ -806,5 +813,36 @@ public class SshService {
             curr = curr.getCause();
         }
         return false;
+    }
+
+    /**
+     * 判断异常原因链中是否属于超时异常（区分「网络/认证握手超时」与「凭据错误」）。
+     */
+    public static boolean isTimeoutException(Throwable t) {
+        Throwable curr = t;
+        while (curr != null) {
+            if (curr instanceof TimeoutException || curr instanceof SocketTimeoutException) {
+                return true;
+            }
+            String msg = curr.getMessage();
+            if (msg != null) {
+                String lower = msg.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("timed out") || lower.contains("within specified timeout")) {
+                    return true;
+                }
+            }
+            curr = curr.getCause();
+        }
+        return false;
+    }
+
+    private static void closeSessionSilently(ClientSession target) {
+        if (target == null || target.isClosed()) {
+            return;
+        }
+        try {
+            target.close(true);
+        } catch (Throwable ignored) {
+        }
     }
 }

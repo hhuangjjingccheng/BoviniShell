@@ -185,11 +185,17 @@ public class TerminalSessionManager {
     }
 
     private void handleConnectFailure(TerminalTab placeholderTab, SessionConfig config, Throwable ex) {
-        log.error("Failed to connect terminal session for {}", config != null ? config.getName() : "unknown", ex);
         String folderName = getFolderForTab(placeholderTab);
         if (folderName == null) {
             folderName = config != null && config.getFolderName() != null ? config.getFolderName() : model.getCurrentFolder();
         }
+        List<TerminalTab> existingTabs = model.getFolderTabsMap().get(folderName);
+        if (existingTabs == null || !existingTabs.contains(placeholderTab)) {
+            log.info("Pending terminal tab for {} was already closed before connect failure surfaced, suppressing stale error popup.",
+                    config != null ? config.getName() : "unknown");
+            return;
+        }
+        log.error("Failed to connect terminal session for {}", config != null ? config.getName() : "unknown", ex);
         model.removeTabFromFolder(folderName, placeholderTab);
         reindexTabs(folderName);
         if (folderName.equals(model.getCurrentFolder())) {

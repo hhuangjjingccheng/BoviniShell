@@ -54,7 +54,33 @@ public class DialogTitleBarPanelTest {
         titleBar.setTrailingComponent(searchField);
         assertEquals(searchField, titleBar.getTrailingComponent());
 
+        // 6. macOS 装饰窗口由 AppKit 原生接管透明标题栏拖动，不应额外挂载 Swing 拖动监听器导致双移闪烁
+        if (MacWindowUtils.isMac()) {
+            assertEquals(0, titleBar.getMouseMotionListeners().length,
+                    "macOS decorated JDialog should rely on native AppKit titlebar dragging to avoid flicker");
+        }
+
+        // 无边框弹窗仍应挂载基于屏幕绝对坐标的手动拖动监听器
+        JDialog undecorated = new JDialog();
+        undecorated.setUndecorated(true);
+        DialogTitleBarPanel undecoratedTitleBar = new DialogTitleBarPanel(undecorated, "无边框测试");
+        assertTrue(undecoratedTitleBar.getMouseMotionListeners().length > 0,
+                "Undecorated dialog should attach smooth screen-coordinate drag listener");
+        undecorated.dispose();
+
         dialog.dispose();
+    }
+
+    @Test
+    @DisplayName("验证 SSH 认证超时异常精准识别，不误判为凭据认证失败")
+    void testSshTimeoutExceptionClassification() {
+        Exception wrappedTimeout = new RuntimeException(
+                "[ssh-connection]: Failed to get operation result within specified timeout: 60000 msec",
+                new java.util.concurrent.TimeoutException("Timed out after 60000 msec"));
+        assertTrue(com.jgl.bovinishell.ssh.SshService.isTimeoutException(wrappedTimeout));
+
+        Exception genuineAuthError = new RuntimeException("No more authentication methods available");
+        assertFalse(com.jgl.bovinishell.ssh.SshService.isTimeoutException(genuineAuthError));
     }
 
     @Test

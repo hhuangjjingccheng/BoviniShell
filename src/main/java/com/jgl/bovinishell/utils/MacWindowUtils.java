@@ -590,12 +590,23 @@ public final class MacWindowUtils {
      * @param titleBarHeight 标题栏高度（标准为 34px）
      */
     public static void applyDialogTrafficLights(JDialog dialog, int titleBarHeight) {
-        if (!IS_MAC || dialog == null) {
+        applyStandaloneWindowTrafficLights(dialog, titleBarHeight);
+    }
+
+    /**
+     * 为任意独立的 Swing 顶层窗口（{@link JDialog} 或 {@link JFrame}）配置 macOS 沉浸式全窗口内容、
+     * 透明标题栏以及红绿灯在指定标题栏高度内数学级垂直居中。
+     *
+     * @param window         目标 Swing 顶层窗口（需实现 {@link RootPaneContainer}）
+     * @param titleBarHeight 标题栏高度（标准为 34px）
+     */
+    public static void applyStandaloneWindowTrafficLights(Window window, int titleBarHeight) {
+        if (!IS_MAC || window == null) {
             return;
         }
 
         // 1. 设置 macOS 窗口沉浸属性
-        JRootPane rootPane = dialog.getRootPane();
+        JRootPane rootPane = (window instanceof RootPaneContainer rpc) ? rpc.getRootPane() : null;
         if (rootPane != null) {
             rootPane.putClientProperty("apple.awt.fullWindowContent", true);
             rootPane.putClientProperty("apple.awt.transparentTitleBar", true);
@@ -609,34 +620,34 @@ public final class MacWindowUtils {
 
         // 计算目标 Y 坐标：标准红绿灯物理直径为 14px，居中目标 Y = (titleBarHeight - 14.0) / 2.0
         double targetY = Math.max(0.0, (titleBarHeight - 14.0) / 2.0);
-        javaWindowTargetYMap.put(dialog, targetY);
+        javaWindowTargetYMap.put(window, targetY);
 
-        // 注册关闭自动反注册监听器，杜绝弹窗销毁后在全局 Map 中常驻导致的内存泄漏
-        dialog.addWindowListener(new WindowAdapter() {
+        // 注册关闭自动反注册监听器，杜绝窗口销毁后在全局 Map 中常驻导致的内存泄漏
+        window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent e) {
-                javaWindowTargetYMap.remove(dialog);
-                Pointer winPtr = findNSWindowPointer(dialog);
+                javaWindowTargetYMap.remove(window);
+                Pointer winPtr = findNSWindowPointer(window);
                 if (winPtr != null) {
                     windowTargetYMap.remove(winPtr);
                 }
-                dialog.removeWindowListener(this);
+                window.removeWindowListener(this);
             }
         });
 
         // 确保 NSTitlebarView layout 拦截器已安装
         installTitlebarLayoutSwizzle();
 
-        dialog.addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && dialog.isShowing()) {
-                SwingUtilities.invokeLater(() -> triggerDialogAdjustment(dialog, targetY));
+        window.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && window.isShowing()) {
+                SwingUtilities.invokeLater(() -> triggerStandaloneWindowAdjustment(window, targetY));
             }
         });
 
-        dialog.addComponentListener(new ComponentAdapter() {
+        window.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                if (dialog.isShowing()) {
+                if (window.isShowing()) {
                     RESIZE_LOCK.lock();
                     try {
                         if (pendingResizeAdjustmentFuture != null && !pendingResizeAdjustmentFuture.isDone()) {
@@ -644,7 +655,7 @@ public final class MacWindowUtils {
                         }
                         pendingResizeAdjustmentFuture = fsScheduler.schedule(() -> {
                             dispatchOnMainQueue(ctx -> {
-                                Pointer winPtr = findNSWindowPointer(dialog);
+                                Pointer winPtr = findNSWindowPointer(window);
                                 if (winPtr != null) {
                                     windowTargetYMap.put(winPtr, targetY);
                                     adjustWindowButtonsDirectly(winPtr);
@@ -658,18 +669,18 @@ public final class MacWindowUtils {
             }
         });
 
-        if (dialog.isShowing()) {
-            SwingUtilities.invokeLater(() -> triggerDialogAdjustment(dialog, targetY));
+        if (window.isShowing()) {
+            SwingUtilities.invokeLater(() -> triggerStandaloneWindowAdjustment(window, targetY));
         }
     }
 
-    private static void triggerDialogAdjustment(JDialog dialog, double targetY) {
+    private static void triggerStandaloneWindowAdjustment(Window window, double targetY) {
         dispatchOnMainQueue(context -> {
             try {
-                Pointer winPtr = findNSWindowPointer(dialog);
+                Pointer winPtr = findNSWindowPointer(window);
                 if (winPtr != null) {
                     windowTargetYMap.put(winPtr, targetY);
-                    // 确保即使在窗口 Peer 创建后动态挂载（如 JOptionPane），也强制启用 FullSizeContentView 与透明标题栏
+                    // 确保即使在窗口 Peer 创建后动态挂载（如 JOptionPane / 独立 JFrame），也强制启用 FullSizeContentView 与透明标题栏
                     Pointer sel_styleMask = getSelector("styleMask");
                     Pointer sel_setStyleMask = getSelector("setStyleMask:");
                     long mask = ((Number) objc_msgSend.invoke(long.class, new Object[]{winPtr, sel_styleMask})).longValue();
@@ -685,7 +696,7 @@ public final class MacWindowUtils {
                     adjustWindowButtonsDirectly(winPtr);
                 }
             } catch (Throwable t) {
-                log.debug("对话框红绿灯初始化微调跳过: {}", t.getMessage());
+                log.debug("独立窗口红绿灯初始化微调跳过: {}", t.getMessage());
             }
         });
     }
