@@ -209,7 +209,7 @@ public class AppConstants {
     /**
      * 云同步默认存储后端标识
      */
-    public static final String DEFAULT_CLOUD_SYNC_PROVIDER = "GITHUB_GIST";
+    public static final String DEFAULT_CLOUD_SYNC_PROVIDER = "GIT_NATIVE";
     /**
      * 云同步远端加密保险箱默认文件名
      */

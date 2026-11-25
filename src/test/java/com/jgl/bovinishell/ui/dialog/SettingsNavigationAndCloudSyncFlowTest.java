@@ -81,6 +81,15 @@ public class SettingsNavigationAndCloudSyncFlowTest {
             panel.markFetchedMetadataForTest(true);
             assertTrue(panel.shouldTriggerInitialSyncAfterApply(configured),
                     "执行「拉取...」成功后点击应用应触发智能同步与冲突决策弹窗");
+
+            // 切换到通用 Git 仓库模式并点击应用 -> 不应自动触发 syncSmart / 生成自动 commit log
+            AppConfig nativeGitCfg = new AppConfig();
+            nativeGitCfg.getCloudSync().setEnabled(true);
+            nativeGitCfg.getCloudSync().setProviderTypeEnum(CloudSyncProviderType.GIT_NATIVE);
+            nativeGitCfg.getCloudSync().setGitRemoteUrl("https://github.com/demoUser/demoRepo.git");
+            nativeGitCfg.getCloudSync().setRepoBranch("main");
+            assertFalse(panel.shouldTriggerInitialSyncAfterApply(nativeGitCfg),
+                    "通用 Git 仓库模式下保存配置不应自动触发同步提交，所有 Git 操作由用户在 Commit / Git Log 手动执行");
         });
     }
 

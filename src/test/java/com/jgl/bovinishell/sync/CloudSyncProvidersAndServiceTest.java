@@ -109,8 +109,9 @@ public class CloudSyncProvidersAndServiceTest {
         mockServer.createContext("/user", exchange -> respondJson(exchange, 200, "{\"login\":\"tester\"}"));
         mockServer.createContext("/gists", this::handleGistEndpoint);
 
-        // 2. Mock GitHub / Gitee Repo Contents 端点
+        // 2. Mock GitHub / Gitee Repo Contents 端点与 GitLab v4 Projects 端点
         mockServer.createContext("/repos/", this::handleRepoEndpoint);
+        mockServer.createContext("/projects/", this::handleGitLabEndpoint);
 
         // 3. Mock WebDAV 端点
         mockServer.createContext("/dav", this::handleWebDavEndpoint);
@@ -186,6 +187,131 @@ public class CloudSyncProvidersAndServiceTest {
         assertEquals("devteam", meta.owner());
         assertEquals("bovini-vault", meta.repo());
         assertEquals("main", meta.defaultBranch());
+    }
+
+    @Test
+    @DisplayName("验证 GitLab 私有仓库 REST API v4 全流程（含自建实例地址推导、子组路径解析与下拉选项更新）")
+    void testGitLabPrivateRepoProviderAndDropdownOptions() {
+        assertTrue(CloudSyncProviderType.GITLAB_REPO.isGitRepositoryMode(), "GITLAB_REPO 必须归类为 Git 仓库模式");
+
+        GitRepoContentsSyncProvider provider = new GitRepoContentsSyncProvider();
+        assertTrue(provider.getSupportedTypes().contains(CloudSyncProviderType.GITLAB_REPO));
+
+        // 1. 验证 GitLab REST API v4 连通性测试、元信息拉取、POST 新建与 PUT 更新闭环
+        CloudSyncConfig gitlabCfg = new CloudSyncConfig();
+        gitlabCfg.setProviderTypeEnum(CloudSyncProviderType.GITLAB_REPO);
+        gitlabCfg.setCustomApiBaseUrl(baseUrl);
+        gitlabCfg.setAccessTokenPlain("glpat-test-token-999");
+        gitlabCfg.setRepoOwner("infra/ops");
+        gitlabCfg.setRepoName("bovini-vault");
+
+        assertTrue(gitlabCfg.isConfigured(), "GitLab 私有仓库配置 Token 与仓库信息后无需主密码即判定为已配置");
+        provider.testConnection(gitlabCfg);
+        assertTrue(provider.fetchRemoteVault(gitlabCfg).isEmpty());
+
+        RemoteUploadResult firstCommit = provider.uploadRemoteVault(
+                gitlabCfg, buildSampleEnvelopeJson(1L, "sha-gitlab-1"), "");
+        assertFalse(firstCommit.versionToken().isBlank(), "GitLab 首次提交后必须返回版本令牌");
+
+        RemoteUploadResult secondCommit = provider.uploadRemoteVault(
+                gitlabCfg, buildSampleEnvelopeJson(2L, "sha-gitlab-2"), firstCommit.versionToken());
+        Optional<RemoteVaultRecord> latest = provider.fetchRemoteVault(gitlabCfg);
+        assertTrue(latest.isPresent());
+        assertEquals(2L, latest.get().envelope().getRevision());
+        assertEquals(secondCommit.versionToken(), latest.get().versionToken());
+
+        RepoMetadata meta = provider.fetchRepoMetadata(gitlabCfg);
+        assertNotNull(meta);
+        assertEquals("infra/ops", meta.owner());
+        assertEquals("bovini-vault", meta.repo());
+        assertEquals("main", meta.defaultBranch());
+        assertTrue(meta.isPrivate());
+
+        // 2. 验证自建 GitLab 实例 URL 推导与多级子组路径解析
+        CloudSyncConfig selfHosted = new CloudSyncConfig();
+        selfHosted.setProviderTypeEnum(CloudSyncProviderType.GITLAB_REPO);
+        selfHosted.setGitRemoteUrl("https://git.corp.local:8443/platform/sre/shell-vault.git");
+        assertEquals("platform/sre", selfHosted.getRepoOwner());
+        assertEquals("shell-vault", selfHosted.getRepoName());
+        assertEquals("https://git.corp.local:8443/api/v4",
+                com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider.resolveBaseUrl(selfHosted));
+
+        // 3. 验证设置界面下拉选项已移除 GitHub Gist 与 Gitee 代码片段，并新增 GitLab 私有 Git 仓库
+        CloudSyncSettingsPanel panel = new CloudSyncSettingsPanel(null);
+        List<CloudSyncProviderType> options = new java.util.ArrayList<>();
+        for (int i = 0; i < panel.getProviderSelectBtn().getItemCount(); i++) {
+            options.add(panel.getProviderSelectBtn().getItemAt(i));
+        }
+        assertEquals(List.of(
+                CloudSyncProviderType.GIT_NATIVE,
+                CloudSyncProviderType.GITHUB_REPO,
+                CloudSyncProviderType.GITEE_REPO,
+                CloudSyncProviderType.GITLAB_REPO
+        ), options, "存储后端下拉列表应仅包含通用 Git 及 GitHub/Gitee/GitLab 私有仓库");
+        assertFalse(options.contains(CloudSyncProviderType.GITHUB_GIST));
+        assertFalse(options.contains(CloudSyncProviderType.GITEE_GIST));
+
+        panel.getProviderSelectBtn().setSelectedItem(CloudSyncProviderType.GITLAB_REPO);
+        assertFalse(panel.getMasterPasswordField().isEnabled(), "GitLab 私有仓库模式下同步主密码应置灰禁用");
+        panel.getRepoRemoteUrlField().setText("https://gitlab.com/infra/ops/bovini-vault.git");
+        panel.getRepoTokenField().setText("glpat-ui-token");
+        AppConfig outCfg = new AppConfig();
+        panel.applyToConfig(outCfg);
+        assertEquals(CloudSyncProviderType.GITLAB_REPO, outCfg.getCloudSync().getProviderTypeEnum());
+        assertEquals("infra/ops", outCfg.getCloudSync().getRepoOwner());
+        assertEquals("bovini-vault", outCfg.getCloudSync().getRepoName());
+        assertEquals("glpat-ui-token", outCfg.getCloudSync().getAccessTokenPlain());
+    }
+
+    @Test
+    @DisplayName("验证 GitHub / Gitee / GitLab 私有仓库在 allowSilentUpload=false 时不会静默向远端生成自动 commit")
+    void testPrivateGitReposNeverSilentAutoCommitWhenSilentUploadDisabled() {
+        GitRepoContentsSyncProvider repoProvider = new GitRepoContentsSyncProvider();
+        for (CloudSyncProviderType repoType : List.of(
+                CloudSyncProviderType.GITHUB_REPO,
+                CloudSyncProviderType.GITEE_REPO,
+                CloudSyncProviderType.GITLAB_REPO)) {
+            Path devRoot = tempRoot.resolve("no-silent-commit-" + repoType.name().toLowerCase());
+            DeviceStack dev = createDeviceStack(devRoot, "Mac-" + repoType.name(), devRoot.resolve("local-unused"));
+            AppConfig cfg = dev.configRepo().loadConfig();
+            CloudSyncConfig sync = cfg.getCloudSync();
+            sync.setEnabled(true);
+            sync.setProviderTypeEnum(repoType);
+            sync.setCustomApiBaseUrl(baseUrl);
+            sync.setAccessTokenPlain("pat_" + repoType.name());
+            sync.setRepoOwner("audit-org");
+            sync.setRepoName("audit-repo-" + repoType.name().toLowerCase());
+            sync.setRepoBranch("main");
+            sync.setGitLocalRepoDir(devRoot.resolve("workspace").toString());
+            dev.configRepo().saveConfig(cfg);
+
+            SessionConfig s1 = new SessionConfig();
+            s1.setName("Host-Local-Only");
+            s1.setHost("10.0.1.10");
+            dev.sessionRepo().saveAll(List.of(s1));
+
+            // 1. 远端为空时：allowSilentUpload=false 绝不能向远端自动生成 rev #1 提交
+            SyncResult resEmpty = dev.syncService().syncSmart(info -> ConflictResolution.CANCEL, false);
+            assertTrue(resEmpty.success());
+            assertTrue(repoProvider.fetchRemoteVault(sync).isEmpty(),
+                    repoType + " 远端为空且禁止静默上传时，绝不应向远端创建自动 commit");
+
+            // 2. 先模拟远端已有第 1 版，本机修改后再次以 allowSilentUpload=false 检测：绝不能向远端自动生成 rev #2 提交
+            SyncResult explicitPush = dev.syncService().pushNow(true, "manual commit");
+            assertTrue(explicitPush.success());
+            assertEquals(1L, explicitPush.revision());
+
+            SessionConfig s2 = new SessionConfig();
+            s2.setName("Host-Local-Edited");
+            s2.setHost("10.0.1.20");
+            dev.sessionRepo().saveAll(List.of(s1, s2));
+            SyncResult resLocalAhead = dev.syncService().syncSmart(info -> ConflictResolution.CANCEL, false);
+            assertTrue(resLocalAhead.success());
+            Optional<RemoteVaultRecord> remoteAfter = repoProvider.fetchRemoteVault(sync);
+            assertTrue(remoteAfter.isPresent());
+            assertEquals(1L, remoteAfter.get().envelope().getRevision(),
+                    repoType + " 仅本地修改且禁止静默上传时，远端版本必须保持为 1，不得自动生成新 commit");
+        }
     }
 
     @Test
@@ -474,11 +600,11 @@ public class CloudSyncProvidersAndServiceTest {
     @Test
     @DisplayName("验证 1:1 复刻 IDEA Git Commit / Git Log / Side-by-Side Diff 全链路功能")
     void testIdeaGitCommitLogAndSideBySideDiffWorkflow() throws Exception {
-        // 1. 验证设置页下拉框仅保留 5 种 Git 存储后端（剔除 WebDAV 与 iCloud Drive）
+        // 1. 验证设置页下拉框仅保留 4 种 Git 仓库存储后端（通用 Git + GitHub/Gitee/GitLab 私有仓库）
         if (!GraphicsEnvironment.isHeadless()) {
             CloudSyncSettingsPanel settingsPanel = new CloudSyncSettingsPanel(null);
-            assertEquals(5, settingsPanel.getProviderSelectBtn().getItemCount(),
-                    "存储后端下拉列表应仅展示 5 种 Git 后端（不含 WebDAV 与本地云盘）");
+            assertEquals(4, settingsPanel.getProviderSelectBtn().getItemCount(),
+                    "存储后端下拉列表应仅展示 4 种 Git 仓库后端（通用 Git 及 GitHub/Gitee/GitLab 私有仓库）");
 
             CloudSyncSidePanel commitPanel = new CloudSyncSidePanel();
             assertNotNull(commitPanel.getMasterChangesCheckBox(), "Commit 面板必须包含 Changes 全选复选框");
@@ -934,6 +1060,75 @@ public class CloudSyncProvidersAndServiceTest {
             JsonObject resp = new JsonObject();
             resp.add("content", contentMeta);
             respondJson(exchange, existingSha == null ? 201 : 200, resp.toString());
+            return;
+        }
+        respondJson(exchange, 405, "{}");
+    }
+
+    private void handleGitLabEndpoint(HttpExchange exchange) throws IOException {
+        String token = exchange.getRequestHeaders().getFirst("PRIVATE-TOKEN");
+        if (token == null || token.isBlank()) {
+            respondJson(exchange, 401, "{\"message\":\"401 Unauthorized\"}");
+            return;
+        }
+
+        String method = exchange.getRequestMethod();
+        String path = exchange.getRequestURI().getRawPath();
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+
+        if (!path.contains("/repository/files/")) {
+            respondJson(exchange, 200,
+                    "{\"path\":\"bovini-vault\",\"name\":\"bovini-vault\",\"namespace\":{\"full_path\":\"infra/ops\"},"
+                            + "\"default_branch\":\"main\",\"visibility\":\"private\",\"web_url\":\"https://gitlab.com/infra/ops/bovini-vault\"}");
+            return;
+        }
+
+        if ("GET".equalsIgnoreCase(method)) {
+            String rawContent = mockRepoContentStore.get(path);
+            if (rawContent == null) {
+                respondJson(exchange, 404, "{\"message\":\"404 File Not Found\"}");
+                return;
+            }
+            JsonObject resp = new JsonObject();
+            resp.addProperty("last_commit_id", mockRepoShaStore.get(path));
+            resp.addProperty("blob_id", mockRepoShaStore.get(path));
+            resp.addProperty("encoding", "base64");
+            resp.addProperty("content", Base64.getEncoder().encodeToString(rawContent.getBytes(StandardCharsets.UTF_8)));
+            respondJson(exchange, 200, resp.toString());
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)) {
+            JsonObject req = JsonParser.parseString(body).getAsJsonObject();
+            if (!"base64".equals(req.has("encoding") ? req.get("encoding").getAsString() : "")
+                    || !req.has("commit_message")) {
+                respondJson(exchange, 400, "{\"message\":\"Missing encoding=base64 or commit_message\"}");
+                return;
+            }
+            String existingCommit = mockRepoShaStore.get(path);
+            if (existingCommit != null) {
+                if (!"PUT".equalsIgnoreCase(method)
+                        || !req.has("last_commit_id")
+                        || !existingCommit.equals(req.get("last_commit_id").getAsString())) {
+                    respondJson(exchange, 400, "{\"message\":\"You are attempting to update a file that has changed since you started editing it.\"}");
+                    return;
+                }
+            } else if (!"POST".equalsIgnoreCase(method)) {
+                respondJson(exchange, 400, "{\"message\":\"Use POST to create new file\"}");
+                return;
+            }
+
+            byte[] decoded = Base64.getMimeDecoder().decode(req.get("content").getAsString());
+            String newRaw = new String(decoded, StandardCharsets.UTF_8);
+            String newCommitId = SyncVaultCrypto.sha256Hex(decoded).substring(0, 40);
+            mockRepoContentStore.put(path, newRaw);
+            mockRepoShaStore.put(path, newCommitId);
+
+            exchange.getResponseHeaders().set("X-Gitlab-Last-Commit-Id", newCommitId);
+            JsonObject resp = new JsonObject();
+            resp.addProperty("file_path", "bovinishell-vault.json");
+            resp.addProperty("branch", req.get("branch").getAsString());
+            respondJson(exchange, existingCommit == null ? 201 : 200, resp.toString());
             return;
         }
         respondJson(exchange, 405, "{}");

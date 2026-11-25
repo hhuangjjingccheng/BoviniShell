@@ -302,8 +302,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 CloudSyncProviderType.GIT_NATIVE,
                 CloudSyncProviderType.GITHUB_REPO,
                 CloudSyncProviderType.GITEE_REPO,
-                CloudSyncProviderType.GITHUB_GIST,
-                CloudSyncProviderType.GITEE_GIST
+                CloudSyncProviderType.GITLAB_REPO
         });
         providerSelectBtn.setPreferredSize(new Dimension(STANDARD_FIELD_WIDTH, 30));
         providerSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
@@ -408,7 +407,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
                 String val = repoPathField.getText().trim();
-                if (val.contains("github.com") || val.contains("gitee.com")
+                if (val.contains("github.com") || val.contains("gitee.com") || val.contains("gitlab.com")
                         || (val.contains("://") && val.endsWith(".git"))
                         || val.startsWith("git@")) {
                     repoRemoteUrlField.setText(val);
@@ -458,6 +457,15 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         addFormRow(p, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_REMOTE_URL), gitRemoteUrlField);
         addFormRow(p, 1, I18nUtils.getString(I18nKeys.CLOUD_SYNC_FIELD_REPO_BRANCH), gitNativeBranchField);
         addFormRow(p, 2, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_LOCAL_DIR), localDirBox);
+
+        // 底部弹性占位，使 3 行控件紧贴「存储后端类型」下方顶对齐，避免在 CardLayout 中垂直居中产生大片上方留白
+        GridBagConstraints fillerGbc = new GridBagConstraints();
+        fillerGbc.gridx = 0;
+        fillerGbc.gridy = 3;
+        fillerGbc.gridwidth = 2;
+        fillerGbc.weighty = 1.0;
+        fillerGbc.fill = GridBagConstraints.VERTICAL;
+        p.add(Box.createVerticalGlue(), fillerGbc);
 
         return p;
     }
@@ -731,6 +739,10 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         boolean autoEnabled = cfg.isEnabled() || cfg.hasValidBackendCredentials() || cfg.getLastSyncedRevision() > 0;
         enabledCheckBox.setSelected(autoEnabled);
         CloudSyncProviderType type = cfg.getProviderTypeEnum();
+        if ((type == CloudSyncProviderType.GITHUB_GIST || type == CloudSyncProviderType.GITEE_GIST)
+                && !cfg.hasValidBackendCredentials()) {
+            type = CloudSyncProviderType.GIT_NATIVE;
+        }
         providerSelectBtn.setSelectedItem(type);
         switchSubFormByProvider(type);
 
@@ -838,6 +850,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (!cfg.isConfigured()) {
             return false;
         }
+        // 通用 Git 仓库模式的所有提交与推送均由用户在 Git Log & Commit 面板手动执行，
+        // 切换或保存配置后不自动触发 syncSmart，避免静默生成 chore(sync) 自动提交记录
+        if (cfg.getProviderTypeEnum() == CloudSyncProviderType.GIT_NATIVE) {
+            return false;
+        }
         String currentIdentity = buildRemoteIdentity(cfg);
         return fetchedMetadataInSession
                 || !wasConfiguredOnLoad
@@ -849,8 +866,20 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
      * 在「应用/确定」保存配置后按需执行首次智能同步：若检测到本地与云端均有数据冲突，
      * 自动弹出 {@link CloudSyncConflictDialog}（「检测到云同步数据冲突」）供用户选择覆盖或合并策略，
      * 并将最终同步结果同步至右侧通知中心。
+     * <p>
+     * 注意：通用 Git 仓库 ({@link CloudSyncProviderType#GIT_NATIVE}) 模式下不执行自动同步与自动提交，
+     * 所有 Git 操作统一在 Git Log &amp; Commit 面板中由用户手动完成。
      */
     public void triggerInitialSyncIfNeeded(Window parentWindow, AppConfig appliedConfig) {
+        if (appliedConfig != null && appliedConfig.getCloudSync() != null
+                && appliedConfig.getCloudSync().getProviderTypeEnum() == CloudSyncProviderType.GIT_NATIVE) {
+            CloudSyncConfig cfg = appliedConfig.getCloudSync();
+            wasConfiguredOnLoad = cfg.isConfigured();
+            wasEnabledOnLoad = cfg.isEnabled();
+            remoteIdentityOnLoad = buildRemoteIdentity(cfg);
+            fetchedMetadataInSession = false;
+            return;
+        }
         if (!shouldTriggerInitialSyncAfterApply(appliedConfig)) {
             return;
         }
@@ -870,7 +899,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         Window target = parentWindow != null ? parentWindow
                 : (ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this));
         setButtonsBusy(true);
-        service.syncSmartAsync(info -> CloudSyncConflictDialog.showAndResolve(target, info))
+        // 首次应用仅执行拉取与冲突决策检测（allowSilentUpload = false），绝不静默向远端仓库生成自动 commit
+        service.syncSmartAsync(info -> CloudSyncConflictDialog.showAndResolve(target, info), false)
                 .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
                     setButtonsBusy(false);
                     reloadGistIdFromConfig();
@@ -911,8 +941,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
      */
     public void resetDefaults() {
         enabledCheckBox.setSelected(false);
-        providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITHUB_GIST);
-        switchSubFormByProvider(CloudSyncProviderType.GITHUB_GIST);
+        providerSelectBtn.setSelectedItem(CloudSyncProviderType.GIT_NATIVE);
+        switchSubFormByProvider(CloudSyncProviderType.GIT_NATIVE);
         repoRemoteUrlField.setText("");
         repoOwnerField.setText("");
         repoNameField.setText("");
@@ -990,7 +1020,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             }
         }
 
-        if (ownerText.contains("/") || ownerText.contains("://") || ownerText.contains("@")) {
+        if (ownerText.contains("://") || ownerText.contains("@") || (ownerText.contains("/") && repoText.isBlank())) {
             String[] parts = CloudSyncConfig.parseOwnerAndRepo(ownerText);
             if (!parts[0].isBlank()) {
                 repoOwnerField.setText(parts[0]);
@@ -1021,8 +1051,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             String r = repoNameField.getText().trim();
             if (!o.isBlank() && !r.isBlank()) {
                 //noinspection SpellCheckingInspection
-                String host = (providerSelectBtn != null && providerSelectBtn.getSelectedItem() == CloudSyncProviderType.GITEE_REPO)
-                        ? "gitee.com" : "github.com";
+                CloudSyncProviderType selected = providerSelectBtn != null ? providerSelectBtn.getSelectedItem() : null;
+                String host = selected == CloudSyncProviderType.GITEE_REPO ? "gitee.com"
+                        : (selected == CloudSyncProviderType.GITLAB_REPO ? "gitlab.com" : "github.com");
                 repoRemoteUrlField.setText("https://" + host + "/" + o + "/" + r + ".git");
             }
         }
@@ -1037,14 +1068,19 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             return;
         }
 
-        // 根据 URL 智能切换 GitHub / Gitee
-        if (urlText.contains("gitee.com") && providerSelectBtn != null) {
+        // 根据 URL 智能切换 GitHub / Gitee / GitLab
+        String lowerUrl = urlText.toLowerCase(java.util.Locale.ROOT);
+        if (lowerUrl.contains("gitee.com") && providerSelectBtn != null) {
             if (providerSelectBtn.getSelectedItem() != CloudSyncProviderType.GITEE_REPO) {
                 providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITEE_REPO);
             }
-        } else if (urlText.contains("github.com") && providerSelectBtn != null) {
+        } else if (lowerUrl.contains("github.com") && providerSelectBtn != null) {
             if (providerSelectBtn.getSelectedItem() != CloudSyncProviderType.GITHUB_REPO) {
                 providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITHUB_REPO);
+            }
+        } else if (lowerUrl.contains("gitlab") && providerSelectBtn != null) {
+            if (providerSelectBtn.getSelectedItem() != CloudSyncProviderType.GITLAB_REPO) {
+                providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITLAB_REPO);
             }
         }
 
@@ -1159,13 +1195,15 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         }
         CloudSyncProviderType selectedType = providerSelectBtn.getSelectedItem();
         if (selectedType == null) {
-            selectedType = CloudSyncProviderType.GITHUB_GIST;
+            selectedType = CloudSyncProviderType.GIT_NATIVE;
         }
         cfg.setProviderTypeEnum(selectedType);
 
         if (selectedType == CloudSyncProviderType.GITHUB_GIST || selectedType == CloudSyncProviderType.GITEE_GIST) {
             cfg.setAccessTokenPlain(new String(gistTokenField.getPassword()).trim());
-        } else if (selectedType == CloudSyncProviderType.GITHUB_REPO || selectedType == CloudSyncProviderType.GITEE_REPO) {
+        } else if (selectedType == CloudSyncProviderType.GITHUB_REPO
+                || selectedType == CloudSyncProviderType.GITEE_REPO
+                || selectedType == CloudSyncProviderType.GITLAB_REPO) {
             cfg.setAccessTokenPlain(new String(repoTokenField.getPassword()).trim());
         }
 
@@ -1176,7 +1214,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             cfg.setRepoBranch(gitNativeBranchField.getText().trim());
             String nativeRemote = gitRemoteUrlField.getText().trim();
             cfg.setGitRemoteUrl(!nativeRemote.isEmpty() ? nativeRemote : repoRemoteUrlField.getText().trim());
-        } else if (selectedType == CloudSyncProviderType.GITHUB_REPO || selectedType == CloudSyncProviderType.GITEE_REPO) {
+        } else if (selectedType == CloudSyncProviderType.GITHUB_REPO
+                || selectedType == CloudSyncProviderType.GITEE_REPO
+                || selectedType == CloudSyncProviderType.GITLAB_REPO) {
             cfg.setRepoBranch(repoBranchField.getText().trim());
             String repoRemote = repoRemoteUrlField.getText().trim();
             cfg.setGitRemoteUrl(!repoRemote.isEmpty() ? repoRemote : gitRemoteUrlField.getText().trim());
@@ -1281,9 +1321,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         CloudSyncConfig cfg = loadAppConfig().getCloudSync();
 
         CloudSyncProviderType type = cfg.getProviderTypeEnum();
-        boolean isGitBackend = (type == CloudSyncProviderType.GIT_NATIVE
-                || type == CloudSyncProviderType.GITHUB_REPO
-                || type == CloudSyncProviderType.GITEE_REPO);
+        boolean isGitBackend = type.isGitRepositoryMode();
 
         if (isGitBackend && cfg.isGitShowCommitDialog()) {
             SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
@@ -1479,7 +1517,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
         switch (type) {
             case GITHUB_GIST, GITEE_GIST -> providerCardLayout.show(providerCardsPanel, SUBCARD_GIST);
-            case GITHUB_REPO, GITEE_REPO -> providerCardLayout.show(providerCardsPanel, SUBCARD_REPO);
+            case GITHUB_REPO, GITEE_REPO, GITLAB_REPO -> providerCardLayout.show(providerCardsPanel, SUBCARD_REPO);
             case GIT_NATIVE -> providerCardLayout.show(providerCardsPanel, SUBCARD_GIT_NATIVE);
             case WEBDAV -> providerCardLayout.show(providerCardsPanel, SUBCARD_WEBDAV);
             case LOCAL_FOLDER -> providerCardLayout.show(providerCardsPanel, SUBCARD_LOCAL);

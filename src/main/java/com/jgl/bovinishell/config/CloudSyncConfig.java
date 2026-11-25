@@ -257,7 +257,7 @@ public class CloudSyncConfig {
         }
         return switch (type) {
             case GITHUB_GIST, GITEE_GIST -> !getAccessTokenPlain().isBlank();
-            case GITHUB_REPO, GITEE_REPO -> (!getAccessTokenPlain().isBlank() || !getEncryptedAccessToken().isBlank())
+            case GITHUB_REPO, GITEE_REPO, GITLAB_REPO -> (!getAccessTokenPlain().isBlank() || !getEncryptedAccessToken().isBlank())
                     && (!getRawGitRemoteUrl().isBlank() || (!getRepoOwner().isBlank() && !getRepoName().isBlank()));
             case GIT_NATIVE -> !getRawGitRemoteUrl().isBlank();
             case WEBDAV -> !getWebDavUrl().isBlank() && !getWebDavUsername().isBlank();
@@ -508,9 +508,35 @@ public class CloudSyncConfig {
         while (s.startsWith("/")) {
             s = s.substring(1);
         }
+        // 剥离 GitLab / GitHub / Gitee Web URL 中的分支或文件后缀路径（如 /-/tree/main、/tree/dev、/blob/main/...）
+        int dashIdx = s.indexOf("/-/");
+        if (dashIdx >= 0) {
+            s = s.substring(0, dashIdx);
+        }
+        int treeIdx = s.indexOf("/tree/");
+        if (treeIdx >= 0) {
+            s = s.substring(0, treeIdx);
+        }
+        int blobIdx = s.indexOf("/blob/");
+        if (blobIdx >= 0) {
+            s = s.substring(0, blobIdx);
+        }
+        if (s.endsWith(".git")) {
+            s = s.substring(0, s.length() - 4);
+        }
         String[] parts = s.split("/");
-        if (parts.length >= 2) {
+        if (parts.length == 2) {
             return new String[]{parts[0].trim(), parts[1].trim()};
+        } else if (parts.length > 2) {
+            // 兼容 GitLab 多级子组路径（如 group/subgroup/repo -> owner=group/subgroup, repo=repo）
+            StringBuilder ownerBuilder = new StringBuilder();
+            for (int i = 0; i < parts.length - 1; i++) {
+                if (i > 0) {
+                    ownerBuilder.append('/');
+                }
+                ownerBuilder.append(parts[i].trim());
+            }
+            return new String[]{ownerBuilder.toString(), parts[parts.length - 1].trim()};
         } else if (parts.length == 1 && !parts[0].isBlank()) {
             return new String[]{"", parts[0].trim()};
         }
@@ -549,14 +575,17 @@ public class CloudSyncConfig {
 
     public String getRepoOwner() {
         String owner = repoOwner != null ? repoOwner.trim() : "";
+        String repo = repoName != null ? repoName.trim() : "";
         if (!owner.isBlank()) {
-            String[] parts = parseOwnerAndRepo(owner);
-            if (!parts[0].isBlank()) {
-                return parts[0];
+            // 仅当 owner 本身是完整 URL（HTTPS / SSH）时才拆分，保留 GitLab 多级子组路径（如 infra/ops）不被截断
+            if (owner.contains("://") || owner.contains("@")) {
+                String[] parts = parseOwnerAndRepo(owner);
+                if (!parts[0].isBlank()) {
+                    return parts[0];
+                }
             }
             return owner;
         }
-        String repo = repoName != null ? repoName.trim() : "";
         if (!repo.isBlank()) {
             String[] parts = parseOwnerAndRepo(repo);
             if (!parts[0].isBlank()) {
@@ -574,15 +603,17 @@ public class CloudSyncConfig {
 
     public void setRepoOwner(String repoOwner) {
         String clean = repoOwner != null ? repoOwner.trim() : "";
-        String[] parts = parseOwnerAndRepo(clean);
-        if (!parts[0].isBlank()) {
-            this.repoOwner = parts[0];
-            if (!parts[1].isBlank() && (this.repoName == null || this.repoName.isBlank())) {
-                this.repoName = parts[1];
+        if (clean.contains("://") || clean.contains("@")) {
+            String[] parts = parseOwnerAndRepo(clean);
+            if (!parts[0].isBlank()) {
+                this.repoOwner = parts[0];
+                if (!parts[1].isBlank() && (this.repoName == null || this.repoName.isBlank())) {
+                    this.repoName = parts[1];
+                }
+                return;
             }
-        } else {
-            this.repoOwner = clean;
         }
+        this.repoOwner = clean;
     }
 
     public String getRepoName() {
@@ -799,14 +830,16 @@ public class CloudSyncConfig {
     }
 
     /**
-     * 智能解析并推导当前配置下实际生效的 Git 远端仓库 URL（兼容通用 Git 与 GitHub/Gitee 仓库）。
+     * 智能解析并推导当前配置下实际生效的 Git 远端仓库 URL（兼容通用 Git 与 GitHub/Gitee/GitLab 仓库）。
      */
     public String getEffectiveGitRemoteUrl() {
         if (gitRemoteUrl != null && !gitRemoteUrl.isBlank()) {
             return gitRemoteUrl.trim();
         }
         if (repoOwner != null && !repoOwner.isBlank() && repoName != null && !repoName.isBlank()) {
-            String host = (providerType != null && providerType.toLowerCase().contains("gitee")) ? "gitee.com" : "github.com";
+            String p = providerType != null ? providerType.toLowerCase(Locale.ROOT) : "";
+            String host = p.contains("gitee") ? "gitee.com"
+                    : (p.contains("gitlab") ? "gitlab.com" : "github.com");
             return "https://" + host + "/" + repoOwner.trim() + "/" + repoName.trim() + ".git";
         }
         return "";

@@ -184,6 +184,11 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     @Override
     public SyncResult syncSmart(Function<SyncConflictInfo, ConflictResolution> conflictResolver) {
+        return syncSmart(conflictResolver, true);
+    }
+
+    @Override
+    public SyncResult syncSmart(Function<SyncConflictInfo, ConflictResolution> conflictResolver, boolean allowSilentUpload) {
         syncLock.lock();
         try {
             AppConfig appConfig = configRepository.loadConfig();
@@ -201,6 +206,12 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
             Optional<RemoteVaultRecord> remoteOpt = provider.fetchRemoteVault(cfg);
             if (remoteOpt.isEmpty()) {
+                if (!allowSilentUpload) {
+                    syncLocalGitWorkspaceBaselineIfPossible(cfg, 0L, "");
+                    String idleMsg = "远端仓库尚无同步记录，请在 Commit 面板手动提交并推送";
+                    updateStatus(SyncStatus.IDLE, 0L, idleMsg);
+                    return SyncResult.ok(ActionType.UP_TO_DATE, 0L, 0, localCounts, idleMsg);
+                }
                 // 远端尚未初始化保险箱，直接加密推送第 1 版
                 return performUploadAndPersist(appConfig, cfg, provider, localSnapshot, masterPassword, 1L, "");
             }
@@ -237,8 +248,14 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                         ImportStrategy.OVERWRITE, ActionType.PULLED);
             }
 
-            // 3. 本地已修改、远端未变 -> 递增版本号加密推送
+            // 3. 本地已修改、远端未变 -> 允许静默上传时递增版本号加密推送，否则留给用户在 Commit 面板手动提交
             if (!localUnchanged && remoteUnchanged) {
+                if (!allowSilentUpload) {
+                    syncLocalGitWorkspaceBaselineIfPossible(cfg, remoteRev, "");
+                    String pendingMsg = "本地存在未提交变更，请在 Commit 面板手动提交并推送";
+                    updateStatus(SyncStatus.IDLE, remoteRev, pendingMsg);
+                    return SyncResult.ok(ActionType.UP_TO_DATE, remoteRev, 0, localCounts, pendingMsg);
+                }
                 long nextRev = remoteRev + 1L;
                 return performUploadAndPersist(appConfig, cfg, provider, localSnapshot, masterPassword,
                         nextRev, remoteRec.versionToken());
@@ -287,7 +304,13 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
     @Override
     public CompletableFuture<SyncResult> syncSmartAsync(Function<SyncConflictInfo, ConflictResolution> conflictResolver) {
-        return CompletableFuture.supplyAsync(() -> syncSmart(conflictResolver), AppExecutors.virtualExecutor());
+        return syncSmartAsync(conflictResolver, true);
+    }
+
+    @Override
+    public CompletableFuture<SyncResult> syncSmartAsync(
+            Function<SyncConflictInfo, ConflictResolution> conflictResolver, boolean allowSilentUpload) {
+        return CompletableFuture.supplyAsync(() -> syncSmart(conflictResolver, allowSilentUpload), AppExecutors.virtualExecutor());
     }
 
     @Override
@@ -856,7 +879,11 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                 return;
             }
             CloudSyncConfig cfg = loadCloudSyncConfig();
-            if (!cfg.isEnabled() || !cfg.isAutoPushOnChange() || !hasEffectiveMasterPassword(cfg)) {
+            // 所有 Git 仓库模式（通用 Git + GitHub / Gitee / GitLab 私有仓库）的提交与推送
+            // 统一由用户在 Commit / Git Log 面板手动控制，不在本地保存事件中静默自动推送生成 chore(sync) 提交
+            if (!cfg.isEnabled() || !cfg.isAutoPushOnChange()
+                    || cfg.getProviderTypeEnum().isGitRepositoryMode()
+                    || !hasEffectiveMasterPassword(cfg)) {
                 return;
             }
             ConfigFileType savedType = event != null ? ConfigFileType.fromFileName(event.getFileName()) : null;

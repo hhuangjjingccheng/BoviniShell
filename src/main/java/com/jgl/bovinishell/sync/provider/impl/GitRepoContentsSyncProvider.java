@@ -32,16 +32,18 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 基于 GitHub / Gitee 私有 Git 仓库 Contents REST API 的无服务器云同步实现。
+ * 基于 GitHub / Gitee / GitLab 私有 Git 仓库 REST API 的无服务器云同步实现。
  * <p>
  * 无需用户本机安装 {@code git} 命令行或引入重量级 {@code JGit} 依赖，
- * 直接通过 HTTPS REST API 与文件 {@code sha} 乐观锁完成原子版本提交与历史留痕。
+ * 直接通过 HTTPS REST API 与乐观锁（GitHub/Gitee 文件 {@code sha}、GitLab {@code last_commit_id}）
+ * 完成原子版本提交与历史留痕；GitLab 模式同时兼容 gitlab.com 与自建私有实例。
  */
 @Singleton
 public class GitRepoContentsSyncProvider implements CloudSyncProvider {
     private static final Logger log = LoggerFactory.getLogger(GitRepoContentsSyncProvider.class);
     private static final String GITHUB_API_BASE = "https://api.github.com";
     private static final String GITEE_API_BASE = "https://gitee.com/api/v5";
+    private static final String GITLAB_API_BASE = "https://gitlab.com/api/v4";
 
     private final HttpClient httpClient;
     private final Gson gson = new Gson();
@@ -59,26 +61,29 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
 
     @Override
     public Set<CloudSyncProviderType> getSupportedTypes() {
-        return EnumSet.of(CloudSyncProviderType.GITHUB_REPO, CloudSyncProviderType.GITEE_REPO);
+        return EnumSet.of(
+                CloudSyncProviderType.GITHUB_REPO,
+                CloudSyncProviderType.GITEE_REPO,
+                CloudSyncProviderType.GITLAB_REPO
+        );
     }
 
     @Override
     public void testConnection(CloudSyncConfig config) {
         validateRepoConfig(config);
         String token = config.getAccessTokenPlain().trim();
-        boolean isGitee = config.getProviderTypeEnum() == CloudSyncProviderType.GITEE_REPO;
-        String repoUrl = resolveBaseUrl(config) + "/repos/"
-                + encodeSegment(config.getRepoOwner()) + "/" + encodeSegment(config.getRepoName());
+        CloudSyncProviderType providerType = config.getProviderTypeEnum();
+        String repoUrl = buildProjectMetaUrl(config, providerType);
 
-        HttpRequest req = baseRequest(repoUrl, token, isGitee).GET().build();
+        HttpRequest req = baseRequest(repoUrl, token, providerType).GET().build();
         HttpResponse<String> resp = sendRequest(req);
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            handleHttpError("私有仓库访问校验", resp, isGitee);
+            handleHttpError("私有仓库访问校验", resp, providerType);
         }
     }
 
     /**
-     * 根据配置中的远程仓库信息与访问令牌，向 GitHub 或 Gitee API 拉取仓库的真实所属者、仓库名称及默认分支。
+     * 根据配置中的远程仓库信息与访问令牌，向 GitHub / Gitee / GitLab API 拉取仓库的真实所属者、仓库名称及默认分支。
      *
      * @param config 云同步配置（需包含有效的 repoOwner/repoName 或 gitRemoteUrl，以及可选的 PAT 访问令牌）
      * @return 远端仓库元信息
@@ -95,34 +100,60 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
         }
 
         String token = config.getAccessTokenPlain().trim();
-        boolean isGitee = config.getProviderTypeEnum() == CloudSyncProviderType.GITEE_REPO;
-        String repoUrl = resolveBaseUrl(config) + "/repos/"
-                + encodeSegment(owner) + "/" + encodeSegment(repo);
+        CloudSyncProviderType providerType = config.getProviderTypeEnum();
+        String repoUrl = buildProjectMetaUrl(config, providerType);
 
-        HttpRequest req = baseRequest(repoUrl, token, isGitee).GET().build();
+        HttpRequest req = baseRequest(repoUrl, token, providerType).GET().build();
         HttpResponse<String> resp = sendRequest(req);
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            handleHttpError("拉取仓库元信息", resp, isGitee);
+            handleHttpError("拉取仓库元信息", resp, providerType);
         }
 
         JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
         String resolvedOwner = owner;
-        if (obj.has("owner") && obj.get("owner").isJsonObject()) {
-            JsonObject ownerObj = obj.getAsJsonObject("owner");
-            if (ownerObj.has("login") && !ownerObj.get("login").getAsString().isBlank()) {
-                resolvedOwner = ownerObj.get("login").getAsString().trim();
-            }
-        }
         String resolvedRepo = repo;
-        if (obj.has("name") && !obj.get("name").getAsString().isBlank()) {
-            resolvedRepo = obj.get("name").getAsString().trim();
+        String htmlUrl = "";
+        boolean isPrivate = false;
+
+        if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+            if (obj.has("namespace") && obj.get("namespace").isJsonObject()) {
+                JsonObject nsObj = obj.getAsJsonObject("namespace");
+                if (nsObj.has("full_path") && !nsObj.get("full_path").isJsonNull()
+                        && !nsObj.get("full_path").getAsString().isBlank()) {
+                    resolvedOwner = nsObj.get("full_path").getAsString().trim();
+                } else if (nsObj.has("path") && !nsObj.get("path").isJsonNull()
+                        && !nsObj.get("path").getAsString().isBlank()) {
+                    resolvedOwner = nsObj.get("path").getAsString().trim();
+                }
+            }
+            if (obj.has("path") && !obj.get("path").isJsonNull() && !obj.get("path").getAsString().isBlank()) {
+                resolvedRepo = obj.get("path").getAsString().trim();
+            } else if (obj.has("name") && !obj.get("name").isJsonNull() && !obj.get("name").getAsString().isBlank()) {
+                resolvedRepo = obj.get("name").getAsString().trim();
+            }
+            htmlUrl = obj.has("web_url") && !obj.get("web_url").isJsonNull() ? obj.get("web_url").getAsString() : "";
+            String visibility = obj.has("visibility") && !obj.get("visibility").isJsonNull()
+                    ? obj.get("visibility").getAsString() : "private";
+            isPrivate = !"public".equalsIgnoreCase(visibility);
+        } else {
+            if (obj.has("owner") && obj.get("owner").isJsonObject()) {
+                JsonObject ownerObj = obj.getAsJsonObject("owner");
+                if (ownerObj.has("login") && !ownerObj.get("login").getAsString().isBlank()) {
+                    resolvedOwner = ownerObj.get("login").getAsString().trim();
+                }
+            }
+            if (obj.has("name") && !obj.get("name").getAsString().isBlank()) {
+                resolvedRepo = obj.get("name").getAsString().trim();
+            }
+            htmlUrl = obj.has("html_url") && !obj.get("html_url").isJsonNull() ? obj.get("html_url").getAsString() : "";
+            isPrivate = obj.has("private") && !obj.get("private").isJsonNull() && obj.get("private").getAsBoolean();
         }
+
         String defaultBranch = AppConstants.DEFAULT_CLOUD_SYNC_BRANCH;
-        if (obj.has("default_branch") && !obj.get("default_branch").getAsString().isBlank()) {
+        if (obj.has("default_branch") && !obj.get("default_branch").isJsonNull()
+                && !obj.get("default_branch").getAsString().isBlank()) {
             defaultBranch = obj.get("default_branch").getAsString().trim();
         }
-        String htmlUrl = obj.has("html_url") ? obj.get("html_url").getAsString() : "";
-        boolean isPrivate = obj.has("private") && obj.get("private").getAsBoolean();
         String description = obj.has("description") && !obj.get("description").isJsonNull()
                 ? obj.get("description").getAsString() : "";
 
@@ -133,16 +164,16 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
     public Optional<RemoteVaultRecord> fetchRemoteVault(CloudSyncConfig config) {
         validateRepoConfig(config);
         String token = config.getAccessTokenPlain().trim();
-        boolean isGitee = config.getProviderTypeEnum() == CloudSyncProviderType.GITEE_REPO;
-        String url = buildContentsUrl(config) + "?ref=" + encodeSegment(config.getRepoBranch());
+        CloudSyncProviderType providerType = config.getProviderTypeEnum();
+        String url = buildContentsUrl(config, providerType) + "?ref=" + encodeSegment(config.getRepoBranch());
 
-        HttpRequest req = baseRequest(url, token, isGitee).GET().build();
+        HttpRequest req = baseRequest(url, token, providerType).GET().build();
         HttpResponse<String> resp = sendRequest(req);
         if (resp.statusCode() == 404) {
             return Optional.empty();
         }
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            handleHttpError("拉取仓库同步文件", resp, isGitee);
+            handleHttpError("拉取仓库同步文件", resp, providerType);
         }
 
         JsonElement parsed = JsonParser.parseString(resp.body());
@@ -170,19 +201,30 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
             return Optional.empty();
         }
 
-        String blobSha = obj.has("sha") && !obj.get("sha").isJsonNull() ? obj.get("sha").getAsString() : "";
-        return Optional.of(new RemoteVaultRecord(envelope, rawVaultJson, blobSha, config.getRepoFilePath()));
+        String versionToken = "";
+        if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+            if (obj.has("last_commit_id") && !obj.get("last_commit_id").isJsonNull()) {
+                versionToken = obj.get("last_commit_id").getAsString();
+            } else if (obj.has("blob_id") && !obj.get("blob_id").isJsonNull()) {
+                versionToken = obj.get("blob_id").getAsString();
+            }
+        } else if (obj.has("sha") && !obj.get("sha").isJsonNull()) {
+            versionToken = obj.get("sha").getAsString();
+        }
+        return Optional.of(new RemoteVaultRecord(envelope, rawVaultJson, versionToken, config.getRepoFilePath()));
     }
 
     @Override
     public RemoteUploadResult uploadRemoteVault(CloudSyncConfig config, String envelopeJson, String expectedVersionToken) {
         validateRepoConfig(config);
         String token = config.getAccessTokenPlain().trim();
-        boolean isGitee = config.getProviderTypeEnum() == CloudSyncProviderType.GITEE_REPO;
+        CloudSyncProviderType providerType = config.getProviderTypeEnum();
+        boolean isGitee = providerType == CloudSyncProviderType.GITEE_REPO;
+        boolean isGitLab = providerType == CloudSyncProviderType.GITLAB_REPO;
 
         String effectiveSha = expectedVersionToken != null ? expectedVersionToken.trim() : "";
         if (effectiveSha.isEmpty()) {
-            // 若调用方未提供前置 SHA，主动探测一次以判断是新建文件还是更新已有文件
+            // 若调用方未提供前置版本令牌，主动探测一次以判断是新建文件还是更新已有文件
             Optional<RemoteVaultRecord> existing = fetchRemoteVault(config);
             if (existing.isPresent()) {
                 effectiveSha = existing.get().versionToken();
@@ -192,45 +234,74 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
         SyncVaultEnvelope parsedEnv = gson.fromJson(envelopeJson, SyncVaultEnvelope.class);
         long rev = parsedEnv != null ? parsedEnv.getRevision() : 1L;
         String commitMessage = config.resolveCommitMessage(rev);
+        String base64Content = Base64.getEncoder().encodeToString(envelopeJson.getBytes(StandardCharsets.UTF_8));
 
         JsonObject body = new JsonObject();
-        body.addProperty("message", commitMessage);
-        body.addProperty("content", Base64.getEncoder().encodeToString(envelopeJson.getBytes(StandardCharsets.UTF_8)));
-        body.addProperty("branch", config.getRepoBranch());
-        if (!effectiveSha.isEmpty()) {
-            body.addProperty("sha", effectiveSha);
-        }
-        if (!config.getGitAuthorName().isBlank() && !config.getGitAuthorEmail().isBlank()) {
-            JsonObject committer = new JsonObject();
-            committer.addProperty("name", config.getGitAuthorName());
-            committer.addProperty("email", config.getGitAuthorEmail());
-            body.add("committer", committer);
+        if (isGitLab) {
+            body.addProperty("branch", config.getRepoBranch());
+            body.addProperty("commit_message", commitMessage);
+            body.addProperty("content", base64Content);
+            body.addProperty("encoding", "base64");
+            if (!effectiveSha.isEmpty()) {
+                body.addProperty("last_commit_id", effectiveSha);
+            }
+            if (!config.getGitAuthorName().isBlank()) {
+                body.addProperty("author_name", config.getGitAuthorName());
+            }
+            if (!config.getGitAuthorEmail().isBlank()) {
+                body.addProperty("author_email", config.getGitAuthorEmail());
+            }
+        } else {
+            body.addProperty("message", commitMessage);
+            body.addProperty("content", base64Content);
+            body.addProperty("branch", config.getRepoBranch());
+            if (!effectiveSha.isEmpty()) {
+                body.addProperty("sha", effectiveSha);
+            }
+            if (!config.getGitAuthorName().isBlank() && !config.getGitAuthorEmail().isBlank()) {
+                JsonObject committer = new JsonObject();
+                committer.addProperty("name", config.getGitAuthorName());
+                committer.addProperty("email", config.getGitAuthorEmail());
+                body.add("committer", committer);
+            }
         }
         String requestJson = gson.toJson(body);
 
-        // GitHub Contents API 新建与更新统一使用 PUT；Gitee Contents API 新建使用 POST，带 sha 更新使用 PUT
-        String httpMethod = (isGitee && effectiveSha.isEmpty()) ? "POST" : "PUT";
-        HttpRequest req = baseRequest(buildContentsUrl(config), token, isGitee)
+        // GitHub Contents API 新建与更新统一使用 PUT；Gitee / GitLab 新建使用 POST，更新使用 PUT
+        String httpMethod = ((isGitee || isGitLab) && effectiveSha.isEmpty()) ? "POST" : "PUT";
+        HttpRequest req = baseRequest(buildContentsUrl(config, providerType), token, providerType)
                 .header("Content-Type", "application/json; charset=utf-8")
                 .method(httpMethod, HttpRequest.BodyPublishers.ofString(requestJson, StandardCharsets.UTF_8))
                 .build();
 
         HttpResponse<String> resp = sendRequest(req);
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            handleHttpError("提交加密保险箱至 Git 仓库", resp, isGitee);
+            handleHttpError("提交加密保险箱至 Git 仓库", resp, providerType);
         }
 
         String newSha = "";
         try {
             JsonObject respObj = JsonParser.parseString(resp.body()).getAsJsonObject();
-            if (respObj.has("content") && respObj.get("content").isJsonObject()) {
+            if (isGitLab) {
+                if (respObj.has("last_commit_id") && !respObj.get("last_commit_id").isJsonNull()) {
+                    newSha = respObj.get("last_commit_id").getAsString();
+                } else if (respObj.has("commit_id") && !respObj.get("commit_id").isJsonNull()) {
+                    newSha = respObj.get("commit_id").getAsString();
+                } else if (respObj.has("blob_id") && !respObj.get("blob_id").isJsonNull()) {
+                    newSha = respObj.get("blob_id").getAsString();
+                } else {
+                    newSha = resp.headers().firstValue("X-Gitlab-Last-Commit-Id")
+                            .or(() -> resp.headers().firstValue("X-Gitlab-Blob-Id"))
+                            .orElse("gitlab-rev-" + rev);
+                }
+            } else if (respObj.has("content") && respObj.get("content").isJsonObject()) {
                 JsonObject contentObj = respObj.getAsJsonObject("content");
                 if (contentObj.has("sha") && !contentObj.get("sha").isJsonNull()) {
                     newSha = contentObj.get("sha").getAsString();
                 }
             }
         } catch (Exception e) {
-            log.trace("解析上传响应中的 SHA 异常: {}", e.getMessage());
+            log.trace("解析上传响应中的版本令牌异常: {}", e.getMessage());
         }
         return new RemoteUploadResult(newSha, config.getRepoFilePath());
     }
@@ -246,10 +317,24 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
         }
     }
 
-    private static String buildContentsUrl(CloudSyncConfig config) {
+    private static String buildProjectMetaUrl(CloudSyncConfig config, CloudSyncProviderType providerType) {
+        if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+            return resolveBaseUrl(config) + "/projects/" + encodeGitLabProjectId(config);
+        }
+        return resolveBaseUrl(config) + "/repos/"
+                + encodeSegment(config.getRepoOwner()) + "/" + encodeSegment(config.getRepoName());
+    }
+
+    private static String buildContentsUrl(CloudSyncConfig config, CloudSyncProviderType providerType) {
         String rawPath = config.getRepoFilePath();
         while (rawPath.startsWith("/")) {
             rawPath = rawPath.substring(1);
+        }
+        if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+            return resolveBaseUrl(config) + "/projects/"
+                    + encodeGitLabProjectId(config)
+                    + "/repository/files/"
+                    + encodeSegment(rawPath);
         }
         String[] segments = rawPath.split("/");
         StringBuilder encodedPath = new StringBuilder();
@@ -265,7 +350,22 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
                 + encodedPath;
     }
 
-    private static String resolveBaseUrl(CloudSyncConfig config) {
+    private static String encodeGitLabProjectId(CloudSyncConfig config) {
+        String owner = config.getRepoOwner().trim();
+        while (owner.startsWith("/")) {
+            owner = owner.substring(1);
+        }
+        while (owner.endsWith("/")) {
+            owner = owner.substring(0, owner.length() - 1);
+        }
+        String repo = config.getRepoName().trim();
+        while (repo.startsWith("/")) {
+            repo = repo.substring(1);
+        }
+        return encodeSegment(owner + "/" + repo);
+    }
+
+    public static String resolveBaseUrl(CloudSyncConfig config) {
         if (!config.getCustomApiBaseUrl().isBlank()) {
             String clean = config.getCustomApiBaseUrl().trim();
             while (clean.endsWith("/")) {
@@ -273,18 +373,62 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
             }
             return clean;
         }
-        return config.getProviderTypeEnum() == CloudSyncProviderType.GITEE_REPO
-                ? GITEE_API_BASE : GITHUB_API_BASE;
+        CloudSyncProviderType type = config.getProviderTypeEnum();
+        if (type == CloudSyncProviderType.GITEE_REPO) {
+            return GITEE_API_BASE;
+        }
+        if (type == CloudSyncProviderType.GITLAB_REPO) {
+            String derived = deriveGitLabApiBaseFromRemoteUrl(config.getRawGitRemoteUrl());
+            return !derived.isEmpty() ? derived : GITLAB_API_BASE;
+        }
+        return GITHUB_API_BASE;
     }
 
-    private static HttpRequest.Builder baseRequest(String url, String token, boolean isGitee) {
+    /**
+     * 支持自建 GitLab 实例：从完整远端仓库地址（HTTPS 或 SSH）自动推导 {@code <origin>/api/v4} 接口基地址。
+     */
+    private static String deriveGitLabApiBaseFromRemoteUrl(String remoteUrl) {
+        if (remoteUrl == null || remoteUrl.isBlank()) {
+            return "";
+        }
+        String trimmed = remoteUrl.trim();
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            try {
+                URI uri = URI.create(trimmed);
+                if (uri.getScheme() != null && uri.getHost() != null && !uri.getHost().isBlank()) {
+                    int port = uri.getPort();
+                    String authority = port > 0 ? uri.getHost() + ":" + port : uri.getHost();
+                    return uri.getScheme() + "://" + authority + "/api/v4";
+                }
+            } catch (Exception ignored) {
+                return "";
+            }
+        } else if (trimmed.contains("@") && trimmed.contains(":")) {
+            int atIdx = trimmed.indexOf('@');
+            int colonIdx = trimmed.indexOf(':', atIdx + 1);
+            if (colonIdx > atIdx + 1) {
+                String host = trimmed.substring(atIdx + 1, colonIdx).trim();
+                if (!host.isBlank()) {
+                    return "https://" + host + "/api/v4";
+                }
+            }
+        }
+        return "";
+    }
+
+    private static HttpRequest.Builder baseRequest(String url, String token, CloudSyncProviderType providerType) {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(AppConstants.CLOUD_SYNC_HTTP_TIMEOUT_SECONDS))
                 .header("User-Agent", "BoviniShell/" + AppConstants.APP_VERSION);
-        if (isGitee) {
+        if (providerType == CloudSyncProviderType.GITEE_REPO) {
             if (token != null && !token.isBlank()) {
                 builder.header("Authorization", "token " + token);
+            }
+            builder.header("Accept", "application/json");
+        } else if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+            if (token != null && !token.isBlank()) {
+                builder.header("PRIVATE-TOKEN", token);
             }
             builder.header("Accept", "application/json");
         } else {
@@ -309,7 +453,7 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
         return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private static void handleHttpError(String action, HttpResponse<String> resp, boolean isGitee) {
+    private static void handleHttpError(String action, HttpResponse<String> resp, CloudSyncProviderType providerType) {
         int code = resp.statusCode();
         String body = resp.body() != null ? resp.body() : "";
         if (code == 401) {
@@ -317,6 +461,10 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
                     action + "失败 (HTTP 401)：访问令牌 (Token) 无效或已过期，请核对后重试。");
         }
         if (code == 403) {
+            if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+                throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                        action + "失败 (HTTP 403)：GitLab 访问令牌权限不足，请确认已勾选「api」或「write_repository」权限。\n" + abbreviate(body));
+            }
             if (body.contains("Resource not accessible by personal access token")) {
                 throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
                         action + "失败 (HTTP 403)：GitHub Fine-grained Token 缺少「Contents」读写权限！\n\n"
@@ -335,6 +483,10 @@ public class GitRepoContentsSyncProvider implements CloudSyncProvider {
                     action + "失败 (HTTP 403)：权限不足被拒绝，请确认 Token 拥有该仓库的读写权限。\n" + abbreviate(body));
         }
         if (code == 404) {
+            if (providerType == CloudSyncProviderType.GITLAB_REPO) {
+                throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                        action + "失败 (HTTP 404)：未找到该 GitLab 仓库或文件，请检查「仓库所属者（含分组路径）」与「仓库名称」是否正确，以及 Token 是否拥有访问权限。");
+            }
             throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
                     action + "失败 (HTTP 404)：未找到该 Git 仓库或文件，请检查「仓库所属者」与「仓库名称」是否正确，以及 Token 是否已被授权访问该私有仓库。");
         }

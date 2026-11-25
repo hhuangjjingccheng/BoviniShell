@@ -68,7 +68,7 @@
   },
   "cloudSync": {
     "enabled": false,
-    "providerType": "GITHUB_GIST",
+    "providerType": "GIT_NATIVE",
     "syncOnStartup": true,
     "autoPushOnChange": false,
     "syncSessions": true,

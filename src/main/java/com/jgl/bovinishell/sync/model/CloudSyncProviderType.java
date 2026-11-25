@@ -24,6 +24,10 @@ public enum CloudSyncProviderType {
      */
     GITEE_REPO(I18nKeys.CLOUD_SYNC_PROVIDER_GITEE_REPO),
     /**
+     * GitLab 私有 Git 仓库 (Repository Files REST API v4，支持 gitlab.com 与自建实例)
+     */
+    GITLAB_REPO(I18nKeys.CLOUD_SYNC_PROVIDER_GITLAB_REPO),
+    /**
      * 通用 Git 仓库 (本机 Git 引擎 / 支持 SSH / 任意远端)
      */
     GIT_NATIVE(I18nKeys.CLOUD_SYNC_PROVIDER_GIT_NATIVE),
@@ -69,18 +73,18 @@ public enum CloudSyncProviderType {
      * @return 若为 Git 仓库模式返回 true
      */
     public boolean isGitRepositoryMode() {
-        return this == GITHUB_REPO || this == GITEE_REPO || this == GIT_NATIVE;
+        return this == GITHUB_REPO || this == GITEE_REPO || this == GITLAB_REPO || this == GIT_NATIVE;
     }
 
     /**
-     * 根据标识字符串安全解析后端类型枚举，无法匹配时默认返回 GITHUB_GIST。
+     * 根据标识字符串安全解析后端类型枚举，无法匹配时默认返回 GIT_NATIVE。
      *
      * @param code 类型标识字符串
      * @return 对应的 CloudSyncProviderType 枚举值
      */
     public static CloudSyncProviderType fromCode(String code) {
         if (code == null || code.isBlank()) {
-            return GITHUB_GIST;
+            return GIT_NATIVE;
         }
         String normalized = code.trim().toUpperCase();
         for (CloudSyncProviderType type : values()) {
@@ -88,7 +92,7 @@ public enum CloudSyncProviderType {
                 return type;
             }
         }
-        return GITHUB_GIST;
+        return GIT_NATIVE;
     }
 
     @Override

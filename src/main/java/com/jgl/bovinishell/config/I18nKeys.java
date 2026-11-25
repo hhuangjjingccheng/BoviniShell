@@ -669,6 +669,7 @@ public interface I18nKeys {
     String CLOUD_SYNC_PROVIDER_GITEE_GIST = "cloud_sync.provider.gitee_gist";
     String CLOUD_SYNC_PROVIDER_GITHUB_REPO = "cloud_sync.provider.github_repo";
     String CLOUD_SYNC_PROVIDER_GITEE_REPO = "cloud_sync.provider.gitee_repo";
+    String CLOUD_SYNC_PROVIDER_GITLAB_REPO = "cloud_sync.provider.gitlab_repo";
     String CLOUD_SYNC_PROVIDER_GIT_NATIVE = "cloud_sync.provider.git_native";
     String CLOUD_SYNC_PROVIDER_WEBDAV = "cloud_sync.provider.webdav";
     String CLOUD_SYNC_PROVIDER_LOCAL_FOLDER = "cloud_sync.provider.local_folder";

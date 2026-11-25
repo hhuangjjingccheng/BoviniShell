@@ -74,12 +74,35 @@ public interface CloudSyncService {
     SyncResult syncSmart(Function<SyncConflictInfo, ConflictResolution> conflictResolver);
 
     /**
+     * 执行三路状态检测的智能同步，支持控制是否允许在远端为空或仅本地改动时静默自动上传提交。
+     *
+     * @param conflictResolver  检测到双端修改冲突时的决策回调
+     * @param allowSilentUpload false 时仅执行拉取与冲突弹窗决策，绝不静默向远端生成自动 commit
+     * @return 同步执行结果
+     */
+    default SyncResult syncSmart(Function<SyncConflictInfo, ConflictResolution> conflictResolver, boolean allowSilentUpload) {
+        return syncSmart(conflictResolver);
+    }
+
+    /**
      * 异步执行三路状态检测的智能同步。
      *
      * @param conflictResolver 冲突决策回调
      * @return 异步同步结果
      */
     CompletableFuture<SyncResult> syncSmartAsync(Function<SyncConflictInfo, ConflictResolution> conflictResolver);
+
+    /**
+     * 异步执行三路状态检测的智能同步，支持控制是否允许静默自动上传提交。
+     *
+     * @param conflictResolver  冲突决策回调
+     * @param allowSilentUpload false 时仅执行拉取与冲突弹窗决策，绝不静默向远端生成自动 commit
+     * @return 异步同步结果
+     */
+    default CompletableFuture<SyncResult> syncSmartAsync(
+            Function<SyncConflictInfo, ConflictResolution> conflictResolver, boolean allowSilentUpload) {
+        return syncSmartAsync(conflictResolver);
+    }
 
     /**
      * 立即将本机当前配置打包加密并推送到云端。
