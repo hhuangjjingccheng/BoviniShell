@@ -94,14 +94,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private final Window ownerWindow;
     private EventBusManager.Subscription syncStateSubscription;
 
-    // 顶部状态与快捷按钮
+    // 顶部状态与快捷按钮（所有 Git 同步/拉取/推送操作统一收敛至左侧 Commit 与底部 Git Log & Console，此处仅保留测试连接）
     private JCheckBox enabledCheckBox;
     private JLabel statusBadgeLabel;
-    private JButton smartSyncBtn;
-    private JButton pushBtn;
-    private JButton pullBtn;
     private JButton testConnBtn;
-    private JButton backupsBtn;
+    private JPanel statusActionRow;
 
     // 存储后端切换
     private DropdownSelectButton<CloudSyncProviderType> providerSelectBtn;
@@ -165,8 +162,23 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private JCheckBox syncOnStartupCheckBox;
     private JCheckBox autoPushOnChangeCheckBox;
 
+    private static volatile boolean autoSyncOnApplyEnabled = true;
+
     private boolean userExplicitlyUncheckedEnabled = false;
+    private boolean wasConfiguredOnLoad = false;
+    private boolean wasEnabledOnLoad = false;
+    private String remoteIdentityOnLoad = "";
+    private boolean fetchedMetadataInSession = false;
+    private Runnable onAutoPopulatedCallback;
     private final Consumer<CloudSyncStateEvent> stateEventSubscriber = this::onSyncStateEvent;
+
+    public static void setAutoSyncOnApplyEnabled(boolean enabled) {
+        autoSyncOnApplyEnabled = enabled;
+    }
+
+    public void setOnAutoPopulatedCallback(Runnable callback) {
+        this.onAutoPopulatedCallback = callback;
+    }
 
     /**
      * 构造云同步设置面板。
@@ -265,29 +277,15 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         topRow.add(statusBadgeLabel, BorderLayout.EAST);
         card.add(topRow, BorderLayout.NORTH);
 
-        JPanel actionRow = new JPanel();
-        actionRow.setLayout(new BoxLayout(actionRow, BoxLayout.X_AXIS));
-        actionRow.setOpaque(false);
+        statusActionRow = new JPanel();
+        statusActionRow.setLayout(new BoxLayout(statusActionRow, BoxLayout.X_AXIS));
+        statusActionRow.setOpaque(false);
 
         Color iconFg = UIManager.getColor("Button.foreground");
-        smartSyncBtn = createActionButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_SMART_SYNC),
-                AppIcons.REFRESH, ThemeUtils.getInfoColor(), true);
-        pushBtn = createActionButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_PUSH),
-                AppIcons.UPLOAD, iconFg, false);
-        pullBtn = createActionButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_PULL),
-                AppIcons.DOWNLOAD, iconFg, false);
         testConnBtn = createActionButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_TEST),
                 AppIcons.FLASH, iconFg, false);
-        backupsBtn = createActionButton(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BACKUPS),
-                AppIcons.FOLDER, iconFg, false);
-
-        for (JButton btn : new JButton[]{smartSyncBtn, pushBtn, pullBtn, testConnBtn, backupsBtn}) {
-            if (actionRow.getComponentCount() > 0) {
-                actionRow.add(Box.createHorizontalStrut(8));
-            }
-            actionRow.add(btn);
-        }
-        card.add(actionRow, BorderLayout.SOUTH);
+        statusActionRow.add(testConnBtn);
+        card.add(statusActionRow, BorderLayout.SOUTH);
 
         return card;
     }
@@ -704,10 +702,6 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         });
 
         testConnBtn.addActionListener(e -> runTestConnection());
-        smartSyncBtn.addActionListener(e -> runSmartSync());
-        pushBtn.addActionListener(e -> runPushNow());
-        pullBtn.addActionListener(e -> runPullNow());
-        backupsBtn.addActionListener(e -> openLocalBackupRestoreChooser());
 
         syncStateSubscription = EventBusManager.subscribeWeak(this, CloudSyncStateEvent.class, stateEventSubscriber);
     }
@@ -730,6 +724,10 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         CloudSyncConfig cfg = appConfig != null ? appConfig.getCloudSync() : new CloudSyncConfig();
 
         userExplicitlyUncheckedEnabled = false;
+        wasConfiguredOnLoad = cfg.isConfigured();
+        wasEnabledOnLoad = cfg.isEnabled();
+        remoteIdentityOnLoad = buildRemoteIdentity(cfg);
+        fetchedMetadataInSession = false;
         boolean autoEnabled = cfg.isEnabled() || cfg.hasValidBackendCredentials() || cfg.getLastSyncedRevision() > 0;
         enabledCheckBox.setSelected(autoEnabled);
         CloudSyncProviderType type = cfg.getProviderTypeEnum();
@@ -808,7 +806,104 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             return;
         }
         CloudSyncConfig cfg = appConfig.getCloudSync();
-        populateSyncConfigFromForm(cfg);
+        populateSyncConfigFromForm(cfg, true);
+    }
+
+    /**
+     * 无副作用只读快照：将当前表单内容写入临时配置对象用于变更检测，不修改 UI 控件状态。
+     */
+    public void applyToConfigReadOnly(AppConfig appConfig) {
+        if (appConfig == null) {
+            return;
+        }
+        CloudSyncConfig cfg = appConfig.getCloudSync();
+        populateSyncConfigFromForm(cfg, false);
+    }
+
+    /**
+     * 判断本次点击「应用/确定」保存后是否需要触发首次智能同步与双端冲突检测弹窗。
+     * <p>
+     * 触发条件：当前配置已完整生效，且满足以下任一情形：
+     * <ul>
+     *   <li>用户在当前设置会话中刚刚执行了「拉取...」并成功获取远端仓库信息；</li>
+     *   <li>首次完成云同步配置或从禁用切换为启用；</li>
+     *   <li>远端同步目标仓库发生变更。</li>
+     * </ul>
+     */
+    public boolean shouldTriggerInitialSyncAfterApply(AppConfig appliedConfig) {
+        if (appliedConfig == null || appliedConfig.getCloudSync() == null) {
+            return false;
+        }
+        CloudSyncConfig cfg = appliedConfig.getCloudSync();
+        if (!cfg.isConfigured()) {
+            return false;
+        }
+        String currentIdentity = buildRemoteIdentity(cfg);
+        return fetchedMetadataInSession
+                || !wasConfiguredOnLoad
+                || !wasEnabledOnLoad
+                || !currentIdentity.equals(remoteIdentityOnLoad);
+    }
+
+    /**
+     * 在「应用/确定」保存配置后按需执行首次智能同步：若检测到本地与云端均有数据冲突，
+     * 自动弹出 {@link CloudSyncConflictDialog}（「检测到云同步数据冲突」）供用户选择覆盖或合并策略，
+     * 并将最终同步结果同步至右侧通知中心。
+     */
+    public void triggerInitialSyncIfNeeded(Window parentWindow, AppConfig appliedConfig) {
+        if (!shouldTriggerInitialSyncAfterApply(appliedConfig)) {
+            return;
+        }
+        CloudSyncConfig cfg = appliedConfig.getCloudSync();
+        wasConfiguredOnLoad = cfg.isConfigured();
+        wasEnabledOnLoad = cfg.isEnabled();
+        remoteIdentityOnLoad = buildRemoteIdentity(cfg);
+        fetchedMetadataInSession = false;
+
+        if (!autoSyncOnApplyEnabled || java.awt.GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        CloudSyncService service = getSyncServiceSafely();
+        if (service == null) {
+            return;
+        }
+        Window target = parentWindow != null ? parentWindow
+                : (ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this));
+        setButtonsBusy(true);
+        service.syncSmartAsync(info -> CloudSyncConflictDialog.showAndResolve(target, info))
+                .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
+                    setButtonsBusy(false);
+                    reloadGistIdFromConfig();
+                    handleSyncResultToast(res, ex);
+                }));
+    }
+
+    private static String buildRemoteIdentity(CloudSyncConfig cfg) {
+        if (cfg == null) {
+            return "";
+        }
+        return String.join("|",
+                cfg.getProviderType(),
+                cfg.getEffectiveGitRemoteUrl(),
+                cfg.getRepoOwner(),
+                cfg.getRepoName(),
+                cfg.getRepoBranch(),
+                cfg.getGistId(),
+                cfg.getWebDavUrl(),
+                cfg.getLocalSyncFolderPath()
+        );
+    }
+
+    public JButton getTestConnBtn() {
+        return testConnBtn;
+    }
+
+    public JPanel getStatusActionRow() {
+        return statusActionRow;
+    }
+
+    public void markFetchedMetadataForTest(boolean fetched) {
+        this.fetchedMetadataInSession = fetched;
     }
 
     /**
@@ -1016,10 +1111,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             if (ex != null) {
                 if (manualTrigger) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    ToastUtils.showError(target, MessageFormat.format(
+                    String errMsg = MessageFormat.format(
                             I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_ERR),
                             cause.getMessage()
-                    ));
+                    );
+                    ToastUtils.showError(target, errMsg);
+                    CloudSyncNotificationHelper.postError("拉取仓库信息失败", errMsg);
                 }
             } else if (meta != null) {
                 if (!meta.owner().isBlank()) {
@@ -1038,19 +1135,28 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 }
                 userExplicitlyUncheckedEnabled = false;
                 enabledCheckBox.setSelected(true);
+                fetchedMetadataInSession = true;
                 if (manualTrigger) {
-                    ToastUtils.showSuccess(target, MessageFormat.format(
+                    String okMsg = MessageFormat.format(
                             I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_FETCH_REPO_OK),
                             meta.owner(), meta.repo(), meta.defaultBranch()
-                    ));
+                    );
+                    ToastUtils.showSuccess(target, okMsg);
+                    CloudSyncNotificationHelper.postSuccess("拉取仓库信息成功", okMsg);
                 }
             }
         }));
     }
 
     private void populateSyncConfigFromForm(CloudSyncConfig cfg) {
+        populateSyncConfigFromForm(cfg, true);
+    }
+
+    private void populateSyncConfigFromForm(CloudSyncConfig cfg, boolean mutateUi) {
         cfg.setEnabled(enabledCheckBox.isSelected());
-        splitRepoUrlIfNeeded();
+        if (mutateUi) {
+            splitRepoUrlIfNeeded();
+        }
         CloudSyncProviderType selectedType = providerSelectBtn.getSelectedItem();
         if (selectedType == null) {
             selectedType = CloudSyncProviderType.GITHUB_GIST;
@@ -1114,7 +1220,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         cfg.setAutoPushOnChange(autoPushOnChangeCheckBox.isSelected());
 
         // 当用户已完整填写存储后端关键连接凭据且未主动取消勾选「启用」时，自动联动开启云端同步开关
-        if (!cfg.isEnabled() && !userExplicitlyUncheckedEnabled && cfg.hasValidBackendCredentials()) {
+        if (mutateUi && !cfg.isEnabled() && !userExplicitlyUncheckedEnabled && cfg.hasValidBackendCredentials()) {
             enabledCheckBox.setSelected(true);
             cfg.setEnabled(true);
         }
@@ -1283,6 +1389,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (ex != null) {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
             ToastUtils.showError(target, cause.getMessage());
+            CloudSyncNotificationHelper.postError("云端同步失败", cause.getMessage());
             return;
         }
         if (res == null || res.actionType() == SyncResult.ActionType.CANCELLED) {
@@ -1290,8 +1397,16 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         }
         if (res.success()) {
             ToastUtils.showSuccess(target, res.message());
+            String title = switch (res.actionType()) {
+                case PULLED -> "云端拉取成功";
+                case PUSHED -> "云端推送成功";
+                case MERGED -> "云端合并同步成功";
+                default -> "云端同步成功";
+            };
+            CloudSyncNotificationHelper.postSuccess(title, res.message());
         } else if (res.errorMessage() != null && !res.errorMessage().isBlank()) {
             ToastUtils.showError(target, res.errorMessage());
+            CloudSyncNotificationHelper.postError("云端同步失败", res.errorMessage());
         }
     }
 
@@ -1303,11 +1418,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     }
 
     private void setButtonsBusy(boolean busy) {
-        smartSyncBtn.setEnabled(!busy);
-        pushBtn.setEnabled(!busy);
-        pullBtn.setEnabled(!busy);
-        testConnBtn.setEnabled(!busy);
-        backupsBtn.setEnabled(!busy);
+        if (testConnBtn != null) {
+            testConnBtn.setEnabled(!busy);
+        }
     }
 
     private void onSyncStateEvent(CloudSyncStateEvent event) {
@@ -1609,11 +1722,17 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 gitStatusBadgeLabel.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getSuccessColor()));
                 gitStatusBadgeLabel.setForeground(ThemeUtils.getSuccessColor());
                 gitStatusBadgeLabel.setText(res.getFormattedSummary());
+                boolean autoFilled = false;
                 if (gitExecPathField != null && gitExecPathField.getText().trim().isEmpty() && !res.executablePath().isBlank()) {
                     gitExecPathField.setText(res.executablePath());
+                    autoFilled = true;
                 }
                 if (gitAuthorField != null && gitAuthorField.getText().trim().isEmpty() && !res.getAuthorIdentity().isBlank()) {
                     gitAuthorField.setText(res.getAuthorIdentity());
+                    autoFilled = true;
+                }
+                if (autoFilled && onAutoPopulatedCallback != null) {
+                    onAutoPopulatedCallback.run();
                 }
             }
         }));

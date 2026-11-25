@@ -29,6 +29,10 @@ public class NotificationItem {
      * 表示 type 的字段。
      */
     private NotificationType type;
+    /**
+     * 若为 true，则该 ERROR 通知仅在右侧通知中心与导航栏红点中展示，不额外弹出全局 ExceptionDialog 堆栈框。
+     */
+    private transient boolean suppressExceptionDialog;
     public NotificationItem() {
         // Default constructor for Gson
     }
@@ -120,6 +124,19 @@ public class NotificationItem {
 
     public void setType(NotificationType type) {
         this.type = type;
+    }
+
+    public boolean isSuppressExceptionDialog() {
+        return suppressExceptionDialog;
+    }
+
+    public void setSuppressExceptionDialog(boolean suppressExceptionDialog) {
+        this.suppressExceptionDialog = suppressExceptionDialog;
+    }
+
+    public NotificationItem withSuppressExceptionDialog(boolean suppressExceptionDialog) {
+        this.suppressExceptionDialog = suppressExceptionDialog;
+        return this;
     }
 
     public enum NotificationType {

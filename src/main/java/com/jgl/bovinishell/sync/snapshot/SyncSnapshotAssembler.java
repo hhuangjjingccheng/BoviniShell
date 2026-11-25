@@ -50,8 +50,10 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -504,13 +506,8 @@ public class SyncSnapshotAssembler {
                 s.setUsername(s.getUsername());
                 s.setPort(s.getPort());
                 if (s.getPassword() != null && PasswordCrypto.isEncrypted(s.getPassword())) {
-                    try {
-                        String plainPwd = PasswordCrypto.decrypt(s.getPassword());
-                        s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(plainPwd.getBytes(StandardCharsets.UTF_8)));
-                    } catch (Exception e) {
-                        // 保持原值参与哈希
-                        log.trace("解密会话密码参与哈希失败，保持原值: {}", e.getMessage());
-                    }
+                    PasswordCrypto.tryDecrypt(s.getPassword()).ifPresent(plainPwd ->
+                            s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(plainPwd.getBytes(StandardCharsets.UTF_8))));
                 } else if (s.getPassword() != null && !s.getPassword().isEmpty()) {
                     s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(s.getPassword().getBytes(StandardCharsets.UTF_8)));
                 }
@@ -1108,8 +1105,18 @@ public class SyncSnapshotAssembler {
             }
         }
 
-        boolean needsPasswordHeal = currentSessions.isEmpty()
-                || currentSessions.stream().anyMatch(s -> s != null && (s.getPassword() == null || s.getPassword().isEmpty()));
+        Set<String> missingPasswordIds = new LinkedHashSet<>();
+        for (SessionConfig s : currentSessions) {
+            if (s == null || s.isLocal()) {
+                continue;
+            }
+            boolean hasPrivateKey = s.getPrivateKeyPath() != null && !s.getPrivateKeyPath().isBlank();
+            boolean hasPassword = s.getPassword() != null && !s.getPassword().isEmpty();
+            if (!hasPrivateKey && !hasPassword && s.getId() != null) {
+                missingPasswordIds.add(s.getId());
+            }
+        }
+        boolean needsPasswordHeal = currentSessions.isEmpty() || !missingPasswordIds.isEmpty();
         if (!needsPasswordHeal || !new File(repoDir, ".git").exists()) {
             return;
         }
@@ -1130,6 +1137,9 @@ public class SyncSnapshotAssembler {
         List<SessionConfig> latestStructuralList = new ArrayList<>();
 
         for (String shaLine : logRes.stdout().split("\r?\n")) {
+            if (!missingPasswordIds.isEmpty() && recoveredById.keySet().containsAll(missingPasswordIds)) {
+                break;
+            }
             String sha = shaLine.trim();
             if (sha.isEmpty()) continue;
             String rawJson = gitService.getFileContentAtRevision(gitPath, repoDir, sha, ConfigFileType.SESSIONS.getFileName());
@@ -1144,38 +1154,34 @@ public class SyncSnapshotAssembler {
                     if (hs == null || hs.getId() == null || recoveredById.containsKey(hs.getId())) {
                         continue;
                     }
+                    if (!missingPasswordIds.isEmpty() && !missingPasswordIds.contains(hs.getId())) {
+                        continue;
+                    }
                     String encPwd = hs.getRawPassword();
                     if (encPwd != null && PasswordCrypto.isEncrypted(encPwd)) {
-                        try {
-                            String plainPwd = PasswordCrypto.decrypt(encPwd);
-                            if (plainPwd != null && !plainPwd.isEmpty()) {
-                                SessionConfig recovered = hs.copy();
-                                recovered.setPassword(plainPwd);
-                                if (hs.getRawHost() != null && PasswordCrypto.isEncrypted(hs.getRawHost())) {
-                                    try {
-                                        recovered.setHost(PasswordCrypto.decrypt(hs.getRawHost()));
-                                    } catch (Exception ignored) {
-                                        recovered.setHost(hs.getName());
-                                    }
-                                }
-                                if (hs.getRawUsername() != null && PasswordCrypto.isEncrypted(hs.getRawUsername())) {
-                                    try {
-                                        recovered.setUsername(PasswordCrypto.decrypt(hs.getRawUsername()));
-                                    } catch (Exception ignored) {
-                                        recovered.setUsername("root");
-                                    }
-                                }
-                                if (hs.getRawPort() != null && PasswordCrypto.isEncrypted(hs.getRawPort())) {
-                                    try {
-                                        recovered.setPort(Integer.parseInt(PasswordCrypto.decrypt(hs.getRawPort())));
-                                    } catch (Exception ignored) {
-                                        recovered.setPort(22);
-                                    }
-                                }
-                                recoveredById.put(hs.getId(), recovered);
+                        Optional<String> plainPwdOpt = PasswordCrypto.tryDecrypt(encPwd);
+                        if (plainPwdOpt.isPresent() && !plainPwdOpt.get().isEmpty()) {
+                            SessionConfig recovered = hs.copy();
+                            recovered.setPassword(plainPwdOpt.get());
+                            if (hs.getRawHost() != null && PasswordCrypto.isEncrypted(hs.getRawHost())) {
+                                recovered.setHost(PasswordCrypto.tryDecrypt(hs.getRawHost()).orElse(hs.getName()));
                             }
-                        } catch (Exception ignored) {
-                            // 该历史版本的密文不属于当前或兼容密钥，继续回溯更早提交
+                            if (hs.getRawUsername() != null && PasswordCrypto.isEncrypted(hs.getRawUsername())) {
+                                recovered.setUsername(PasswordCrypto.tryDecrypt(hs.getRawUsername()).orElse("root"));
+                            }
+                            if (hs.getRawPort() != null && PasswordCrypto.isEncrypted(hs.getRawPort())) {
+                                int parsedPort = PasswordCrypto.tryDecrypt(hs.getRawPort())
+                                        .map(v -> {
+                                            try {
+                                                return Integer.parseInt(v.trim());
+                                            } catch (NumberFormatException ignored) {
+                                                return 22;
+                                            }
+                                        })
+                                        .orElse(22);
+                                recovered.setPort(parsedPort);
+                            }
+                            recoveredById.put(hs.getId(), recovered);
                         }
                     }
                 }
@@ -1279,13 +1285,9 @@ public class SyncSnapshotAssembler {
                         continue;
                     }
                     if (hk.getEncryptedPrivateKey() != null && PasswordCrypto.isEncrypted(hk.getEncryptedPrivateKey())) {
-                        try {
-                            String rawPem = PasswordCrypto.decrypt(hk.getEncryptedPrivateKey());
-                            if (rawPem != null && !rawPem.isBlank()) {
-                                recoveredPemByName.put(hk.getName(), rawPem);
-                            }
-                        } catch (Exception ignored) {
-                        }
+                        PasswordCrypto.tryDecrypt(hk.getEncryptedPrivateKey())
+                                .filter(pem -> !pem.isBlank())
+                                .ifPresent(pem -> recoveredPemByName.put(hk.getName(), pem));
                     }
                 }
             } catch (Exception ignored) {
@@ -1366,13 +1368,9 @@ public class SyncSnapshotAssembler {
             return null;
         }
         if (existingEnc != null && PasswordCrypto.isEncrypted(existingEnc)) {
-            try {
-                String decrypted = PasswordCrypto.decrypt(existingEnc);
-                if (rawPlain.equals(decrypted)) {
-                    return existingEnc; // 复用稳定密文，既保障 100% 可解密，又避免随机 IV 导致 Git 伪变更
-                }
-            } catch (Exception e) {
-                log.trace("解密已有密文比对异常: {}", e.getMessage());
+            Optional<String> decrypted = PasswordCrypto.tryDecrypt(existingEnc);
+            if (decrypted.isPresent() && rawPlain.equals(decrypted.get())) {
+                return existingEnc; // 复用稳定密文，既保障 100% 可解密，又避免随机 IV 导致 Git 伪变更
             }
         }
         return PasswordCrypto.encrypt(rawPlain);

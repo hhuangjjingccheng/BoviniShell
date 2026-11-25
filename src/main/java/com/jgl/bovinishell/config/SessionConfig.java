@@ -139,11 +139,7 @@ public class SessionConfig {
      */
     public String getHost() {
         if (host != null && PasswordCrypto.isEncrypted(host)) {
-            try {
-                return PasswordCrypto.decrypt(host);
-            } catch (Exception e) {
-                log.trace("解密 Host 异常: {}", e.getMessage());
-            }
+            return PasswordCrypto.tryDecrypt(host).orElse(host);
         }
         return host;
     }
@@ -168,11 +164,15 @@ public class SessionConfig {
             return AppConstants.DEFAULT_SSH_PORT;
         }
         if (PasswordCrypto.isEncrypted(port)) {
-            try {
-                return Integer.parseInt(PasswordCrypto.decrypt(port));
-            } catch (Exception e) {
-                return AppConstants.DEFAULT_SSH_PORT;
-            }
+            return PasswordCrypto.tryDecrypt(port)
+                    .map(v -> {
+                        try {
+                            return Integer.parseInt(v.trim());
+                        } catch (NumberFormatException ignored) {
+                            return AppConstants.DEFAULT_SSH_PORT;
+                        }
+                    })
+                    .orElse(AppConstants.DEFAULT_SSH_PORT);
         }
         try {
             return Integer.parseInt(port.trim());
@@ -198,11 +198,7 @@ public class SessionConfig {
      */
     public String getUsername() {
         if (username != null && PasswordCrypto.isEncrypted(username)) {
-            try {
-                return PasswordCrypto.decrypt(username);
-            } catch (Exception e) {
-                log.trace("解密 Username 异常: {}", e.getMessage());
-            }
+            return PasswordCrypto.tryDecrypt(username).orElse(username);
         }
         return username;
     }

@@ -98,4 +98,21 @@ class PasswordCryptoTest {
         assertFalse(PasswordCrypto.isLegacyCipherText(upgraded), "Upgraded ciphertext must use primary dynamic key");
         assertEquals(plain, PasswordCrypto.decrypt(upgraded));
     }
+
+    @Test
+    void testTryDecryptHandlesValidLegacyAndForeignTagMismatchQuietly() {
+        String plain = "TrialSecret#2026";
+        String primaryEnc = PasswordCrypto.encrypt(plain);
+        String legacyEnc = PasswordCrypto.encryptWithLegacyKey(plain);
+
+        assertEquals(java.util.Optional.of(plain), PasswordCrypto.tryDecrypt(primaryEnc));
+        assertEquals(java.util.Optional.of(plain), PasswordCrypto.tryDecrypt(legacyEnc));
+        assertEquals(java.util.Optional.empty(), PasswordCrypto.tryDecrypt("not-encrypted"));
+
+        // 构造一个合法长度但认证标签（GCM Tag）不匹配的跨机密文，验证静默返回 Optional.empty() 不抛异常
+        byte[] fakePayload = new byte[12 + 16 + 16];
+        java.util.Arrays.fill(fakePayload, (byte) 0x5A);
+        String foreignTagMismatch = "ENC(" + java.util.Base64.getEncoder().encodeToString(fakePayload) + ")";
+        assertEquals(java.util.Optional.empty(), PasswordCrypto.tryDecrypt(foreignTagMismatch));
+    }
 }

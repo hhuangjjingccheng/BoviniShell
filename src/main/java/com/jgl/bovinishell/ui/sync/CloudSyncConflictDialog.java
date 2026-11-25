@@ -12,19 +12,24 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSeparator;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
+import javax.swing.text.View;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
 import java.awt.Window;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -37,8 +42,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * 支持用户选择「智能合并并推送」、「以云端覆盖本机」或「强制以本机覆盖云端」。
  */
 public class CloudSyncConflictDialog extends JDialog {
-    private static final int DIALOG_WIDTH = 560;
-    private static final int DIALOG_HEIGHT = 300;
+    private static final int DIALOG_WIDTH = 640;
+    private static final int DIALOG_HEIGHT = 340;
 
     private ConflictResolution selectedResolution = ConflictResolution.CANCEL;
 
@@ -52,7 +57,7 @@ public class CloudSyncConflictDialog extends JDialog {
         super(owner, I18nUtils.getString(I18nKeys.CLOUD_SYNC_CONFLICT_TITLE), ModalityType.APPLICATION_MODAL);
         initComponents(conflictInfo);
         setSize(new Dimension(DIALOG_WIDTH, DIALOG_HEIGHT));
-        setMinimumSize(new Dimension(500, 270));
+        setMinimumSize(new Dimension(560, 300));
         setLocationRelativeTo(owner);
         DialogWallpaperSupport.install(this);
     }
@@ -106,45 +111,56 @@ public class CloudSyncConflictDialog extends JDialog {
         root.setOpaque(false);
         root.setBorder(new EmptyBorder(16, 18, 16, 18));
 
-        // 1. 顶部说明区
+        // 1. 顶部说明区（采用原生自动折行 JTextArea，彻底规避 Swing HTML 在 macOS Retina DPI 下固定 px 宽度越界截断）
         JPanel headerBox = new JPanel(new BorderLayout(10, 0));
         headerBox.setOpaque(false);
         JLabel iconLabel = new JLabel(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_XLARGE, ThemeUtils.getWarningColor()));
+        iconLabel.setVerticalAlignment(JLabel.TOP);
         headerBox.add(iconLabel, BorderLayout.WEST);
 
-        String descText = "<html><body style='width: 440px;'>"
-                + I18nUtils.getMessage(
+        String descText = I18nUtils.getMessage(
                 I18nKeys.CLOUD_SYNC_CONFLICT_DESC,
                 info.localDeviceName(),
                 info.remoteDeviceName(),
                 info.remoteRevision(),
-                info.remoteUpdatedAt().isEmpty() ? "-" : info.remoteUpdatedAt())
-                + "</body></html>";
-        JLabel descLabel = new JLabel(descText);
-        descLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
-        headerBox.add(descLabel, BorderLayout.CENTER);
+                info.remoteUpdatedAt().isEmpty() ? "-" : info.remoteUpdatedAt());
+        JTextArea descArea = createWrappingTextArea(descText, FontUtils.getUIFont(Font.PLAIN, 12.5f),
+                UIManager.getColor("Label.foreground"), DIALOG_WIDTH - 96);
+        headerBox.add(descArea, BorderLayout.CENTER);
         root.add(headerBox, BorderLayout.NORTH);
 
-        // 2. 中部双端数据量对比卡片
-        JPanel summaryCard = new JPanel(new GridLayout(2, 1, 0, 8));
+        // 2. 中部双端数据量对比卡片（动态贴合容器宽度自动换行，确保所有模块记录数 100% 完整展示）
+        JPanel summaryCard = new JPanel();
+        summaryCard.setLayout(new BoxLayout(summaryCard, BoxLayout.Y_AXIS));
         summaryCard.setOpaque(false);
         summaryCard.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(12, 14, 12, 14)
+                new EmptyBorder(14, 16, 14, 16)
         ));
 
-        JLabel localLabel = new JLabel(I18nUtils.getMessage(
-                I18nKeys.CLOUD_SYNC_CONFLICT_LOCAL_SUMMARY, formatCounts(info.localRecordCounts())));
-        localLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        localLabel.setForeground(UIManager.getColor("Label.foreground"));
+        String localSummaryText = I18nUtils.getMessage(
+                I18nKeys.CLOUD_SYNC_CONFLICT_LOCAL_SUMMARY, formatCounts(info.localRecordCounts()));
+        JTextArea localArea = createWrappingTextArea(localSummaryText, FontUtils.getUIFont(Font.BOLD, 12.5f),
+                UIManager.getColor("Label.foreground"), DIALOG_WIDTH - 80);
+        localArea.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel remoteLabel = new JLabel(I18nUtils.getMessage(
-                I18nKeys.CLOUD_SYNC_CONFLICT_REMOTE_SUMMARY, formatCounts(info.remoteRecordCounts())));
-        remoteLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        remoteLabel.setForeground(ThemeUtils.getInfoColor());
+        JSeparator divider = new JSeparator();
+        divider.setForeground(ThemeUtils.getHeaderSeparatorColor());
+        divider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        divider.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        summaryCard.add(localLabel);
-        summaryCard.add(remoteLabel);
+        String remoteSummaryText = I18nUtils.getMessage(
+                I18nKeys.CLOUD_SYNC_CONFLICT_REMOTE_SUMMARY, formatCounts(info.remoteRecordCounts()));
+        JTextArea remoteArea = createWrappingTextArea(remoteSummaryText, FontUtils.getUIFont(Font.BOLD, 12.5f),
+                ThemeUtils.getInfoColor(), DIALOG_WIDTH - 80);
+        remoteArea.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        summaryCard.add(localArea);
+        summaryCard.add(Box.createVerticalStrut(12));
+        summaryCard.add(divider);
+        summaryCard.add(Box.createVerticalStrut(12));
+        summaryCard.add(remoteArea);
+        summaryCard.add(Box.createVerticalGlue());
         root.add(summaryCard, BorderLayout.CENTER);
 
         // 3. 底部决策按钮组
@@ -189,6 +205,44 @@ public class CloudSyncConflictDialog extends JDialog {
         setContentPane(root);
         getRootPane().setDefaultButton(mergeBtn);
         root.putClientProperty("arc", AppConstants.DEFAULT_CARD_ARC);
+    }
+
+    private static JTextArea createWrappingTextArea(String text, Font font, Color foreground, int fallbackWrapWidth) {
+        JTextArea area = new JTextArea(text != null ? text : "") {
+            @Override
+            public Dimension getPreferredSize() {
+                int w = getWidth() > 0 ? getWidth() : fallbackWrapWidth;
+                if (w > 0 && getUI() != null) {
+                    View rootView = getUI().getRootView(this);
+                    if (rootView != null) {
+                        java.awt.Insets ins = getInsets();
+                        float innerW = Math.max(40f, w - ins.left - ins.right);
+                        rootView.setSize(innerW, Float.MAX_VALUE);
+                        int h = (int) Math.ceil(rootView.getPreferredSpan(View.Y_AXIS)) + ins.top + ins.bottom + 2;
+                        return new Dimension(w, h);
+                    }
+                }
+                return super.getPreferredSize();
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref != null ? pref.height : Integer.MAX_VALUE);
+            }
+        };
+        area.setFont(font);
+        if (foreground != null) {
+            area.setForeground(foreground);
+        }
+        area.setLineWrap(true);
+        area.setWrapStyleWord(false);
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setOpaque(false);
+        area.setBorder(null);
+        area.setBackground(new Color(0, 0, 0, 0));
+        return area;
     }
 
     private static String formatCounts(Map<ConfigFileType, Integer> counts) {

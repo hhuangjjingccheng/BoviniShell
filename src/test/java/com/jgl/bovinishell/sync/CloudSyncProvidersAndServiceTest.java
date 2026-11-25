@@ -318,20 +318,18 @@ public class CloudSyncProvidersAndServiceTest {
         ImportResult restoreRes = win.syncService.restoreFromLocalBackup(winBackups.get(0));
         assertTrue(restoreRes.isSuccess(), "从本地安全还原点恢复应当成功");
 
-        // 7. 验证智能同步完成后回到 Git Log & Commit 主界面时：本地 Git 工作区 main 分支已自动完成基线提交，
-        //    检出 main 分支 100% 成功（不报 error: pathspec 'main' did not match any file(s) known to git），且无未提交残留
+        // 7. 验证智能同步完成后不再静默自动创建本地 commit（所有 Git 提交由用户在 Commit / Git Log 面板手动触发），
+        //    但工作区目录已完成 .git 与同步文件落盘，可供用户在 Commit 面板查看变更并自主提交。
         GitEnvironmentService gitService = new GitEnvironmentService();
         String gitPath = gitService.detectGitExecutable("");
         if (!gitPath.isBlank()) {
             File macGitVault = macDir.toFile();
-            assertTrue(gitService.hasLocalBranchRef(gitPath, macGitVault, "main"),
-                    "智能同步完成后本地 Git 工作区必须已生成 refs/heads/main 分支引用");
-            assertTrue(gitService.getWorkingTreeChanges(gitPath, macGitVault).isEmpty(),
-                    "智能同步完成后本地 Git 工作区应处于已提交干净态（0 uncommitted changes）");
-            GitEnvironmentService.GitExecResult coRes = gitService.checkoutBranch(gitPath, macGitVault, "main", false);
-            assertTrue(coRes.isSuccess(), "回到 Git Log & Commit 界面检出 main 分支必须成功: " + coRes.getMergedOutput());
-            List<GitCommitRecord> macLogs = gitService.getCommitLog(gitPath, macGitVault, "main", null, null, null, 10);
-            assertFalse(macLogs.isEmpty(), "智能同步完成后 Git Log 必须立即能查询到版本提交历史");
+            assertTrue(new File(macGitVault, ".git").isDirectory(),
+                    "智能同步完成后本地工作区应已就绪 .git 仓库");
+            assertFalse(gitService.hasLocalBranchRef(gitPath, macGitVault, "main"),
+                    "智能同步不应在后台静默自动生成本地 commit，所有提交交由用户手动控制");
+            assertFalse(gitService.getWorkingTreeChanges(gitPath, macGitVault).isEmpty(),
+                    "同步落盘的变更文件应保留在工作区 Changes 列表中等待用户确认提交");
         }
     }
 

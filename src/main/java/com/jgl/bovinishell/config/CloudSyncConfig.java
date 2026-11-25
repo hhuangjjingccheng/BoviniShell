@@ -346,11 +346,7 @@ public class CloudSyncConfig {
             return "";
         }
         if (PasswordCrypto.isEncrypted(stored)) {
-            try {
-                return PasswordCrypto.decrypt(stored);
-            } catch (Exception ignored) {
-                return "";
-            }
+            return PasswordCrypto.tryDecrypt(stored).orElse("");
         }
         return stored;
     }
@@ -461,6 +457,15 @@ public class CloudSyncConfig {
 
     public void setEncryptedWebDavPassword(String encryptedWebDavPassword) {
         this.encryptedWebDavPassword = encryptSafely(encryptedWebDavPassword);
+    }
+
+    /**
+     * 仅用于内存临时快照比对：将含随机 GCM IV 的密文字段归一化为确定性比较值，避免未改动时误报脏状态。
+     */
+    public void normalizeSecretsForComparison() {
+        this.encryptedAccessToken = "NORM:" + getAccessTokenPlain();
+        this.encryptedMasterPassword = "NORM:" + getMasterPasswordPlain();
+        this.encryptedWebDavPassword = "NORM:" + getWebDavPasswordPlain();
     }
 
     public String getGistId() {

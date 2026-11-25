@@ -741,7 +741,9 @@ public class GitEnvironmentService {
 
     /**
      * 确保工作区根目录具备完善的 .gitignore 规则，
-     * 绝对排除本机独立主密钥 (.master.key)、活跃终端会话 (active_sessions.json)、备份 ZIP、日志与临时文件。
+     * 绝对排除本机独立主密钥 (.master.key)、解密落盘私钥目录 (synced-keys/、*.pem、*.key)、
+     * 本机应用配置与同步游标 (app_config.json)、活跃终端会话 (active_sessions.json)、
+     * 通知历史、备份 ZIP、壁纸/主题缓存、日志与临时文件。
      */
     public void ensureGitIgnore(File repoDir) {
         if (repoDir == null || !repoDir.isDirectory()) {
@@ -751,39 +753,50 @@ public class GitEnvironmentService {
         if (!isBoviniShellDataDir(repoDir) && !gitignoreFile.exists()) {
             return;
         }
-        String standardRules = """
-                # BoviniShell Machine-Specific Sensitive & Runtime Files
-                .master.key
-                active_sessions.json
-                sync-backups/
-                logs/
-                updates/
-                recordings/
-                scrollback-cache/
-                notifications.json
-                *.tmp
-                *.backup.*
-                .DS_Store
-                git-vault/
-                """;
+        List<String> requiredRules = List.of(
+                ".master.key",
+                "synced-keys/",
+                "*.pem",
+                "*.key",
+                "app_config.json",
+                "active_sessions.json",
+                "notifications.json",
+                "sync-backups/",
+                "logs/",
+                "updates/",
+                "recordings/",
+                "scrollback-cache/",
+                "wallpapers/",
+                "themes/",
+                "*.tmp",
+                ".*.tmp",
+                "*.backup.*",
+                ".DS_Store",
+                "Thumbs.db",
+                "git-vault/"
+        );
         try {
             if (!gitignoreFile.exists()) {
-                Files.writeString(gitignoreFile.toPath(), standardRules.trim() + "\n", StandardCharsets.UTF_8);
+                StringBuilder sb = new StringBuilder("# BoviniShell Machine-Specific Sensitive & Runtime Files\n");
+                for (String rule : requiredRules) {
+                    sb.append(rule).append('\n');
+                }
+                Files.writeString(gitignoreFile.toPath(), sb.toString(), StandardCharsets.UTF_8);
             } else {
                 String existing = Files.readString(gitignoreFile.toPath(), StandardCharsets.UTF_8);
-                List<String> requiredRules = List.of(
-                        ".master.key", "active_sessions.json", "sync-backups/",
-                        "logs/", "updates/", "recordings/", "scrollback-cache/",
-                        "notifications.json", "*.tmp", "*.backup.*", ".DS_Store", "git-vault/"
-                );
+                java.util.Set<String> existingLines = new java.util.HashSet<>();
+                for (String line : existing.split("\r?\n")) {
+                    existingLines.add(line.trim());
+                }
                 StringBuilder toAppend = new StringBuilder();
                 for (String rule : requiredRules) {
-                    if (!existing.contains(rule)) {
-                        toAppend.append(rule).append("\n");
+                    if (!existingLines.contains(rule)) {
+                        toAppend.append(rule).append('\n');
                     }
                 }
                 if (toAppend.length() > 0) {
-                    Files.writeString(gitignoreFile.toPath(), existing.trim() + "\n" + toAppend, StandardCharsets.UTF_8);
+                    String prefix = existing.isBlank() ? "" : (existing.stripTrailing() + "\n");
+                    Files.writeString(gitignoreFile.toPath(), prefix + toAppend, StandardCharsets.UTF_8);
                 }
             }
         } catch (Exception e) {

@@ -684,13 +684,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             SyncSnapshotAssembler assembler = getSnapshotAssemblerSafely();
             if (assembler != null) {
                 assembler.syncWorkingTreeFromRepositories(repoDir, syncCfg);
-                if (!gitService.hasLocalBranchRef(gitPath, repoDir, branch) && syncCfg.getLastSyncedRevision() > 0) {
-                    gitService.commitAllWorkingTreeChanges(
-                            gitPath, repoDir,
-                            syncCfg.resolveCommitMessage(syncCfg.getLastSyncedRevision()),
-                            syncCfg.getGitAuthorName(), syncCfg.getGitAuthorEmail()
-                    );
-                }
             }
             return gitService.getWorkingTreeChanges(gitPath, repoDir);
         }, AppExecutors.virtualExecutor()).whenComplete((changes, ex) -> {
@@ -1053,9 +1046,11 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
                                 ToastUtils.showToast(target, "Git fetch cancelled");
                             } else if (res.isSuccess()) {
                                 ToastUtils.showSuccess(target, "Git fetch completed");
+                                CloudSyncNotificationHelper.postSuccess("Git 拉取成功", "远端分支信息已更新 (Git fetch completed)");
                                 syncWorkingTreeAndReloadChangesAsync();
                             } else {
                                 ToastUtils.showError(target, "Fetch failed: " + res.stderr());
+                                CloudSyncNotificationHelper.postError("Git 拉取失败", res.stderr());
                             }
                         });
                     } finally {
@@ -1559,6 +1554,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             if (ex != null) {
                 Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                 ToastUtils.showError(owner, cause.getMessage());
+                CloudSyncNotificationHelper.postError(pushAfterCommit ? "Git 推送失败" : "Git 提交失败", cause.getMessage());
                 syncWorkingTreeAndReloadChangesAsync();
                 return;
             }
@@ -1573,6 +1569,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         if (ex != null) {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
             ToastUtils.showError(owner, cause.getMessage());
+            CloudSyncNotificationHelper.postError("云端同步失败", cause.getMessage());
             return;
         }
         if (res == null || res.actionType() == ActionType.CANCELLED) {
@@ -1584,9 +1581,17 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
             }
             if (res.message() != null && !res.message().isBlank()) {
                 ToastUtils.showSuccess(owner, res.message());
+                String title = switch (res.actionType()) {
+                    case PULLED -> "云端拉取成功";
+                    case PUSHED -> "Git 提交与推送成功";
+                    case MERGED -> "云端合并同步成功";
+                    default -> "云端同步成功";
+                };
+                CloudSyncNotificationHelper.postSuccess(title, res.message());
             }
         } else if (res.errorMessage() != null && !res.errorMessage().isBlank()) {
             ToastUtils.showError(owner, res.errorMessage());
+            CloudSyncNotificationHelper.postError("云端同步失败", res.errorMessage());
         }
     }
 

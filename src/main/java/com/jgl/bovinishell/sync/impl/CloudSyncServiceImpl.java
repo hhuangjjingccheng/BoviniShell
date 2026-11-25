@@ -703,19 +703,10 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             }
             snapshotAssembler.healRepositoriesFromGitVaultIfNeeded(repoDir);
             snapshotAssembler.syncWorkingTreeFromRepositories(repoDir, cfg);
-
-            boolean hasBranchRef = gitEnvironmentService.hasLocalBranchRef(gitPath, repoDir, branch);
-            List<GitEnvironmentService.GitFileChange> changes = gitEnvironmentService.getWorkingTreeChanges(gitPath, repoDir);
-            if (!hasBranchRef || !changes.isEmpty()) {
-                String msg = (commitMessage != null && !commitMessage.isBlank())
-                        ? commitMessage
-                        : ("chore(sync): update BoviniShell vault (rev #" + revision + ")");
-                gitEnvironmentService.commitAllWorkingTreeChanges(
-                        gitPath, repoDir, msg, cfg.getGitAuthorName(), cfg.getGitAuthorEmail()
-                );
-            }
+            // 不再静默自动执行 git commit：所有提交与推送操作均统一交由用户在左侧 Commit / 底部 Git Log 面板中显式触发，
+            // 避免在拉取或 UP_TO_DATE 检查时于本地分支上多出重复的 chore(sync) 提交。
         } catch (Exception e) {
-            log.debug("同步本地 Git 工作区基线提交异常: {}", e.getMessage());
+            log.debug("同步本地 Git 工作区文件异常: {}", e.getMessage());
         }
     }
 

@@ -91,14 +91,27 @@ public class GitVaultRootMigrationTest {
         assertTrue(gitignore.isFile(), "应用根目录必须已自动生成 .gitignore 文件");
         String gitignoreContent = Files.readString(gitignore.toPath(), StandardCharsets.UTF_8);
         assertTrue(gitignoreContent.contains(".master.key"), ".gitignore 必须屏蔽 .master.key 本地主密钥");
+        assertTrue(gitignoreContent.contains("synced-keys/"), ".gitignore 必须屏蔽 synced-keys/ 明文私钥目录");
+        assertTrue(gitignoreContent.contains("*.pem"), ".gitignore 必须屏蔽 *.pem 私钥文件");
+        assertTrue(gitignoreContent.contains("*.key"), ".gitignore 必须屏蔽 *.key 密钥文件");
+        assertTrue(gitignoreContent.contains("app_config.json"), ".gitignore 必须屏蔽含本机路径与同步游标的 app_config.json");
         assertTrue(gitignoreContent.contains("active_sessions.json"), ".gitignore 必须屏蔽 active_sessions.json");
+        assertTrue(gitignoreContent.contains("notifications.json"), ".gitignore 必须屏蔽 notifications.json");
         assertTrue(gitignoreContent.contains("sync-backups/"), ".gitignore 必须屏蔽 sync-backups/ 备份目录");
         assertTrue(gitignoreContent.contains("logs/"), ".gitignore 必须屏蔽 logs/ 目录");
+        assertTrue(gitignoreContent.contains(".*.tmp"), ".gitignore 必须屏蔽隐藏原子临时文件 .*.tmp");
 
-        // 4. Git 状态应忽略 .master.key，不产生任何脏变更提交风险
+        // 4. Git 状态应忽略 .master.key、app_config.json 与 synced-keys/ 下明文私钥，不产生任何泄漏或脏提交风险
+        File syncedKeysDir = new File(appDataDir, "synced-keys");
+        assertTrue(syncedKeysDir.mkdirs());
+        Files.writeString(new File(syncedKeysDir, "id_rsa.pem").toPath(), "PRIVATE_KEY_MOCK");
+        Files.writeString(new File(appDataDir, "app_config.json").toPath(), "{\"theme\":\"dark\"}");
+
         List<GitEnvironmentService.GitFileChange> changes = gitService.getWorkingTreeChanges(gitPath, appDataDir);
         for (GitEnvironmentService.GitFileChange change : changes) {
             assertNotEquals(".master.key", change.relativePath(), ".master.key 绝不能出现在 Git 未跟踪或变更列表中");
+            assertNotEquals("app_config.json", change.relativePath(), "app_config.json 绝不能出现在 Git 变更列表中");
+            assertFalse(change.relativePath().startsWith("synced-keys/"), "synced-keys/ 下的明文私钥绝不能出现在 Git 变更列表中");
         }
     }
 

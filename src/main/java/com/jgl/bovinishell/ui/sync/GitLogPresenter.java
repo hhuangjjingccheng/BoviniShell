@@ -92,18 +92,6 @@ public class GitLogPresenter {
             String targetBranch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
             gitService.ensureRepository(gitPath, repoDir, effectiveRemote, targetBranch);
 
-            if (!gitService.hasLocalBranchRef(gitPath, repoDir, targetBranch) && cfg.getLastSyncedRevision() > 0) {
-                SyncSnapshotAssembler assembler = getAssemblerSafely();
-                if (assembler != null) {
-                    assembler.syncWorkingTreeFromRepositories(repoDir, cfg);
-                    gitService.commitAllWorkingTreeChanges(
-                            gitPath, repoDir,
-                            cfg.resolveCommitMessage(cfg.getLastSyncedRevision()),
-                            cfg.getGitAuthorName(), cfg.getGitAuthorEmail()
-                    );
-                }
-            }
-
             GitBranchInfo branchInfo = gitService.getBranchesAndTags(gitPath, repoDir);
             List<GitCommitRecord> commits = queryFilteredCommits(gitService, gitPath, repoDir);
 
@@ -325,10 +313,17 @@ public class GitLogPresenter {
                         if (isPull) {
                             view.notifyMainWindowDataRefresh();
                         }
-                        view.showSuccess("Git " + actionName + " succeeded");
+                        String okMsg = "Git " + actionName + " succeeded";
+                        view.showSuccess(okMsg);
+                        String notifyTitle = isPull ? "Git 拉取成功" : (isFetch ? "Git 抓取成功" : "Git 推送成功");
+                        CloudSyncNotificationHelper.postSuccess(notifyTitle,
+                                branch != null && !branch.isBlank() ? "分支 " + branch + " · " + okMsg : okMsg);
                         refreshAllAsync();
                     } else {
-                        view.showError("Git " + actionName + " failed: " + res.getMergedOutput());
+                        String errMsg = "Git " + actionName + " failed: " + res.getMergedOutput();
+                        view.showError(errMsg);
+                        String notifyTitle = isPull ? "Git 拉取失败" : (isFetch ? "Git 抓取失败" : "Git 推送失败");
+                        CloudSyncNotificationHelper.postError(notifyTitle, res.getMergedOutput());
                     }
                 });
             } finally {
@@ -708,10 +703,13 @@ public class GitLogPresenter {
                         refreshAllAsync();
                     } else if (res.isSuccess()) {
                         syncWorkingTreeToLocalRepoSafely(repoDir);
-                        view.showToast("Pulled " + remote + "/" + branch + " into " + currentBranch + (rebase ? " (Rebase)" : " (Merge)"));
+                        String okMsg = "Pulled " + remote + "/" + branch + " into " + currentBranch + (rebase ? " (Rebase)" : " (Merge)");
+                        view.showToast(okMsg);
+                        CloudSyncNotificationHelper.postSuccess("Git 拉取成功", okMsg);
                         refreshAllAsync();
                     } else {
                         view.showError("Pull failed:\n" + res.getMergedOutput());
+                        CloudSyncNotificationHelper.postError("Git 拉取失败", res.getMergedOutput());
                     }
                 });
             } finally {

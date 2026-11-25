@@ -21,6 +21,7 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -297,8 +298,41 @@ public final class PasswordCrypto {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Password decryption failed for payload: {}", e.getMessage());
+            log.debug("Password decryption failed for payload: {}", e.getMessage());
             throw new IllegalStateException("Failed to decrypt password: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 静默尝试解密密文字符串（用于跨机/历史提交试探性解密、缓存密文比对及容错读取）。
+     * <p>
+     * 当密文由其他机器的 {@code .master.key} 加密导致 GCM {@code Tag mismatch} 时，
+     * 返回 {@link Optional#empty()} 且仅记录 TRACE 日志，避免在日志中刷屏打印大量无上下文的 ERROR。
+     *
+     * @param cipherText ENC(...) 或 ENC_SM4(...) 格式密文
+     * @return 解密成功返回明文，失败或格式不符返回 {@link Optional#empty()}
+     */
+    public static Optional<String> tryDecrypt(String cipherText) {
+        if (cipherText == null || cipherText.isEmpty()) {
+            return Optional.ofNullable(cipherText);
+        }
+        String trimmed = cipherText.trim();
+        if (!isEncrypted(trimmed)) {
+            return Optional.empty();
+        }
+        try {
+            boolean isSm4 = trimmed.startsWith(PREFIX_SM4);
+            byte[] decoded = extractPayloadBytes(trimmed, isSm4);
+            try {
+                byte[] plainBytes = decryptPayload(decoded, isSm4, true);
+                return Optional.of(new String(plainBytes, StandardCharsets.UTF_8));
+            } catch (Exception primaryEx) {
+                byte[] plainBytes = decryptPayload(decoded, isSm4, false);
+                return Optional.of(new String(plainBytes, StandardCharsets.UTF_8));
+            }
+        } catch (Exception e) {
+            log.trace("Silent password trial decryption failed: {}", e.getMessage());
+            return Optional.empty();
         }
     }
 

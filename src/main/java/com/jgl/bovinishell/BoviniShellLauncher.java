@@ -248,6 +248,9 @@ public class BoviniShellLauncher {
         if (item == null || item.getType() != NotificationItem.NotificationType.ERROR) {
             return false;
         }
+        if (item.isSuppressExceptionDialog()) {
+            return false;
+        }
         String title = item.getTitle();
         if (title != null && title.equals(I18nUtils.getString(I18nKeys.NOTIFICATION_SSH_DISCONNECTED))) {
             return false;

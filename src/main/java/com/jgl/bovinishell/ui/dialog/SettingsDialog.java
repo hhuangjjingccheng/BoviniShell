@@ -1,9 +1,11 @@
 package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.google.gson.Gson;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
@@ -327,6 +329,24 @@ public class SettingsDialog extends JDialog {
     private Window ownerWindow;
 
     /**
+     * 切换左侧设置分类时检测到未应用变更的用户决策选项。
+     */
+    public enum UnsavedChangesChoice {
+        APPLY,
+        DISCARD,
+        CANCEL
+    }
+
+    private static final Gson COMPARABLE_GSON = new Gson();
+    private AppConfig baselineComparableConfig;
+    private boolean settingsBaselineReady = false;
+    private boolean suppressNavDirtyPrompt = false;
+    private TreePath lastSelectedNavPath;
+    private String lastSelectedNavTitle = "";
+    private String lastSelectedCardKey = "";
+    private java.util.function.Function<String, UnsavedChangesChoice> unsavedChangesPromptHandler;
+
+    /**
      * 节点数据模型
      */
     public static class NavNodeUserObject {
@@ -638,6 +658,7 @@ public class SettingsDialog extends JDialog {
         importExportSettingsPanel = new ImportExportSettingsPanel(this);
         cardsPanel.add(createScrollablePanel(importExportSettingsPanel), CARD_IMPORT_EXPORT);
         cloudSyncSettingsPanel = new CloudSyncSettingsPanel(this);
+        cloudSyncSettingsPanel.setOnAutoPopulatedCallback(this::refreshCloudSyncBaselineIfUnmodified);
         cardsPanel.add(createScrollablePanel(cloudSyncSettingsPanel), CARD_CLOUD_SYNC);
         aboutSettingsPanel = new AboutSettingsPanel(this);
         checkUpdateBtn = aboutSettingsPanel.getCheckUpdateBtn();
@@ -3899,7 +3920,17 @@ public class SettingsDialog extends JDialog {
      * 运行时数据加载
      */
     private void initData() {
-        AppConfig config = loadConfig();
+        loadControlsFromConfig(loadConfig());
+
+        // 默认选中第一项并建立初始未改动基线
+        selectFirstNode();
+        refreshBaselineSnapshot();
+    }
+
+    private void loadControlsFromConfig(AppConfig config) {
+        if (config == null) {
+            config = new AppConfig();
+        }
 
         // 1. 外观
         if (AppConstants.THEME_DARK.equalsIgnoreCase(config.getTheme())) {
@@ -4092,29 +4123,226 @@ public class SettingsDialog extends JDialog {
         if (cloudSyncSettingsPanel != null) {
             cloudSyncSettingsPanel.loadFromConfig(config);
         }
-
-        // 默认选中第一项
-        selectFirstNode();
     }
 
     private void selectFirstNode() {
-        if (navTree.getRowCount() > 1) {
-            navTree.setSelectionRow(1);
-        } else if (navTree.getRowCount() > 0) {
-            navTree.setSelectionRow(0);
+        suppressNavDirtyPrompt = true;
+        try {
+            if (navTree.getRowCount() > 1) {
+                navTree.setSelectionRow(1);
+            } else if (navTree.getRowCount() > 0) {
+                navTree.setSelectionRow(0);
+            }
+        } finally {
+            suppressNavDirtyPrompt = false;
         }
+    }
+
+    private void refreshBaselineSnapshot() {
+        this.baselineComparableConfig = captureComparableConfig();
+        this.settingsBaselineReady = true;
+    }
+
+    /**
+     * 当云同步面板后台自动探测并回填本机 Git 路径/作者信息时，同步刷新云同步基线（避免无修改时误判为脏状态）。
+     */
+    private void refreshCloudSyncBaselineIfUnmodified() {
+        if (!settingsBaselineReady || baselineComparableConfig == null) {
+            return;
+        }
+        AppConfig current = captureComparableConfig();
+        if (current.getCloudSync() != null && baselineComparableConfig.getCloudSync() != null) {
+            CloudSyncConfig baseSync = baselineComparableConfig.getCloudSync();
+            CloudSyncConfig curSync = current.getCloudSync();
+            if (baseSync.getGitExecutablePath().isBlank() && !curSync.getGitExecutablePath().isBlank()) {
+                baseSync.setGitExecutablePath(curSync.getGitExecutablePath());
+            }
+            if (baseSync.getGitAuthorName().isBlank() && !curSync.getGitAuthorName().isBlank()) {
+                baseSync.setGitAuthorName(curSync.getGitAuthorName());
+            }
+            if (baseSync.getGitAuthorEmail().isBlank() && !curSync.getGitAuthorEmail().isBlank()) {
+                baseSync.setGitAuthorEmail(curSync.getGitAuthorEmail());
+            }
+        }
+    }
+
+    /**
+     * 检测当前设置页面表单是否存在尚未应用的配置修改（按当前所在标题分类精确比对）。
+     */
+    public boolean hasUnsavedChanges() {
+        if (!settingsBaselineReady || baselineComparableConfig == null) {
+            return false;
+        }
+        if (lastSelectedCardKey != null && !lastSelectedCardKey.isBlank()) {
+            return hasUnsavedChangesForCard(lastSelectedCardKey);
+        }
+        return !java.util.Objects.equals(
+                COMPARABLE_GSON.toJson(baselineComparableConfig),
+                COMPARABLE_GSON.toJson(captureComparableConfig()));
+    }
+
+    /**
+     * 精确检测指定设置标题卡片是否存在尚未应用的配置改动。
+     */
+    public boolean hasUnsavedChangesForCard(String cardKey) {
+        if (!settingsBaselineReady || baselineComparableConfig == null || cardKey == null || cardKey.isBlank()) {
+            return false;
+        }
+        AppConfig current = captureComparableConfig();
+        String baseSlice = extractCardComparableSlice(baselineComparableConfig, cardKey);
+        String curSlice = extractCardComparableSlice(current, cardKey);
+        if (baseSlice == null || curSlice == null) {
+            return false;
+        }
+        return !baseSlice.equals(curSlice);
+    }
+
+    private String extractCardComparableSlice(AppConfig cfg, String cardKey) {
+        if (cfg == null || cardKey == null) {
+            return null;
+        }
+        return switch (cardKey) {
+            case CARD_APPEARANCE -> COMPARABLE_GSON.toJson(java.util.List.of(
+                    nonNull(cfg.getTheme()), nonNull(cfg.getLanguage()),
+                    nonNull(cfg.getUiFontFamily()), cfg.getUiFontSize(),
+                    cfg.isCompactMode(), nonNull(cfg.getFrameBackgroundColor()),
+                    cfg.getFrameBackgroundTransparency(), nonNull(cfg.getSelectionColor()),
+                    cfg.getSelectionOpacity()
+            ));
+            case CARD_AREA_WALLPAPERS -> {
+                java.util.List<Object> vals = new java.util.ArrayList<>();
+                for (AreaType area : new AreaType[]{AreaType.EXPLORER, AreaType.SYSTEM_INFO, AreaType.SFTP, AreaType.TERMINAL}) {
+                    vals.add(nonNull(cfg.getAreaBackgroundImagePath(area)));
+                    vals.add(nonNull(cfg.getAreaBackgroundStyle(area)));
+                    vals.add(Math.round(cfg.getAreaBackgroundOpacity(area) * 100f));
+                }
+                yield COMPARABLE_GSON.toJson(vals);
+            }
+            case CARD_DIALOG_WALLPAPER -> {
+                java.util.List<Object> vals = new java.util.ArrayList<>();
+                for (AreaType area : new AreaType[]{AreaType.DIALOG, AreaType.POPUP_MENU, AreaType.FLOATING_POPOVER}) {
+                    vals.add(nonNull(cfg.getAreaBackgroundImagePath(area)));
+                    vals.add(nonNull(cfg.getAreaBackgroundStyle(area)));
+                    vals.add(Math.round(cfg.getAreaBackgroundOpacity(area) * 100f));
+                }
+                yield COMPARABLE_GSON.toJson(vals);
+            }
+            case CARD_SYSTEM -> COMPARABLE_GSON.toJson(java.util.List.of(
+                    cfg.isRestoreActiveSessions(), cfg.isConfirmExit(), cfg.isAutoCheckUpdate()
+            ));
+            case CARD_TERMINAL_DISPLAY -> COMPARABLE_GSON.toJson(java.util.List.of(
+                    nonNull(cfg.getTerminalFontFamily()), cfg.getTerminalFontSize(),
+                    nonNull(cfg.getTerminalCursorShape()), cfg.isTerminalCursorBlink(),
+                    cfg.isTerminalInlineAutocomplete(), cfg.isTerminalKeywordHighlight(),
+                    cfg.isTerminalMmapScrollbackEnabled(), cfg.getTerminalMmapScrollbackMaxMb(),
+                    cfg.isTerminalAiErrorInterceptEnabled(), nonNull(cfg.getTerminalSelectionMode()),
+                    nonNull(cfg.getTerminalSelectionColor()), Math.round(cfg.getTerminalSelectionOpacity() * 100f)
+            ));
+            case CARD_TERMINAL_CONN -> COMPARABLE_GSON.toJson(java.util.List.of(
+                    cfg.getDefaultPort(), cfg.getSshTimeoutSeconds(),
+                    cfg.getSshKeepAliveInterval(), cfg.getSshIdleTimeoutMinutes(),
+                    nonNull(cfg.getSshHostKeyPolicy())
+            ));
+            case CARD_JAVA_ENV -> COMPARABLE_GSON.toJson(nonNull(cfg.getJavaHome()));
+            case CARD_SCRIPT_EDITOR -> COMPARABLE_GSON.toJson(java.util.List.of(
+                    cfg.isClearAfterSend(), cfg.isAppendCR(),
+                    nonNull(cfg.getCustomShfmtPath()), nonNull(cfg.getPlaybookFailurePolicy())
+            ));
+            case CARD_MCP_SERVER -> COMPARABLE_GSON.toJson(cfg.getMcp());
+            case CARD_CLOUD_SYNC -> COMPARABLE_GSON.toJson(cfg.getCloudSync());
+            default -> null;
+        };
+    }
+
+    private static String nonNull(String s) {
+        return s != null ? s : "";
+    }
+
+    /**
+     * 注入未保存变更提示回调（供单元测试无头验证使用）。
+     */
+    public void setUnsavedChangesPromptHandler(java.util.function.Function<String, UnsavedChangesChoice> handler) {
+        this.unsavedChangesPromptHandler = handler;
+    }
+
+    private UnsavedChangesChoice promptUnsavedChanges(String sectionTitle) {
+        if (unsavedChangesPromptHandler != null) {
+            UnsavedChangesChoice custom = unsavedChangesPromptHandler.apply(sectionTitle);
+            return custom != null ? custom : UnsavedChangesChoice.CANCEL;
+        }
+        if (java.awt.GraphicsEnvironment.isHeadless() || !isShowing()) {
+            return UnsavedChangesChoice.DISCARD;
+        }
+        String titleDisplay = (sectionTitle != null && !sectionTitle.isBlank()) ? sectionTitle : "当前页面";
+        boolean isEn = I18nUtils.isEnglish();
+        String dialogTitle = isEn ? "Unapplied Settings Changes" : "未应用的设置变更";
+        String message = isEn
+                ? "Settings in \"" + titleDisplay + "\" have been modified. Apply changes before switching?"
+                : "当前「" + titleDisplay + "」的设置内容已修改，是否先应用更改再切换？";
+        Object[] options = isEn
+                ? new Object[]{"Apply", "Discard", "Cancel"}
+                : new Object[]{"应用", "放弃更改", "取消"};
+        int result = JOptionPane.showOptionDialog(
+                this,
+                message,
+                dialogTitle,
+                JOptionPane.YES_NO_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                options,
+                options[0]
+        );
+        if (result == 0) {
+            return UnsavedChangesChoice.APPLY;
+        }
+        if (result == 1) {
+            return UnsavedChangesChoice.DISCARD;
+        }
+        return UnsavedChangesChoice.CANCEL;
     }
 
     /**
      * 运行时事件绑定
      */
     private void initEvents() {
-        // 树选择事件
+        // 树选择事件（切换分类前检测当前标题设置是否有未应用改动，提示用户选择应用/放弃/取消）
         navTree.addTreeSelectionListener(e -> {
             TreePath path = e.getPath();
             if (path == null) return;
             DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
             if (node == null || !(node.getUserObject() instanceof NavNodeUserObject userObj)) return;
+
+            String targetCardKey = userObj.getCardKey();
+            if (settingsBaselineReady && !suppressNavDirtyPrompt
+                    && lastSelectedNavPath != null
+                    && targetCardKey != null
+                    && !targetCardKey.equals(lastSelectedCardKey)
+                    && hasUnsavedChanges()) {
+                UnsavedChangesChoice choice = promptUnsavedChanges(lastSelectedNavTitle);
+                if (choice == UnsavedChangesChoice.CANCEL) {
+                    suppressNavDirtyPrompt = true;
+                    try {
+                        navTree.setSelectionPath(lastSelectedNavPath);
+                    } finally {
+                        suppressNavDirtyPrompt = false;
+                    }
+                    return;
+                } else if (choice == UnsavedChangesChoice.APPLY) {
+                    SettingsSaveResult res = saveSettings(this);
+                    if (res.restartNeeded()) {
+                        promptRestart(res.themeChanged(), res.langChanged());
+                    } else {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
+                    }
+                } else if (choice == UnsavedChangesChoice.DISCARD) {
+                    loadControlsFromConfig(loadConfig());
+                    refreshBaselineSnapshot();
+                }
+            }
+
+            lastSelectedNavPath = path;
+            lastSelectedNavTitle = userObj.getTitle() != null ? userObj.getTitle() : "";
+            lastSelectedCardKey = targetCardKey != null ? targetCardKey : "";
 
             // 更新顶部面包屑
             if (userObj.getParentCategory() != null) {
@@ -4170,7 +4398,7 @@ public class SettingsDialog extends JDialog {
         });
 
         applyBtn.addActionListener(e -> {
-            SettingsSaveResult res = saveSettings();
+            SettingsSaveResult res = saveSettings(this);
             if (res.restartNeeded()) {
                 promptRestart(res.themeChanged(), res.langChanged());
             } else {
@@ -4185,7 +4413,7 @@ public class SettingsDialog extends JDialog {
         });
 
         okBtn.addActionListener(e -> {
-            SettingsSaveResult res = saveSettings();
+            SettingsSaveResult res = saveSettings(getOwner());
             if (res.restartNeeded()) {
                 promptRestart(res.themeChanged(), res.langChanged());
             }
@@ -4334,20 +4562,74 @@ public class SettingsDialog extends JDialog {
     }
 
     private SettingsSaveResult saveSettings() {
+        return saveSettings(this);
+    }
+
+    private SettingsSaveResult saveSettings(Window syncDialogOwner) {
         AppConfig config = loadConfig();
 
-        // 外观
         boolean dark = themeSelectBtn.getSelectedIndex() == 0;
         String currentRunningTheme = ThemeUtils.getEffectiveTheme();
         String newTheme = dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
         boolean themeChanged = !newTheme.equalsIgnoreCase(currentRunningTheme);
-        config.setTheme(newTheme);
 
         boolean en = langSelectBtn.getSelectedIndex() == 1;
         String currentRunningLang = I18nUtils.isEnglish() ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
         String newLang = en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN;
         boolean langChanged = !newLang.equalsIgnoreCase(currentRunningLang);
-        config.setLanguage(newLang);
+
+        populateConfigFromForm(config, true);
+        ThemeUtils.applySelectionColors(config);
+
+        saveConfig(config);
+        refreshBaselineSnapshot();
+
+        // 实时同步全局 SshClient 的心跳保活与客户端空闲超时策略（新建立会话即时生效）
+        SshClientManager.syncConnectionProperties(config);
+
+        // 实时同步嵌入式 MCP Server 启停状态与监听端口
+        try {
+            EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
+            if (mcpServer != null) {
+                mcpServer.syncWithConfig(config.getMcp());
+            }
+        } catch (Throwable t) {
+            log.debug("同步 MCP 服务配置异常: {}", t.getMessage());
+        }
+
+        // 重新加载全局字体缓存（使新开会话即时生效）
+        FontUtils.reloadFonts();
+
+        // 派发全局配置更新事件（供主窗口、工具栏、脚本编辑器即时响应紧凑排版与发送选项等）
+        EventBusManager.post(new AppConfigChangedEvent(config));
+
+        // 若语言发生变更，更新运行时 Locale 与 I18nUtils 缓存
+        if (langChanged) {
+            Locale targetLocale = en ? Locale.of("en", "US") : Locale.of("zh", "CN");
+            I18nUtils.setLocale(targetLocale);
+        }
+
+        // 首次配置完成或拉取仓库信息后点击「应用/确定」，自动触发智能同步并在双端冲突时弹出冲突决策框
+        if (cloudSyncSettingsPanel != null) {
+            cloudSyncSettingsPanel.triggerInitialSyncIfNeeded(syncDialogOwner, config);
+        }
+
+        return new SettingsSaveResult(themeChanged, langChanged);
+    }
+
+    /**
+     * 将设置表单各项值写入目标 {@link AppConfig}；当 {@code mutateUi} 为 false 时仅做只读快照，不修改 UI 状态。
+     */
+    private void populateConfigFromForm(AppConfig config, boolean mutateUi) {
+        if (config == null) {
+            return;
+        }
+        // 外观
+        boolean dark = themeSelectBtn.getSelectedIndex() == 0;
+        config.setTheme(dark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT);
+
+        boolean en = langSelectBtn.getSelectedIndex() == 1;
+        config.setLanguage(en ? AppConstants.LANG_EN_US : AppConstants.LANG_ZH_CN);
 
         String selectedUiFont = uiFontSelectBtn.getSelectedItem();
         config.setUiFontFamily(selectedUiFont != null && !FontUtils.DEFAULT_FONT_OPTION.equals(selectedUiFont) ? selectedUiFont : "");
@@ -4358,7 +4640,6 @@ public class SettingsDialog extends JDialog {
         config.setFrameBackgroundTransparency(currentFrameTransparency);
         config.setSelectionColor(currentGlobalSelectionColorHex);
         config.setSelectionOpacity(currentGlobalSelectionOpacity);
-        ThemeUtils.applySelectionColors(config);
 
         // 系统
         if (systemGeneralSettingsPanel != null) {
@@ -4392,37 +4673,61 @@ public class SettingsDialog extends JDialog {
             config.setTerminalAiErrorInterceptEnabled(aiErrorInterceptCheckBox.isSelected());
         }
 
-        // 保存当前正在编辑的主体区域壁纸表单状态
-        if (currentSelectedArea != null) {
-            AreaWallpaperState curState = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
-            if (areaWpPathField != null) curState.path = areaWpPathField.getText().trim();
-            if (areaWpStyleSelectBtn != null) curState.style = getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex());
-            if (areaWpOpacitySlider != null) curState.opacity = areaWpOpacitySlider.getValue();
-        }
-        // 保存当前正在编辑的弹框区域壁纸表单状态
-        if (currentSelectedDialogArea != null) {
-            AreaWallpaperState dlgState = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
-            if (dialogWpPathField != null) dlgState.path = dialogWpPathField.getText().trim();
-            if (dialogWpStyleSelectBtn != null) dlgState.style = getStyleByIndex(dialogWpStyleSelectBtn.getSelectedIndex());
-            if (dialogWpOpacitySlider != null) dlgState.opacity = dialogWpOpacitySlider.getValue();
+        if (mutateUi) {
+            if (currentSelectedArea != null) {
+                AreaWallpaperState curState = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
+                if (areaWpPathField != null) curState.path = areaWpPathField.getText().trim();
+                if (areaWpStyleSelectBtn != null) curState.style = getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex());
+                if (areaWpOpacitySlider != null) curState.opacity = areaWpOpacitySlider.getValue();
+            }
+            if (currentSelectedDialogArea != null) {
+                AreaWallpaperState dlgState = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
+                if (dialogWpPathField != null) dlgState.path = dialogWpPathField.getText().trim();
+                if (dialogWpStyleSelectBtn != null) dlgState.style = getStyleByIndex(dialogWpStyleSelectBtn.getSelectedIndex());
+                if (dialogWpOpacitySlider != null) dlgState.opacity = dialogWpOpacitySlider.getValue();
+            }
         }
 
-        // 保存多区域背景壁纸配置 (资源管理器、系统信息/通知、SFTP/命令编辑器、终端)
+        // 保存多区域背景壁纸配置
         for (AreaType area : AreaType.values()) {
+            String path = null;
+            String style = null;
+            int opacity = 100;
             AreaWallpaperState state = areaWallpaperStates.get(area);
             if (state != null) {
-                config.setAreaBackgroundImagePath(area, state.path != null ? state.path.trim() : "");
-                config.setAreaBackgroundStyle(area, state.style != null ? state.style : "COVER");
-                config.setAreaBackgroundOpacity(area, state.opacity / 100.0f);
+                path = state.path != null ? state.path.trim() : "";
+                style = state.style != null ? state.style : "COVER";
+                opacity = state.opacity;
+            }
+            if (!mutateUi && area == currentSelectedArea) {
+                if (areaWpPathField != null) path = areaWpPathField.getText().trim();
+                if (areaWpStyleSelectBtn != null) style = getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex());
+                if (areaWpOpacitySlider != null) opacity = areaWpOpacitySlider.getValue();
+            }
+            if (!mutateUi && area == currentSelectedDialogArea) {
+                if (dialogWpPathField != null) path = dialogWpPathField.getText().trim();
+                if (dialogWpStyleSelectBtn != null) style = getStyleByIndex(dialogWpStyleSelectBtn.getSelectedIndex());
+                if (dialogWpOpacitySlider != null) opacity = dialogWpOpacitySlider.getValue();
+            }
+            if (path != null) {
+                config.setAreaBackgroundImagePath(area, path);
+                config.setAreaBackgroundStyle(area, style != null ? style : "COVER");
+                config.setAreaBackgroundOpacity(area, opacity / 100.0f);
             }
         }
 
         // 保持终端专属字段向后完全兼容
         AreaWallpaperState termState = areaWallpaperStates.get(AreaType.TERMINAL);
         if (termState != null) {
-            config.setTerminalBackgroundImagePath(termState.path != null ? termState.path.trim() : "");
-            config.setTerminalBackgroundStyle(termState.style != null ? termState.style : "COVER");
-            config.setTerminalBackgroundOpacity(termState.opacity / 100.0f);
+            String p = (!mutateUi && currentSelectedArea == AreaType.TERMINAL && areaWpPathField != null)
+                    ? areaWpPathField.getText().trim() : (termState.path != null ? termState.path.trim() : "");
+            String st = (!mutateUi && currentSelectedArea == AreaType.TERMINAL && areaWpStyleSelectBtn != null)
+                    ? getStyleByIndex(areaWpStyleSelectBtn.getSelectedIndex()) : (termState.style != null ? termState.style : "COVER");
+            int op = (!mutateUi && currentSelectedArea == AreaType.TERMINAL && areaWpOpacitySlider != null)
+                    ? areaWpOpacitySlider.getValue() : termState.opacity;
+            config.setTerminalBackgroundImagePath(p);
+            config.setTerminalBackgroundStyle(st);
+            config.setTerminalBackgroundOpacity(op / 100.0f);
         } else if (wallpaperPathField != null) {
             config.setTerminalBackgroundImagePath(wallpaperPathField.getText().trim());
             int styleIdx = wallpaperStyleSelectBtn.getSelectedIndex();
@@ -4461,37 +4766,29 @@ public class SettingsDialog extends JDialog {
             mcpSettingsPanel.applyToConfig(config);
         }
         if (cloudSyncSettingsPanel != null) {
-            cloudSyncSettingsPanel.applyToConfig(config);
-        }
-
-        saveConfig(config);
-
-        // 实时同步全局 SshClient 的心跳保活与客户端空闲超时策略（新建立会话即时生效）
-        SshClientManager.syncConnectionProperties(config);
-
-        // 实时同步嵌入式 MCP Server 启停状态与监听端口
-        try {
-            EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
-            if (mcpServer != null) {
-                mcpServer.syncWithConfig(config.getMcp());
+            if (mutateUi) {
+                cloudSyncSettingsPanel.applyToConfig(config);
+            } else {
+                cloudSyncSettingsPanel.applyToConfigReadOnly(config);
             }
-        } catch (Throwable t) {
-            log.debug("同步 MCP 服务配置异常: {}", t.getMessage());
         }
+    }
 
-        // 重新加载全局字体缓存（使新开会话即时生效）
-        FontUtils.reloadFonts();
-
-        // 派发全局配置更新事件（供主窗口、工具栏、脚本编辑器即时响应紧凑排版与发送选项等）
-        EventBusManager.post(new AppConfigChangedEvent(config));
-
-        // 若语言发生变更，更新运行时 Locale 与 I18nUtils 缓存
-        if (langChanged) {
-            Locale targetLocale = en ? Locale.of("en", "US") : Locale.of("zh", "CN");
-            I18nUtils.setLocale(targetLocale);
+    /**
+     * 捕获当前表单的确定性规范化配置快照（将包含随机 GCM IV 的加密字段归一化为确定性比较值，避免误判为已修改）。
+     */
+    private AppConfig captureComparableConfig() {
+        AppConfig base = loadConfig();
+        AppConfig snapshot = COMPARABLE_GSON.fromJson(COMPARABLE_GSON.toJson(base), AppConfig.class);
+        if (snapshot == null) {
+            snapshot = new AppConfig();
         }
-
-        return new SettingsSaveResult(themeChanged, langChanged);
+        populateConfigFromForm(snapshot, false);
+        CloudSyncConfig sync = snapshot.getCloudSync();
+        if (sync != null) {
+            sync.normalizeSecretsForComparison();
+        }
+        return snapshot;
     }
 
     private void promptRestart() {
@@ -4582,8 +4879,13 @@ public class SettingsDialog extends JDialog {
                     && node.getUserObject() instanceof NavNodeUserObject uo
                     && cardKey.equals(uo.getCardKey())) {
                 TreePath path = new TreePath(node.getPath());
-                navTree.setSelectionPath(path);
-                navTree.scrollPathToVisible(path);
+                suppressNavDirtyPrompt = true;
+                try {
+                    navTree.setSelectionPath(path);
+                    navTree.scrollPathToVisible(path);
+                } finally {
+                    suppressNavDirtyPrompt = false;
+                }
                 resetActiveCardScroll();
                 return;
             }
