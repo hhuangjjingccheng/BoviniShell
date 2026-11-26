@@ -1,9 +1,10 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -43,7 +44,7 @@ public class TiledWallpaperVerificationTest {
         ImageIO.write(testImg, "png", tempWpFile);
 
         // 设置终端壁纸路径
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         config.getTerminal().setBackgroundImagePath(tempWpFile.getAbsolutePath());
         config.getTerminal().setBackgroundOpacity(0.5f);
         config.getTerminal().setBackgroundStyle("COVER");

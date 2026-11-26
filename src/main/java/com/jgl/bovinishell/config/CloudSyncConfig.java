@@ -338,7 +338,7 @@ public class CloudSyncConfig {
         if (PasswordCrypto.isEncrypted(plain)) {
             return plain;
         }
-        return PasswordCrypto.encrypt(plain);
+        return PasswordCrypto.encryptMachineLocal(plain);
     }
 
     private static String decryptSafely(String stored) {

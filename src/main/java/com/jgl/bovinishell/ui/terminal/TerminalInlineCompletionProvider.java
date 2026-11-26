@@ -1,4 +1,4 @@
-package com.jgl.bovinishell.util;
+package com.jgl.bovinishell.ui.terminal;
 
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;

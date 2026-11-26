@@ -1,7 +1,6 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;

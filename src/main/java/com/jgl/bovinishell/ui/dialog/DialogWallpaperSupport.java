@@ -120,7 +120,7 @@ public final class DialogWallpaperSupport {
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "SftpBatchDeleteDialog", "com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog", "SFTP 批量删除确认与文件汇总清单预览窗口"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "FolderTransferDetailDialog", "com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog", "SFTP 文件夹上传/下载子文件传输详情窗口"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "ExceptionDialog", "com.jgl.bovinishell.ui.dialog.ExceptionDialog", "全局异常捕获与堆栈诊断窗口"),
-            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "KeyManagerDialog", "com.jgl.bovinishell.ui.dialog.KeyManagerDialog", "独立 SSH 密钥管理对话框（兼容模式）"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "ServerDetailDialog", "com.jgl.bovinishell.ui.dialog.ServerDetailDialog", "独立顶层资深 SRE 服务器深度诊断窗口"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "KeyEditDialog", "com.jgl.bovinishell.ui.dialog.KeyEditDialog", "SSH 密钥属性可视化编辑弹窗"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "HostKeyMismatchDialog", "com.jgl.bovinishell.ui.dialog.HostKeyMismatchDialog", "SSH 主机公钥校验冲突与安全修复对话框"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "SessionReplayDialog", "com.jgl.bovinishell.ui.dialog.SessionReplayDialog", "会话全景录像回放播放器对话框"),

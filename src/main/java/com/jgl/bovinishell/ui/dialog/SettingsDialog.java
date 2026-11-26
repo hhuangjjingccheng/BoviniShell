@@ -13,7 +13,7 @@ import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ssh.SshClientManager;
-import com.jgl.bovinishell.util.TerminalSelectionColorResolver;
+import com.jgl.bovinishell.ui.terminal.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.core.AppExecutors;
 import java.util.concurrent.CompletableFuture;
 import com.jgl.bovinishell.core.AppLifecycleManager;

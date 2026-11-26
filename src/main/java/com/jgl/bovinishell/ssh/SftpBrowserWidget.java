@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.ui.ShortcutManager;
+import com.jgl.bovinishell.ui.components.FileBrowserTableSupport;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
 import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -108,52 +109,8 @@ public class SftpBrowserWidget extends JPanel {
         ));
         pathField.putClientProperty("JTextField.Search.placeholderText", I18nUtils.getString(I18nKeys.SFTP_PATH_HINT));
 
-        backBtn = new JButton() {
-            private boolean hovered = false;
-            {
-                addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseEntered(MouseEvent e) {
-                        hovered = true;
-                        repaint();
-                    }
-
-                    @Override
-                    public void mouseExited(MouseEvent e) {
-                        hovered = false;
-                        repaint();
-                    }
-                });
-            }
-
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    if (getModel().isPressed()) {
-                        g2.setColor(ThemeUtils.getToolButtonPressedBackground());
-                        g2.fillRect(0, 0, getWidth(), getHeight());
-                    } else if (hovered || getModel().isRollover()) {
-                        g2.setColor(ThemeUtils.getToolButtonHoverBackground());
-                        g2.fillRect(0, 0, getWidth(), getHeight());
-                    }
-                } finally {
-                    g2.dispose();
-                }
-                super.paintComponent(g);
-            }
-        };
-        backBtn.setContentAreaFilled(false);
-        backBtn.setBorderPainted(false);
-        backBtn.setFocusPainted(false);
-        backBtn.setOpaque(false);
-        backBtn.setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_SMALL));
-        backBtn.setToolTipText(I18nUtils.getString(I18nKeys.SFTP_BACK));
-        backBtn.setPreferredSize(new Dimension(26, 26));
-        backBtn.setMinimumSize(new Dimension(26, 26));
-        backBtn.setMaximumSize(new Dimension(26, 26));
-        backBtn.setMargin(new Insets(0, 0, 0, 0));
-        backBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        backBtn = FileBrowserTableSupport.createToolbarIconButton(
+                AppIcons.ARROW_UP, I18nUtils.getString(I18nKeys.SFTP_BACK));
 
         // 2. 文件列表表格
         tableModel = new DefaultTableModel(COLUMN_NAMES, 0) {
@@ -167,65 +124,7 @@ public class SftpBrowserWidget extends JPanel {
                 return String.class;
             }
         };
-        fileTable = new JTable(tableModel) {
-            @Override
-            public void paint(Graphics g) {
-                super.paint(g);
-                // 当视口高度大于当前行总高度时，将表头列竖线向下延伸铺满整个表格视口区域
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setColor(getGridColor());
-                    javax.swing.table.TableColumnModel cm = getColumnModel();
-                    int totalHeight = getHeight();
-                    int rowsHeight = getRowCount() * getRowHeight();
-                    if (totalHeight > rowsHeight) {
-                        int x = 0;
-                        for (int i = 0; i < cm.getColumnCount() - 1; i++) {
-                            x += cm.getColumn(i).getWidth();
-                            g2.drawLine(x - 1, rowsHeight, x - 1, totalHeight);
-                        }
-                    }
-                } finally {
-                    g2.dispose();
-                }
-            }
-        };
-        fileTable.setBackground(ThemeUtils.getCardBackgroundColor());
-        fileTable.setOpaque(false);
-        fileTable.setFillsViewportHeight(true);
-        fileTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        fileTable.setRowHeight(28);
-        fileTable.setShowGrid(false);
-        fileTable.setShowVerticalLines(true);
-        fileTable.setGridColor(ThemeUtils.getHeaderSeparatorColor());
-        fileTable.setIntercellSpacing(new Dimension(1, 0));
-        fileTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
-        fileTable.setBorder(new EmptyBorder(0, 0, 0, 0));
-
-        // 表头定制：通透背景 + 细分割线
-        JTableHeader tableHeader = fileTable.getTableHeader();
-        tableHeader.setReorderingAllowed(false);
-        tableHeader.setResizingAllowed(true);
-        tableHeader.setPreferredSize(new Dimension(-1, 24));
-        tableHeader.setBackground(new Color(0, 0, 0, 0));
-        tableHeader.setOpaque(false);
-        tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setOpaque(false);
-                setBackground(new Color(0, 0, 0, 0));
-                setFont(table.getFont().deriveFont(Font.BOLD, 11f));
-                setForeground(UIManager.getColor("Label.disabledForeground"));
-                setHorizontalAlignment(column == 0 ? SwingConstants.LEFT : SwingConstants.CENTER);
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, column < table.getColumnCount() - 1 ? 1 : 0, ThemeUtils.getHeaderSeparatorColor()),
-                        new EmptyBorder(0, 6, 0, 6)
-                ));
-                return this;
-            }
-        });
+        fileTable = FileBrowserTableSupport.createFileBrowserTable(tableModel);
 
         // 设置列宽（底部宽屏通栏布局自适应配比：名称占据最大弹性空间，其他列保持整洁紧凑）
         fileTable.getColumnModel().getColumn(0).setPreferredWidth(320); // 名称
@@ -276,111 +175,14 @@ public class SftpBrowserWidget extends JPanel {
             }
         });
 
-        // 列 1：大小（右对齐，符合数字与容量排版习惯）
-        fileTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                if (isSelected) {
-                    setOpaque(true);
-                    setBackground(UIManager.getColor("Tree.selectionBackground"));
-                    setForeground(UIManager.getColor("Tree.selectionForeground"));
-                } else {
-                    setOpaque(false);
-                    setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-                setHorizontalAlignment(SwingConstants.RIGHT);
-                setBorder(new EmptyBorder(0, 4, 0, 12));
-                setFont(table.getFont().deriveFont(11f));
-                return this;
-            }
-        });
-
-        // 列 2：类型（居中对齐）
-        fileTable.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                if (isSelected) {
-                    setOpaque(true);
-                    setBackground(UIManager.getColor("Tree.selectionBackground"));
-                    setForeground(UIManager.getColor("Tree.selectionForeground"));
-                } else {
-                    setOpaque(false);
-                    setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-                setHorizontalAlignment(SwingConstants.CENTER);
-                setBorder(new EmptyBorder(0, 4, 0, 4));
-                setFont(table.getFont().deriveFont(11.5f));
-                return this;
-            }
-        });
-
-        // 列 3：修改时间（居中对齐）
-        fileTable.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                if (isSelected) {
-                    setOpaque(true);
-                    setBackground(UIManager.getColor("Tree.selectionBackground"));
-                    setForeground(UIManager.getColor("Tree.selectionForeground"));
-                } else {
-                    setOpaque(false);
-                    setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-                setHorizontalAlignment(SwingConstants.CENTER);
-                setBorder(new EmptyBorder(0, 4, 0, 4));
-                setFont(table.getFont().deriveFont(11.5f));
-                return this;
-            }
-        });
-
-        // 列 4：权限（居中对齐，等宽字感）
-        fileTable.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                if (isSelected) {
-                    setOpaque(true);
-                    setBackground(UIManager.getColor("Tree.selectionBackground"));
-                    setForeground(UIManager.getColor("Tree.selectionForeground"));
-                } else {
-                    setOpaque(false);
-                    setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-                setHorizontalAlignment(SwingConstants.CENTER);
-                setBorder(new EmptyBorder(0, 4, 0, 4));
-                setFont(table.getFont().deriveFont(11.5f));
-                return this;
-            }
-        });
-
-        // 列 5：用户/用户组（居中对齐）
-        fileTable.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                if (isSelected) {
-                    setOpaque(true);
-                    setBackground(UIManager.getColor("Tree.selectionBackground"));
-                    setForeground(UIManager.getColor("Tree.selectionForeground"));
-                } else {
-                    setOpaque(false);
-                    setForeground(UIManager.getColor("Label.disabledForeground"));
-                }
-                setHorizontalAlignment(SwingConstants.CENTER);
-                setBorder(new EmptyBorder(0, 4, 0, 6));
-                setFont(table.getFont().deriveFont(11.5f));
-                return this;
-            }
-        });
-
+        fileTable.getColumnModel().getColumn(1).setCellRenderer(
+                FileBrowserTableSupport.createSizeCellRenderer(12));
+        DefaultTableCellRenderer centeredRenderer =
+                FileBrowserTableSupport.createCenteredMetaCellRenderer();
+        fileTable.getColumnModel().getColumn(2).setCellRenderer(centeredRenderer);
+        fileTable.getColumnModel().getColumn(3).setCellRenderer(centeredRenderer);
+        fileTable.getColumnModel().getColumn(4).setCellRenderer(centeredRenderer);
+        fileTable.getColumnModel().getColumn(5).setCellRenderer(centeredRenderer);
     }
 
     public void refresh() {

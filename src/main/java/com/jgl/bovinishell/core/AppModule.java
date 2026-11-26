@@ -114,8 +114,8 @@ public class AppModule extends AbstractModule {
                 .to(DefaultCommandPipeline.class)
                 .asEagerSingleton();
 
-        // 网络与 SSH 单例服务
-        bind(SshService.class).asEagerSingleton();
+        // 网络与 SSH 服务（SshService 内部持有会话连接状态，必须绑定为非单例原型作用域，严禁多终端串线共享）
+        bind(SshService.class);
         bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
 
         // In-App MCP 核心总线、安全网关、工具集与本地嵌入式 Server

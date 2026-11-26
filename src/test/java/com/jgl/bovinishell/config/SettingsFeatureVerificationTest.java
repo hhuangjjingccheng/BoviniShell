@@ -2,11 +2,13 @@ package com.jgl.bovinishell.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.model.ActiveSessionInfo;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.CommandEditorPanel;
 import com.jgl.bovinishell.ui.TerminalSessionManager;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -112,7 +114,7 @@ public class SettingsFeatureVerificationTest {
     @Test
     @DisplayName("验证 CommandEditorPanel 读取初始配置并通过 AppConfigChangedEvent 实时同步")
     void testCommandEditorPanelConfigSync() throws Exception {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         boolean origClear = config.isClearAfterSend();
         boolean origCr = config.isAppendCR();
 
@@ -145,7 +147,8 @@ public class SettingsFeatureVerificationTest {
     @DisplayName("检查 MainWindow 左右侧边栏与主工作区的绝对坐标与垂直对齐")
     void testSidebarCoordinates() throws Exception {
         if (java.awt.GraphicsEnvironment.isHeadless()) return;
-        AppConfig origConfig = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig origConfig = configRepo.loadConfig();
         boolean origRestore = origConfig != null && origConfig.isRestoreActiveSessions();
         try {
             File snapshotFile = new File(TerminalSessionManager.ACTIVE_SESSIONS_FILE);
@@ -154,7 +157,7 @@ public class SettingsFeatureVerificationTest {
             }
             if (origConfig != null) {
                 origConfig.setRestoreActiveSessions(false);
-                AppConfigManager.saveConfig(origConfig);
+                configRepo.saveConfig(origConfig);
             }
             final Throwable[] error = new Throwable[1];
             SwingUtilities.invokeAndWait(() -> {
@@ -233,7 +236,7 @@ public class SettingsFeatureVerificationTest {
         } finally {
             if (origConfig != null) {
                 origConfig.setRestoreActiveSessions(origRestore);
-                AppConfigManager.saveConfig(origConfig);
+                configRepo.saveConfig(origConfig);
             }
             com.jgl.bovinishell.core.AppContext.shutdown();
         }

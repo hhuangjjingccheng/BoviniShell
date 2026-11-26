@@ -7,7 +7,9 @@ import org.slf4j.LoggerFactory;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.File;
 import java.nio.ByteBuffer;
@@ -53,9 +55,15 @@ public final class PasswordCrypto {
     private static final SecretKey LEGACY_SECRET_KEY;
     private static final byte[] LEGACY_SM4_KEY;
 
+    private static final int PBKDF2_ITERATIONS = 210_000;
+    private static final byte[] SHARED_DOMAIN_SALT =
+            "BoviniShell:CrossDeviceCredentialVault:Salt:v1".getBytes(StandardCharsets.UTF_8);
+    private static volatile SecretKey sharedPassphraseAesKey;
+    private static volatile byte[] sharedPassphraseSm4Key;
+
     static {
         try {
-            // 1. 历史兼容旧版密钥（仅用于读取旧版 ENC(...) 密文的二级回退解密，不再用于新数据加密）
+            // 1. 历史兼容旧版密钥（仅用于读取旧版 ENC(...) 密文的回退解密，不再用于新数据加密）
             String legacySeed = "BoviniShell:SecuredCredentialSecret:2026";
             MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
             byte[] legacyAesBytes = sha256.digest(legacySeed.getBytes(StandardCharsets.UTF_8));
@@ -78,12 +86,54 @@ public final class PasswordCrypto {
             PRIMARY_SM4_KEY = Arrays.copyOf(NationalSmCrypto.sm3(sm4Input), 16);
             Arrays.fill(sm4Input, (byte) 0);
             Arrays.fill(machineSeed, (byte) 0);
+
+            String envPassphrase = System.getenv("BOVINI_SYNC_PASSPHRASE");
+            if (envPassphrase != null && !envPassphrase.isBlank()) {
+                configureSharedPassphrase(envPassphrase);
+            }
         } catch (Exception e) {
             throw new ExceptionInInitializerError("Failed to initialize PasswordCrypto key: " + e.getMessage());
         }
     }
 
     private PasswordCrypto() {
+    }
+
+    /**
+     * 配置跨设备共享凭据保护口令（通过 PBKDF2-HMAC-SHA256 / PBKDF2-HMAC-SM3 210,000 次迭代派生密钥）。
+     * <p>
+     * 配置后，新加密凭据优先使用该口令派生密钥，从而使多台设备在 Git 仓库同步模式下可无损互解凭据而不依赖静态种子；
+     * 传入 null 或空白字符串则清除跨机共享口令，回退至本机 {@code .master.key} 隔离密钥。
+     */
+    public static synchronized void configureSharedPassphrase(String passphrase) {
+        if (passphrase == null || passphrase.isBlank()) {
+            sharedPassphraseAesKey = null;
+            sharedPassphraseSm4Key = null;
+            return;
+        }
+        char[] chars = passphrase.trim().toCharArray();
+        try {
+            PBEKeySpec spec = new PBEKeySpec(chars, SHARED_DOMAIN_SALT, PBKDF2_ITERATIONS, 256);
+            try {
+                SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+                byte[] aesBytes = skf.generateSecret(spec).getEncoded();
+                sharedPassphraseAesKey = new SecretKeySpec(aesBytes, ALGORITHM);
+                Arrays.fill(aesBytes, (byte) 0);
+            } finally {
+                spec.clearPassword();
+            }
+            sharedPassphraseSm4Key = NationalSmCrypto.deriveSm4Key(
+                    chars, SHARED_DOMAIN_SALT, PBKDF2_ITERATIONS);
+        } catch (Exception e) {
+            log.error("派生跨机共享凭据保护密钥失败: {}", e.getMessage(), e);
+            throw new IllegalStateException("Failed to derive shared passphrase key", e);
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
+    }
+
+    public static boolean hasSharedPassphrase() {
+        return sharedPassphraseAesKey != null;
     }
 
     private static byte[] loadOrCreateMachineMasterSeed() {
@@ -185,6 +235,24 @@ public final class PasswordCrypto {
         if (plainText == null || plainText.isEmpty()) {
             return plainText;
         }
+        SecretKey activeKey = sharedPassphraseAesKey != null ? sharedPassphraseAesKey : PRIMARY_SECRET_KEY;
+        if (isEncrypted(plainText)) {
+            if (isLegacyCipherText(plainText)) {
+                String raw = decrypt(plainText);
+                return encryptWithKey(raw, activeKey);
+            }
+            return plainText;
+        }
+        return encryptWithKey(plainText, activeKey);
+    }
+
+    /**
+     * 强制使用本机隔离主密钥 ({@code .master.key}) 加密明文字符串（专用于不同步至远端的本机 {@code app_config.json} 敏感字段）。
+     */
+    public static String encryptMachineLocal(String plainText) {
+        if (plainText == null || plainText.isEmpty()) {
+            return plainText;
+        }
         if (isEncrypted(plainText)) {
             if (isLegacyCipherText(plainText)) {
                 String raw = decrypt(plainText);
@@ -239,14 +307,15 @@ public final class PasswordCrypto {
         if (plainText == null || plainText.isEmpty()) {
             return plainText;
         }
+        byte[] activeSm4 = sharedPassphraseSm4Key != null ? sharedPassphraseSm4Key : PRIMARY_SM4_KEY;
         if (isEncrypted(plainText)) {
             if (isLegacyCipherText(plainText)) {
                 String raw = decrypt(plainText);
-                return encryptSm4WithKey(raw, PRIMARY_SM4_KEY);
+                return encryptSm4WithKey(raw, activeSm4);
             }
             return plainText;
         }
-        return encryptSm4WithKey(plainText, PRIMARY_SM4_KEY);
+        return encryptSm4WithKey(plainText, activeSm4);
     }
 
     private static String encryptSm4WithKey(String plainText, byte[] sm4Key) {
@@ -287,14 +356,8 @@ public final class PasswordCrypto {
         try {
             boolean isSm4 = trimmed.startsWith(PREFIX_SM4);
             byte[] decoded = extractPayloadBytes(trimmed, isSm4);
-
-            try {
-                byte[] plainBytes = decryptPayload(decoded, isSm4, true);
-                return new String(plainBytes, StandardCharsets.UTF_8);
-            } catch (Exception primaryEx) {
-                byte[] plainBytes = decryptPayload(decoded, isSm4, false);
-                return new String(plainBytes, StandardCharsets.UTF_8);
-            }
+            byte[] plainBytes = decryptPayloadMultiTier(decoded, isSm4);
+            return new String(plainBytes, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
@@ -323,16 +386,54 @@ public final class PasswordCrypto {
         try {
             boolean isSm4 = trimmed.startsWith(PREFIX_SM4);
             byte[] decoded = extractPayloadBytes(trimmed, isSm4);
-            try {
-                byte[] plainBytes = decryptPayload(decoded, isSm4, true);
-                return Optional.of(new String(plainBytes, StandardCharsets.UTF_8));
-            } catch (Exception primaryEx) {
-                byte[] plainBytes = decryptPayload(decoded, isSm4, false);
-                return Optional.of(new String(plainBytes, StandardCharsets.UTF_8));
-            }
+            byte[] plainBytes = decryptPayloadMultiTier(decoded, isSm4);
+            return Optional.of(new String(plainBytes, StandardCharsets.UTF_8));
         } catch (Exception e) {
             log.trace("Silent password trial decryption failed: {}", e.getMessage());
             return Optional.empty();
+        }
+    }
+
+    private static byte[] decryptPayloadMultiTier(byte[] decoded, boolean isSm4) throws Exception {
+        Exception lastEx = null;
+        if (isSm4) {
+            byte[] shared = sharedPassphraseSm4Key;
+            if (shared != null) {
+                try {
+                    return decryptSm4Bytes(decoded, shared);
+                } catch (Exception ex) {
+                    lastEx = ex;
+                }
+            }
+            try {
+                return decryptSm4Bytes(decoded, PRIMARY_SM4_KEY);
+            } catch (Exception ex) {
+                lastEx = ex;
+            }
+            try {
+                return decryptSm4Bytes(decoded, LEGACY_SM4_KEY);
+            } catch (Exception ex) {
+                throw lastEx != null ? lastEx : ex;
+            }
+        } else {
+            SecretKey shared = sharedPassphraseAesKey;
+            if (shared != null) {
+                try {
+                    return decryptAesBytes(decoded, shared);
+                } catch (Exception ex) {
+                    lastEx = ex;
+                }
+            }
+            try {
+                return decryptAesBytes(decoded, PRIMARY_SECRET_KEY);
+            } catch (Exception ex) {
+                lastEx = ex;
+            }
+            try {
+                return decryptAesBytes(decoded, LEGACY_SECRET_KEY);
+            } catch (Exception ex) {
+                throw lastEx != null ? lastEx : ex;
+            }
         }
     }
 
@@ -347,22 +448,30 @@ public final class PasswordCrypto {
     }
 
     private static byte[] decryptPayload(byte[] decoded, boolean isSm4, boolean usePrimaryKey) throws Exception {
+        if (isSm4) {
+            return decryptSm4Bytes(decoded, usePrimaryKey ? PRIMARY_SM4_KEY : LEGACY_SM4_KEY);
+        }
+        return decryptAesBytes(decoded, usePrimaryKey ? PRIMARY_SECRET_KEY : LEGACY_SECRET_KEY);
+    }
+
+    private static byte[] decryptSm4Bytes(byte[] decoded, byte[] key) throws Exception {
         ByteBuffer buffer = ByteBuffer.wrap(decoded);
         byte[] iv = new byte[GCM_IV_LENGTH];
         buffer.get(iv);
-
         byte[] encryptedBytes = new byte[buffer.remaining()];
         buffer.get(encryptedBytes);
+        return NationalSmCrypto.sm4GcmDecrypt(key, iv, null, encryptedBytes);
+    }
 
-        if (isSm4) {
-            byte[] key = usePrimaryKey ? PRIMARY_SM4_KEY : LEGACY_SM4_KEY;
-            return NationalSmCrypto.sm4GcmDecrypt(key, iv, null, encryptedBytes);
-        } else {
-            SecretKey key = usePrimaryKey ? PRIMARY_SECRET_KEY : LEGACY_SECRET_KEY;
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
-            cipher.init(Cipher.DECRYPT_MODE, key, spec);
-            return cipher.doFinal(encryptedBytes);
-        }
+    private static byte[] decryptAesBytes(byte[] decoded, SecretKey key) throws Exception {
+        ByteBuffer buffer = ByteBuffer.wrap(decoded);
+        byte[] iv = new byte[GCM_IV_LENGTH];
+        buffer.get(iv);
+        byte[] encryptedBytes = new byte[buffer.remaining()];
+        buffer.get(encryptedBytes);
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+        cipher.init(Cipher.DECRYPT_MODE, key, spec);
+        return cipher.doFinal(encryptedBytes);
     }
 }

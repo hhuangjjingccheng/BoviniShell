@@ -169,7 +169,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         sysInfoBtn.putClientProperty("JButton.buttonType", "default");
         sysInfoBtn.setFocusable(false);
         sysInfoBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        sysInfoBtn.setToolTipText("打开资深运维服务器深度诊断面板");
+        sysInfoBtn.setToolTipText(I18nUtils.getString(I18nKeys.SERVER_DIAG_TOOLTIP_OPEN));
         sysInfoBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         sysInfoBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         sysInfoBtn.setFont(sysInfoBtn.getFont().deriveFont(Font.BOLD, 12f));

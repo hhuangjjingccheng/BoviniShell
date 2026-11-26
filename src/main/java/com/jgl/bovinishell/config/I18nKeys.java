@@ -851,4 +851,30 @@ public interface I18nKeys {
     String PLAYBOOK_TARGET_ALL_SSH = "playbook.target.all_ssh";
     String PLAYBOOK_LOG_READY = "playbook.log.ready";
     String PLAYBOOK_TOAST_SAVED = "playbook.toast.saved";
+
+    String SERVER_DIAG_TITLE = "server.diag.title";
+    String SERVER_DIAG_TOOLTIP_OPEN = "server.diag.tooltip.open";
+    String SERVER_DIAG_NAV_OVERVIEW = "server.diag.nav.overview";
+    String SERVER_DIAG_NAV_PROCESSES = "server.diag.nav.processes";
+    String SERVER_DIAG_NAV_STORAGE = "server.diag.nav.storage";
+    String SERVER_DIAG_NAV_NETWORK = "server.diag.nav.network";
+    String SERVER_DIAG_NAV_SERVICES = "server.diag.nav.services";
+    String SERVER_DIAG_NAV_KERNEL = "server.diag.nav.kernel";
+    String SERVER_DIAG_BTN_PIN = "server.diag.btn.pin";
+    String SERVER_DIAG_BTN_PINNED = "server.diag.btn.pinned";
+    String SERVER_DIAG_BTN_PIN_TOOLTIP = "server.diag.btn.pin.tooltip";
+    String SERVER_DIAG_BTN_REFRESH = "server.diag.btn.refresh";
+    String SERVER_DIAG_BTN_REFRESHING = "server.diag.btn.refreshing";
+    String SERVER_DIAG_BTN_EXPORT = "server.diag.btn.export";
+    String SERVER_DIAG_BTN_CLOSE = "server.diag.btn.close";
+    String SERVER_DIAG_BTN_TERMINAL_DIAG = "server.diag.btn.terminal_diag";
+    String SERVER_DIAG_AUTOREFRESH_OFF = "server.diag.autorefresh.off";
+    String SERVER_DIAG_AUTOREFRESH_3S = "server.diag.autorefresh.3s";
+    String SERVER_DIAG_AUTOREFRESH_5S = "server.diag.autorefresh.5s";
+    String SERVER_DIAG_AUTOREFRESH_10S = "server.diag.autorefresh.10s";
+    String SERVER_DIAG_BADGE_HEALTHY = "server.diag.badge.healthy";
+    String SERVER_DIAG_BADGE_ALERTS = "server.diag.badge.alerts";
+    String SERVER_DIAG_STATUS_READY = "server.diag.status.ready";
+    String SERVER_DIAG_STATUS_DISCONNECTED = "server.diag.status.disconnected";
+    String SERVER_DIAG_STATUS_COLLECTING = "server.diag.status.collecting";
 }

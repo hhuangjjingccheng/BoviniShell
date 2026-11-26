@@ -95,13 +95,14 @@ public class ThemeColorSwapTest {
             settings.dispose();
         }
 
-        // 2. KeyManagerDialog
-        com.jgl.bovinishell.ui.dialog.KeyManagerDialog keyMgr = new com.jgl.bovinishell.ui.dialog.KeyManagerDialog(null);
+        // 2. ServerDetailDialog
+        com.jgl.bovinishell.ui.dialog.ServerDetailDialog serverDiag =
+                new com.jgl.bovinishell.ui.dialog.ServerDetailDialog(null, "127.0.0.1", null, null);
         try {
-            assertEquals(cardBg, keyMgr.getContentPane().getBackground(), "KeyManagerDialog contentPane 应为深黑 #1E1E1E");
-            assertEquals(cardBg, keyMgr.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "KeyManagerDialog 标题栏底色应为深黑 #1E1E1E");
+            assertEquals(cardBg, serverDiag.getContentPane().getBackground(), "ServerDetailDialog contentPane 应为深黑 #1E1E1E");
+            assertEquals(cardBg, serverDiag.getRootPane().getClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND), "ServerDetailDialog 标题栏底色应为深黑 #1E1E1E");
         } finally {
-            keyMgr.dispose();
+            serverDiag.dispose();
         }
 
         // 3. NewSessionDialog

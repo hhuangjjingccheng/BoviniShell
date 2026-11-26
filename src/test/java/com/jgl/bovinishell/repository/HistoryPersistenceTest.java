@@ -148,16 +148,15 @@ public class HistoryPersistenceTest {
     }
 
     @Test
-    @DisplayName("验证通过 HistoryManager 门面触发清空历史操作与 JSON 文件清空")
-    void testClearHistoryViaHistoryManager() throws Exception {
-        com.jgl.bovinishell.config.HistoryManager.addCommand("test_facade_cmd");
-        assertFalse(com.jgl.bovinishell.config.HistoryManager.getHistory().isEmpty());
+    @DisplayName("验证通过 HistoryRepository 触发清空历史操作与 JSON 文件清空")
+    void testClearHistoryViaRepository() throws Exception {
+        repository.addHistory("test_repo_cmd");
+        assertFalse(repository.loadHistory().isEmpty());
 
-        com.jgl.bovinishell.config.HistoryManager.clearHistory();
-        assertTrue(com.jgl.bovinishell.config.HistoryManager.getHistory().isEmpty());
+        repository.clearHistory();
+        assertTrue(repository.loadHistory().isEmpty());
 
-        assertTrue(mockDevJsonFile.exists());
-        String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8).trim();
-        assertEquals("[]", content);
+        String content = awaitFileCondition(mockDevJsonFile, s -> "[]".equals(s.trim()), 2500L);
+        assertEquals("[]", content.trim());
     }
 }

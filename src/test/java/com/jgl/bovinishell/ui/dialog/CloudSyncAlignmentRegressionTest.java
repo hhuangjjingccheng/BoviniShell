@@ -1,6 +1,5 @@
 package com.jgl.bovinishell.ui.dialog;
 
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.ui.components.TitledSeparator;

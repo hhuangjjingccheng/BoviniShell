@@ -4,7 +4,6 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
-import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.sync.BranchTreeCellRenderer;
 import com.jgl.bovinishell.ui.sync.CommitFileListCellRenderer;

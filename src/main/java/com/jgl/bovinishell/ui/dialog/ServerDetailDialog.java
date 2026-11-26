@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.monitor.ServerInspectionCollector;
 import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot;
@@ -12,6 +13,7 @@ import com.jgl.bovinishell.ui.components.MetricBar;
 import com.jgl.bovinishell.ui.components.RoundedSelectionTable;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -72,14 +74,16 @@ public class ServerDetailDialog extends JFrame {
     private static final String[] NAV_KEYS = {
             CARD_OVERVIEW, CARD_PROCESSES, CARD_STORAGE, CARD_NETWORK, CARD_SERVICES, CARD_KERNEL
     };
-    private static final String[] NAV_LABELS = {
-            "总览与健康诊断",
-            "进程与资源",
-            "存储与 Inode",
-            "网络与监听端口",
-            "服务与容器运行时",
-            "内核参数与安全"
-    };
+    private static String[] buildNavLabels() {
+        return new String[]{
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_OVERVIEW),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_PROCESSES),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_STORAGE),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_NETWORK),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_SERVICES),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_KERNEL)
+        };
+    }
 
     private static final Map<String, ServerDetailDialog> OPEN_DIALOGS = new ConcurrentHashMap<>();
 
@@ -185,7 +189,7 @@ public class ServerDetailDialog extends JFrame {
     }
 
     public ServerDetailDialog(Window referenceWindow, String hostIp, SshService sshService, Consumer<String> terminalCommandSender) {
-        super("服务器深度诊断 — " + (hostIp != null ? hostIp : ""));
+        super(I18nUtils.getString(I18nKeys.SERVER_DIAG_TITLE) + " — " + (hostIp != null ? hostIp : ""));
         this.hostIp = hostIp != null ? hostIp : "";
         this.sshService = sshService;
         this.terminalCommandSender = terminalCommandSender;
@@ -256,7 +260,7 @@ public class ServerDetailDialog extends JFrame {
         // 1. 统一 34px 标题栏 + 右侧工具槽
         titleBarPanel = new DialogTitleBarPanel(
                 this,
-                "服务器深度诊断",
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_TITLE),
                 AppIcons.COMPUTER.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor())
         );
         titleBarPanel.setBadgeText(hostIp);
@@ -264,29 +268,33 @@ public class ServerDetailDialog extends JFrame {
         JPanel trailingTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         trailingTools.setOpaque(false);
 
-        pinTopToggle = new JToggleButton("置顶");
+        pinTopToggle = new JToggleButton(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_PIN));
         pinTopToggle.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         pinTopToggle.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
         pinTopToggle.setFocusable(false);
         pinTopToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        pinTopToggle.setToolTipText("切换窗口是否置顶悬浮（默认关闭，可自由切换主界面与分屏查看）");
+        pinTopToggle.setToolTipText(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_PIN_TOOLTIP));
         pinTopToggle.addActionListener(e -> {
             boolean pinned = pinTopToggle.isSelected();
             setAlwaysOnTop(pinned);
-            pinTopToggle.setText(pinned ? "已置顶" : "置顶");
+            pinTopToggle.setText(I18nUtils.getString(pinned ? I18nKeys.SERVER_DIAG_BTN_PINNED : I18nKeys.SERVER_DIAG_BTN_PIN));
         });
 
-        DropdownSelectButton<String> autoRefreshCombo = new DropdownSelectButton<>(
-                new String[]{"自动刷新: 关闭", "自动刷新: 3 秒", "自动刷新: 5 秒", "自动刷新: 10 秒"});
+        DropdownSelectButton<String> autoRefreshCombo = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_OFF),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_3S),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_5S),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_10S)
+        });
         autoRefreshCombo.setPreferredSize(new Dimension(124, 24));
         autoRefreshCombo.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         autoRefreshCombo.addSelectionListener(this::onAutoRefreshIntervalChanged);
 
-        refreshBtn = createSmallToolbarBtn("刷新", AppIcons.REFRESH);
+        refreshBtn = createSmallToolbarBtn(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_REFRESH), AppIcons.REFRESH);
         refreshBtn.setToolTipText("重新采集服务器全量指标 (⌘+R)");
         refreshBtn.addActionListener(e -> refreshAsync());
 
-        exportBtn = createSmallToolbarBtn("导出报告", AppIcons.DOWNLOAD);
+        exportBtn = createSmallToolbarBtn(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_EXPORT), AppIcons.DOWNLOAD);
         exportBtn.setToolTipText("导出 Markdown / JSON 巡检报告或复制到剪贴板");
         exportBtn.addActionListener(e -> showExportMenu());
 
@@ -323,12 +331,12 @@ public class ServerDetailDialog extends JFrame {
                 new EmptyBorder(7, 14, 7, 14)
         ));
 
-        footerStatusLabel = new JLabel("就绪 · 快捷键 ⌘+R 刷新 / Esc 关闭");
+        footerStatusLabel = new JLabel(I18nUtils.getString(I18nKeys.SERVER_DIAG_STATUS_READY));
         footerStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         footerStatusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         footer.add(footerStatusLabel, BorderLayout.WEST);
 
-        JButton closeBtn = new JButton("关闭");
+        JButton closeBtn = new JButton(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_CLOSE));
         closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         closeBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,14,2,14; focusWidth: 0; innerFocusWidth: 0;");
         closeBtn.setFocusable(false);
@@ -350,7 +358,7 @@ public class ServerDetailDialog extends JFrame {
         ));
 
         navListModel = new DefaultListModel<>();
-        for (String label : NAV_LABELS) {
+        for (String label : buildNavLabels()) {
             navListModel.addElement(label);
         }
 
@@ -757,7 +765,7 @@ public class ServerDetailDialog extends JFrame {
 
     public void refreshAsync() {
         if (sshService == null || !sshService.isConnected()) {
-            footerStatusLabel.setText("当前 SSH 会话未连接，无法采集远端指标");
+            footerStatusLabel.setText(I18nUtils.getString(I18nKeys.SERVER_DIAG_STATUS_DISCONNECTED));
             return;
         }
         if (!collecting.compareAndSet(false, true)) {
@@ -765,8 +773,8 @@ public class ServerDetailDialog extends JFrame {
         }
         SwingUtilities.invokeLater(() -> {
             refreshBtn.setEnabled(false);
-            refreshBtn.setText("采集中...");
-            footerStatusLabel.setText("正在通过只读 SSH 通道采集 6 大维度运维指标...");
+            refreshBtn.setText(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_REFRESHING));
+            footerStatusLabel.setText(I18nUtils.getString(I18nKeys.SERVER_DIAG_STATUS_COLLECTING));
         });
 
         AppExecutors.executeVirtual(() -> {
@@ -783,7 +791,7 @@ public class ServerDetailDialog extends JFrame {
                 collecting.set(false);
                 SwingUtilities.invokeLater(() -> {
                     refreshBtn.setEnabled(true);
-                    refreshBtn.setText("刷新");
+                    refreshBtn.setText(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_REFRESH));
                 });
             }
         });
@@ -799,11 +807,16 @@ public class ServerDetailDialog extends JFrame {
         this.latestSnapshot = snap;
 
         int alertCount = snap.getHealthAlerts().size();
-        titleBarPanel.setBadgeText(hostIp + (alertCount > 0 ? "  ·  " + alertCount + " 项告警" : "  ·  健康"));
-        navListModel.set(0, alertCount > 0 ? "总览与健康诊断 (" + alertCount + ")" : "总览与健康诊断");
+        String badgeStatus = alertCount > 0
+                ? I18nUtils.getString(I18nKeys.SERVER_DIAG_BADGE_ALERTS, alertCount)
+                : I18nUtils.getString(I18nKeys.SERVER_DIAG_BADGE_HEALTHY);
+        titleBarPanel.setBadgeText(hostIp + "  ·  " + badgeStatus);
+        String overviewBase = I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_OVERVIEW);
+        navListModel.set(0, alertCount > 0 ? overviewBase + " (" + alertCount + ")" : overviewBase);
+        String servicesBase = I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_SERVICES);
         navListModel.set(4, !snap.getFailedServices().isEmpty()
-                ? "服务与容器 (" + snap.getFailedServices().size() + " 异常)"
-                : "服务与容器运行时");
+                ? servicesBase + " (" + snap.getFailedServices().size() + " 异常)"
+                : servicesBase);
 
         renderOverview(snap);
         populateProcessTable();
@@ -1303,12 +1316,16 @@ public class ServerDetailDialog extends JFrame {
 
     private void onAutoRefreshIntervalChanged(String selected) {
         stopAutoRefresh();
-        int seconds = switch (selected != null ? selected : "") {
-            case "自动刷新: 3 秒" -> 3;
-            case "自动刷新: 5 秒" -> 5;
-            case "自动刷新: 10 秒" -> 10;
-            default -> 0;
-        };
+        int seconds = 0;
+        if (selected != null) {
+            if (selected.equals(I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_3S)) || selected.contains("3")) {
+                seconds = 3;
+            } else if (selected.equals(I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_5S)) || selected.contains("5")) {
+                seconds = 5;
+            } else if (selected.equals(I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_10S)) || selected.contains("10")) {
+                seconds = 10;
+            }
+        }
         if (seconds > 0 && !AppExecutors.isShuttingDown()) {
             autoRefreshFuture = AppExecutors.scheduleMonitorWithFixedDelay(
                     () -> {

@@ -2,7 +2,8 @@ package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.sync.model.SyncPlainSnapshot;
@@ -167,13 +168,14 @@ public class WindowTranslucencyTest {
     @Test
     @DisplayName("验证四边自定义 RGB 颜色与透明度配置以及 GitCommitDialog 提交信息区微透水晶玻璃化")
     void testCustomFrameRgbAndTransparencyAndGitCommitGlassStyle() {
-        AppConfig config = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig config = configRepo.loadConfig();
         String origHex = config.getFrameBackgroundColor();
         int origTrans = config.getFrameBackgroundTransparency();
         try {
             config.setFrameBackgroundColor("#1E3C5A");
             config.setFrameBackgroundTransparency(60);
-            AppConfigManager.saveConfig(config);
+            configRepo.saveConfig(config);
 
             Color opaque = ThemeUtils.getOpaqueMainBackgroundColor();
             assertEquals(0x1E, opaque.getRed());
@@ -212,7 +214,7 @@ public class WindowTranslucencyTest {
         } finally {
             config.setFrameBackgroundColor(origHex);
             config.setFrameBackgroundTransparency(origTrans);
-            AppConfigManager.saveConfig(config);
+            configRepo.saveConfig(config);
         }
     }
 }

@@ -1,8 +1,9 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ public class AreaWallpaperTest {
 
     @BeforeEach
     public void setUp() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         // 备份配置
         backupConfig = new AppConfig();
         backupConfig.setExplorerBackgroundImagePath(config.getExplorerBackgroundImagePath());
@@ -67,14 +68,14 @@ public class AreaWallpaperTest {
     @AfterEach
     public void tearDown() {
         if (backupConfig != null) {
-            AppConfig config = AppConfigManager.loadConfig();
+            AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
             for (AreaType area : AreaType.values()) {
                 config.setAreaBackgroundImagePath(area, backupConfig.getAreaBackgroundImagePath(area));
                 config.setAreaBackgroundOpacity(area, backupConfig.getAreaBackgroundOpacity(area));
                 config.setAreaBackgroundStyle(area, backupConfig.getAreaBackgroundStyle(area));
                 AreaWallpaperRenderer.forArea(area).reloadWallpaperConfig();
             }
-            AppConfigManager.saveConfig(config);
+            AppContext.getService(ConfigRepository.class).saveConfig(config);
         }
     }
 
@@ -159,7 +160,7 @@ public class AreaWallpaperTest {
 
     @Test
     public void testAppConfigAreaAccessorsAndPersistence() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
 
         // 1. 资源管理器
         config.setAreaBackgroundImagePath(AreaType.EXPLORER, "/tmp/explorer_bg.png");
@@ -194,10 +195,10 @@ public class AreaWallpaperTest {
         config.setAreaBackgroundOpacity(AreaType.FLOATING_POPOVER, 0.50f);
         config.setAreaBackgroundStyle(AreaType.FLOATING_POPOVER, "STRETCH");
 
-        AppConfigManager.saveConfig(config);
+        AppContext.getService(ConfigRepository.class).saveConfig(config);
 
         // 重新加载并校验
-        AppConfig reloaded = AppConfigManager.loadConfig();
+        AppConfig reloaded = AppContext.getService(ConfigRepository.class).loadConfig();
         assertEquals("/tmp/explorer_bg.png", reloaded.getAreaBackgroundImagePath(AreaType.EXPLORER));
         assertEquals(0.35f, reloaded.getAreaBackgroundOpacity(AreaType.EXPLORER), 0.001f);
         assertEquals("CONTAIN", reloaded.getAreaBackgroundStyle(AreaType.EXPLORER));
@@ -243,14 +244,8 @@ public class AreaWallpaperTest {
             assertSame(renderer, AreaWallpaperRenderer.forArea(area));
         }
 
-        // TerminalWallpaperRenderer 单例应与 AreaWallpaperRenderer.forArea(TERMINAL) 行为一致
-        TerminalWallpaperRenderer termRenderer = TerminalWallpaperRenderer.getInstance();
-        assertNotNull(termRenderer);
         AreaWallpaperRenderer areaTermRenderer = AreaWallpaperRenderer.forArea(AreaType.TERMINAL);
-        assertEquals(areaTermRenderer.hasWallpaper(), termRenderer.hasWallpaper());
-        assertEquals(areaTermRenderer.getWallpaperPath(), termRenderer.getWallpaperPath());
-        assertEquals(areaTermRenderer.getWallpaperOpacity(), termRenderer.getWallpaperOpacity(), 0.001f);
-        assertEquals(areaTermRenderer.getWallpaperStyle(), termRenderer.getWallpaperStyle());
+        assertNotNull(areaTermRenderer.getWallpaperStyle());
     }
 
     @Test
@@ -288,11 +283,11 @@ public class AreaWallpaperTest {
         ImageIO.write(testImg, "png", tempImage);
 
         // 设置到 SFTP 区域
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         config.setAreaBackgroundImagePath(AreaType.SFTP, tempImage.getAbsolutePath());
         config.setAreaBackgroundOpacity(AreaType.SFTP, 0.4f);
         config.setAreaBackgroundStyle(AreaType.SFTP, "COVER");
-        AppConfigManager.saveConfig(config);
+        AppContext.getService(ConfigRepository.class).saveConfig(config);
 
         AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
         renderer.reloadWallpaperConfig();
@@ -335,13 +330,13 @@ public class AreaWallpaperTest {
         ImageIO.write(testImg, "png", tempImage);
 
         // 2. 将终端区域壁纸设为该测试图片
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         config.setAreaBackgroundImagePath(AreaType.TERMINAL, tempImage.getAbsolutePath());
         config.setAreaBackgroundOpacity(AreaType.TERMINAL, 0.5f);
         config.setAreaBackgroundStyle(AreaType.TERMINAL, "COVER");
-        AppConfigManager.saveConfig(config);
+        AppContext.getService(ConfigRepository.class).saveConfig(config);
 
-        TerminalWallpaperRenderer termRenderer = TerminalWallpaperRenderer.getInstance();
+        AreaWallpaperRenderer termRenderer = AreaWallpaperRenderer.forArea(AreaType.TERMINAL);
         termRenderer.reloadWallpaperConfig();
 
         for (int i = 0; i < 30 && !termRenderer.hasWallpaper(); i++) {
@@ -403,10 +398,10 @@ public class AreaWallpaperTest {
         ImageIO.write(testImg, "png", tempImage);
 
         // 1. 启用 DIALOG 区域壁纸
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         config.setAreaBackgroundImagePath(AreaType.DIALOG, tempImage.getAbsolutePath());
         config.setAreaBackgroundOpacity(AreaType.DIALOG, 0.35f);
-        AppConfigManager.saveConfig(config);
+        AppContext.getService(ConfigRepository.class).saveConfig(config);
 
         AreaWallpaperRenderer dialogRenderer = AreaWallpaperRenderer.forArea(AreaType.DIALOG);
         dialogRenderer.reloadWallpaperConfig();
@@ -477,7 +472,7 @@ public class AreaWallpaperTest {
 
         // 2. 清除 DIALOG 区域壁纸并验证恢复默认实心样式
         config.setAreaBackgroundImagePath(AreaType.DIALOG, "");
-        AppConfigManager.saveConfig(config);
+        AppContext.getService(ConfigRepository.class).saveConfig(config);
         dialogRenderer.reloadWallpaperConfig();
         assertFalse(dialogRenderer.hasWallpaper(), "清除路径后 DIALOG 壁纸应为未激活状态");
     }

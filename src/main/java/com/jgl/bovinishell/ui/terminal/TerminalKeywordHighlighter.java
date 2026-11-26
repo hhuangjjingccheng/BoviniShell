@@ -1,4 +1,4 @@
-package com.jgl.bovinishell.util;
+package com.jgl.bovinishell.ui.terminal;
 
 import java.awt.Color;
 import java.util.Collections;

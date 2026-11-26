@@ -8,7 +8,7 @@ import com.google.inject.Injector;
 import com.google.inject.name.Names;
 import com.google.inject.util.Modules;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
@@ -95,7 +95,7 @@ class McpServerAndSecurityTest {
 
     @BeforeEach
     void setUp() {
-        backupConfig = AppConfigManager.loadConfig();
+        backupConfig = AppContext.getService(ConfigRepository.class).loadConfig();
         Injector injector = Guice.createInjector(
                 Modules.override(new AppModule()).with(binder ->
                         binder.bindConstant().annotatedWith(Names.named("app.data.dir")).to(tempDir.toString()))
@@ -107,7 +107,7 @@ class McpServerAndSecurityTest {
     void tearDown() {
         try {
             if (backupConfig != null) {
-                AppConfigManager.saveConfig(backupConfig);
+                AppContext.getService(ConfigRepository.class).saveConfig(backupConfig);
             }
         } catch (Throwable ignored) {
         }
@@ -187,11 +187,11 @@ class McpServerAndSecurityTest {
         session.setName("Dev-Server");
         session.setHost("10.0.0.12");
 
-        AppConfig cfg = AppConfigManager.loadConfig();
+        AppConfig cfg = AppContext.getService(ConfigRepository.class).loadConfig();
 
         // (A) 毁灭性高危命令在任何模式下（包括 AUTO_APPROVE）均被 DangerousCommandFilter 强制拦截
         cfg.getMcp().setSecurityPolicy(McpSecurityPolicy.AUTO_APPROVE.name());
-        AppConfigManager.saveConfig(cfg);
+        AppContext.getService(ConfigRepository.class).saveConfig(cfg);
 
         McpSecurityGateway.GatewayCheckResult destructiveRes =
                 gateway.evaluateCommand("bovini_ssh_exec", "rm -rf /", session);
@@ -200,7 +200,7 @@ class McpServerAndSecurityTest {
 
         // (B) READ_ONLY 模式：只读放行，变更拦截
         cfg.getMcp().setSecurityPolicy(McpSecurityPolicy.READ_ONLY.name());
-        AppConfigManager.saveConfig(cfg);
+        AppContext.getService(ConfigRepository.class).saveConfig(cfg);
 
         McpSecurityGateway.GatewayCheckResult roRead =
                 gateway.evaluateCommand("bovini_ssh_exec", "uptime && free -m", session);
@@ -212,7 +212,7 @@ class McpServerAndSecurityTest {
 
         // (C) GUARDED 模式：只读自动放行，变更触发自定义审批回调（支持 ALLOW / DRAFT_ONLY / REJECT）
         cfg.getMcp().setSecurityPolicy(McpSecurityPolicy.GUARDED.name());
-        AppConfigManager.saveConfig(cfg);
+        AppContext.getService(ConfigRepository.class).saveConfig(cfg);
 
         gateway.setCustomApprovalCallback((sessionLabel, toolName, actionDetail) -> McpApprovalDecision.DRAFT_ONLY);
         McpSecurityGateway.GatewayCheckResult guardedDraft =
@@ -228,7 +228,7 @@ class McpServerAndSecurityTest {
 
         // (D) AUTO_APPROVE 模式：常规变更命令直接放行
         cfg.getMcp().setSecurityPolicy(McpSecurityPolicy.AUTO_APPROVE.name());
-        AppConfigManager.saveConfig(cfg);
+        AppContext.getService(ConfigRepository.class).saveConfig(cfg);
 
         McpSecurityGateway.GatewayCheckResult autoMutate =
                 gateway.evaluateCommand("bovini_ssh_exec", "mkdir -p /tmp/auto_test", session);
@@ -329,12 +329,12 @@ class McpServerAndSecurityTest {
     @Test
     @DisplayName("4. 验证 EmbeddedMcpHttpServer 与 McpClientConnection 本地回环端到端通信及 Bearer 鉴权拦截")
     void testEmbeddedMcpHttpServerAndClientEndToEnd() throws Exception {
-        AppConfig cfg = AppConfigManager.loadConfig();
+        AppConfig cfg = AppContext.getService(ConfigRepository.class).loadConfig();
         McpConfig mcpCfg = cfg.getMcp();
         String token = "bs_mcp_test_secret_token_2026";
         mcpCfg.setAuthToken(token);
         mcpCfg.setEnabled(true);
-        AppConfigManager.saveConfig(cfg);
+        AppContext.getService(ConfigRepository.class).saveConfig(cfg);
 
         EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
         assertNotNull(server);
@@ -517,7 +517,7 @@ class McpServerAndSecurityTest {
         server.start(0);
         int port = server.getActivePort();
 
-        AppConfig cfg = AppConfigManager.loadConfig();
+        AppConfig cfg = AppContext.getService(ConfigRepository.class).loadConfig();
         String token = (cfg != null && cfg.getMcp() != null) ? cfg.getMcp().getAuthToken() : "";
 
         HttpClient client = HttpClient.newHttpClient();
@@ -581,9 +581,9 @@ class McpServerAndSecurityTest {
         assertFalse(gateway.isProductionEnvironment(devSession), "普通开发会话不应被识别为生产环境");
 
         // 2. 将全局策略设置为 AUTO_APPROVE
-        AppConfig cfg = AppConfigManager.loadConfig();
+        AppConfig cfg = AppContext.getService(ConfigRepository.class).loadConfig();
         cfg.getMcp().setSecurityPolicy(McpSecurityPolicy.AUTO_APPROVE.name());
-        AppConfigManager.saveConfig(cfg);
+        AppContext.getService(ConfigRepository.class).saveConfig(cfg);
 
         // (A) 对生产环境执行纯只读命令（如 df -h）仍然允许安全探测
         McpSecurityGateway.GatewayCheckResult readRes =

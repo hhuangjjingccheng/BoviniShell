@@ -107,6 +107,7 @@ public class JsonConfigRepository implements ConfigRepository {
                 config = new AppConfig();
             }
             migrateLegacyTerminalConfigIfNeeded(config);
+            syncSharedPassphraseIfConfigured(config);
             cachedConfig = config;
             return cachedConfig;
         } finally {
@@ -176,12 +177,26 @@ public class JsonConfigRepository implements ConfigRepository {
         }
     }
 
+    private void syncSharedPassphraseIfConfigured(AppConfig config) {
+        if (config == null || AppConstants.isUnitTestEnvironment()) {
+            return;
+        }
+        CloudSyncConfig cs = config.getCloudSync();
+        if (cs != null && cs.getProviderTypeEnum().isGitRepositoryMode()) {
+            String masterPlain = cs.getMasterPasswordPlain();
+            if (!masterPlain.isBlank()) {
+                PasswordCrypto.configureSharedPassphrase(masterPlain);
+            }
+        }
+    }
+
     @Override
     public void saveConfig(AppConfig config) {
         AppConfig toSave = config != null ? config : new AppConfig();
         ioLock.lock();
         try {
             cachedConfig = toSave;
+            syncSharedPassphraseIfConfigured(toSave);
             try {
                 // 1. 标准运行时持久化到系统用户数据目录 (APP_DATA_DIR)
                 // 单元测试沙箱隔离保障：在单测环境且未指定显式覆盖时，严禁污染系统用户真实目录 (APP_DATA_DIR)，防止覆盖真实壁纸配置

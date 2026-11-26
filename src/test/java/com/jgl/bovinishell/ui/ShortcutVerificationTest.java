@@ -9,7 +9,7 @@ import com.jediterm.terminal.TtyConnector;
 import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.HistoryManager;
 import com.jgl.bovinishell.config.I18nKeys;
@@ -35,7 +35,6 @@ import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
-import com.jgl.bovinishell.ui.dialog.KeyManagerDialog;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
@@ -125,10 +124,11 @@ class ShortcutVerificationTest {
         AppContext.setInjectorForTesting(testInjector);
 
         // 显式关闭启动自动恢复活跃会话快照，彻底隔离宿主机 ~/.bovinishell/active_sessions.json 异步干扰
-        AppConfig isolatedConfig = AppConfigManager.loadConfig();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig isolatedConfig = configRepo.loadConfig();
         isolatedConfig.setRestoreActiveSessions(false);
         isolatedConfig.setConfirmExit(false);
-        AppConfigManager.saveConfig(isolatedConfig);
+        configRepo.saveConfig(isolatedConfig);
     }
 
     @AfterEach
@@ -913,13 +913,11 @@ class ShortcutVerificationTest {
         TransferTask dummyFolderTask = new TransferTask(
                 "logs", TransferTask.Type.DOWNLOAD, tempDir.toString(), "/var/log", 0L, true);
 
-        @SuppressWarnings("deprecation")
         List<JDialog> allDialogs = List.of(
                 new SettingsDialog(null),
                 new NewSessionDialog(null, null, AppConstants.DEFAULT_FOLDER),
                 new AboutDialog(null),
                 new ExceptionDialog(null, new ProgramException(ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Test Esc")),
-                new KeyManagerDialog(),
                 new FilePermissionDialog(null, "deploy.sh", 0755, false),
                 new SftpBatchDeleteDialog(null, Collections.emptyList()),
                 new FolderTransferDetailDialog(null, dummyFolderTask)

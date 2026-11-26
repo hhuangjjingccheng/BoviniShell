@@ -58,7 +58,7 @@ class TerminalConfigSelectionTest {
     @Test
     @DisplayName("测试 AppConfig 委托属性与持久化存取")
     void testAppConfigDelegation() {
-        AppConfig appConfig = AppConfigManager.loadConfig();
+        AppConfig appConfig = com.jgl.bovinishell.core.AppContext.getService(com.jgl.bovinishell.repository.ConfigRepository.class).loadConfig();
         appConfig.setTerminalSelectionMode("IDEA_BLUE");
         appConfig.setTerminalSelectionColor("#123456");
         appConfig.setTerminalSelectionOpacity(0.75f);

@@ -98,24 +98,6 @@ public class KeyTableVisualRegressionTest {
         File pbOut = new File("target/test-snapshots/playbook_panel_rendered_comparison.png");
         ImageIO.write(pbImg, "png", pbOut);
         System.out.println("PlaybookPanel rendered to " + pbOut.getAbsolutePath());
-
-        // 3. KeyManagerDialog
-        com.jgl.bovinishell.ui.dialog.KeyManagerDialog keyDialog = new com.jgl.bovinishell.ui.dialog.KeyManagerDialog(null, new MockKeyRepo(keys));
-        keyDialog.setSize(580, 480);
-        layoutComponent(keyDialog.getContentPane());
-
-        JTable dialogTable = (JTable) findComponent(keyDialog.getContentPane(), JTable.class);
-        assertNotNull(dialogTable, "KeyManagerDialog 必须包含密钥 JTable");
-        assertTrue(dialogTable.getShowHorizontalLines(), "KeyManagerDialog 表格必须启用水平分割线");
-        assertFalse(dialogTable.getShowVerticalLines(), "KeyManagerDialog 数据行不应启用竖直分割线以保持轻量美观");
-        assertNotNull(dialogTable.getGridColor(), "必须设置表格网格分割线颜色");
-        assertEquals(-1, dialogTable.getSelectedRow(), "对话框表格初始状态默认不选中任何行，所有数据行保持透明无灰色背景");
-
-        JTableHeader dialogHeader = dialogTable.getTableHeader();
-        assertNotNull(dialogHeader, "KeyManagerDialog 必须包含表头");
-        assertNotNull(dialogHeader.getDefaultRenderer(), "KeyManagerDialog 表头必须配置自定义带垂直分割线与底部分割线的渲染器");
-
-        keyDialog.dispose();
     }
 
     private Component findComponent(Container parent, Class<?> clazz) {

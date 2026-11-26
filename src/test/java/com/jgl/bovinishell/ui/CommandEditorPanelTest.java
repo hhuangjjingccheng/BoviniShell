@@ -288,7 +288,7 @@ class CommandEditorPanelTest {
         ImageIO.write(bgImg, "png", tempWallpaper);
 
         // 设置 SFTP 区域壁纸
-        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.config.AppConfigManager.loadConfig();
+        com.jgl.bovinishell.config.AppConfig config = com.jgl.bovinishell.core.AppContext.getService(com.jgl.bovinishell.repository.ConfigRepository.class).loadConfig();
         if (config != null) {
             config.setAreaBackgroundImagePath(com.jgl.bovinishell.model.AreaType.SFTP, tempWallpaper.getAbsolutePath());
             config.setAreaBackgroundOpacity(com.jgl.bovinishell.model.AreaType.SFTP, 0.40f);

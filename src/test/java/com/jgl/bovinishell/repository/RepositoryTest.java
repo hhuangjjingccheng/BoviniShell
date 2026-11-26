@@ -344,13 +344,11 @@ class RepositoryTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void testLegacyFacades() {
-        // 验证既有静态 Manager 门面完全桥接到 Guice 仓储，保证平滑兼容
-        assertNotNull(com.jgl.bovinishell.config.AppConfigManager.loadConfig());
-        assertNotNull(com.jgl.bovinishell.config.SessionManager.loadSessions());
-        assertNotNull(com.jgl.bovinishell.config.ScriptManager.loadScripts());
-        assertNotNull(com.jgl.bovinishell.config.HistoryManager.getHistory());
-        assertNotNull(com.jgl.bovinishell.config.ProjectManager.getProjects());
+    void testStandardRepositoriesAvailableInContext() {
+        assertNotNull(com.jgl.bovinishell.core.AppContext.getService(ConfigRepository.class).loadConfig());
+        assertNotNull(com.jgl.bovinishell.core.AppContext.getService(SessionRepository.class).findAll());
+        assertNotNull(com.jgl.bovinishell.core.AppContext.getService(ScriptRepository.class).findAll());
+        assertNotNull(com.jgl.bovinishell.core.AppContext.getService(HistoryRepository.class).loadHistory());
+        assertNotNull(com.jgl.bovinishell.core.AppContext.getService(ProjectRepository.class).findAll());
     }
 }

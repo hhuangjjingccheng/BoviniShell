@@ -1,9 +1,7 @@
 package com.jgl.bovinishell.ui.terminal;
 
 import com.jgl.bovinishell.config.I18nKeys;
-import com.jgl.bovinishell.util.TerminalInlineCompletionProvider;
-import com.jgl.bovinishell.util.TerminalInlineCompletionProvider.CompletionCandidate;
-import com.jgl.bovinishell.util.TerminalInputLineTracker;
+import com.jgl.bovinishell.ui.terminal.TerminalInlineCompletionProvider.CompletionCandidate;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;

@@ -1,8 +1,10 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConfigManager;
 import com.jgl.bovinishell.config.TerminalConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,25 +25,29 @@ public class SftpDualPaneAndWallpaperTest {
     private float originalWallpaperOpacity;
     private String originalWallpaperStyle;
 
+    private static ConfigRepository configRepo() {
+        return AppContext.getService(ConfigRepository.class);
+    }
+
     @BeforeEach
     public void setUp() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = configRepo().loadConfig();
         originalWallpaperPath = config.getTerminalBackgroundImagePath();
         originalWallpaperOpacity = config.getTerminalBackgroundOpacity();
         originalWallpaperStyle = config.getTerminalBackgroundStyle();
         config.setTerminalBackgroundImagePath("");
-        AppConfigManager.saveConfig(config);
-        TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+        configRepo().saveConfig(config);
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).reloadWallpaperConfig();
     }
 
     @AfterEach
     public void tearDown() {
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = configRepo().loadConfig();
         config.setTerminalBackgroundImagePath(originalWallpaperPath);
         config.setTerminalBackgroundOpacity(originalWallpaperOpacity);
         config.setTerminalBackgroundStyle(originalWallpaperStyle);
-        AppConfigManager.saveConfig(config);
-        TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+        configRepo().saveConfig(config);
+        AreaWallpaperRenderer.forArea(AreaType.TERMINAL).reloadWallpaperConfig();
     }
 
     @Test
@@ -70,14 +76,14 @@ public class SftpDualPaneAndWallpaperTest {
 
     @Test
     public void testAppConfigWallpaperDelegationAndPersistence() {
-        AppConfig appConfig = AppConfigManager.loadConfig();
+        AppConfig appConfig = configRepo().loadConfig();
         appConfig.setTerminalBackgroundImagePath("/tmp/sample_wallpaper.jpg");
         appConfig.setTerminalBackgroundOpacity(0.4f);
         appConfig.setTerminalBackgroundStyle("STRETCH");
 
-        AppConfigManager.saveConfig(appConfig);
+        configRepo().saveConfig(appConfig);
 
-        AppConfig reloaded = AppConfigManager.loadConfig();
+        AppConfig reloaded = configRepo().loadConfig();
         assertEquals("/tmp/sample_wallpaper.jpg", reloaded.getTerminalBackgroundImagePath());
         assertEquals(0.4f, reloaded.getTerminalBackgroundOpacity(), 0.001f);
         assertEquals("STRETCH", reloaded.getTerminalBackgroundStyle());
@@ -137,11 +143,11 @@ public class SftpDualPaneAndWallpaperTest {
         javax.imageio.ImageIO.write(img, "png", tempImage);
 
         // 设置壁纸配置并重新加载
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = configRepo().loadConfig();
         config.setTerminalBackgroundImagePath(tempImage.getAbsolutePath());
         config.setTerminalBackgroundOpacity(0.35f);
         config.setTerminalBackgroundStyle("COVER");
-        AppConfigManager.saveConfig(config);
+        configRepo().saveConfig(config);
 
         panel.reloadWallpaperConfig();
 
@@ -168,18 +174,19 @@ public class SftpDualPaneAndWallpaperTest {
         javax.imageio.ImageIO.write(img, "png", tempImage);
 
         // 设置壁纸配置
-        AppConfig config = AppConfigManager.loadConfig();
+        AppConfig config = configRepo().loadConfig();
         config.setTerminalBackgroundImagePath(tempImage.getAbsolutePath());
         config.setTerminalBackgroundOpacity(0.4f);
         config.setTerminalBackgroundStyle("COVER");
-        AppConfigManager.saveConfig(config);
+        configRepo().saveConfig(config);
 
-        TerminalWallpaperRenderer.getInstance().reloadWallpaperConfig();
+        AreaWallpaperRenderer termRenderer = AreaWallpaperRenderer.forArea(AreaType.TERMINAL);
+        termRenderer.reloadWallpaperConfig();
         long start = System.currentTimeMillis();
-        while (!TerminalWallpaperRenderer.getInstance().hasWallpaper() && (System.currentTimeMillis() - start) < 3000) {
+        while (!termRenderer.hasWallpaper() && (System.currentTimeMillis() - start) < 3000) {
             Thread.sleep(50);
         }
-        assertTrue(TerminalWallpaperRenderer.getInstance().hasWallpaper(), "壁纸管理器应成功解析壁纸");
+        assertTrue(termRenderer.hasWallpaper(), "壁纸管理器应成功解析壁纸");
 
         // 验证 SwingTerminalPanel 在有壁纸时其组件为非不透明 (透出底层向上/向右/向下贯通大壁纸)
         SwingTerminalPanel panel = new SwingTerminalPanel();

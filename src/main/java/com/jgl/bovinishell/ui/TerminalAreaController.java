@@ -19,6 +19,7 @@ import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.HistoryRepository;
+import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
@@ -1199,13 +1200,26 @@ public class TerminalAreaController {
     }
 
     private void onShowExplorerView(ShowExplorerViewEvent event) {
-        // TODO: 显示 SFTP 文件浏览器
+        if (event == null) {
+            return;
+        }
         log.info("Show explorer view: {}", event.getViewType());
+        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+            SwingUtilities.invokeLater(() -> {
+                if (event.getViewType() == ShowExplorerViewEvent.ViewType.SFTP) {
+                    mainWindow.getToolWindowManager().showBottom("Sftp");
+                } else {
+                    mainWindow.getToolWindowManager().showLeft("Explorer");
+                }
+            });
+        }
     }
 
     private void onMountSftp(MountSftpEvent event) {
-        // TODO: 挂载 SFTP
         log.info("Mount SFTP for SSH service");
+        if (mainWindow != null && mainWindow.getToolWindowManager() != null) {
+            SwingUtilities.invokeLater(() -> mainWindow.getToolWindowManager().showBottom("Sftp"));
+        }
     }
 
     private void onOpenDetailedSystemInfo(OpenDetailedSystemInfoEvent event) {
@@ -2223,8 +2237,21 @@ public class TerminalAreaController {
     }
 
     private void openSessionByName(String sessionName) {
-        // TODO: 根据名称查找配置并打开
-        log.info("Open session by name: {}", sessionName);
+        if (sessionName == null || sessionName.isBlank()) {
+            return;
+        }
+        String target = sessionName.trim();
+        SessionRepository sessionRepo = AppContext.getService(SessionRepository.class);
+        if (sessionRepo == null) {
+            return;
+        }
+        for (SessionConfig cfg : sessionRepo.findAll()) {
+            if (cfg != null && (target.equals(cfg.getName()) || target.equals(cfg.getDisplayName()))) {
+                sessionManager.openTerminalTab(cfg);
+                return;
+            }
+        }
+        log.debug("No session configuration found matching name: {}", target);
     }
 
     // --- 历史命令列表渲染器 ---
