@@ -253,10 +253,15 @@ public class TerminalTab implements AutoCloseable {
             }
         }
         if (sshService != null) {
-            try {
-                sshService.disconnect();
-            } catch (Exception e) {
-                log.debug("断开 SSH 服务异常: {}", e.getMessage());
+            if (fileTab) {
+                // 远程文件编辑标签仅借用所属终端会话的 SshService，关闭编辑页时只解除引用，绝不断开共享 SSH 连接
+                sshService = null;
+            } else {
+                try {
+                    sshService.disconnect();
+                } catch (Exception e) {
+                    log.debug("断开 SSH 服务异常: {}", e.getMessage());
+                }
             }
         }
     }

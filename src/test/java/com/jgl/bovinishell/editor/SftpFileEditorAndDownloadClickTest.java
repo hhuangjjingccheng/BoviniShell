@@ -381,4 +381,86 @@ public class SftpFileEditorAndDownloadClickTest {
         assertEquals("saveAction", editor.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(metaS), "焦点窗口必须绑定 Command+S");
         assertNotNull(editor.getActionMap().get("saveAction"), "必须存在已注册的 saveAction");
     }
+
+    @Test
+    @DisplayName("验证远端文件编辑器右上角保留上传/刷新/查找，本地配置文件编辑器仅保留快速查找")
+    void testHeaderToolbarButtonsRemoteVsLocal() throws Exception {
+        java.lang.reflect.Field saveBtnField = SftpFileEditorPanel.class.getDeclaredField("saveBtn");
+        java.lang.reflect.Field reloadBtnField = SftpFileEditorPanel.class.getDeclaredField("reloadBtn");
+        java.lang.reflect.Field findBtnField = SftpFileEditorPanel.class.getDeclaredField("findBtn");
+        saveBtnField.setAccessible(true);
+        reloadBtnField.setAccessible(true);
+        findBtnField.setAccessible(true);
+
+        // 1. 远端文件模式：保留上传、刷新、快速查找 3 个按钮
+        SessionConfig config = new SessionConfig();
+        config.setName("47.116.42.175");
+        SftpFileEditorPanel remoteEditor = new SftpFileEditorPanel(null, config, "/usr/local/nginx/install.sh", "install.sh", 512);
+        try {
+            JButton saveBtn = (JButton) saveBtnField.get(remoteEditor);
+            JButton reloadBtn = (JButton) reloadBtnField.get(remoteEditor);
+            JButton findBtn = (JButton) findBtnField.get(remoteEditor);
+            assertTrue(saveBtn.isVisible() && saveBtn.getParent() != null, "远端模式应显示上传保存按钮");
+            assertTrue(reloadBtn.isVisible() && reloadBtn.getParent() != null, "远端模式应显示刷新重载按钮");
+            assertTrue(findBtn.isVisible() && findBtn.getParent() != null, "远端模式应显示快速查找按钮");
+            assertEquals(3, findBtn.getParent().getComponentCount(), "远端模式右上角工具栏应包含 3 个按钮");
+        } finally {
+            remoteEditor.dispose();
+        }
+
+        // 2. 本地配置文件模式：右上角仅保留快速查找 1 个按钮
+        java.nio.file.Path tempCfg = java.nio.file.Files.createTempFile("app_config", ".json");
+        java.nio.file.Files.writeString(tempCfg, "{\"enabled\": true}");
+        SftpFileEditorPanel localEditor = new SftpFileEditorPanel(tempCfg.toFile(), null);
+        try {
+            JButton saveBtn = (JButton) saveBtnField.get(localEditor);
+            JButton reloadBtn = (JButton) reloadBtnField.get(localEditor);
+            JButton findBtn = (JButton) findBtnField.get(localEditor);
+            assertFalse(saveBtn.isVisible(), "本地模式应隐藏上传保存按钮");
+            assertNull(saveBtn.getParent(), "本地模式不应将上传保存按钮添加到右上角工具栏");
+            assertFalse(reloadBtn.isVisible(), "本地模式应隐藏刷新重载按钮");
+            assertNull(reloadBtn.getParent(), "本地模式不应将刷新重载按钮添加到右上角工具栏");
+            assertTrue(findBtn.isVisible() && findBtn.getParent() != null, "本地模式应保留快速查找按钮");
+            assertEquals(1, findBtn.getParent().getComponentCount(), "本地模式右上角工具栏应仅包含快速查找 1 个按钮");
+        } finally {
+            localEditor.dispose();
+            java.nio.file.Files.deleteIfExists(tempCfg);
+        }
+    }
+
+    @Test
+    @DisplayName("回归验证：关闭 SFTP 远程文件编辑标签页不会断开宿主终端的共享 SSH 连接")
+    void testClosingRemoteFileTabDoesNotDisconnectSharedSshService() {
+        java.util.concurrent.atomic.AtomicInteger disconnectCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        com.jgl.bovinishell.ssh.SshService mockSsh = new com.jgl.bovinishell.ssh.SshService() {
+            @Override
+            public boolean isConnected() {
+                return disconnectCount.get() == 0;
+            }
+
+            @Override
+            public void disconnect() {
+                disconnectCount.incrementAndGet();
+            }
+        };
+
+        SessionConfig config = new SessionConfig();
+        config.setName("47.116.42.175");
+        SftpFileEditorPanel editorPanel = new SftpFileEditorPanel(mockSsh, config, "/usr/local/nginx/install.sh", "install.sh", 512);
+        com.jgl.bovinishell.model.TerminalTab fileTab = new com.jgl.bovinishell.model.TerminalTab(
+                "47.116.42.175-install.sh", config, editorPanel, true);
+        fileTab.setSshService(mockSsh);
+
+        // 1. 关闭远程文件编辑标签页：不得断开共享 SSH 连接
+        fileTab.close();
+        assertEquals(0, disconnectCount.get(), "关闭 SFTP 文件编辑标签页时绝不应调用共享 SshService.disconnect()");
+        assertTrue(mockSsh.isConnected(), "宿主 SSH 会话应继续保持在线连接");
+
+        // 2. 关闭真正的终端会话标签页：应当正常断开 SSH 连接
+        com.jgl.bovinishell.model.TerminalTab terminalTab = new com.jgl.bovinishell.model.TerminalTab(
+                1, "47.116.42.175", config, null);
+        terminalTab.setSshService(mockSsh);
+        terminalTab.close();
+        assertEquals(1, disconnectCount.get(), "关闭普通 SSH 终端标签页时应正常调用 disconnect()");
+    }
 }

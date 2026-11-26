@@ -187,7 +187,7 @@ public class SftpFileEditorPanel extends JPanel {
         JLabel pathLabel = new JLabel(remotePath);
         pathLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         pathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        pathLabel.setToolTipText("远程路径: " + remotePath);
+        pathLabel.setToolTipText((localFile != null ? "本地路径: " : "远程路径: ") + remotePath);
         pathLabel.setVerticalAlignment(SwingConstants.CENTER);
 
         GridBagConstraints gbcLeft = new GridBagConstraints();
@@ -200,7 +200,7 @@ public class SftpFileEditorPanel extends JPanel {
         gbcLeft.insets = new Insets(0, 2, 0, 0);
         leftHeader.add(pathLabel, gbcLeft);
 
-        // 顶栏右侧操作按钮组：保存、刷新重载、查找 (与整个系统工具栏规范严格统一，垂直居中对齐)
+        // 顶栏右侧操作按钮组：远端文件展示保存、刷新重载、快速查找；本地文件（含 Git 托管配置）仅保留快速查找
         JPanel rightHeader = new JPanel(new GridBagLayout());
         rightHeader.setOpaque(false);
 
@@ -216,9 +216,14 @@ public class SftpFileEditorPanel extends JPanel {
         GridBagConstraints gbcRight = new GridBagConstraints();
         gbcRight.gridy = 0;
         gbcRight.anchor = GridBagConstraints.CENTER;
-        gbcRight.insets = new Insets(0, 0, 0, 4);
-        rightHeader.add(saveBtn, gbcRight);
-        rightHeader.add(reloadBtn, gbcRight);
+        if (localFile != null) {
+            saveBtn.setVisible(false);
+            reloadBtn.setVisible(false);
+        } else {
+            gbcRight.insets = new Insets(0, 0, 0, 4);
+            rightHeader.add(saveBtn, gbcRight);
+            rightHeader.add(reloadBtn, gbcRight);
+        }
         gbcRight.insets = new Insets(0, 0, 0, 0);
         rightHeader.add(findBtn, gbcRight);
 
