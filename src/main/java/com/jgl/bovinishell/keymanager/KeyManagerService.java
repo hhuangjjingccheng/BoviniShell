@@ -15,7 +15,6 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Security;
 import java.util.Base64;
-import com.jgl.bovinishell.config.AppConstants;
 
 /**
  * 密钥管理核心服务类。

@@ -1,14 +1,11 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.sync.BranchTreeCellRenderer;
 import com.jgl.bovinishell.ui.sync.CommitFileListCellRenderer;
-import com.jgl.bovinishell.ui.sync.GitLogPanel;
-import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
@@ -18,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import javax.swing.*;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.TreeCellRenderer;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;

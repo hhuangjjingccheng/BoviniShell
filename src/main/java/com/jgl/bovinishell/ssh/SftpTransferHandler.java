@@ -115,7 +115,13 @@ public class SftpTransferHandler extends TransferHandler {
         List<File> files = null;
         try {
             if (t.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-                files = (List<File>) t.getTransferData(DataFlavor.javaFileListFlavor);
+                Object data = t.getTransferData(DataFlavor.javaFileListFlavor);
+                if (data instanceof List<?> rawList) {
+                    files = rawList.stream()
+                            .filter(File.class::isInstance)
+                            .map(File.class::cast)
+                            .toList();
+                }
             } else if (t.isDataFlavorSupported(DataFlavor.stringFlavor)) {
                 files = parseFilesFromString((String) t.getTransferData(DataFlavor.stringFlavor));
             }

@@ -1,11 +1,7 @@
 package com.jgl.bovinishell.ui;
 
-import com.jgl.bovinishell.config.AppConfig;
-import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
-import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.utils.ThemeUtils;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

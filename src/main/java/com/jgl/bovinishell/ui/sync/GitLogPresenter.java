@@ -19,7 +19,6 @@ import com.jgl.bovinishell.sync.git.GitTaskContext;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog.DiffFileItem;
-import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

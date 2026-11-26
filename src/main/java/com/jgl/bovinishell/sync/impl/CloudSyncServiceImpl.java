@@ -282,12 +282,8 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                     localCounts,
                     remoteCounts
             );
-            ConflictResolution decision = conflictResolver.apply(conflictInfo);
-            if (decision == null || decision == ConflictResolution.CANCEL) {
-                String conflictMsg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_CONFLICT, remoteRev);
-                updateStatus(SyncStatus.CONFLICT, remoteRev, conflictMsg);
-                return SyncResult.cancelled(remoteRev);
-            }
+            ConflictResolution rawDecision = conflictResolver.apply(conflictInfo);
+            ConflictResolution decision = rawDecision != null ? rawDecision : ConflictResolution.CANCEL;
 
             return switch (decision) {
                 case USE_REMOTE -> applySnapshotAndPersistCursor(appConfig, cfg, remoteSnapshot, remoteRev,
@@ -296,7 +292,11 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                         remoteRev + 1L, remoteRec.versionToken());
                 case SMART_MERGE -> executeSmartMergeAndPush(appConfig, cfg, provider, remoteSnapshot, masterPassword,
                         remoteRev, remoteSha, remoteRec.versionToken());
-                case CANCEL -> SyncResult.cancelled(remoteRev);
+                case CANCEL -> {
+                    String conflictMsg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_CONFLICT, remoteRev);
+                    updateStatus(SyncStatus.CONFLICT, remoteRev, conflictMsg);
+                    yield SyncResult.cancelled(remoteRev);
+                }
             };
         } catch (Exception e) {
             return handleSyncException(e);

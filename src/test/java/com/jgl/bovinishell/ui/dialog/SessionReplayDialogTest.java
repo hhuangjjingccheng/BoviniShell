@@ -1,8 +1,6 @@
 package com.jgl.bovinishell.ui.dialog;
 
 import com.jgl.bovinishell.config.I18nKeys;
-import com.jgl.bovinishell.model.AreaType;
-import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

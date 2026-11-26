@@ -7,7 +7,6 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
@@ -44,7 +43,6 @@ import java.awt.event.MouseEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 

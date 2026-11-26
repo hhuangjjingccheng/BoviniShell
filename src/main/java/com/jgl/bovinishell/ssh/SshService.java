@@ -788,8 +788,8 @@ public class SshService {
         } else {
             try {
                 AppExecutors.sshVirtualExecutor().execute(closeTask);
-            } catch (RuntimeException ignored) {
-                log.debug("调度关闭 SSH 会话异常，降级同步执行: {}", ignored.getMessage());
+            } catch (RuntimeException ex) {
+                log.debug("调度关闭 SSH 会话异常，降级同步执行: {}", ex.getMessage());
                 closeTask.run();
             }
         }

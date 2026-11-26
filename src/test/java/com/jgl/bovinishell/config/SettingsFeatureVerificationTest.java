@@ -9,13 +9,10 @@ import com.jgl.bovinishell.model.ActiveSessionInfo;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.ConfigRepository;
-import com.jgl.bovinishell.ui.CommandEditorPanel;
-import com.jgl.bovinishell.ui.TerminalSessionManager;
 import com.jgl.bovinishell.utils.FontUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import javax.swing.JButton;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -23,7 +20,6 @@ import java.awt.Point;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.util.List;
-import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.ui.*;
 
 import static org.junit.jupiter.api.Assertions.*;

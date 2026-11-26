@@ -229,7 +229,7 @@ class GutterDiffTest {
 
                 frame.dispose();
             } catch (Exception e) {
-                e.printStackTrace();
+                throw new RuntimeException("Failed to render gutter diff snapshot", e);
             }
         });
 

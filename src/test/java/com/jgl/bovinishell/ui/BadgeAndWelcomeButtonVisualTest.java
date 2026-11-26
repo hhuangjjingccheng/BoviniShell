@@ -8,7 +8,6 @@ import com.google.inject.name.Names;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
-import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
 import org.junit.jupiter.api.BeforeAll;

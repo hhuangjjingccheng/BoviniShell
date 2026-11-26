@@ -19,12 +19,10 @@ import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
-import com.jgl.bovinishell.ssh.SshTtyConnector;
 import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.ui.dialog.PortForwardDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
-import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

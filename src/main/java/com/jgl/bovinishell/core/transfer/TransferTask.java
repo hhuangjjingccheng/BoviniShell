@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 文件传输任务领域模型 (TransferTask)
@@ -34,7 +35,7 @@ public class TransferTask {
     private final boolean directory;
     private final List<TransferSubItem> subItems = new CopyOnWriteArrayList<>();
     private long totalBytes;
-    private volatile long transferredBytes = 0;
+    private final AtomicLong transferredBytes = new AtomicLong(0L);
     private volatile double progress = 0.0; // 0.0 ~ 1.0
     private volatile Status status = Status.WAITING;
     private volatile String statusMessage = "";
@@ -93,7 +94,7 @@ public class TransferTask {
     }
 
     public long getTransferredBytes() {
-        return transferredBytes;
+        return transferredBytes.get();
     }
 
     public double getProgress() {
@@ -158,18 +159,18 @@ public class TransferTask {
      * 增量累计已传输字节并计算瞬时速率
      */
     public void addTransferredBytes(long deltaBytes) {
-        this.transferredBytes += deltaBytes;
+        long current = this.transferredBytes.addAndGet(deltaBytes);
         long now = System.currentTimeMillis();
         long timeDiff = now - lastCalcTime;
         if (timeDiff >= 400) { // 每 400ms 平滑刷新一次传输速度
-            long bytesDiff = this.transferredBytes - lastCalcBytes;
+            long bytesDiff = current - lastCalcBytes;
             this.speedBytesPerSec = (bytesDiff * 1000.0) / timeDiff;
             this.lastCalcTime = now;
-            this.lastCalcBytes = this.transferredBytes;
+            this.lastCalcBytes = current;
         }
 
         if (totalBytes > 0) {
-            this.progress = Math.clamp((double) this.transferredBytes / totalBytes, 0.0, 1.0);
+            this.progress = Math.clamp((double) current / totalBytes, 0.0, 1.0);
         }
     }
 
@@ -177,7 +178,7 @@ public class TransferTask {
      * 直接更新当前已传输绝对字节
      */
     public void updateProgress(long currentTransferred, long total) {
-        this.transferredBytes = currentTransferred;
+        this.transferredBytes.set(currentTransferred);
         if (total > 0) {
             this.totalBytes = total;
             this.progress = Math.clamp((double) currentTransferred / total, 0.0, 1.0);
@@ -249,7 +250,7 @@ public class TransferTask {
     }
 
     public String getFormattedTransferredSize() {
-        return formatSize(transferredBytes);
+        return formatSize(transferredBytes.get());
     }
 
     public int getPercent() {

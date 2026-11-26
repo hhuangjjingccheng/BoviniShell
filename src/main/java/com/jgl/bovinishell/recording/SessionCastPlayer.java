@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
@@ -53,7 +54,7 @@ public class SessionCastPlayer implements AutoCloseable {
     private final AtomicBoolean loopRunning = new AtomicBoolean(false);
     private volatile double playbackSpeed = 1.0;
     private volatile double maxIdleSeconds = 0.0;
-    private volatile int currentEventIndex = 0;
+    private final AtomicInteger currentEventIndex = new AtomicInteger(0);
     private volatile double currentPlaySeconds = 0.0;
     private final ReentrantLock playerLock = new ReentrantLock();
 
@@ -142,8 +143,8 @@ public class SessionCastPlayer implements AutoCloseable {
                 log.info("录像文件包含 0 帧数据，跳过播放: {}", castFile.getFileName());
                 return;
             }
-            if (currentEventIndex >= events.size()) {
-                currentEventIndex = 0;
+            if (currentEventIndex.get() >= events.size()) {
+                currentEventIndex.set(0);
                 currentPlaySeconds = 0.0;
             }
             transitionTo(PlayerState.PLAYING);
@@ -179,7 +180,7 @@ public class SessionCastPlayer implements AutoCloseable {
             if (playbackThread != null) {
                 playbackThread.interrupt();
             }
-            currentEventIndex = 0;
+            currentEventIndex.set(0);
             currentPlaySeconds = 0.0;
             transitionTo(PlayerState.STOPPED);
             notifyProgress(0.0, totalDurationSeconds);
@@ -215,7 +216,7 @@ public class SessionCastPlayer implements AutoCloseable {
                 }
                 idx++;
             }
-            this.currentEventIndex = idx;
+            this.currentEventIndex.set(idx);
             this.currentPlaySeconds = target;
             notifyOutput("\u001B[2J\u001B[H" + replayedText); // 清屏重绘至当前快照
             notifyProgress(target, totalDurationSeconds);
@@ -277,8 +278,8 @@ public class SessionCastPlayer implements AutoCloseable {
     }
 
     private void playbackLoop() {
-        while (loopRunning.get() && currentEventIndex < events.size()) {
-            SessionCastEvent currentEvent = events.get(currentEventIndex);
+        while (loopRunning.get() && currentEventIndex.get() < events.size()) {
+            SessionCastEvent currentEvent = events.get(currentEventIndex.get());
             double nextTime = currentEvent.time();
             double fromTime = currentPlaySeconds;
             double rawDelta = nextTime - fromTime;
@@ -323,10 +324,10 @@ public class SessionCastPlayer implements AutoCloseable {
                 notifyOutput(currentEvent.data());
             }
             notifyProgress(currentPlaySeconds, totalDurationSeconds);
-            currentEventIndex++;
+            currentEventIndex.incrementAndGet();
         }
 
-        if (currentEventIndex >= events.size() && loopRunning.get()) {
+        if (currentEventIndex.get() >= events.size() && loopRunning.get()) {
             loopRunning.set(false);
             transitionTo(PlayerState.STOPPED);
             notifyProgress(totalDurationSeconds, totalDurationSeconds);

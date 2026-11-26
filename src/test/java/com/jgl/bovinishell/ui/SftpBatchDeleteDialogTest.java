@@ -1,7 +1,6 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.ssh.SftpFileItem;
-import com.jgl.bovinishell.ui.dialog.DialogTitleBarPanel;
 import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

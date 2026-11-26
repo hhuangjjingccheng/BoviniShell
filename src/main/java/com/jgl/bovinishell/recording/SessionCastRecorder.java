@@ -3,7 +3,6 @@ package com.jgl.bovinishell.recording;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.jgl.bovinishell.config.AppConstants;
-import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
 import org.slf4j.Logger;

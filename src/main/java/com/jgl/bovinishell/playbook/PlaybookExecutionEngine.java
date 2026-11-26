@@ -262,7 +262,8 @@ public class PlaybookExecutionEngine {
                 } else if (step.getExpectedRegex() != null && !step.getExpectedRegex().isBlank()) {
                     try {
                         Pattern pattern = Pattern.compile(step.getExpectedRegex(), Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
-                        if (!pattern.matcher(result.output()).find()) {
+                        String outputText = result.output() != null ? result.output() : "";
+                        if (!pattern.matcher(outputText).find()) {
                             stepSuccess = false;
                             failureReason = "输出内容未匹配期望断言正则: " + step.getExpectedRegex();
                         }

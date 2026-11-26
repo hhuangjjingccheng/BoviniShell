@@ -61,7 +61,7 @@ class SettingsDialogResizeTest {
 
                 dialog.dispose();
             } catch (Exception e) {
-                e.printStackTrace();
+                throw new RuntimeException("SettingsDialogResizeTest failed", e);
             }
         });
     }

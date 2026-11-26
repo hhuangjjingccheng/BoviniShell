@@ -25,7 +25,6 @@ import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
-import com.jgl.bovinishell.ai.AiDiagnosticService;
 import com.jgl.bovinishell.ai.TerminalErrorInterceptor;
 import com.jgl.bovinishell.ai.TerminalErrorMatch;
 import com.jgl.bovinishell.config.AppConfig;
@@ -48,15 +47,11 @@ import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
-import com.jgl.bovinishell.ui.terminal.TerminalInlineCompletionProvider;
 import com.jgl.bovinishell.ui.terminal.TerminalInlineCompletionProvider.CompletionCandidate;
-import com.jgl.bovinishell.ui.terminal.TerminalInputLineTracker;
 import com.jgl.bovinishell.ui.terminal.TerminalKeywordHighlighter;
 import com.jgl.bovinishell.ui.terminal.TerminalSelectionColorResolver;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
-import com.jgl.bovinishell.BoviniShellLauncher;
-import com.jgl.bovinishell.ui.dialog.AiDiagnosticDialog;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -64,7 +59,6 @@ import com.formdev.flatlaf.util.Graphics2DProxy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
@@ -988,7 +982,7 @@ public class SwingTerminalPanel extends JPanel {
                     || (terminalSettingsProvider != null && !style.equals(terminalSettingsProvider.getDefaultStyle())
                     && style.getBackground() != null
                     && !style.getBackground().equals(terminalSettingsProvider.getDefaultStyle().getBackground())));
-            Font baseFont = super.getFontToDisplay(text, start, end, style);
+            Font baseFont = super.getFontToDisplay(text, start, end, style != null ? style : TextStyle.EMPTY);
             if (text != null && start >= 0 && end > start && start < text.length) {
                 int limit = Math.min(text.length, end);
                 for (int i = start; i < limit; i++) {

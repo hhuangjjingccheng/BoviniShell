@@ -6,7 +6,6 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.recording.SessionCastPlayer;
-import com.jgl.bovinishell.recording.SessionCastRecorder;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;

@@ -193,7 +193,7 @@ public class PtyProcessTtyConnector implements TtyConnector {
      */
     private void interceptCommand(String str) {
         if (str == null || str.isEmpty()) return;
-        if (str.contains("\u001B") || str.contains("\033")) {
+        if (str.contains("\u001B")) {
             commandBuf.setLength(0);
             return;
         }

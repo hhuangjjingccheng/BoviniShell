@@ -19,8 +19,6 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -1266,8 +1264,8 @@ public class GitEnvironmentService {
             if (stats == null && (status == GitChangeStatus.UNTRACKED || status == GitChangeStatus.ADDED)) {
                 File f = new File(repoDir, pathPart);
                 if (f.isFile()) {
-                    try {
-                        added = (int) Files.lines(f.toPath(), StandardCharsets.UTF_8).count();
+                    try (var fileLines = Files.lines(f.toPath(), StandardCharsets.UTF_8)) {
+                        added = (int) fileLines.count();
                     } catch (Exception e) {
                         log.trace("统计未跟踪文件行数失败 [{}]: {}", pathPart, e.getMessage());
                     }

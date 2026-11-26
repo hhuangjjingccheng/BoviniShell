@@ -2,7 +2,6 @@ package com.jgl.bovinishell.service.impl;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.model.domain.ValidationResult;

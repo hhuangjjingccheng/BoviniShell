@@ -9,12 +9,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.SwingUtilities;
-import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -198,7 +195,7 @@ public class GitTaskStatusBarWidgetTest {
                     javax.imageio.ImageIO.write(img, "png", outImg);
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                throw new RuntimeException("Failed to render status bar snapshot", e);
             }
         });
     }

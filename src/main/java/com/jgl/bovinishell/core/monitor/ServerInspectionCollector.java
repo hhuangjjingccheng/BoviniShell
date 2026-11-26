@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -515,7 +514,6 @@ public final class ServerInspectionCollector {
             }
         }
 
-        Set<String> allIfs = new HashSet<>(stateMap.keySet());
         for (String name : stateMap.keySet()) {
             long[] tr = trafficMap.getOrDefault(name, new long[6]);
             snap.getNetworkInterfaces().add(new NetworkInterfaceEntry(
@@ -530,7 +528,6 @@ public final class ServerInspectionCollector {
                     tr[2], tr[3], tr[4], tr[5]
             ));
         }
-        allIfs.clear();
     }
 
     private static void parseRouteAndDns(String text, ServerInspectionSnapshot snap) {

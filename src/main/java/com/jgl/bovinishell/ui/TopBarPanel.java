@@ -1,7 +1,6 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;

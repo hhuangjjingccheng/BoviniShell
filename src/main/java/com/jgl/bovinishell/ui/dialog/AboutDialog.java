@@ -4,7 +4,6 @@ import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConstants;
-import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.FontUtils;

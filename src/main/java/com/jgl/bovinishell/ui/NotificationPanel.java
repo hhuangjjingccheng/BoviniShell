@@ -10,7 +10,6 @@ import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.NotificationRepository;
-import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;

@@ -574,8 +574,8 @@ public final class AutoUpdateService {
                 Path scriptFile = scriptDir.resolve(isWin ? "apply_update.bat" : "apply_update.sh");
                 String scriptContent = generateUpdateScriptContent(newJar, targetJar, javaExec, isWin);
                 Files.writeString(scriptFile, scriptContent, StandardCharsets.UTF_8);
-                if (!isWin) {
-                    scriptFile.toFile().setExecutable(true);
+                if (!isWin && !scriptFile.toFile().setExecutable(true)) {
+                    log.warn("Failed to mark update script as executable: {}", scriptFile);
                 }
 
                 ProcessBuilder pb = isWin

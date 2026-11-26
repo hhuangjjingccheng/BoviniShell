@@ -3,7 +3,6 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.I18nUtils;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.formdev.flatlaf.util.ColorFunctions;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ExceptionCategory;

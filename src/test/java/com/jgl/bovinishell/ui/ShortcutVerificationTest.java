@@ -12,7 +12,6 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.config.AppConstants;
-import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionManager;
 import com.jgl.bovinishell.connection.ConnectionProvider;

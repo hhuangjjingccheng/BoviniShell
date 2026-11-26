@@ -1,6 +1,5 @@
 package com.jgl.bovinishell.ui;
 
-import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionManager;
 import com.jgl.bovinishell.connection.ConnectionProvider;
@@ -14,7 +13,6 @@ import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SshService;
 import org.apache.sshd.client.session.ClientSession;
-import org.apache.sshd.common.future.CloseFuture;
 import org.apache.sshd.common.future.DefaultCloseFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

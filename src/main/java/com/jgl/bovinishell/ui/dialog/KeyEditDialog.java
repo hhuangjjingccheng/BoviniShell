@@ -25,7 +25,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.nio.file.Files;
-import java.util.List;
 
 /**
  * SSH 密钥属性可视化编辑弹窗 (KeyEditDialog)。

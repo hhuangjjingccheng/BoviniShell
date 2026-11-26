@@ -23,7 +23,6 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.util.List;
 
 /**
  * 终端 SSH 网络连接与心跳保活配置面板 (TerminalConnectionSettingsPanel)。

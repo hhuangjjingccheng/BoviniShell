@@ -134,10 +134,8 @@ public final class ShellCodeFormatter {
             final Process p = process;
             Thread errDrain = Thread.ofVirtual().start(() -> {
                 try (InputStream es = p.getErrorStream()) {
-                    byte[] sink = new byte[1024];
-                    while (es.read(sink) != -1) {
-                        // 排空 stderr 防止子进程管道阻塞
-                    }
+                    // 排空 stderr 防止子进程管道阻塞
+                    es.transferTo(OutputStream.nullOutputStream());
                 } catch (Exception ignored) {
                 }
             });

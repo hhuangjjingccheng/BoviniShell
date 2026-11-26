@@ -204,7 +204,7 @@ public class SystemMonitorTask implements Runnable {
                 .replaceAll("mins?", "m")
                 .replaceAll("seconds?", "s")
                 .replaceAll("secs?", "s")
-                .replaceAll(",", "")
+                .replace(",", "")
                 .replaceAll("\\s+", " ")
                 .trim();
         return s.isEmpty() ? "—" : s;

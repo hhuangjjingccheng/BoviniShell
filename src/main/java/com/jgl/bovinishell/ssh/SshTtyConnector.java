@@ -169,7 +169,7 @@ public class SshTtyConnector implements TtyConnector {
     private void interceptCommand(String str) {
         if (str == null || str.isEmpty()) return;
         // 如果包含转义字符 (Escape, ASCII 27)，说明用户按了方向键等控制键，清空当前行缓存
-        if (str.contains("\u001B") || str.contains("\033")) {
+        if (str.contains("\u001B")) {
             commandBuf.setLength(0);
             return;
         }

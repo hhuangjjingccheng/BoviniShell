@@ -36,18 +36,14 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.AWTEvent;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.RoundRectangle2D;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
 import com.jgl.bovinishell.ui.components.TiledTerminalPanel;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -95,7 +91,6 @@ public class TerminalAreaController {
     private JPopupMenu historyPopup;
     // 文件夹标签栏（左侧）
     private final JTabbedPane folderTabbedPane;
-    private final Map<String, JList<String>> folderSessionLists = new HashMap<>();
     private final JPanel centerCardPanel;
     // 底栏命令草稿与历史导航索引
     private String commandDraft = "";
@@ -705,7 +700,7 @@ public class TerminalAreaController {
         String defaultFolder = AppConstants.DEFAULT_FOLDER;
         JPanel folderPanel = createFolderPanel(defaultFolder);
         folderTabbedPane.addTab(I18nUtils.getString(I18nKeys.INDEX_FOLDER_DEFAULT), folderPanel);
-        folderSessionLists.put(defaultFolder, (JList<String>) ((JScrollPane) ((BorderLayout) folderPanel.getLayout()).getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
+        // 历史冗余引用已清理：会话列表统一由 ExplorerPanel 管理
     }
 
     private JPanel createFolderPanel(String folderName) {
