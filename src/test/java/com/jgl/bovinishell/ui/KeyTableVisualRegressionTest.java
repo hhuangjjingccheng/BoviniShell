@@ -90,6 +90,14 @@ public class KeyTableVisualRegressionTest {
         playbookPanel.setSize(380, 560);
         layoutComponent(playbookPanel);
 
+        JTable playbookTable = (JTable) findComponent(playbookPanel, JTable.class);
+        assertNotNull(playbookTable, "PlaybookPanel 必须包含步骤 JTable");
+        assertEquals(playbookTable.getRowHeight(), panelTable.getRowHeight(),
+                "KeyManagerPanel 表格行高必须与 PlaybookPanel 完全一致");
+        assertEquals(playbookTable.getTableHeader().getPreferredSize().height,
+                panelHeader.getPreferredSize().height,
+                "KeyManagerPanel 表头高度必须与 PlaybookPanel 完全一致");
+
         BufferedImage pbImg = new BufferedImage(380, 560, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = pbImg.createGraphics();
         playbookPanel.paint(g2);

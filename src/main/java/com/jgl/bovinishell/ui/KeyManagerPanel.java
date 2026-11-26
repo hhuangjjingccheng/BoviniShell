@@ -62,7 +62,7 @@ import java.util.List;
 @SuppressWarnings("DuplicatedCode")
 public class KeyManagerPanel extends RoundedCardPanel {
     private static final Logger log = LoggerFactory.getLogger(KeyManagerPanel.class);
-    private static final int TABLE_ROW_HEIGHT = 28;
+    private static final int TABLE_ROW_HEIGHT = 24;
     private static final int PUB_SCROLL_HEIGHT = 80;
 
     private JLabel titleLabel;
@@ -219,8 +219,9 @@ public class KeyManagerPanel extends RoundedCardPanel {
         keyTable.getColumnModel().getColumn(1).setPreferredWidth(145);
         keyTable.getColumnModel().getColumn(1).setMinWidth(90);
 
-        // 表头渲染：纯净透明且带有列间垂直分割线与水平底线（参考可视化运维 Playbook 风格）
+        // 表头渲染：纯净透明且带有列间垂直分割线与水平底线，表头高度严格对齐 PlaybookPanel 标准
         JTableHeader tableHeader = keyTable.getTableHeader();
+        int standardHeaderHeight = Math.max(24, tableHeader.getPreferredSize().height);
         tableHeader.setOpaque(false);
         tableHeader.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         tableHeader.setReorderingAllowed(false);
@@ -237,8 +238,9 @@ public class KeyManagerPanel extends RoundedCardPanel {
                         : ThemeUtils.getHeaderSeparatorColor();
                 l.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, colSepColor),
-                        new EmptyBorder(4, 8, 4, 8)
+                        new EmptyBorder(2, 8, 2, 8)
                 ));
+                l.setPreferredSize(new Dimension(l.getPreferredSize().width, standardHeaderHeight));
                 return l;
             }
         });
