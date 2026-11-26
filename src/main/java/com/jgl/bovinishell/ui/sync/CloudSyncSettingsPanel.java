@@ -1418,11 +1418,14 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
             if (ex != null) {
                 Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                CloudSyncNotificationHelper.postError("云端同步测试连接失败", cause.getMessage());
                 ToastUtils.showError(target, cause.getMessage());
             } else {
                 userExplicitlyUncheckedEnabled = false;
                 enabledCheckBox.setSelected(true);
-                ToastUtils.showSuccess(target, I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_TEST_OK));
+                String okMsg = I18nUtils.getString(I18nKeys.CLOUD_SYNC_TOAST_TEST_OK);
+                CloudSyncNotificationHelper.postSuccess("云端同步测试连接成功", okMsg);
+                ToastUtils.showSuccess(target, okMsg);
             }
         }));
     }

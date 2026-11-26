@@ -127,19 +127,11 @@ public class FarLeftBarPanel extends JPanel {
         JPanel bottomGroup = new JPanel(new GridBagLayout());
         bottomGroup.setOpaque(false);
 
-        gitLogIcon = new ToolIconButton(AppIcons.GIT, "Git");
-        GridBagConstraints gbc_gitLog = new GridBagConstraints();
-        gbc_gitLog.gridx = 0;
-        gbc_gitLog.gridy = 0;
-        gbc_gitLog.anchor = GridBagConstraints.CENTER;
-        gbc_gitLog.insets = new Insets(0, 0, 4, 0);
-        bottomGroup.add(gitLogIcon, gbc_gitLog);
-
         sftpIcon = new ToolIconButton(AppIcons.SFTP,
                 I18nUtils.getString(I18nKeys.FARLEFT_SFTP) + ShortcutManager.getToolWindowShortcutHint(2));
         GridBagConstraints gbc_sftp = new GridBagConstraints();
         gbc_sftp.gridx = 0;
-        gbc_sftp.gridy = 1;
+        gbc_sftp.gridy = 0;
         gbc_sftp.anchor = GridBagConstraints.CENTER;
         gbc_sftp.insets = new Insets(0, 0, 4, 0);
         bottomGroup.add(sftpIcon, gbc_sftp);
@@ -148,10 +140,18 @@ public class FarLeftBarPanel extends JPanel {
                 I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE) + ShortcutManager.getToolWindowShortcutHint(3));
         GridBagConstraints bottomGbc = new GridBagConstraints();
         bottomGbc.gridx = 0;
-        bottomGbc.gridy = 2;
+        bottomGbc.gridy = 1;
         bottomGbc.anchor = GridBagConstraints.CENTER;
         bottomGbc.insets = new Insets(0, 0, 4, 0);
         bottomGroup.add(cmdIcon, bottomGbc);
+
+        gitLogIcon = new ToolIconButton(AppIcons.GIT, "Git");
+        GridBagConstraints gbc_gitLog = new GridBagConstraints();
+        gbc_gitLog.gridx = 0;
+        gbc_gitLog.gridy = 2;
+        gbc_gitLog.anchor = GridBagConstraints.CENTER;
+        gbc_gitLog.insets = new Insets(0, 0, 4, 0);
+        bottomGroup.add(gitLogIcon, gbc_gitLog);
 
         add(bottomGroup, BorderLayout.SOUTH);
     }

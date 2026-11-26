@@ -50,6 +50,29 @@ class TopBarAndNavigationIconsTest {
     }
 
     @Test
+    @DisplayName("验证 FarLeftBarPanel 左下角图标排列顺序为：SFTP文件传输、命令编辑器、Git")
+    void testFarLeftBottomIconsOrder() {
+        FarLeftBarPanel farLeftBar = new FarLeftBarPanel();
+        JButton sftpIcon = farLeftBar.getSftpIcon();
+        JButton cmdIcon = farLeftBar.getCmdIcon();
+        JButton gitLogIcon = farLeftBar.getGitLogIcon();
+
+        Container bottomGroup = sftpIcon.getParent();
+        assertNotNull(bottomGroup);
+        assertSame(bottomGroup, cmdIcon.getParent());
+        assertSame(bottomGroup, gitLogIcon.getParent());
+
+        GridBagLayout layout = (GridBagLayout) bottomGroup.getLayout();
+        GridBagConstraints sftpGbc = layout.getConstraints(sftpIcon);
+        GridBagConstraints cmdGbc = layout.getConstraints(cmdIcon);
+        GridBagConstraints gitGbc = layout.getConstraints(gitLogIcon);
+
+        assertEquals(0, sftpGbc.gridy, "SFTP文件传输应排在第 1 位 (gridy=0)");
+        assertEquals(1, cmdGbc.gridy, "命令编辑器应排在第 2 位 (gridy=1)");
+        assertEquals(2, gitGbc.gridy, "Git 应排在第 3 位 (gridy=2)");
+    }
+
+    @Test
     @DisplayName("验证 TopBarPanel 本地终端按钮创建、尺寸与更多设置图标中心水平线对齐及点击事件")
     void testTopBarLocalTerminalButtonLayoutAndAction() throws Exception {
         TopBarPanel topBar = new TopBarPanel();

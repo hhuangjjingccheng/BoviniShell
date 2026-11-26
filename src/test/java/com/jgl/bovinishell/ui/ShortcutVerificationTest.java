@@ -10,8 +10,8 @@ import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.ui.settings.SettingsProvider;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.config.AppConstants;
-import com.jgl.bovinishell.config.HistoryManager;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionManager;
@@ -761,14 +761,15 @@ class ShortcutVerificationTest {
                     "#33 纯净双击 Ctrl 必须在 350ms 窗口内成功唤醒底部快速命令栏");
 
             // --- [#34] Enter 执行命令并记入历史 ---
-            HistoryManager.clearHistory();
-            HistoryManager.addCommand("docker ps");
-            HistoryManager.addCommand("kubectl get pods");
+            HistoryRepository historyRepo = AppContext.getService(HistoryRepository.class);
+            historyRepo.clearHistory();
+            historyRepo.addHistory("docker ps");
+            historyRepo.addHistory("kubectl get pods");
 
             cmdField.setText("ls -la");
             cmdField.postActionEvent();
             assertTrue(tty.getWrittenText().contains("ls -la"), "#34 Enter 应将命令发送至当前活跃终端 TTY");
-            assertEquals("ls -la", HistoryManager.getHistory().getFirst(), "#34 发送后的命令应写入历史首位");
+            assertEquals("ls -la", historyRepo.loadHistory().getFirst(), "#34 发送后的命令应写入历史首位");
 
             // --- [#35 & #36] ↑ 上一条历史命令 / ↓ 下一条历史命令（恢复草稿） ---
             cmdField.setText("draft_cmd");

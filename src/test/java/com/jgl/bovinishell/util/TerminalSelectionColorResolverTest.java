@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.util;
 
 import com.jgl.bovinishell.config.TerminalConfig;
+import com.jgl.bovinishell.ui.terminal.TerminalSelectionColorResolver;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

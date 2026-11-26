@@ -9,6 +9,9 @@ import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.NewNotificationEvent;
+import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.ProjectRepository;
@@ -29,6 +32,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.beans.Beans;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -686,6 +691,7 @@ public class NewSessionDialog extends JDialog {
         }
 
         SessionConfig testConfig = new SessionConfig();
+        testConfig.setName(nameField.getText().trim());
         testConfig.setHost(host);
         testConfig.setPort(port);
         testConfig.setUsername(usernameField.getText().trim());
@@ -710,8 +716,10 @@ public class NewSessionDialog extends JDialog {
                     testBtn.setEnabled(true);
                     testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
                     if (ok) {
+                        postTestConnectionNotification(testConfig, true, null);
                         ToastUtils.showToast(NewSessionDialog.this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_SUCCESS));
                     } else {
+                        postTestConnectionNotification(testConfig, false, null);
                         JOptionPane.showMessageDialog(NewSessionDialog.this,
                                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED),
                                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
@@ -723,6 +731,7 @@ public class NewSessionDialog extends JDialog {
                     testBtn.setEnabled(true);
                     testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
                     String msg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                    postTestConnectionNotification(testConfig, false, msg);
                     JOptionPane.showMessageDialog(NewSessionDialog.this,
                             I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED) + msg,
                             I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
@@ -730,6 +739,47 @@ public class NewSessionDialog extends JDialog {
                 });
             }
         });
+    }
+
+    private static final DateTimeFormatter NOTIFICATION_TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
+
+    /**
+     * 将测试连接结果同步派发至右侧通知面板与通知徽标。
+     */
+    public static void postTestConnectionNotification(SessionConfig config, boolean success, String errorDetail) {
+        String host = config != null && config.getHost() != null ? config.getHost().trim() : "";
+        int port = config != null && config.getPort() > 0 ? config.getPort() : AppConstants.DEFAULT_SSH_PORT;
+        String user = config != null && config.getUsername() != null ? config.getUsername().trim() : "";
+        String name = config != null && config.getName() != null ? config.getName().trim() : "";
+        String endpoint = (user.isEmpty() ? "" : user + "@") + host + ":" + port;
+        String target = (!name.isEmpty() && !name.equals(host)) ? name + " (" + endpoint + ")" : endpoint;
+
+        String testLabel = I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST);
+        String title;
+        String subtitle;
+        NotificationItem.NotificationType type;
+        if (success) {
+            title = testLabel + " · " + I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_SUCCESS);
+            subtitle = target;
+            type = NotificationItem.NotificationType.SUCCESS;
+        } else {
+            title = testLabel + " · " + target;
+            String failPrefix = I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED);
+            subtitle = (errorDetail != null && !errorDetail.isBlank())
+                    ? failPrefix + errorDetail.trim()
+                    : failPrefix.replaceAll("[:：\\s]+$", "");
+            type = NotificationItem.NotificationType.ERROR;
+        }
+
+        NotificationItem item = new NotificationItem(
+                title,
+                subtitle,
+                LocalDateTime.now().format(NOTIFICATION_TIME_FMT),
+                null,
+                null,
+                type
+        ).withSuppressExceptionDialog(!success);
+        EventBusManager.post(new NewNotificationEvent(item));
     }
 
     public static SessionConfig showDialog(Window owner, SessionConfig existingConfig, String defaultFolder) {

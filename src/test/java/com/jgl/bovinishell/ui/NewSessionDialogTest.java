@@ -3,6 +3,10 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.NewNotificationEvent;
+import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -195,5 +199,37 @@ public class NewSessionDialogTest {
         } finally {
             dialog.dispose();
         }
+    }
+
+    @Test
+    @DisplayName("验证测试连接成功与失败结果均同步派发至右侧通知事件总线")
+    void testPostTestConnectionNotification() {
+        java.util.List<NotificationItem> received = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Object owner = new Object();
+        EventBusManager.subscribeWeak(owner, NewNotificationEvent.class,
+                e -> received.add(e.getItem()), EventBusManager.ThreadMode.BACKGROUND);
+
+        SessionConfig cfg = new SessionConfig();
+        cfg.setName("Prod-1");
+        cfg.setHost("47.116.42.175");
+        cfg.setPort(22);
+        cfg.setUsername("root");
+
+        NewSessionDialog.postTestConnectionNotification(cfg, true, null);
+        NewSessionDialog.postTestConnectionNotification(cfg, false, "Auth failed");
+
+        assertEquals(2, received.size(), "应收到成功与失败两条通知");
+
+        NotificationItem okItem = received.get(0);
+        assertEquals(NotificationItem.NotificationType.SUCCESS, okItem.getType());
+        assertFalse(okItem.isSuppressExceptionDialog());
+        assertTrue(okItem.getSubtitle().contains("root@47.116.42.175:22"));
+
+        NotificationItem errItem = received.get(1);
+        assertEquals(NotificationItem.NotificationType.ERROR, errItem.getType());
+        assertTrue(errItem.isSuppressExceptionDialog(), "测试连接失败通知应抑制冗余 ExceptionDialog");
+        assertTrue(errItem.getTitle().contains("root@47.116.42.175:22"));
+        assertTrue(errItem.getSubtitle().contains("Auth failed"));
+        assertNotNull(owner);
     }
 }
