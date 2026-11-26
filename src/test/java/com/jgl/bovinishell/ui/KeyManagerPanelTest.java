@@ -128,7 +128,7 @@ public class KeyManagerPanelTest {
             assertFalse(panel.getTableScrollPane().getColumnHeader().isOpaque(), "表格表头视口必须透明");
         }
         assertEquals(2, keyTable.getColumnCount(), "必须包含名称和路径两列");
-        assertEquals(28, keyTable.getRowHeight(), "紧凑行高规范为 28px");
+        assertEquals(24, keyTable.getRowHeight(), "紧凑行高规范为 24px（与自动化运维脚本表格一致）");
         assertFalse(keyTable.getShowHorizontalLines(), "数据行不应绘制额外水平分割线（与编排引擎保持一致）");
         assertFalse(keyTable.getShowVerticalLines(), "数据行不应绘制垂直分割线");
         assertEquals(0, keyTable.getIntercellSpacing().height, "数据行垂直间距应为 0");
