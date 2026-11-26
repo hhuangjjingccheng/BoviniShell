@@ -304,6 +304,164 @@ class ServerDetailDialogAndCollectorTest {
         assertSame(snap, dialogRef.get().getLatestSnapshot());
     }
 
+    @Test
+    void serverDetailDialogTablesCapVisibleHeightAtTenRowsAndShowAllWhenFewer() throws Exception {
+        assertEquals(0, ServerDetailDialog.computeVisibleRows(0));
+        assertEquals(2, ServerDetailDialog.computeVisibleRows(2));
+        assertEquals(10, ServerDetailDialog.computeVisibleRows(10));
+        assertEquals(10, ServerDetailDialog.computeVisibleRows(14));
+        assertEquals(10, ServerDetailDialog.computeVisibleRows(40));
+
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Requires non-headless AWT environment");
+
+        ServerInspectionSnapshot snap = ServerInspectionCollector.parse("47.116.42.175", sampleFullProbeOutput());
+        // 追加至 15 个监听端口与 25 个运行中服务，验证 >10 默认展示 10 行；容器 2 条与挂载点 2->4 条验证 <=10 展示全部
+        snap.getListeningPorts().clear();
+        for (int i = 0; i < 15; i++) {
+            snap.getListeningPorts().add(new ListeningPortEntry("tcp", "0.0.0.0", String.valueOf(8000 + i), "LISTEN", String.valueOf(1000 + i), "svc-" + i));
+        }
+        snap.getActiveServices().clear();
+        for (int i = 0; i < 25; i++) {
+            snap.getActiveServices().add(new SystemdServiceEntry("svc-" + i + ".service", "loaded", "active", "running", "Service " + i));
+        }
+        snap.getFailedServices().clear();
+
+        SwingUtilities.invokeAndWait(() -> {
+            ServerDetailDialog dialog = new ServerDetailDialog(null, "47.116.42.175", null, null);
+            try {
+                dialog.applySnapshot(snap);
+
+                // >10 条：监听端口 (15条) 与运行中服务 (25条) 均严格按 10 行高度展示
+                JTable portTable = dialog.getPortTable();
+                JScrollPane portSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, portTable);
+                int portHeaderH = Math.max(26, portTable.getTableHeader().getPreferredSize().height);
+                assertEquals(portHeaderH + 10 * portTable.getRowHeight() + 2, portSp.getPreferredSize().height,
+                        "超过 10 条的监听端口表应默认展示 10 行");
+
+                JTable activeSvcTable = dialog.getActiveSvcTable();
+                JScrollPane activeSvcSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, activeSvcTable);
+                int activeHeaderH = Math.max(26, activeSvcTable.getTableHeader().getPreferredSize().height);
+                assertEquals(activeHeaderH + 10 * activeSvcTable.getRowHeight() + 2, activeSvcSp.getPreferredSize().height,
+                        "超过 10 条的运行中服务表应默认展示 10 行");
+
+                // <=10 条：容器列表 (2条) 精确展示全部 2 行
+                JTable containerTable = dialog.getContainerTable();
+                JScrollPane containerSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, containerTable);
+                int containerHeaderH = Math.max(26, containerTable.getTableHeader().getPreferredSize().height);
+                assertEquals(containerHeaderH + 2 * containerTable.getRowHeight() + 2, containerSp.getPreferredSize().height,
+                        "小于等于 10 条的容器表应完整展示全部 2 行");
+
+                // 0 条：失败服务表紧凑展示空态高度
+                JTable failedSvcTable = dialog.getFailedSvcTable();
+                JScrollPane failedSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, failedSvcTable);
+                assertTrue(failedSp.getPreferredSize().height < containerSp.getPreferredSize().height,
+                        "0 条空表高度应紧凑小于 2 条表高度");
+
+                // 动态切换过滤：磁盘表由 2 行变为 4 行时，高度随之精确增长 2 行
+                JTable diskTable = dialog.getDiskTable();
+                JScrollPane diskSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, diskTable);
+                int h2 = diskSp.getPreferredSize().height;
+                dialog.getHideVirtualFsCheckBox().doClick();
+                int h4 = diskSp.getPreferredSize().height;
+                assertEquals(2 * diskTable.getRowHeight(), h4 - h2, "磁盘表从 2 行变为 4 行时应动态增高 2 行");
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
+    @Test
+    void serverDetailDialogHeadersNeverClipAndLogAreasRespectWrappedTenLineRule() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Requires non-headless AWT environment");
+
+        ServerInspectionSnapshot snap = ServerInspectionCollector.parse("47.116.42.175", sampleFullProbeOutput());
+        // 1. 2 条长日志（第 1 条在 700px 宽度下会折行成多行）-> 实际展示高度必须覆盖折行后的全部视觉行
+        snap.getKernelErrors().clear();
+        snap.getKernelErrors().add("[Mon Jul 13 14:40:23 2026] RETBleed: WARNING: Spectre v2 mitigation leaves CPU vulnerable to RETBleed attacks, data leaks possible! " + "extra-detail-".repeat(12));
+        snap.getKernelErrors().add("[Mon Jul 13 14:40:31 2026] overlayfs: idmapped layers are currently not supported");
+
+        // 2. 18 条登录审计记录 (>10 行) -> 限制最多展示 10 行高度
+        snap.getRecentLogins().clear();
+        for (int i = 0; i < 18; i++) {
+            snap.getRecentLogins().add("root pts/0 61.177.138.26 Thu Nov 26 16:" + String.format("%02d", i) + " still logged in");
+        }
+
+        // 3. 空 OOM 日志 -> 展示 1 行提示文案
+        snap.getOomEvents().clear();
+
+        SwingUtilities.invokeAndWait(() -> {
+            ServerDetailDialog dialog = new ServerDetailDialog(null, "47.116.42.175", null, null);
+            try {
+                dialog.applySnapshot(snap);
+                dialog.setSize(980, 680);
+
+                // 全量遍历全部 6 个分类页，断言所有 TitledSeparator 均未被父容器垂直压缩遮挡
+                for (int i = 0; i < 6; i++) {
+                    dialog.selectCategory(i);
+                    dialog.doLayout();
+                    layoutRecursively(dialog.getContentPane());
+                    verifyTitledSeparatorsNotClipped(dialog.getContentPane());
+                }
+
+                // 校验折行长日志区域高度：视觉行数大于逻辑行数 2，且完整展示无裁切
+                dialog.selectCategory(5);
+                layoutRecursively(dialog.getContentPane());
+                JTextArea errArea = dialog.getKernelErrLogArea();
+                JScrollPane errSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, errArea);
+                int errVpW = errSp.getViewport().getWidth();
+                int errVisualLines = ServerDetailDialog.computeWrappedVisualLineCount(errArea, errVpW);
+                assertTrue(errVisualLines > 2, "超长内核日志折行后的视觉行数应大于逻辑行数 2，实际=" + errVisualLines);
+                int lineH = errArea.getFontMetrics(errArea.getFont()).getHeight();
+                assertTrue(errSp.getPreferredSize().height >= Math.min(errVisualLines, 10) * lineH + errArea.getInsets().top + errArea.getInsets().bottom,
+                        "折行日志高度应足以完整容纳全部视觉行");
+
+                // 校验 >10 行日志（18 条）严格封顶 10 行高度
+                JTextArea loginArea = dialog.getRecentLoginArea();
+                JScrollPane loginSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, loginArea);
+                int loginLineH = loginArea.getFontMetrics(loginArea.getFont()).getHeight();
+                int expectedMaxTenH = 10 * loginLineH + loginArea.getInsets().top + loginArea.getInsets().bottom + 8;
+                assertEquals(expectedMaxTenH, loginSp.getPreferredSize().height,
+                        "超过 10 行的登录日志应默认封顶展示 10 行");
+
+                // 校验 1 行空提示日志紧凑展示 1 行高度
+                JTextArea oomArea = dialog.getOomLogArea();
+                JScrollPane oomSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, oomArea);
+                int oomLineH = oomArea.getFontMetrics(oomArea.getFont()).getHeight();
+                int expectedOneLineH = oomLineH + oomArea.getInsets().top + oomArea.getInsets().bottom + 8;
+                assertEquals(expectedOneLineH, oomSp.getPreferredSize().height,
+                        "仅 1 行提示的 OOM 日志区应紧凑展示 1 行");
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
+    private static void layoutRecursively(Container c) {
+        c.doLayout();
+        for (Component child : c.getComponents()) {
+            if (child instanceof Container sub) {
+                layoutRecursively(sub);
+            }
+        }
+    }
+
+    private static void verifyTitledSeparatorsNotClipped(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof com.jgl.bovinishell.ui.components.TitledSeparator sep && sep.isShowing()) {
+                int prefH = sep.getPreferredSize().height;
+                assertTrue(sep.getHeight() >= prefH,
+                        "TitledSeparator [" + sep.getTitle() + "] 高度被压缩导致标题遮挡: actual=" + sep.getHeight() + ", pref=" + prefH);
+            } else if (c instanceof com.jgl.bovinishell.ui.components.TitledSeparator sep && sep.getHeight() > 0) {
+                int prefH = sep.getPreferredSize().height;
+                assertTrue(sep.getHeight() >= prefH,
+                        "TitledSeparator [" + sep.getTitle() + "] 高度被压缩导致标题遮挡: actual=" + sep.getHeight() + ", pref=" + prefH);
+            }
+            if (c instanceof Container child) {
+                verifyTitledSeparatorsNotClipped(child);
+            }
+        }
+    }
+
     private static void verifyScrollViewsTrackViewportWidth(Container root) {
         for (Component c : root.getComponents()) {
             if (c instanceof JScrollPane sp) {

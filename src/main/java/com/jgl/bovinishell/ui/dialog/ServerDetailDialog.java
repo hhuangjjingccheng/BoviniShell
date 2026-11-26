@@ -74,6 +74,11 @@ public class ServerDetailDialog extends JFrame {
     private static final String[] NAV_KEYS = {
             CARD_OVERVIEW, CARD_PROCESSES, CARD_STORAGE, CARD_NETWORK, CARD_SERVICES, CARD_KERNEL
     };
+
+    /**
+     * 诊断表格默认最大展示行数：大于 10 条默认展示 10 行（其余通过表格内滚动查看），小于等于 10 条完整展示全部。
+     */
+    public static final int MAX_DEFAULT_VISIBLE_ROWS = 10;
     private static String[] buildNavLabels() {
         return new String[]{
                 I18nUtils.getString(I18nKeys.SERVER_DIAG_NAV_OVERVIEW),
@@ -132,7 +137,9 @@ public class ServerDetailDialog extends JFrame {
     private DefaultTableModel diskTableModel;
     private JTable diskTable;
     private DefaultTableModel blockTableModel;
+    private JTable blockTable;
     private DefaultTableModel ioTableModel;
+    private JTable ioTable;
 
     // 4. 网络页组件
     private JLabel tcpEstVal;
@@ -147,16 +154,19 @@ public class ServerDetailDialog extends JFrame {
     private JTable portTable;
     private TableRowSorter<DefaultTableModel> portSorter;
     private DefaultTableModel netIfTableModel;
+    private JTable netIfTable;
 
     // 5. 服务与容器页组件
     private DefaultTableModel failedSvcTableModel;
     private JTable failedSvcTable;
     private DefaultTableModel activeSvcTableModel;
+    private JTable activeSvcTable;
     private DefaultTableModel containerTableModel;
     private JTable containerTable;
     private DefaultTableModel jvmTableModel;
     private JTable jvmTable;
     private DefaultTableModel gpuTableModel;
+    private JTable gpuTable;
     private JTextArea cronArea;
 
     // 6. 内核与安全页组件
@@ -315,9 +325,9 @@ public class ServerDetailDialog extends JFrame {
         cardPanel = new JPanel(cardLayout);
         cardPanel.setOpaque(false);
         cardPanel.add(wrapInScroll(buildOverviewCard()), CARD_OVERVIEW);
-        cardPanel.add(buildProcessesCard(), CARD_PROCESSES);
-        cardPanel.add(buildStorageCard(), CARD_STORAGE);
-        cardPanel.add(buildNetworkCard(), CARD_NETWORK);
+        cardPanel.add(wrapInScroll(buildProcessesCard()), CARD_PROCESSES);
+        cardPanel.add(wrapInScroll(buildStorageCard()), CARD_STORAGE);
+        cardPanel.add(wrapInScroll(buildNetworkCard()), CARD_NETWORK);
         cardPanel.add(wrapInScroll(buildServicesCard()), CARD_SERVICES);
         cardPanel.add(wrapInScroll(buildKernelSecurityCard()), CARD_KERNEL);
         body.add(cardPanel, BorderLayout.CENTER);
@@ -432,7 +442,6 @@ public class ServerDetailDialog extends JFrame {
         JPanel kpiGrid = new JPanel(new GridLayout(2, 2, 10, 10));
         kpiGrid.setOpaque(false);
         kpiGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        kpiGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 152));
 
         cpuKpiBar = new MetricBar();
         cpuDetailLabel = createSubStatLabel("us 0% · sy 0% · wa 0% · st 0%");
@@ -451,6 +460,7 @@ public class ServerDetailDialog extends JFrame {
         loadKpiValueLabel.setForeground(UIManager.getColor("Label.foreground"));
         procStatDetailLabel = createSubStatLabel("总进程 0 · 运行 0 · 僵尸 0 · D状态 0");
         kpiGrid.add(createKpiCard("系统负载 (1/5/15m) 与进程态", loadKpiValueLabel, procStatDetailLabel));
+        kpiGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(156, kpiGrid.getPreferredSize().height)));
 
         p.add(kpiGrid);
         p.add(Box.createVerticalStrut(14));
@@ -470,12 +480,14 @@ public class ServerDetailDialog extends JFrame {
     // ==================== 2. 进程与资源 ====================
 
     private JPanel buildProcessesCard() {
-        JPanel p = new JPanel(new BorderLayout(0, 8));
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
-        p.setBorder(new EmptyBorder(12, 16, 12, 16));
+        p.setBorder(new EmptyBorder(12, 16, 16, 16));
 
         JPanel toolbar = new JPanel(new BorderLayout(8, 0));
         toolbar.setOpaque(false);
+        toolbar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         procModeSelect = new DropdownSelectButton<>(new String[]{"Top 15 CPU 进程", "Top 15 内存进程", "异常进程 (Z 僵尸 / D 不可中断)"});
         procModeSelect.setPreferredSize(new Dimension(220, 28));
@@ -486,7 +498,9 @@ public class ServerDetailDialog extends JFrame {
         procSearchField = createSearchField("过滤 PID / 用户 / 命令行...");
         procSearchField.getDocument().addDocumentListener(simpleDocListener(this::applyProcessFilter));
         toolbar.add(procSearchField, BorderLayout.CENTER);
-        p.add(toolbar, BorderLayout.NORTH);
+        toolbar.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(32, toolbar.getPreferredSize().height)));
+        p.add(toolbar);
+        p.add(Box.createVerticalStrut(8));
 
         procTableModel = new DefaultTableModel(
                 new String[]{"PID", "PPID", "用户", "状态", "CPU%", "MEM%", "RSS(MB)", "运行时长", "命令行"}, 0) {
@@ -512,30 +526,30 @@ public class ServerDetailDialog extends JFrame {
         procTable.setDefaultRenderer(Double.class, createProcessCellRenderer());
         attachProcessContextMenu();
 
-        p.add(wrapTableInScroll(procTable), BorderLayout.CENTER);
+        JScrollPane procScroll = wrapTableInScroll(procTable);
+        procScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(procScroll);
+        p.add(Box.createVerticalStrut(8));
 
         JLabel tip = createMutedHintLabel("提示：右键任意进程可一键发送 lsof / /proc/status / pstree / kill -15 到当前 SSH 终端。");
-        p.add(tip, BorderLayout.SOUTH);
+        p.add(tip);
         return p;
     }
 
     // ==================== 3. 存储与 Inode ====================
 
     private JPanel buildStorageCard() {
-        JPanel p = new JPanel(new BorderLayout(0, 8));
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
-        p.setBorder(new EmptyBorder(12, 16, 12, 16));
-
-        JPanel topBar = new JPanel(new BorderLayout());
-        topBar.setOpaque(false);
-        topBar.add(createSectionHeader("文件系统空间与 Inode 水位"), BorderLayout.WEST);
+        p.setBorder(new EmptyBorder(12, 16, 16, 16));
 
         hideVirtualFsCheckBox = new JCheckBox("隐藏虚拟挂载 (overlay / tmpfs / snap)", true);
         hideVirtualFsCheckBox.setOpaque(false);
         hideVirtualFsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         hideVirtualFsCheckBox.addActionListener(e -> populateDiskTable());
-        topBar.add(hideVirtualFsCheckBox, BorderLayout.EAST);
-        p.add(topBar, BorderLayout.NORTH);
+        p.add(createInlineHeaderRow("文件系统空间与 Inode 水位", hideVirtualFsCheckBox));
+        p.add(Box.createVerticalStrut(6));
 
         diskTableModel = new DefaultTableModel(
                 new String[]{"挂载点", "文件系统", "类型", "总容量", "已用", "可用", "空间%", "Inode总数", "Inode%"}, 0) {
@@ -546,13 +560,17 @@ public class ServerDetailDialog extends JFrame {
         setColumnWidths(diskTable, new int[]{145, 130, 56, 62, 62, 62, 58, 78, 60});
         diskTable.setDefaultRenderer(Object.class, createStorageAlertRenderer());
         attachStorageContextMenu();
+        JScrollPane diskScroll = wrapTableInScroll(diskTable);
+        diskScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(diskScroll);
+        p.add(Box.createVerticalStrut(12));
 
         blockTableModel = new DefaultTableModel(
                 new String[]{"设备", "类型", "容量", "介质", "FS", "挂载点", "型号"}, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
-        JTable blockTable = createCleanTable(blockTableModel);
+        blockTable = createCleanTable(blockTableModel);
         setColumnWidths(blockTable, new int[]{56, 46, 56, 68, 48, 66, 90});
 
         ioTableModel = new DefaultTableModel(
@@ -560,41 +578,33 @@ public class ServerDetailDialog extends JFrame {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
-        JTable ioTable = createCleanTable(ioTableModel);
+        ioTable = createCleanTable(ioTableModel);
         setColumnWidths(ioTable, new int[]{58, 72, 72, 74, 74, 44});
 
         JPanel lowerSplit = new JPanel(new GridLayout(1, 2, 10, 0));
         lowerSplit.setOpaque(false);
+        lowerSplit.setAlignmentX(Component.LEFT_ALIGNMENT);
         lowerSplit.add(wrapTitledTable("物理块设备 (lsblk)", blockTable));
         lowerSplit.add(wrapTitledTable("磁盘累计 I/O (/proc/diskstats)", ioTable));
+        p.add(lowerSplit);
+        p.add(Box.createVerticalStrut(8));
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, wrapTableInScroll(diskTable), lowerSplit);
-        split.setOpaque(false);
-        split.setBorder(null);
-        split.setDividerSize(6);
-        split.setResizeWeight(0.62);
-        p.add(split, BorderLayout.CENTER);
-
-        p.add(createMutedHintLabel("提示：右键任意挂载点可一键在终端排查大目录 (du -shx) 或小文件 Inode 热点。"), BorderLayout.SOUTH);
+        p.add(createMutedHintLabel("提示：右键任意挂载点可一键在终端排查大目录 (du -shx) 或小文件 Inode 热点。"));
         return p;
     }
 
     // ==================== 4. 网络与监听端口 ====================
 
     private JPanel buildNetworkCard() {
-        JPanel p = new JPanel(new BorderLayout(0, 8));
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
-        p.setBorder(new EmptyBorder(12, 16, 12, 16));
+        p.setBorder(new EmptyBorder(12, 16, 16, 16));
 
         // 顶部 TCP 状态条 + 路由/DNS
-        JPanel northWrap = new JPanel();
-        northWrap.setLayout(new BoxLayout(northWrap, BoxLayout.Y_AXIS));
-        northWrap.setOpaque(false);
-
         JPanel tcpGrid = new JPanel(new GridLayout(1, 6, 8, 0));
         tcpGrid.setOpaque(false);
         tcpGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        tcpGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
 
         tcpEstVal = createTcpPillValue();
         tcpTwVal = createTcpPillValue();
@@ -609,25 +619,21 @@ public class ServerDetailDialog extends JFrame {
         tcpGrid.add(createMiniPillCard("LISTEN", tcpListenVal));
         tcpGrid.add(createMiniPillCard("SYN_RECV", tcpSynVal));
         tcpGrid.add(createMiniPillCard("总 TCP 连接", tcpTotalVal));
-        northWrap.add(tcpGrid);
-        northWrap.add(Box.createVerticalStrut(6));
+        tcpGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(56, tcpGrid.getPreferredSize().height)));
+        p.add(tcpGrid);
+        p.add(Box.createVerticalStrut(6));
 
         routeDnsLabel = createSubStatLabel("默认路由: —   |   DNS: —");
         routeDnsLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        northWrap.add(routeDnsLabel);
-        p.add(northWrap, BorderLayout.NORTH);
+        p.add(routeDnsLabel);
+        p.add(Box.createVerticalStrut(10));
 
-        // 中部：监听端口（带搜索 + 右键下钻） + 网卡明细
-        JPanel portsPanel = new JPanel(new BorderLayout(0, 6));
-        portsPanel.setOpaque(false);
-        JPanel portHeader = new JPanel(new BorderLayout(10, 0));
-        portHeader.setOpaque(false);
-        portHeader.add(createSectionHeader("监听端口与进程映射 (ss -tulnp)"), BorderLayout.WEST);
+        // 监听端口（带搜索 + 右键下钻）
         portSearchField = createSearchField("搜索端口 / 协议 / 进程名...");
         portSearchField.setPreferredSize(new Dimension(240, 26));
         portSearchField.getDocument().addDocumentListener(simpleDocListener(this::applyPortFilter));
-        portHeader.add(portSearchField, BorderLayout.EAST);
-        portsPanel.add(portHeader, BorderLayout.NORTH);
+        p.add(createInlineHeaderRow("监听端口与进程映射 (ss -tulnp)", portSearchField));
+        p.add(Box.createVerticalStrut(6));
 
         portTableModel = new DefaultTableModel(new String[]{"协议", "监听地址", "端口", "状态", "PID", "关联进程"}, 0) {
             @Override
@@ -638,24 +644,23 @@ public class ServerDetailDialog extends JFrame {
         portTable.setRowSorter(portSorter);
         setColumnWidths(portTable, new int[]{56, 150, 72, 76, 72, 180});
         attachPortContextMenu();
-        portsPanel.add(wrapTableInScroll(portTable), BorderLayout.CENTER);
+        JScrollPane portScroll = wrapTableInScroll(portTable);
+        portScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(portScroll);
+        p.add(Box.createVerticalStrut(12));
 
+        // 网卡接口与错误丢包统计
         netIfTableModel = new DefaultTableModel(
                 new String[]{"网卡", "状态", "MTU", "IPv4", "MAC", "RX(MB)", "TX(MB)", "错误/丢包"}, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
-        JTable netIfTable = createCleanTable(netIfTableModel);
+        netIfTable = createCleanTable(netIfTableModel);
         setColumnWidths(netIfTable, new int[]{78, 56, 54, 130, 122, 74, 74, 82});
+        p.add(wrapTitledTable("网卡接口与错误丢包统计", netIfTable));
+        p.add(Box.createVerticalStrut(8));
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, portsPanel, wrapTitledTable("网卡接口与错误丢包统计", netIfTable));
-        split.setOpaque(false);
-        split.setBorder(null);
-        split.setDividerSize(6);
-        split.setResizeWeight(0.58);
-        p.add(split, BorderLayout.CENTER);
-
-        p.add(createMutedHintLabel("提示：右键任意监听端口可一键在终端查看该端口实时连接 (ss -tnp) 或进程详情 (ps -fp)。"), BorderLayout.SOUTH);
+        p.add(createMutedHintLabel("提示：右键任意监听端口可一键在终端查看该端口实时连接 (ss -tnp) 或进程详情 (ps -fp)。"));
         return p;
     }
 
@@ -673,7 +678,7 @@ public class ServerDetailDialog extends JFrame {
         };
         failedSvcTable = createCleanTable(failedSvcTableModel);
         attachServiceContextMenu(failedSvcTable);
-        p.add(wrapFixedHeightTitledTable("异常 / 失败的 Systemd 服务（右键一键看日志）", failedSvcTable, 108));
+        p.add(wrapTitledTable("异常 / 失败的 Systemd 服务（右键一键看日志）", failedSvcTable));
         p.add(Box.createVerticalStrut(10));
 
         containerTableModel = new DefaultTableModel(new String[]{"运行时", "容器 ID", "名称", "镜像", "状态", "端口映射"}, 0) {
@@ -682,7 +687,7 @@ public class ServerDetailDialog extends JFrame {
         };
         containerTable = createCleanTable(containerTableModel);
         attachContainerContextMenu();
-        p.add(wrapFixedHeightTitledTable("Docker / Podman 容器列表（右键查看日志/资源）", containerTable, 128));
+        p.add(wrapTitledTable("Docker / Podman 容器列表（右键查看日志/资源）", containerTable));
         p.add(Box.createVerticalStrut(10));
 
         jvmTableModel = new DefaultTableModel(new String[]{"PID", "JVM 主类 / Jar", "启动参数"}, 0) {
@@ -691,28 +696,28 @@ public class ServerDetailDialog extends JFrame {
         };
         jvmTable = createCleanTable(jvmTableModel);
         attachJvmContextMenu();
-        p.add(wrapFixedHeightTitledTable("JVM 进程探测 (jps，右键一键 jstat / jstack)", jvmTable, 108));
+        p.add(wrapTitledTable("JVM 进程探测 (jps，右键一键 jstat / jstack)", jvmTable));
         p.add(Box.createVerticalStrut(10));
 
         gpuTableModel = new DefaultTableModel(new String[]{"GPU#", "型号", "算力%", "显存(MB)", "温度(°C)", "功耗"}, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
-        JTable gpuTable = createCleanTable(gpuTableModel);
-        p.add(wrapFixedHeightTitledTable("NVIDIA GPU 硬件状态 (nvidia-smi)", gpuTable, 90));
+        gpuTable = createCleanTable(gpuTableModel);
+        p.add(wrapTitledTable("NVIDIA GPU 硬件状态 (nvidia-smi)", gpuTable));
         p.add(Box.createVerticalStrut(10));
 
         activeSvcTableModel = new DefaultTableModel(new String[]{"运行中服务 Unit", "Load", "Active", "Sub", "说明"}, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
-        JTable activeSvcTable = createCleanTable(activeSvcTableModel);
+        activeSvcTable = createCleanTable(activeSvcTableModel);
         attachServiceContextMenu(activeSvcTable);
-        p.add(wrapFixedHeightTitledTable("运行中的 Systemd 服务（前 40 项，右键查日志）", activeSvcTable, 150));
+        p.add(wrapTitledTable("运行中的 Systemd 服务（前 40 项，右键查日志）", activeSvcTable));
         p.add(Box.createVerticalStrut(10));
 
-        cronArea = createReadOnlyLogArea(3);
-        p.add(wrapFixedHeightLogCard("当前用户 Crontab 定时任务", cronArea, 84));
+        cronArea = createReadOnlyLogArea(1);
+        p.add(wrapAdaptiveLogCard("当前用户 Crontab 定时任务", cronArea));
         return p;
     }
 
@@ -724,11 +729,6 @@ public class ServerDetailDialog extends JFrame {
         p.setOpaque(false);
         p.setBorder(new EmptyBorder(12, 16, 16, 16));
 
-        JPanel hdr = new JPanel(new BorderLayout());
-        hdr.setOpaque(false);
-        hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
-        hdr.add(createSectionHeader("文件句柄、内核参数与安全基线"), BorderLayout.WEST);
-
         JPanel quickBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         quickBtns.setOpaque(false);
         JButton dmesgBtn = createSmallToolbarBtn("终端跟踪 dmesg", AppIcons.TERMINAL);
@@ -737,8 +737,7 @@ public class ServerDetailDialog extends JFrame {
         sysctlBtn.addActionListener(e -> dispatchToTerminal("sysctl -a 2>/dev/null | head -n 80", false));
         quickBtns.add(dmesgBtn);
         quickBtns.add(sysctlBtn);
-        hdr.add(quickBtns, BorderLayout.EAST);
-        p.add(hdr);
+        p.add(createInlineHeaderRow("文件句柄、内核参数与安全基线", quickBtns));
         p.add(Box.createVerticalStrut(8));
 
         kernelSpecGrid = new JPanel(new GridLayout(0, 2, 14, 6));
@@ -748,16 +747,16 @@ public class ServerDetailDialog extends JFrame {
         p.add(kernelCard);
         p.add(Box.createVerticalStrut(12));
 
-        oomLogArea = createReadOnlyLogArea(4);
-        p.add(wrapFixedHeightLogCard("OOM Killer 历史击杀记录 (dmesg)", oomLogArea, 110));
+        oomLogArea = createReadOnlyLogArea(1);
+        p.add(wrapAdaptiveLogCard("OOM Killer 历史击杀记录 (dmesg)", oomLogArea));
         p.add(Box.createVerticalStrut(10));
 
-        kernelErrLogArea = createReadOnlyLogArea(5);
-        p.add(wrapFixedHeightLogCard("近期内核严重错误日志 (dmesg err/crit)", kernelErrLogArea, 125));
+        kernelErrLogArea = createReadOnlyLogArea(1);
+        p.add(wrapAdaptiveLogCard("近期内核严重错误日志 (dmesg err/crit)", kernelErrLogArea));
         p.add(Box.createVerticalStrut(10));
 
-        recentLoginArea = createReadOnlyLogArea(4);
-        p.add(wrapFixedHeightLogCard("最近系统登录审计 (last)", recentLoginArea, 105));
+        recentLoginArea = createReadOnlyLogArea(1);
+        p.add(wrapAdaptiveLogCard("最近系统登录审计 (last)", recentLoginArea));
         return p;
     }
 
@@ -943,7 +942,7 @@ public class ServerDetailDialog extends JFrame {
                 new EmptyBorder(6, 10, 6, 10)
         ));
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(58, card.getPreferredSize().height)));
         return card;
     }
 
@@ -978,6 +977,7 @@ public class ServerDetailDialog extends JFrame {
                     d.usePct() + "%", d.inodesTotal(), d.inodeUsePct() + "%"
             });
         }
+        syncTableScrollHeight(diskTable);
     }
 
     private void populateBlockAndIoTables(ServerInspectionSnapshot s) {
@@ -996,6 +996,7 @@ public class ServerDetailDialog extends JFrame {
                     io.ioInProgress()
             });
         }
+        syncPairedTableScrollHeights(blockTable, ioTable);
     }
 
     private void renderNetwork(ServerInspectionSnapshot s) {
@@ -1031,6 +1032,7 @@ public class ServerDetailDialog extends JFrame {
                     errSum + " / " + dropSum
             });
         }
+        syncTableScrollHeight(netIfTable);
     }
 
     private void renderServicesAndRuntimes(ServerInspectionSnapshot s) {
@@ -1038,18 +1040,26 @@ public class ServerDetailDialog extends JFrame {
         for (SystemdServiceEntry svc : s.getFailedServices()) {
             failedSvcTableModel.addRow(new Object[]{svc.unit(), svc.loadState(), svc.activeState(), svc.subState(), svc.description()});
         }
+        syncTableScrollHeight(failedSvcTable);
+
         activeSvcTableModel.setRowCount(0);
         for (SystemdServiceEntry svc : s.getActiveServices()) {
             activeSvcTableModel.addRow(new Object[]{svc.unit(), svc.loadState(), svc.activeState(), svc.subState(), svc.description()});
         }
+        syncTableScrollHeight(activeSvcTable);
+
         containerTableModel.setRowCount(0);
         for (ContainerEntry c : s.getContainers()) {
             containerTableModel.addRow(new Object[]{c.runtime(), c.id(), c.name(), c.image(), c.status(), c.ports()});
         }
+        syncTableScrollHeight(containerTable);
+
         jvmTableModel.setRowCount(0);
         for (JvmProcessEntry j : s.getJvmProcesses()) {
             jvmTableModel.addRow(new Object[]{j.pid(), j.mainClass(), j.args()});
         }
+        syncTableScrollHeight(jvmTable);
+
         gpuTableModel.setRowCount(0);
         for (GpuEntry g : s.getGpus()) {
             gpuTableModel.addRow(new Object[]{
@@ -1058,8 +1068,11 @@ public class ServerDetailDialog extends JFrame {
                     g.tempC() + "°C", g.powerDraw()
             });
         }
-        cronArea.setText(s.getCronSummary().isBlank() ? "当前用户无 Crontab 定时任务" : s.getCronSummary());
+        syncTableScrollHeight(gpuTable);
+
+        cronArea.setText(normalizeDisplayLogText(s.getCronSummary(), "当前用户无 Crontab 定时任务"));
         cronArea.setCaretPosition(0);
+        syncLogAreaHeight(cronArea);
     }
 
     private void renderKernelAndSecurity(ServerInspectionSnapshot s) {
@@ -1079,12 +1092,15 @@ public class ServerDetailDialog extends JFrame {
         addKvItem(kernelSpecGrid, "SSH 近期认证失败计数", String.valueOf(s.getSshFailedLoginCount()));
         addKvItem(kernelSpecGrid, "OOM Killer 记录数", String.valueOf(s.getOomEvents().size()));
 
-        oomLogArea.setText(s.getOomEvents().isEmpty() ? "未检测到 OOM Killer 记录" : String.join("\n", s.getOomEvents()));
+        oomLogArea.setText(normalizeDisplayLogText(String.join("\n", s.getOomEvents()), "未检测到 OOM Killer 记录"));
         oomLogArea.setCaretPosition(0);
-        kernelErrLogArea.setText(s.getKernelErrors().isEmpty() ? "未检测到内核严重报错" : String.join("\n", s.getKernelErrors()));
+        syncLogAreaHeight(oomLogArea);
+        kernelErrLogArea.setText(normalizeDisplayLogText(String.join("\n", s.getKernelErrors()), "未检测到内核严重报错"));
         kernelErrLogArea.setCaretPosition(0);
-        recentLoginArea.setText(s.getRecentLogins().isEmpty() ? "无最近登录记录" : String.join("\n", s.getRecentLogins()));
+        syncLogAreaHeight(kernelErrLogArea);
+        recentLoginArea.setText(normalizeDisplayLogText(String.join("\n", s.getRecentLogins()), "无最近登录记录"));
         recentLoginArea.setCaretPosition(0);
+        syncLogAreaHeight(recentLoginArea);
     }
 
     // ==================== 方案 C：右键终端联动闭环 ====================
@@ -1378,10 +1394,12 @@ public class ServerDetailDialog extends JFrame {
 
     private void applyProcessFilter() {
         applyTableTextFilter(procSorter, procSearchField);
+        syncTableScrollHeight(procTable);
     }
 
     private void applyPortFilter() {
         applyTableTextFilter(portSorter, portSearchField);
+        syncTableScrollHeight(portTable);
     }
 
     private static void applyTableTextFilter(TableRowSorter<DefaultTableModel> sorter, JTextField searchField) {
@@ -1475,6 +1493,177 @@ public class ServerDetailDialog extends JFrame {
         }
     }
 
+    /**
+     * 计算表格应默认展示的行数：大于 10 条默认展示 10 行，小于等于 10 条展示全部。
+     */
+    public static int computeVisibleRows(int totalRowCount) {
+        if (totalRowCount <= 0) {
+            return 0;
+        }
+        return Math.min(totalRowCount, MAX_DEFAULT_VISIBLE_ROWS);
+    }
+
+    /**
+     * 根据表格当前可见行数计算其 JScrollPane 精确高度（表头 + min(rowCount, 10) 行内容 + 边框）。
+     */
+    static int computeScrollPaneHeightForTable(JTable table) {
+        int visibleRows = computeVisibleRows(table.getRowCount());
+        int rowHeight = table.getRowHeight() > 0 ? table.getRowHeight() : 26;
+        int headerHeight = (table.getTableHeader() != null && table.getTableHeader().getPreferredSize().height > 0)
+                ? table.getTableHeader().getPreferredSize().height
+                : 26;
+        int bodyHeight = visibleRows > 0 ? visibleRows * rowHeight : 22;
+        return headerHeight + bodyHeight + 2;
+    }
+
+    private static void syncTableScrollHeight(JTable table) {
+        if (table == null) return;
+        applyTableScrollHeight(table, computeScrollPaneHeightForTable(table));
+    }
+
+    private static void syncPairedTableScrollHeights(JTable leftTable, JTable rightTable) {
+        if (leftTable == null && rightTable == null) return;
+        int leftH = leftTable != null ? computeScrollPaneHeightForTable(leftTable) : 0;
+        int rightH = rightTable != null ? computeScrollPaneHeightForTable(rightTable) : 0;
+        int syncedH = Math.max(leftH, rightH);
+        if (leftTable != null) {
+            applyTableScrollHeight(leftTable, syncedH);
+        }
+        if (rightTable != null) {
+            applyTableScrollHeight(rightTable, syncedH);
+        }
+    }
+
+    private static void applyTableScrollHeight(JTable table, int scrollHeight) {
+        JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
+        if (sp == null) return;
+        Dimension pref = new Dimension(0, scrollHeight);
+        sp.setPreferredSize(pref);
+        sp.setMinimumSize(new Dimension(0, scrollHeight));
+        sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, scrollHeight));
+        Container parent = sp.getParent();
+        if (parent instanceof JComponent parentComp) {
+            if (Boolean.TRUE.equals(parentComp.getClientProperty("serverDiag.titledTableWrap"))) {
+                parentComp.setPreferredSize(null);
+                parentComp.setMaximumSize(new Dimension(Integer.MAX_VALUE, parentComp.getPreferredSize().height));
+            }
+            parentComp.revalidate();
+            if (parentComp.getParent() instanceof JComponent grandParent) {
+                grandParent.revalidate();
+            }
+        }
+        sp.revalidate();
+    }
+
+    /**
+     * 规范化日志/文本展示内容：去除首尾多余空白行，为空时回退提示文案。
+     */
+    private static String normalizeDisplayLogText(String raw, String emptyFallback) {
+        if (raw == null || raw.isBlank()) {
+            return emptyFallback;
+        }
+        String normalized = raw.replace("\r\n", "\n").replace('\r', '\n').strip();
+        return normalized.isEmpty() ? emptyFallback : normalized;
+    }
+
+    /**
+     * 计算开启自动折行 (lineWrap=true) 的 JTextArea 在给定可用宽度下的实际视觉行数，
+     * 避免 JTextArea.getLineCount() 只统计逻辑换行符导致长日志折行后底部文字被裁切。
+     */
+    public static int computeWrappedVisualLineCount(JTextArea area, int availableWidth) {
+        if (area == null) {
+            return 1;
+        }
+        String text = area.getText();
+        if (text == null || text.isEmpty()) {
+            return 1;
+        }
+        FontMetrics fm = area.getFontMetrics(area.getFont());
+        Insets insets = area.getInsets();
+        int contentWidth = availableWidth - insets.left - insets.right - 12;
+        if (contentWidth <= 80) {
+            contentWidth = 680;
+        }
+        String[] logicalLines = text.split("\n", -1);
+        int visualLines = 0;
+        for (String line : logicalLines) {
+            if (line.isEmpty()) {
+                visualLines += 1;
+                continue;
+            }
+            int lineWidth = fm != null ? fm.stringWidth(line) : line.length() * 7;
+            if (lineWidth <= contentWidth) {
+                visualLines += 1;
+            } else {
+                int currentWidth = 0;
+                int wrapped = 1;
+                for (int i = 0; i < line.length(); i++) {
+                    int cw = fm != null ? fm.charWidth(line.charAt(i)) : 7;
+                    if (currentWidth + cw > contentWidth && currentWidth > 0) {
+                        wrapped++;
+                        currentWidth = cw;
+                    } else {
+                        currentWidth += cw;
+                    }
+                }
+                visualLines += wrapped;
+            }
+        }
+        return Math.max(1, visualLines);
+    }
+
+    private static void syncLogAreaHeight(JTextArea area) {
+        if (area == null) return;
+        JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, area);
+        if (sp == null) return;
+        int vpWidth = sp.getViewport() != null ? sp.getViewport().getWidth() : 0;
+        int visualLines = computeWrappedVisualLineCount(area, vpWidth);
+        int visibleLines = Math.min(visualLines, MAX_DEFAULT_VISIBLE_ROWS);
+        FontMetrics fm = area.getFontMetrics(area.getFont());
+        int lineHeight = fm != null && fm.getHeight() > 0 ? fm.getHeight() : 16;
+        Insets areaInsets = area.getInsets();
+        // 额外预留 8px 底部呼吸缓冲，避免末行下伸部 (g/y/p/j) 或边框像素裁切
+        int scrollHeight = visibleLines * lineHeight + areaInsets.top + areaInsets.bottom + 8;
+        if (sp.getPreferredSize() != null && sp.getPreferredSize().height == scrollHeight) {
+            return;
+        }
+        sp.setPreferredSize(new Dimension(0, scrollHeight));
+        sp.setMinimumSize(new Dimension(0, scrollHeight));
+        sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, scrollHeight));
+        Container parent = sp.getParent();
+        if (parent instanceof JComponent parentComp) {
+            parentComp.setPreferredSize(null);
+            parentComp.setMaximumSize(new Dimension(Integer.MAX_VALUE, parentComp.getPreferredSize().height));
+            parentComp.revalidate();
+            if (parentComp.getParent() instanceof JComponent grandParent) {
+                grandParent.revalidate();
+            }
+        }
+        sp.revalidate();
+    }
+
+    /**
+     * 嵌套滚动转发：当内部表格/日志区无需滚动或已滚到顶/底边界时，将滚轮事件平滑转发给外层页面 JScrollPane，避免滚动卡顿。
+     */
+    private static void installWheelForwarding(JScrollPane innerScroll) {
+        innerScroll.addMouseWheelListener(e -> {
+            JScrollBar vBar = innerScroll.getVerticalScrollBar();
+            boolean canScrollInner = vBar != null && vBar.isVisible()
+                    && vBar.getMaximum() - vBar.getVisibleAmount() > 0;
+            boolean atTop = !canScrollInner || vBar.getValue() <= vBar.getMinimum();
+            boolean atBottom = !canScrollInner || vBar.getValue() + vBar.getVisibleAmount() >= vBar.getMaximum();
+            if (!canScrollInner || (e.getWheelRotation() < 0 && atTop) || (e.getWheelRotation() > 0 && atBottom)) {
+                Container parent = innerScroll.getParent();
+                JScrollPane outerScroll = parent != null
+                        ? (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, parent)
+                        : null;
+                if (outerScroll != null) {
+                    outerScroll.dispatchEvent(SwingUtilities.convertMouseEvent(innerScroll, e, outerScroll));
+                }
+            }
+        });
+    }
+
     private static JScrollPane wrapTableInScroll(JTable table) {
         JScrollPane sp = new JScrollPane(table);
         sp.setOpaque(false);
@@ -1484,22 +1673,22 @@ public class ServerDetailDialog extends JFrame {
         }
         sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(sp);
+        installWheelForwarding(sp);
+        int initHeight = computeScrollPaneHeightForTable(table);
+        sp.setPreferredSize(new Dimension(0, initHeight));
+        sp.setMinimumSize(new Dimension(0, initHeight));
+        sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, initHeight));
         return sp;
     }
 
     private static JPanel wrapTitledTable(String title, JTable table) {
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.putClientProperty("serverDiag.titledTableWrap", Boolean.TRUE);
         p.add(createSectionHeader(title), BorderLayout.NORTH);
         p.add(wrapTableInScroll(table), BorderLayout.CENTER);
-        return p;
-    }
-
-    private static JPanel wrapFixedHeightTitledTable(String title, JTable table, int height) {
-        JPanel p = wrapTitledTable(title, table);
-        p.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.setPreferredSize(new Dimension(0, height));
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, p.getPreferredSize().height));
         return p;
     }
 
@@ -1515,7 +1704,7 @@ public class ServerDetailDialog extends JFrame {
         return area;
     }
 
-    private static JPanel wrapFixedHeightLogCard(String title, JTextArea area, int height) {
+    private static JPanel wrapAdaptiveLogCard(String title, JTextArea area) {
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
         p.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1525,9 +1714,21 @@ public class ServerDetailDialog extends JFrame {
         sp.getViewport().setOpaque(false);
         sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(sp);
+        installWheelForwarding(sp);
+        sp.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+            private int lastWidth = -1;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int w = sp.getViewport().getWidth();
+                if (w > 0 && w != lastWidth) {
+                    lastWidth = w;
+                    syncLogAreaHeight(area);
+                }
+            }
+        });
         p.add(sp, BorderLayout.CENTER);
-        p.setPreferredSize(new Dimension(0, height));
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        syncLogAreaHeight(area);
         return p;
     }
 
@@ -1630,6 +1831,31 @@ public class ServerDetailDialog extends JFrame {
         return sep;
     }
 
+    /**
+     * 构建左侧分组标题 + 右侧控件（搜索框/勾选框/快捷按钮）的同行栏，
+     * 使用动态首选高度与垂直居中对齐，杜绝固定高度硬编码导致的标题上下裁切或遮挡。
+     */
+    private static JPanel createInlineHeaderRow(String title, JComponent rightControl) {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        TitledSeparator sep = new TitledSeparator(title);
+        sep.setBorder(new EmptyBorder(4, 0, 4, 0));
+        row.add(sep, BorderLayout.CENTER);
+
+        if (rightControl != null) {
+            JPanel rightWrap = new JPanel(new GridBagLayout());
+            rightWrap.setOpaque(false);
+            rightWrap.add(rightControl);
+            row.add(rightWrap, BorderLayout.EAST);
+        }
+
+        int prefH = Math.max(30, row.getPreferredSize().height);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, prefH));
+        return row;
+    }
+
     private static void addKvItem(JPanel grid, String key, String val) {
         JPanel row = new JPanel(new BorderLayout(8, 0));
         row.setOpaque(false);
@@ -1719,10 +1945,19 @@ public class ServerDetailDialog extends JFrame {
     public JList<String> getNavList() { return navList; }
     public JTable getProcTable() { return procTable; }
     public JTable getDiskTable() { return diskTable; }
+    public JTable getBlockTable() { return blockTable; }
+    public JTable getIoTable() { return ioTable; }
     public JTable getPortTable() { return portTable; }
+    public JTable getNetIfTable() { return netIfTable; }
     public JTable getFailedSvcTable() { return failedSvcTable; }
+    public JTable getActiveSvcTable() { return activeSvcTable; }
     public JTable getContainerTable() { return containerTable; }
     public JTable getJvmTable() { return jvmTable; }
+    public JTable getGpuTable() { return gpuTable; }
+    public JTextArea getCronArea() { return cronArea; }
+    public JTextArea getOomLogArea() { return oomLogArea; }
+    public JTextArea getKernelErrLogArea() { return kernelErrLogArea; }
+    public JTextArea getRecentLoginArea() { return recentLoginArea; }
     public JCheckBox getHideVirtualFsCheckBox() { return hideVirtualFsCheckBox; }
     public ServerInspectionSnapshot getLatestSnapshot() { return latestSnapshot; }
     public void selectCategory(int index) {
