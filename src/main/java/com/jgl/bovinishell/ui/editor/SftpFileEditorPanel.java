@@ -64,8 +64,8 @@ public class SftpFileEditorPanel extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(SftpFileEditorPanel.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    private final SshService sshService;
-    private final SftpService sftpService;
+    private volatile SshService sshService;
+    private volatile SftpService sftpService;
     private final SessionConfig sessionConfig;
     private final String remotePath;
     private final String fileName;
@@ -481,6 +481,17 @@ public class SftpFileEditorPanel extends JPanel {
         });
     }
 
+    /**
+     * 宿主终端会话原地重连后，同步切换为最新的活跃 SSH/SFTP 服务句柄，避免继续引用已关闭的旧会话。
+     */
+    public void rebindSshService(SshService newSshService) {
+        if (localFile != null || newSshService == null || newSshService == this.sshService) {
+            return;
+        }
+        this.sshService = newSshService;
+        this.sftpService = new SftpServiceImpl(newSshService);
+    }
+
     public void loadFile() {
         if (isLoading) return;
         if (localFile != null) {
@@ -510,7 +521,10 @@ public class SftpFileEditorPanel extends JPanel {
             }
             return;
         }
-        if (sshService == null || !sshService.isConnected()) {
+        SshService activeSsh = this.sshService;
+        SftpService activeSftp = this.sftpService;
+        if (activeSsh == null || activeSftp == null || !activeSsh.isConnected()
+                || activeSsh.getSession() == null || activeSsh.getSession().isClosed()) {
             statusLabel.setText("未连接远程会话");
             return;
         }
@@ -519,7 +533,7 @@ public class SftpFileEditorPanel extends JPanel {
         saveBtn.setEnabled(false);
         reloadBtn.setEnabled(false);
 
-        sftpService.readTextFile(remotePath).thenAccept(content -> {
+        activeSftp.readTextFile(remotePath).thenAccept(content -> {
             SwingUtilities.invokeLater(() -> {
                 isLoading = false;
                 textArea.setText(content);
@@ -534,13 +548,18 @@ public class SftpFileEditorPanel extends JPanel {
             });
         }).exceptionally(ex -> {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-            log.error("Failed to load remote file {}: {}", remotePath, cause.getMessage(), cause);
+            String causeMsg = cause.getMessage() != null ? cause.getMessage() : cause.toString();
+            if (causeMsg.contains("SSH session is not active")) {
+                log.warn("Failed to load remote file {} (SSH session is not active)", remotePath);
+            } else {
+                log.error("Failed to load remote file {}: {}", remotePath, causeMsg, cause);
+            }
             SwingUtilities.invokeLater(() -> {
                 isLoading = false;
                 saveBtn.setEnabled(true);
                 reloadBtn.setEnabled(true);
-                statusLabel.setText("加载文件失败: " + cause.getMessage());
-                ToastUtils.showToast(this, "无法读取远程文件: " + cause.getMessage());
+                statusLabel.setText("加载文件失败: " + causeMsg);
+                ToastUtils.showToast(this, "无法读取远程文件: " + causeMsg);
             });
             return null;
         });
@@ -584,7 +603,10 @@ public class SftpFileEditorPanel extends JPanel {
             }, AppExecutors.io());
             return;
         }
-        if (sshService == null || !sshService.isConnected()) {
+        SshService activeSsh = this.sshService;
+        SftpService activeSftp = this.sftpService;
+        if (activeSsh == null || activeSftp == null || !activeSsh.isConnected()
+                || activeSsh.getSession() == null || activeSsh.getSession().isClosed()) {
             ToastUtils.showToast(this, "未连接远程会话，无法保存");
             return;
         }
@@ -592,7 +614,7 @@ public class SftpFileEditorPanel extends JPanel {
         statusLabel.setText("正在保存至远程服务器...");
         saveBtn.setEnabled(false);
 
-        sftpService.writeTextFile(remotePath, content).thenRun(() -> {
+        activeSftp.writeTextFile(remotePath, content).thenRun(() -> {
             SwingUtilities.invokeLater(() -> {
                 setDirty(false);
                 saveBtn.setEnabled(true);

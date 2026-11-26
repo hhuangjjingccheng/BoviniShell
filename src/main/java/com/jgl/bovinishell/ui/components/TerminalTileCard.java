@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.ui.components;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.ToggleTerminalMaximizeEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
@@ -211,6 +213,9 @@ public class TerminalTileCard extends RoundedCardPanel {
                     showHeaderContextMenu(pt.x, pt.y);
                 } else if (SwingUtilities.isMiddleMouseButton(e)) {
                     closeCard();
+                } else if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                    e.consume();
+                    EventBusManager.post(new ToggleTerminalMaximizeEvent());
                 } else if (SwingUtilities.isLeftMouseButton(e) && headerDragListener != null) {
                     headerDragListener.onDragStart(TerminalTileCard.this, e);
                 }

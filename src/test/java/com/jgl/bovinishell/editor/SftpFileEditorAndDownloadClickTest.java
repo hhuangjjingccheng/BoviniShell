@@ -456,7 +456,12 @@ public class SftpFileEditorAndDownloadClickTest {
         assertEquals(0, disconnectCount.get(), "关闭 SFTP 文件编辑标签页时绝不应调用共享 SshService.disconnect()");
         assertTrue(mockSsh.isConnected(), "宿主 SSH 会话应继续保持在线连接");
 
-        // 2. 关闭真正的终端会话标签页：应当正常断开 SSH 连接
+        // 2. 验证重连后可通过 rebindSshService 切换到新的 SshService 句柄
+        com.jgl.bovinishell.ssh.SshService newSsh = new com.jgl.bovinishell.ssh.SshService();
+        editorPanel.rebindSshService(newSsh);
+        assertSame(newSsh, editorPanel.getSshService(), "原地重连后编辑器应绑定至最新的 SshService 实例");
+
+        // 3. 关闭真正的终端会话标签页：应当正常断开 SSH 连接
         com.jgl.bovinishell.model.TerminalTab terminalTab = new com.jgl.bovinishell.model.TerminalTab(
                 1, "47.116.42.175", config, null);
         terminalTab.setSshService(mockSsh);

@@ -946,6 +946,7 @@ public class TerminalSessionManager {
         if (terminalPanel == null) {
             return;
         }
+        SshService previousSshService = tab.getSshService();
         tab.setConnected(false);
 
         // 关键步骤1：先优雅停止旧终端会话并关闭旧管道流，让旧 EmulatorTask 安全退出
@@ -966,6 +967,9 @@ public class TerminalSessionManager {
                     bindTerminalPanelCallbacks(tab, terminalPanel);
                     terminalPanel.reconnect(connection);
                     tab.setConnected(connection.isConnected());
+                    if (connection.getNativeHandle() instanceof SshService sshService) {
+                        rebindOpenFileTabsAfterReconnect(previousSshService, config, sshService);
+                    }
                     EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
                     if (connection.getNativeHandle() instanceof SshService sshService) {
                         EventBusManager.post(new SshSessionStatusEvent(config, SshSessionStatusEvent.Status.CONNECTED, sshService));
@@ -983,6 +987,34 @@ public class TerminalSessionManager {
             SwingUtilities.invokeLater(() -> notifyReconnectFailure(tab, config, ex));
             return null;
         });
+    }
+
+    /**
+     * 终端会话原地重连成功后，将所有关联旧 SSH 会话（或同一主机已断开会话）的远程文件编辑标签同步切换至新 SshService，
+     * 防止后续点击刷新/保存时抛出 "SSH session is not active"。
+     */
+    private void rebindOpenFileTabsAfterReconnect(SshService previousSshService, SessionConfig config, SshService newSshService) {
+        if (newSshService == null || model == null) {
+            return;
+        }
+        for (List<TerminalTab> folderTabs : model.getFolderTabsMap().values()) {
+            if (folderTabs == null) continue;
+            for (TerminalTab openTab : folderTabs) {
+                if (openTab == null || !openTab.isFileTab()) continue;
+                SshService tabSsh = openTab.getSshService();
+                boolean matchedByRef = previousSshService != null && tabSsh == previousSshService;
+                boolean matchedByHost = (tabSsh == null || !tabSsh.isConnected())
+                        && config != null && openTab.getConfig() != null
+                        && config.getHost() != null && config.getHost().equals(openTab.getConfig().getHost())
+                        && config.getEffectivePort() == openTab.getConfig().getEffectivePort();
+                if (matchedByRef || matchedByHost) {
+                    openTab.setSshService(newSshService);
+                    if (openTab.getCustomContent() instanceof SftpFileEditorPanel editorPanel) {
+                        editorPanel.rebindSshService(newSshService);
+                    }
+                }
+            }
+        }
     }
 
     private void notifyReconnectFailure(TerminalTab tab, SessionConfig config, Throwable ex) {

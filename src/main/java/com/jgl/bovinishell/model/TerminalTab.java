@@ -3,6 +3,8 @@ package com.jgl.bovinishell.model;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.ToggleTerminalMaximizeEvent;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.TerminalSessionManager;
@@ -527,6 +529,10 @@ public class TerminalTab implements AutoCloseable {
                 public void mousePressed(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e)) {
                         selectThisTab();
+                        if (e.getClickCount() == 2) {
+                            e.consume();
+                            EventBusManager.post(new ToggleTerminalMaximizeEvent());
+                        }
                     } else if (SwingUtilities.isMiddleMouseButton(e)) {
                         closeThisTab();
                     } else if (SwingUtilities.isRightMouseButton(e)) {
@@ -539,6 +545,7 @@ public class TerminalTab implements AutoCloseable {
             addMouseListener(tabMouseAdapter);
             leftBox.addMouseListener(tabMouseAdapter);
             indexLabel.addMouseListener(tabMouseAdapter);
+            fileIconLabel.addMouseListener(tabMouseAdapter);
             statusDot.addMouseListener(tabMouseAdapter);
             textLabel.addMouseListener(tabMouseAdapter);
         }

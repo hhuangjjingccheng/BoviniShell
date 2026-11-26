@@ -2,6 +2,7 @@ package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.ToggleTerminalMaximizeEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 
 import javax.swing.*;
@@ -20,9 +21,14 @@ public class ToolWindowManager {
     private final Map<String, JComponent> registeredWindows = new HashMap<>();
     private final Map<String, String> windowPositions = new HashMap<>();
     private final Map<String, Integer> lastLeftPanelWidths = new HashMap<>();
+    private final Map<String, Integer> lastRightPanelWidths = new HashMap<>();
+    private final Map<String, Integer> lastBottomPanelHeights = new HashMap<>();
     private String activeLeftWindow = null;
     private String activeRightWindow = null;
     private String activeBottomWindow = null;
+    private String savedLeftWindow = null;
+    private String savedRightWindow = null;
+    private String savedBottomWindow = null;
 
     public ToolWindowManager(JSplitPane mainSplit, JSplitPane horizSplit, JSplitPane verticalSplit,
                              JPanel leftAnchor, JPanel rightAnchor, JPanel bottomAnchor) {
@@ -40,6 +46,9 @@ public class ToolWindowManager {
         this.mainWindow = mainWindow;
         EventBusManager.subscribeWeak(this, ToggleToolWindowEvent.class, event -> {
             SwingUtilities.invokeLater(() -> toggleToolWindow(event.getToolWindowId()));
+        });
+        EventBusManager.subscribeWeak(this, ToggleTerminalMaximizeEvent.class, event -> {
+            SwingUtilities.invokeLater(this::toggleMaximizeTerminalArea);
         });
         // Initially hide right and bottom to remove empty space and dividers
         hideRight();
@@ -120,14 +129,18 @@ public class ToolWindowManager {
     public void showRight(String id) {
         JComponent comp = registeredWindows.get(id);
         if (comp == null) return;
+        if (activeRightWindow != null && !activeRightWindow.equals(id)) {
+            rememberRightPanelWidth(activeRightWindow);
+        }
         rightAnchor.removeAll();
         rightAnchor.add(comp, BorderLayout.CENTER);
         rightAnchor.setVisible(true);
         activeRightWindow = id;
         horizSplit.setDividerSize(4);
+        int targetWidth = lastRightPanelWidths.getOrDefault(id, AppConstants.DEFAULT_RIGHT_PANEL_WIDTH);
         int totalWidth = horizSplit.getWidth();
         if (totalWidth > 0) {
-            horizSplit.setDividerLocation(totalWidth - AppConstants.DEFAULT_RIGHT_PANEL_WIDTH);
+            horizSplit.setDividerLocation(Math.max(0, totalWidth - targetWidth));
         } else {
             horizSplit.setDividerLocation(0.80);
         }
@@ -136,6 +149,9 @@ public class ToolWindowManager {
     }
 
     public void hideRight() {
+        if (activeRightWindow != null) {
+            rememberRightPanelWidth(activeRightWindow);
+        }
         rightAnchor.setVisible(false);
         activeRightWindow = null;
         horizSplit.setDividerSize(0);
@@ -145,17 +161,32 @@ public class ToolWindowManager {
         horizSplit.repaint();
     }
 
+    private void rememberRightPanelWidth(String windowId) {
+        int totalWidth = horizSplit.getWidth();
+        int dividerLoc = horizSplit.getDividerLocation();
+        if (totalWidth > 0 && dividerLoc > 0 && dividerLoc < totalWidth) {
+            int width = totalWidth - dividerLoc;
+            if (width >= 160 && width <= totalWidth - 160) {
+                lastRightPanelWidths.put(windowId, width);
+            }
+        }
+    }
+
     public void showBottom(String id) {
         JComponent comp = registeredWindows.get(id);
         if (comp == null) return;
+        if (activeBottomWindow != null && !activeBottomWindow.equals(id)) {
+            rememberBottomPanelHeight(activeBottomWindow);
+        }
         bottomAnchor.removeAll();
         bottomAnchor.add(comp, BorderLayout.CENTER);
         bottomAnchor.setVisible(true);
         activeBottomWindow = id;
         verticalSplit.setDividerSize(4);
+        int targetHeight = lastBottomPanelHeights.getOrDefault(id, AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT);
         int totalHeight = verticalSplit.getHeight();
         if (totalHeight > 0) {
-            int targetLoc = totalHeight - AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT;
+            int targetLoc = totalHeight - targetHeight;
             int minLoc = verticalSplit.getMinimumDividerLocation();
             int maxLoc = verticalSplit.getMaximumDividerLocation();
             if (maxLoc >= minLoc) {
@@ -170,6 +201,9 @@ public class ToolWindowManager {
     }
 
     public void hideBottom() {
+        if (activeBottomWindow != null) {
+            rememberBottomPanelHeight(activeBottomWindow);
+        }
         bottomAnchor.setVisible(false);
         activeBottomWindow = null;
         verticalSplit.setDividerSize(0);
@@ -177,6 +211,68 @@ public class ToolWindowManager {
         verticalSplit.setDividerLocation(totalHeight);
         verticalSplit.revalidate();
         verticalSplit.repaint();
+    }
+
+    private void rememberBottomPanelHeight(String windowId) {
+        int totalHeight = verticalSplit.getHeight();
+        int dividerLoc = verticalSplit.getDividerLocation();
+        if (totalHeight > 0 && dividerLoc > 0 && dividerLoc < totalHeight) {
+            int height = totalHeight - dividerLoc;
+            if (height >= 100 && height <= totalHeight - 100) {
+                lastBottomPanelHeights.put(windowId, height);
+            }
+        }
+    }
+
+    /**
+     * 判断当前是否存在任意已展开的工具窗口（左侧、右侧或底部）。
+     */
+    public boolean hasAnyVisibleToolWindow() {
+        return getActiveLeftWindow() != null
+                || getActiveRightWindow() != null
+                || getActiveBottomWindow() != null;
+    }
+
+    /**
+     * 切换终端主工作区沉浸最大化模式（对标 IntelliJ IDEA 双击标签隐藏/恢复全部工具窗口）：
+     * <ul>
+     *   <li>若当前存在任意已展开的左/右/下工具窗口：记录快照并全部收起，使中间终端区最大化铺满工作区；</li>
+     *   <li>若当前所有工具窗口均已收起：按上次快照恢复原展开的工具窗口与分栏尺寸。</li>
+     * </ul>
+     *
+     * @return true 表示已进入沉浸最大化态（全部收起）；false 表示已恢复或保持收起态
+     */
+    public boolean toggleMaximizeTerminalArea() {
+        if (hasAnyVisibleToolWindow()) {
+            savedLeftWindow = getActiveLeftWindow();
+            savedRightWindow = getActiveRightWindow();
+            savedBottomWindow = getActiveBottomWindow();
+            if (savedLeftWindow != null) {
+                hideLeft();
+            }
+            if (savedRightWindow != null) {
+                hideRight();
+            }
+            if (savedBottomWindow != null) {
+                hideBottom();
+            }
+            return true;
+        }
+        if (savedLeftWindow != null || savedRightWindow != null || savedBottomWindow != null) {
+            String leftToRestore = savedLeftWindow;
+            String rightToRestore = savedRightWindow;
+            String bottomToRestore = savedBottomWindow;
+            if (bottomToRestore != null) {
+                showBottom(bottomToRestore);
+            }
+            if (rightToRestore != null) {
+                showRight(rightToRestore);
+            }
+            if (leftToRestore != null) {
+                showLeft(leftToRestore);
+            }
+        }
+        return false;
     }
 
     public String getActiveLeftWindow() {

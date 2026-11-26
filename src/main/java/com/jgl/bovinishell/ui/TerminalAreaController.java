@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -113,6 +114,49 @@ public class TerminalAreaController {
     private final Timer connectionStatusTimer = new Timer(5000, e -> updateConnectionStatus());
     private final AtomicBoolean connectionProbeRunning = new AtomicBoolean(false);
     private final AtomicLong lastConnectionProbeRequest = new AtomicLong();
+    private final MouseAdapter tabStripDoubleClickAdapter = new MouseAdapter() {
+        @Override
+        public void mousePressed(MouseEvent e) {
+            if (e.isConsumed() || !SwingUtilities.isLeftMouseButton(e) || e.getClickCount() != 2) {
+                return;
+            }
+            if (terminalTabbedPane == null || terminalTabbedPane.getTabCount() <= 0) {
+                return;
+            }
+            Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), terminalTabbedPane);
+            int headerH = ThemeUtils.getHeaderHeight();
+            if (pt.y >= 0 && pt.y <= headerH) {
+                e.consume();
+                EventBusManager.post(new ToggleTerminalMaximizeEvent());
+            }
+        }
+    };
+
+    /**
+     * 为标签栏及 FlatLaf 滚动标签容器绑定双击事件，使双击标签栏空白区域与双击任意标签一样切换终端区最大化。
+     */
+    private void installTabStripDoubleClickSupport() {
+        if (terminalTabbedPane == null) {
+            return;
+        }
+        bindTabStripMouseAdapter(terminalTabbedPane);
+        for (Component child : terminalTabbedPane.getComponents()) {
+            if (child instanceof JViewport viewport) {
+                bindTabStripMouseAdapter(viewport);
+                Component view = viewport.getView();
+                if (view != null && !(view instanceof AbstractButton)) {
+                    bindTabStripMouseAdapter(view);
+                }
+            } else if (child instanceof javax.swing.plaf.UIResource && !(child instanceof AbstractButton)) {
+                bindTabStripMouseAdapter(child);
+            }
+        }
+    }
+
+    private void bindTabStripMouseAdapter(Component comp) {
+        comp.removeMouseListener(tabStripDoubleClickAdapter);
+        comp.addMouseListener(tabStripDoubleClickAdapter);
+    }
 
     public TerminalAreaController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -128,6 +172,14 @@ public class TerminalAreaController {
         this.rootPanel.setOpaque(false);
         this.welcomeView = createWelcomeView();
         this.terminalTabbedPane = new JTabbedPane(JTabbedPane.TOP) {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                if (tabStripDoubleClickAdapter != null) {
+                    SwingUtilities.invokeLater(TerminalAreaController.this::installTabStripDoubleClickSupport);
+                }
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 // 1. 顶栏背景绘制 (高度 30px)
@@ -345,6 +397,7 @@ public class TerminalAreaController {
         terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
         terminalTabbedPane.putClientProperty("JTabbedPane.showHiddenTabs", false);
         terminalTabbedPane.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_AREA_INSETS, new Insets(0, 0, 0, 8));
+        installTabStripDoubleClickSupport();
         // 文件夹标签栏设置
         folderTabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         folderTabbedPane.addChangeListener(e -> onFolderTabSelectionChanged());

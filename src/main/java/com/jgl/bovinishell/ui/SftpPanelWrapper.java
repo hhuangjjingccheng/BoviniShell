@@ -350,16 +350,22 @@ public class SftpPanelWrapper extends RoundedCardPanel {
         }
 
         if (terminalAreaController != null && terminalAreaController.getModel() != null) {
+            java.util.List<SftpBrowserWidget> removedWidgets = new java.util.ArrayList<>();
             widgetCache.entrySet().removeIf(entry -> {
                 boolean missing = terminalAreaController.getModel().getTab(entry.getKey()) == null;
                 if (missing) {
                     if (entry.getValue() != null) {
-                        entry.getValue().dispose();
+                        removedWidgets.add(entry.getValue());
                     }
                     return true;
                 }
                 return false;
             });
+            for (SftpBrowserWidget w : removedWidgets) {
+                if (!widgetCache.containsValue(w)) {
+                    w.dispose();
+                }
+            }
         }
         remoteContainerPanel.revalidate();
         remoteContainerPanel.repaint();
@@ -390,7 +396,9 @@ public class SftpPanelWrapper extends RoundedCardPanel {
 
     public void removeWidgetCache(String tabId) {
         SftpBrowserWidget w = widgetCache.remove(tabId);
-        if (w != null) {
+        // 多个标签页（如终端标签 + 关联的远程文件编辑标签）可能共享同一个 SftpBrowserWidget，
+        // 仅当缓存中不再有任何其他标签引用该实例时才执行 dispose()，防止关闭编辑页后误销毁底部 SFTP 视图
+        if (w != null && !widgetCache.containsValue(w)) {
             w.dispose();
         }
     }
