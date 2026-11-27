@@ -705,7 +705,11 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             String gitPath = gitEnvironmentService.detectGitExecutable(cfg.getGitExecutablePath());
             String remoteUrl = cfg.getEffectiveGitRemoteUrl();
             String branch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
-            if (!gitPath.isBlank() && !remoteUrl.isBlank()) {
+            // 若显式配置了本地回环 customApiBaseUrl（如离线/Mock REST 网关）且未配置真实 gitRemoteUrl，
+            // 则跳过对公网默认域名的 git fetch，避免触发外网探测与凭据管理器阻塞
+            boolean isLoopbackCustomApiWithoutExplicitGitRemote = cfg.getGitRemoteUrl().isBlank()
+                    && isLoopbackUrl(cfg.getCustomApiBaseUrl());
+            if (!gitPath.isBlank() && !remoteUrl.isBlank() && !isLoopbackCustomApiWithoutExplicitGitRemote) {
                 gitEnvironmentService.ensureRepository(gitPath, repoDir, remoteUrl, branch);
                 if (!gitEnvironmentService.hasAnyCommits(gitPath, repoDir)) {
                     GitEnvironmentService.GitExecResult fetchRes = gitEnvironmentService.fetch(gitPath, repoDir);
@@ -724,6 +728,19 @@ public class CloudSyncServiceImpl implements CloudSyncService {
         } catch (Exception e) {
             log.debug("从本地 Git 仓库历史自愈凭据异常: {}", e.getMessage());
         }
+    }
+
+    private static boolean isLoopbackUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        String lower = url.trim().toLowerCase(java.util.Locale.ROOT);
+        return lower.startsWith("http://127.0.0.1")
+                || lower.startsWith("https://127.0.0.1")
+                || lower.startsWith("http://localhost")
+                || lower.startsWith("https://localhost")
+                || lower.startsWith("http://[::1]")
+                || lower.startsWith("https://[::1]");
     }
 
     private void syncLocalGitWorkspaceBaselineIfPossible(CloudSyncConfig cfg, long revision, String commitMessage) {

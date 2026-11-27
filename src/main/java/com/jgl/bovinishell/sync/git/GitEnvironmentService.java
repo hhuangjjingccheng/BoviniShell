@@ -387,6 +387,17 @@ public class GitEnvironmentService {
 
         List<String> command = new ArrayList<>();
         command.add(gitPath.trim());
+        boolean isSubcommand = args != null && !args.isEmpty() && !args.getFirst().startsWith("-");
+        if (isSubcommand && AppConstants.isUnitTestEnvironment()) {
+            // 单元测试沙箱隔离：禁用 Windows Git Credential Manager、fsmonitor 守护进程与后台 auto-gc，
+            // 防止派生子进程或守护进程残留持有临时测试仓库目录句柄（导致 Windows 下 @TempDir 删除失败）
+            command.add("-c");
+            command.add("credential.helper=");
+            command.add("-c");
+            command.add("core.fsmonitor=false");
+            command.add("-c");
+            command.add("gc.auto=0");
+        }
         injectHttpsTokenHeaderIfApplicable(args, command);
         if (args != null) {
             command.addAll(args);
@@ -396,13 +407,16 @@ public class GitEnvironmentService {
         if (workingDir != null && workingDir.isDirectory()) {
             pb.directory(workingDir);
         }
-        // 关键环境变量：禁止终端提示输入密码，避免无头环境下卡死
+        // 关键环境变量：禁止终端与 Windows Git Credential Manager 交互式弹窗，避免无头/后台环境卡死
         pb.environment().put("GIT_TERMINAL_PROMPT", "0");
+        pb.environment().put("GCM_INTERACTIVE", "never");
+        pb.environment().put("GIT_CREDENTIAL_MANAGER_INTERACTIVE", "never");
         pb.environment().put("LC_ALL", "en_US.UTF-8");
 
         long startNs = System.nanoTime();
+        Process process = null;
         try {
-            Process process = pb.start();
+            process = pb.start();
             if (processConsumer != null) {
                 try {
                     processConsumer.accept(process);
@@ -419,8 +433,7 @@ public class GitEnvironmentService {
             int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : AppConstants.CLOUD_SYNC_GIT_TIMEOUT_SECONDS;
             boolean finished = process.waitFor(effectiveTimeout, TimeUnit.SECONDS);
             if (!finished) {
-                process.destroyForcibly();
-                process.waitFor(2, TimeUnit.SECONDS);
+                terminateProcessTree(process);
                 outThread.join(500);
                 errThread.join(500);
                 long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
@@ -436,8 +449,39 @@ public class GitEnvironmentService {
             recordCommandLog(args, res.exitCode(), res.getMergedOutput(), elapsedMs);
             return res;
         } catch (Exception e) {
+            if (process != null && process.isAlive()) {
+                terminateProcessTree(process);
+            }
             log.error("Failed to execute git command {}: {}", command, e.getMessage());
             return new GitExecResult(-1, "", e.getMessage());
+        }
+    }
+
+    private static void terminateProcessTree(Process process) {
+        if (process == null) {
+            return;
+        }
+        try {
+            List<ProcessHandle> descendants = process.descendants().toList();
+            for (ProcessHandle child : descendants) {
+                try {
+                    child.destroyForcibly();
+                } catch (Throwable ignored) {
+                }
+            }
+            process.destroyForcibly();
+            process.waitFor(2, TimeUnit.SECONDS);
+            for (ProcessHandle child : descendants) {
+                try {
+                    child.onExit().get(1, TimeUnit.SECONDS);
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+            try {
+                process.destroyForcibly();
+            } catch (Throwable ignoreAgain) {
+            }
         }
     }
 
