@@ -29,7 +29,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -54,6 +56,9 @@ public class JsonNotificationRepository implements NotificationRepository {
     private final Gson gson;
     private final List<NotificationItem> cache = new CopyOnWriteArrayList<>();
     private final ReentrantLock ioLock = new ReentrantLock();
+    private final Object persistChainLock = new Object();
+    private CompletableFuture<Void> pendingPersist = CompletableFuture.completedFuture(null);
+    private volatile EventBusManager.Subscription notificationSubscription;
     private volatile boolean loaded = false;
     private volatile boolean wasExplicitlyCleared = false;
     private volatile File devFileOverride = null;
@@ -72,7 +77,7 @@ public class JsonNotificationRepository implements NotificationRepository {
         // 订阅全局通知事件总线，实现全系统通知的统一自动化持久化
         if (eventBusManager != null) {
             try {
-                eventBusManager.doSubscribe(NewNotificationEvent.class, event -> {
+                this.notificationSubscription = eventBusManager.doSubscribe(NewNotificationEvent.class, event -> {
                     if (event != null && event.getItem() != null) {
                         add(event.getItem());
                     }
@@ -234,12 +239,41 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     private void persistAsync(List<NotificationItem> list) {
-        try {
-            AppExecutors.io().submit(() -> persistSync(list));
-        } catch (Throwable t) {
-            // 线程池停机或测试环境兜底直接同步写入
-            persistSync(list);
+        synchronized (persistChainLock) {
+            try {
+                pendingPersist = pendingPersist.thenRunAsync(() -> persistSync(list), AppExecutors.io());
+            } catch (Throwable t) {
+                // 线程池停机或测试环境兜底直接同步写入
+                persistSync(list);
+            }
         }
+    }
+
+    /**
+     * 等待当前所有已入队的异步落盘任务完成，防止后台线程持有文件句柄（如 Windows 临时目录清理）。
+     */
+    public void awaitPendingWrites(long timeout, TimeUnit unit) {
+        CompletableFuture<Void> tail;
+        synchronized (persistChainLock) {
+            tail = pendingPersist;
+        }
+        try {
+            tail.get(timeout, unit);
+        } catch (Exception e) {
+            log.debug("等待通知异步落盘完成时发生中断或超时: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 取消事件总线订阅并等待所有在途异步落盘任务结束。
+     */
+    public void shutdown(long timeout, TimeUnit unit) {
+        EventBusManager.Subscription sub = this.notificationSubscription;
+        if (sub != null) {
+            this.notificationSubscription = null;
+            sub.unsubscribe();
+        }
+        awaitPendingWrites(timeout, unit);
     }
 
     private void persistSync(List<NotificationItem> list) {

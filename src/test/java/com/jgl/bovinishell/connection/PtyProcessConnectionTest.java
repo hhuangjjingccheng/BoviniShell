@@ -335,22 +335,25 @@ class PtyProcessConnectionTest {
         assertNotNull(firstConn);
         long firstPid = firstConn.getPtyProcess().pid();
 
-        // 2. 执行跨平台兼容的 exit 退出指令（兼容 Windows PowerShell 5.1 不支持 && 以及 macOS/Linux 登录 Shell），校验标签圆点自动同步为未连接 (红点)
+        // 2. 执行跨平台兼容的 exit 退出指令（兼容 Windows ConPTY PowerShell 冷启动延迟以及 macOS/Linux 登录 Shell），校验标签圆点自动同步为未连接 (红点)
         final TerminalTab activeTab = tab;
         activeTab.getTerminalPanel().sendCommand("exit");
         long exitStart = System.currentTimeMillis();
-        long exitDeadline = exitStart + 15000;
-        boolean resentExit = false;
+        long lastSendAt = exitStart;
+        long exitDeadline = exitStart + 20000;
         while (System.currentTimeMillis() < exitDeadline && activeTab.isConnected()) {
-            if (!resentExit && System.currentTimeMillis() - exitStart > 2500) {
-                resentExit = true;
+            long now = System.currentTimeMillis();
+            if (firstConn.getPtyProcess().isAlive() && now - lastSendAt >= 2000) {
+                lastSendAt = now;
                 activeTab.getTerminalPanel().sendCommand("exit");
             }
             Thread.sleep(50);
             SwingUtilities.invokeAndWait(() -> {});
         }
         SwingUtilities.invokeAndWait(() -> {});
-        assertFalse(activeTab.isConnected(), "Tab status must automatically turn disconnected (red dot) after shell exit");
+        assertFalse(activeTab.isConnected(),
+                "Tab status must automatically turn disconnected (red dot) after shell exit (ptyAlive="
+                        + firstConn.getPtyProcess().isAlive() + ", connStatus=" + firstConn.getStatus() + ")");
 
         // 3. 触发原地重连 (模拟点击底部红色闪电按钮)，校验同一标签原地恢复绿点并生成全新 PTY 进程
         SwingUtilities.invokeAndWait(() -> sessionManager.reconnectTab(activeTab));

@@ -1,9 +1,14 @@
 package com.jgl.bovinishell.core;
 
+import com.google.inject.Binding;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
+import com.google.inject.Key;
 import com.google.inject.Module;
+import com.jgl.bovinishell.repository.NotificationRepository;
+import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -49,11 +54,23 @@ public class AppContext {
     }
 
     public static void shutdown() {
+        Injector previous;
         INIT_LOCK.lock();
         try {
+            previous = injector;
             injector = null;
         } finally {
             INIT_LOCK.unlock();
+        }
+        if (previous != null) {
+            try {
+                Binding<NotificationRepository> binding = previous.getExistingBinding(Key.get(NotificationRepository.class));
+                if (binding != null && binding.getProvider().get() instanceof JsonNotificationRepository jsonRepo) {
+                    jsonRepo.shutdown(5, TimeUnit.SECONDS);
+                }
+            } catch (Throwable ignored) {
+                // 停机清理阶段忽略非关键依赖解析异常
+            }
         }
     }
 }

@@ -1091,7 +1091,13 @@ public class SwingTerminalPanel extends JPanel {
     public void sendCommand(String command) {
         if (ttyConnector != null) {
             try {
-                ttyConnector.write((command + "\n").getBytes(StandardCharsets.UTF_8));
+                String safeCommand = command != null ? command : "";
+                boolean isWindowsLocalPty = ttyConnector instanceof PtyProcessTtyConnector
+                        && System.getProperty("os.name", "").toLowerCase().contains("win");
+                String payload = isWindowsLocalPty
+                        ? safeCommand.replace("\r\n", "\r").replace("\n", "\r") + "\r\n"
+                        : safeCommand + "\n";
+                ttyConnector.write(payload.getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
                 log.error("Failed to send command to TTY", e);
             }

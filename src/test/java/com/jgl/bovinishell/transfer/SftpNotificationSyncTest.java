@@ -37,6 +37,7 @@ public class SftpNotificationSyncTest {
     static Path tempDir;
 
     private EventBusManager.Subscription subscription;
+    private JsonNotificationRepository notificationRepository;
     private final List<NotificationItem> receivedNotifications = new CopyOnWriteArrayList<>();
 
     @BeforeEach
@@ -53,6 +54,8 @@ public class SftpNotificationSyncTest {
             }
         });
         AppContext.setInjectorForTesting(testInjector);
+        NotificationRepository repo = testInjector.getInstance(NotificationRepository.class);
+        notificationRepository = (repo instanceof JsonNotificationRepository jsonRepo) ? jsonRepo : null;
         receivedNotifications.clear();
         subscription = EventBusManager.subscribe(
                 NewNotificationEvent.class,
@@ -62,18 +65,17 @@ public class SftpNotificationSyncTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
         if (subscription != null) {
             subscription.unsubscribe();
+            subscription = null;
+        }
+        if (notificationRepository != null) {
+            notificationRepository.shutdown(5, TimeUnit.SECONDS);
+            notificationRepository = null;
         }
         receivedNotifications.clear();
         AppContext.shutdown();
-        Thread.sleep(50);
-    }
-
-    @org.junit.jupiter.api.AfterAll
-    static void tearDownAll() throws Exception {
-        Thread.sleep(200);
     }
 
     @Test
@@ -292,9 +294,12 @@ public class SftpNotificationSyncTest {
             latch.countDown();
         });
 
-        boolean finished = latch.await(3, TimeUnit.SECONDS);
+        boolean finished = latch.await(5, TimeUnit.SECONDS);
         assertTrue(finished);
-        Thread.sleep(100); // 确保事件总线分发完毕
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline && receivedNotifications.size() < 2) {
+            Thread.sleep(20);
+        }
 
         assertTrue(receivedNotifications.stream().anyMatch(n ->
                 "SFTP 文件上传完成".equals(n.getTitle()) && n.getSubtitle().contains("test_auto_up.txt")));
