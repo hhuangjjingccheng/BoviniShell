@@ -13,9 +13,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 本地环境容器与集群 Pod 自动发现服务 (ContainerDiscoveryService)。
@@ -27,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class ContainerDiscoveryService {
     private static final Logger log = LoggerFactory.getLogger(ContainerDiscoveryService.class);
     private static final long DISCOVERY_TIMEOUT_SECONDS = 4L;
+    private static final int MAX_DISCOVERY_LINES = 5000;
 
     /**
      * Docker 容器描述元信息
@@ -55,54 +54,19 @@ public class ContainerDiscoveryService {
      */
     public CompletableFuture<List<DockerContainerInfo>> discoverDockerContainersAsync() {
         return CompletableFuture.supplyAsync(() -> {
+            List<String> lines = execDiscoveryCommand(
+                    List.of("docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}"),
+                    "Docker 容器"
+            );
             List<DockerContainerInfo> result = new ArrayList<>();
-            Process process = null;
-            ScheduledFuture<?> watchdog = null;
-            AtomicBoolean timedOut = new AtomicBoolean(false);
-            try {
-                ProcessBuilder pb = new ProcessBuilder(
-                        "docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}"
-                );
-                pb.redirectErrorStream(true);
-                process = pb.start();
-                final Process runningProcess = process;
-                // 必须在读取 stdout 之前挂接硬超时看门狗，防止 CLI 挂起时 readLine() 永久阻塞而无法触达 waitFor()
-                watchdog = AppExecutors.scheduler().schedule(() -> {
-                    timedOut.set(true);
-                    runningProcess.destroyForcibly();
-                }, DISCOVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        if (timedOut.get()) {
-                            break;
-                        }
-                        String[] parts = line.split("\t");
-                        if (parts.length >= 2) {
-                            String id = parts[0].trim();
-                            String name = parts[1].trim();
-                            String image = parts.length >= 3 ? parts[2].trim() : "";
-                            String status = parts.length >= 4 ? parts[3].trim() : "";
-                            result.add(new DockerContainerInfo(id, name, image, status));
-                        }
-                    }
-                }
-
-                if (!process.waitFor(1, TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
-                }
-                if (timedOut.get() || process.exitValue() != 0) {
-                    result.clear();
-                }
-            } catch (Exception e) {
-                log.debug("自动检测本地 Docker 容器失败（可能未安装 Docker 或守护进程未运行）: {}", e.getMessage());
-            } finally {
-                if (watchdog != null) {
-                    watchdog.cancel(false);
-                }
-                if (process != null && process.isAlive()) {
-                    process.destroyForcibly();
+            for (String line : lines) {
+                String[] parts = line.split("\t");
+                if (parts.length >= 2) {
+                    String id = parts[0].trim();
+                    String name = parts[1].trim();
+                    String image = parts.length >= 3 ? parts[2].trim() : "";
+                    String status = parts.length >= 4 ? parts[3].trim() : "";
+                    result.add(new DockerContainerInfo(id, name, image, status));
                 }
             }
             return result;
@@ -118,61 +82,106 @@ public class ContainerDiscoveryService {
     public CompletableFuture<List<K8sPodInfo>> discoverKubernetesPodsAsync(String namespace) {
         final String ns = (namespace != null && !namespace.isBlank()) ? namespace.trim() : "default";
         return CompletableFuture.supplyAsync(() -> {
+            List<String> lines = execDiscoveryCommand(
+                    List.of(
+                            "kubectl", "get", "pods", "-n", ns,
+                            "--request-timeout=3s",
+                            "-o", "custom-columns=NAME:.metadata.name,PHASE:.status.phase,CONTAINERS:.spec.containers[*].name",
+                            "--no-headers"
+                    ),
+                    "Kubernetes Pod"
+            );
             List<K8sPodInfo> result = new ArrayList<>();
-            Process process = null;
-            ScheduledFuture<?> watchdog = null;
-            AtomicBoolean timedOut = new AtomicBoolean(false);
-            try {
-                ProcessBuilder pb = new ProcessBuilder(
-                        "kubectl", "get", "pods", "-n", ns,
-                        "--request-timeout=3s",
-                        "-o", "custom-columns=NAME:.metadata.name,PHASE:.status.phase,CONTAINERS:.spec.containers[*].name",
-                        "--no-headers"
-                );
-                pb.redirectErrorStream(true);
-                process = pb.start();
-                final Process runningProcess = process;
-                watchdog = AppExecutors.scheduler().schedule(() -> {
-                    timedOut.set(true);
-                    runningProcess.destroyForcibly();
-                }, DISCOVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        if (timedOut.get()) {
-                            break;
-                        }
-                        String[] parts = line.trim().split("\\s+");
-                        if (parts.length >= 2) {
-                            String name = parts[0].trim();
-                            String phase = parts[1].trim();
-                            List<String> containers = Collections.emptyList();
-                            if (parts.length >= 3) {
-                                containers = Arrays.asList(parts[2].trim().split(","));
-                            }
-                            result.add(new K8sPodInfo(name, ns, phase, containers));
-                        }
+            for (String line : lines) {
+                String[] parts = line.trim().split("\\s+");
+                if (parts.length >= 2) {
+                    String name = parts[0].trim();
+                    String phase = parts[1].trim();
+                    List<String> containers = Collections.emptyList();
+                    if (parts.length >= 3) {
+                        containers = Arrays.asList(parts[2].trim().split(","));
                     }
-                }
-
-                if (!process.waitFor(1, TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
-                }
-                if (timedOut.get() || process.exitValue() != 0) {
-                    result.clear();
-                }
-            } catch (Exception e) {
-                log.debug("自动检测 Kubernetes Pod 失败（可能未配置 kubectl 或集群不可达）: {}", e.getMessage());
-            } finally {
-                if (watchdog != null) {
-                    watchdog.cancel(false);
-                }
-                if (process != null && process.isAlive()) {
-                    process.destroyForcibly();
+                    result.add(new K8sPodInfo(name, ns, phase, containers));
                 }
             }
             return result;
         }, AppExecutors.virtualExecutor());
+    }
+
+    /**
+     * 隔离读流与进程等待的跨平台 CLI 发现执行器：
+     * 读流在独立虚拟线程中进行，主任务线程严格按 {@link #DISCOVERY_TIMEOUT_SECONDS} 执行 {@code waitFor}；
+     * 超时后递归强杀子进程树（兼容 Windows Chocolatey/Scoop shim 派生子进程继承 stdout 管道的场景）并立即返回空列表，
+     * 彻底杜绝管道未关闭导致调用方永久阻塞。
+     */
+    private static List<String> execDiscoveryCommand(List<String> command, String label) {
+        Process process = null;
+        try {
+            ProcessBuilder pb = new ProcessBuilder(command);
+            pb.redirectErrorStream(true);
+            process = pb.start();
+
+            final Process running = process;
+            List<String> lines = Collections.synchronizedList(new ArrayList<>());
+            Thread readerThread = Thread.ofVirtual().name("bovini-container-discovery-reader").start(() -> {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(running.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (lines.size() < MAX_DISCOVERY_LINES) {
+                            lines.add(line);
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+
+            boolean finished = process.waitFor(DISCOVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (!finished) {
+                terminateProcessTree(process);
+                log.debug("自动检测本地 {} 超时 ({}s)，已终止子进程树并返回空列表", label, DISCOVERY_TIMEOUT_SECONDS);
+                return Collections.emptyList();
+            }
+
+            readerThread.join(1000);
+            if (process.exitValue() != 0) {
+                return Collections.emptyList();
+            }
+            return new ArrayList<>(lines);
+        } catch (Exception e) {
+            if (process != null && process.isAlive()) {
+                terminateProcessTree(process);
+            }
+            log.debug("自动检测本地 {} 失败（可能未安装 CLI 或服务未运行）: {}", label, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    private static void terminateProcessTree(Process process) {
+        try {
+            process.descendants().forEach(child -> {
+                try {
+                    child.destroyForcibly();
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+        try {
+            process.destroyForcibly();
+        } catch (Throwable ignored) {
+        }
+        try {
+            process.getInputStream().close();
+        } catch (Throwable ignored) {
+        }
+        try {
+            process.getErrorStream().close();
+        } catch (Throwable ignored) {
+        }
+        try {
+            process.getOutputStream().close();
+        } catch (Throwable ignored) {
+        }
     }
 }
