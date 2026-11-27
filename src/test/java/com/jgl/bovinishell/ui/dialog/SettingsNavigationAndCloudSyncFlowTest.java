@@ -222,6 +222,8 @@ public class SettingsNavigationAndCloudSyncFlowTest {
     @Test
     @DisplayName("4. 设置界面切换左侧标题时：未改动直接切换，有改动弹出提示并正确响应取消与放弃更改")
     void testSettingsSectionSwitchUnsavedChangesPrompt() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame/JDialog");
         CloudSyncSettingsPanel.setAutoSyncOnApplyEnabled(false);
         try {
             SwingUtilities.invokeAndWait(() -> {
@@ -288,6 +290,8 @@ public class SettingsNavigationAndCloudSyncFlowTest {
     @Test
     @DisplayName("5. 冲突决策对话框在长设备名与全模块统计文案下应自动换行且完整展示不裁切")
     void testConflictDialogWrapsLongContentWithoutClipping() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JDialog");
         SwingUtilities.invokeAndWait(() -> {
             java.util.Map<com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType, Integer> counts =
                     new java.util.LinkedHashMap<>();

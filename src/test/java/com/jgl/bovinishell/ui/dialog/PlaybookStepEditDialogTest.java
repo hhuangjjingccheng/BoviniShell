@@ -1,132 +1,146 @@
 package com.jgl.bovinishell.ui.dialog;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.playbook.JsonPlaybookRepository;
 import com.jgl.bovinishell.playbook.Playbook;
 import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
 import com.jgl.bovinishell.playbook.PlaybookStep;
 import com.jgl.bovinishell.ui.PlaybookPanel;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("运维剧本编排步骤编辑弹窗与双击交互测试")
 public class PlaybookStepEditDialogTest {
+    private static final Logger log = LoggerFactory.getLogger(PlaybookStepEditDialogTest.class);
 
     @Test
-    void testPlaybookStepEditDialogVisualRender(@TempDir Path tempDir) throws Exception {
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
+    void testPlaybookStepEditDialogVisualRender() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JDialog");
 
         SwingUtilities.invokeAndWait(() -> {
             try {
                 ThemeUtils.initLookAndFeel();
-
-                PlaybookStep step = new PlaybookStep(
-                        "CPU 物理拓扑与架构状态",
-                        "lscpu | head -n 15 || top -bn1 | head -n 15",
-                        "which lscpu && which top",
-                        "Architecture|CPU\\(s\\)"
-                );
-                step.setTimeoutSeconds(30);
-                step.setIgnoreFailure(false);
-
-                PlaybookStepEditDialog dialog = new PlaybookStepEditDialog(null, step, 2, 6, 2);
-                dialog.pack();
-                dialog.setSize(560, 480);
-                dialog.doLayout();
-                layoutAll(dialog.getContentPane());
-
-                BufferedImage img = new BufferedImage(560, 480, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g2 = img.createGraphics();
+                PlaybookStepEditDialog dialog = createSampleStepDialog();
                 try {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                dialog.getRootPane().paint(g2);
+                    renderVisualArtifacts(dialog);
+
+                    // 验证核心组件绑定与初始状态
+                    JTextField nameField = findFieldComponent(dialog, "nameField", JTextField.class);
+                    assertNotNull(nameField);
+                    assertEquals("CPU 物理拓扑与架构状态", nameField.getText());
+
+                    JTextArea cmdArea = findFieldComponent(dialog, "commandArea", JTextArea.class);
+                    assertNotNull(cmdArea);
+                    assertEquals("lscpu | head -n 15 || top -bn1 | head -n 15", cmdArea.getText());
+
+                    JSpinner timeoutSpinner = findFieldComponent(dialog, "timeoutSpinner", JSpinner.class);
+                    assertNotNull(timeoutSpinner);
+                    assertEquals(30, timeoutSpinner.getValue());
+                    Object spinnerStyle = timeoutSpinner.getClientProperty(FlatClientProperties.STYLE);
+                    assertNotNull(spinnerStyle);
+                    assertTrue(spinnerStyle.toString().contains("buttonStyle: standard"), "超时限制微调框应采用一体化标准按钮样式");
+                    assertTrue(spinnerStyle.toString().contains("arc: 6"), "超时限制微调框应带 6px 圆角");
+                    assertInstanceOf(JSpinner.DefaultEditor.class, timeoutSpinner.getEditor());
+                    assertEquals(JTextField.CENTER, ((JSpinner.DefaultEditor) timeoutSpinner.getEditor()).getTextField().getHorizontalAlignment(),
+                            "超时限制数值应居中显示");
                 } finally {
-                    g2.dispose();
+                    dialog.dispose();
                 }
-
-                File out = new File("target/test-snapshots/playbook_step_edit_dialog_visual.png");
-                out.getParentFile().mkdirs();
-                ImageIO.write(img, "png", out);
-                System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
-
-                // 生成与用户原图体验的对比验证图 (对比狭窄行内编辑 vs 现代化全量弹窗编辑)
-                File userUploaded = new File("target/test-snapshots/.user_uploaded/media_1794622252600_5282aecb.jpg");
-                if (userUploaded.exists()) {
-                    BufferedImage userImg = ImageIO.read(userUploaded);
-                    int compW = userImg.getWidth() + img.getWidth() + 40;
-                    int compH = Math.max(userImg.getHeight(), img.getHeight()) + 60;
-                    BufferedImage comp = new BufferedImage(compW, compH, BufferedImage.TYPE_INT_ARGB);
-                    Graphics2D cg2 = comp.createGraphics();
-                    try {
-                        cg2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        cg2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                        cg2.setColor(new Color(25, 26, 28));
-                        cg2.fillRect(0, 0, compW, compH);
-
-                        cg2.setColor(new Color(220, 100, 100));
-                        cg2.setFont(new Font("SansSerif", Font.BOLD, 13));
-                        cg2.drawString("修复前：表格单元格狭窄行内编辑（长命令受阻与遮挡）", 20, 26);
-
-                        cg2.setColor(new Color(99, 179, 237));
-                        cg2.drawString("修复后：双击名称或命令弹出大屏可视化编辑弹窗（多行代码舒适编辑）", userImg.getWidth() + 30, 26);
-
-                        cg2.drawImage(userImg, 15, 40, null);
-                        cg2.drawImage(img, userImg.getWidth() + 25, 40, null);
-                    } finally {
-                        cg2.dispose();
-                    }
-                    File compOut = new File("target/test-snapshots/playbook_step_edit_comparison.png");
-                    ImageIO.write(comp, "png", compOut);
-                    System.out.println("Saved comparison artifact: " + compOut.getAbsolutePath());
-                }
-
-                // 验证核心组件绑定与初始状态
-                JTextField nameField = findFieldComponent(dialog, "nameField", JTextField.class);
-                assertNotNull(nameField);
-                assertEquals("CPU 物理拓扑与架构状态", nameField.getText());
-
-                JTextArea cmdArea = findFieldComponent(dialog, "commandArea", JTextArea.class);
-                assertNotNull(cmdArea);
-                assertEquals("lscpu | head -n 15 || top -bn1 | head -n 15", cmdArea.getText());
-
-                JSpinner timeoutSpinner = findFieldComponent(dialog, "timeoutSpinner", JSpinner.class);
-                assertNotNull(timeoutSpinner);
-                assertEquals(30, timeoutSpinner.getValue());
-                Object spinnerStyle = timeoutSpinner.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE);
-                assertNotNull(spinnerStyle);
-                assertTrue(spinnerStyle.toString().contains("buttonStyle: standard"), "超时限制微调框应采用一体化标准按钮样式");
-                assertTrue(spinnerStyle.toString().contains("arc: 6"), "超时限制微调框应带 6px 圆角");
-                assertInstanceOf(JSpinner.DefaultEditor.class, timeoutSpinner.getEditor());
-                assertEquals(JTextField.CENTER, ((JSpinner.DefaultEditor) timeoutSpinner.getEditor()).getTextField().getHorizontalAlignment(),
-                        "超时限制数值应居中显示");
-
-                dialog.dispose();
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
         });
     }
 
+    private static PlaybookStepEditDialog createSampleStepDialog() {
+        PlaybookStep step = new PlaybookStep(
+                "CPU 物理拓扑与架构状态",
+                "lscpu | head -n 15 || top -bn1 | head -n 15",
+                "which lscpu && which top",
+                "Architecture|CPU\\(s\\)"
+        );
+        step.setTimeoutSeconds(30);
+        step.setIgnoreFailure(false);
+
+        PlaybookStepEditDialog dialog = new PlaybookStepEditDialog(null, step, 2, 6, 2);
+        dialog.pack();
+        dialog.setSize(560, 480);
+        dialog.doLayout();
+        layoutAll(dialog.getContentPane());
+        return dialog;
+    }
+
+    private static void renderVisualArtifacts(PlaybookStepEditDialog dialog) throws IOException {
+        BufferedImage img = new BufferedImage(560, 480, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            dialog.getRootPane().paint(g2);
+        } finally {
+            g2.dispose();
+        }
+
+        Path outPath = Path.of("target/test-snapshots/playbook_step_edit_dialog_visual.png");
+        Files.createDirectories(outPath.getParent());
+        ImageIO.write(img, "png", outPath.toFile());
+        log.debug("Saved visual verification artifact: {}", outPath.toAbsolutePath());
+
+        // 生成与用户原图体验的对比验证图 (对比狭窄行内编辑 vs 现代化全量弹窗编辑)
+        File userUploaded = new File("target/test-snapshots/.user_uploaded/media_1794622252600_5282aecb.jpg");
+        if (userUploaded.exists()) {
+            BufferedImage userImg = ImageIO.read(userUploaded);
+            int compW = userImg.getWidth() + img.getWidth() + 40;
+            int compH = Math.max(userImg.getHeight(), img.getHeight()) + 60;
+            BufferedImage comp = new BufferedImage(compW, compH, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D cg2 = comp.createGraphics();
+            try {
+                cg2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                cg2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                cg2.setColor(new Color(25, 26, 28));
+                cg2.fillRect(0, 0, compW, compH);
+
+                cg2.setColor(new Color(220, 100, 100));
+                cg2.setFont(new Font("SansSerif", Font.BOLD, 13));
+                cg2.drawString("修复前：表格单元格狭窄行内编辑（长命令受阻与遮挡）", 20, 26);
+
+                cg2.setColor(new Color(99, 179, 237));
+                cg2.drawString("修复后：双击名称或命令弹出大屏可视化编辑弹窗（多行代码舒适编辑）", userImg.getWidth() + 30, 26);
+
+                cg2.drawImage(userImg, 15, 40, null);
+                cg2.drawImage(img, userImg.getWidth() + 25, 40, null);
+            } finally {
+                cg2.dispose();
+            }
+            Path compOut = Path.of("target/test-snapshots/playbook_step_edit_comparison.png");
+            ImageIO.write(comp, "png", compOut.toFile());
+            log.debug("Saved comparison artifact: {}", compOut.toAbsolutePath());
+        }
+    }
+
     @Test
     void testPlaybookTableDoubleClickAndCellNonEditable(@TempDir Path tempDir) throws Exception {
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment skips Swing visual panel test");
 
         SwingUtilities.invokeAndWait(() -> {
             try {
@@ -164,32 +178,36 @@ public class PlaybookStepEditDialogTest {
 
     @Test
     void testPlaybookStepEditDialogSaveAndCancelLogic() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JDialog");
         PlaybookStep step = new PlaybookStep("原始名称", "echo 1", "", "");
 
         PlaybookStepEditDialog dialog = new PlaybookStepEditDialog(null, step, 1, 1, 1);
-        JTextField nameField = findFieldComponent(dialog, "nameField", JTextField.class);
-        JTextArea cmdArea = findFieldComponent(dialog, "commandArea", JTextArea.class);
-        JSpinner timeoutSpinner = findFieldComponent(dialog, "timeoutSpinner", JSpinner.class);
-        JCheckBox ignoreFailureCb = findFieldComponent(dialog, "ignoreFailureCheckBox", JCheckBox.class);
+        try {
+            JTextField nameField = findFieldComponent(dialog, "nameField", JTextField.class);
+            JTextArea cmdArea = findFieldComponent(dialog, "commandArea", JTextArea.class);
+            JSpinner timeoutSpinner = findFieldComponent(dialog, "timeoutSpinner", JSpinner.class);
+            JCheckBox ignoreFailureCb = findFieldComponent(dialog, "ignoreFailureCheckBox", JCheckBox.class);
 
-        // 修改表单值
-        nameField.setText("更新后的名称");
-        cmdArea.setText("updated_cmd -a");
-        timeoutSpinner.setValue(120);
-        ignoreFailureCb.setSelected(true);
+            // 修改表单值
+            nameField.setText("更新后的名称");
+            cmdArea.setText("updated_cmd -a");
+            timeoutSpinner.setValue(120);
+            ignoreFailureCb.setSelected(true);
 
-        // 触发保存
-        Method onSave = PlaybookStepEditDialog.class.getDeclaredMethod("onSave");
-        onSave.setAccessible(true);
-        onSave.invoke(dialog);
+            // 触发保存
+            Method onSave = PlaybookStepEditDialog.class.getDeclaredMethod("onSave");
+            onSave.setAccessible(true);
+            onSave.invoke(dialog);
 
-        // 验证 step 被正确更新
-        assertEquals("更新后的名称", step.getName());
-        assertEquals("updated_cmd -a", step.getCommand());
-        assertEquals(120, step.getTimeoutSeconds());
-        assertTrue(step.isIgnoreFailure());
-
-        dialog.dispose();
+            // 验证 step 被正确更新
+            assertEquals("更新后的名称", step.getName());
+            assertEquals("updated_cmd -a", step.getCommand());
+            assertEquals(120, step.getTimeoutSeconds());
+            assertTrue(step.isIgnoreFailure());
+        } finally {
+            dialog.dispose();
+        }
     }
 
     private static void layoutAll(Container c) {
@@ -201,18 +219,16 @@ public class PlaybookStepEditDialogTest {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static <T> T findFieldComponent(Object target, String fieldName, Class<T> clazz) throws Exception {
         Field f = target.getClass().getDeclaredField(fieldName);
         f.setAccessible(true);
-        return (T) f.get(target);
+        return clazz.cast(f.get(target));
     }
 
-    @SuppressWarnings("unchecked")
     private static <T extends Component> T findComponent(Container root, Class<T> clazz) {
         for (Component c : root.getComponents()) {
             if (clazz.isInstance(c)) {
-                return (T) c;
+                return clazz.cast(c);
             }
             if (c instanceof Container cont) {
                 T found = findComponent(cont, clazz);

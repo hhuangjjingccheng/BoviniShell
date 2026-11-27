@@ -61,6 +61,8 @@ public class NotificationPanelTest {
 
     @Test
     void testCardLayoutAndSizing() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame");
         JFrame frame = new JFrame();
         NotificationPanel panel = new NotificationPanel();
         panel.addNotification(new NotificationItem("日志发送", "日志发送成功！感谢您的反馈。", "2026/9/8 10:34", null, null, NotificationItem.NotificationType.INFO));
@@ -123,6 +125,8 @@ public class NotificationPanelTest {
 
     @Test
     void testOverlayScrollBarLayout() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame");
         JFrame frame = new JFrame();
         frame.setUndecorated(true);
         NotificationPanel panel = new NotificationPanel();
@@ -175,6 +179,8 @@ public class NotificationPanelTest {
 
     @Test
     void testEmptyStateRendering() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame");
         NotificationRepository repo = AppContext.getService(NotificationRepository.class);
         if (repo != null) {
             repo.clearAll();

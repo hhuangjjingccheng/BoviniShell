@@ -17,7 +17,7 @@ public class MacWindowTest {
     void testMainQueueZoom() throws Exception {
         assertDoesNotThrow(() -> MacWindowUtils.toggleNativeZoom(null));
 
-        if (!MacWindowUtils.isMac()) return;
+        if (!MacWindowUtils.isMac() || GraphicsEnvironment.isHeadless()) return;
         SwingUtilities.invokeAndWait(() -> {
             JFrame frame = new JFrame("TestZoomWindow");
             frame.setSize(400, 300);

@@ -130,6 +130,8 @@ public class I18nSwitchAndRestartTest {
     @Test
     @DisplayName("测试在英文环境下打开 SettingsDialog，标题与导航树展示为纯英文")
     void testSettingsDialogInEnglish() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JDialog");
         I18nUtils.setLocale(Locale.of("en", "US"));
         com.jgl.bovinishell.ui.dialog.SettingsDialog dialog = new com.jgl.bovinishell.ui.dialog.SettingsDialog(null);
         assertEquals("Settings", dialog.getTitle());

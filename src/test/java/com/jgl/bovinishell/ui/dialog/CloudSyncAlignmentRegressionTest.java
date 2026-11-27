@@ -24,7 +24,8 @@ public class CloudSyncAlignmentRegressionTest {
 
     @Test
     public void testAllInputsAndSelectBoxesStrictlyLeftAligned() throws Exception {
-        System.setProperty("java.awt.headless", "false");
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame/JDialog");
         SwingUtilities.invokeAndWait(() -> {
             JFrame dummy = new JFrame();
             SettingsDialog dialog = new SettingsDialog(dummy);
@@ -109,7 +110,8 @@ public class CloudSyncAlignmentRegressionTest {
 
     @Test
     public void testCardsClosedAndMarginsSymmetric() throws Exception {
-        System.setProperty("java.awt.headless", "false");
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame/JDialog");
         SwingUtilities.invokeAndWait(() -> {
             JFrame dummy = new JFrame();
             SettingsDialog dialog = new SettingsDialog(dummy);

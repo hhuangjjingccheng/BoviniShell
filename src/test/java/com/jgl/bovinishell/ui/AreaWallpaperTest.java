@@ -404,6 +404,8 @@ public class AreaWallpaperTest {
             Thread.sleep(50);
         }
         assertTrue(dialogRenderer.hasWallpaper(), "DIALOG 区域壁纸应成功加载");
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JDialog");
 
         SwingUtilities.invokeAndWait(() -> {
             // 验证 JOptionPane 弹窗自动注入沉浸式 DialogTitleBarPanel 与方案A微透水晶玻璃控件样式

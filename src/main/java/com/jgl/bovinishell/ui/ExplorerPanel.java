@@ -221,7 +221,7 @@ public class ExplorerPanel extends RoundedCardPanel {
         addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
 
         sessionTree.addTreeSelectionListener(e -> {
-            Point p = sessionTree.getMousePosition();
+            Point p = java.awt.GraphicsEnvironment.isHeadless() ? null : sessionTree.getMousePosition();
             if (p != null) {
                 int row = getTreeRowForLocation(p.x, p.y);
                 if (row >= 0 && sessionTree.isRowSelected(row)) {

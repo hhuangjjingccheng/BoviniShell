@@ -19,6 +19,10 @@ public class ToastUtilsTest {
 
     @BeforeEach
     public void setUp() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            testFrame = null;
+            return;
+        }
         SwingUtilities.invokeAndWait(() -> {
             testFrame = new JFrame("ToastTestFrame");
             testFrame.setSize(400, 300);
@@ -82,6 +86,8 @@ public class ToastUtilsTest {
 
     @Test
     public void testShowToastAndTypes() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame");
         SwingUtilities.invokeAndWait(() -> {
             ToastUtils.showToast(testFrame, "当前没有处于活动状态的终端会话");
         });

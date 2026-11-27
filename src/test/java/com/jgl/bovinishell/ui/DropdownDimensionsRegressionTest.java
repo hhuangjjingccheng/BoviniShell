@@ -33,7 +33,8 @@ public class DropdownDimensionsRegressionTest {
     @Test
     @DisplayName("需求1验证：设置中所有下拉框的长度和宽度必须同显示语言一致 (320x30)")
     public void testAllDropdownDimensionsConsistentWithLanguage() throws Exception {
-        System.setProperty("java.awt.headless", "false");
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame/JDialog");
         SwingUtilities.invokeAndWait(() -> {
             try {
                 JFrame dummy = new JFrame();
@@ -120,7 +121,8 @@ public class DropdownDimensionsRegressionTest {
     @Test
     @DisplayName("需求2验证：下拉菜单弹出时的宽度必须同显示语言一致 (保持与按钮等宽 320px)")
     public void testDropdownPopupWidthMatchesButtonWidthAndLanguagePopup() throws Exception {
-        System.setProperty("java.awt.headless", "false");
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame/JPopupMenu");
         SwingUtilities.invokeAndWait(() -> {
             try {
                 // 1. 创建显示语言下拉按钮
@@ -187,7 +189,8 @@ public class DropdownDimensionsRegressionTest {
     @Test
     @DisplayName("验证选区不透明度滑块始终处于可点击启用状态，并支持点击与拖拽智能联动")
     public void testSelectionOpacitySliderAlwaysEnabledAndInteractive() throws Exception {
-        System.setProperty("java.awt.headless", "false");
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JFrame/JDialog");
         SwingUtilities.invokeAndWait(() -> {
             try {
                 JFrame dummy = new JFrame();
